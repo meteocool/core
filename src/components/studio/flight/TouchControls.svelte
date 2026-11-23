@@ -50,6 +50,7 @@ import { faPlay } from "@fortawesome/free-solid-svg-icons/faPlay";
 import { faRotate } from "@fortawesome/free-solid-svg-icons/faRotate";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
 import Icon from "../../Icon.svelte";
+import AwayPauseOption from "./AwayPauseOption.svelte";
 import { fullscreen, fullscreenSupported, toggleFullscreen } from "../../../lib/fullscreen";
 import { masterLights } from "../../../lib/studio/flight/alarms";
 import type { FlightAction } from "../../../lib/studio/flight/controls";
@@ -573,6 +574,7 @@ onDestroy(() => {
       <button type="button" class="said resume" tabindex="-1" on:click={act("pause")}>
         <Icon icon={faPlay} /> {$_("studio.flight.touch.paused_resume")}
       </button>
+      <AwayPauseOption touch />
     {/if}
 
     {#if clean}

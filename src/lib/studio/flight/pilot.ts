@@ -24,6 +24,7 @@ import { flightStatus, INITIAL_FLIGHT_STATUS, studioFlying, studioFov, studioOpe
 import type { FlightCrash, FlightStatus, FlightView, FlightWarning } from "../store";
 import { indicatedFromTrue, machOf } from "./atmosphere";
 import { Keys } from "./controls";
+import { flightPausesAway } from "./awayPause";
 import type { FlightAction } from "./controls";
 import {
   FLAPS_MOST, IDLE_SPOOL, levelFlight, MAX_DT, MMO, moveGear, overspeed, PITCH_RATE, ROLL_RATE, SPEEDBRAKE, speedsFor, step, terrainAhead,
@@ -479,9 +480,10 @@ export class Pilot {
    * The flight paused when the page goes out of sight: another tab, another
    * app, the screen locked. It stays paused on coming back, for the reader
    * to go on when they are ready, not mid-storm the moment it is seen.
+   * Unless the reader asked, on the pause screen, for it to fly on.
    */
   private readonly away = (): void => {
-    if (this.stopped || this.paused || this.held()) return;
+    if (this.stopped || this.paused || this.held() || !get(flightPausesAway)) return;
     this.act("pause");
   };
   private readonly hidden = (): void => {

@@ -32,6 +32,7 @@ import { STYLE_FIELD } from "../../../lib/cloudStyle";
 import { radarColormap } from "../../../stores";
 import Icon from "../../Icon.svelte";
 import FlightKeys from "./FlightKeys.svelte";
+import AwayPauseOption from "./AwayPauseOption.svelte";
 import ModelCredit from "./ModelCredit.svelte";
 import FlightSettings from "./FlightSettings.svelte";
 import TouchControls from "./TouchControls.svelte";
@@ -824,6 +825,7 @@ const WARNINGS = {
       {/if}
       {#if status.paused && !$touchControls}
         <p class="note">{$_("studio.flight.paused")}</p>
+        <AwayPauseOption />
       {/if}
       {#if status.keys && $touchControls && status.view !== "clean"}
         <!-- Under a finger the help is shown, not written: this one line is the keys' card's, said here instead. -->

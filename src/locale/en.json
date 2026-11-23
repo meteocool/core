@@ -375,6 +375,7 @@
       "fullscreen": "Full screen (F)",
       "fullscreen_exit": "Leave full screen (F)",
       "paused": "Paused · press P to resume",
+      "pause_away": "Pause when I switch to another tab or app",
       "muted": "Music off",
       "muted_title": "Music off · press M to turn it on",
       "clear_sky": "The sky is quiet: no weather on the radar. Fly anywhere.",
