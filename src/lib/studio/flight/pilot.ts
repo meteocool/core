@@ -514,8 +514,13 @@ export class Pilot {
   /** Where a fade is: seconds into it, and whether the aircraft has been put back yet. */
   private fading: { at: number; moved: boolean } | null = null;
   private recording: Recording | null = null;
-  /** Whether the aircraft has been flown yet this flight: until then the keys card stays up. */
-  private takenControls = false;
+  /**
+   * Whether the keys card up is still the one shown at takeoff, which the
+   * first touch of a control puts away. Once the reader has opened or closed
+   * it themself it stays as they left it: opened to look up a key while
+   * pressing it.
+   */
+  private keysShownAtTakeoff = true;
   private stopped = false;
   private readonly reducedMotion = prefersReducedMotion();
   /** What the flight borrowed of Studio, to give back. */
@@ -850,11 +855,11 @@ export class Pilot {
   /**
    * The aircraft flown for the first time this flight, by a key, a button,
    * a finger or the mouse on a control: the keys card, up since takeoff, is
-   * put away. H brings it back.
+   * put away. H brings it back, to stay.
    */
   takeControls(): void {
-    if (this.takenControls) return;
-    this.takenControls = true;
+    if (!this.keysShownAtTakeoff) return;
+    this.keysShownAtTakeoff = false;
     if (get(flightStatus).keys) this.status({ keys: false });
   }
 
@@ -969,6 +974,8 @@ export class Pilot {
         this.parkingBrake = !this.parkingBrake;
         break;
       case "help":
+        // Asked for, or put away, by the reader: no longer the card of the takeoff, for flying to put away.
+        this.keysShownAtTakeoff = false;
         this.status({ keys: !get(flightStatus).keys });
         break;
       case "silence": {
