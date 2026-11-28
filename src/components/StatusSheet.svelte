@@ -184,7 +184,7 @@ onMount(() => {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 0 16px 10px;
+    padding: 0 16px 16px;
   }
 
   section + section {
@@ -228,19 +228,22 @@ onMount(() => {
     color: var(--mc-orange);
   }
 
-  .networks h3 {
-    margin-bottom: 4px;
-  }
   .networks table {
     width: 100%;
     border-collapse: collapse;
     font-variant-numeric: tabular-nums;
   }
+  /* The section's title and the columns' on one line, on one baseline. */
   .networks th {
     color: var(--mc-text-2);
     font: 600 12px/1.3 var(--mc-font);
     text-align: right;
-    padding: 0 0 2px 12px;
+    vertical-align: baseline;
+    padding: 0 0 6px 12px;
+  }
+  .networks th.title {
+    color: var(--mc-text);
+    font-size: 13px;
   }
   .networks th:first-child,
   .networks td:first-child {
@@ -264,8 +267,11 @@ onMount(() => {
   .networks .late td:nth-child(2) {
     color: var(--mc-orange);
   }
+  .networks tbody tr:last-child td {
+    padding-bottom: 8px;
+  }
   .networks .hint {
-    margin-top: 6px;
+    margin-top: 4px;
     color: var(--mc-text-2);
     font-size: 12px;
     line-height: 1.35;
@@ -348,11 +354,10 @@ onMount(() => {
 
     {#if networks.length}
       <section class="networks">
-        <h3 id="{titleId}-networks">{$_("status.networks.title")}</h3>
         <table aria-labelledby="{titleId}-networks">
           <thead>
             <tr>
-              <th scope="col" aria-label={$_("status.networks.title")}></th>
+              <th scope="col" class="title" id="{titleId}-networks">{$_("status.networks.title")}</th>
               <th scope="col">{$_("status.networks.scan")}</th>
               <th scope="col">{$_("status.networks.delay")}</th>
             </tr>
