@@ -1078,6 +1078,8 @@ const guides = [
      the rest of the words beside it and on below it. */
   @container mc-frame (min-width: 600px) and ((max-width: 760px) or (max-height: 500px)) {
     main { display: flow-root; }
+    /* Side by side, the way back leads on the left, as a back button does, and the way in is on the right. */
+    .go .home.by-board { order: -1; }
     .window {
       --fade: clamp(28px, 12%, 64px);
       float: right;
