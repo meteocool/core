@@ -95,6 +95,7 @@ import { FramePreloader, preloadOrder } from "../lib/framePreload";
 import { derived, get } from "svelte/store";
 import { _ } from "svelte-i18n";
 import { reportToast } from "../lib/Toast";
+import type { NetworkFrame } from "../lib/networkLatency";
 //import { MeteoTileCache, mcTileCache } from "../lib/TileCache";
 
 const DECREASE_SNOW_TRANSPARENCY_ZOOMLEVEL = 12;
@@ -1208,6 +1209,26 @@ export default class RadarCapability extends Capability {
     for (const network of this.networks) {
       const frame = network.current();
       if (frame) frames[network.network.code] = frame;
+    }
+    return frames;
+  }
+
+  /**
+   * Each network's newest frame by domain, as the status names them:
+   * Germany's from the live step of the grid, every other network's own
+   * where it has a fresh one, and the composite of them all as `eu`. For
+   * the status sheet's delays (lib/networkLatency.ts).
+   */
+  newestFrames(): Record<string, NetworkFrame> {
+    const frames: Record<string, NetworkFrame> = { ...this.liveNetworkFrames() };
+    if (!this.past) {
+      const step = this.getMostRecentObservation();
+      const germany = this.clientGrid?.[step];
+      if (germany?.url && germany.source === "observation") {
+        frames.de = { upstream_time: germany.upstream_time ?? step, processed_time: germany.processed_time ?? null };
+      }
+      const europe = this.wholes.merged.current();
+      if (europe) frames.eu = europe;
     }
     return frames;
   }

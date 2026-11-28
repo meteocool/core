@@ -166,6 +166,13 @@
     "state_down": "Niets nieuws sinds {time}",
     "state_delayed": "Te laat, nieuwste van {time}",
     "state_none": "Al meer dan een uur niets",
+    "networks": {
+      "title": "Radarnetwerken",
+      "scan": "Nieuwste scan",
+      "delay": "Vertraging",
+      "minutes": "{minutes} min",
+      "hint": "Vertraging: hoe lang na de scan het nieuwste beeld van een netwerk op de kaart stond."
+    },
     "kind": {
       "radar": "Radar",
       "forecast": "Voorspelling",

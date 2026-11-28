@@ -166,6 +166,13 @@
     "state_down": "Ništa novo od {time}",
     "state_delayed": "Kasni, najnovije od {time}",
     "state_none": "Ništa već više od sat vremena",
+    "networks": {
+      "title": "Radarske mreže",
+      "scan": "Najnovije skeniranje",
+      "delay": "Kašnjenje",
+      "minutes": "{minutes} min",
+      "hint": "Kašnjenje: koliko je nakon skeniranja najnovija slika mreže stigla na kartu."
+    },
     "kind": {
       "radar": "Radar",
       "forecast": "Prognoza",

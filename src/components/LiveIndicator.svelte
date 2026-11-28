@@ -3,10 +3,11 @@ import { faCircle } from "@fortawesome/free-solid-svg-icons/faCircle";
 import Icon from "./Icon.svelte";
 import { _ } from "svelte-i18n";
 import { onDestroy } from "svelte";
+import { fade } from "svelte/transition";
 import { format } from "date-fns";
 import {
   archiveWindow, bottomToolbarMode, capTimeIndicator, connectionStatus, lastFocus, live, networkStatus,
-  radarStale, replay,
+  radarStale, replay, smallScreen,
 } from "../stores";
 import { shouldShowNetworkBanner } from "../lib/networkBanner";
 import { statusVerdict } from "../lib/statusFeed";
@@ -179,6 +180,16 @@ onDestroy(() => {
 </script>
 
 <style>
+  /* The map behind the status sheet on a phone, blurred out of its way, as
+     behind the storm key; the pill stays sharp over it (.raised). A tap on
+     it is outside the sheet, which closes it. */
+  .blur {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--mc-z-dialog) - 1);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
   .live-wrapper {
     position: absolute;
     z-index: var(--mc-z-pill);
@@ -191,6 +202,9 @@ onDestroy(() => {
     display: flex;
     justify-content: center;
     touch-action: none;
+  }
+  .live-wrapper.raised {
+    z-index: var(--mc-z-dialog);
   }
 
   /* The line's full 44px as the hit area, around a 28px pill: the pill is a
@@ -325,8 +339,12 @@ onDestroy(() => {
   }
 </style>
 
+{#if open === "status" && $smallScreen}
+  <div class="blur" aria-hidden="true" transition:fade={{ duration: 150 }}></div>
+{/if}
+
 {#if state !== "none" && state !== "archive"}
-  <div class="live-wrapper" role="status" aria-live="polite">
+  <div class="live-wrapper" class:raised={open === "status" && $smallScreen} role="status" aria-live="polite">
     <button
       type="button"
       class="live"
@@ -363,6 +381,7 @@ onDestroy(() => {
     <svelte:component
       this={module.default}
       opener={pillButton}
+      {cap}
       on:close={() => { open = null; }}
       on:details={() => { open = "details"; }} />
   </Lazy>

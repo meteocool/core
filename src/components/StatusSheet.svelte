@@ -5,12 +5,15 @@
  * In order: our notices for this view; the connection, when it is not fine
  * (offline, slow, degraded with its reasons, the socket gone); one row per
  * thing late on screen, as the backend judges it (lib/status.ts), worst
- * first; and when nothing is, one line saying everything is arriving. The
- * diagnostics panel (ConnectionInfo) is behind the last row, unchanged.
+ * first; and when nothing is, one line saying everything is arriving. Then
+ * each radar network's newest scan and how long it took to reach the map
+ * (lib/networkLatency.ts), the one under the middle of the screen first. The diagnostics panel
+ * (ConnectionInfo) is behind the last row, unchanged.
  *
  * A card hanging from the pill rather than a sheet from the bottom edge: it
  * stops above the tray, so the timeline it explains stays in view and in
- * reach on a phone. Escape or a tap elsewhere closes it.
+ * reach on a phone. Escape or a tap elsewhere closes it. On a phone the
+ * map behind it is blurred (LiveIndicator), as it is behind the storm key.
  */
 import { createEventDispatcher, onMount } from "svelte";
 import { _, locale } from "svelte-i18n";
@@ -18,13 +21,19 @@ import { format } from "date-fns";
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons/faChevronRight";
 import Icon from "./Icon.svelte";
 import CloseDisc from "./CloseDisc.svelte";
-import { connectionStatus, degradedStatus, networkStatus, radarStale, socketDown } from "../stores";
+import Flag from "./Flag.svelte";
+import { connectionStatus, degradedStatus, mapExtent4326, networkStatus, radarStale, serverStatus, socketDown } from "../stores";
 import { shouldShowNetworkBanner } from "../lib/networkBanner";
 import { statusVerdict } from "../lib/statusFeed";
-import type { StatusComponent } from "../lib/status";
+import { atCentre, type Extent4326, type StatusComponent } from "../lib/status";
+import { delayMinutes, networkRows, type NetworkFrame } from "../lib/networkLatency";
+import { STATUS_COVERAGE } from "../layers/statusCoverage";
+import type RadarCapability from "../caps/RadarCapability";
 
 /** The pill that opened it: a tap on it is the pill's to toggle, not an outside tap. */
 export let opener: HTMLElement | null = null;
+/** The radar, for each network's newest frame; absent, the networks are the status's alone. */
+export let cap: RadarCapability | null = null;
 
 const dispatch = createEventDispatcher<{ close: void; details: void }>();
 const close = () => dispatch("close");
@@ -87,6 +96,20 @@ $: late = verdict?.affected ?? [];
 $: radarAge = verdict && verdict.newestRadar !== null
   ? Math.max(0, Math.round((verdict.serverTime - verdict.newestRadar + (now - verdict.receivedAt) / 1000) / 60))
   : null;
+
+/** Each network's newest frame, read again on the clock's tick: a new frame comes in every few minutes. */
+const readFrames = (_tick: number): Record<string, NetworkFrame> => cap?.newestFrames() ?? {};
+$: frames = readFrames(now);
+
+/** The network under the middle of the screen first, then the rest by name; Europe's composite, which has no ground of its own, last. */
+function rank(domain: string, extent: Extent4326 | null): number {
+  if (domain === "eu") return 2;
+  return extent && atCentre({ kind: "radar", domain, newest: null, state: "ok" }, extent, STATUS_COVERAGE) ? 0 : 1;
+}
+
+$: networks = networkRows(
+  $serverStatus?.status.components, frames, (domain) => place(domain, $locale), (domain) => rank(domain, $mapExtent4326),
+);
 
 /*
  * Capture phase, as GlassPanel does, so this runs before the map's own
@@ -205,6 +228,49 @@ onMount(() => {
     color: var(--mc-orange);
   }
 
+  .networks h3 {
+    margin-bottom: 4px;
+  }
+  .networks table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .networks th {
+    color: var(--mc-text-2);
+    font: 600 12px/1.3 var(--mc-font);
+    text-align: right;
+    padding: 0 0 2px 12px;
+  }
+  .networks th:first-child,
+  .networks td:first-child {
+    text-align: left;
+    padding-left: 0;
+  }
+  .networks td {
+    padding: 2px 0 2px 12px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .networks td:first-child {
+    font-weight: 600;
+    white-space: normal;
+  }
+  .networks .network {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .networks .late td:nth-child(2) {
+    color: var(--mc-orange);
+  }
+  .networks .hint {
+    margin-top: 6px;
+    color: var(--mc-text-2);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
   .details {
     display: flex;
     align-items: center;
@@ -277,6 +343,33 @@ onMount(() => {
       <!-- No verdict from the backend: the map's own rule found the radar behind. -->
       <section>
         <p>{$_("status.radar_behind")}</p>
+      </section>
+    {/if}
+
+    {#if networks.length}
+      <section class="networks">
+        <h3 id="{titleId}-networks">{$_("status.networks.title")}</h3>
+        <table aria-labelledby="{titleId}-networks">
+          <thead>
+            <tr>
+              <th scope="col" aria-label={$_("status.networks.title")}></th>
+              <th scope="col">{$_("status.networks.scan")}</th>
+              <th scope="col">{$_("status.networks.delay")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each networks as row (row.domain)}
+              <tr class:late={row.state === "down" || row.state === "delayed"}>
+                <td><span class="network"><Flag country={row.domain} />{place(row.domain, $locale)}</span></td>
+                <td>{row.scan !== null ? clock(row.scan) : "–"}</td>
+                <td>{row.delay !== null
+                  ? $_("status.networks.minutes", { values: { minutes: delayMinutes(row.delay, $locale) } })
+                  : "–"}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        <p class="hint">{$_("status.networks.hint")}</p>
       </section>
     {/if}
 

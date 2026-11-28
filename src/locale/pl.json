@@ -166,6 +166,13 @@
     "state_down": "Nic nowego od {time}",
     "state_delayed": "Opóźnione, najnowsze z {time}",
     "state_none": "Brak danych od ponad godziny",
+    "networks": {
+      "title": "Sieci radarowe",
+      "scan": "Najnowszy skan",
+      "delay": "Opóźnienie",
+      "minutes": "{minutes} min",
+      "hint": "Opóźnienie: ile czasu po skanie najnowszy obraz sieci trafił na mapę."
+    },
     "kind": {
       "radar": "Radar",
       "forecast": "Prognoza",

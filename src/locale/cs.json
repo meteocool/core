@@ -166,6 +166,13 @@
     "state_down": "Nic nového od {time}",
     "state_delayed": "Zpožděno, nejnovější z {time}",
     "state_none": "Nic déle než hodinu",
+    "networks": {
+      "title": "Radarové sítě",
+      "scan": "Nejnovější sken",
+      "delay": "Zpoždění",
+      "minutes": "{minutes} min",
+      "hint": "Zpoždění: jak dlouho po skenu se nejnovější snímek sítě objevil na mapě."
+    },
     "kind": {
       "radar": "Radar",
       "forecast": "Předpověď",

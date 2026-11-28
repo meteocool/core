@@ -166,6 +166,13 @@
     "state_down": "Nič nové od {time}",
     "state_delayed": "Oneskorené, najnovšie z {time}",
     "state_none": "Nič viac ako hodinu",
+    "networks": {
+      "title": "Radarové siete",
+      "scan": "Najnovší sken",
+      "delay": "Oneskorenie",
+      "minutes": "{minutes} min",
+      "hint": "Oneskorenie: ako dlho po skene sa najnovší obraz siete objavil na mape."
+    },
     "kind": {
       "radar": "Radar",
       "forecast": "Predpoveď",

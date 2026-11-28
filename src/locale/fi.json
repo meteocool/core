@@ -166,6 +166,13 @@
     "state_down": "Ei mitään uutta klo {time} jälkeen",
     "state_delayed": "Myöhässä, uusin klo {time}",
     "state_none": "Ei mitään yli tuntiin",
+    "networks": {
+      "title": "Tutkaverkot",
+      "scan": "Uusin keilaus",
+      "delay": "Viive",
+      "minutes": "{minutes} min",
+      "hint": "Viive: kuinka kauan keilauksen jälkeen verkon uusin kuva oli kartalla."
+    },
     "kind": {
       "radar": "Tutka",
       "forecast": "Ennuste",

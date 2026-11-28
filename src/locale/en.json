@@ -781,6 +781,13 @@
     "state_down": "Nothing new since {time}",
     "state_delayed": "Late, newest from {time}",
     "state_none": "Nothing for over an hour",
+    "networks": {
+      "title": "Radar networks",
+      "scan": "Newest scan",
+      "delay": "Delay",
+      "minutes": "{minutes} min",
+      "hint": "Delay: how long after its scan a network's newest picture reached the map."
+    },
     "kind": {
       "radar": "Radar",
       "forecast": "Forecast",

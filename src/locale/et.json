@@ -166,6 +166,13 @@
     "state_down": "Midagi uut pole alates {time}",
     "state_delayed": "Hilinenud, uusim kell {time}",
     "state_none": "Üle tunni pole midagi",
+    "networks": {
+      "title": "Radarivõrgud",
+      "scan": "Uusim skaneering",
+      "delay": "Viivitus",
+      "minutes": "{minutes} min",
+      "hint": "Viivitus: kui kaua pärast skaneerimist jõudis võrgu uusim pilt kaardile."
+    },
     "kind": {
       "radar": "Radar",
       "forecast": "Prognoos",

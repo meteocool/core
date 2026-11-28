@@ -166,6 +166,13 @@
     "state_down": "Ingenting nytt siden {time}",
     "state_delayed": "Forsinket, nyeste fra {time}",
     "state_none": "Ingenting på over en time",
+    "networks": {
+      "title": "Radarnettverk",
+      "scan": "Nyeste skanning",
+      "delay": "Forsinkelse",
+      "minutes": "{minutes} min",
+      "hint": "Forsinkelse: hvor lenge etter skanningen et nettverks nyeste bilde kom på kartet."
+    },
     "kind": {
       "radar": "Radar",
       "forecast": "Prognose",

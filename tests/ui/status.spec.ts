@@ -73,7 +73,8 @@ test("Poland's radar down says nothing over Bavaria", async ({ page }) => {
   await expect(feedNotice(page)).toBeHidden();
   await statusPill(page).click();
   await expect(statusSheet(page)).toContainText("Everything on this map is arriving");
-  await expect(statusSheet(page)).not.toContainText("Poland");
+  // Nothing is late here; the networks' list below names Poland among the rest.
+  await expect(statusSheet(page).getByRole("list", { name: "Late on this map" })).toHaveCount(0);
 });
 
 /** The outage of 2026-11-12, as next reported it: every network's radar and forecast down, DWD's fine. */
@@ -255,4 +256,30 @@ test("Connection details opens the diagnostics from the sheet", async ({ page })
   await statusPill(page).click();
   await statusSheet(page).getByRole("button", { name: "Connection details" }).click();
   await expect(page.getByRole("dialog", { name: "Connection details" })).toBeVisible();
+});
+
+test("the sheet lists each radar network, the one under the screen first, Poland's late in orange", async ({ page }) => {
+  await serveStatus(page, radarDown("pl"));
+  await openRadar(page, GERMANY_VIEW);
+  await statusPill(page).click();
+  const networks = statusSheet(page).getByRole("table", { name: "Radar networks" });
+  await expect(networks).toBeVisible();
+  const rows = networks.locator("tbody tr");
+  await expect(rows.first().locator("td").first()).toHaveText("Germany");
+  await expect(rows.first().locator("td").nth(2)).toHaveText(/^\d+(\.\d)? min$/);
+  await expect(rows.filter({ hasText: "Poland" })).toHaveClass(/late/);
+  await expect(rows.last().locator("td").first()).toHaveText("Europe");
+});
+
+test("on a phone the map is blurred behind the sheet and the pill stays over it", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "the blur is a phone's");
+  await openRadar(page, GERMANY_VIEW);
+  await statusPill(page).click();
+  await expect(statusSheet(page)).toBeVisible();
+  const blur = page.locator(".blur");
+  await expect(blur).toBeVisible();
+  // The pill is over the blur: a tap on it closes the sheet, as it opened it.
+  await statusPill(page).click();
+  await expect(statusSheet(page)).toHaveCount(0);
+  await expect(blur).toHaveCount(0);
 });

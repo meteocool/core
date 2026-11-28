@@ -1,7 +1,8 @@
 <script lang="ts" module>
 /**
  * A country's flag, drawn flat and small: stripes and crosses only, for the
- * radar networks' countries (lib/radarSites.ts). Emoji flags are pictures of
+ * radar networks' countries (lib/radarSites.ts), the United States' and
+ * Europe's for the composites of theirs. Emoji flags are pictures of
  * cloth in each system's own style, and on Windows only two letters.
  * Coats of arms are left out: at this size they are a smudge.
  */
@@ -9,7 +10,9 @@ type Shape =
   | { stripes: "h" | "v"; colours: string[] }
   | { cross: string; field: string; inner?: string }
   | { swiss: true }
-  | { czech: true };
+  | { czech: true }
+  | { us: true }
+  | { eu: true };
 
 const FLAGS: Record<string, Shape> = {
   be: { stripes: "v", colours: ["#000000", "#fdda24", "#ef3340"] },
@@ -28,7 +31,15 @@ const FLAGS: Record<string, Shape> = {
   pl: { stripes: "h", colours: ["#ffffff", "#dc143c"] },
   se: { cross: "#fecc02", field: "#006aa7" },
   sk: { stripes: "h", colours: ["#ffffff", "#0b4ea2", "#ee1c25"] },
+  us: { us: true },
+  eu: { eu: true },
 };
+
+/** Europe's twelve stars as dots on a ring, from twelve o'clock. */
+const EU_STARS = Array.from({ length: 12 }, (_, i) => ({
+  x: 12 + 5 * Math.sin((i * Math.PI) / 6),
+  y: 8 - 5 * Math.cos((i * Math.PI) / 6),
+}));
 </script>
 
 <script lang="ts">
@@ -67,7 +78,19 @@ $: shape = FLAGS[country];
       <rect width={W} height={H} fill="#da291c" />
       <rect x="10.5" y="3.5" width="3" height="9" fill="#ffffff" />
       <rect x="7.5" y="6.5" width="9" height="3" fill="#ffffff" />
-    {:else}
+    {:else if "us" in shape}
+      <!-- Seven red stripes on white, and the canton plain: fifty stars are a smudge at this size. -->
+      <rect width={W} height={H} fill="#ffffff" />
+      {#each [0, 2, 4, 6, 8, 10, 12] as stripe (stripe)}
+        <rect y={(stripe * H) / 13} width={W} height={H / 13 + 0.05} fill="#b31942" />
+      {/each}
+      <rect width={W * 0.4} height={(7 * H) / 13} fill="#0a3161" />
+    {:else if "eu" in shape}
+      <rect width={W} height={H} fill="#003399" />
+      {#each EU_STARS as star, i (i)}
+        <circle cx={star.x} cy={star.y} r="0.9" fill="#ffcc00" />
+      {/each}
+    {:else if "czech" in shape}
       <rect width={W} height={H / 2} fill="#ffffff" />
       <rect y={H / 2} width={W} height={H / 2} fill="#d7141a" />
       <path d="M0 0 12 8 0 16Z" fill="#11457e" />

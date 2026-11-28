@@ -166,6 +166,13 @@
     "state_down": "Rien de nouveau depuis {time}",
     "state_delayed": "En retard, dernière donnée de {time}",
     "state_none": "Rien depuis plus d'une heure",
+    "networks": {
+      "title": "Réseaux radar",
+      "scan": "Dernier balayage",
+      "delay": "Délai",
+      "minutes": "{minutes} min",
+      "hint": "Délai : temps écoulé entre le balayage et l'arrivée de la dernière image du réseau sur la carte."
+    },
     "kind": {
       "radar": "Radar",
       "forecast": "Prévision",

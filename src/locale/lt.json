@@ -166,6 +166,13 @@
     "state_down": "Nieko naujo nuo {time}",
     "state_delayed": "Vėluoja, naujausi iš {time}",
     "state_none": "Nieko jau daugiau nei valandą",
+    "networks": {
+      "title": "Radarų tinklai",
+      "scan": "Naujausias skenavimas",
+      "delay": "Vėlavimas",
+      "minutes": "{minutes} min.",
+      "hint": "Vėlavimas: kiek laiko po skenavimo naujausias tinklo vaizdas pasiekė žemėlapį."
+    },
     "kind": {
       "radar": "Radaras",
       "forecast": "Prognozė",
