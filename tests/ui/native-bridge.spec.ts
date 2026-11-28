@@ -1,6 +1,6 @@
 import { expect, test } from "./test";
 import type { Page } from "@playwright/test";
-import { RADAR_VIEW, openRadar, productControl, productMenu } from "./app";
+import { RADAR_VIEW, openRadar, productControl, productMenu, statusPill } from "./app";
 
 /**
  * What the page tells the iOS app, on the page the app loads (ios.html),
@@ -49,4 +49,16 @@ test("the app's layers button wears the new bubble until the flight's page has b
   await openRadar(page, `/ios.html${RADAR_VIEW.slice(1)}`);
   await expect.poll(() => sent(page)).toContain("layerSwitcherNotNew");
   expect(await sent(page)).not.toContain("layerSwitcherNew");
+});
+
+test("the status sheet hides the app's buttons while it is open", async ({ page }) => {
+  await statusPill(page).click();
+  await expect(statusPill(page)).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(() => sent(page)).toContain("hideControls");
+  expect(await sent(page)).not.toContain("showControls");
+
+  await statusPill(page).click();
+  await expect(statusPill(page)).toHaveAttribute("aria-expanded", "false");
+  const messages = await sent(page);
+  expect(messages.lastIndexOf("showControls")).toBeGreaterThan(messages.lastIndexOf("hideControls"));
 });

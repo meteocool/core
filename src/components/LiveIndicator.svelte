@@ -10,6 +10,7 @@ import {
 } from "../stores";
 import { shouldShowNetworkBanner } from "../lib/networkBanner";
 import { statusVerdict } from "../lib/statusFeed";
+import { hideNativeControls } from "../lib/nativeBridge";
 // The status sheet and the diagnostics panel behind it are loaded when they are opened.
 const loadStatusSheet = () => import("./StatusSheet.svelte");
 const loadConnectionInfo = () => import("./ConnectionInfo.svelte");
@@ -96,6 +97,21 @@ $: label = {
    this one anyway, so nothing is lost by dropping it here. */
 $: showDot = state !== "time";
 
+/**
+ * The apps' buttons float over the corner the status sheet opens into, and
+ * the page cannot move them: they go while it is up. The details are a
+ * GlassPanel, which sees to that itself.
+ */
+let releaseControls: (() => void) | null = null;
+function hideControls(hide: boolean) {
+  if (hide && !releaseControls) releaseControls = hideNativeControls();
+  else if (!hide && releaseControls) {
+    releaseControls();
+    releaseControls = null;
+  }
+}
+$: hideControls(open === "status");
+
 /** Tapping the pill opens what it summarises, and a second tap closes it. */
 function activate() {
   open = open === "status" ? null : "status";
@@ -156,6 +172,7 @@ $: scheduleDim(fades);
 
 const unsubscribeFocus = lastFocus.subscribe(() => scheduleDim(fades));
 onDestroy(() => {
+  hideControls(false);
   unsubscribeFocus();
   if (dimTimer) clearTimeout(dimTimer);
 });
