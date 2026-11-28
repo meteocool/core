@@ -494,7 +494,7 @@ const guides = [
       <p class="lede">{$_("studio.flight.page.lede")}</p>
 
       {#if offered}
-        <div class="go">
+        <div class="go offered">
           <button type="button" class="board" on:click={plan}>
             <Icon icon={faPlaneDeparture} />
             {$_("studio.flight.page.board")}
@@ -1078,8 +1078,13 @@ const guides = [
      the rest of the words beside it and on below it. */
   @container mc-frame (min-width: 600px) and ((max-width: 760px) or (max-height: 500px)) {
     main { display: flow-root; }
-    /* Side by side, the way back leads on the left, as a back button does, and the way in is on the right. */
-    .go .home.by-board { order: -1; }
+    /* Side by side, the way back leads on the left, as a back button does,
+       and the way in is on the right, with what a flight downloads under it. */
+    .go.offered { display: grid; grid-template-columns: 1fr 1fr; }
+    .go.offered .home.by-board { grid-area: 1 / 1; }
+    .go.offered .board { grid-area: 1 / 2; }
+    .go.offered .recent { grid-column: 1 / -1; }
+    .go.offered .note.data { grid-column: 2; }
     .window {
       --fade: clamp(28px, 12%, 64px);
       float: right;
