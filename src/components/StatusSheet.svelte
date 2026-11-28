@@ -170,7 +170,15 @@ onMount(() => {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 10px 10px 4px 16px;
+    padding: 12px 12px 6px 16px;
+  }
+  /* A card floating clear of the screen's edges: its ✕ stays inside its
+     corner rather than pulled up into it, as on the edge-to-edge sheets. */
+  header :global(button),
+  header :global(button.edge) {
+    margin-top: 0;
+    margin-bottom: 0;
+    margin-right: 0;
   }
   h2 {
     flex: 1 1 auto;

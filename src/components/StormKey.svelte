@@ -457,7 +457,15 @@ $: lightningKept = shownIn($archiveWindow, "lightning");
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 14px 0;
+    padding: 12px 12px 0 14px;
+  }
+  /* A card floating clear of the screen's edges: its ✕ stays inside its
+     corner rather than pulled up into it, as on the edge-to-edge sheets. */
+  header :global(button),
+  header :global(button.edge) {
+    margin-top: 0;
+    margin-bottom: 0;
+    margin-right: 0;
   }
   /* The rows' scroller, fading into the glass at both ends as GlassPanel's
      body does, so a row is not cut off under the title or at the rim. */
