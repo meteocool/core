@@ -17,40 +17,31 @@
  */
 export const BOARD_SITEKEYS: Readonly<Record<string, string>> = {
   next: "0x4AAAAAAGUggVX593a_DbQd",
-  demo: "0x4AAAAAAGUggCSU7Oj-kdHz",
   production: "0x4AAAAAAGUgglgtUH4D7O31",
 };
 export const TEST_SITEKEY = "1x00000000000000000000AA";
 
-/** What a build is: its Vite mode, whether it is a dev server, and whether this page flies the demo's storm in place of its own weather. */
+/** What a build is: its Vite mode, and whether it is a dev server. */
 export interface BoardBuild {
   mode: string;
   dev: boolean;
-  demoWeather: boolean;
 }
 
 /** The sitekey of the board this build's flights go on; null where they go on none. */
-export function boardSitekey({ mode, dev, demoWeather }: BoardBuild): string | null {
+export function boardSitekey({ mode, dev }: BoardBuild): string | null {
   if (dev) return TEST_SITEKEY;
-  // The demo's storm flown from another site: its weather is the demo's, its backend the demo's, and its widget not this site's.
-  if (demoWeather && mode !== "demo") return null;
   return BOARD_SITEKEYS[mode] ?? null;
 }
 
 /**
  * Whether a flight taking off now goes on the board: one in this build's
  * own weather as it is now. A flight through a past moment (a shared link's
- * time, the archive's window, the history's storm) has no board, except the
- * demo's own recorded storm, which the demo's site only ever shows as a
- * window and which is its board's weather.
+ * time, the archive's window, the history's storm) has no board.
  */
-export function boardFlight({ sitekey, pastWindow, showcase }: {
+export function boardFlight({ sitekey, pastWindow }: {
   sitekey: string | null;
   /** Whether a past window is open on the map. */
   pastWindow: boolean;
-  /** Whether that window is the demo's own storm, on its own site. */
-  showcase: boolean;
 }): boolean {
-  if (!sitekey) return false;
-  return !pastWindow || showcase;
+  return Boolean(sitekey) && !pastWindow;
 }

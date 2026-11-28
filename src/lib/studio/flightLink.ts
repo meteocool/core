@@ -14,9 +14,7 @@
  *
  * Without a time, the weather is the radar's now: the storm the sender
  * flew at may have moved or gone, and the one ahead of the receiver is the
- * one they get. Only a flight over the demo's recorded storm, in place of a
- * live radar with none (src/weatherSource.ts), says so in its link, which
- * then opens on that storm too.
+ * one they get.
  *
  * `at` puts the flight in the past instead: the radar scan of that moment,
  * from the archive (lib/archive.ts), as long as it keeps it. In UTC, to the
@@ -39,7 +37,6 @@
  * Pure and free of the flight's code, so the page can read a link before
  * any of that is fetched.
  */
-import { demoWeather, WEATHER_KEY } from "../../weatherSource";
 import { LIVE_REACH_S, onGrid } from "../archive";
 import { readSnapshot, SNAPSHOT_KEY, writeSnapshot } from "./snapshot";
 import type { FlightSnapshot } from "./snapshot";
@@ -160,9 +157,8 @@ export function flightLinkOrigin(here: string, production = import.meta.env?.MOD
 const APP_ORIGIN = "https://app.meteocool.com";
 
 /** The whole link, on the site at `origin`. */
-export function flightLinkUrl(origin: string, start: FlightStart, demo = demoWeather): string {
-  // A flight over the demo's storm is over it again from the link, on whatever site it was flown (src/weatherSource.ts).
-  return `${origin.replace(/\/+$/, "")}/${FLIGHT_LINK_PAGE}?${flightLinkQuery(start)}${demo ? `&${WEATHER_KEY}=demo` : ""}`;
+export function flightLinkUrl(origin: string, start: FlightStart): string {
+  return `${origin.replace(/\/+$/, "")}/${FLIGHT_LINK_PAGE}?${flightLinkQuery(start)}`;
 }
 
 /** A query with a flight's keys taken out of it, for the address once that flight is over: "" where nothing else is left. */

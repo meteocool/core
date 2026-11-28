@@ -61,7 +61,6 @@ import { holdSideways } from "../../lib/sideways";
 import { curtainDown, lower, throughBlack } from "../../lib/curtain";
 import { reportNotice } from "../../lib/Toast";
 import { archiveWindow } from "../../stores";
-import { demoWeather } from "../../weatherSource";
 import { boardFlight, boardSitekey } from "../../lib/studio/flight/board/config";
 import type { BoardDeck } from "./flight/board/meteoairBoard";
 import { holdUpdates } from "../../lib/updateHold";
@@ -170,10 +169,10 @@ function takeOff(flightPlan: FlightPlan): void {
  * code, and Turnstile's, are loaded only now (flight/board/meteoairBoard.ts).
  */
 let scoreboard: BoardDeck | null = null;
-const boardKey = boardSitekey({ mode: import.meta.env.MODE, dev: import.meta.env.DEV, demoWeather });
+const boardKey = boardSitekey({ mode: import.meta.env.MODE, dev: import.meta.env.DEV });
 
 function joinBoard(flying: Pilot): void {
-  if (!boardFlight({ sitekey: boardKey, pastWindow: get(archiveWindow) !== null, showcase: import.meta.env.MODE === "demo" })) return;
+  if (!boardFlight({ sitekey: boardKey, pastWindow: get(archiveWindow) !== null })) return;
   import("./flight/board/meteoairBoard").then(({ joinBoard: join }) => {
     // Landed while it loaded: no board for a flight that is over.
     if (pilot !== flying || !boardKey) return;

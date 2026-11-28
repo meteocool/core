@@ -105,10 +105,9 @@ async function find(): Promise<HistoryStorm | null> {
 
 /**
  * Whether this build offers the history's storm: one with a backend of its
- * own, not a dev server's proxy, nor the demo's site, whose weather is its
- * recording.
+ * own, not a dev server's proxy.
  */
-export const historyStormBuild = !import.meta.env?.DEV && import.meta.env?.MODE !== "demo";
+export const historyStormBuild = !import.meta.env?.DEV;
 
 /** The storm, once found; null until then, and where the history has none. */
 export const historyStorm = writable<HistoryStorm | null>(null);

@@ -40,9 +40,8 @@
  * the flight is the strongest storm of the history instead
  * (lib/studio/flight/stormOfHistory.ts), and the page says so: its button
  * opens the past window on that storm and goes on to the plan, with nothing
- * loaded again. The reader may keep the live weather all the same. A link
- * from before, flown in the demo's recorded storm, is still on the demo's
- * weather (src/weatherSource.ts).
+ * loaded again. The reader may keep the live weather all the same
+ * (src/weatherSource.ts).
  *
  * In the apps the page is their meteoair mode: a way back to the app's map
  * where the website has its footer.
@@ -78,14 +77,13 @@ import { pastSkyAt, withoutFlightLink } from "../../lib/studio/flightLink";
 import type { FlightStart } from "../../lib/studio/flightLink";
 import type Cells3DCapability from "../../caps/Cells3DCapability";
 import { archiveStep, archiveWindow, cells3dFailed, sharedActiveCap } from "../../stores";
-import { BOARD_KEY, openPastAt, readBoarding } from "../../lib/studio/flight/when";
-import { openShowcase, showcase } from "../../lib/showcase";
+import { openPastAt } from "../../lib/studio/flight/when";
 import { reportNotice } from "../../lib/Toast";
 import { DeviceDetect } from "../../lib/DeviceDetect";
 import SoundSwitch from "../studio/flight/SoundSwitch.svelte";
 import { FLIGHT_BYTES } from "../../lib/studio/flight/preload";
 import { liveSkyWorthFlying } from "../../lib/studio/flight/fallback";
-import { demoWeather, WEATHER_KEY, weatherChoice } from "../../weatherSource";
+import { weatherChoice } from "../../weatherSource";
 import { findHistoryStorm, historyStormBuild } from "../../lib/studio/flight/stormOfHistory";
 import { openHistoryStorm } from "../../lib/studio/flight/when";
 import { radarMapHref } from "../../lib/studio/flightPage";
@@ -123,34 +121,14 @@ const offered = Boolean(layerManager.getCapability("cells3d"));
 /** Whether it will be flown by touch: the page says how, in place of the keys. */
 const byTouch = touchFirst();
 
-/** The page loaded again with the weather set as asked, its errand to the plan forgotten. */
-function reloadWith(weather: "demo" | "live" | null): void {
-  const url = new URL(window.location.href);
-  if (weather) url.searchParams.set(WEATHER_KEY, weather);
-  else url.searchParams.delete(WEATHER_KEY);
-  url.searchParams.delete(BOARD_KEY);
-  window.location.assign(url.href);
-}
-
-/* Loaded again onto or off the recorded storm, from the button or the plan
-   (lib/studio/flight/when.ts): on to the plan, in the past moment asked for
-   where one was, and the address without the errand. */
-const boarding = link ? null : readBoarding(window.location.search);
-
 /**
- * Whether the flight will be a recorded storm: the demo's, where a link put
- * the page on it, or the history's strongest, where the radar has no
- * thunderstorm to fly at now and the history has one (asked once the page
- * is up). Not where the reader has asked for the live weather, nor on the
- * demo's own site, whose weather is its recording, nor for a link's flight,
- * which is the link's, nor for a plan in a past moment, whose sky is not the
- * radar's now.
+ * Whether the flight will be a recorded storm: the history's strongest,
+ * where the radar has no thunderstorm to fly at now and the history has one
+ * (asked once the page is up). Not where the reader has asked for the live
+ * weather, nor for a link's flight, which is the link's.
  */
-let toStorm = demoWeather;
-if (
-  historyStormBuild && !demoWeather && offered && !link && boarding?.at == null
-  && weatherChoice(window.location) !== "live"
-) {
+let toStorm = false;
+if (historyStormBuild && offered && !link && weatherChoice(window.location) !== "live") {
   void liveSkyWorthFlying().then(async (worth) => {
     if (worth === false && await findHistoryStorm()) toStorm = true;
   });
@@ -204,7 +182,7 @@ function plan(): void {
   if (!offered) return;
   // A new flight, whatever was last asked for again.
   flightReplan.set(null);
-  if (toStorm && !demoWeather) {
+  if (toStorm) {
     if (curtainDown()) return;
     void lower().then(async () => {
       const storm = await openHistoryStorm();
@@ -219,28 +197,9 @@ function plan(): void {
   aboard();
 }
 
-/** The live weather after all: the page loaded again on it where a link put it on the demo's, the storm forgotten where it was only planned. */
+/** The live weather after all: the storm forgotten, as it was only planned. */
 function keepLive(): void {
-  if (demoWeather) reloadWith("live");
-  else toStorm = false;
-}
-
-if (boarding) {
-  const url = new URL(window.location.href);
-  url.searchParams.delete(BOARD_KEY);
-  history.replaceState(history.state, "", url.href);
-}
-/** The past moment the plan is boarded in, once its window is open (or refused); null where there is none. */
-let boardedPast: Promise<unknown> | null = null;
-if (boarding && offered) {
-  const at = boarding.at;
-  if (at === null) board();
-  else {
-    boardedPast = openPastAt(at).then((opened) => {
-      if (!opened) reportNotice(get(_)("studio.flight.share.past_gone"));
-      board();
-    });
-  }
+  toStorm = false;
 }
 
 /** Whether the page is on its link's flight: from opening until that flight is over, or never got off. */
@@ -267,11 +226,7 @@ function takeOff(start: FlightStart): void {
 if (link && linked) {
   const start = link;
   const at = pastSkyAt(start, Date.now() / 1000);
-  if (at === null && showcase) {
-    // The demo's storm has no now: a flight in it without a moment of its
-    // own is flown in the whole of it (lib/showcase.ts).
-    void openShowcase().then(() => { if (linked) takeOff(start); });
-  } else if (at === null) takeOff(start);
+  if (at === null) takeOff(start);
   else {
     // Before the 3D map comes up, so it never asks for the radar's now.
     void openPastAt(at).then((opened) => {
@@ -281,9 +236,6 @@ if (link && linked) {
     });
   }
 }
-
-// On the demo's storm the plan is made in it, from the page's first moment (lib/showcase.ts).
-const showcaseOpened = showcase && !link ? openShowcase() : null;
 
 let landingElement: HTMLElement | undefined;
 let mainElement: HTMLElement | undefined;
@@ -418,9 +370,6 @@ async function lookAtRain(): Promise<void> {
   const viewport = map.getViewport();
   viewport.addEventListener("pointerdown", theirs, { once: true });
   viewport.addEventListener("wheel", theirs, { once: true, passive: true });
-  // The rain of the moment the page opens in: the past one's once its window is open.
-  await showcaseOpened;
-  await boardedPast;
   const boxes = await rainBoxes(get(archiveStep));
   await tick();
   const region = mapRegion();
@@ -465,8 +414,8 @@ onDestroy(studioOpen.subscribe((open) => {
   if (open || !studioWasOpen) return;
   unlink();
   flightReplan.set(null);
-  // Back on this page, which is the radar's now: a past window, from a link or the plan, goes. The recorded storm has no now.
-  if (!showcase && get(archiveWindow)) archiveWindow.set(null);
+  // Back on this page, which is the radar's now: a past window, from a link or the plan, goes.
+  if (get(archiveWindow)) archiveWindow.set(null);
   if (get(sharedActiveCap) === "cells3d") layerManager.setTarget("radar", MAP_TARGET);
 }));
 let flew = false;
@@ -570,7 +519,7 @@ const guides = [
       {#if offered && toStorm}
         <p class="note replay" role="status" transition:fade={{ duration: 180 }}>
           <span class="tag"><Icon icon={faBolt} /> {$_("studio.flight.page.replay_tag")}</span>
-          {$_(demoWeather ? "studio.flight.page.replay_on" : "studio.flight.page.replay")}
+          {$_("studio.flight.page.replay")}
           <button type="button" class="link" on:click={keepLive}>{$_("studio.flight.page.replay_live")}</button>
         </p>
       {/if}
@@ -868,7 +817,7 @@ const guides = [
   /* The small print under the button. */
   .go .note { flex-basis: 100%; }
   .note.data { color: #ffd08a; }
-  /* The demo's storm in place of the live radar's: said where the button is, in the button's colour. */
+  /* The history's storm in place of the live radar's: said where the button is, in the button's colour. */
   .note.replay {
     margin-top: 18px;
     max-width: 34rem;

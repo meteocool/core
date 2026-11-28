@@ -32,7 +32,6 @@ import type { AircraftState, Environment } from "./physics";
 import { approachOf, cruiseSpeed, snapshotPart } from "./plan";
 import type { FlightPlan } from "./plan";
 import type { FlightSnapshot, FlightStart } from "../flightLink";
-import { demoBackend } from "../../../weatherSource";
 import { chooseApproach, towards } from "./spawn";
 import type { Approach } from "./spawn";
 import { USUAL_BASE_KM } from "./cloudBase";
@@ -693,8 +692,8 @@ export class Pilot {
       at: new Date().toISOString(),
       where: { lon: state.lon, lat: state.lat, altitude: state.altitude, ground, ias },
       scan: scan === null ? null : new Date(scan * 1000).toISOString(),
-      // Whose weather it is flown in: the demo's recorded storm (on demo.meteocool.com, or in place of a live radar's), or the live radar's.
-      weather: demoBackend ? "demo" : "live",
+      // Whose weather it is flown in: the live radar's, a past window's included (src/weatherSource.ts).
+      weather: "live",
       site: typeof window === "undefined" ? null : window.location.host,
       aircraft: this.flightPlan.aircraft,
       state: flying,

@@ -29,7 +29,7 @@ test("a past moment goes into a link as UTC to the minute, and comes back on its
   const query = flightLinkQuery(start);
   assert.match(query, /^fly=45\.2500,14\.0500&hdg=130&alt=FL120&spd=250kt&at=2026-10-08T17:30Z&view=outside$/);
   assert.equal(readFlightLink(`?${query}`)?.at, OCT8);
-  assert.equal(withoutFlightLink(`?${query}&weather=demo`), "?weather=demo");
+  assert.equal(withoutFlightLink(`?${query}&weather=live`), "?weather=live");
 });
 
 test("a link's moment is read with or without seconds and a zone, UTC where it names none, onto the step before", () => {

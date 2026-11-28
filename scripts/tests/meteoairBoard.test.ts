@@ -19,24 +19,18 @@ const state = (patch: Partial<FlightState> = {}): FlightState => ({
 /* Which board, and for which flights. */
 
 test("each site flies on its own board's widget, a dev server on the test key, and a build of no known site on none", () => {
-  assert.equal(boardSitekey({ mode: "next", dev: false, demoWeather: false }), BOARD_SITEKEYS.next);
-  assert.equal(boardSitekey({ mode: "demo", dev: false, demoWeather: false }), BOARD_SITEKEYS.demo);
-  assert.equal(boardSitekey({ mode: "development", dev: true, demoWeather: false }), TEST_SITEKEY);
-  assert.equal(boardSitekey({ mode: "production", dev: false, demoWeather: false }), BOARD_SITEKEYS.production);
-  assert.equal(new Set(Object.values(BOARD_SITEKEYS)).size, 3);
-  assert.equal(boardSitekey({ mode: "localstack", dev: false, demoWeather: false }), null);
+  assert.equal(boardSitekey({ mode: "next", dev: false }), BOARD_SITEKEYS.next);
+  assert.equal(boardSitekey({ mode: "demo", dev: false }), null);
+  assert.equal(boardSitekey({ mode: "development", dev: true }), TEST_SITEKEY);
+  assert.equal(boardSitekey({ mode: "production", dev: false }), BOARD_SITEKEYS.production);
+  assert.equal(new Set(Object.values(BOARD_SITEKEYS)).size, 2);
+  assert.equal(boardSitekey({ mode: "localstack", dev: false }), null);
 });
 
-test("a live site flying the demo's storm in place of its own weather has no board", () => {
-  assert.equal(boardSitekey({ mode: "next", dev: false, demoWeather: true }), null);
-  assert.equal(boardSitekey({ mode: "demo", dev: false, demoWeather: true }), BOARD_SITEKEYS.demo);
-});
-
-test("a flight through a past moment starts no board flight, except in the demo's own recorded storm", () => {
-  assert.equal(boardFlight({ sitekey: "key", pastWindow: false, showcase: false }), true);
-  assert.equal(boardFlight({ sitekey: "key", pastWindow: true, showcase: false }), false);
-  assert.equal(boardFlight({ sitekey: "key", pastWindow: true, showcase: true }), true);
-  assert.equal(boardFlight({ sitekey: null, pastWindow: false, showcase: false }), false);
+test("a flight through a past moment starts no board flight", () => {
+  assert.equal(boardFlight({ sitekey: "key", pastWindow: false }), true);
+  assert.equal(boardFlight({ sitekey: "key", pastWindow: true }), false);
+  assert.equal(boardFlight({ sitekey: null, pastWindow: false }), false);
 });
 
 /* The track. */

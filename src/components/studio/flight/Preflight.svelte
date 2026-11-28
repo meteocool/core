@@ -53,7 +53,7 @@ import { destination, distanceM } from "../../../lib/studio/flight/geo";
 import { FLIGHT_STYLE } from "../../../lib/studio/flight/pilot";
 import {
   AIRCRAFT, ALTITUDE_RANGE, atKnots, briefing, flightLevel, headed, knotsRange, levelled, planFrom, retargeted,
-  showcasePlan, startedAt, STRIKE_WINDOW_MIN,
+  startedAt, STRIKE_WINDOW_MIN,
 } from "../../../lib/studio/flight/plan";
 import type { FlightPlan } from "../../../lib/studio/flight/plan";
 import {
@@ -70,7 +70,6 @@ import { shareAvailable, shareIcon } from "../../../lib/shareSupport";
 import { followSideways } from "../../../lib/sideways";
 import { lift } from "../../../lib/curtain";
 import { archiveStep, archiveWindow, cloudsTime, shareDialog } from "../../../stores";
-import { demoBackend, demoWeather } from "../../../weatherSource";
 import { addDays, format, getHours, getMinutes, set, startOfDay } from "date-fns";
 import getDfnLocale from "../../../locale/locale";
 import { flightReplan, studioFlightOnly } from "../../../lib/studio/store";
@@ -126,8 +125,8 @@ let tiles = stage.stormTiles();
 let strikes = recentStrikes();
 let systems = ranked(tiles, strikes);
 
-/** The plan the flight would fly unasked, from the storms listed now: over the demo's storm, the start chosen for it by hand. */
-const proposed = (): FlightPlan => (demoBackend && systems.length ? showcasePlan(systems[0], FLIGHT_STYLE) : null) ?? planFrom(
+/** The plan the flight would fly unasked, from the storms listed now. */
+const proposed = (): FlightPlan => planFrom(
   systems.length ? approachTo(systems[0], tiles, ground) : clearSkyStart(look.lon, look.lat, look.bearing, ground),
   FLIGHT_STYLE,
 );
@@ -236,26 +235,24 @@ function named(system: StormSystem): string {
 function setTarget(event: Event): void {
   const system = systems[Number((event.currentTarget as HTMLSelectElement).value)];
   if (!system) return;
-  // The demo's storm from where it was chosen by hand to be flown at, however it was picked.
-  change((demoBackend ? showcasePlan(system, plan.style) : null) ?? retargeted(plan, system, tiles));
+  change(retargeted(plan, system, tiles));
   manual = false;
   frame();
 }
 
 /* When it is flown: on the flight's own page only, where nothing else says
-   it (lib/studio/flight/when.ts); in the app's Studio, whatever the map shows.
-   Not on the demo's site, whose only weather is its recorded storm. */
-const whenOffered = get(studioFlightOnly) && import.meta.env?.MODE !== "demo";
+   it (lib/studio/flight/when.ts); in the app's Studio, whatever the map shows. */
+const whenOffered = get(studioFlightOnly);
 const dayOf = (ms: number) => startOfDay(ms).getTime();
 const nextDay = (ms: number) => addDays(ms, 1).getTime();
 const minuteOf = (ms: number) => getHours(ms) * 60 + getMinutes(ms);
 const clock = (day: number, minute: number) => Math.floor(
   set(day, { hours: Math.floor(minute / 60), minutes: minute % 60, seconds: 0, milliseconds: 0 }).getTime() / 1000,
 );
-/** What the archive keeps, and its days, newest first: the live weather's, which the recorded storm's page does not know. */
+/** What the archive keeps, and its days, newest first. */
 let coverage: ArchiveCoverage | null = null;
 let days: number[] = [];
-if (whenOffered && !demoWeather) {
+if (whenOffered) {
   void loadCoverage().then((kept) => {
     coverage = kept;
     days = kept ? coverageDays(kept, dayOf, nextDay).reverse() : [];
@@ -263,7 +260,7 @@ if (whenOffered && !demoWeather) {
   // The history's strongest storm, offered as the recorded one.
   if (historyStormBuild) void findHistoryStorm();
 }
-$: when = whenOf(demoWeather, $archiveWindow, $archiveStep, $historyStorm);
+$: when = whenOf($archiveWindow, $archiveStep, $historyStorm);
 $: whenDay = when.kind === "past" ? dayOf(when.at * 1000) : null;
 $: whenValue = whenDay === null ? when.kind : String(whenDay);
 $: dayOptions = whenDay !== null && !days.includes(whenDay) ? [whenDay, ...days] : days;
@@ -525,7 +522,7 @@ function keydown(event: KeyboardEvent): void {
           <div class="when-pick">
             <select id="preflight-when" value={whenValue} on:change={setDay}>
               <option value="now">{$_("studio.flight.plan.when_now")}</option>
-              {#if demoWeather || $historyStorm}
+              {#if $historyStorm}
                 <option value="storm">{$_("studio.flight.plan.when_storm")}</option>
               {/if}
               {#each dayOptions as day (day)}

@@ -8,34 +8,22 @@
  * A past moment, the storm's too, opens a past window ending on it, which
  * the 3D map, its radar and its strikes then answer for; the page says so
  * only in the plan. Nothing is loaded again for it.
- *
- * A link from before, flown in the demo's recorded storm, is on the demo's
- * backend (src/weatherSource.ts), settled as a page loads: off it, the page
- * loads again and goes straight back on to the plan (`board`), at the
- * moment chosen where one was.
  */
 import { get } from "svelte/store";
 import { archiveWindow } from "../../../stores";
-import { demoWeather, WEATHER_KEY } from "../../../weatherSource";
 import { onGrid, windowAround } from "../../archive";
 import type { ArchiveCoverage, ArchiveWindow } from "../../archive";
 import { loadCoverage } from "../../archiveCoverage";
-import { readMoment, writeMoment } from "../flightLink";
-import { curtainDown, lower } from "../../curtain";
 import { findHistoryStorm } from "./stormOfHistory";
 import type { HistoryStorm } from "./stormOfHistory";
 
 export type FlightWhen = { kind: "now" } | { kind: "storm" } | { kind: "past"; at: number };
 
-/** On the address, to go straight on to the plan once the page has loaded: `1` in the radar's now, or a past moment. */
-export const BOARD_KEY = "board";
-
 /** The time of day the plan offers on a day picked: late afternoon, when thunderstorms are at their height. */
 export const DEFAULT_MINUTE = 16 * 60;
 
-/** When the page's flight is flown, from its weather, the window open on it and the history's storm. */
-export function whenOf(demo: boolean, past: ArchiveWindow | null, step: number | null, storm: HistoryStorm | null = null): FlightWhen {
-  if (demo) return { kind: "storm" };
+/** When the page's flight is flown, from the window open on it and the history's storm. */
+export function whenOf(past: ArchiveWindow | null, step: number | null, storm: HistoryStorm | null = null): FlightWhen {
   if (!past || step === null) return { kind: "now" };
   return storm && step === storm.at && past.end === storm.at ? { kind: "storm" } : { kind: "past", at: step };
 }
@@ -54,29 +42,6 @@ export function momentOn(
   if (!coverage) return null;
   const at = onGrid(clock(day, Math.max(0, Math.min(1435, Math.round(minute / 5) * 5))));
   return Math.min(Math.max(at, coverage.since), onGrid(coverage.until));
-}
-
-/** The address that loads the page again on `weather`, straight back on to the plan, at `at` where given. */
-export function boardingUrl(href: string, weather: "demo" | "live" | null, at: number | null): string {
-  const url = new URL(href);
-  if (weather) url.searchParams.set(WEATHER_KEY, weather);
-  else url.searchParams.delete(WEATHER_KEY);
-  url.searchParams.set(BOARD_KEY, at === null ? "1" : writeMoment(at));
-  return url.href;
-}
-
-/** Whether an address asks to go straight on to the plan, and in which past moment; null where it does not ask. */
-export function readBoarding(search: string): { at: number | null } | null {
-  const asked = new URLSearchParams(search).get(BOARD_KEY);
-  if (asked === null) return null;
-  return { at: readMoment(asked.trim()) };
-}
-
-/** The page loaded again on the live weather, off a link's demo storm, through black, and on to the plan. */
-async function reloadOnto(weather: "live", at: number | null): Promise<void> {
-  if (curtainDown()) return;
-  await lower();
-  window.location.assign(boardingUrl(window.location.href, weather, at));
 }
 
 /**
@@ -102,16 +67,11 @@ export async function openHistoryStorm(): Promise<HistoryStorm | null> {
 }
 
 /**
- * The page's flight flown at `next`: the window opened or closed, or the
- * page loaded again off a link's demo storm. Where it is the history's
- * storm, that storm, for the plan to fly at.
+ * The page's flight flown at `next`: the window opened or closed. Where it
+ * is the history's storm, that storm, for the plan to fly at.
  */
 export async function flyWhen(next: FlightWhen): Promise<HistoryStorm | null> {
-  if (next.kind === "storm") return demoWeather ? null : openHistoryStorm();
-  if (demoWeather) {
-    await reloadOnto("live", next.kind === "past" ? next.at : null);
-    return null;
-  }
+  if (next.kind === "storm") return openHistoryStorm();
   if (next.kind === "now") {
     if (get(archiveWindow)) archiveWindow.set(null);
     return null;

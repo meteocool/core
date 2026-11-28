@@ -4,7 +4,7 @@
  * base64url under `s`. Read back as it is, unchecked past being an object;
  * the flight takes from it what it knows (lib/studio/flight/pilot.ts,
  * `resume`), and the page whose weather it was flown in (src/weatherSource.ts,
- * `weather`).
+ * `weather`: `"live"` or absent).
  *
  * On its own and importing nothing, so the page can read it before it has
  * settled anything else.

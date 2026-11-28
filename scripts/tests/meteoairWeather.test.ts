@@ -6,14 +6,15 @@ import { flightLinkUrl } from "../../src/lib/studio/flightLink.ts";
 
 const at = (pathname: string, search = "", hash = "") => ({ pathname, search, hash });
 
-test("only the flight's page takes the demo's weather from its address", () => {
+test("only the flight's page takes the live weather from its address", () => {
   assert.ok(isFlightPage(at("/meteoair.html")) && isFlightPage(at("/meteoair")) && isFlightPage(at("/", "", "#meteoair")));
   assert.ok(!isFlightPage(at("/")) && !isFlightPage(at("/index.html", "", "#map")));
-  assert.equal(weatherChoice(at("/meteoair.html", "?weather=demo")), "demo");
   assert.equal(weatherChoice(at("/meteoair.html", "?weather=LIVE")), "live");
+  // A recorded storm no longer served: the live weather, as if nothing were asked.
+  assert.equal(weatherChoice(at("/meteoair.html", "?weather=demo")), null);
   assert.equal(weatherChoice(at("/meteoair.html", "?weather=other")), null);
   // The radar map never: a link there with it is the live map.
-  assert.equal(weatherChoice(at("/", "?weather=demo")), null);
+  assert.equal(weatherChoice(at("/", "?weather=live")), null);
 });
 
 test("a storm is worth flying with a heavy core and lightning going on in it, not rain alone", () => {
@@ -23,25 +24,9 @@ test("a storm is worth flying with a heavy core and lightning going on in it, no
   assert.ok(!worthFlying([]));
 });
 
-test("a flight over the demo's storm says so in its link", () => {
+test("a flight's link carries no weather of its own", () => {
   const start = { lat: 45.3, lon: 9.3, heading: null, altitude: null, speed: null, view: "cockpit" as const };
-  assert.ok(flightLinkUrl("https://meteocool.com", start, true).endsWith("&weather=demo"));
-  assert.ok(!flightLinkUrl("https://meteocool.com", start, false).includes("weather="));
-});
-
-test("the demo's Lombardy storm is flown at from over the Alps, at FL130 and 256 kt", async () => {
-  const { showcasePlan, flightLevel } = await import("../../src/lib/studio/flight/plan.ts");
-  const { indicatedFromTrue } = await import("../../src/lib/studio/flight/atmosphere.ts");
-  const { bearingDeg } = await import("../../src/lib/studio/flight/geo.ts");
-  const storm = { lon: 9.31, lat: 45.34, radiusKm: 80, peakDbz: 60, strength: 1, strikes: 85, tiles: 4, extent: [] };
-  const plan = showcasePlan(storm, "realistic" as never);
-  assert.ok(plan);
-  assert.ok(Math.abs(plan.lon - 10.24) < 1e-9 && Math.abs(plan.lat - 46.31) < 1e-9);
-  assert.equal(flightLevel(plan.altitude), "FL130");
-  assert.equal(Math.round(indicatedFromTrue(plan.tas, plan.altitude) * 1.943844), 256);
-  assert.ok(Math.abs(plan.heading - bearingDeg(10.24, 46.31, 9.31, 45.34)) < 1e-9 && plan.aimed);
-  // Any other storm keeps the usual rules.
-  assert.equal(showcasePlan({ ...storm, lon: 2.3, lat: 48.8 }, "realistic" as never), null);
+  assert.ok(!flightLinkUrl("https://meteocool.com", start).includes("weather="));
 });
 
 test("a flight's link is made on app.meteocool.com on production, which the apps claim; elsewhere on its own site", async () => {
@@ -51,10 +36,13 @@ test("a flight's link is made on app.meteocool.com on production, which the apps
   assert.equal(flightLinkOrigin("https://next.meteocool.com", false), "https://next.meteocool.com");
 });
 
-test("a moment shared over the demo's storm is flown over it again, unless the address says otherwise", async () => {
+test("a moment shared over the old recorded storm opens on the live weather, and its link still reads", async () => {
   const { writeSnapshot } = await import("../../src/lib/studio/snapshot.ts");
+  const { readFlightLink } = await import("../../src/lib/studio/flightLink.ts");
   const demo = writeSnapshot({ weather: "demo" });
-  assert.equal(weatherChoice(at("/meteoair.html", `?fly=45.3,9.3&s=${demo}`)), "demo");
+  assert.equal(weatherChoice(at("/meteoair.html", `?fly=45.3,9.3&s=${demo}`)), null);
+  assert.equal(weatherChoice(at("/meteoair.html", `?fly=45.3,9.3&s=${demo}&weather=demo`)), null);
+  assert.equal(readFlightLink(`?fly=45.3,9.3&s=${demo}&weather=demo`)?.lat, 45.3);
   assert.equal(weatherChoice(at("/meteoair.html", `?fly=45.3,9.3&s=${writeSnapshot({ weather: "live" })}`)), "live");
   assert.equal(weatherChoice(at("/meteoair.html", `?fly=45.3,9.3&s=${demo}&weather=live`)), "live");
   assert.equal(weatherChoice(at("/", `?s=${demo}`)), null);
