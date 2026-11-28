@@ -4,7 +4,7 @@
   import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDeparture";
   import { FLIGHT_PAGE_HASH } from "../lib/studio/flightPage";
   import MiniMap from "./MiniMap.svelte";
-  import { createEventDispatcher } from "svelte";
+  import { createEventDispatcher, onDestroy } from "svelte";
   import * as attributions from "../layers/attributions";
   import { DeviceDetect as dd } from "../lib/DeviceDetect";
   import { postToNative } from "../lib/nativeBridge";
@@ -13,6 +13,8 @@
   import { FEATURES } from "../features";
   import { toolbarTransitionEnd } from "../lib/toolbarTransition";
   import { selectedStorm } from "../stores";
+  import { meteoairNew } from "../lib/whatsNew";
+  import NewBubble from "./NewBubble.svelte";
 
   export let layerManager;
 
@@ -30,6 +32,11 @@
   ].filter((tile) => capabilityEnabled(tile.needs ?? tile.layer)
     // meteoair's tile only where this build offers the flight (features.ts).
     && (tile.layer !== "meteoair" || FEATURES.meteoair));
+
+  // The apps' own layers button wears the bubble the web's toggle does here.
+  onDestroy(meteoairNew.subscribe((isNew) => {
+    if (dd.isApp()) postToNative(isNew ? "layerSwitcherNew" : "layerSwitcherNotNew");
+  }));
 
   // Rain & thunderstorms is what this app is for, so it leads: a wide hero
   // across the top, the rest paired two across beneath it. An odd tile out in
@@ -250,6 +257,14 @@
     text-align: center;
   }
 
+  /* Over the sky's top corner, clear of the plane and the caption. */
+  .cell.flight .tileBubble {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 100;
+  }
+
   /* The hero is the primary layer, so its caption is scaled with the card
      rather than left at the secondary tiles' size. */
   .cell.hero :global(.label) {
@@ -266,10 +281,11 @@
   <button
     type="button"
     class="lsToggle glass glass-pill"
-    aria-label={$_("chrome.layer_switcher")}
+    aria-label={$meteoairNew ? `${$_("chrome.layer_switcher")}, ${$_("chrome.new")}` : $_("chrome.layer_switcher")}
     title={$_("chrome.layer_switcher")}
     on:click={open}>
     <Icon icon={faLayerGroup} class="lsIcon" />
+    {#if $meteoairNew}<NewBubble corner />{/if}
   </button>
 {/if}
 
@@ -282,6 +298,7 @@
             <button type="button" class="cell flight" on:click={fly}>
               <span class="plane" aria-hidden="true"><Icon icon={faPlaneDeparture} /></span>
               <span class="label">{tile.label}</span>
+              {#if $meteoairNew}<span class="tileBubble"><NewBubble /></span>{/if}
             </button>
           {:else}
           <div

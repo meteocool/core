@@ -29,6 +29,9 @@ export type NativeMessage =
   /** The flight game came up, and went: an app that says it can (`NativeCapabilities.flight`) turns to landscape and puts its bars away meanwhile. */
   | "flightEntered"
   | "flightLeft"
+  /** The app's layers button wears the "new" bubble, or puts it away (lib/whatsNew.ts): on every page load, and on every change. */
+  | "layerSwitcherNew"
+  | "layerSwitcherNotNew"
   /** A link to send, as `share:` and the JSON of a `NativeShare`; see lib/share.ts. */
   | `share:${string}`;
 

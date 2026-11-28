@@ -94,6 +94,7 @@ import DragPan from "ol/interaction/DragPan";
 import { noModifierKeys, primaryAction } from "ol/events/condition";
 import type OlMap from "ol/Map";
 import type MapBrowserEvent from "ol/MapBrowserEvent";
+import { meteoairPageSeen } from "../../lib/whatsNew";
 
 export let layerManager: LayerManager;
 
@@ -425,6 +426,8 @@ onDestroy(studioFlying.subscribe((flying) => {
 }));
 
 $: aloft = $sharedActiveCap === "cells3d" || linked;
+// The page's words up: meteoair is no longer news (lib/whatsNew.ts). Not a link's flight straight into the air.
+$: if (!aloft) meteoairPageSeen();
 // Before the page goes for the 3D map: the map is home before its place on the page is.
 $: if (aloft) homeMap();
 
