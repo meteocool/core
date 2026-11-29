@@ -14,19 +14,17 @@ import { defineConfig, devices } from "@playwright/test";
  * the iOS app's web view, and a desktop Chromium.
  *
  * `npm run test:ui:record` (UI_RECORD=1) runs the recorder instead of the
- * specs, against staging, or demo with UI_RECORD_FROM=demo.
+ * specs, against the dev server's default backend, next.
  */
 const PORT = 8130;
 const recording = Boolean(process.env.UI_RECORD);
 
-/** The dev server's proxy targets (vite.config.ts): staging unless told otherwise. Only the recorder reaches them. */
-const backend: Record<string, string> = process.env.UI_RECORD_FROM === "demo"
-  ? {
-    MC_API: "https://api-demo.meteocool.com",
-    MC_DATA: "https://data-demo.meteocool.com",
-    MC_TILES: "https://assets-demo.meteocool.com",
-  }
-  : {};
+/**
+ * The dev server's proxy targets (vite.config.ts): nowhere, for the specs. A
+ * request a page sends as it closes is past the test's answers, and would
+ * reach the backend otherwise. The recorder reaches the server's default.
+ */
+const nowhere = Object.fromEntries(["API", "SOCKET", "AIR", "DATA", "TILES", "GEOCODING"].map((name) => [`MC_${name}`, "http://127.0.0.1:9"]));
 
 export default defineConfig({
   testDir: "tests/ui",
@@ -60,6 +58,6 @@ export default defineConfig({
     // fails the run outright (--strictPort) rather than testing the wrong app.
     reuseExistingServer: false,
     timeout: 120_000,
-    env: backend,
+    env: recording ? {} : nowhere,
   },
 });

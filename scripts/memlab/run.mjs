@@ -4,8 +4,13 @@
  * scenario, and records what its web content process holds.
  *
  *   node scripts/memlab/run.mjs [--scenario mixed|playzoom|threed] [--cycles 2]
- *     [--backend staging|demo] [--device <udid>] [--port 8131] [--label name]
+ *     [--live] [--device <udid>] [--port 8131] [--label name]
  *     [--app path/to/meteocool.app]
+ *
+ * The weather is a fixed past window, the same every run: 2026-11-25 14:00 to
+ * 16:00 UTC, thunderstorms from Provence to Corsica, the day the UI tests
+ * are recorded from too. `--live` runs on the
+ * live map instead, whatever its weather.
  *
  * With `--app`, a Debug simulator build of the iOS app is installed and runs
  * the scenario in its own web view instead of Safari.
@@ -31,16 +36,18 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, arg, i, all
 }, []));
 const scenario = args.scenario ?? "mixed";
 const cycles = Number(args.cycles ?? 2);
-const backend = args.backend ?? "staging";
+const live = Boolean(args.live);
 const port = Number(args.port ?? 8131);
 const label = args.label ?? `${scenario}-${new Date().toISOString().replace(/[:.]/g, "-")}`;
 const DEVICE_NAME = "memlab iPhone";
 
-const BACKENDS = {
-  staging: {},
-  demo: { MC_API: "https://api-demo.meteocool.com", MC_DATA: "https://data-demo.meteocool.com", MC_TILES: "https://assets-demo.meteocool.com" },
-};
-Object.assign(process.env, BACKENDS[backend]);
+/**
+ * The pinned day's window as a link opens it (lib/deepLink.ts), over the storms, where the 3D map looks
+ * at them and how far off Germany the zoom tour goes; the live map over Germany.
+ */
+const WEATHER = live
+  ? { query: "latLonZ=50.5,9.5,6", focus: [48.1, 11.6], tour: [0, 0] }
+  : { query: "from=20261125T1400Z&to=20261125T1600Z&latLonZ=43.4,6.0,6", focus: [43.4, 6.0], tour: [-7.1, -3.5] };
 
 const sh = async (cmd, ...rest) => (await execFile(cmd, rest, { maxBuffer: 64 * 1024 * 1024 })).stdout;
 
@@ -99,7 +106,13 @@ function memlabPlugin() {
       if (!/^\/ios\.html$/.test(ctx.path)) return html;
       return [
         // The app opens ios.html with nothing in its query, so the scenario is handed over here.
-        { tag: "script", children: `window.__memlabRun = ${JSON.stringify({ scenario, cycles, run: label })};`, injectTo: "head-prepend" },
+        { tag: "script", children: `window.__memlabRun = ${JSON.stringify({ scenario, cycles, run: label, focus: WEATHER.focus, tour: WEATHER.tour })};`, injectTo: "head-prepend" },
+        // The weather's window and view, for the app too, which opens the page with nothing in its query: before the page reads its address.
+        {
+          tag: "script",
+          children: `if (!/[?&](from|latLonZ)=/.test(location.search)) history.replaceState(null, "", location.pathname + (location.search ? location.search + "&" : "?") + ${JSON.stringify(WEATHER.query)} + location.hash);`,
+          injectTo: "head-prepend",
+        },
         { tag: "script", attrs: { src: "/scripts/memlab/probe.js" }, injectTo: "head-prepend" },
         { tag: "script", attrs: { type: "module", src: "/scripts/memlab/driver.js" }, injectTo: "body" },
       ];
@@ -155,7 +168,7 @@ async function launchApp(udid) {
 
 async function main() {
   const udid = await device();
-  console.log(`memlab: ${scenario} ×${cycles} on ${backend}, simulator ${udid}`);
+  console.log(`memlab: ${scenario} ×${cycles} on ${live ? "the live map" : "2026-11-25"}, simulator ${udid}`);
   await boot(udid);
 
   const server = await createServer({
@@ -177,7 +190,7 @@ async function main() {
     // A fresh Safari each run: nothing left from the last one in its process.
     await execFile("xcrun", ["simctl", "terminate", udid, "com.apple.mobilesafari"]).catch(() => {});
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    const url = `http://localhost:${port}/ios.html?memlab=${scenario}&cycles=${cycles}&run=${encodeURIComponent(label)}&latLonZ=50.5,9.5,6`;
+    const url = `http://localhost:${port}/ios.html?memlab=${scenario}&cycles=${cycles}&run=${encodeURIComponent(label)}&${WEATHER.query}`;
     await sh("xcrun", "simctl", "openurl", udid, url);
   }
 
@@ -246,7 +259,7 @@ async function main() {
     phases.set(key, p);
   }
   const summary = {
-    label, scenario, cycles, backend, udid,
+    label, scenario, cycles, weather: live ? "live" : "2026-11-25", udid,
     finished: done, pageStarts, contentProcesses: seenPages.size,
     peakContent: Math.max(...rows.map((r) => r.content)),
     peakGpuEst: Math.max(...rows.map((r) => r.probe?.gpuMB ?? 0)),

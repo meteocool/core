@@ -14,7 +14,7 @@ interface WindowFrame { tile_id: string; values?: { tile_id: string } | null }
  * says the date and is the way back to live, and the link carries it.
  *
  * The archive's routes are answered by tests/ui/archive.ts. The window is an
- * hour on the recording's evening: Wednesday 4 November, 20:00 to 21:00 in
+ * hour of an evening three weeks before it: Wednesday 4 November, 20:00 to 21:00 in
  * Berlin, the tests' time zone, which is 19:00 to 20:00 UTC.
  */
 const START = Date.UTC(2026, 10, 4, 19, 0) / 1000;
@@ -72,12 +72,12 @@ test("the Archive pill opens the picker, with the days the archive keeps", async
   await archivePill(page).click();
   const dialog = archiveDialog(page);
   await expect(dialog).toBeVisible();
-  // Its first day to its last, both in part: 6 October to 5 November in Berlin.
+  // Its first day to its last, both in part: 26 October to 25 November in Berlin.
   const kept = dialog.getByRole("group", { name: "Day" }).locator("button:enabled");
-  await expect(kept).toHaveCount(5);
+  await expect(kept).toHaveCount(25);
   await expect(dialog.getByRole("button", { name: "Next month" })).toBeDisabled();
   await dialog.getByRole("button", { name: "Previous month" }).click();
-  await expect(kept).toHaveCount(26);
+  await expect(kept).toHaveCount(6);
   await expect(dialog.getByRole("button", { name: "Previous month" })).toBeDisabled();
   await expect(dialog.getByRole("button", { name: "Open" })).toBeEnabled();
 });

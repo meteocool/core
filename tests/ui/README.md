@@ -21,25 +21,19 @@ A run never reaches a backend. `test.ts` gives every spec a page that:
 - answers the backend's requests (`/v3`, `/cells`, `/storms`, `/sweeps`, `/mesocyclones`,
   `/lightning_cache`, `/stations`, `/geocoding`, see `offline.ts`) from
   `fixtures/api/*.json`, keyed by method and path (the query is ignored);
-- answers `/storms/groups` from `fixtures/api/GET_storms_groups.json`,
-  written by hand until a backend serves the route: four groups of the
-  recorded storms, whose active ones were given `rating`, `notable` and
-  `group` by hand too (the ended and merged ones are left as an older
-  backend sends them). A re-recording from a backend without the route
-  records its 404 and storms without the fields; write both again by hand
-  after it. `storm-groups.spec.ts` serves the older shape itself;
+- answers `/storms/groups` from the recorded systems, whose outlines are
+  stand-ins: an archive keeps none (`groupsThen` in `pinned.ts`).
+  `storm-groups.spec.ts` serves the shape of a backend without the route, or
+  without ratings, itself;
 - answers `/storms/{id}`, which the app asks for no storm while it is
   recorded, from the recorded `/storms` listing: each storm's own list copy,
   with no history (`storms.ts`). A KONRAD3D cell is rare in a recording, so
   the specs about one serve a pair kept from 2026-10-11
   (`fixtures/konrad3d/tracks.json`), moved onto the recording's clock;
 - answers `/sweeps` from every view's listing, merged (`record.ts`), with
-  each site's `rhohv`, `zdr`, `shear` and `divergence` added by hand until a
-  recording has them: German radars the coefficient and ZDR at their lowest
-  tilt, German and French radars shear and divergence at every dealiased
-  velocity tilt, Czech ones from 3.2 degrees; the objects themselves are
-  Borkum's real ones (`fixtures/sweeps`). A re-recording from next replaces
-  them with the real listing. And it answers
+  each site's `rhohv`, `zdr`, `shear` and `divergence` made where the
+  backend had none that day (`sweepsThen` in `pinned.ts`); the objects
+  themselves are Borkum's real ones (`fixtures/sweeps`). And it answers
   every station's `/stations/{station}/observations` from München-Stadt's
   day (`fixtures/api/GET_stations_station_observations.json`);
 - answers the echo tops and VIL (`/v3/radar/echotop18`, `echotop45`,
@@ -49,13 +43,10 @@ A run never reaches a backend. `test.ts` gives every spec a page that:
 - answers the United States' composite and column products
   (`/v3/radar/us`, `us/colmax`, `us/echotop18`, `us/vil`) with a 404,
   written by hand: the recording is from before a backend served them, and
-  a page that finds none draws Europe alone, as demo does;
+  a page that finds none draws Europe alone;
 - answers `/v3/status` from `fixtures/api/GET_v3_status.json`, written by
-  hand until staging serves the route: every component `ok` for the
-  recorded views, its times the recording's. `status.spec.ts` serves its own
-  variants. A re-recording from a backend that has the route replaces it;
-  one from a backend that answers 404 records that 404, so write the
-  fixture again by hand after it (the variants start from it);
+  hand: every component `ok` for the recorded views, its times the
+  recording's. `status.spec.ts` serves its own variants;
 - draws every map tile blank: radar, value tiles and the basemap; a value
   tile is a 512-pixel greyscale PNG of zeros, which decodes as a real one does;
 - connects the socket to a stand-in that confirms the namespace asked for
@@ -67,7 +58,7 @@ A run never reaches a backend. `test.ts` gives every spec a page that:
   naming the request.
 
 So the same commit always gives the same result, whatever the weather or the
-state of staging and demo.
+state of next.
 
 ## Re-recording
 
@@ -75,15 +66,32 @@ When the app starts asking for something new, or an answer's shape changes,
 the failing test names the request. Then:
 
 ```
-npm run test:ui:record                     # from staging
-UI_RECORD_FROM=demo npm run test:ui:record # from demo
+npm run test:ui:record   # from next, the dev server's default backend
 ```
 
-`record.ts` opens the app on a phone and a desktop, lets each settle, and
-replaces `fixtures/api` and `recording.json`. It visits the views in its
-`VIEWS`: a spec that opens a new one adds it there. A new endpoint also needs
-its path in `offline.ts`'s `API_PATHS`. Record when there is rain on the map, and
-review the diff before committing it: it is test data from then on.
+The recording is never of the live map. `record.ts` opens every view in its
+`VIEWS` as a link into one past window, on a phone and a desktop:
+2026-11-25, 14:00 to 16:00 UTC, with thunderstorms from Provence to Corsica
+(`from=20261125T1400Z&to=20261125T1600Z`, `src/lib/deepLink.ts`). The tests'
+clock stands just after the window's end, and `pinned.ts` turns the window's
+answers into what the live map would have been answered then:
+
+- the timeline's observations, each network's newest frame, the storms (one
+  still seen then is active again, at the place its path had got to), their
+  systems, volumes, sweeps and strikes, the weather stations and the snow
+  are the window's;
+- what no archive keeps is carried over from the fixtures there are, moved
+  onto the clock: the forecasts, the status, the newest column maxima, the
+  motion arrows, the mesocyclones (none), and the 404s of the products not
+  made then. These are older than the window, and their weather is not its.
+
+The window does not change, so recording again gives the same again but for
+tile ids and anything the backend has since made anew. Review the diff before
+committing it: it is test data from then on. A spec that opens a new view adds it to
+`VIEWS`, and a new endpoint also needs its path in `offline.ts`'s `API_PATHS`
+and, if an archive answers it, its line in `record.ts`. To record another
+day, change `WINDOW` in `pinned.ts`, and the storms the storm specs name by
+the end of their id.
 
 ## Writing a spec
 

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/** Central Germany, where the demo storm's radar is: the radar map, at a country's zoom. */
+/** Central Germany: the radar map, at a country's zoom. */
 export const RADAR_VIEW = "/?layer=radar&latLonZ=50.50000,9.50000,6.00";
 
 /** Open the radar map and wait for the player, which opens by itself on it. */

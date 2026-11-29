@@ -105,8 +105,8 @@ test("a moment shared with a storm cut open opens on that storm cut open, the cu
     return pilot.inspected && { lon: pilot.inspected.mark.lon, lat: pilot.inspected.mark.lat, mode: pilot.inspected.mode, cut: pilot.cutSetting };
   });
 
-  // West towards the recorded storms over the Gulf of Lion.
-  await page.goto("/meteoair.html?latLonZ=43.30000,4.40000,7.00&fly=43.3000,4.7000&hdg=265&alt=FL120&spd=280kt&view=outside");
+  // East towards the recorded storms over Provence.
+  await page.goto("/meteoair.html?latLonZ=43.60000,5.20000,7.00&fly=43.6000,5.0000&hdg=060&alt=FL120&spd=280kt&view=outside");
   await expect(deck).toBeVisible({ timeout: 150_000 });
   await curtainUp(page);
   // A storm marked in the view, looked into (I), cut open (I again), turned and pushed deeper.
@@ -152,8 +152,8 @@ test("with the radar beams switched on in the settings, a storm looked into has 
       .filter((label) => Number(getComputedStyle(label).opacity) > 0)
       .map((label) => label.querySelector("span")?.textContent ?? ""));
 
-    // West towards the recorded storms over the Gulf of Lion, which France's radars saw from all round.
-    await page.goto("/meteoair.html?latLonZ=43.30000,4.40000,7.00&fly=43.3000,4.7000&hdg=265&alt=FL120&spd=280kt&view=outside");
+    // East towards the recorded storms over Provence, which several of France's radars saw.
+    await page.goto("/meteoair.html?latLonZ=43.60000,5.20000,7.00&fly=43.6000,5.0000&hdg=060&alt=FL120&spd=280kt&view=outside");
     await expect(deck).toBeVisible({ timeout: 150_000 });
     await curtainUp(page);
     await expect.poll(() => page.evaluate(() => (window as any).flightPilot.telemetry.marks.length), { timeout: 60_000 }).toBeGreaterThan(0);

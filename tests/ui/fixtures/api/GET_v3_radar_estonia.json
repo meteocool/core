@@ -2,11 +2,11 @@
  "status": 200,
  "contentType": "application/json",
  "json": {
-  "processed_time": 1793836545,
-  "upstream_time": 1793836500,
-  "tile_id": "204fd923-1de8-4730-bc3d-8eeb8dd48750",
+  "processed_time": 1795622444,
+  "upstream_time": 1795622400,
+  "tile_id": "c0bee1af-e5bb-4466-a122-e61531aaba2e",
   "source": "observation",
-  "filename": "intermediate;live_composite/ee/20261104T235544.tif",
+  "filename": "scratch;live_composite/ee/20261125T16/20261125T160044.tif",
   "tiles": {
    "3": {
     "x": 4,
@@ -40,19 +40,19 @@
     "x": 72,
     "y": 88,
     "w": 2,
-    "h": 3,
-    "bits": "vA=="
+    "h": 4,
+    "bits": "fw=="
    },
    "8": {
     "x": 144,
     "y": 177,
     "w": 4,
-    "h": 5,
-    "bits": "TmZw"
+    "h": 7,
+    "bits": "L/7IIA=="
    }
   },
   "values": {
-   "tile_id": "204fd923-1de8-4730-bc3d-8eeb8dd48750",
+   "tile_id": "c0bee1af-e5bb-4466-a122-e61531aaba2e",
    "encoding": "rvp6-u8"
   },
   "dbz": null

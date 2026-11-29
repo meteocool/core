@@ -2,11 +2,11 @@
  "status": 200,
  "contentType": "application/json",
  "json": {
-  "processed_time": 1793836566,
-  "upstream_time": 1793836200,
-  "tile_id": "720ec3ca-bd55-4453-95fe-ce9f6110f16b",
+  "processed_time": 1795622761,
+  "upstream_time": 1795622400,
+  "tile_id": "8060bff1-9d80-4ac8-80de-80f5c4196886",
   "source": "observation",
-  "filename": "intermediate;live_composite/no/20261104T235558.tif",
+  "filename": "scratch;live_composite/no/20261125T16/20261125T160558.tif",
   "tiles": {
    "3": {
     "x": 4,
@@ -27,32 +27,32 @@
     "y": 22,
     "w": 4,
     "h": 4,
-    "bits": "zPY="
+    "bits": "zPc="
    },
    "6": {
     "x": 32,
     "y": 44,
     "w": 7,
-    "h": 8,
-    "bits": "YcODB4/PCA=="
+    "h": 7,
+    "bits": "4cODB4fHgA=="
    },
    "7": {
     "x": 64,
     "y": 88,
     "w": 13,
-    "h": 15,
-    "bits": "IAHAHgHwD4A8AHADgBwA8gf+H/B/AfAEAA=="
+    "h": 14,
+    "bits": "YAPAPgHwBwA8AGADABwA/AP+D/A/gPg="
    },
    "8": {
     "x": 129,
     "y": 177,
     "w": 24,
-    "h": 28,
-    "bits": "CAAAHAAAGwAAfwAAdwAA9gAAZwAAfgAA/4AAf4AAH4AAB4AAA8AAA4AAA8AAB+AAB+AAB/gAB/hAA//AAf+fAP//AH/+AH/+AB/+AB/YAA+AAAIA"
+    "h": 27,
+    "bits": "OAAAPAAAfQAA/4AA9gAA9wAANgAAfAAANAAAH4AAP4AAA4AAAwAAAwAAAgAAA4AAB8AAB8AAA/8AAf+OAf/fAH//AH//AA//AAf/AAP+AAA8"
    }
   },
   "values": {
-   "tile_id": "720ec3ca-bd55-4453-95fe-ce9f6110f16b",
+   "tile_id": "8060bff1-9d80-4ac8-80de-80f5c4196886",
    "encoding": "rvp6-u8"
   },
   "dbz": null

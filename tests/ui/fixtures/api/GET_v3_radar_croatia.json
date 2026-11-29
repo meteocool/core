@@ -2,50 +2,57 @@
  "status": 200,
  "contentType": "application/json",
  "json": {
-  "processed_time": 1793836490,
-  "upstream_time": 1793836200,
-  "tile_id": "5fb791ca-bb8e-4276-b756-3e69c1be7541",
+  "processed_time": 1795622691,
+  "upstream_time": 1795622400,
+  "tile_id": "a534346a-6ece-4c6e-8840-f11e2c40c867",
   "source": "observation",
-  "filename": "intermediate;live_composite/hr/20261104T235448.tif",
+  "filename": "scratch;live_composite/hr/20261125T16/20261125T160448.tif",
   "tiles": {
+   "3": {
+    "x": 4,
+    "y": 4,
+    "w": 1,
+    "h": 2,
+    "bits": "wA=="
+   },
    "4": {
     "x": 8,
-    "y": 10,
+    "y": 9,
     "w": 1,
-    "h": 1,
-    "bits": "gA=="
+    "h": 2,
+    "bits": "wA=="
    },
    "5": {
     "x": 17,
-    "y": 20,
+    "y": 19,
     "w": 1,
-    "h": 1,
-    "bits": "gA=="
+    "h": 2,
+    "bits": "wA=="
    },
    "6": {
     "x": 34,
-    "y": 40,
+    "y": 39,
     "w": 2,
-    "h": 2,
-    "bits": "8A=="
+    "h": 3,
+    "bits": "vA=="
    },
    "7": {
     "x": 68,
-    "y": 80,
+    "y": 79,
     "w": 4,
-    "h": 3,
-    "bits": "K2A="
+    "h": 5,
+    "bits": "R/9w"
    },
    "8": {
     "x": 136,
-    "y": 161,
+    "y": 159,
     "w": 7,
-    "h": 5,
-    "bits": "BZEo4YA="
+    "h": 8,
+    "bits": "EHz//9//jw=="
    }
   },
   "values": {
-   "tile_id": "5fb791ca-bb8e-4276-b756-3e69c1be7541",
+   "tile_id": "a534346a-6ece-4c6e-8840-f11e2c40c867",
    "encoding": "rvp6-u8"
   },
   "dbz": null

@@ -11,6 +11,10 @@ const handed = window.__memlabRun ?? {};
 const scenario = params.get("memlab") ?? handed.scenario;
 const cycles = Number(params.get("cycles") ?? handed.cycles ?? 2);
 const run = params.get("run") ?? handed.run ?? "";
+/** Where the weather is, [lat, lon]: the past window's storms, or Munich on the live map (run.mjs). */
+const focus = handed.focus ?? [48.1, 11.6];
+/** How far the zoom tour's stops are from Germany's, to be over that weather, [lat, lon]. */
+const tour = handed.tour ?? [0, 0];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let phase = "load";
@@ -113,7 +117,7 @@ function nextProduct() {
   post("note", { note: `product ${PRODUCTS[product]}` });
 }
 
-/** Stops over Germany and its neighbours, at the zooms people look at radar. */
+/** Stops over Germany and its neighbours (or as far off them, `tour`), at the zooms people look at radar. */
 const STOPS = [
   [[50.5, 9.5], 6], [[48.1, 11.6], 9], [[48.1, 11.6], 11], [[51.0, 10.0], 5],
   [[53.5, 10.0], 8], [[52.5, 13.4], 10], [[50.0, 8.0], 7], [[47.5, 9.5], 12],
@@ -124,7 +128,7 @@ async function zoomTourWhilePlaying(cycle) {
   step(`play+zoom ${cycle}`);
   await setPlaying(true);
   for (const [i, [center, zoom]] of STOPS.entries()) {
-    await fly(center, zoom);
+    await fly([center[0] + tour[0], center[1] + tour[1]], zoom);
     if (i % 3 === 2) nextProduct();
     await keepPlaying(6000);
     if (i % 4 === 3) {
@@ -171,7 +175,7 @@ const SCENARIOS = {
   },
   async threed() {
     for (let cycle = 1; cycle <= cycles; cycle += 1) {
-      await fly([48.1, 11.6], 8);
+      await fly(focus, 8);
       await setPlaying(true);
       await keepPlaying(15_000);
       await to3d(cycle);

@@ -5,9 +5,9 @@ import { volumesBehind } from "./storms";
 
 /**
  * The 3D map's boxes on the ground, greyed for a storm a scan behind the
- * radar draped under it, as the flat map's "3D" tag is. France's volumes are
- * put a scan behind its radar, Switzerland's left their radar's own scan:
- * over the Rhône, where the recording has storms of both.
+ * radar draped under it, as the flat map's "3D" tag is. Switzerland's volumes are
+ * put a scan behind its radar, France's left their radar's own scan: over
+ * the Rhône, where the recording has storms of both.
  */
 const BORDER_3D = "/?layer=cells3d&latLonZ=45.30000,4.50000,6.50&pitch=0&bearing=0";
 
@@ -25,7 +25,7 @@ const boxes = (page: Page) => page.evaluate(() => {
 });
 
 test("boxes of storms a scan behind the radar are greyed, the rest in colour", async ({ page }) => {
-  await volumesBehind(page, "fr");
+  await volumesBehind(page, "ch");
   await open3d(page, BORDER_3D);
   // Both networks' boxes in, whichever comes first: Germany's may be the other one.
   await expect.poll(async () => {
@@ -33,10 +33,10 @@ test("boxes of storms a scan behind the radar are greyed, the rest in colour", a
     return Boolean(tally?.fr && tally?.ch);
   }, { timeout: 20_000 }).toBe(true);
   const tally = (await boxes(page))!;
-  expect(tally.fr.greyed).toBeGreaterThan(0);
-  expect(tally.fr.colour).toBe(0);
-  expect(tally.ch.colour).toBeGreaterThan(0);
-  expect(tally.ch.greyed).toBe(0);
+  expect(tally.ch.greyed).toBeGreaterThan(0);
+  expect(tally.ch.colour).toBe(0);
+  expect(tally.fr.colour).toBeGreaterThan(0);
+  expect(tally.fr.greyed).toBe(0);
 });
 
 /** The 3D map's layers from the bottom up, and the colour of the boxes' halo. */

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { backToNow, flatPixel, noGeocoder, settled, statusPill, timeline } from "./app";
-import { recordedStorms } from "./storms";
+import { recorded, recordedStorms } from "./storms";
 import { expect, test } from "./test";
 
 /**
@@ -10,19 +10,21 @@ import { expect, test } from "./test";
  * from before any of this still draws every storm as it did, with no
  * outline and nothing said about it.
  *
- * Over the Gulf of Lion, where the recording's storms are; the recorded
- * active ones were given `notable`, `rating` and `group` by hand, and
- * `/storms/groups` outlines four systems of them (tests/ui/README.md).
+ * Over Provence, where the recording's storms are, their ratings and systems
+ * the backend's own; the systems' outlines are stand-ins (pinned.ts).
  */
 
 const stormBy = (suffix: string) => recordedStorms().map(({ storm }) => storm).find((storm) => storm.id.endsWith(suffix))!;
 
-/** Two marked storms and a quiet one of the Camargue's system, and a quiet one of the Var's. */
-const STRONG = stormBy("AJYXQB");
-const MODERATE = stormBy("24TMKT");
-const QUIET = stormBy("60RP0J");
-const QUIET_VAR = stormBy("9Z88XH");
-const CAMARGUE = "01M6MG0000CAMARGUE0000000B";
+/** Two marked storms and a quiet one of Provence's system, and a quiet one of the system off Biarritz. */
+const STRONG = stormBy("PQ2PS9");
+const MODERATE = stormBy("6JNXT7");
+const QUIET = stormBy("ECS38H");
+const QUIET_BIARRITZ = stormBy("BSNEYG");
+const PROVENCE: string = STRONG.properties.group;
+/** How many storms the system off Biarritz is outlined with. */
+const BIARRITZ_STORMS: number = recorded("GET_storms_groups").features
+  .find((group: { id: string }) => group.id === QUIET_BIARRITZ.properties.group).properties.storms.length;
 
 /** What the flat map draws: each storm's position by id, quiet or not, and the groups outlined. */
 const drawn = (page: Page) => page.evaluate(() => {
@@ -60,7 +62,7 @@ async function openAt(page: Page, [lon, lat]: number[], zoom: number): Promise<v
 
 test("notable storms are marked, the rest are quiet dots, and a system is one outline", async ({ page }) => {
   await openAt(page, STRONG.geometry.coordinates, 10);
-  await expect.poll(async () => (await drawn(page)).groups, { timeout: 15_000 }).toContain(CAMARGUE);
+  await expect.poll(async () => (await drawn(page)).groups, { timeout: 15_000 }).toContain(PROVENCE);
   const marks = await drawn(page);
   expect(marks.full).toEqual(expect.arrayContaining([STRONG.id, MODERATE.id]));
   expect(marks.quiet).toContain(QUIET.id);
@@ -73,22 +75,22 @@ test("notable storms are marked, the rest are quiet dots, and a system is one ou
 
 test("a system's outline is dashed a scan behind the radar and solid on its own scan", async ({ page }) => {
   await openAt(page, STRONG.geometry.coordinates, 10);
-  await expect.poll(async () => (await drawn(page)).groups, { timeout: 15_000 }).toContain(CAMARGUE);
+  await expect.poll(async () => (await drawn(page)).groups, { timeout: 15_000 }).toContain(PROVENCE);
   // The recording's systems are a scan behind its newest radar frame.
-  expect((await drawn(page)).stale).toContain(CAMARGUE);
+  expect((await drawn(page)).stale).toContain(PROVENCE);
   // A step back is the systems' own scan.
   await timeline(page).focus();
   await page.keyboard.press("ArrowLeft");
-  await expect.poll(async () => (await drawn(page)).stale).not.toContain(CAMARGUE);
-  expect((await drawn(page)).groups).toContain(CAMARGUE);
+  await expect.poll(async () => (await drawn(page)).stale).not.toContain(PROVENCE);
+  expect((await drawn(page)).groups).toContain(PROVENCE);
   await backToNow(page).click();
-  await expect.poll(async () => (await drawn(page)).stale).toContain(CAMARGUE);
+  await expect.poll(async () => (await drawn(page)).stale).toContain(PROVENCE);
 });
 
 test("the storm key explains a system's outline, solid and dashed, and switches it off and on", async ({ page }) => {
   await noGeocoder(page);
   await openAt(page, STRONG.geometry.coordinates, 10);
-  await expect.poll(async () => (await drawn(page)).groups, { timeout: 15_000 }).toContain(CAMARGUE);
+  await expect.poll(async () => (await drawn(page)).groups, { timeout: 15_000 }).toContain(PROVENCE);
   await page.getByRole("button", { name: "Storms" }).click();
   await expect(page.getByText("Storm system", { exact: true })).toBeVisible();
   await expect(page.getByText(/Dashed: the outline is from another scan/)).toBeVisible();
@@ -103,19 +105,19 @@ test("the storm key explains a system's outline, solid and dashed, and switches 
     });
     return features;
   };
-  await expect.poll(shown).not.toContain(CAMARGUE);
+  await expect.poll(shown).not.toContain(PROVENCE);
   expect((await drawn(page)).full).toContain(STRONG.id);
   await expect.poll(() => new URL(page.url()).searchParams.get("hide")).toBe("system");
   // On again.
   await outlines.check();
-  await expect.poll(shown).toContain(CAMARGUE);
+  await expect.poll(shown).toContain(PROVENCE);
 });
 
 test("a quiet storm opens when tapped, is drawn in full while open, and its panel names its system", async ({ page, isMobile }) => {
   await noGeocoder(page);
-  await openAt(page, QUIET_VAR.geometry.coordinates, 10);
-  await expect.poll(async () => (await drawn(page)).quiet, { timeout: 15_000 }).toContain(QUIET_VAR.id);
-  const [lon, lat] = QUIET_VAR.geometry.coordinates;
+  await openAt(page, QUIET_BIARRITZ.geometry.coordinates, 10);
+  await expect.poll(async () => (await drawn(page)).quiet, { timeout: 15_000 }).toContain(QUIET_BIARRITZ.id);
+  const [lon, lat] = QUIET_BIARRITZ.geometry.coordinates;
   const at = await flatPixel(page, lon, lat);
   await page.mouse.click(at.x, at.y);
   if (isMobile) {
@@ -125,16 +127,16 @@ test("a quiet storm opens when tapped, is drawn in full while open, and its pane
   }
   const opened = page.getByRole("region", { name: /storm$/i });
   await expect(opened).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`storm=${QUIET_VAR.id}`));
+  await expect(page).toHaveURL(new RegExp(`storm=${QUIET_BIARRITZ.id}`));
   await expect(opened.getByText("system", { exact: true })).toBeVisible();
-  await expect(opened.getByText("6 storms", { exact: true })).toBeVisible();
+  await expect(opened.getByText(`${BIARRITZ_STORMS} storms`, { exact: true })).toBeVisible();
   // Its rating is the backend's business: no raw number in the panel.
   await expect(opened).not.toContainText("rating");
-  await expect.poll(async () => (await drawn(page)).full).toContain(QUIET_VAR.id);
+  await expect.poll(async () => (await drawn(page)).full).toContain(QUIET_BIARRITZ.id);
 });
 
 test("a storm in no system has no system in its panel", async ({ page, isMobile }) => {
-  const alone = stormBy("QTBGRV");
+  const alone = stormBy("T2WB6Z");
   await noGeocoder(page);
   await openAt(page, alone.geometry.coordinates, 10);
   const [lon, lat] = alone.geometry.coordinates;

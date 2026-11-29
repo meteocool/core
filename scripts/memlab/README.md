@@ -5,10 +5,15 @@ records what its web content process holds, so memory work on the app's web
 view can be measured and repeated without a phone or its logs.
 
 ```
-node scripts/memlab/run.mjs                         # mixed, 2 cycles, staging
-node scripts/memlab/run.mjs --scenario threed --cycles 3 --backend demo
+node scripts/memlab/run.mjs                         # mixed, 2 cycles, the pinned day
+node scripts/memlab/run.mjs --scenario threed --cycles 3 --live
 node scripts/memlab/run.mjs --compare scripts/memlab/out/a.json scripts/memlab/out/b.json
 ```
+
+The weather is the same every run: the page opens on a past window of
+2026-11-25, 14:00 to 16:00 UTC, thunderstorms from Provence to Corsica, and
+the 3D map looks at them there. `--live` runs on the live map instead, whose
+numbers depend on the day's weather.
 
 - `run.mjs` starts the dev server with two scripts added to `ios.html`, boots
   a simulator named "memlab iPhone …" (made on first use from the newest iOS

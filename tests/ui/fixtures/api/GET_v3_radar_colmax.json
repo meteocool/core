@@ -2,11 +2,11 @@
  "status": 200,
  "contentType": "application/json",
  "json": {
-  "processed_time": 1793836404,
-  "upstream_time": 1793835900,
+  "processed_time": 1795622304,
+  "upstream_time": 1795621800,
   "tile_id": "0ccb1f2d-3441-4ef7-b436-d94b254b5f64",
   "source": "observation",
-  "filename": "intermediate;live_composite/colmax/20261104T235231.tif",
+  "filename": "intermediate;live_composite/colmax/20261125T155731.tif",
   "tiles": {
    "3": {
     "x": 3,

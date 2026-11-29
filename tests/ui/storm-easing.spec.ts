@@ -8,15 +8,15 @@ import { expect, test } from "./test";
  * else, its mark slides there; a storm that is gone fades out and is then
  * gone; and with reduced motion, both happen at once.
  *
- * Over the Gulf of Lion, where the recording's storms are. The first answer
+ * Over Provence, where the recording's storms are. The first answer
  * is the recording; every later one has the strong storm a few kilometres
  * east and the quiet one gone. A pan off what was fetched asks again.
  */
 
 const stormBy = (suffix: string) => recordedStorms().map(({ storm }) => storm).find((storm) => storm.id.endsWith(suffix))!;
 
-const STRONG = stormBy("AJYXQB");
-const QUIET = stormBy("60RP0J");
+const STRONG = stormBy("PQ2PS9");
+const QUIET = stormBy("ECS38H");
 
 /** How far east the strong storm moves, in degrees: about 4 km there. */
 const SHIFT = 0.05;
