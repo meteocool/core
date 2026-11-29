@@ -1746,6 +1746,7 @@
     "observed": "Measured {time}",
     "none": "No observations",
     "close": "Hide the weather stations",
+    "not_global": "Station measurements aren’t available worldwide yet. For now, they only cover Germany.",
     "choice": {
       "group": "Station parameter",
       "wind": "Wind",

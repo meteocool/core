@@ -61,6 +61,8 @@ async function offline(page: Page, unrecorded: string[]): Promise<void> {
   const storms = recordedStorms();
   await page.clock.install({ time: recording.recordedAt });
   await quietLightningSocket(page);
+  // The blank radar is a dry map, over which the stations come on by themselves; the spec about that opts back in.
+  await page.addInitScript(() => { if (!sessionStorage.getItem("stationsAuto")) localStorage.setItem("stationsAuto", "false"); });
 
   await page.route("**/*", async (route) => {
     const request = route.request();

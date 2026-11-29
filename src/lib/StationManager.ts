@@ -1,16 +1,16 @@
 import { derived, get } from "svelte/store";
-import { fetchStationObservations, NothingPublished } from "../api";
+import { fetchStationObservations, NothingPublished, quietly } from "../api";
 import type { ObservedFeature, Progress } from "../api";
 import {
   archiveWindow, capLatestObservation, capTimeIndicator, live, radarColorScheme, selectedStation, sharedActiveCap, stationChoice,
-  stationLayerVisible, stationView, zoomlevel,
+  stationLayerVisible, stationSteps, stationView, zoomlevel,
 } from "../stores";
 import type { StationLayer } from "../layers/stations";
 import {
-  parametersFor, resolutionAt, STATIONS_MAX_AGE_MINUTES, STATIONS_REFRESH_MS, STATIONS_SCRUB_DEBOUNCE_MS, stationsAt, stationsShown, stationsStale,
-  thinningCell,
+  parametersFor, STATIONS_MAX_AGE_MINUTES, STATIONS_REFRESH_MS, STATIONS_SCRUB_DEBOUNCE_MS, stationsAt, stationsShown, stationsStale,
 } from "./stations";
 import type { StationChoice } from "./stations";
+import { StationAnswers, measuredTime, timesToLoad } from "./stationAnswers";
 import { whenVisible } from "./wakeup";
 import { windowStep } from "./archive";
 
@@ -25,7 +25,15 @@ import { windowStep } from "./archive";
  * while the page is visible, on a wake, and when the choice or the
  * timeline's frame changes. An empty answer, or a backend without stations,
  * is an empty overlay and nothing more.
+ *
+ * Once the reader moves through the timeline (`stationSteps`), the chosen
+ * parameter is loaded for every past step ahead of the needle and kept
+ * (lib/stationAnswers.ts), so the stations move with the radar.
  */
+
+/** How many times are loaded ahead at once: few enough that the one on screen is not kept waiting. */
+const PRELOAD_PARALLEL = 3;
+
 export default class StationManager {
   private choice: StationChoice = get(stationChoice);
 
@@ -46,6 +54,15 @@ export default class StationManager {
   /** `find`s waiting for that answer. */
   private waiting: (() => void)[] = [];
 
+  /** The choice's answers, by time. */
+  private readonly answers = new StationAnswers<ObservedFeature[]>();
+
+  /** The questions out, by choice and time: one the map and the preload both want is asked once. */
+  private readonly loading = new Map<string, Promise<ObservedFeature[]>>();
+
+  /** Bumped by every preload, which ends the one before. */
+  private preloads = 0;
+
   /** Bumped by every fetch, so an answer that lands after a newer question is dropped. */
   private generation = 0;
 
@@ -62,11 +79,15 @@ export default class StationManager {
     this.unsubscribers.push(stationChoice.subscribe((choice) => {
       if (choice === this.choice) return;
       this.choice = choice;
+      this.answers.clear();
       // The sheet's values are the last choice's.
       selectedStation.set(null);
-      if (this.shown) void this.fetch();
+      if (!this.shown) return;
+      void this.fetch();
+      void this.preload();
     }));
-    // The timeline's frame, once it comes to rest: a scrub passes through
+    // The timeline's frame: at once where its stations are held, else once
+    // it comes to rest: a scrub passes through
     // dozens, and only the one it stops on is worth asking about. Following
     // live is the newest whatever the two say: a new grid moves the newest
     // observation a moment before the player moves onto it, and in between
@@ -77,13 +98,17 @@ export default class StationManager {
       ([shown, newest, following, past]) => (past ? stationsAt(windowStep(past, shown), newest, true) : following ? null : stationsAt(shown, newest)),
     )
       .subscribe((at) => {
+        const time = at && measuredTime(at);
         clearTimeout(this.scrubTimer);
-        this.scrubTimer = setTimeout(() => {
-          if (at?.getTime() === this.at?.getTime()) return;
-          this.at = at;
-          if (this.shown) void this.fetch();
-        }, STATIONS_SCRUB_DEBOUNCE_MS);
+        const move = () => {
+          if (time?.getTime() === this.at?.getTime()) return;
+          this.at = time;
+          if (this.shown) this.showAt();
+        };
+        if (this.answers.get(time)) move();
+        else this.scrubTimer = setTimeout(move, STATIONS_SCRUB_DEBOUNCE_MS);
       }));
+    this.unsubscribers.push(stationSteps.subscribe(() => void this.preload()));
     // Greyed on a forecast frame at once, not once the scrub rests: the
     // first forecast frame scrubbed past is already not what they measured.
     this.unsubscribers.push(derived(
@@ -92,7 +117,7 @@ export default class StationManager {
     )
       .subscribe((stale) => layer.setStale(stale)));
     // Thinned for the zoom the map came to rest at.
-    this.unsubscribers.push(zoomlevel.subscribe((zoom) => layer.thin(thinningCell(zoom), resolutionAt(zoom))));
+    this.unsubscribers.push(zoomlevel.subscribe((zoom) => layer.thin(zoom)));
   }
 
   /**
@@ -121,9 +146,11 @@ export default class StationManager {
     });
   }
 
-  /** Coming back to the page: the newest stations, if they are shown. */
+  /** Coming back to the page: the newest stations, if they are shown, and the rest of what was being loaded ahead. */
   resync() {
-    if (this.shown) void this.fetch();
+    if (!this.shown) return;
+    void this.fetch();
+    void this.preload();
   }
 
   private showChanged(shown: boolean) {
@@ -134,10 +161,64 @@ export default class StationManager {
     this.refreshTimer = undefined;
     if (!shown) {
       selectedStation.set(null);
+      this.preloads += 1;
+      this.answers.clear();
       return;
     }
     this.refreshTimer = setInterval(() => whenVisible("stations", () => { if (this.shown) void this.fetch(); }), STATIONS_REFRESH_MS);
     void this.fetch();
+  }
+
+  /** The stations of the time now on screen: those held at once, and asked for where there are none or they may have moved on. */
+  private showAt() {
+    const held = this.answers.get(this.at);
+    if (held) {
+      // Whatever is still out is for a time left behind.
+      this.generation += 1;
+      this.asking = false;
+      this.draw(held, this.choice);
+    }
+    if (!this.answers.fresh(this.at, Date.now())) void this.fetch();
+  }
+
+  /** One choice's stations at one time, asked for and kept while it is the choice. */
+  private load(choice: StationChoice, at: Date | null, bar: Progress): Promise<ObservedFeature[]> {
+    const key = `${choice}|${at?.getTime() ?? ""}`;
+    const running = this.loading.get(key);
+    if (running) return running;
+    const askedMs = Date.now();
+    const load = fetchStationObservations(parametersFor(choice), at, STATIONS_MAX_AGE_MINUTES, bar)
+      .then(({ features }) => features, (error: unknown) => {
+        // No stations served here (demo, or a backend without them yet) is an empty overlay.
+        if (error instanceof NothingPublished) return [];
+        throw error;
+      })
+      .then((features) => {
+        if (choice === this.choice && this.shown) this.answers.put(at, features, askedMs);
+        return features;
+      })
+      .finally(() => this.loading.delete(key));
+    this.loading.set(key, load);
+    return load;
+  }
+
+  /** Load the choice for every step in `stationSteps`, nearest the needle first; those held are not asked for again. */
+  private async preload() {
+    this.preloads += 1;
+    const run = this.preloads;
+    const { choice } = this;
+    if (!this.shown) return;
+    const times = timesToLoad(get(stationSteps), get(capTimeIndicator));
+    const next = async (): Promise<void> => {
+      // A hidden page fetches nothing more; the next plan takes it up again.
+      while (run === this.preloads && document.visibilityState !== "hidden") {
+        const at = times.shift();
+        if (!at) return;
+        // One that fails is asked for again by the next plan, or when the needle gets there.
+        if (!this.answers.fresh(at, Date.now())) await this.load(choice, at, quietly).catch(() => undefined);
+      }
+    };
+    await Promise.all(Array.from({ length: PRELOAD_PARALLEL }, next));
   }
 
   private async fetch() {
@@ -146,18 +227,24 @@ export default class StationManager {
     this.asking = true;
     let stations: ObservedFeature[] | null;
     try {
-      stations = (await fetchStationObservations(parametersFor(choice), at, STATIONS_MAX_AGE_MINUTES, this.bar)).features;
-    } catch (error) {
-      // No stations served here (demo, or a backend without them yet) is an
-      // empty overlay. Anything else keeps what is drawn, unless it was drawn
-      // for another choice and would now read as this one.
-      stations = error instanceof NothingPublished || this.drawnChoice !== choice ? [] : null;
+      stations = await this.load(choice, at, this.bar);
+    } catch {
+      // A failure keeps what is drawn, unless it was drawn for another choice
+      // and would now read as this one.
+      stations = this.drawnChoice !== choice ? [] : null;
     }
     if (generation !== this.generation) return;
     this.asking = false;
-    if (stations !== null) this.answer = stations;
+    if (stations === null) this.waiting.splice(0).forEach((look) => look());
+    else this.draw(stations, choice);
+  }
+
+  private draw(stations: ObservedFeature[], choice: StationChoice) {
+    // Steps between two measurements share one answer.
+    const same = stations === this.answer && choice === this.drawnChoice;
+    this.answer = stations;
     const waiting = this.waiting.splice(0);
-    if (stations === null) {
+    if (same) {
       waiting.forEach((look) => look());
       return;
     }

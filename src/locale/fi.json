@@ -1049,6 +1049,7 @@
     "observed": "Mitattu {time}",
     "none": "Ei havaintoja",
     "close": "Piilota sääasemat",
+    "not_global": "Asemien mittauksia ei ole vielä saatavilla maailmanlaajuisesti. Toistaiseksi ne kattavat vain Saksan.",
     "choice": {
       "group": "Suure",
       "wind": "Tuuli",

@@ -1049,6 +1049,7 @@
     "observed": "Målt {time}",
     "none": "Ingen observasjoner",
     "close": "Skjul værstasjonene",
+    "not_global": "Stasjonsmålinger er ikke tilgjengelige i hele verden ennå. Foreløpig dekker de bare Tyskland.",
     "choice": {
       "group": "Parameter",
       "wind": "Vind",

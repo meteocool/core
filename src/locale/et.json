@@ -1049,6 +1049,7 @@
     "observed": "Mõõdetud {time}",
     "none": "Mõõtmisi pole",
     "close": "Peida ilmajaamad",
+    "not_global": "Jaamade mõõtmised ei ole veel kogu maailmas saadaval. Praegu hõlmavad need ainult Saksamaad.",
     "choice": {
       "group": "Näitaja",
       "wind": "Tuul",

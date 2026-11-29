@@ -20,7 +20,7 @@ import {
   bottomToolbarMode, precacheForecast,
   dryAtUser, inspectLatLon, mapExtent4326, modelCompareAt, radarStale, onForecastStep,
   frameRequest, playbackRunning, browsingFrames, live, openStripCount, openHintCount, playbackFromStart,
-  nowcastCoverage, framesPreloaded, networkStatus, siteMode, siteSweepView, stationLayerVisible,
+  nowcastCoverage, framesPreloaded, networkStatus, siteMode, siteSweepView, stationLayerVisible, stationsOffered, stationSteps,
   drawnEncoding, archiveWindow, archivePickerOpen, stalledNetworks, unitedStatesServed,
 } from "../stores";
 
@@ -361,10 +361,21 @@ function keepToSweeps(only: number[] | null) {
   sliderChangedHandler(shown);
 }
 
+/* The weather stations are on the map, and measure no forecast step: playback keeps to the past (playbackLoop). */
+$: stationsPlayed = $sharedActiveCap === "radar" && $stationLayerVisible && $stationsOffered;
+
+/* Their values for every past step, loaded ahead once the reader moves
+   through the timeline, as the radar's frames are (lib/StationManager.ts):
+   not with the preload switch off, nor on a slow connection. */
+$: stationSteps.set(stationsPlayed && $browsingFrames && $precacheForecast && !$networkStatus.isSlow
+  ? steps.filter((step) => step.playable && (past || step.t <= latestObservation)).map((step) => step.t)
+  : []);
+
 /* In a past window anything with two frames plays, round and round it. */
 $: playable = past ? steps.filter((step) => step.playable).length > 1 : canPlay({
   outOfRadar: outOfCoverage,
   noForecast,
+  pastOnly: stationsPlayed,
   // 0 until the scrubber is first moved: the player is following the live frame.
   shown: shown || latestObservation,
   latestObservation,
@@ -401,6 +412,7 @@ function stepAfter(from: number, grid: GridConfig): number {
     loopFrom,
     fromStart: $playbackFromStart,
     noForecast,
+    pastOnly: stationsPlayed,
     only: sweepSteps,
   });
 }
@@ -424,7 +436,7 @@ function preload(..._changed: unknown[]): void {
   planPreload(currentPreloadMode(), shown);
 }
 $: preload(shown, steps, $mapExtent4326, $precacheForecast, $sharedActiveCap, outOfCoverage,
-  $browsingFrames, $playbackRunning, $networkStatus.isSlow);
+  $browsingFrames, $playbackRunning, $networkStatus.isSlow, stationsPlayed);
 /* A hidden page fetches nothing more; back on it, the rest. */
 subscriptions.push(onWake(() => preload()));
 
@@ -1077,6 +1089,7 @@ onDestroy(() => {
   window.clearTimeout(parkTimer);
   headObserver?.disconnect();
   document.documentElement.classList.remove("plot-dry");
+  stationSteps.set([]);
   cap.stopPreload();
   playbackRunning.set(false);
   browsingFrames.set(false);
@@ -1189,7 +1202,7 @@ onDestroy(() => {
   /* Straight after the title, or first in the head with none (there is none
      while the client's position is unknown), and left-aligned, the
      Stations pill first: the storm key coming and going after it never
-     moves it. */
+     moves it. Last instead where no station is (`stationsOffered`). */
   .product-pill {
     flex: 0 1 auto;
     min-width: 0;
@@ -1465,13 +1478,15 @@ onDestroy(() => {
         <span class="product-pill mc-fade-x" use:fadeEdges>
           <span class="pills">
             <!-- DWD's weather stations over the map, on or off. First, so
-                 the pills after it never move it. -->
-            <StationToggle />
+                 the pills after it never move it; last and greyed where
+                 there are none. -->
+            {#if $stationsOffered}<StationToggle />{/if}
             <!-- What the storm marks on the map are, and the lightning's switch. -->
             <StormKey />
             <RadarProductPicker variant="pill" />
             <!-- A past window, the archive's (lib/archive.ts). -->
             <ArchivePill on:open={() => archivePickerOpen.set(true)} />
+            {#if !$stationsOffered}<StationToggle />{/if}
           </span>
         </span>
         {#if $inspectLatLon && !$latLon && !past}

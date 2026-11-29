@@ -9,7 +9,10 @@ import { radarFrames } from "../layers/radarFrames";
 import { decodedTiles, frameOnStep, heldOnScreen, loadPreview, loadStoredTile, previews, tileReady } from "../layers/valueTiles";
 import type ValueTileSource from "../layers/valueTiles";
 import type { PreviewJob, TileJob } from "../layers/valueTiles";
-import { ENTRY_OVERHEAD, costOf } from "../lib/decodedTiles";
+import { BLANK, ENTRY_OVERHEAD, costOf } from "../lib/decodedTiles";
+import { echoShare } from "../lib/echoShare";
+import type { EchoTile } from "../lib/echoShare";
+import { tileExtent } from "../layers/tileMask";
 import { decodeAheadParallel, previewParallel } from "../lib/gpuBudget";
 import { getForViewAndSize, getIntersection, isEmpty } from "ol/extent";
 import NetworkRadarLayer, {
@@ -845,6 +848,36 @@ export default class RadarCapability extends Capability {
   private plannedJobs = new globalThis.Map<string, TileJob>();
 
   /**
+   * What the map draws: the whole of it, about its middle; null while it has
+   * no size. `calculateExtent` centres the size on the View's centre, which
+   * the tray's padding moves, and missed the tiles under the tray.
+   */
+  private viewExtent(): Extent | null {
+    const size = this.map.getSize();
+    const { center, resolution, rotation } = this.map.getView().getState();
+    return size && resolution !== undefined ? getForViewAndSize(center, resolution, rotation, size) : null;
+  }
+
+  /**
+   * The share of the map with rain on it on `step` (lib/echoShare.ts), from
+   * the decoded tiles it is drawn from; null while any of them is not held.
+   * Only means rain where the step is drawn as reflectivity (`drawnEncoding`).
+   */
+  echoInView(step: number): number | null {
+    const view = this.viewExtent();
+    const jobs = new globalThis.Map((this.stepJobs(step) ?? []).map((job) => [job.key, job]));
+    // No frame drawn there says nothing of rain.
+    if (!view || jobs.size === 0) return null;
+    const tiles: EchoTile[] = [];
+    for (const job of jobs.values()) {
+      const held = job.local ? BLANK : decodedTiles.peek(job.key);
+      if (held === undefined) return null;
+      tiles.push({ extent: tileExtent(job.z, job.x, job.y), size: job.size, packed: held === BLANK ? null : held });
+    }
+    return echoShare(tiles, view);
+  }
+
+  /**
    * What one step needs where the map is looking, of each layer that draws
    * on it: DWD's (`ofDwd`), each network's (its newest frame on the live
    * step), or a product of all of theirs; each network's nowcast on a
@@ -857,13 +890,9 @@ export default class RadarCapability extends Capability {
     ofNetwork: (layer: NetworkRadarLayer, frame: RadarFrame, viewExtent: Extent, resolution: number) => T[],
   ): T[] | null {
     const { source } = this;
-    const size = this.map.getSize();
-    const { center, resolution, rotation } = this.map.getView().getState();
-    if (!source || !this.clientGrid || !size || resolution === undefined) return null;
-    // What the map draws: the whole of it, about its middle. `calculateExtent`
-    // centres the size on the View's centre, which the tray's padding moves,
-    // and missed the tiles under the tray.
-    const viewExtent = getForViewAndSize(center, resolution, rotation, size);
+    const { resolution } = this.map.getView().getState();
+    const viewExtent = this.viewExtent();
+    if (!source || !this.clientGrid || !viewExtent || resolution === undefined) return null;
 
     const needs: T[] = [];
     const whole = this.wholeFrame(step);

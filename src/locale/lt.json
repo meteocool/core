@@ -1049,6 +1049,7 @@
     "observed": "Išmatuota {time}",
     "none": "Matavimų nėra",
     "close": "Slėpti meteorologijos stotis",
+    "not_global": "Stočių matavimai dar neprieinami visame pasaulyje. Kol kas jie apima tik Vokietiją.",
     "choice": {
       "group": "Parametras",
       "wind": "Vėjas",

@@ -59,6 +59,19 @@ test("a forecast lost mid-playback ends the loop on the next frame, not in the w
   assert.equal(nextFrame(state({ noForecast: true, shown: NOW + 30 * MIN, loopFrom: NOW })), NOW - 120 * MIN);
 });
 
+test("with the stations on, play is on at now and on a forecast step, and only loops the past", () => {
+  assert.equal(canPlay({ outOfRadar: false, noForecast: false, pastOnly: true, shown: NOW, latestObservation: NOW }), true);
+  assert.equal(canPlay({ outOfRadar: false, noForecast: true, pastOnly: true, shown: NOW + 15 * MIN, latestObservation: NOW }), true);
+  assert.equal(canPlay({ outOfRadar: true, noForecast: false, pastOnly: true, shown: NOW, latestObservation: NOW }), false);
+
+  const loop = state({ pastOnly: true });
+  assert.equal(nextFrame({ ...loop, shown: NOW - 5 * MIN }), NOW);
+  // Round from the beginning, wherever it was started.
+  assert.equal(nextFrame({ ...loop, shown: NOW }), NOW - 120 * MIN);
+  assert.equal(nextFrame({ ...loop, shown: NOW + 30 * MIN }), NOW - 120 * MIN);
+  assert.equal(nextFrame({ ...loop, shown: NOW, loopFrom: NOW - 5 * MIN }), NOW - 120 * MIN);
+});
+
 test("with a radar open, play is on while it has another step with a sweep", () => {
   const only = [NOW - 10 * MIN, NOW];
   assert.equal(canPlay({ outOfRadar: false, noForecast: false, shown: NOW, latestObservation: NOW, only }), true);

@@ -165,6 +165,7 @@ import makeFlightTrackLayer from "./layers/flightTracks";
 import { flightTracks, selectedFlightTrack, startFrom } from "./lib/studio/flightTracks";
 import FlightTrackCard from "./components/FlightTrackCard.svelte";
 import StationManager from "./lib/StationManager";
+import { startStationDefault } from "./lib/StationDefault";
 import makeMotionArrowLayer from "./layers/motionArrows";
 import MotionArrowManager from "./lib/MotionArrowManager";
 import type { ObservedProperties } from "./lib/stations";
@@ -478,13 +479,20 @@ window.settings = new Settings({
     },
   },
   /* DWD's weather stations over the radar map (lib/StationManager.ts). Off
-     unless turned on, by the player's pill or in Settings. */
+     unless turned on by the player's pill, or over a dry Germany by
+     `stationsAuto`. */
   layerStations: {
     type: "boolean",
     default: false,
     cb: (value) => {
       stationLayerVisible.set(Boolean(value));
     },
+  },
+  /* Whether they come on by themselves over a dry Germany
+     (lib/StationDefault.ts): until the reader first switches them. */
+  stationsAuto: {
+    type: "boolean",
+    default: true,
   },
   /* The rain's motion as arrows over the radar map (lib/MotionArrowManager.ts).
      Off unless turned on in Settings. */
@@ -738,7 +746,10 @@ const stationmgr = new StationManager(stationLayer, nb);
 onDestroy(() => stationmgr.destroy());
 stationLayerVisible.set(!screenshot && window.settings.getBoolean("layerStations"));
 stationLayerVisible.subscribe((value) => {
-  if (!screenshot) window.settings.set("layerStations", value);
+  if (screenshot) return;
+  // Not what the setting already says: switched by hand.
+  if (value !== window.settings.getBoolean("layerStations")) window.settings.set("stationsAuto", false);
+  window.settings.set("layerStations", value);
 });
 stationChoice.subscribe((choice) => window.settings.set("stationParameter", choice));
 /* The reader's own meteoair flights, for two hours after they were flown
@@ -987,6 +998,10 @@ window.lm = lm;
    storms' volumes to reach that scan; see lib/scans.ts. */
 const cells3d = lm.getCapability("cells3d") as Cells3DCapability | undefined;
 const radarCap = lm.getCapability("radar") as RadarCapability | undefined;
+/* A link that says whether the sender had the stations on is shown as it says. */
+if (radarCap && !screenshot && !flightOnly && openingLink.overlays?.stations === undefined && !openingLink.station) {
+  onDestroy(startStationDefault(radarCap, window.settings));
+}
 if (cells3d && radarCap) {
   // HX and the networks, whichever product the flat map draws: the storms on
   // the 3D map are the column already, and are judged against these scans.

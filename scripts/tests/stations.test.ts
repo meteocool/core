@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_STATION_CHOICE, formatValue, parametersFor, parseStationChoice, precipitationDbz, resolutionAt,
-  STATION_CHOICES, stationsAt, stationsShown, stationsStale, temperatureColour, thinningCell, thinToGrid, valueOf, windOf,
+  DRY_SHARE, STATION_CHOICES, stationsAt, stationsByDefault, stationsShown, stationsStale, temperatureColour, thinningCell, thinToGrid, valueOf, WET_SHARE, windOf,
 } from "../../src/lib/stations.ts";
 import type { ObservedProperties } from "../../src/lib/stations.ts";
 
@@ -152,10 +152,33 @@ test("a zoom's resolution halves with every step in", () => {
 });
 
 test("from zoom 8 in every station is shown; further out they are thinned", () => {
-  assert.equal(thinningCell(8), 0);
-  assert.equal(thinningCell(11), 0);
-  assert.ok(thinningCell(6) > 0);
-  assert.ok(thinningCell(7.9) > 0);
+  for (const choice of STATION_CHOICES) {
+    assert.equal(thinningCell(8, choice), 0);
+    assert.equal(thinningCell(11, choice), 0);
+    assert.ok(thinningCell(6, choice) > 0);
+    assert.ok(thinningCell(7.9, choice) > 0);
+  }
+});
+
+test("temperatures stand closer than the rest at every zoom they are thinned at", () => {
+  for (const zoom of [4, 5, 6, 7, 7.9]) assert.ok(thinningCell(zoom, "temperature") < thinningCell(zoom, "wind"));
+});
+
+test("by default the stations are on over a dry map at home, and nowhere else", () => {
+  assert.equal(stationsByDefault(false, true, 0), true);
+  assert.equal(stationsByDefault(false, true, DRY_SHARE * 2), false);
+  assert.equal(stationsByDefault(false, false, 0), false);
+  assert.equal(stationsByDefault(true, false, 0), false);
+});
+
+test("on by default, they go only once it rains well past dry", () => {
+  assert.equal(stationsByDefault(true, true, DRY_SHARE * 2), true);
+  assert.equal(stationsByDefault(true, true, WET_SHARE * 1.1), false);
+});
+
+test("a map whose rain is not known leaves them as they are", () => {
+  assert.equal(stationsByDefault(true, true, null), true);
+  assert.equal(stationsByDefault(false, true, null), false);
 });
 
 test("thinning leaves one station per cell, the one nearest its middle", () => {

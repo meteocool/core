@@ -1145,6 +1145,7 @@
     "observed": "Pomiar {time}",
     "none": "Brak pomiarów",
     "close": "Ukryj stacje pogodowe",
+    "not_global": "Pomiary ze stacji nie są jeszcze dostępne na całym świecie. Na razie obejmują tylko Niemcy.",
     "choice": {
       "group": "Parametr",
       "wind": "Wiatr",

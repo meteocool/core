@@ -76,6 +76,26 @@ export function stationsShown(on: boolean, capability: string): boolean {
   return on && capability === "radar";
 }
 
+/** How little of the map may have rain on it for the stations to come on by themselves. */
+export const DRY_SHARE = 0.01;
+
+/** How much of it has rain before they go again: apart from `DRY_SHARE`, so a shower's edge does not flick them. */
+export const WET_SHARE = 0.03;
+
+/**
+ * Whether the stations are on for a reader who never switched them: over a
+ * dry map, where there is no radar to read, they are what there is to see.
+ *
+ * `atHome` is whether it is Germany's (lib/germany.ts `stationsAtHome`),
+ * `echo` the share of the map with rain on it (lib/echoShare.ts), null while
+ * that is not known, which changes nothing.
+ */
+export function stationsByDefault(shown: boolean, atHome: boolean, echo: number | null): boolean {
+  if (!atHome) return false;
+  if (echo === null) return shown;
+  return echo <= (shown ? WET_SHARE : DRY_SHARE);
+}
+
 /** What a choice asks for, and nothing else: everything at once is five times the bytes. */
 export function parametersFor(choice: StationChoice): StationParameter[] {
   return [...PARAMETERS[choice]];
@@ -161,9 +181,11 @@ export function precipitationDbz(millimetres: number): number | null {
 /**
  * How big a screen-space cell holds one station, in pixels: none from zoom 8
  * in, where every station has room, and about a barb's reach further out.
+ * Temperatures are short numbers, and read as a field: they stand closer.
  */
-export function thinningCell(zoom: number): number {
-  return zoom >= 8 ? 0 : 44;
+export function thinningCell(zoom: number, choice: StationChoice): number {
+  if (zoom >= 8) return 0;
+  return choice === "temperature" ? 32 : 44;
 }
 
 /** Web Mercator metres per pixel at a zoom: the map's resolution there. */

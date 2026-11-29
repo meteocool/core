@@ -1145,6 +1145,7 @@
     "observed": "Gemeten {time}",
     "none": "Geen waarnemingen",
     "close": "Weerstations verbergen",
+    "not_global": "Stationsmetingen zijn nog niet wereldwijd beschikbaar. Voorlopig zijn ze er alleen voor Duitsland.",
     "choice": {
       "group": "Parameter",
       "wind": "Wind",

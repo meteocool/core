@@ -1049,6 +1049,7 @@
     "observed": "Uppmätt {time}",
     "none": "Inga observationer",
     "close": "Dölj väderstationerna",
+    "not_global": "Stationsmätningar finns ännu inte för hela världen. Tills vidare täcker de bara Tyskland.",
     "choice": {
       "group": "Parameter",
       "wind": "Vind",

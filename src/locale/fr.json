@@ -1145,6 +1145,7 @@
     "observed": "Mesuré à {time}",
     "none": "Aucune observation",
     "close": "Masquer les stations météo",
+    "not_global": "Les mesures des stations ne sont pas encore disponibles dans le monde entier. Pour l’instant, elles ne couvrent que l’Allemagne.",
     "choice": {
       "group": "Paramètre",
       "wind": "Vent",

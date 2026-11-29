@@ -11,6 +11,7 @@ import { RVP6_ENCODING } from "./lib/rvp6";
 import { showsForecastStep } from "./lib/freshness";
 import { DEFAULT_CLOUD_STYLE, type CloudStyle } from "./lib/cloudStyle";
 import { defaultPeel } from "./lib/peel";
+import { stationsOfferedAt } from "./lib/germany";
 import { DEFAULT_STATION_CHOICE, type ObservedProperties, type StationChoice } from "./lib/stations";
 import { derived, readable, writable } from "svelte/store";
 import type { CellTrackProperties, Storm, StormGroup } from "./api";
@@ -652,11 +653,19 @@ export const compositeDim = writable<number>(1);
  * the setting `stationParameter`.
  */
 export const stationLayerVisible = writable<boolean>(false);
+/** Whether the stations are offered to this reader, over this map: they stand in Germany alone (lib/germany.ts). */
+export const stationsOffered = derived([latLon, mapExtent4326], ([position, view]) => stationsOfferedAt(position, view));
 /**
  * Whether the rain's motion arrows are drawn over the radar map
  * (lib/MotionArrowManager.ts); the setting `layerMotion`. Off unless turned on.
  */
 export const motionLayerVisible = writable<boolean>(false);
+/**
+ * The past steps the stations are loaded for ahead of the needle, epoch
+ * seconds: every one the timeline has once the reader moves through it, with
+ * the stations on; none before (NowcastPlayback, lib/StationManager.ts).
+ */
+export const stationSteps = writable<readonly number[]>([]);
 export const stationChoice = writable<StationChoice>(DEFAULT_STATION_CHOICE);
 /**
  * What the station map's newest answer held, for the tray: how many stations

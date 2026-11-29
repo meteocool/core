@@ -1145,6 +1145,7 @@
     "observed": "Gemessen {time}",
     "none": "Keine Messwerte",
     "close": "Wetterstationen ausblenden",
+    "not_global": "Stationsmesswerte gibt es noch nicht weltweit, sondern vorerst nur in Deutschland.",
     "choice": {
       "group": "Messgröße",
       "wind": "Wind",

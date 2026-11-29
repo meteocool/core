@@ -15,7 +15,7 @@ import { DARK_CASING, DARK_INK, LIGHT_CASING, LIGHT_INK, isDarkBasemap, watchBas
 import { windBarb } from "../lib/windBarb";
 import type { BarbShape } from "../lib/windBarb";
 import {
-  formatValue, isWind, precipitationDbz, temperatureColour, thinToGrid, valueOf, windOf,
+  formatValue, isWind, precipitationDbz, resolutionAt, temperatureColour, thinningCell, thinToGrid, valueOf, windOf,
 } from "../lib/stations";
 import type { ObservedProperties, PlacedStation, StationChoice } from "../lib/stations";
 import { dbz2color } from "../lib/cmap_utils";
@@ -57,8 +57,8 @@ export interface StationLayer {
   layer: VectorLayer<VectorSource>;
   /** Draw the stations of an answer, for a choice; none clears the map. */
   show(stations: ObservedFeature[], choice: StationChoice): void;
-  /** Thin the stations for the map at this zoom and resolution, one per `cell` pixels. */
-  thin(cell: number, resolution: number): void;
+  /** Thin the stations for the map at this zoom. */
+  thin(zoom: number): void;
   /** Rain is drawn in the radar's palette. */
   setPalette(palette: string): void;
   /**
@@ -217,11 +217,12 @@ export default function makeStationLayer(): StationLayer {
     restyle();
   });
 
-  /** The thinning last asked for, so a new answer is thinned the same way. */
-  let thinning = { cell: 0, resolution: 1 };
+  /** The zoom last thinned for, so a new answer is thinned the same way. */
+  let thinnedFor = 0;
 
   const applyThinning = () => {
-    const { cell, resolution } = thinning;
+    const cell = thinningCell(thinnedFor, choice);
+    const resolution = resolutionAt(thinnedFor);
     const placed: PlacedStation[] = [];
     for (const feature of source.getFeatures()) {
       const [x, y] = (feature.getGeometry() as Point).getCoordinates();
@@ -251,9 +252,12 @@ export default function makeStationLayer(): StationLayer {
       }));
       applyThinning();
     },
-    thin(cell, resolution) {
-      if (cell === thinning.cell && (cell === 0 || resolution === thinning.resolution)) return;
-      thinning = { cell, resolution };
+    thin(zoom) {
+      if (zoom === thinnedFor) return;
+      const thinned = thinningCell(thinnedFor, choice) > 0;
+      thinnedFor = zoom;
+      // Nothing thinned before, and nothing now.
+      if (!thinned && thinningCell(zoom, choice) === 0) return;
       applyThinning();
     },
     setPalette(next) {

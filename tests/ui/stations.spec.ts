@@ -1,6 +1,6 @@
 import type { Page, Request } from "@playwright/test";
 import { expect, test } from "./test";
-import { openRadar, overlaps, settled, stationPicker, stationToggle, timeline } from "./app";
+import { noGeocoder, openRadar, overlaps, playButton, settled, stationPicker, stationToggle, timeline } from "./app";
 
 /**
  * DWD's weather stations over the radar map: switched by a pill in the
@@ -102,30 +102,59 @@ test("choosing a parameter asks for that parameter alone, and the choice is reme
   await expect(picker(page).getByRole("radio", { name: "Temp" })).toBeChecked();
 });
 
-test("a past frame asks for the stations at its time, and back to now for the newest", async ({ page }) => {
-  expect(askedAt(await openWithStations(page))).toBeNull();
+/** The stations' time for a link's frame, `20261011T0115Z`: the ten minutes it is in. */
+const measuredBy = (frame: string) => `${frame.slice(0, 12)}0Z`;
 
-  // Every time asked, in order. Keys pressed further apart than the request's
-  // debounce, as on a busy machine, ask for the steps passed through too, and
-  // the last of those can go out after "Back to now" is pressed.
+test("a hand on the timeline loads the stations for every past step once, ten minutes apart, and the steps draw from them", async ({ page }) => {
+  expect(askedAt(await openWithStations(page))).toBeNull();
   const asked: (string | null)[] = [];
   page.on("request", (request) => { if (asksFor(request)) asked.push(askedAt(request)); });
-  const from = Number(await timeline(page).getAttribute("aria-valuenow"));
+  const first = Number(await timeline(page).getAttribute("aria-valuenow"));
   await timeline(page).focus();
-  for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowLeft");
-  await expect(timeline(page)).toHaveAttribute("aria-valuenow", String(from - 3));
-  // The frame on screen, as the address bar names it (which follows the
-  // needle a moment later), and the stations last asked for at it.
-  await expect.poll(() => {
-    const at = asked[asked.length - 1];
-    const frame = new URL(page.url()).searchParams.get("t");
-    return Boolean(at && frame && asFrame(at) === frame);
-  }).toBe(true);
+  await page.keyboard.press("ArrowLeft");
+  await expect(timeline(page)).toHaveAttribute("aria-valuenow", String(first - 1));
+  // Two hours, both ends counted, or one fewer where they fall between.
+  await expect.poll(() => asked.length).toBeGreaterThanOrEqual(12);
+  await page.waitForTimeout(1000);
+  expect(new Set(asked).size).toBe(asked.length);
+  expect(asked.length).toBeLessThanOrEqual(14);
+  for (const at of asked) expect(at).toMatch(/:\d0:00\.000Z$/);
 
-  const before = asked.length;
+  // All of it held: back through the past, and to now, asks for nothing.
+  const loaded = asked.length;
+  for (let i = 0; i < 6; i += 1) await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(1000);
+  const frame = new URL(page.url()).searchParams.get("t")!;
+  expect(asked.filter(Boolean).map((at) => asFrame(at!))).toContain(measuredBy(frame));
   await page.getByRole("button", { name: "Back to now" }).click();
-  // Whatever a past step still had on its way, the last asked for is the newest.
-  await expect.poll(() => asked.length > before && asked[asked.length - 1] === null).toBe(true);
+  await page.waitForTimeout(1000);
+  expect(asked.length).toBe(loaded);
+});
+
+test("another parameter chosen away from now is loaded for the past as well", async ({ page }) => {
+  await openWithStations(page);
+  await timeline(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  const temperatures: (string | null)[] = [];
+  page.on("request", (request) => {
+    if (asksFor(request) && parameters(request)[0] === "temperature_c") temperatures.push(askedAt(request));
+  });
+  await picker(page).getByRole("radio", { name: "Temp" }).click();
+  await expect.poll(() => temperatures.length).toBeGreaterThanOrEqual(12);
+});
+
+test("with the stations on, playback keeps to the past", async ({ page }) => {
+  await openWithStations(page);
+  const now = Number(await timeline(page).getAttribute("aria-valuenow"));
+  await playButton(page).click();
+  const seen = new Set<number>();
+  await expect.poll(async () => {
+    seen.add(Number(await timeline(page).getAttribute("aria-valuenow")));
+    return seen.size;
+  }, { timeout: 20_000, intervals: [100] }).toBeGreaterThan(5);
+  expect(Math.max(...seen)).toBeLessThanOrEqual(now);
+  expect(Math.min(...seen)).toBeLessThan(now - 10);
+  await playButton(page).click();
 });
 
 test("a forecast frame asks for nothing new and greys the newest stations, which no station has measured", async ({ page }) => {
@@ -133,8 +162,13 @@ test("a forecast frame asks for nothing new and greys the newest stations, which
   const opacity = () => page.evaluate(() => (window as any).lm.getCurrentMap().getAllLayers()
     .find((layer: any) => layer.getZIndex() === 150).getOpacity());
   expect(await opacity()).toBe(1);
+  // The past is loaded ahead as the timeline is touched; the newest and the forecast's are not asked for.
+  const newest = await page.evaluate(() => (window as any).radar.getMostRecentObservation() * 1000);
   let asked = false;
-  page.on("request", (request) => { if (asksFor(request)) asked = true; });
+  page.on("request", (request) => {
+    const at = askedAt(request);
+    if (asksFor(request) && (!at || Date.parse(at) > newest)) asked = true;
+  });
   await timeline(page).focus();
   for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowRight");
   // Still reachable: the stations do not keep the needle out of the forecast.
@@ -326,3 +360,79 @@ for (const [what, answer] of [
     await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
   });
 }
+
+const AUSTRIA = "/?layer=radar&latLonZ=47.10000,15.40000,10.00";
+const pillNames = (page: Page) => page.locator(".pills > button").allInnerTexts();
+const note = (page: Page) => page.getByRole("alert").filter({ hasText: "only cover Germany" });
+
+test("over a map without Germany the pill is last and greyed, and says the stations are not global yet", async ({ page }) => {
+  await openRadar(page, AUSTRIA);
+  await expect(toggle(page)).toHaveAttribute("aria-disabled", "true");
+  expect((await pillNames(page)).at(-1)).toContain("Stations");
+  // Forced: aria-disabled, which Playwright does not click, and which still says why.
+  await toggle(page).click({ force: true });
+  await expect(note(page)).toBeVisible();
+  await settled(note(page));
+  const box = (await note(page).boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(below(box, (await toggle(page).boundingBox())!)).toBe(true);
+  await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
+  await expect(note(page)).toHaveCount(0);
+
+  // Germany in view again: first, and a switch.
+  await page.evaluate(() => {
+    const view = (window as any).lm.getCurrentMap().getView();
+    view.setCenter([10 * 111319.49, 6522000]);
+  });
+  await expect(toggle(page)).toHaveAttribute("aria-disabled", "false");
+  expect((await pillNames(page))[0]).toContain("Stations");
+});
+
+test.describe("to a reader outside Germany", () => {
+  test.use({ geolocation: { latitude: 48.21, longitude: 16.37 }, permissions: ["geolocation"] });
+
+  test("the pill is greyed over Germany too", async ({ page }) => {
+    await noGeocoder(page);
+    await openRadar(page, GERMANY_VIEW);
+    await expect(toggle(page)).toHaveAttribute("aria-disabled", "true");
+    expect((await pillNames(page)).at(-1)).toContain("Stations");
+  });
+});
+
+test.describe("by default", () => {
+  test.beforeEach(({ page }) => page.addInitScript(() => {
+    if (sessionStorage.getItem("stationsAuto")) return;
+    sessionStorage.setItem("stationsAuto", "default");
+    localStorage.removeItem("stationsAuto");
+  }));
+
+  test("the stations come on over a dry Germany, and switched off they stay off", async ({ page }) => {
+    await openRadar(page, GERMANY_VIEW);
+    await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
+    await expect(picker(page)).toBeVisible();
+    // Not the reader's own choice, so not kept as one.
+    expect(await page.evaluate(() => localStorage.getItem("layerStations"))).toBeNull();
+
+    await toggle(page).click();
+    await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
+    expect(await page.evaluate(() => localStorage.getItem("stationsAuto"))).toBe("false");
+    await page.goto(GERMANY_VIEW);
+    await settled(timeline(page));
+    await page.waitForTimeout(3000);
+    await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("a link with the stations off shows them off", async ({ page }) => {
+    await openRadar(page, `${GERMANY_VIEW}&overlays=cells,-stations`);
+    await page.waitForTimeout(3000);
+    await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("they stay off over a map that is not mostly Germany", async ({ page }) => {
+    await openRadar(page, "/?layer=radar&latLonZ=47.00000,2.50000,6.50");
+    await page.waitForTimeout(3000);
+    await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
+  });
+});

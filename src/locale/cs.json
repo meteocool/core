@@ -1145,6 +1145,7 @@
     "observed": "Měřeno {time}",
     "none": "Žádná měření",
     "close": "Skrýt meteorologické stanice",
+    "not_global": "Měření ze stanic zatím nejsou dostupná po celém světě. Prozatím pokrývají jen Německo.",
     "choice": {
       "group": "Veličina",
       "wind": "Vítr",

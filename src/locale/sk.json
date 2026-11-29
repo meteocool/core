@@ -1145,6 +1145,7 @@
     "observed": "Namerané {time}",
     "none": "Žiadne merania",
     "close": "Skryť meteorologické stanice",
+    "not_global": "Merania zo staníc zatiaľ nie sú dostupné na celom svete. Nateraz pokrývajú len Nemecko.",
     "choice": {
       "group": "Veličina",
       "wind": "Vietor",
