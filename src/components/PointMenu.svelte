@@ -17,7 +17,7 @@
  * else the reader does closes it: a tap elsewhere, Escape, the map moving,
  * another layer, a storm tapped.
  */
-import { onDestroy, onMount } from "svelte";
+import { onDestroy, onMount, tick } from "svelte";
 import { _, locale } from "svelte-i18n";
 import { get } from "svelte/store";
 import Overlay, { type Positioning } from "ol/Overlay";
@@ -43,11 +43,16 @@ import { describeSignature, nearestSignature } from "../lib/rotationSignatures";
 import { openModelCompare } from "../lib/modelCompare";
 import { hideNativeControls } from "../lib/nativeBridge";
 import { reverseGeocode } from "../lib/reverseGeocode";
+import { topStackPx } from "../lib/safeArea";
 import type { LayerManager } from "../lib/LayerManager";
 
 export let layerManager: LayerManager;
 
-/** Room the menu needs above the point, and to either side of it, in px. */
+/**
+ * Room the menu needs above the point, and to either side of it, in px. Above,
+ * the menu as drawn for the point is measured, since a sweep's reading or a
+ * rotation signature makes it taller; this is for one not laid out yet.
+ */
 const NEEDS_ABOVE = 170;
 const NEEDS_SIDE = 120;
 /** More above it for the share entry, where there is one: an entry's height. And for the flight's. */
@@ -55,7 +60,12 @@ const SHARE_ENTRY = 56;
 const FLY_ENTRY = 56;
 /** And for the cross-section's, where it is offered. */
 const SECTION_ENTRY = 56;
-
+/** Kept clear between the menu and the page's chrome above or below it. */
+const EDGE_GAP = 8;
+/** The top line's controls under the safe area (`--mc-control-lg`), which a menu above the point stops under. */
+const TOP_LINE_PX = 44;
+/** The least a menu too tall for its room is cut to; it scrolls inside. */
+const MIN_HEIGHT = 120;
 /**
  * How far into the menu the notch sits when the menu leans to one side: clear
  * of the 20px corner, so the notch comes off a straight edge rather than out
@@ -123,18 +133,53 @@ onMount(() => {
   };
 });
 
-function place(point: [number, number] | null) {
+/**
+ * Where the map's foot is for the menu, px from the map's top: the highest
+ * of what covers its bottom edge (the player, an open radar's tray), which
+ * mark themselves with `data-map-foot`.
+ */
+function footOf(radar: NonNullable<ReturnType<typeof map>>): number {
+  const height = radar.getSize()?.[1] ?? 0;
+  const top = radar.getViewport().getBoundingClientRect().top;
+  const covers = Array.from(document.querySelectorAll("[data-map-foot]"))
+    .map((cover) => cover.getBoundingClientRect())
+    .filter((box) => box.height > 0)
+    .map((box) => box.top - top);
+  return Math.max(0, Math.min(height, ...covers));
+}
+
+async function place(point: [number, number] | null) {
   const radar = map();
   if (!overlay || !radar) return;
   if (!point) {
     overlay.setPosition(undefined);
     return;
   }
+  // What the menu says of this point is in it before it is measured.
+  await tick();
+  if (get(pointMenuAt) !== point) return;
   const coordinate = fromLonLat([point[1], point[0]]);
   const pixel = radar.getPixelFromCoordinate(coordinate);
   const width = radar.getSize()?.[0] ?? 0;
   const entries = (get(shareAvailable) ? SHARE_ENTRY : 0) + (flyable ? FLY_ENTRY : 0) + (sectionOffered ? SECTION_ENTRY : 0);
-  below = !!pixel && pixel[1] < NEEDS_ABOVE + entries;
+  // Placed first, at its own height, so it is laid out and can be measured;
+  // turned the right way below in the same task, before anything is painted.
+  menu.style.maxHeight = "";
+  overlay.setPosition(coordinate);
+  const height = element.offsetHeight || NEEDS_ABOVE + entries;
+  // Above the point where it fits; below where it does not and there is more
+  // room there; and cut to the room it gets where it fits neither way.
+  const head = topStackPx() + TOP_LINE_PX - radar.getViewport().getBoundingClientRect().top;
+  const roomAbove = pixel ? pixel[1] - Math.max(0, head) - EDGE_GAP : 0;
+  const roomBelow = pixel ? footOf(radar) - pixel[1] - EDGE_GAP : 0;
+  below = !!pixel && height > roomAbove && roomBelow > roomAbove;
+  const given = below ? roomBelow : roomAbove;
+  if (pixel && element.offsetHeight && height > given) {
+    // The cap is on the content: the notch, the dot and the menu's own padding come off it.
+    const { paddingTop, paddingBottom } = getComputedStyle(menu);
+    const around = height - menu.offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom);
+    menu.style.maxHeight = `${Math.max(MIN_HEIGHT, given - around)}px`;
+  }
   side = !pixel ? "center"
     : pixel[0] < NEEDS_SIDE ? "left"
       : pixel[0] > width - NEEDS_SIDE ? "right" : "center";
@@ -153,7 +198,7 @@ function place(point: [number, number] | null) {
    the United States, whose radars no section reads. */
 $: sectionOffered = windowHasSections($archiveWindow, Date.now())
   && !($pointMenuAt && networkAt($pointMenuAt[0], $pointMenuAt[1]) === "us");
-$: place($pointMenuAt);
+$: void place($pointMenuAt);
 
 function close() {
   if ($pointMenuAt) pointMenuAt.set(null);
@@ -398,6 +443,9 @@ onDestroy(() => {
   .menu {
     min-width: 232px;
     max-width: 280px;
+    /* Cut to its room where a point leaves it too little (`place`). */
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 6px;
     border-radius: 20px;
     background: var(--mc-glass-fill-strong);

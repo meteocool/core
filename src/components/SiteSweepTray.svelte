@@ -285,7 +285,7 @@ $: badges = view && mode ? badgesOf(view, mode.quantity) : [];
 </style>
 
 {#if mode && view}
-  <div class="dock" bind:this={tray} role="group" aria-label={title}>
+  <div class="dock" bind:this={tray} role="group" aria-label={title} data-map-foot>
     <div class="float controls glass" transition:fly|global={{ y: 12, duration: 200 }}>
       {#if srvShown}
         <div class="motion">

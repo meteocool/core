@@ -1455,6 +1455,7 @@ onDestroy(() => {
 {#if $bottomToolbarMode === "player"}
   <div
     class="bottomToolbar timeslider"
+    data-map-foot
     transition:fly={{ y: 150, duration: 400 }}
     on:introstart={toolbarTransitionStart}
     on:outrostart={toolbarTransitionStart}
