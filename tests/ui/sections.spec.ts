@@ -112,6 +112,16 @@ test("a line drawn from the point menu opens its section, of the step on screen"
   await expect(panel(page)).toBeHidden();
 });
 
+test("the menu's entries are all within reach, held in the middle of the map", async ({ page }) => {
+  await openRadar(page);
+  const box = (await page.locator("#map").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.mouse.up();
+  for (const entry of await page.getByRole("menuitem").all()) await entry.click({ trial: true, timeout: 5000 });
+});
+
 test("a handle dragged asks for the section along the new line", async ({ page }) => {
   const asked = sectionRequests(page);
   await openRadar(page);
