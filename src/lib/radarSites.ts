@@ -50,7 +50,7 @@ const DUTCH = { lowestDeg: 0.3, rangeKm: 250 };
 const FINNISH = { lowestDeg: 0.3, rangeKm: 250 };
 const SWEDISH = { lowestDeg: 0.5, rangeKm: 240 };
 const NORWEGIAN = { lowestDeg: 0.5, rangeKm: 240 };
-// Every WSR-88D's lowest tilt, read to the 250 km the coverage draws it to.
+// Every WSR-88D's lowest tilt, read to 250 km as Europe's are; the mosaic the map draws reaches further.
 const NEXRAD = { lowestDeg: 0.5, rangeKm: 250 };
 
 /**

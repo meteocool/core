@@ -107,12 +107,6 @@ const KNOWN_ISLANDS = {
   "the northern Apennines south-west of Bologna": at(44.26, 11.02),
   "the Baltic between Gotland, Latvia and Estonia": at(57.68, 20.30),
   "the fells west of Arjeplog": at(66.16, 16.75),
-  "the Great Basin north of Las Vegas": at(38.08, -116.58),
-  "the high desert of south-eastern Oregon": at(43.01, -119.59),
-  "the badlands of eastern Montana": at(46.06, -104.92),
-  "the Four Corners": at(36.74, -109.52),
-  "the Powder River Basin": at(44.52, -105.98),
-  "the Gila wilderness": at(33.54, -108.77),
 };
 
 test("the wash rings the islands no radar reaches, and only those", () => {
@@ -129,14 +123,15 @@ test("the wash is open over every network's radars and drawn where none reaches"
     Copenhagen: at(55.68, 12.57), Helsinki: at(60.17, 24.94), Tromsø: at(69.65, 18.96), Riga: at(56.95, 24.11),
     Zagreb: at(45.81, 15.98), Kiruna: at(67.86, 20.23),
     "New York": at(40.71, -74.01), "Oklahoma City": at(35.47, -97.52), Miami: at(25.76, -80.19),
-    Seattle: at(47.61, -122.33), Toronto: at(43.65, -79.38),
+    Seattle: at(47.61, -122.33), Toronto: at(43.65, -79.38), Calgary: at(51.05, -114.07), Winnipeg: at(49.90, -97.14),
+    "the Gulf 315 km from Key West": at(24.63, -84.82),
   };
   for (const [name, point] of Object.entries(open)) assert.ok(!washed(point), `${name} is washed`);
   const none = {
     Manchester: at(53.48, -2.24), Birmingham: at(52.49, -1.89), Glasgow: at(55.86, -4.25),
     Bucharest: at(44.43, 26.10), Madrid: at(40.42, -3.70),
-    // MRMS's grid reaches past the US radars' circles, which are all the wash opens.
-    Calgary: at(51.05, -114.07), "Mexico City": at(19.43, -99.13), Anchorage: at(61.22, -149.90),
+    // MRMS's grid reaches past its radars' circles, which are all the wash opens.
+    "the middle of the Gulf": at(24.63, -87.50), "Mexico City": at(19.43, -99.13), Anchorage: at(61.22, -149.90),
   };
   for (const [name, point] of Object.entries(none)) assert.ok(washed(point), `${name} is not washed`);
 });

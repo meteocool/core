@@ -1015,8 +1015,8 @@ export interface paths {
          * @description The newest United States reflectivity composite -- one frame, not a timeseries.
          *
          *     NOAA's MRMS near-ground reflectivity (SeamlessHSR), the mosaic of every
-         *     US radar, as NOAA publishes it on its own 0.01 degree grid: about 1 km a
-         *     cell, a frame every four minutes, stamped with MRMS's valid time, which
+         *     US radar and of Canada's in the south, as NOAA publishes it on its own
+         *     0.01 degree grid: about 1 km a cell, a frame every four minutes, stamped with MRMS's valid time, which
          *     is all a mosaic says of when its radars scanned. Its quality control is
          *     NOAA's. See `/switzerland` for why this is a route of its own.
          */

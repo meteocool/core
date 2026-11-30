@@ -16,7 +16,7 @@
   "connection_details": "Ryšio informacija",
   "title": "Apie meteocool",
   "text1": "meteocool – nemokama GIS platforma, kuri renka ir vaizduoja orų duomenis, ypač apie pavojingus reiškinius. Ji pritaikyta mobiliesiems įrenginiams: gali ja naudotis, kad galėtum vytis artėjančius orus arba jų išvengti.",
-  "text2": "meteocool naudoja Vokietijos (DWD), Šveicarijos, Prancūzijos, Čekijos, Lenkijos, Belgijos, Slovakijos, Lietuvos, Estijos, Airijos, Kroatijos, Danijos, Nyderlandų, Suomijos, Švedijos, Norvegijos ir Jungtinių Valstijų (NOAA/NWS, NOAA/NSSL MRMS) meteorologijos tarnybų radarų duomenis bei realaus laiko žaibų duomenis iš projekto blitzortung.org. meteocool šiuos duomenis apdoroja: perprojektuoja, suskaido į plyteles ir pagal juos skaičiuoja prognozes. Nei NOAA, nei kitos meteorologijos tarnybos meteocool neremia ir nerekomenduoja.",
+  "text2": "meteocool naudoja Vokietijos (DWD), Šveicarijos, Prancūzijos, Čekijos, Lenkijos, Belgijos, Slovakijos, Lietuvos, Estijos, Airijos, Kroatijos, Danijos, Nyderlandų, Suomijos, Švedijos, Norvegijos ir Jungtinių Valstijų (NOAA/NWS, NOAA/NSSL MRMS, Environment Canada) meteorologijos tarnybų radarų duomenis bei realaus laiko žaibų duomenis iš projekto blitzortung.org. meteocool šiuos duomenis apdoroja: perprojektuoja, suskaido į plyteles ir pagal juos skaičiuoja prognozes. Nei NOAA, nei kitos meteorologijos tarnybos meteocool neremia ir nerekomenduoja.",
   "credits_help": {
     "header": "Padėkos ir pagalba",
     "text1": "meteocool tau kuria <a href=\"https://github.com/v4lli\">Valentin</a>, <a href=\"https://github.com/pew\">Jonas</a>, <a href=\"https://github.com/Wheedman\">Jeremias</a>, <a href=\"https://github.com/Nina2244\">Nina</a>, <a href=\"https://github.com/Flowm\">Flo</a> ir NessArt.",

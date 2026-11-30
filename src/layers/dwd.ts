@@ -3,7 +3,7 @@ import Fill from "ol/style/Fill";
 import Style from "ol/style/Style";
 import LinearRing from "ol/geom/LinearRing";
 import Polygon from "ol/geom/Polygon";
-import { containsExtent } from "ol/extent";
+import { buffer, containsExtent } from "ol/extent";
 import { derived } from "svelte/store";
 import TileLayer from "./webglTile";
 import VectorLayer from "ol/layer/Vector";
@@ -256,7 +256,9 @@ const observedWashes = new Set<Feature>();
 
 /**
  * The observed wash with the United States washed too: every hole of
- * `radarCoverageInv` but its, which lie inside its grid. What an
+ * `radarCoverageInv` but its, which lie inside its grid (to the rounding of
+ * their coordinates: a hole that runs along the grid's edge may stand out of
+ * it by centimetres). What an
  * environment that does not serve the United States draws, rather than
  * leaving clear a country it draws nothing over, which reads as dry.
  */
@@ -264,7 +266,7 @@ const radarCoverageInvWithoutUs = (() => {
   const geometry = new Polygon([radarCoverageInv.getLinearRing(0)!.getCoordinates()]);
   for (let i = 1; i < radarCoverageInv.getLinearRingCount(); i += 1) {
     const ring = radarCoverageInv.getLinearRing(i)!;
-    if (!containsExtent(usRadarExtent, ring.getExtent())) geometry.appendLinearRing(ring);
+    if (!containsExtent(buffer(usRadarExtent, 1), ring.getExtent())) geometry.appendLinearRing(ring);
   }
   return geometry;
 })();

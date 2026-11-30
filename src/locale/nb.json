@@ -16,7 +16,7 @@
   "connection_details": "Tilkoblingsdetaljer",
   "title": "Om meteocool",
   "text1": "meteocool er en gratis GIS-plattform som samler og visualiserer værdata, med vekt på uvær. Den er laget for mobil, og du kan bruke den til å jage været som er på vei – eller til å unngå det.",
-  "text2": "meteocool bruker radardata fra værtjenestene i Tyskland (DWD), Sveits, Frankrike, Tsjekkia, Polen, Belgia, Slovakia, Litauen, Estland, Irland, Kroatia, Danmark, Nederland, Finland, Sverige, Norge og USA (NOAA/NWS, NOAA/NSSL MRMS), og lyn i sanntid fra prosjektet blitzortung.org. meteocool bearbeider dataene: de projiseres om, deles i fliser og brukes til prognoser. Verken NOAA eller de andre værtjenestene står bak eller anbefaler meteocool.",
+  "text2": "meteocool bruker radardata fra værtjenestene i Tyskland (DWD), Sveits, Frankrike, Tsjekkia, Polen, Belgia, Slovakia, Litauen, Estland, Irland, Kroatia, Danmark, Nederland, Finland, Sverige, Norge og USA (NOAA/NWS, NOAA/NSSL MRMS, Environment Canada), og lyn i sanntid fra prosjektet blitzortung.org. meteocool bearbeider dataene: de projiseres om, deles i fliser og brukes til prognoser. Verken NOAA eller de andre værtjenestene står bak eller anbefaler meteocool.",
   "credits_help": {
     "header": "Takk og hjelp",
     "text1": "meteocool er laget av <a href=\"https://github.com/v4lli\">Valentin</a>, <a href=\"https://github.com/pew\">Jonas</a>, <a href=\"https://github.com/Wheedman\">Jeremias</a>, <a href=\"https://github.com/Nina2244\">Nina</a>, <a href=\"https://github.com/Flowm\">Flo</a> og NessArt.",

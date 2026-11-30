@@ -233,7 +233,7 @@ test("Ireland's nowcast covers Ireland's ground", () => {
   }
 });
 
-/** The United States: its radars' 250 km circles on MRMS's grid, with no neighbour to share a seam with. */
+/** The United States: what MRMS's radars reach, Canada's too, on its grid, with no neighbour to share a seam with. */
 const UNITED_STATES: Place[] = [
   ["New York", 40.71, -74.01, "us"],
   ["Dallas", 32.78, -96.80, "us"],
@@ -241,10 +241,13 @@ const UNITED_STATES: Place[] = [
   ["Chicago", 41.88, -87.63, "us"],
   ["Miami", 25.76, -80.19, "us"],
   ["Seattle", 47.61, -122.33, "us"],
-  ["Toronto", 43.65, -79.38, "us", "Buffalo's 250 km"],
-  ["Monterrey", 25.69, -100.32, undefined, "Brownsville 290"],
+  ["Toronto", 43.65, -79.38, "us"],
+  ["Monterrey", 25.69, -100.32, "us", "Brownsville 290"],
+  ["the Gulf", 24.63, -84.82, "us", "Key West 315"],
+  ["Winnipeg", 49.90, -97.14, "us", "Canada's Woodlands radar"],
+  ["Edmonton", 53.55, -113.49, "us", "Canada's Carvel radar"],
   ["Mexico City", 19.43, -99.13, undefined],
-  ["Winnipeg", 49.90, -97.14, undefined, "Grand Forks 263"],
+  ["the middle of the Gulf", 24.63, -87.50, undefined],
   ["Honolulu", 21.31, -157.86, undefined, "off MRMS's grid"],
   ["Anchorage", 61.22, -149.90, undefined, "off it too"],
   ["San Juan", 18.47, -66.11, undefined, "off it too"],

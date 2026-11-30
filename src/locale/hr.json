@@ -16,7 +16,7 @@
   "connection_details": "Detalji veze",
   "title": "O aplikaciji meteocool",
   "text1": "meteocool je besplatna GIS platforma koja prikuplja i vizualizira meteorološke podatke, s naglaskom na opasne vremenske pojave. Prilagođena je mobilnim uređajima, a možeš je koristiti da loviš nadolazeće nevrijeme ili da ga izbjegneš.",
-  "text2": "meteocool koristi radarske podatke meteoroloških službi Njemačke (DWD), Švicarske, Francuske, Češke, Poljske, Belgije, Slovačke, Litve, Estonije, Irske, Hrvatske, Danske, Nizozemske, Finske, Švedske, Norveške i Sjedinjenih Američkih Država (NOAA/NWS, NOAA/NSSL MRMS) te munje u stvarnom vremenu iz projekta blitzortung.org. meteocool obrađuje te podatke: preprojicira ih, dijeli na pločice i iz njih izračunava prognoze. Ni NOAA ni ostale meteorološke službe ne podržavaju niti preporučuju meteocool.",
+  "text2": "meteocool koristi radarske podatke meteoroloških službi Njemačke (DWD), Švicarske, Francuske, Češke, Poljske, Belgije, Slovačke, Litve, Estonije, Irske, Hrvatske, Danske, Nizozemske, Finske, Švedske, Norveške i Sjedinjenih Američkih Država (NOAA/NWS, NOAA/NSSL MRMS, Environment Canada) te munje u stvarnom vremenu iz projekta blitzortung.org. meteocool obrađuje te podatke: preprojicira ih, dijeli na pločice i iz njih izračunava prognoze. Ni NOAA ni ostale meteorološke službe ne podržavaju niti preporučuju meteocool.",
   "credits_help": {
     "header": "Zasluge i pomoć",
     "text1": "meteocool ti donose <a href=\"https://github.com/v4lli\">Valentin</a>, <a href=\"https://github.com/pew\">Jonas</a>, <a href=\"https://github.com/Wheedman\">Jeremias</a>, <a href=\"https://github.com/Nina2244\">Nina</a>, <a href=\"https://github.com/Flowm\">Flo</a> i NessArt.",

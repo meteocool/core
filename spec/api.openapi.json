@@ -4077,7 +4077,7 @@
     },
     "/v3/radar/us": {
       "get": {
-        "description": "The newest United States reflectivity composite -- one frame, not a timeseries.\n\nNOAA's MRMS near-ground reflectivity (SeamlessHSR), the mosaic of every\nUS radar, as NOAA publishes it on its own 0.01 degree grid: about 1 km a\ncell, a frame every four minutes, stamped with MRMS's valid time, which\nis all a mosaic says of when its radars scanned. Its quality control is\nNOAA's. See `/switzerland` for why this is a route of its own.",
+        "description": "The newest United States reflectivity composite -- one frame, not a timeseries.\n\nNOAA's MRMS near-ground reflectivity (SeamlessHSR), the mosaic of every\nUS radar and of Canada's in the south, as NOAA publishes it on its own\n0.01 degree grid: about 1 km a cell, a frame every four minutes, stamped with MRMS's valid time, which\nis all a mosaic says of when its radars scanned. Its quality control is\nNOAA's. See `/switzerland` for why this is a route of its own.",
         "operationId": "united_states_v3_radar_us_get",
         "responses": {
           "200": {

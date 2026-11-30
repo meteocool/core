@@ -206,8 +206,8 @@ export const NORWAY: Network = {
 };
 
 /**
- * The United States: NOAA's MRMS mosaic of every NEXRAD radar, on its own
- * 0.01° grid, a frame every four minutes. About a kilometre a cell, a pixel
+ * The United States: NOAA's MRMS mosaic of every NEXRAD radar and of
+ * Canada's in the south, on its own 0.01° grid, a frame every four minutes. About a kilometre a cell, a pixel
  * at zoom 7, so its tiles stop there and zoom 8 overzooms them. Not one of
  * Europe's: no product of every network's (`EUROPE` and those after it)
  * holds it, so it draws beside them as beside the networks' own.
