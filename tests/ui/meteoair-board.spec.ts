@@ -218,6 +218,30 @@ test.describe("in flight, on a desktop", () => {
     await expect.poll(async () => Number((await score.textContent())?.split(" ")[0].replace(/,/g, "")), { timeout: 10_000 }).toBeGreaterThanOrEqual(300);
   });
 
+  test("a flight let go of while the page was away goes on the board again, without a word", async ({ page }) => {
+    scriptBoard(page, {
+      "POST /flights/{id}/track": [{
+        status: 409,
+        body: { flight: "0123456789abcdef01234567", points: 0, rank: null, feats: [], clock: 5, refused_total: 0, ended: { at: "x", reason: "idle" } },
+      }],
+    });
+    await page.addInitScript(() => {
+      const said: string[] = [];
+      (window as any).boardSaid = said;
+      new MutationObserver(() => {
+        const note = document.querySelector(".board-note")?.textContent;
+        if (note) said.push(note);
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    await page.goto(FLIGHT);
+    await expect(deck(page)).toBeVisible({ timeout: 150_000 });
+    await curtainUp(page);
+    await expect.poll(() => asked(page).filter((request) => request === "POST /flights").length, { timeout: 45_000 }).toBe(2);
+    await expect.poll(() => asked(page).filter((request) => request === "POST /flights/{id}/track").length, { timeout: 45_000 }).toBeGreaterThan(1);
+    expect(await page.evaluate(() => (window as any).boardSaid)).toEqual([]);
+    expect(asked(page).filter((request) => request === "POST /flights")).toHaveLength(2);
+  });
+
   test("a flight on the board joins its airspace, and the aircraft heard there are drawn and charted", async ({ page }) => {
     const urls = watchRequests(page);
     await page.goto(FLIGHT);
