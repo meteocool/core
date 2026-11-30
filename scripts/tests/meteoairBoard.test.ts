@@ -222,6 +222,7 @@ test("a new flight forgets the last one's score and feats, but keeps its id amon
   assert.equal(second.points, 0);
   assert.deepEqual(second.granted, []);
   assert.deepEqual(second.flights, ["f1", "f2"]);
+  assert.deepEqual(withFlight(first, "f2", "D-ABCD", true).granted, ["core"]);
 });
 
 test("the pilot's own entry on the board is marked, by their flight or their callsign", () => {
@@ -241,8 +242,9 @@ test("the board's top twenty are kept, and no more", () => {
 });
 
 test("the board's correction is its score less the cockpit's as of the same position, for a flight it counts", () => {
-  const flying = { phase: "flying" as const, points: 1200, cockpitThen: 1300 };
+  const flying = { phase: "flying" as const, points: 1200, cockpitThen: 1300, carried: 0 };
   assert.equal(boardCorrection(flying), -100);
+  assert.equal(boardCorrection({ ...flying, carried: -50 }), -150);
   assert.equal(boardCorrection({ ...flying, phase: "over" }), -100);
   assert.equal(boardCorrection({ ...flying, phase: "joining" }), null);
   assert.equal(boardCorrection({ ...flying, phase: "unavailable" }), null);

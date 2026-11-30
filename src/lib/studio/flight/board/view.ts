@@ -23,6 +23,8 @@ export interface BoardView {
   rank: number | null;
   /** The cockpit's own score as of the newest position the board has answered for: what the board's is compared with. */
   cockpitThen: number | null;
+  /** What the board came to more or less than the cockpit in the flights it counted this one as before this, where it was let go of and gone on with. */
+  carried: number;
   /** The feats the board granted this flight, and those it would not: those stay the cockpit's alone. */
   granted: Feat[];
   refused: Feat[];
@@ -40,17 +42,21 @@ export interface BoardView {
 }
 
 export const NO_BOARD: BoardView = {
-  phase: "joining", callsign: null, points: null, rank: null, cockpitThen: null, granted: [], refused: [], ended: null, reachable: true,
+  phase: "joining", callsign: null, points: null, rank: null, cockpitThen: null, carried: 0, granted: [], refused: [], ended: null, reachable: true,
   day: null, top: [], live: false, flights: [],
 };
 
 const FEAT_NAMES: readonly Feat[] = ["stElmo", "hail", "lightning", "iced", "severe", "core", "landed", "butter"];
 const feats = (names: readonly string[] | undefined): Feat[] => (names ?? []).filter((name): name is Feat => FEAT_NAMES.includes(name as Feat));
 
-/** A new flight on the board: its id kept, its score and feats not yet said. */
-export function withFlight(view: BoardView, flight: string, callsign: string): BoardView {
+/**
+ * A new flight on the board: its id kept, its score and feats not yet said.
+ * One the cockpit's flight `goesOn` with keeps what the board said of it before.
+ */
+export function withFlight(view: BoardView, flight: string, callsign: string, goesOn = false): BoardView {
   return {
-    ...view, phase: "flying", callsign, points: 0, rank: null, cockpitThen: 0, granted: [], refused: [], ended: null, reachable: true,
+    ...view, phase: "flying", callsign, points: 0, rank: null, cockpitThen: 0, ended: null, reachable: true,
+    ...(goesOn ? {} : { carried: 0, granted: [], refused: [] }),
     flights: view.flights.includes(flight) ? view.flights : [...view.flights, flight],
   };
 }
@@ -97,14 +103,15 @@ export function stoppedBy(view: Pick<BoardView, "ended">): Exclude<EndReason, "e
 
 /**
  * What the board came to more or less than the cockpit, for the flight it
- * has answered for: its score less the cockpit's as of the same position.
+ * has answered for: its score less the cockpit's as of the same position,
+ * and what that had come to before the flight was gone on with.
  * The cockpit's shown score takes it in now and then (`syncDue`), so there
  * is one score on the deck and it ends where the board's does. Null while
  * the board has not said, or for a flight it is not counting.
  */
-export function boardCorrection(view: Pick<BoardView, "phase" | "points" | "cockpitThen">): number | null {
+export function boardCorrection(view: Pick<BoardView, "phase" | "points" | "cockpitThen" | "carried">): number | null {
   if ((view.phase !== "flying" && view.phase !== "over") || view.points === null || view.cockpitThen === null) return null;
-  return view.points - view.cockpitThen;
+  return view.points - view.cockpitThen + view.carried;
 }
 
 /** How often the board's correction is taken in, ms, where it has not moved by much. */

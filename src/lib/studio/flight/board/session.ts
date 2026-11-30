@@ -8,8 +8,10 @@
  * and what has gathered is sent every ten seconds, with the feats earned in
  * between. A crash, a landing come to a stop, a new flight in the cockpit
  * (starting again, the next storm) and the page going away each end the
- * board's flight; the cockpit's next one starts another. Meanwhile the
- * day's top twenty come over the board's socket.
+ * board's flight; the cockpit's next one starts another. A flight the board
+ * let go of while it was paused or out of sight goes on in the cockpit as it
+ * was left, and on the board with a new flight once it flies again.
+ * Meanwhile the day's top twenty come over the board's socket.
  *
  * Nothing here holds up the cockpit: every request is answered in its own
  * time, every failure has its remedy (answers.ts), and where there is no
@@ -32,10 +34,10 @@ import {
   anything, bodyOf, gather, newClaims, nextBatch, nextSampleAt, NOTHING, putBack, sampleAt, sampleDue, SEND_EVERY_MS, splitOf,
 } from "./track";
 import type { Gathered } from "./track";
-import { NO_BOARD, withFlight, withState, withTop } from "./view";
+import { boardCorrection, NO_BOARD, withFlight, withState, withTop } from "./view";
 import type { BoardView } from "./view";
 import { DEFAULT_LIMITS } from "./wire";
-import type { BoardAnswer, BoardMessage, FlightAnswer, FlightLimits, PilotAnswer } from "./wire";
+import type { BoardAnswer, BoardMessage, FlightAnswer, FlightLimits, FlightState, PilotAnswer } from "./wire";
 
 /** What the session needs of a frame of the cockpit's flight. */
 export interface FlightFrame {
@@ -100,6 +102,8 @@ interface Boarded {
   /** The first landing's sink rate, m/s, claimed with the end. */
   landing: number | null;
   wasOnGround: boolean;
+  /** Whether the flight was paused or out of sight since the board last took a batch. */
+  away: boolean;
   gathered: Gathered;
   /** A batch on its way, not yet answered. */
   sending: Gathered | null;
@@ -127,6 +131,8 @@ export class BoardSession {
   private lastFrameAt = 0;
   /** Whether the board's flight was ended by the page going away, to start another should the page come back. */
   private endedByPage = false;
+  /** Whether the board let go of the flight while it was away: on the board again with its next frame. */
+  private rejoin = false;
   private left = false;
 
   private socket: WebSocket | null = null;
@@ -156,12 +162,21 @@ export class BoardSession {
       this.endBoarded(null);
       this.cockpit = frame.flight;
       this.endedByPage = false;
+      this.rejoin = false;
       this.repilots = 0;
       void this.board(frame.flight);
       return;
     }
+    if (this.rejoin) {
+      this.rejoin = false;
+      // Over in the cockpit meanwhile: nothing left to put on the board.
+      if (frame.crashed || frame.stopped) this.patch({ phase: "over", ended: "ended" });
+      else void this.board(frame.flight, true);
+      return;
+    }
     const boarded = this.boarded;
     if (!boarded || boarded.over) return;
+    if (away) boarded.away = true;
     const t = frame.flown - boarded.origin;
     if (frame.crashed) {
       // A crash ends it, with no landing.
@@ -220,7 +235,7 @@ export class BoardSession {
   pageShown(): void {
     if (this.left || !this.endedByPage || this.cockpit === null) return;
     this.endedByPage = false;
-    void this.board(this.cockpit);
+    void this.board(this.cockpit, true);
   }
 
   /** The cockpit's flight over: the board's ends, and the board is let go of. */
@@ -269,11 +284,18 @@ export class BoardSession {
     }
   }
 
-  /** Put the cockpit's flight `cockpit` on the board: a pilot first, where there is none, then a flight. */
-  private async board(cockpit: number): Promise<void> {
+  /**
+   * Put the cockpit's flight `cockpit` on the board: a pilot first, where
+   * there is none, then a flight. `goesOn` for one that was on it before:
+   * what the board made of it so far stays in the cockpit's score.
+   */
+  private async board(cockpit: number, goesOn = false): Promise<void> {
     const generation = ++this.generation;
     const current = () => generation === this.generation && !this.left && this.cockpit === cockpit;
-    this.patch({ phase: "joining", points: null, rank: null, granted: [], refused: [], ended: null });
+    this.state.update((view) => ({
+      ...view, phase: "joining", points: null, rank: null, ended: null,
+      ...(goesOn ? { carried: boardCorrection(view) ?? view.carried } : { carried: 0, granted: [], refused: [] }),
+    }));
     const unavailable = () => { if (current()) this.patch({ phase: "unavailable" }); };
     let failures = 0;
     let tokenRetried = false;
@@ -319,7 +341,7 @@ export class BoardSession {
         const started = step.body as Partial<FlightAnswer> | null;
         if (typeof started?.flight !== "string") return unavailable();
         this.repilots = 0;
-        this.takeOff(started as FlightAnswer, cockpit);
+        this.takeOff(started as FlightAnswer, cockpit, goesOn);
         return;
       }
       if (step.do === "token") {
@@ -329,7 +351,7 @@ export class BoardSession {
         if (this.repilots > REPILOTS_MOST) return unavailable();
         // From the start, with the generation this one holds.
         this.generation -= 1;
-        return this.board(cockpit);
+        return this.board(cockpit, goesOn);
       } else if (step.do === "wait" || step.do === "backoff") {
         await retry(step);
         if (!current()) return;
@@ -347,12 +369,13 @@ export class BoardSession {
   }
 
   /** On the board: its clock starts now, at the seconds the cockpit has flown so far. */
-  private takeOff(started: FlightAnswer, cockpit: number): void {
+  private takeOff(started: FlightAnswer, cockpit: number, goesOn: boolean): void {
     const frame = this.last;
     const limits = { ...DEFAULT_LIMITS, ...(started.limits ?? {}) };
     this.boarded = {
       id: started.flight, limits, cockpit, origin: frame?.flown ?? 0, pointsAtOrigin: frame?.points ?? 0, pointsAt: [],
-      nextSample: 0, feats: frame?.feats ?? [], landing: null, wasOnGround: frame?.onGround ?? false,
+      nextSample: 0, feats: frame?.feats ?? [], landing: goesOn ? this.boarded?.landing ?? null : null,
+      wasOnGround: frame?.onGround ?? false, away: false,
       gathered: NOTHING, sending: null, sentAt: this.deps.now(), notBefore: 0, failures: 0, most: Infinity, timer: null, over: false,
     };
     const callsign = started.callsign ?? this.pilot?.callsign ?? "";
@@ -360,7 +383,7 @@ export class BoardSession {
       this.pilot = { ...this.pilot, callsign };
       keepPilot(this.deps.storage, this.pilot);
     }
-    this.state.update((view) => withFlight(view, started.flight, callsign));
+    this.state.update((view) => withFlight(view, started.flight, callsign, goesOn));
     this.schedule(this.boarded, SEND_EVERY_MS);
   }
 
@@ -401,13 +424,14 @@ export class BoardSession {
       case "take": {
         if (!isFlightState(step.body)) break;
         const newest = batch.samples.at(-1)?.[0];
-        this.state.update((view) => withState(view, step.body as never, newest === undefined ? view.cockpitThen : this.cockpitAt(boarded, newest)));
+        this.take(boarded, step.body, newest === undefined ? undefined : this.cockpitAt(boarded, newest));
         boarded.failures = 0;
         boarded.most = Infinity;
         if (step.body.ended) {
           boarded.over = true;
           return;
         }
+        boarded.away = false;
         break;
       }
       case "wait":
@@ -428,18 +452,18 @@ export class BoardSession {
         return;
       case "over":
         boarded.over = true;
-        if (step.state) this.state.update((view) => withState(view, step.state!));
+        if (step.state) this.take(boarded, step.state);
         else this.patch({ phase: "over" });
         return;
       case "repilot":
         boarded.over = true;
         this.forget();
         if (this.repilots > REPILOTS_MOST) this.patch({ phase: "unavailable" });
-        else void this.board(boarded.cockpit);
+        else void this.board(boarded.cockpit, true);
         return;
       case "restart":
         boarded.over = true;
-        void this.board(boarded.cockpit);
+        void this.board(boarded.cockpit, true);
         return;
       default:
         boarded.over = true;
@@ -447,6 +471,25 @@ export class BoardSession {
         return;
     }
     this.schedule(boarded, SEND_EVERY_MS);
+  }
+
+  /**
+   * What the board says of the flight, as of the cockpit's score `cockpitThen`.
+   *
+   * Over, it is over for good, or, where that was for its having been paused
+   * or out of sight (nothing heard of it, or its time up meanwhile), until it
+   * flies again. Not put on the board before that: a paused flight has
+   * nothing to send, and would only be let go of again.
+   */
+  private take(boarded: Boarded, state: FlightState, cockpitThen?: number | null): void {
+    const reason = state.ended?.reason;
+    const away = boarded.away || this.deps.now() - this.lastFrameAt > AWAY_MS;
+    const goesOn = reason === "idle" || (reason === "time" && away);
+    if (goesOn) this.rejoin = true;
+    this.state.update((view) => {
+      const said = withState(view, state, cockpitThen === undefined ? view.cockpitThen : cockpitThen);
+      return goesOn ? { ...said, phase: "joining", points: null, rank: null, ended: null, carried: boardCorrection(said) ?? said.carried } : said;
+    });
   }
 
   /**

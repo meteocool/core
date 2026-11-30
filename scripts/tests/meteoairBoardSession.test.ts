@@ -3,6 +3,7 @@ import test from "node:test";
 import { get } from "svelte/store";
 import { BoardSession } from "../../src/lib/studio/flight/board/session.ts";
 import type { BoardDeps, FlightFrame } from "../../src/lib/studio/flight/board/session.ts";
+import { boardCorrection, stoppedBy } from "../../src/lib/studio/flight/board/view.ts";
 import { PILOT_KEY } from "../../src/lib/studio/flight/board/pilotStore.ts";
 
 /**
@@ -222,6 +223,87 @@ test("a flight the board has ended is shown over and no more is sent", async () 
   assert.equal(board.view().phase, "over");
   assert.equal(board.view().ended, "refused");
   assert.equal(board.view().points, 300);
+});
+
+const letGo = (reason: string, points = 300) => ({
+  status: 409,
+  body: { flight: FLIGHT, points, rank: null, feats: [], clock: 10, refused_total: 0, ended: { at: "x", reason } },
+});
+const took = (points: number, more: object = {}) => ({
+  status: 200,
+  body: { flight: FLIGHT, points, rank: 2, feats: [], clock: 0, refused_total: 0, ended: null, granted: [], claims_refused: [], ...more },
+});
+
+test("a flight let go of while it was away goes on the board again as it flies on, and nothing says it stopped", async () => {
+  const board = harness(
+    { "POST /flights/{id}/track": [took(10, { granted: ["core"], claims_refused: [{ feat: "hail" }] }), letGo("idle", 10)] },
+    JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }),
+  );
+  const ended: unknown[] = [];
+  board.session.view.subscribe((view) => ended.push(view.ended));
+  await board.fly(11);
+  const correction = boardCorrection(board.view())!;
+  assert.ok(correction < -10);
+  await board.advance(20 * 60_000);
+  await board.fly(3);
+  const [, again] = board.posts(/^\/flights$/);
+  assert.equal(again.body!.turnstile, "token-2");
+  assert.equal(board.view().phase, "flying");
+  assert.equal(stoppedBy(board.view()), null);
+  // The cockpit's score is not given back what the board would not count of it, nor its feats asked after again.
+  assert.equal(boardCorrection(board.view()), correction);
+  assert.deepEqual(board.view().granted, ["core"]);
+  assert.deepEqual(board.view().refused, ["hail"]);
+  await board.fly(11);
+  const batch = board.posts(/\/track$/).at(-1)!;
+  // Its clock starts again, where the flight is now.
+  assert.ok((batch.body!.samples as number[][])[0][0] < 0.2);
+  assert.equal(board.posts(/^\/flights$/).length, 2);
+  // Never shown, not for a frame: the note and the card read it as it changes.
+  assert.deepEqual(ended.filter((reason) => reason !== null), []);
+});
+
+test("a flight let go of while still paused is not put back on the board before it flies", async () => {
+  const board = harness({ "POST /flights/{id}/track": [took(10), "network", letGo("idle")] }, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }));
+  await board.fly(13);
+  await board.advance(30 * 60_000);
+  assert.equal(board.posts(/^\/flights$/).length, 1);
+  assert.equal(board.view().phase, "joining");
+  await board.fly(1);
+  assert.equal(board.posts(/^\/flights$/).length, 2);
+});
+
+test("time up is the flight's end while it flies, and not where it came while it was away", async () => {
+  const flying = harness({ "POST /flights/{id}/track": [took(10), letGo("time")] }, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }));
+  await flying.fly(25);
+  assert.equal(flying.view().ended, "time");
+  assert.equal(flying.posts(/^\/flights$/).length, 1);
+  const away = harness({ "POST /flights/{id}/track": [took(10), letGo("time")] }, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }));
+  await away.fly(11);
+  await away.advance(9 * 60_000);
+  await away.fly(3);
+  assert.equal(away.view().ended, null);
+  assert.equal(away.posts(/^\/flights$/).length, 2);
+});
+
+test("crashed on the way back, a flight let go of is over and not put on the board again", async () => {
+  const board = harness({ "POST /flights/{id}/track": [took(10), "network", letGo("idle")] }, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }));
+  await board.fly(13);
+  await board.advance(30 * 60_000);
+  await board.fly(1, { crashed: true });
+  assert.equal(board.view().phase, "over");
+  assert.equal(board.posts(/^\/flights$/).length, 1);
+});
+
+test("back from the browser's cache, the flight keeps what the board made of it", async () => {
+  const board = harness({ "POST /flights/{id}/track": [took(10)] }, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }));
+  await board.fly(11);
+  const correction = boardCorrection(board.view());
+  board.session.pageHidden();
+  board.session.pageShown();
+  await board.fly(1);
+  assert.equal(board.posts(/^\/flights$/).length, 2);
+  assert.equal(boardCorrection(board.view()), correction);
 });
 
 test("a flight the board does not know is started again", async () => {
