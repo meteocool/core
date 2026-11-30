@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "Porównanie 21 modeli pogodowych",
   "point_menu_share": "Udostępnij",
   "point_menu_share_sub": "Wyślij link do tego miejsca",
+  "point_menu_section": "Przekrój pionowy",
+  "point_menu_section_sub": "Narysuj linię, zobacz wysokość burzy",
   "dry_outlook_title_week": "Nie widać deszczu · najbliższe 7 dni",
   "dry_outlook_title_hours": "{hours, plural, =0 {Deszcz prawdopodobny w ciągu godziny} one {Deszcz prawdopodobny za # godzinę} few {Deszcz prawdopodobny za # godziny} many {Deszcz prawdopodobny za # godzin} other {Deszcz prawdopodobny za # godziny}}",
   "dry_outlook_title_days": "{days, plural, one {Deszcz prawdopodobny za # dzień} few {Deszcz prawdopodobny za # dni} many {Deszcz prawdopodobny za # dni} other {Deszcz prawdopodobny za # dnia}}",
@@ -1244,5 +1246,24 @@
     "persistent": "Widoczna także w poprzednim cyklu",
     "agrees": "DWD wykrywa tu mezocyklon",
     "disagrees": "Brak detekcji DWD tutaj"
+  },
+  "section": {
+    "title": "Przekrój pionowy",
+    "place": "Od A do B, {km} km",
+    "aria": "Odbiciowość względem wysokości wzdłuż linii",
+    "caption": "Z {radars}.",
+    "age": "Skany sprzed {newest}–{oldest} min.",
+    "age_one": "Skany sprzed {newest} min.",
+    "no_radar": "Żaden radar nie sięga tej linii.",
+    "unseen": "Kreskowanie: żadna wiązka tu nie dotarła, stożek nad radarem lub poza jego zasięgiem.",
+    "forecast_step": "Krok prognozy: pokazano dla ostatniej obserwacji.",
+    "loading": "Próbkowanie skanów radarów wzdłuż linii…",
+    "failed": "Nie udało się wczytać przekroju.",
+    "gone": "Przekroje sięgają jeden dzień wstecz: skany radarów dla tej chwili nie są już przechowywane.",
+    "placing": {
+      "title": "Stuknij, gdzie przekrój ma się kończyć",
+      "sub": "A ustawione; następne stuknięcie ustawi B",
+      "cancel": "Anuluj przekrój"
+    }
   }
 }

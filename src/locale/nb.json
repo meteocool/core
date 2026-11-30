@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "21 værmodeller sammenlignet",
   "point_menu_share": "Del",
   "point_menu_share_sub": "Send en lenke til dette stedet",
+  "point_menu_section": "Tverrsnitt",
+  "point_menu_section_sub": "Tegn en linje, se høyden på bygen",
   "dry_outlook_title_week": "Ikke noe regn i sikte · neste 7 dager",
   "dry_outlook_title_hours": "{hours, plural, =0 {Trolig regn innen en time} one {Trolig regn om # time} other {Trolig regn om # timer}}",
   "dry_outlook_title_days": "{days, plural, one {Trolig regn om # dag} other {Trolig regn om # dager}}",
@@ -1174,5 +1176,24 @@
     "persistent": "Sett også i forrige syklus",
     "agrees": "DWD oppdager en mesosyklon her",
     "disagrees": "Ingen DWD-deteksjon her"
+  },
+  "section": {
+    "title": "Tverrsnitt",
+    "place": "A til B, {km} km",
+    "aria": "Reflektivitet mot høyde langs linjen",
+    "caption": "Fra {radars}.",
+    "age": "Sveip {newest} til {oldest} min gamle.",
+    "age_one": "Sveip {newest} min gamle.",
+    "no_radar": "Ingen radar når denne linjen.",
+    "unseen": "Skravert: ingen stråle nådde dit, kjeglen over en radar eller utenfor rekkevidden.",
+    "forecast_step": "Et prognosetrinn: vist for siste observasjon.",
+    "loading": "Radarenes sveip langs linjen samples…",
+    "failed": "Tverrsnittet kunne ikke lastes.",
+    "gone": "Tverrsnitt går én dag tilbake: radarenes sveip for dette tidspunktet er ikke lenger lagret.",
+    "placing": {
+      "title": "Trykk der tverrsnittet skal slutte",
+      "sub": "A er satt; neste trykk setter B",
+      "cancel": "Avbryt tverrsnittet"
+    }
   }
 }

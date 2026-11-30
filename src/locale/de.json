@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "21 Wettermodelle im Vergleich",
   "point_menu_share": "Teilen",
   "point_menu_share_sub": "Link zu diesem Ort senden",
+  "point_menu_section": "Querschnitt",
+  "point_menu_section_sub": "Linie ziehen, Höhe des Gewitters sehen",
   "dry_outlook_title_week": "Kein Regen in Sicht · nächste 7 Tage",
   "dry_outlook_title_hours": "{hours, plural, =0 {Regen wahrscheinlich innerhalb der Stunde} one {Regen wahrscheinlich in # Stunde} other {Regen wahrscheinlich in # Stunden}}",
   "dry_outlook_title_days": "{days, plural, one {Regen wahrscheinlich in # Tag} other {Regen wahrscheinlich in # Tagen}}",
@@ -1244,5 +1246,24 @@
     "persistent": "Auch im vorigen Zyklus gesehen",
     "agrees": "Der DWD erkennt hier eine Mesozyklone",
     "disagrees": "Keine DWD-Erkennung hier"
+  },
+  "section": {
+    "title": "Querschnitt",
+    "place": "A bis B, {km} km",
+    "aria": "Reflektivität gegen Höhe entlang der Linie",
+    "caption": "Von {radars}.",
+    "age": "Sweeps {newest} bis {oldest} min alt.",
+    "age_one": "Sweeps {newest} min alt.",
+    "no_radar": "Kein Radar reicht bis zu dieser Linie.",
+    "unseen": "Schraffiert: kein Strahl hat es erreicht, der Kegel über einem Radar oder jenseits seiner Reichweite.",
+    "forecast_step": "Ein Vorhersageschritt: gezeigt für die letzte Beobachtung.",
+    "loading": "Die Sweeps der Radare entlang der Linie werden abgetastet…",
+    "failed": "Der Querschnitt konnte nicht geladen werden.",
+    "gone": "Querschnitte reichen einen Tag zurück: Die Sweeps der Radare für diesen Zeitpunkt sind nicht mehr vorhanden.",
+    "placing": {
+      "title": "Tippe, wo der Querschnitt enden soll",
+      "sub": "A ist gesetzt; der nächste Tipp setzt B",
+      "cancel": "Querschnitt abbrechen"
+    }
   }
 }

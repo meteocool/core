@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "21 orų modelio palyginimas",
   "point_menu_share": "Bendrinti",
   "point_menu_share_sub": "Siųsk nuorodą į šią vietą",
+  "point_menu_section": "Vertikalus pjūvis",
+  "point_menu_section_sub": "Nubrėžkite liniją, pamatykite audros aukštį",
   "dry_outlook_title_week": "Lietaus nenumatoma · artimiausios 7 dienos",
   "dry_outlook_title_hours": "{hours, plural, =0 {Lietus tikėtinas per valandą} one {Lietus tikėtinas po # valandos} few {Lietus tikėtinas po # valandų} many {Lietus tikėtinas po # valandos} other {Lietus tikėtinas po # valandų}}",
   "dry_outlook_title_days": "{days, plural, one {Lietus tikėtinas po # dienos} few {Lietus tikėtinas po # dienų} many {Lietus tikėtinas po # dienos} other {Lietus tikėtinas po # dienų}}",
@@ -1174,5 +1176,24 @@
     "persistent": "Matytas ir ankstesniame cikle",
     "agrees": "DWD čia aptinka mezocikloną",
     "disagrees": "DWD čia nieko neaptiko"
+  },
+  "section": {
+    "title": "Vertikalus pjūvis",
+    "place": "Nuo A iki B, {km} km",
+    "aria": "Atspindys pagal aukštį išilgai linijos",
+    "caption": "Iš {radars}.",
+    "age": "Skenavimai {newest}–{oldest} min senumo.",
+    "age_one": "Skenavimai {newest} min senumo.",
+    "no_radar": "Nė vienas radaras nesiekia šios linijos.",
+    "unseen": "Brūkšniuota: nė vienas spindulys čia nepasiekė, kūgis virš radaro arba už jo ribų.",
+    "forecast_step": "Prognozės žingsnis: rodoma paskutiniam stebėjimui.",
+    "loading": "Imami radarų skenavimai išilgai linijos…",
+    "failed": "Pjūvio nepavyko įkelti.",
+    "gone": "Pjūviai siekia vieną dieną atgal: radarų skenavimai šiam momentui nebesaugomi.",
+    "placing": {
+      "title": "Bakstelėkite, kur pjūvis turi baigtis",
+      "sub": "A padėtas; kitas bakstelėjimas padės B",
+      "cancel": "Atšaukti pjūvį"
+    }
   }
 }

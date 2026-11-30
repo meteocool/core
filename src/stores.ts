@@ -15,6 +15,7 @@ import { stationsOfferedAt } from "./lib/germany";
 import { DEFAULT_STATION_CHOICE, type ObservedProperties, type StationChoice } from "./lib/stations";
 import { derived, readable, writable } from "svelte/store";
 import type { CellTrackProperties, Storm, StormGroup } from "./api";
+import type { Section } from "./lib/section";
 import type { CountryNetwork } from "./api/events";
 import { withCell, type StormSelection } from "./lib/stormSelection";
 import { windowStep } from "./lib/archive";
@@ -673,3 +674,32 @@ export const stationChoice = writable<StationChoice>(DEFAULT_STATION_CHOICE);
 export const stationView = writable<{ count: number; observedAt: Date | null } | null>(null);
 /** The station tapped on the radar map, with the values the newest answer has for it; null when none is. */
 export const selectedStation = writable<ObservedProperties | null>(null);
+
+/**
+ * The cross-section's line on the flat map (lib/SectionManager.ts): where it
+ * starts and ends, `[lon, lat]`; null for none. Set when the second end is
+ * tapped, moved by the handles, cleared by the panel's close.
+ */
+export interface SectionEnds {
+  from: [number, number];
+  to: [number, number];
+}
+export const sectionLine = writable<SectionEnds | null>(null);
+/** The first end, placed from the point menu and waiting for the tap that places the other; null when not placing. */
+export const sectionPlacing = writable<[number, number] | null>(null);
+/**
+ * What the section panel shows: the section fetched for the line and the
+ * timeline's step, whether it is on its way, and why there is none. `observed`
+ * is false on a forecast step, where the section is of the newest observation.
+ * `gone` is a past window's step older than the radars' sweeps are kept, which
+ * has no section to fetch. Written by `lib/SectionManager.ts` only.
+ */
+export interface SectionView {
+  section: Section | null;
+  loading: boolean;
+  failed: string | null;
+  observed: boolean;
+  gone: boolean;
+}
+export const NO_SECTION: SectionView = { section: null, loading: false, failed: null, observed: true, gone: false };
+export const sectionView = writable<SectionView>(NO_SECTION);

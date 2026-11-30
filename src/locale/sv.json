@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "21 vädermodeller jämförda",
   "point_menu_share": "Dela",
   "point_menu_share_sub": "Skicka en länk till den här platsen",
+  "point_menu_section": "Tvärsnitt",
+  "point_menu_section_sub": "Dra en linje, se ovädrets höjd",
   "dry_outlook_title_week": "Inget regn i sikte · kommande 7 dagar",
   "dry_outlook_title_hours": "{hours, plural, =0 {Regn troligt inom en timme} one {Regn troligt om # timme} other {Regn troligt om # timmar}}",
   "dry_outlook_title_days": "{days, plural, one {Regn troligt om # dag} other {Regn troligt om # dagar}}",
@@ -1174,5 +1176,24 @@
     "persistent": "Sågs även i förra cykeln",
     "agrees": "DWD upptäcker en mesocyklon här",
     "disagrees": "Ingen DWD-detektion här"
+  },
+  "section": {
+    "title": "Tvärsnitt",
+    "place": "A till B, {km} km",
+    "aria": "Reflektivitet mot höjd längs linjen",
+    "caption": "Från {radars}.",
+    "age": "Svep {newest} till {oldest} min gamla.",
+    "age_one": "Svep {newest} min gamla.",
+    "no_radar": "Ingen radar når denna linje.",
+    "unseen": "Skrafferat: ingen stråle nådde dit, konen över en radar eller bortom dess räckvidd.",
+    "forecast_step": "Ett prognossteg: visat för den senaste observationen.",
+    "loading": "Radarnas svep längs linjen samplas…",
+    "failed": "Tvärsnittet kunde inte läsas in.",
+    "gone": "Tvärsnitt går en dag tillbaka: radarernas svep för den här tidpunkten sparas inte längre.",
+    "placing": {
+      "title": "Tryck där tvärsnittet ska sluta",
+      "sub": "A är satt; nästa tryck sätter B",
+      "cancel": "Avbryt tvärsnittet"
+    }
   }
 }

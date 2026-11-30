@@ -1,0 +1,170 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
+import { RADAR_VIEW, flatPixel, noGeocoder, openRadar, overlaps, settled, timeline } from "./app";
+import { RECORDED_STEP, linkTime, serveArchive } from "./archive";
+
+/**
+ * The cross-section (lib/SectionManager.ts): "Cross-section" in the point
+ * menu places A where the map was held, the next tap places B, and the
+ * section along the line opens in a panel; a handle dragged asks again. In a
+ * past window the backend keeps the radars' sweeps a day, so an older window
+ * offers none and an older step says so.
+ *
+ * `/sections` is answered from fixtures/api/GET_sections.json, a real
+ * section of two French radars, whatever line is drawn.
+ */
+/* Clear of the strikes a past window draws (archive.ts), whose marks would take a tap. */
+const A: [number, number] = [8.8, 50.2];
+const B: [number, number] = [10.4, 50.9];
+const HOUR_S = 3600;
+/** OpenLayers' double-click window, and a little more: a second click inside it is a zoom, not a tap. */
+const DOUBLE_CLICK_MS = 300;
+
+const menuItem = (page: Page) => page.getByRole("menuitem", { name: /Cross-section/ });
+const placingHint = (page: Page) => page.getByRole("status").filter({ hasText: "Tap where the cross-section should end" });
+const panel = (page: Page) => page.getByRole("region", { name: "Cross-section" });
+const plot = (page: Page) => page.getByLabel("Reflectivity against height along the line");
+/** The panel's close: its own on a desktop, the sheet's on a phone. */
+const closeButton = (page: Page) => page.getByRole("button", { name: "Close", exact: true }).first();
+
+/** Hold the flat map at a point until the point menu opens. */
+async function hold(page: Page, [lon, lat]: [number, number]): Promise<void> {
+  const at = await flatPixel(page, lon, lat);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.mouse.up();
+}
+
+/** Every `/sections` request the page makes, as URLs. */
+function sectionRequests(page: Page): URL[] {
+  const asked: URL[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/sections") asked.push(url);
+  });
+  return asked;
+}
+
+/** The `[lon, lat]` a query names. */
+const point = (text: string | null): number[] => (text ?? "").split(",").map(Number);
+
+/** Whether both ends of the line are clear of the panel, by a handle's reach. */
+async function lineInSight(page: Page): Promise<boolean> {
+  const sheet = await panel(page).boundingBox();
+  if (!sheet) return false;
+  const ends = [await flatPixel(page, ...A), await flatPixel(page, ...B)];
+  return ends.every(({ x, y }) => y < sheet.y - 22 || x < sheet.x - 22);
+}
+
+/** Draw the line from A to B through the point menu, and wait for it to be clear of the panel. */
+async function drawLine(page: Page): Promise<void> {
+  await hold(page, A);
+  await menuItem(page).click();
+  await expect(placingHint(page)).toBeVisible();
+  // Past the map's double-click window: the hold's release was a click on it too.
+  await page.waitForTimeout(DOUBLE_CLICK_MS);
+  const end = await flatPixel(page, ...B);
+  await page.mouse.click(end.x, end.y);
+  await expect(placingHint(page)).toBeHidden();
+  await expect(panel(page)).toBeVisible();
+  await expect.poll(() => lineInSight(page)).toBe(true);
+}
+
+test.beforeEach(async ({ page }) => {
+  await noGeocoder(page);
+});
+
+test("a line drawn from the point menu opens its section, of the step on screen", async ({ page }) => {
+  const asked = sectionRequests(page);
+  await openRadar(page);
+  await hold(page, A);
+  await menuItem(page).click();
+
+  // Placing: the bar says what the next tap does, above the player, not on it.
+  await expect(placingHint(page)).toBeVisible();
+  await settled(placingHint(page));
+  expect(overlaps((await placingHint(page).boundingBox())!, (await timeline(page).boundingBox())!)).toBe(false);
+
+  await page.waitForTimeout(DOUBLE_CLICK_MS);
+  const end = await flatPixel(page, ...B);
+  await page.mouse.click(end.x, end.y);
+  await expect(placingHint(page)).toBeHidden();
+  await expect(panel(page)).toBeVisible();
+  await expect(plot(page)).toBeVisible();
+  await expect(panel(page)).toContainText("From Plabennec, Treillières.");
+  await expect(panel(page)).toContainText("Hatched: no beam reached it");
+
+  // Asked for the line as drawn, at the newest step: a moment of the recording's.
+  const line = asked.at(-1)!;
+  expect(point(line.searchParams.get("from"))[0]).toBeCloseTo(A[0], 1);
+  expect(point(line.searchParams.get("from"))[1]).toBeCloseTo(A[1], 1);
+  expect(point(line.searchParams.get("to"))[0]).toBeCloseTo(B[0], 1);
+  expect(point(line.searchParams.get("to"))[1]).toBeCloseTo(B[1], 1);
+  const at = Date.parse(line.searchParams.get("at")!) / 1000;
+  expect(at).toBeLessThanOrEqual(RECORDED_STEP);
+  expect(at).toBeGreaterThan(RECORDED_STEP - HOUR_S);
+
+  // The line is moved clear of the panel: above the sheet on a phone, beside the drawer on a desktop.
+  await expect.poll(() => lineInSight(page)).toBe(true);
+
+  await closeButton(page).click();
+  await expect(panel(page)).toBeHidden();
+});
+
+test("a handle dragged asks for the section along the new line", async ({ page }) => {
+  const asked = sectionRequests(page);
+  await openRadar(page);
+  await drawLine(page);
+  await expect(plot(page)).toBeVisible();
+  const before = asked.length;
+
+  const from = await flatPixel(page, ...B);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 30, from.y - 40, { steps: 6 });
+  await page.mouse.up();
+
+  await expect.poll(() => asked.length).toBeGreaterThan(before);
+  const moved = point(asked.at(-1)!.searchParams.get("to"));
+  expect(moved[1]).toBeGreaterThan(B[1]);
+  expect(moved[0]).toBeLessThan(B[0]);
+  // A as it was: the drag took the handle, not the map.
+  expect(point(asked.at(-1)!.searchParams.get("from"))[0]).toBeCloseTo(A[0], 1);
+  await expect(panel(page)).toBeVisible();
+});
+
+test("a past window older than a day offers no cross-section", async ({ page }) => {
+  await serveArchive(page);
+  const end = RECORDED_STEP - 48 * HOUR_S;
+  await openRadar(page, `${RADAR_VIEW}&from=${linkTime(end - HOUR_S)}&to=${linkTime(end)}`);
+  await hold(page, A);
+  await expect(page.getByRole("menuitem", { name: /Forecast/ })).toBeVisible();
+  await expect(menuItem(page)).toHaveCount(0);
+});
+
+test("in a past window, a step within the day has its section and an older one says it is not kept", async ({ page }) => {
+  const asked = sectionRequests(page);
+  await serveArchive(page);
+  // Two hours, from 25 to 23 before the recording: the day the sweeps are kept starts inside it.
+  const end = RECORDED_STEP - 23 * HOUR_S;
+  await openRadar(page, `${RADAR_VIEW}&from=${linkTime(end - 2 * HOUR_S)}&to=${linkTime(end)}`);
+  await drawLine(page);
+  await expect(plot(page)).toBeVisible();
+  await expect(panel(page)).toContainText("From Plabennec");
+  expect(Date.parse(asked.at(-1)!.searchParams.get("at")!) / 1000).toBe(end);
+  await closeButton(page).click();
+  await expect(panel(page)).toBeHidden();
+
+  // To the window's first step, 25 hours back, and a line drawn there.
+  const count = asked.length;
+  await timeline(page).focus();
+  for (let i = 0; i < 24; i += 1) await page.keyboard.press("ArrowLeft");
+  await expect(timeline(page)).toHaveAttribute("aria-valuenow", "0");
+  await drawLine(page);
+  await expect(panel(page)).toContainText("Cross-sections reach back a day");
+  await expect(panel(page).getByRole("button", { name: "Retry" })).toHaveCount(0);
+  // Not asked for: the backend would only say it is gone.
+  const older = asked.slice(count).filter((url) => Date.parse(url.searchParams.get("at")!) / 1000 < RECORDED_STEP - 24 * HOUR_S);
+  expect(older).toEqual([]);
+});

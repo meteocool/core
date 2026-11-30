@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "Porovnanie 21 modelov počasia",
   "point_menu_share": "Zdieľať",
   "point_menu_share_sub": "Poslať odkaz na toto miesto",
+  "point_menu_section": "Vertikálny rez",
+  "point_menu_section_sub": "Nakreslite čiaru, uvidíte výšku búrky",
   "dry_outlook_title_week": "Žiadny dážď na dohľad · nasledujúcich 7 dní",
   "dry_outlook_title_hours": "{hours, plural, =0 {Dážď pravdepodobný do hodiny} one {Dážď pravdepodobný o # hodinu} few {Dážď pravdepodobný o # hodiny} many {Dážď pravdepodobný o # hodiny} other {Dážď pravdepodobný o # hodín}}",
   "dry_outlook_title_days": "{days, plural, one {Dážď pravdepodobný o # deň} few {Dážď pravdepodobný o # dni} many {Dážď pravdepodobný o # dňa} other {Dážď pravdepodobný o # dní}}",
@@ -1244,5 +1246,24 @@
     "persistent": "Videná aj v predchádzajúcom cykle",
     "agrees": "DWD tu deteguje mezocyklónu",
     "disagrees": "Žiadna detekcia DWD tu"
+  },
+  "section": {
+    "title": "Vertikálny rez",
+    "place": "Od A do B, {km} km",
+    "aria": "Odrazivosť podľa výšky pozdĺž čiary",
+    "caption": "Z {radars}.",
+    "age": "Skeny staré {newest} až {oldest} min.",
+    "age_one": "Skeny staré {newest} min.",
+    "no_radar": "K tejto čiare nedosiahne žiadny radar.",
+    "unseen": "Šrafované: žiadny lúč sem nedosiahol, kužeľ nad radarom alebo mimo jeho dosahu.",
+    "forecast_step": "Krok predpovede: zobrazené pre posledné pozorovanie.",
+    "loading": "Vzorkovanie skenov radarov pozdĺž čiary…",
+    "failed": "Rez sa nepodarilo načítať.",
+    "gone": "Rezy siahajú jeden deň dozadu: sweepy radarov pre tento okamih sa už neuchovávajú.",
+    "placing": {
+      "title": "Ťuknite tam, kde má rez končiť",
+      "sub": "A je umiestnené; ďalšie ťuknutie umiestni B",
+      "cancel": "Zrušiť rez"
+    }
   }
 }

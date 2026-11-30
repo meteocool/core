@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "Usporedba 21 meteorološkog modela",
   "point_menu_share": "Podijeli",
   "point_menu_share_sub": "Pošalji poveznicu na ovo mjesto",
+  "point_menu_section": "Vertikalni presjek",
+  "point_menu_section_sub": "Povucite liniju, vidite visinu oluje",
   "dry_outlook_title_week": "Nema kiše na vidiku · sljedećih 7 dana",
   "dry_outlook_title_hours": "{hours, plural, =0 {Vjerojatno kiša unutar sat vremena} one {Vjerojatno kiša za # sat} few {Vjerojatno kiša za # sata} other {Vjerojatno kiša za # sati}}",
   "dry_outlook_title_days": "{days, plural, one {Vjerojatno kiša za # dan} few {Vjerojatno kiša za # dana} other {Vjerojatno kiša za # dana}}",
@@ -1174,5 +1176,24 @@
     "persistent": "Viđen i u prethodnom ciklusu",
     "agrees": "DWD ovdje otkriva mezociklonu",
     "disagrees": "Nema DWD-ove detekcije ovdje"
+  },
+  "section": {
+    "title": "Vertikalni presjek",
+    "place": "Od A do B, {km} km",
+    "aria": "Refleksivnost prema visini duž linije",
+    "caption": "S {radars}.",
+    "age": "Skenovi stari {newest} do {oldest} min.",
+    "age_one": "Skenovi stari {newest} min.",
+    "no_radar": "Nijedan radar ne doseže ovu liniju.",
+    "unseen": "Šrafirano: nijedna zraka nije dosegla, stožac iznad radara ili izvan njegova dometa.",
+    "forecast_step": "Korak prognoze: prikazano za posljednje opažanje.",
+    "loading": "Uzorkovanje radarskih skenova duž linije…",
+    "failed": "Presjek se nije mogao učitati.",
+    "gone": "Presjeci sežu jedan dan unatrag: sweepovi radara za ovaj trenutak više se ne čuvaju.",
+    "placing": {
+      "title": "Dodirnite gdje presjek treba završiti",
+      "sub": "A je postavljen; sljedeći dodir postavlja B",
+      "cancel": "Odustani od presjeka"
+    }
   }
 }

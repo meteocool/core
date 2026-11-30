@@ -131,6 +131,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A vertical cross-section of reflectivity along a line, from every radar in reach, at one moment.
+         * @description A column every 250 m along the line, a level every 250 m to 16 km, every tilt of every radar in reach.
+         */
+        get: operations["section_sections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stations": {
         parameters: {
             query?: never;
@@ -2473,6 +2493,63 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    section_sections_get: {
+        parameters: {
+            query: {
+                /** @description Where the line starts, `lon,lat` in WGS84 degrees */
+                from: string;
+                /** @description Where it ends, `lon,lat` */
+                to: string;
+                /** @description The moment, ISO 8601: the timeline step shown. Each radar's newest sweep of each tilt within twenty minutes before it, up to five minutes after, weighed by its age. Now when left out. Any step of the last day, a past window's included; a moment in the future is refused (400), and one more than a day ago is gone (410). */
+                at?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The section, gzipped whole: `MCXS`, a little-endian uint32 version, a uint32 header length, a JSON header, then `nz x n x 2` bytes, levels outermost from the ground up, the first point's column first, each cell its reflectivity byte then its confidence byte. Reflectivity is `byte / dbz_scale + dbz_floor` dBZ, 0 where nothing was measured; confidence is `byte / 255`, 0 where no beam reached the cell. The header carries `from`, `to`, `at`, `length_m`, `n`, `nz`, `step_m` (along, then up), `dbz_floor`, `dbz_scale`, `sites`, `coverage`, `scanned_at` and `oldest_scan_at`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description A point off the map, a line shorter than 1 km or longer than the limit, or a moment in the future: a section is of what the radars saw, not a forecast. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A moment more than a day ago: the radars' sweeps are kept a day, so an older step of a past window has no section. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The section could not be sampled just now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

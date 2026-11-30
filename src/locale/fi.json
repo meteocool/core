@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "21 säämallia rinnakkain",
   "point_menu_share": "Jaa",
   "point_menu_share_sub": "Lähetä linkki tähän paikkaan",
+  "point_menu_section": "Poikkileikkaus",
+  "point_menu_section_sub": "Piirrä viiva, näe myrskyn korkeus",
   "dry_outlook_title_week": "Ei sadetta näköpiirissä · seuraavat 7 päivää",
   "dry_outlook_title_hours": "{hours, plural, =0 {Sadetta todennäköisesti tunnin sisällä} one {Sadetta todennäköisesti # tunnin päästä} other {Sadetta todennäköisesti # tunnin päästä}}",
   "dry_outlook_title_days": "{days, plural, one {Sadetta todennäköisesti # päivän päästä} other {Sadetta todennäköisesti # päivän päästä}}",
@@ -1174,5 +1176,24 @@
     "persistent": "Nähty myös edellisellä kierroksella",
     "agrees": "DWD havaitsee tässä mesosyklonin",
     "disagrees": "Ei DWD:n havaintoa tässä"
+  },
+  "section": {
+    "title": "Poikkileikkaus",
+    "place": "A:sta B:hen, {km} km",
+    "aria": "Heijastavuus korkeuden mukaan viivaa pitkin",
+    "caption": "Tutkista {radars}.",
+    "age": "Pyyhkäisyt {newest}–{oldest} min vanhoja.",
+    "age_one": "Pyyhkäisyt {newest} min vanhoja.",
+    "no_radar": "Yksikään tutka ei ulotu tälle viivalle.",
+    "unseen": "Viivoitettu: yksikään keila ei yltänyt, tutkan yläpuolinen kartio tai sen kantaman ulkopuoli.",
+    "forecast_step": "Ennusteaskel: näytetään viimeisimmälle havainnolle.",
+    "loading": "Tutkien pyyhkäisyjä näytteistetään viivaa pitkin…",
+    "failed": "Poikkileikkausta ei voitu ladata.",
+    "gone": "Poikkileikkaukset ulottuvat päivän taaksepäin: tutkien pyyhkäisyjä tältä hetkeltä ei enää säilytetä.",
+    "placing": {
+      "title": "Napauta, mihin poikkileikkauksen pitää päättyä",
+      "sub": "A on asetettu; seuraava napautus asettaa B:n",
+      "cancel": "Peruuta poikkileikkaus"
+    }
   }
 }

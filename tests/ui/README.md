@@ -18,9 +18,16 @@ Run them before pushing develop. They are not in CI yet.
 
 A run never reaches a backend. `test.ts` gives every spec a page that:
 
-- answers the backend's requests (`/v3`, `/cells`, `/storms`, `/sweeps`, `/mesocyclones`,
-  `/lightning_cache`, `/stations`, `/geocoding`, see `offline.ts`) from
+- answers the backend's requests (`/v3`, `/cells`, `/storms`, `/sweeps`, `/sections`,
+  `/mesocyclones`, `/lightning_cache`, `/stations`, `/geocoding`, see `offline.ts`) from
   `fixtures/api/*.json`, keyed by method and path (the query is ignored);
+  a binary answer is kept as `base64`, the bytes as the browser has them
+  once it has unwrapped the gzip;
+- answers `/sections` from `fixtures/api/GET_sections.json`, written by hand
+  until staging serves the route: a real section, 40 km through showers
+  in Brittany seen by two radars, taken from the backend on 2026-11-19. Every
+  line drawn gets it, as the query is ignored. An archive
+  keeps none, so a re-recording carries it over as it is;
 - answers `/storms/groups` from the recorded systems, whose outlines are
   stand-ins: an archive keeps none (`groupsThen` in `pinned.ts`).
   `storm-groups.spec.ts` serves the shape of a backend without the route, or

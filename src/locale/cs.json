@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "Srovnání 21 modelů počasí",
   "point_menu_share": "Sdílet",
   "point_menu_share_sub": "Poslat odkaz na toto místo",
+  "point_menu_section": "Vertikální řez",
+  "point_menu_section_sub": "Nakreslete čáru, uvidíte výšku bouřky",
   "dry_outlook_title_week": "Žádný déšť v dohledu · dalších 7 dní",
   "dry_outlook_title_hours": "{hours, plural, =0 {Déšť pravděpodobný do hodiny} one {Déšť pravděpodobný za # hodinu} few {Déšť pravděpodobný za # hodiny} other {Déšť pravděpodobný za # hodin}}",
   "dry_outlook_title_days": "{days, plural, one {Déšť pravděpodobný za # den} few {Déšť pravděpodobný za # dny} other {Déšť pravděpodobný za # dní}}",
@@ -1244,5 +1246,24 @@
     "persistent": "Viděna i v předchozím cyklu",
     "agrees": "DWD zde detekuje mezocyklonu",
     "disagrees": "Žádná detekce DWD zde"
+  },
+  "section": {
+    "title": "Vertikální řez",
+    "place": "Od A do B, {km} km",
+    "aria": "Odrazivost podle výšky podél čáry",
+    "caption": "Z {radars}.",
+    "age": "Skeny staré {newest} až {oldest} min.",
+    "age_one": "Skeny staré {newest} min.",
+    "no_radar": "K této čáře nedosáhne žádný radar.",
+    "unseen": "Šrafované: žádný paprsek sem nedosáhl, kužel nad radarem nebo mimo jeho dosah.",
+    "forecast_step": "Krok předpovědi: zobrazeno pro poslední pozorování.",
+    "loading": "Vzorkování skenů radarů podél čáry…",
+    "failed": "Řez se nepodařilo načíst.",
+    "gone": "Řezy sahají jeden den zpět: sweepy radarů pro tento okamžik už nejsou uloženy.",
+    "placing": {
+      "title": "Klepněte tam, kde má řez končit",
+      "sub": "A je umístěno; další klepnutí umístí B",
+      "cancel": "Zrušit řez"
+    }
   }
 }

@@ -27,6 +27,15 @@ export interface RecordedResponse {
   /** Parsed, for a JSON answer, so a re-recording's diff is readable. */
   json?: unknown;
   text?: string;
+  /** A binary answer's bytes (a cross-section), as the browser has them once unwrapped. */
+  base64?: string;
+}
+
+/** What a recorded answer is fulfilled with: its JSON, its bytes or its text. */
+export function recordedBody(answer: RecordedResponse): string | Buffer {
+  if (answer.json !== undefined) return JSON.stringify(answer.json);
+  if (answer.base64 !== undefined) return Buffer.from(answer.base64, "base64");
+  return answer.text ?? "";
 }
 
 /**
@@ -39,7 +48,7 @@ const API_PATHS = [
   // classification, stats and storms asked for a past time). A spec that
   // opens a past window answers them itself (archive.ts); anywhere else they
   // are refused, and the test fails naming them.
-  /^\/v3\//, /^\/cells\//, /^\/storms(\/|$)/, /^\/sweeps(\/|$)/, /^\/stations(\/|$)/, /^\/mesocyclones\//,
+  /^\/v3\//, /^\/cells\//, /^\/storms(\/|$)/, /^\/sweeps(\/|$)/, /^\/sections(\/|$)/, /^\/stations(\/|$)/, /^\/mesocyclones\//,
   /^\/lightning_cache/, /^\/geocoding\//,
 ];
 

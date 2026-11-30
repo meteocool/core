@@ -3,7 +3,7 @@ import { expect, test as base, type Page } from "@playwright/test";
 import { answerStorms, recordedStorms } from "./storms";
 import {
   fixtureFile, fulfilBlankTile, isApi, isLocal, isStormGroups, isTile, quietLightningSocket, readRecording,
-  type RecordedResponse,
+  recordedBody, type RecordedResponse,
 } from "./offline";
 import { standInBoard } from "./board";
 
@@ -81,7 +81,7 @@ async function offline(page: Page, unrecorded: string[]): Promise<void> {
       return route.fulfill({
         status: answer.status,
         contentType: answer.contentType,
-        body: answer.json !== undefined ? JSON.stringify(answer.json) : (answer.text ?? ""),
+        body: recordedBody(answer),
       });
     }
     // socket.io's polling fallback, should the websocket ever not take.

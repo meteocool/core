@@ -3971,6 +3971,94 @@
         "summary": "Extra nowcast parameters for one mesocyclone detection."
       }
     },
+    "/sections": {
+      "get": {
+        "description": "A column every 250 m along the line, a level every 250 m to 16 km, every tilt of every radar in reach.",
+        "operationId": "section_sections_get",
+        "parameters": [
+          {
+            "description": "Where the line starts, `lon,lat` in WGS84 degrees",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "Where the line starts, `lon,lat` in WGS84 degrees",
+              "examples": [
+                "11.58,48.14"
+              ],
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Where it ends, `lon,lat`",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "Where it ends, `lon,lat`",
+              "examples": [
+                "11.08,49.45"
+              ],
+              "title": "To",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The moment, ISO 8601: the timeline step shown. Each radar's newest sweep of each tilt within twenty minutes before it, up to five minutes after, weighed by its age. Now when left out. Any step of the last day, a past window's included; a moment in the future is refused (400), and one more than a day ago is gone (410).",
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The moment, ISO 8601: the timeline step shown. Each radar's newest sweep of each tilt within twenty minutes before it, up to five minutes after, weighed by its age. Now when left out. Any step of the last day, a past window's included; a moment in the future is refused (400), and one more than a day ago is gone (410).",
+              "examples": [
+                "2026-11-05T14:35:00Z"
+              ],
+              "title": "At"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "The section, gzipped whole: `MCXS`, a little-endian uint32 version, a uint32 header length, a JSON header, then `nz x n x 2` bytes, levels outermost from the ground up, the first point's column first, each cell its reflectivity byte then its confidence byte. Reflectivity is `byte / dbz_scale + dbz_floor` dBZ, 0 where nothing was measured; confidence is `byte / 255`, 0 where no beam reached the cell. The header carries `from`, `to`, `at`, `length_m`, `n`, `nz`, `step_m` (along, then up), `dbz_floor`, `dbz_scale`, `sites`, `coverage`, `scanned_at` and `oldest_scan_at`."
+          },
+          "400": {
+            "description": "A point off the map, a line shorter than 1 km or longer than the limit, or a moment in the future: a section is of what the radars saw, not a forecast."
+          },
+          "410": {
+            "description": "A moment more than a day ago: the radars' sweeps are kept a day, so an older step of a past window has no section."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The section could not be sampled just now."
+          }
+        },
+        "summary": "A vertical cross-section of reflectivity along a line, from every radar in reach, at one moment.",
+        "tags": [
+          "sections"
+        ]
+      }
+    },
     "/stations": {
       "get": {
         "description": "The stations, where they are and which series each publishes.",

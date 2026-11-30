@@ -1,0 +1,215 @@
+<script lang="ts">
+/**
+ * The cross-section the reader drew: reflectivity against height along the
+ * line, from every radar in reach, for the timeline's step.
+ *
+ * A flat picture, drawn by hand into a 2D canvas: the section is at most
+ * 1,600 by 64 cells and is drawn once per answer, so there is nothing for
+ * the GPU to do that `putImageData` does not. Distance along the bottom,
+ * height up the side, the line's ends named A and B as the handles are. The
+ * colours are the map's own palette; a cell the beams barely reached fades,
+ * and one no beam reached is hatched, so the cone of silence over a radar
+ * and the air past the last radar's range read as unseen, never as clear.
+ * The caption says which radars it came from and how old their sweeps are,
+ * because a reader who cannot tell this from the composite will over-read it.
+ *
+ * In the storms' frame (StormPanel), as a sheet on a phone and the corner
+ * drawer on a desktop, like a station's.
+ */
+import { onDestroy, onMount } from "svelte";
+import { _ } from "svelte-i18n";
+import StormPanel from "./StormPanel.svelte";
+import { colorSchemeDark, radarColormap, sectionLine, sectionView } from "../stores";
+import { rvp6Table } from "../lib/rvp6";
+import { axisTicks, lengthKm, paintSection, sweepAges, tickSpacingKm } from "../lib/section";
+import type { Section } from "../lib/section";
+import { radarSite } from "../lib/radarSites";
+
+export let onClose: () => void;
+export let onRetry: () => void;
+/** Told where the panel is once it has come to rest, so the map can keep the line clear of it. */
+export let onShown: ((covering: DOMRect) => void) | null = null;
+
+/** How long a sheet takes to slide in, and a little more. */
+const SETTLE_MS = 380;
+
+/** The plot's height in CSS pixels; its width follows the panel. */
+const PLOT_H = 200;
+/** Room for the axes' labels. */
+const LEFT = 30;
+const BOTTOM = 22;
+const TOP = 16;
+const RIGHT = 10;
+
+let canvas: HTMLCanvasElement;
+let width = 320;
+let drawn: Section | null = null;
+/** The cells as pixels, kept on an offscreen canvas and scaled into the plot. */
+let image: HTMLCanvasElement | null = null;
+
+const ratio = typeof devicePixelRatio === "number" ? Math.min(devicePixelRatio, 2) : 1;
+
+function paint(section: Section, palette: string, dark: boolean): HTMLCanvasElement {
+  const { n, nz } = section.header;
+  const off = document.createElement("canvas");
+  off.width = n;
+  off.height = nz;
+  const context = off.getContext("2d");
+  if (context) {
+    const pixels = paintSection(section, rvp6Table(palette), dark ? "light" : "dark");
+    context.putImageData(new ImageData(pixels, n, nz), 0, 0);
+  }
+  return off;
+}
+
+function draw(section: Section | null, palette: string, dark: boolean, w: number): void {
+  if (!canvas) return;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const h = PLOT_H;
+  canvas.width = Math.round(w * ratio);
+  canvas.height = Math.round(h * ratio);
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.clearRect(0, 0, w, h);
+  const ink = dark ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.6)";
+  const faint = dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.1)";
+  const plotW = w - LEFT - RIGHT;
+  const plotH = h - TOP - BOTTOM;
+  context.font = "500 10px system-ui, sans-serif";
+  context.fillStyle = ink;
+  context.strokeStyle = faint;
+  context.lineWidth = 1;
+
+  if (section && (drawn !== section || !image)) {
+    image = paint(section, palette, dark);
+    drawn = section;
+  }
+  if (section && image) {
+    context.imageSmoothingEnabled = true;
+    context.drawImage(image, LEFT, TOP, plotW, plotH);
+  }
+
+  // Height: a label every 4 km, up to the ceiling.
+  const ceilingKm = section ? (section.header.nz * section.header.step_m[1]) / 1000 : 16;
+  context.textAlign = "right";
+  context.textBaseline = "middle";
+  for (let km = 0; km <= ceilingKm; km += 4) {
+    const y = TOP + plotH - (km / ceilingKm) * plotH;
+    context.beginPath();
+    context.moveTo(LEFT, y);
+    context.lineTo(LEFT + plotW, y);
+    context.stroke();
+    context.fillText(`${km}`, LEFT - 5, y);
+  }
+  // Distance: round kilometres, A at the left and B at the right.
+  context.textAlign = "center";
+  context.textBaseline = "top";
+  const lengthM = section?.header.length_m ?? 0;
+  for (const tick of axisTicks(lengthM, tickSpacingKm(lengthM))) {
+    const x = LEFT + tick.at * plotW;
+    context.beginPath();
+    context.moveTo(x, TOP + plotH);
+    context.lineTo(x, TOP + plotH + 3);
+    context.stroke();
+    // Not under A's or B's own label.
+    if (tick.at > 0.06 && tick.at < 0.93) context.fillText(`${tick.km}`, x, TOP + plotH + 5);
+  }
+  context.font = "700 11px system-ui, sans-serif";
+  context.textAlign = "left";
+  context.fillText("A", LEFT + 1, TOP + plotH + 5);
+  context.textAlign = "right";
+  context.fillText("B", LEFT + plotW - 1, TOP + plotH + 5);
+  context.font = "500 9px system-ui, sans-serif";
+  context.textAlign = "left";
+  context.textBaseline = "top";
+  context.fillText("km", LEFT - 28, 1);
+}
+
+$: section = $sectionView.section;
+$: draw(section, $radarColormap, $colorSchemeDark, width);
+
+/* The caption: how long the line is, which radars, how old their sweeps. */
+$: km = section ? lengthKm(section.header) : null;
+$: names = section
+  ? section.header.sites.map((code) => radarSite(code)?.name ?? code.toUpperCase())
+  : [];
+$: ages = section ? sweepAges(section.header) : null;
+$: place = km !== null ? $_("section.place", { values: { km } }) : null;
+
+let figure: HTMLElement;
+onMount(() => {
+  const timer = setTimeout(() => {
+    const panel = figure?.closest("section") ?? figure;
+    if (panel && onShown) onShown(panel.getBoundingClientRect());
+  }, SETTLE_MS);
+  return () => clearTimeout(timer);
+});
+
+onDestroy(() => {
+  image = null;
+});
+</script>
+
+<StormPanel label={$_("section.title")} {place} {onClose}>
+  <svelte:fragment slot="header">{$_("section.title")}</svelte:fragment>
+  <figure class="section" bind:clientWidth={width} bind:this={figure}>
+    <div class="plot" style="height: {PLOT_H}px;">
+      <canvas bind:this={canvas} style="width: {width}px; height: {PLOT_H}px;" aria-label={$_("section.aria")}></canvas>
+      {#if $sectionView.loading}
+        <div class="waiting" class:over={section !== null}><sl-spinner></sl-spinner></div>
+      {/if}
+    </div>
+    <figcaption>
+      {#if $sectionView.gone}
+        <!-- A past window's step older than the radars' sweeps are kept:
+             nothing went wrong, so nothing to retry. -->
+        <span class="failed">{$_("section.gone")}</span>
+      {:else if $sectionView.failed}
+        <span class="failed">{$_("section.failed")}</span>
+        <button type="button" class="mc-retry small" on:click={onRetry}>{$_("retry")}</button>
+      {:else if section}
+        {#if names.length}
+          {$_("section.caption", { values: { radars: names.join(", "), count: names.length } })}
+          {#if ages}
+            <span>{$_(ages.newest === ages.oldest ? "section.age_one" : "section.age", { values: { newest: ages.newest, oldest: ages.oldest } })}</span>
+          {/if}
+        {:else}
+          {$_("section.no_radar")}
+        {/if}
+        {#if !$sectionView.observed}
+          <span class="note">{$_("section.forecast_step")}</span>
+        {/if}
+        <span class="note">{$_("section.unseen")}</span>
+      {:else if $sectionLine}
+        {$_("section.loading")}
+      {/if}
+    </figcaption>
+  </figure>
+</StormPanel>
+
+<style>
+  /* Stacked: the frame lays a figure out as a row. */
+  .section { margin: 0; display: flex; flex-direction: column; }
+  .plot { position: relative; width: 100%; }
+  canvas { display: block; }
+  .waiting {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+  .waiting.over { background: color-mix(in srgb, var(--mc-glass-bg, #000) 30%, transparent); }
+  .waiting sl-spinner { font-size: 22px; --track-width: 2.5px; }
+  figcaption {
+    margin-top: 6px;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: var(--mc-text-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: center;
+  }
+  .note { display: block; width: 100%; opacity: 0.85; }
+  .failed { color: var(--mc-text); }
+</style>

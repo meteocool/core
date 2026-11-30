@@ -709,6 +709,8 @@
   "point_menu_forecast_sub": "21 weather models compared",
   "point_menu_share": "Share",
   "point_menu_share_sub": "Send a link to this place",
+  "point_menu_section": "Cross-section",
+  "point_menu_section_sub": "Draw a line, see the storm's height",
   "point_menu_fly": "Fly from here with meteoair",
   "point_menu_fly_sub": "Straight towards the next storm, in 3D",
   "flight_track_title": "Your meteoair flight",
@@ -1848,5 +1850,24 @@
     "persistent": "Seen in the previous cycle too",
     "agrees": "DWD detects a mesocyclone here",
     "disagrees": "No DWD detection here"
+  },
+  "section": {
+    "title": "Cross-section",
+    "place": "A to B, {km} km",
+    "aria": "Reflectivity against height along the line",
+    "caption": "From {radars}.",
+    "age": "Sweeps {newest} to {oldest} min old.",
+    "age_one": "Sweeps {newest} min old.",
+    "no_radar": "No radar reaches this line.",
+    "unseen": "Hatched: no beam reached it, the cone of silence over a radar or beyond its range.",
+    "forecast_step": "A forecast step: shown for the latest observation.",
+    "loading": "Sampling the radars' sweeps along the line…",
+    "failed": "The section could not be loaded.",
+    "gone": "Cross-sections reach back a day: the radars' sweeps for this step are no longer kept.",
+    "placing": {
+      "title": "Tap where the cross-section should end",
+      "sub": "A is placed; the next tap sets B",
+      "cancel": "Cancel the cross-section"
+    }
   }
 }

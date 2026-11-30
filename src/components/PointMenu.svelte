@@ -1,8 +1,8 @@
 <script lang="ts">
 /**
  * What a long press on the radar map offers: the precipitation at that point,
- * the forecast for it, a flight from it towards the next storm, or a link to
- * it to send someone.
+ * the forecast for it, a cross-section from it, a flight from it towards the
+ * next storm, or a link to it to send someone.
  *
  * The model comparison asks about a point too, and the hold is the map's one
  * "tell me about here" gesture, so the hold asks which question was meant: a
@@ -27,13 +27,17 @@ import type { EventsKey } from "ol/events";
 import { faDroplet } from "@fortawesome/free-solid-svg-icons/faDroplet";
 import { faChartLine } from "@fortawesome/free-solid-svg-icons/faChartLine";
 import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDeparture";
+import { faRulerHorizontal } from "@fortawesome/free-solid-svg-icons/faRulerHorizontal";
 import Icon from "./Icon.svelte";
 import { share, shareAvailable, shareIcon } from "../lib/share";
 import {
-  cells3dFailed, inspectLatLon, mapView, pointMenuAt, rotationSignatures, selectedStorm, sharedActiveCap, siteMode,
+  archiveWindow, cells3dFailed, inspectLatLon, mapView, pointMenuAt, rotationSignatures, selectedStorm, sharedActiveCap, siteMode,
 } from "../stores";
 import { canFlyFromMap, flyFromMap } from "../lib/studio/flyFromMap";
 import { readSiteAt } from "../lib/SiteSweepManager";
+import { startSectionAt } from "../lib/SectionManager";
+import { windowHasSections } from "../lib/section";
+import { networkAt } from "../layers/networkAt";
 import { describeReading } from "../lib/siteSweeps";
 import { describeSignature, nearestSignature } from "../lib/rotationSignatures";
 import { openModelCompare } from "../lib/modelCompare";
@@ -49,6 +53,8 @@ const NEEDS_SIDE = 120;
 /** More above it for the share entry, where there is one: an entry's height. And for the flight's. */
 const SHARE_ENTRY = 56;
 const FLY_ENTRY = 56;
+/** And for the cross-section's, where it is offered. */
+const SECTION_ENTRY = 56;
 
 /**
  * How far into the menu the notch sits when the menu leans to one side: clear
@@ -127,7 +133,8 @@ function place(point: [number, number] | null) {
   const coordinate = fromLonLat([point[1], point[0]]);
   const pixel = radar.getPixelFromCoordinate(coordinate);
   const width = radar.getSize()?.[0] ?? 0;
-  below = !!pixel && pixel[1] < NEEDS_ABOVE + (get(shareAvailable) ? SHARE_ENTRY : 0) + (flyable ? FLY_ENTRY : 0);
+  const entries = (get(shareAvailable) ? SHARE_ENTRY : 0) + (flyable ? FLY_ENTRY : 0) + (sectionOffered ? SECTION_ENTRY : 0);
+  below = !!pixel && pixel[1] < NEEDS_ABOVE + entries;
   side = !pixel ? "center"
     : pixel[0] < NEEDS_SIDE ? "left"
       : pixel[0] > width - NEEDS_SIDE ? "right" : "center";
@@ -141,6 +148,11 @@ function place(point: [number, number] | null) {
   // Where the keyboard goes, so Escape and the arrow keys reach it.
   requestAnimationFrame(() => menu?.querySelector("button")?.focus({ preventScroll: true }));
 }
+/* A past window older than the day the radars' sweeps are kept has no
+   cross-section on any of its steps, so it is not offered there; nor over
+   the United States, whose radars no section reads. */
+$: sectionOffered = windowHasSections($archiveWindow, Date.now())
+  && !($pointMenuAt && networkAt($pointMenuAt[0], $pointMenuAt[1]) === "us");
 $: place($pointMenuAt);
 
 function close() {
@@ -172,6 +184,13 @@ function forecast() {
   const point = $pointMenuAt;
   close();
   if (point) openModelCompare(point[0], point[1]);
+}
+
+/** A cross-section starting here: the next tap on the map ends it (lib/SectionManager.ts). */
+function section() {
+  const point = $pointMenuAt;
+  close();
+  if (point) startSectionAt(point[0], point[1]);
 }
 
 /**
@@ -262,6 +281,15 @@ onDestroy(() => {
           <span class="sub">{$_("point_menu_forecast_sub")}</span>
         </span>
       </button>
+      {#if sectionOffered}
+        <button type="button" role="menuitem" on:click={section}>
+          <span class="icon"><Icon icon={faRulerHorizontal} /></span>
+          <span class="text">
+            <span class="label">{$_("point_menu_section")}</span>
+            <span class="sub">{$_("point_menu_section_sub")}</span>
+          </span>
+        </button>
+      {/if}
       {#if flyable}
         <button type="button" role="menuitem" on:click={flyFromHere}>
           <span class="icon"><Icon icon={faPlaneDeparture} /></span>

@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "21 vejrmodeller sammenlignet",
   "point_menu_share": "Del",
   "point_menu_share_sub": "Send et link til dette sted",
+  "point_menu_section": "Tværsnit",
+  "point_menu_section_sub": "Tegn en linje, se bygens højde",
   "dry_outlook_title_week": "Ingen regn i sigte · de næste 7 dage",
   "dry_outlook_title_hours": "{hours, plural, =0 {Sandsynligvis regn inden for en time} one {Sandsynligvis regn om # time} other {Sandsynligvis regn om # timer}}",
   "dry_outlook_title_days": "{days, plural, one {Sandsynligvis regn om # dag} other {Sandsynligvis regn om # dage}}",
@@ -1174,5 +1176,24 @@
     "persistent": "Set også i forrige cyklus",
     "agrees": "DWD registrerer en mesocyklon her",
     "disagrees": "Ingen DWD-detektion her"
+  },
+  "section": {
+    "title": "Tværsnit",
+    "place": "A til B, {km} km",
+    "aria": "Reflektivitet mod højde langs linjen",
+    "caption": "Fra {radars}.",
+    "age": "Scanninger {newest} til {oldest} min gamle.",
+    "age_one": "Scanninger {newest} min gamle.",
+    "no_radar": "Ingen radar når denne linje.",
+    "unseen": "Skraveret: ingen stråle nåede det, keglen over en radar eller uden for dens rækkevidde.",
+    "forecast_step": "Et prognosetrin: vist for den seneste observation.",
+    "loading": "Radarernes scanninger langs linjen aftastes…",
+    "failed": "Tværsnittet kunne ikke indlæses.",
+    "gone": "Tværsnit rækker en dag tilbage: radarernes sweeps for dette tidspunkt gemmes ikke længere.",
+    "placing": {
+      "title": "Tryk hvor tværsnittet skal slutte",
+      "sub": "A er sat; næste tryk sætter B",
+      "cancel": "Annuller tværsnittet"
+    }
   }
 }

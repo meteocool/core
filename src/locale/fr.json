@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "21 modèles météo comparés",
   "point_menu_share": "Partager",
   "point_menu_share_sub": "Envoyer un lien vers ce lieu",
+  "point_menu_section": "Coupe verticale",
+  "point_menu_section_sub": "Tracez une ligne, voyez la hauteur de l'orage",
   "dry_outlook_title_week": "Pas de pluie en vue · 7 prochains jours",
   "dry_outlook_title_hours": "{hours, plural, =0 {Pluie probable d’ici une heure} one {Pluie probable dans # heure} other {Pluie probable dans # heures}}",
   "dry_outlook_title_days": "{days, plural, one {Pluie probable dans # jour} other {Pluie probable dans # jours}}",
@@ -1244,5 +1246,24 @@
     "persistent": "Vue aussi au cycle précédent",
     "agrees": "Le DWD détecte ici une mésocyclone",
     "disagrees": "Pas de détection du DWD ici"
+  },
+  "section": {
+    "title": "Coupe verticale",
+    "place": "De A à B, {km} km",
+    "aria": "Réflectivité selon la hauteur le long de la ligne",
+    "caption": "Depuis {radars}.",
+    "age": "Balayages vieux de {newest} à {oldest} min.",
+    "age_one": "Balayages vieux de {newest} min.",
+    "no_radar": "Aucun radar n'atteint cette ligne.",
+    "unseen": "Hachuré : aucun faisceau n'y est passé, le cône au-dessus d'un radar ou au-delà de sa portée.",
+    "forecast_step": "Pas de prévision : affiché pour la dernière observation.",
+    "loading": "Échantillonnage des balayages radar le long de la ligne…",
+    "failed": "La coupe n'a pas pu être chargée.",
+    "gone": "Les coupes remontent à un jour : les balayages des radars pour ce moment ne sont plus conservés.",
+    "placing": {
+      "title": "Touchez là où la coupe doit finir",
+      "sub": "A est placé ; le prochain toucher place B",
+      "cancel": "Annuler la coupe"
+    }
   }
 }

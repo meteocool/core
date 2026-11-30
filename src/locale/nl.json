@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "21 weermodellen vergeleken",
   "point_menu_share": "Delen",
   "point_menu_share_sub": "Stuur een link naar deze plek",
+  "point_menu_section": "Dwarsdoorsnede",
+  "point_menu_section_sub": "Trek een lijn, zie de hoogte van de bui",
   "dry_outlook_title_week": "Geen regen in zicht · komende 7 dagen",
   "dry_outlook_title_hours": "{hours, plural, =0 {Regen waarschijnlijk binnen het uur} one {Regen waarschijnlijk over # uur} other {Regen waarschijnlijk over # uur}}",
   "dry_outlook_title_days": "{days, plural, one {Regen waarschijnlijk over # dag} other {Regen waarschijnlijk over # dagen}}",
@@ -1244,5 +1246,24 @@
     "persistent": "Ook in de vorige cyclus gezien",
     "agrees": "Het DWD detecteert hier een mesocycloon",
     "disagrees": "Geen DWD-detectie hier"
+  },
+  "section": {
+    "title": "Dwarsdoorsnede",
+    "place": "A tot B, {km} km",
+    "aria": "Reflectiviteit tegen hoogte langs de lijn",
+    "caption": "Van {radars}.",
+    "age": "Sweeps {newest} tot {oldest} min oud.",
+    "age_one": "Sweeps {newest} min oud.",
+    "no_radar": "Geen radar reikt tot deze lijn.",
+    "unseen": "Gearceerd: geen bundel bereikte het, de kegel boven een radar of buiten zijn bereik.",
+    "forecast_step": "Een verwachtingsstap: getoond voor de laatste waarneming.",
+    "loading": "De sweeps van de radars langs de lijn worden bemonsterd…",
+    "failed": "De doorsnede kon niet worden geladen.",
+    "gone": "Doorsneden reiken een dag terug: de sweeps van de radars voor dit moment worden niet meer bewaard.",
+    "placing": {
+      "title": "Tik waar de doorsnede moet eindigen",
+      "sub": "A staat; de volgende tik zet B",
+      "cancel": "Doorsnede annuleren"
+    }
   }
 }

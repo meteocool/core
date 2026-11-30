@@ -120,6 +120,8 @@
   "point_menu_forecast_sub": "21 ilmamudelit võrdluses",
   "point_menu_share": "Jaga",
   "point_menu_share_sub": "Saada link selle kohani",
+  "point_menu_section": "Ristlõige",
+  "point_menu_section_sub": "Tõmba joon, näe äikese kõrgust",
   "dry_outlook_title_week": "Vihma ei paista · järgmised 7 päeva",
   "dry_outlook_title_hours": "{hours, plural, =0 {Vihm tõenäoliselt tunni jooksul} one {Vihm tõenäoliselt # tunni pärast} other {Vihm tõenäoliselt # tunni pärast}}",
   "dry_outlook_title_days": "{days, plural, one {Vihm tõenäoliselt # päeva pärast} other {Vihm tõenäoliselt # päeva pärast}}",
@@ -1174,5 +1176,24 @@
     "persistent": "Nähtud ka eelmises tsüklis",
     "agrees": "DWD tuvastab siin mesotsükloni",
     "disagrees": "DWD tuvastust siin pole"
+  },
+  "section": {
+    "title": "Ristlõige",
+    "place": "A-st B-ni, {km} km",
+    "aria": "Peegelduvus kõrguse järgi piki joont",
+    "caption": "Radaritest {radars}.",
+    "age": "Skaneeringud {newest}–{oldest} min vanad.",
+    "age_one": "Skaneeringud {newest} min vanad.",
+    "no_radar": "Ükski radar selle jooneni ei ulatu.",
+    "unseen": "Viirutatud: ükski kiir ei ulatunud, koonus radari kohal või väljaspool selle ulatust.",
+    "forecast_step": "Prognoosisamm: näidatud viimase vaatluse kohta.",
+    "loading": "Radarite skaneeringuid diskreeditakse piki joont…",
+    "failed": "Ristlõiget ei õnnestunud laadida.",
+    "gone": "Läbilõiked ulatuvad ühe päeva taha: radarite sweepe selle hetke kohta enam ei hoita.",
+    "placing": {
+      "title": "Puuduta, kus ristlõige peab lõppema",
+      "sub": "A on paigas; järgmine puudutus paneb B",
+      "cancel": "Loobu ristlõikest"
+    }
   }
 }

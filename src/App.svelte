@@ -53,6 +53,7 @@ import {
   siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
   motionLayerVisible,
   archiveStep, archiveWindow, socketDown, pointMenuAt,
+  sectionLine, sectionPlacing,
 } from "./stores";
 import { cleanupStatusFeed, initStatusFeed, refreshStatus } from "./lib/statusFeed";
 import { archiveStrikes } from "./lib/ArchiveStrikes";
@@ -148,6 +149,10 @@ const loadStormSheet = () => Promise.all([loadCellSheet(), loadStormDetails()]);
 const loadCompare = (sheet: boolean) => () => Promise.all([loadModelCompare(), sheet ? loadCellSheet() : null]);
 import StormSelectionHint from "./components/StormSelectionHint.svelte";
 import PointMenu from "./components/PointMenu.svelte";
+import SectionHint from "./components/SectionHint.svelte";
+import SectionPanel from "./components/SectionPanel.svelte";
+import makeSectionLine from "./layers/sectionLine";
+import SectionManager, { sectionsThrough } from "./lib/SectionManager";
 import { DeviceDetect as dd } from "./lib/DeviceDetect";
 import { labelsOnly } from "./layers/vector";
 import PrecipitationTypesCapability from "./caps/PrecipitationTypesCapability";
@@ -735,6 +740,24 @@ const siteCredit = (network: string) => (network === "de"
   : NETWORKS.find((candidate) => candidate.code === network)?.attribution ?? null);
 const siteSweeps = new SiteSweepManager(siteMarks, siteSweep, beamRings, siteCredit);
 readThrough(siteSweeps);
+/* The cross-section (lib/SectionManager.ts): a line the reader draws on the
+   flat map from the point menu, and the section along it in a panel. Its
+   layer carries the line and its two handles. */
+const sectionLineLayer = makeSectionLine();
+const sections = new SectionManager(sectionLineLayer);
+sectionsThrough(sections);
+const closeSection = () => sections.close();
+/* One sheet at a time: a storm, a station or the model comparison opened
+   puts the section away, and a section drawn puts them away. */
+selectedStorm.subscribe((storm) => { if (storm && get(sectionLine)) closeSection(); });
+selectedStation.subscribe((station) => { if (station) closeSection(); });
+modelCompareAt.subscribe((compare) => { if (compare && get(sectionLine)) closeSection(); });
+sectionLine.subscribe((line) => {
+  if (!line) return;
+  selectedStation.set(null);
+  selectedStorm.set(null);
+  modelCompareAt.set(null);
+});
 siteMarksVisible.set(!screenshot && window.settings.getBoolean("layerSites"));
 siteMarksVisible.subscribe((value) => {
   if (!screenshot) window.settings.set("layerSites", value);
@@ -950,7 +973,7 @@ const lm = new LayerManager({
         stormGroupLayer, pulseLayer, cellLayer, cloudHintLayer, mesocycloneLayer, lightningLayer, motionArrows.layer, flightTrackLayer.layer, stationLayer.layer,
         labelsOnly(),
         radolanOverlay({ followsForecast: true }),
-        siteSweep.layer, beamRings.layer, siteMarks.layer,
+        siteSweep.layer, beamRings.layer, siteMarks.layer, sectionLineLayer.layer,
       ],
       options: {
         nanobar: nb,
@@ -1283,7 +1306,17 @@ lm.forEachMap((map) => {
     return at instanceof Point ? toLonLat(at.getCoordinates()) as [number, number] : undefined;
   };
 
+  if (map.get("capability") === "radar") onDestroy(sections.attach(map));
+
   map.on("singleclick", (event) => {
+    /* A line being drawn takes the tap as its other end, before anything
+       under it; and a tap on one of its handles is a hold that did not move. */
+    if (sections.placing) {
+      const [lon, lat] = toLonLat(event.coordinate);
+      sections.endAt(lon, lat);
+      return;
+    }
+    if (sections.handleAt(map, event.pixel as [number, number])) return;
     /* A radar's mark opens it in site mode, before anything under it: the
        mark is a fixed place, and a storm passing over it is tapped beside it. */
     if (siteMarks.layer.getVisible()) {
@@ -1876,6 +1909,8 @@ if (postInitCb) postInitCb(lm);
   {/if}
 {:else if $selectedStorm && $smallScreen}
   <StormSelectionHint selection={$selectedStorm} />
+{:else if $sectionPlacing && $sharedActiveCap === "radar"}
+  <SectionHint onCancel={closeSection} />
 {:else if $modelCompareAt}
   <!-- The model comparison, opened from the dry-weather strip: the same
        drawer a storm's details take, sheet on a phone and corner panel on a
@@ -1924,6 +1959,26 @@ if (postInitCb) postInitCb(lm);
         <Lazy load={loadStationDetails} let:module>
           <svelte:component this={module.default} station={$selectedStation} onClose={closeStation} />
         </Lazy>
+      </div>
+    </div>
+  {/if}
+{/if}
+
+<!-- The cross-section along the line the reader drew: a sheet on a phone that
+     stays short, the corner drawer on a desktop, as a station's. -->
+{#if $sectionLine && $sharedActiveCap === "radar"}
+  {#if $smallScreen}
+    <Lazy load={loadCellSheet} floating let:module>
+      <svelte:component this={module.default} onClose={closeSection} expandable={false}>
+        <SectionPanel onClose={closeSection} onRetry={() => sections.retry()}
+          onShown={(covering) => sections.keepInSight(covering, true)} />
+      </svelte:component>
+    </Lazy>
+  {:else}
+    <div class="cell-details-panel mc-drawer">
+      <div class="scroll">
+        <SectionPanel onClose={closeSection} onRetry={() => sections.retry()}
+          onShown={(covering) => sections.keepInSight(covering, false)} />
       </div>
     </div>
   {/if}
