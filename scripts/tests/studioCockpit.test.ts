@@ -335,15 +335,15 @@ test("no control is met out of the windows, from behind, or by a look past its e
 /* ---- the same by a key and by a gamepad ---- */
 
 test("whatever a control of the flight deck is clicked for, a key does and a gamepad's button does", () => {
-  const KEYS = ["KeyU", "KeyJ", "KeyB", "KeyG", "KeyL", "KeyX", "KeyK", "KeyO", "KeyQ"];
+  const KEYS = ["KeyU", "KeyJ", "KeyB", "KeyG", "KeyL", "KeyX", "KeyK", "KeyO", "KeyQ", "KeyT"];
   const byKey = new Set(KEYS.map((code) => actionOf(code)));
   const buttons = Array.from({ length: 17 }, () => ({ pressed: true }));
   const byPad = new Set(gamepadActions(buttons, []));
   for (const [name, control] of CONTROLS) {
     for (const action of [control.press ?? []].flat() as FlightAction[]) {
       assert.ok(byKey.has(action), `no key for ${name}'s ${action}`);
-      // The radar's colours on the ground are the map's, not the aircraft's: a key's and the panel's only.
-      if (action !== "radar") assert.ok(byPad.has(action), `no gamepad button for ${name}'s ${action}`);
+      // The radar's colours on the ground and the weather ahead are pictures, not the aircraft's: a key's and the panel's only.
+      if (action !== "radar" && action !== "section") assert.ok(byPad.has(action), `no gamepad button for ${name}'s ${action}`);
     }
   }
   assert.equal(actionOf("KeyX"), "autobrake");

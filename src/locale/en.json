@@ -554,6 +554,10 @@
         "masterCaution": {
           "name": "Master caution"
         },
+        "ahead": {
+          "name": "Weather ahead",
+          "hint": "Click: show it large, or put it away · T"
+        },
         "weatherRadar": {
           "name": "Radar on the ground",
           "hint": "Click: show radar colours on the ground, or hide them · O"

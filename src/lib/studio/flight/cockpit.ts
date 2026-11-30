@@ -85,6 +85,8 @@ function displayUnit(left: number, right: number): Quad {
 
 const PFD = displayUnit(-0.645, -0.46);
 const ND = displayUnit(-0.445, -0.26);
+/** The part of the navigation display's picture the weather ahead is drawn in, over the radar's arc: left, top, right, bottom, 0 to 1. */
+export const ND_AHEAD = [0.025, 0.105, 0.975, 0.35] as const;
 /**
  * The captain's tablet on the left console, beside the sidestick: the
  * opening of its bezel, right of its keys, a 4:3 screen 24 cm across, tilted
@@ -331,6 +333,10 @@ export const COCKPIT_CONTROLS = {
   autobrake: { faces: [{ corners: button(AUTO_BRAKE_MED), height: 0.004 }], press: "autobrake" },
   /** The parking brake's handle, at the pedestal's aft end. */
   parkingBrake: { faces: [{ corners: onPedestal(14.77, 14.71, -0.045, 0.045, PEDESTAL), height: 0.025 }], press: "parkingBrake" },
+  /** The weather ahead, along the top of both navigation displays: brought up large, or put away. */
+  ahead: {
+    faces: [ND, mirrored(ND)].map((corners) => ({ corners: partOf(corners, ...ND_AHEAD), height: 0.004 })), press: "section",
+  },
   /** The weather radar's panel, on the pedestal's left: its colours painted on the ground, or not. */
   weatherRadar: {
     faces: [{ corners: [[14.985, -0.2533, 0.0081], [14.985, -0.1117, 0.0081], [14.92, -0.1117, 0.0184], [14.92, -0.2533, 0.0184]], height: 0.02 }],

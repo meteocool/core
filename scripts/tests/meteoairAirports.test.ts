@@ -3,8 +3,9 @@ import test from "node:test";
 
 const { readTileLayer } = await import("../../src/lib/studio/flight/tileFeatures.ts");
 const {
-  airportsInTile, airportsOf, designators, joinRunways, LIGHT_FLOATS, nearestAirport, PAPI_ANGLES, runwayAt, runwayLights, widthFor,
+  airportsInTile, airportsOf, chartAirports, designators, joinRunways, LIGHT_FLOATS, nearestAirport, PAPI_ANGLES, runwayAt, runwayLights, widthFor,
 } = await import("../../src/lib/studio/flight/airports.ts");
+const { airportMarks } = await import("../../src/components/studio/flight/airportMarks.ts");
 const { AirportWorld, AIRPORT_ZOOM, tilesRound } = await import("../../src/lib/studio/flight/airportWorld.ts");
 const { destination, distanceM, offsetM } = await import("../../src/lib/studio/flight/geo.ts");
 
@@ -308,4 +309,64 @@ test("a tile that would not load is asked for again, but not at once", async () 
   world.look(0, 0);
   await settle();
   assert.equal(calls, 18);
+});
+
+test("a chart marks the airports, not the grass strips, and those only named by the map further off", () => {
+  const airports = munich();
+  const far = { lon: 8.57, lat: 50.03, name: "Flughafen Frankfurt am Main", iata: "FRA", elevation: null };
+  const own = airports.find((airport) => airport.iata === "MUC")!;
+  // MUC again as the map names it, near its runways, and FRA twice, from two tiles that share an edge.
+  const charted = chartAirports(airports, [{ ...far, lon: own.lon + 0.01, lat: own.lat, iata: "MUC" }, far, { ...far, lon: 8.571 }]);
+  assert.deepEqual(charted.map(({ code }) => code), ["MUC", "FRA"]);
+  assert.equal(charted[0].runways.length, own.runways.length);
+  assert.deepEqual(charted[1].runways, []);
+});
+
+test("for the charts a wider ring is fetched, the nearest first, and only the near of it is joined up and lit", async () => {
+  const asked: string[] = [];
+  const world = new AirportWorld(async (_zoom: number, x: number, y: number) => {
+    asked.push(`${x}/${y}`);
+    return x === 545 && y === 354 ? MUNICH.slice().buffer : null;
+  }, () => 0);
+  const settle = async () => { for (let i = 0; i < 80; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+  // Two tiles to the west of Munich's: charted, not lit.
+  world.look(11.786 - 2 * (360 / 1024), 48.354, 2);
+  await settle();
+  assert.equal(asked.length, 25);
+  assert.equal(asked[0], "543/354");
+  assert.deepEqual(world.airports, []);
+  assert.deepEqual(world.charted.map(({ code }) => code), ["MUC"]);
+  assert.deepEqual(world.charted[0].runways, []);
+  assert.equal(world.charted, world.charted);
+  // A tile nearer: lit, and its runways on the chart, with nothing of it fetched again.
+  world.look(11.786 - 360 / 1024, 48.354, 2);
+  await settle();
+  assert.ok(world.airports.some((airport) => airport.iata === "MUC"));
+  assert.ok(world.charted[0].runways.length > 0);
+  assert.equal(new Set(asked).size, asked.length);
+  // Until it is further behind than it was lit ahead.
+  world.look(11.786 + 2 * (360 / 1024), 48.354, 2);
+  await settle();
+  assert.ok(world.airports.some((airport) => airport.iata === "MUC"));
+  world.look(11.786 + 3 * (360 / 1024), 48.354, 2);
+  await settle();
+  assert.deepEqual(world.airports, []);
+  assert.deepEqual(world.charted.map(({ code }) => code), ["MUC"]);
+});
+
+test("on a chart an airport is a ring, or its runways where they show, and its code where there is room", () => {
+  const end = (lon: number): [number, number] => [lon, 0];
+  const at = (lon: number, code: string | null, long = 0) => ({
+    lon, lat: 0, code, runways: long ? [{ from: end(lon - long / 2), to: end(lon + long / 2) }] : [],
+  });
+  const marks = airportMarks({
+    airports: [at(40, "FAR"), at(10, "ONE", 20), at(12, "TWO", 4), at(-60, "LND"), at(500, "OFF"), at(-30, null)],
+    place: (lon, lat) => [lon, lat], within: (x, y, margin) => Math.hypot(x, y) <= 98 - margin,
+    nearest: { lon: -60, lat: 0 }, ring: 3.5, size: 9, named: 3,
+  }, [0, 0]);
+  // The one to land at first, then by how near; TWO's code would be over ONE's, and OFF is off the chart.
+  assert.deepEqual(marks.map(({ x, code }) => [x, code]), [[-60, "LND"], [10, "ONE"], [12, null], [-30, null], [40, "FAR"]]);
+  assert.equal(marks[0].nearest, true);
+  assert.deepEqual(marks[1].runways, [[0, 0, 20, 0]]);
+  assert.deepEqual(marks[2].runways, []);
 });

@@ -6,7 +6,7 @@
  * range chosen. Heading up, the way the navigation display in the cockpit
  * is, so what is ahead of the aircraft is up; or north up, with the aircraft
  * turning on it. On it, the radar's own picture as the map drapes it on the
- * ground, in the same tiles; the storms the view marks; the one flown at,
+ * ground, in the same tiles; the airports; the storms the view marks; the one flown at,
  * and the line to it; lightning; and the way the aircraft has come.
  *
  * Flat, as the 3D map is flat (`flatOffset`): what is on the ground there is
@@ -17,6 +17,8 @@ import type { FlightCut } from "../../../lib/studio/director";
 import { flatOffset } from "../../../lib/studio/flight/marks";
 import type { StormMark } from "../../../lib/studio/flight/marks";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
+import { drawAirports } from "./airportMarks";
+import type { ChartAirport } from "../../../lib/studio/flight/airports";
 import { MAGENTA, radarColour, stormPicture, text, tileKm } from "./instruments";
 
 const NM = 1852;
@@ -259,6 +261,9 @@ export interface ChartContent<Picture = CanvasImageSource> {
   /** Where the aircraft has been, the oldest first. */
   track: ReadonlyArray<readonly [number, number]>;
   strikes: readonly ChartStrike[];
+  /** The airports round the aircraft, and where the one to land at is; none where not said. */
+  airports?: readonly ChartAirport[];
+  landAt?: { lon: number; lat: number } | null;
   /** Other aircraft heard of, each where it is drawn now; none where not said. */
   others?: ReadonlyArray<ChartOther>;
 }
@@ -407,6 +412,17 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
   context.arc(0, 0, radius / 2, 0, 2 * Math.PI);
   context.stroke();
   context.setLineDash([]);
+
+  // The airports: rings with their codes, or their runways, on a chart near enough.
+  drawAirports(context, {
+    airports: content.airports ?? [],
+    place: (lon, lat) => place(chart, lon, lat),
+    within: (x, y, margin) => Math.hypot(x, y) <= radius - margin,
+    nearest: content.landAt ?? null,
+    ring: small ? 2.5 : 3.5,
+    size: small ? 8 : 9,
+    named: small ? 2 : 5,
+  }, [0, 0]);
 
   // Lightning: a strike on the ground stays a while, one in the cloud is a glint.
   for (const strike of content.strikes) {

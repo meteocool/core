@@ -302,6 +302,32 @@ export function airportsOf(tiles: readonly TileAirports[]): Airport[] {
   return airports;
 }
 
+/** An airport as a chart marks it: where it is, its code or name, and its runways where they are known. */
+export interface ChartAirport {
+  lon: number;
+  lat: number;
+  /** What it is called on a chart: its IATA code; null for one without. */
+  code: string | null;
+  runways: ReadonlyArray<Pick<Runway, "from" | "to">>;
+}
+
+/**
+ * The airports a chart marks: those named, or long enough to be lit in full,
+ * of the ones known whole, and those only named by the map, further off. The
+ * grass strips stay off it.
+ */
+export function chartAirports(airports: readonly Airport[], names: readonly AirportName[]): ChartAirport[] {
+  const charted: ChartAirport[] = airports
+    .filter((airport) => airport.name !== null || airport.runways.some((runway) => runway.lighting === "full"))
+    .map(({ lon, lat, iata, runways }) => ({ lon, lat, code: iata, runways }));
+  for (const { lon, lat, iata } of names) {
+    // Known whole already, or named by two tiles that share an edge.
+    if (charted.some((known) => distanceM(known.lon, known.lat, lon, lat) < NAMED_WITHIN_M)) continue;
+    charted.push({ lon, lat, code: iata, runways: [] });
+  }
+  return charted;
+}
+
 /**
  * Floats a light takes: where it is, metres east, north and up of its
  * airport's middle (up is left at 0 here, for whoever knows the ground);

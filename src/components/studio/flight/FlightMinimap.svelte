@@ -25,6 +25,7 @@ import { onDestroy, onMount } from "svelte";
 import { _ } from "svelte-i18n";
 import { loadMaskedTile } from "../../../layers/maskedTiles";
 import { distanceM } from "../../../lib/studio/flight/geo";
+import { airportWorld } from "../../../lib/studio/flight/airportWorld";
 import { coresOf } from "../../../lib/studio/flight/marks";
 import type { StormMark } from "../../../lib/studio/flight/marks";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
@@ -178,6 +179,8 @@ export function draw(telemetry: Telemetry): void {
       lon: strike.lon, lat: strike.lat, ground: strike.ground, age: (time - strike.born) / (strike.ground ? STRIKE_S : FLICKER_S),
     })),
     others: traffic?.traffic.list ?? [],
+    airports: airportWorld.charted,
+    landAt: telemetry.airport?.airport ?? null,
   });
   if (traffic) traffic.charted = charted;
   drawn = chart;

@@ -42,7 +42,8 @@ import { coresOf, echoTop, flatOffset, MARK_APART_KM, MARK_REACH_KM, markAltitud
 import { bearingDeg, destination, distanceM } from "./geo";
 import { nearestAirport, runwayAt } from "./airports";
 import type { AirportFix, Runway } from "./airports";
-import { airportWorld } from "./airportWorld";
+import { airportWorld, CHART_REACH } from "./airportWorld";
+import { touchFirst } from "./touch";
 import { CUT_PUSH_STEP, CUT_TURN_STEP, cutThrough, facingFrom, moved, UNSET_CUT } from "./cut";
 import type { CutSetting } from "./cut";
 import { INSPECTION_KEY, markFor, readInspection } from "./inspection";
@@ -125,6 +126,8 @@ const MARK_ROOM: [number, number] = [120, 46];
 const MARK_TARGET_M = 45_000;
 /** How often the airports round the aircraft are looked for, and the nearest found again, seconds flown. */
 const AIRPORTS_EVERY_S = 1;
+/** How often the weather ahead is read for the navigation display alone, seconds. */
+const SECTION_EVERY_S = 1;
 /** The runways the flight deck sends an airliner to, where there is one near: the long, lit ones. */
 const forAirliner = (runway: Runway) => runway.lighting === "full";
 
@@ -329,7 +332,7 @@ export interface Telemetry {
    * system flown at, its middle and how far it reaches, km.
    */
   chart: { storms: StormMark[]; target: { lon: number; lat: number; radiusKm: number } | null };
-  /** The section along the track, while it is up (`Stage.sectionAhead`): the flight deck's profile of the weather ahead. */
+  /** The section along the track (`Stage.sectionAhead`), while the flight deck's profile of the weather ahead is up, and from the seat, for the navigation display. */
   section: RouteSection | null;
   /** A cut to black and back, 0 to 1; a lightning flash, 0 to 1. */
   fade: number;
@@ -546,6 +549,8 @@ export class Pilot {
   private cutSetting: CutSetting = UNSET_CUT;
   /** Whether the profile of the weather along the track is up; see `applySection`. */
   private sectioning = false;
+  /** When the section was last read, seconds of the flight's clock. */
+  private sectionAt = -Infinity;
   /** How far a storm looked into is peeled, 0 to 1: the reader's for the rest of the flight once they have moved it. */
   private peelSetting = INSPECT_PEEL;
   /** The storm a link shared in flight had looked into, until it is marked here and looked into again; see `resume`. */
@@ -918,6 +923,7 @@ export class Pilot {
         this.sectioning = !this.sectioning;
         this.status({ section: this.sectioning });
         this.applySection();
+        if (this.paused) this.refresh();
         break;
       case "cutLeft":
       case "cutRight":
@@ -1050,12 +1056,16 @@ export class Pilot {
 
   /**
    * Read the section along the aircraft's track from where it is now, for
-   * the flight deck's profile, or let go of it. Read again every slow tick
-   * while it is up, so it turns with the aircraft and has the newest scan.
+   * the flight deck's profile and, from the seat, the navigation display; or
+   * let go of it. Read again every slow tick while the profile is up, so it
+   * turns with the aircraft and has the newest scan; for the display alone,
+   * which is small, once a second.
    */
   private applySection(): void {
     const { lon, lat, track, altitude } = this.telemetry.state;
-    this.telemetry.section = this.sectioning ? this.stage.sectionAhead({ lon, lat, track, altitude }) : null;
+    this.sectionAt = this.telemetry.time;
+    this.telemetry.section = this.sectioning || get(flightStatus).view === "cockpit"
+      ? this.stage.sectionAhead({ lon, lat, track, altitude }) : null;
   }
 
   /** Peel the storm being peeled this far, 0 to 1; or by so much more, for `by`. */
@@ -1475,7 +1485,7 @@ export class Pilot {
     }
     if (Math.abs(telemetry.time - this.airportsAt) >= AIRPORTS_EVERY_S) {
       this.airportsAt = telemetry.time;
-      airportWorld.look(state.lon, state.lat);
+      airportWorld.look(state.lon, state.lat, get(flightStatus).view === "clean" ? undefined : CHART_REACH[touchFirst() ? "touch" : "desk"]);
       telemetry.airport = nearestAirport(airportWorld.airports, state.lon, state.lat, forAirliner);
     }
     const warnings: FlightWarning[] = [];
@@ -1852,7 +1862,9 @@ export class Pilot {
       this.rayRadars = radarsOf(looked.mark, telemetry.storms);
       this.applyInspection();
     }
-    if (this.sectioning) this.applySection();
+    const seated = get(flightStatus).view === "cockpit";
+    const due = Math.abs(telemetry.time - this.sectionAt) >= SECTION_EVERY_S || telemetry.section === null;
+    if (this.sectioning || (seated && due) || (!seated && telemetry.section !== null)) this.applySection();
     this.lookForLightning();
   }
 

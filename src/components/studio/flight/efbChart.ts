@@ -14,12 +14,14 @@
 import OlMap from "ol/Map";
 import View from "ol/View";
 import { AMBER, CYAN, DIM, FEET, FONT, GREEN, INK, KNOTS, MAGENTA, radarColour, tileKm } from "./instruments";
+import { drawAirports } from "./airportMarks";
 import { bearingDeg, distanceM, wrap180 } from "../../../lib/studio/flight/geo";
 import {
   CHART_REACH_KM, EFB_BUTTONS, EFB_HEIGHT, EFB_LAYOUT, EFB_WIDTH, EfbState, MAP_MIDDLE, atTarget, echoAreas, onChart, RING_PX,
 } from "../../../lib/studio/flight/efb";
 import type { ChartFrame, EfbButton, Rect } from "../../../lib/studio/flight/efb";
 import { tileBounds } from "../../../lib/volumeBox";
+import type { ChartAirport } from "../../../lib/studio/flight/airports";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
 import logoUrl from "../../../assets/logo.svg";
 
@@ -56,6 +58,8 @@ export interface EfbInputs {
   now: number;
   /** Other aircraft heard of, each where it is drawn now; none where not said. */
   others?: ReadonlyArray<EfbOther>;
+  /** The airports round the aircraft; none where not said. */
+  airports?: readonly ChartAirport[];
 }
 
 /** Another aircraft, as the tablet's map needs it. */
@@ -237,7 +241,7 @@ export class EfbChart {
     context.save();
     context.fillStyle = "#07090c";
     context.fillRect(0, 0, EFB_WIDTH, EFB_HEIGHT);
-    this.drawMap(context, telemetry, frame, inputs.others ?? []);
+    this.drawMap(context, telemetry, frame, inputs.others ?? [], inputs.airports ?? []);
     this.drawHeader(context, inputs);
     this.drawPanel(context, telemetry, inputs);
     context.restore();
@@ -263,7 +267,10 @@ export class EfbChart {
     }
   }
 
-  private drawMap(context: CanvasRenderingContext2D, telemetry: Telemetry, frame: ChartFrame, others: ReadonlyArray<EfbOther>): void {
+  private drawMap(
+    context: CanvasRenderingContext2D, telemetry: Telemetry, frame: ChartFrame, others: ReadonlyArray<EfbOther>,
+    airports: readonly ChartAirport[],
+  ): void {
     const { map } = EFB_LAYOUT;
     const { state: aircraft, chart } = telemetry;
     context.save();
@@ -316,6 +323,17 @@ export class EfbChart {
       });
     }
     context.setLineDash([]);
+
+    // The airports, under the storms: rings with their codes, or their runways, zoomed in.
+    drawAirports(context, {
+      airports,
+      place: (lon, lat) => onChart(frame, lon, lat),
+      within: (x, y, margin) => x >= map.x + margin && x <= map.x + map.width - margin && y >= map.y + margin && y <= map.y + map.height - margin,
+      nearest: telemetry.airport?.airport ?? null,
+      ring: 6,
+      size: 14,
+      named: 10,
+    }, MAP_MIDDLE);
 
     // The way to the system flown at, as the plan drew it.
     if (chart.target) {

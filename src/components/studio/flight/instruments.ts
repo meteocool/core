@@ -7,8 +7,10 @@
  * engaged, amber for caution, magenta for what is flown at), which read at a
  * glance against the black of a screen.
  */
+import { ND_AHEAD } from "../../../lib/studio/flight/cockpit";
 import { wrap180, wrap360 } from "../../../lib/studio/flight/geo";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
+import { drawSection } from "./sectionChart";
 
 export const KNOTS = 1.943844;
 export const FEET = 3.28084;
@@ -298,7 +300,9 @@ export function stormPicture(storms: Telemetry["storms"]): Telemetry["storms"] {
 export const RINGS_NM = [20, 40, 80];
 
 /** The navigation display: a heading-up arc with the weather radar's picture and the storm flown at. */
-export function drawNd(context: CanvasRenderingContext2D, width: number, height: number, telemetry: Telemetry, clearSky: boolean): void {
+export function drawNd(
+  context: CanvasRenderingContext2D, width: number, height: number, telemetry: Telemetry, clearSky: boolean, colormap: string,
+): void {
   const { state } = telemetry;
   context.fillStyle = "#05070a";
   context.fillRect(0, 0, width, height);
@@ -402,6 +406,24 @@ export function drawNd(context: CanvasRenderingContext2D, width: number, height:
   });
   text(context, "WXR", width - 6, 23, { size: 10, colour: CYAN, align: "right" });
   if (clearSky) text(context, "NO WX", cx, cy - radius / 2, { size: 13, colour: CYAN, weight: 700 });
+
+  // The weather ahead from the side, over the radar's from above: a hand on it brings it up large.
+  const [left, top, right, bottom] = ND_AHEAD;
+  const strip = { x: left * width, y: top * height, width: (right - left) * width, height: (bottom - top) * height };
+  context.save();
+  context.translate(strip.x, strip.y);
+  context.fillStyle = "#0b0f15";
+  context.fillRect(0, 0, strip.width, strip.height);
+  if (telemetry.section) {
+    drawSection(context, strip.width, strip.height, telemetry.section, {
+      colormap, altitude: state.altitude, flightPath: state.flightPath, small: true,
+    });
+  }
+  context.strokeStyle = "rgba(242, 244, 247, 0.35)";
+  context.lineWidth = 1;
+  context.strokeRect(0.5, 0.5, strip.width - 1, strip.height - 1);
+  text(context, "AHEAD", 5, 8, { size: 9, colour: CYAN, align: "left", weight: 700 });
+  context.restore();
 
   // The aircraft, at the bottom.
   context.strokeStyle = "#ffd60a";

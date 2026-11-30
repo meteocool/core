@@ -26,6 +26,7 @@ import { EFB_HEIGHT, EFB_WIDTH } from "../../../lib/studio/flight/efb";
 import {
   airTemperatures, baroOf, cabinOf, ecamOf, egtOf, fcuOf, flashOn, flightPlanPage, fuelFlowOf, gearLights, n1Of, progressPage, utc,
 } from "../../../lib/studio/flight/displays";
+import { airportWorld } from "../../../lib/studio/flight/airportWorld";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
 import type { FlightStatus } from "../../../lib/studio/store";
 import type { AircraftScreen } from "../../../layers/aircraftLayer";
@@ -67,6 +68,8 @@ export interface CockpitInputs {
   scan: number | null;
   /** The brakes a hand sets on the flight deck (`Pilot.brakes`): the autobrake armed, the parking brake set. */
   brakes: { autobrake: boolean; parking: boolean };
+  /** The radar's palette, for the weather ahead on the navigation display. */
+  colormap: string;
   /** Other aircraft heard of, for the tablet's map; none where not said. */
   others?: ReadonlyArray<EfbOther>;
 }
@@ -193,7 +196,7 @@ export class CockpitScreens {
       autopilot: status.autopilot, warp: status.warp, recording: status.recording, brake: telemetry.brake,
       pullUp: status.warnings.includes("terrain"),
     }));
-    this.redraw("nd", telemetry.time, (context, { width, height }) => drawNd(context, width, height, telemetry, status.clearSky));
+    this.redraw("nd", telemetry.time, (context, { width, height }) => drawNd(context, width, height, telemetry, status.clearSky, inputs.colormap));
     this.redraw("isis", telemetry.time, (context, { width }) => drawIsis(context, width, telemetry));
 
     const engine: EngineReadout = {
@@ -227,7 +230,7 @@ export class CockpitScreens {
     this.redraw("mcduCaptain", telemetry.time, (context, { width, height }) => drawMcdu(context, width, height, plan), { key: JSON.stringify(plan) });
     const progress = progressPage({ altitude: state.altitude, tas: state.tas, groundSpeed, mach: telemetry.mach, fuelUsed: this.fuelUsed });
     this.redraw("mcduFo", telemetry.time, (context, { width, height }) => drawMcdu(context, width, height, progress), { key: JSON.stringify(progress) });
-    this.redraw("efb", telemetry.time, (context) => this.efb.draw(context, telemetry, { warp: status.warp, scan, now, others: inputs.others }), {
+    this.redraw("efb", telemetry.time, (context) => this.efb.draw(context, telemetry, { warp: status.warp, scan, now, others: inputs.others, airports: airportWorld.charted }), {
       key: String(this.efb.version), urgent: true,
     });
     // On the wall clock, not the flight's: the first officer types no faster at four times the speed.
