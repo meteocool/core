@@ -20,6 +20,10 @@
  *   echo reaches 18, 45 and 50 dBZ, and how much liquid water it holds, read
  *   up the same tilts in the same pass as `colmax` and drawn whole like it. Heights and kilograms rather than dBZ, so they are drawn
  *   in palettes of their own (lib/columnValues.ts).
+ * - `cappi1km` to `cappi8km`: the reflectivity at a fixed height above sea
+ *   level, a CAPPI, from the same tilts in the same pass and drawn whole like
+ *   it: dBZ again, in reflectivity's palette. One picture a height; the
+ *   picker offers them as one row and a height (`cappiAt`, `heightOf`).
  *
  * The choice holds on every observed step. A forecast step is WN's whatever
  * was chosen: none of the others forecasts.
@@ -35,7 +39,24 @@
 /** What the column maximum of every network's pass reads up each column besides it; see `PRODUCT_GROUPS`. */
 export type ColumnProduct = "echotop18" | "echotop45" | "echotop50" | "vil";
 
-export type ObservedProduct = "hx" | "merged" | "colmax" | "dmax" | ColumnProduct;
+/** The heights above sea level the reflectivity is drawn at, km, lowest first: not evenly spaced. */
+export const CAPPI_HEIGHTS_KM = [1, 2, 3, 5, 8] as const;
+
+export type CappiHeight = (typeof CAPPI_HEIGHTS_KM)[number];
+
+/** The reflectivity at one of `CAPPI_HEIGHTS_KM`, named by its height. */
+export type CappiProduct = `cappi${CappiHeight}km`;
+
+export const CAPPI_PRODUCTS: readonly CappiProduct[] = CAPPI_HEIGHTS_KM.map((km) => `cappi${km}km` as const);
+
+/**
+ * The height the heights' row picks when no height was chosen before: in
+ * the middle, where most radars' tilts reach furthest, and where a storm's
+ * core is above the rain it drops.
+ */
+export const DEFAULT_CAPPI_HEIGHT: CappiHeight = 3;
+
+export type ObservedProduct = "hx" | "merged" | "colmax" | "dmax" | ColumnProduct | CappiProduct;
 
 /** The products other than the default, as `/v3/radar/timeseries?products=` names them. */
 export type AlternativeProduct = Exclude<ObservedProduct, "hx">;
@@ -48,9 +69,10 @@ export type AlternativeProduct = Exclude<ObservedProduct, "hx">;
  * maximum's own tilts: how high the echo reaches and how much water the
  * column holds, a storm's height and its load rather than how strong its
  * echo is. After the column maxima, since it is read from the same tilts and
- * asks the most of the reader.
+ * asks the most of the reader. The fourth slices the same tilts flat at a
+ * height: one picture a height, offered as one row (`CAPPI_PRODUCTS`).
  */
-export type ProductGroup = "lowest" | "column" | "tops";
+export type ProductGroup = "lowest" | "column" | "tops" | "heights";
 
 /**
  * The echo tops upward through the storm, then VIL: the 18 dBZ top, its
@@ -62,6 +84,7 @@ export const PRODUCT_GROUPS: readonly { group: ProductGroup; products: readonly 
   { group: "lowest", products: ["hx", "merged"] },
   { group: "column", products: ["dmax", "colmax"] },
   { group: "tops", products: ["echotop18", "echotop45", "echotop50", "vil"] },
+  { group: "heights", products: CAPPI_PRODUCTS },
 ];
 
 /**
@@ -71,6 +94,7 @@ export const PRODUCT_GROUPS: readonly { group: ProductGroup; products: readonly 
  */
 export const WHOLE_PRODUCTS = [
   "merged", "colmax", "echotop18", "echotop45", "echotop50", "vil",
+  "cappi1km", "cappi2km", "cappi3km", "cappi5km", "cappi8km",
 ] as const satisfies readonly AlternativeProduct[];
 
 export type WholeProduct = (typeof WHOLE_PRODUCTS)[number];
@@ -78,6 +102,17 @@ export type WholeProduct = (typeof WHOLE_PRODUCTS)[number];
 /** Whether a product is one of every network's, drawn whole (`WHOLE_PRODUCTS`). */
 export function isWholeProduct(product: ObservedProduct): product is WholeProduct {
   return (WHOLE_PRODUCTS as readonly ObservedProduct[]).includes(product);
+}
+
+/** The height a product is the reflectivity at, km; null for any other product. */
+export function heightOf(product: ObservedProduct): CappiHeight | null {
+  const km = /^cappi(\d+)km$/.exec(product)?.[1];
+  return km === undefined ? null : (Number(km) as CappiHeight);
+}
+
+/** The product that is the reflectivity at a height. */
+export function cappiAt(km: CappiHeight): CappiProduct {
+  return `cappi${km}km`;
 }
 
 /** In the order the picker lists them. */
@@ -111,7 +146,7 @@ export const FALLBACK_BEHIND_S = 10 * 60;
  * is built seven minutes into the cycle after its own, on a background
  * worker, so for a minute or two of every five it trails HX by two cycles,
  * and by three when one pass is late. The echo tops and VIL are built in the
- * same pass, from the same tilts, and trail HX as far.
+ * same pass, from the same tilts, and trail HX as far, as do the heights.
  */
 const COLUMN_PASS_BEHIND_S = FALLBACK_BEHIND_S + 5 * 60;
 
@@ -123,6 +158,7 @@ const BEHIND_ALLOWED_S: Record<AlternativeProduct, number> = {
   echotop45: COLUMN_PASS_BEHIND_S,
   echotop50: COLUMN_PASS_BEHIND_S,
   vil: COLUMN_PASS_BEHIND_S,
+  ...(Object.fromEntries(CAPPI_PRODUCTS.map((product) => [product, COLUMN_PASS_BEHIND_S])) as Record<CappiProduct, number>),
 };
 
 /** The value a setting holds, as a product: anything unknown is the default. */
@@ -182,7 +218,8 @@ export type UsColumnProduct = "us_colmax" | "us_echotop18" | "us_vil";
  * for either column maximum, Europe's or DMAX; its own 18 dBZ echo top and
  * VIL for Europe's. Null for the 45 and 50 dBZ echo tops, which it has no
  * product for: drawing its reflectivity under a legend in kilometres would
- * read as heights.
+ * read as heights. Null too for the reflectivity at a height, where its
+ * lowest scan would pass for a slice.
  */
 export function unitedStatesDraws(drawn: ObservedProduct): "own" | UsColumnProduct | null {
   switch (drawn) {

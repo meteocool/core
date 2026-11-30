@@ -16,8 +16,8 @@ import { tileExtent } from "../layers/tileMask";
 import { decodeAheadParallel, previewParallel } from "../lib/gpuBudget";
 import { getForViewAndSize, getIntersection, isEmpty } from "ol/extent";
 import NetworkRadarLayer, {
-  AROUND_DMAX, EUROPE, EUROPE_COLUMN_MAXIMUM, EUROPE_ECHO_TOP_18, EUROPE_ECHO_TOP_45, EUROPE_ECHO_TOP_50, EUROPE_VIL, NETWORKS,
-  NOWCAST_NETWORKS, UNITED_STATES, US_COLUMN_MAXIMUM, US_ECHO_TOP_18, US_VIL,
+  AROUND_DMAX, EUROPE, EUROPE_CAPPIS, EUROPE_COLUMN_MAXIMUM, EUROPE_ECHO_TOP_18, EUROPE_ECHO_TOP_45, EUROPE_ECHO_TOP_50, EUROPE_VIL,
+  NETWORKS, NOWCAST_NETWORKS, UNITED_STATES, US_COLUMN_MAXIMUM, US_ECHO_TOP_18, US_VIL,
 } from "../layers/network";
 import LatestFrame from "../layers/latestFrame";
 import { networkAt } from "../layers/networkAt";
@@ -79,11 +79,11 @@ import { publishCadence } from "../lib/updateCadence";
 import { isOutdated, showsLatestFrame } from "../lib/freshness";
 import { lastPublishedStep, newestObservation } from "../lib/timeline";
 import {
-  DEFAULT_PRODUCT, OBSERVED_PRODUCTS, WHOLE_PRODUCTS, aroundFrame, drawnProduct, fallsBehind, givesUpChoice, isWholeProduct,
+  CAPPI_PRODUCTS, DEFAULT_PRODUCT, OBSERVED_PRODUCTS, WHOLE_PRODUCTS, aroundFrame, drawnProduct, fallsBehind, givesUpChoice, isWholeProduct,
   scanRange, stepFrame, timeseriesProducts, unitedStatesDraws, unitedStatesTimeseriesProducts,
 } from "../lib/observedProduct";
 import type {
-  AlternativeProduct, NewestScans, ObservedProduct, ScanRange, UsColumnProduct, WholeProduct,
+  AlternativeProduct, CappiProduct, NewestScans, ObservedProduct, ScanRange, UsColumnProduct, WholeProduct,
 } from "../lib/observedProduct";
 import {
   NOWCAST_PRODUCT, chartFrames, domainsAt, domainsWithRun, lastStepWithRuns, nowcastRuns,
@@ -432,6 +432,8 @@ export default class RadarCapability extends Capability {
       echotop45: new NetworkRadarLayer(map, EUROPE_ECHO_TOP_45),
       echotop50: new NetworkRadarLayer(map, EUROPE_ECHO_TOP_50),
       vil: new NetworkRadarLayer(map, EUROPE_VIL),
+      ...(Object.fromEntries(CAPPI_PRODUCTS.map((product) => [product, new NetworkRadarLayer(map, EUROPE_CAPPIS[product])])) as
+        Record<CappiProduct, NetworkRadarLayer>),
     };
     this.usColumns = {
       us_colmax: new NetworkRadarLayer(map, US_COLUMN_MAXIMUM),

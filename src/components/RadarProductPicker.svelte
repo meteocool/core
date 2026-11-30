@@ -14,6 +14,10 @@
  * In a past window it names the product alone: how long ago the newest scan
  * was is the live radar's age, and says nothing of the window's.
  *
+ * The reflectivity at a height is one row, whichever height, with the
+ * heights in a segmented control under it: picking the row draws the height
+ * last picked (`DEFAULT_CAPPI_HEIGHT` at first), picking a height draws it.
+ *
  * On a forecast step it shows the forecast's product and opens nothing: WN
  * is the forecast whatever was picked (FORECAST_PRODUCT). The choice itself
  * is left as it was, so it is back the moment the player is on the present
@@ -38,12 +42,15 @@ import { faCircleQuestion } from "@fortawesome/free-solid-svg-icons/faCircleQues
 import { faSatelliteDish } from "@fortawesome/free-solid-svg-icons/faSatelliteDish";
 import CloseDisc from "./CloseDisc.svelte";
 import Icon from "./Icon.svelte";
+import Segmented from "./Segmented.svelte";
 import { archiveWindow, onForecastStep, radarExplainerOpen, radarProducts, siteMode, siteSweepView, smallScreen } from "../stores";
 import { radarSite } from "../lib/radarSites";
 import { hideNativeControls } from "../lib/nativeBridge";
 import { topStackPx } from "../lib/safeArea";
-import { FORECAST_PRODUCT, PRODUCT_GROUPS, ageSpan, fallsBehind } from "../lib/observedProduct";
-import type { ObservedProduct, ScanRange } from "../lib/observedProduct";
+import {
+  CAPPI_HEIGHTS_KM, DEFAULT_CAPPI_HEIGHT, FORECAST_PRODUCT, PRODUCT_GROUPS, ageSpan, cappiAt, fallsBehind, heightOf,
+} from "../lib/observedProduct";
+import type { CappiHeight, ObservedProduct, ScanRange } from "../lib/observedProduct";
 
 /** `adaptive`: the caption, but the pill on a phone. */
 export let variant: "caption" | "pill" | "adaptive" = "caption";
@@ -112,6 +119,10 @@ onDestroy(() => clearInterval(clock));
 
 $: face = variant === "adaptive" ? ($smallScreen ? "pill" : "caption") : variant;
 $: ({ chosen, drawn, scans, ranges } = $radarProducts);
+/** The height the heights' row stands for: the one drawn, else the last one picked. */
+let lastHeight: CappiHeight = DEFAULT_CAPPI_HEIGHT;
+$: if (heightOf(chosen) !== null) lastHeight = heightOf(chosen)!;
+$: heights = CAPPI_HEIGHTS_KM.map((km) => ({ value: km, label: $_("chrome.radar_product.height_km", { values: { km } }) }));
 $: forecast = $onForecastStep;
 /** A past window is open: no age, which would be measured against now. */
 $: archived = $archiveWindow !== null;
@@ -181,8 +192,16 @@ async function show() {
     topStackPx(),
     ...buttons.filter((b) => b.left < left + menuWidth && b.right > left).map((b) => b.bottom + MARGIN),
   );
-  if (window.innerHeight - bottom - menu.offsetHeight < ceiling) maxHeight = window.innerHeight - bottom - ceiling;
-  menu.querySelector<HTMLElement>("[aria-checked='true']")?.focus();
+  if (window.innerHeight - bottom - menu.offsetHeight < ceiling) {
+    maxHeight = window.innerHeight - bottom - ceiling;
+    await tick();
+  }
+  // Scrolled to once the menu is cut to its height, not before, when there
+  // was nothing to scroll and a choice low in the menu stayed out of sight:
+  // its whole group, so the heights under their row show too.
+  const checked = menu?.querySelector<HTMLElement>("[role='menuitemradio'][aria-checked='true']");
+  checked?.focus({ preventScroll: true });
+  checked?.closest(".group")?.scrollIntoView({ block: "nearest" });
 }
 
 function close(refocus = false) {
@@ -327,6 +346,30 @@ function portal(node: HTMLElement) {
             <span class="column" title={$_("chrome.radar_product.age_hint")}>{$_("chrome.radar_product.age_heading")}</span>
           {/if}
         </div>
+        {#if group === "heights"}
+          {@const product = cappiAt(lastHeight)}
+          <button
+            type="button"
+            role="menuitemradio"
+            class="option"
+            class:behind={!archived && fallsBehind(product, scans)}
+            aria-checked={heightOf(chosen) !== null}
+            on:click={() => choose(product)}>
+            <span class="check" aria-hidden="true">{heightOf(chosen) !== null ? "✓" : ""}</span>
+            <span class="text">
+              <span class="name">{$_("chrome.radar_product.cappi_option")}</span>
+              <span class="hint">{$_(`chrome.radar_product.${product}_hint`)}</span>
+              <span class="grid">{$_("chrome.radar_product.cappi_grid")}</span>
+            </span>
+            {#if !archived}
+              <span class="age" title={$_("chrome.radar_product.age_hint")}>{age(product, ranges, nowS)}</span>
+            {/if}
+          </button>
+          <div class="heights">
+            <Segmented compact stretch options={heights} value={lastHeight} label={$_("chrome.radar_product.height")}
+              on:change={({ detail }) => choose(cappiAt(detail))} />
+          </div>
+        {:else}
         {#each products as product (product)}
           <button
             type="button"
@@ -346,6 +389,7 @@ function portal(node: HTMLElement) {
             {/if}
           </button>
         {/each}
+        {/if}
       </div>
     {/each}
     {#if fellBack}
@@ -565,6 +609,8 @@ function portal(node: HTMLElement) {
     text-align: right;
   }
   .option.behind .age { color: var(--mc-orange-ink); }
+  /* Under the heights' row, in line with its text. */
+  .heights { padding: 0 10px 6px 34px; }
   .note {
     margin: 4px 10px 6px;
     color: var(--mc-orange-ink);

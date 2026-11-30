@@ -633,6 +633,30 @@ export function fetchVerticallyIntegratedLiquid(nanobar?: Progress) {
   );
 }
 
+/** Each height's route: the reflectivity at that height above sea level of every network. */
+const CAPPI_ROUTES = {
+  1: "/v3/radar/cappi1km",
+  2: "/v3/radar/cappi2km",
+  3: "/v3/radar/cappi3km",
+  5: "/v3/radar/cappi5km",
+  8: "/v3/radar/cappi8km",
+} as const;
+
+/**
+ * The most recent reflectivity at a height above sea level, km, of every
+ * network, from the column maximum's pass, its tiles `rvp6-u8`; `optional`
+ * as `fetchEchoTop18`'s.
+ */
+export function fetchCappi(km: keyof typeof CAPPI_ROUTES, nanobar?: Progress) {
+  const route = CAPPI_ROUTES[km];
+  return request(
+    nanobar,
+    route,
+    () => apiClient.GET(route, {}),
+    { optional: true },
+  );
+}
+
 /** The most recent precipitation-type tile set, absent until one has rendered. */
 export function fetchPrecipitationTypes(nanobar?: Progress, at?: number) {
   return request(

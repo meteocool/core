@@ -975,11 +975,13 @@ export interface paths {
          *     a client drawing that one instead: DWD's column maximum, `dmax`, the
          *     merged composite, `merged`, the column maximum of every network,
          *     `colmax`, or one of that pass's column products: an echo top,
-         *     `echotop18`, `echotop45` or `echotop50`, or `vil`; or the United States'
-         *     column maximum, 18 dBZ echo top or vertically integrated liquid from
-         *     MRMS, `us_colmax`, `us_echotop18` or `us_vil`. Asked for rather than
-         *     always sent, since each frame carries its tile index and most clients
-         *     draw none of them. The chart is still read from HX and the networks,
+         *     `echotop18`, `echotop45` or `echotop50`, `vil`, or the reflectivity at a
+         *     fixed height above sea level, `cappi1km`, `cappi2km`, `cappi3km`,
+         *     `cappi5km` or `cappi8km`; or the United States' column maximum, 18 dBZ
+         *     echo top or vertically integrated liquid from MRMS, `us_colmax`,
+         *     `us_echotop18` or `us_vil`. Asked for rather than always sent, since each
+         *     frame carries its tile index and most clients draw none of them. The
+         *     chart is still read from HX and the networks,
          *     whichever is drawn; a column product's frames carry no reading.
          *
          *     `products=nowcast` adds meteocool's own nowcast: each network's
@@ -1207,6 +1209,132 @@ export interface paths {
          * @description Delete every entry of the phone's storm log, its places' included. Storms that pass later are logged again.
          */
         delete: operations["delete_storm_log_v4_storm_log_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/radar/cappi1km": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reflectivity 1 km above sea level of every network tile metadata.
+         * @description The newest reflectivity 1 km above sea level of every network -- one frame, not a timeseries.
+         *
+         *     A CAPPI: at each cell, the reflectivity interpolated between the two
+         *     tilts of a radar that bracket the height, one below and one above, and
+         *     the strongest of any radar that brackets it; from the tilts the column
+         *     maximum of every network is built from, once a cycle and stamped with
+         *     it. Not covered where no radar's tilts bracket the height: the lowest
+         *     beam is above 1 km some 60 km from a radar, so this one is the radars'
+         *     near field. With `cappi2km`, a storm's low-level structure. Its tiles are
+         *     `rvp6-u8`, as the column maximum's. Refetched on the `network` socket
+         *     event (`cappi1km`); its past is in `/timeseries` when asked for
+         *     (`products=cappi1km`).
+         */
+        get: operations["cappi1km_v3_radar_cappi1km_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/radar/cappi2km": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reflectivity 2 km above sea level of every network tile metadata.
+         * @description The newest reflectivity 2 km above sea level of every network: as `/cappi1km`, at 2 km.
+         *
+         *     Refetched on the `network` socket event (`cappi2km`), its past in
+         *     `/timeseries` with `products=cappi2km`.
+         */
+        get: operations["cappi2km_v3_radar_cappi2km_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/radar/cappi3km": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reflectivity 3 km above sea level of every network tile metadata.
+         * @description The newest reflectivity 3 km above sea level of every network: as `/cappi1km`, at 3 km.
+         *
+         *     Refetched on the `network` socket event (`cappi3km`), its past in
+         *     `/timeseries` with `products=cappi3km`.
+         */
+        get: operations["cappi3km_v3_radar_cappi3km_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/radar/cappi5km": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reflectivity 5 km above sea level of every network tile metadata.
+         * @description The newest reflectivity 5 km above sea level of every network: as `/cappi1km`, at 5 km.
+         *
+         *     With `cappi8km`, the hail growth zone: a strong echo this high is a
+         *     storm's updraught holding ice aloft. Refetched on the `network` socket
+         *     event (`cappi5km`), its past in `/timeseries` with `products=cappi5km`.
+         */
+        get: operations["cappi5km_v3_radar_cappi5km_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/radar/cappi8km": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reflectivity 8 km above sea level of every network tile metadata.
+         * @description The newest reflectivity 8 km above sea level of every network: as `/cappi1km`, at 8 km.
+         *
+         *     The top of the hail growth zone; only a radar's upper tilts reach it, so
+         *     it is not covered near a radar whose tilts stop low. Refetched on the
+         *     `network` socket event (`cappi8km`), its past in `/timeseries` with
+         *     `products=cappi8km`.
+         */
+        get: operations["cappi8km_v3_radar_cappi8km_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1785,10 +1913,10 @@ export interface components {
         NetworkRefresh: {
             /**
              * Network
-             * @description Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, and its vertically integrated liquid, `vil`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`
+             * @description Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 1, 2, 3, 5 and 8 km above sea level, `cappi1km`, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`
              * @enum {string}
              */
-            network: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "us" | "eu" | "dmax" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "us_colmax" | "us_echotop18" | "us_vil";
+            network: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "us" | "eu" | "dmax" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi1km" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil";
         };
         /**
          * NowcastRefresh
@@ -2053,7 +2181,7 @@ export interface components {
             };
             /**
              * Products
-             * @description The observed products asked for with `products` -- `dmax`, DWD's column maximum, `merged`, meteocool's composite of every network, `colmax`, its column maximum of every network, and that pass's echo tops, `echotop18`, `echotop45` and `echotop50`, and vertically integrated liquid, `vil`, and the United States' MRMS column maximum, 18 dBZ echo top and VIL, `us_colmax`, `us_echotop18` and `us_vil` -- keyed like `networks`: the frame measured nearest each observed step (`dmax`, `colmax` and its column products only on their own step), and on the newest step the newest one, while it is fresh. A column product's tiles are of its own encoding (`values.encoding`) and carry no `dbz`. With `products=nowcast`, meteocool's own nowcast (experimental): `nowcast_ch`, `nowcast_fr`, `nowcast_cz` and `nowcast_pl`, each that network's newest complete run issued in the last 30 minutes, its steps keyed by the step they are valid at and shaped as WN's are in `frames` (`source` `nowcast_phys`, tiles in the nowcast bucket, `upstream_time` the run's issue time); with `lat`, `lon` and `network`, that network's steps carry `dbz` at the point. A network without a fresh run is absent; Germany has none here. Empty unless asked for.
+             * @description The observed products asked for with `products` -- `dmax`, DWD's column maximum, `merged`, meteocool's composite of every network, `colmax`, its column maximum of every network, and that pass's echo tops, `echotop18`, `echotop45` and `echotop50`, vertically integrated liquid, `vil`, and the reflectivity at fixed heights, `cappi1km` to `cappi8km`, and the United States' MRMS column maximum, 18 dBZ echo top and VIL, `us_colmax`, `us_echotop18` and `us_vil` -- keyed like `networks`: the frame measured nearest each observed step (`dmax`, `colmax` and its column products only on their own step), and on the newest step the newest one, while it is fresh. A column product's tiles are of its own encoding (`values.encoding`) and carry no `dbz`. With `products=nowcast`, meteocool's own nowcast (experimental): `nowcast_ch`, `nowcast_fr`, `nowcast_cz` and `nowcast_pl`, each that network's newest complete run issued in the last 30 minutes, its steps keyed by the step they are valid at and shaped as WN's are in `frames` (`source` `nowcast_phys`, tiles in the nowcast bucket, `upstream_time` the run's issue time); with `lat`, `lon` and `network`, that network's steps carry `dbz` at the point. A network without a fresh run is absent; Germany has none here. Empty unless asked for.
              */
             products?: {
                 [key: string]: {
@@ -2637,7 +2765,7 @@ export interface components {
         ValueTiles: {
             /**
              * Encoding
-             * @description Single-band 8-bit greyscale PNG; 0 draws nothing. `rvp6-u8`: pixel = RVP6 = (dBZ + 32.5) * 2, clipped to 0..255, for reflectivity. `height-250m-u8`, an echo top (`echotop18`, `echotop45`, `echotop50`): pixel * 250 m above sea level, 1..254, 0 where no echo reaches the threshold. `vil-0.5kg-u8`, vertically integrated liquid (`vil`): pixel * 0.5 kg m-2, 1..254, 0 under 0.25.
+             * @description Single-band 8-bit greyscale PNG; 0 draws nothing. `rvp6-u8`: pixel = RVP6 = (dBZ + 32.5) * 2, clipped to 0..255, for reflectivity, the fixed heights (`cappi1km` to `cappi8km`) included. `height-250m-u8`, an echo top (`echotop18`, `echotop45`, `echotop50`): pixel * 250 m above sea level, 1..254, 0 where no echo reaches the threshold. `vil-0.5kg-u8`, vertically integrated liquid (`vil`): pixel * 0.5 kg m-2, 1..254, 0 under 0.25.
              * @enum {string}
              */
             encoding: "rvp6-u8" | "height-250m-u8" | "vil-0.5kg-u8";
@@ -3714,7 +3842,7 @@ export interface operations {
                 lat?: number;
                 lon?: number;
                 network?: ("ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "us") | null;
-                products?: ("dmax" | "merged" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "us_colmax" | "us_echotop18" | "us_vil" | "nowcast")[] | null;
+                products?: ("dmax" | "merged" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi1km" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "nowcast")[] | null;
                 threshold?: number | null;
                 lang?: components["schemas"]["Language"];
                 details?: boolean;
@@ -3980,6 +4108,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cappi1km_v3_radar_cappi1km_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
+    cappi2km_v3_radar_cappi2km_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
+    cappi3km_v3_radar_cappi3km_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
+    cappi5km_v3_radar_cappi5km_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
+    cappi8km_v3_radar_cappi8km_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
                 };
             };
         };

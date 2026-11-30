@@ -6,7 +6,7 @@ import { NOT_DEGRADED, type DegradedState } from "./lib/degraded";
 import { REACHABLE, type Reachability } from "./lib/reachability";
 import { INITIAL_CONNECTION, type Connection } from "./lib/connectionState";
 import { EMPTY_CADENCE, type Cadence } from "./lib/updateCadence";
-import { DEFAULT_PRODUCT, type NewestScans, type ObservedProduct, type ScanRange } from "./lib/observedProduct";
+import { DEFAULT_PRODUCT, OBSERVED_PRODUCTS, type NewestScans, type ObservedProduct, type ScanRange } from "./lib/observedProduct";
 import { RVP6_ENCODING } from "./lib/rvp6";
 import { showsForecastStep } from "./lib/freshness";
 import { DEFAULT_CLOUD_STYLE, type CloudStyle } from "./lib/cloudStyle";
@@ -359,8 +359,9 @@ export const cloudsTime = writable<CloudsTime>({ shown: null, loading: null, pro
 /**
  * Which product the radar map's observed frames are drawn from, as the reader
  * picked it in the tray: HX with the networks around it, the merged
- * composite, the column maximum of every network, DMAX, or an echo top or
- * VIL of every network; see lib/observedProduct.ts. Mirrors the
+ * composite, the column maximum of every network, DMAX, or an echo top,
+ * VIL or the reflectivity at a height of every network; see
+ * lib/observedProduct.ts. Mirrors the
  * `radarProduct` setting.
  */
 export const observedProduct = writable<ObservedProduct>(DEFAULT_PRODUCT);
@@ -378,8 +379,8 @@ export const radarProducts = writable<{
 }>({
   chosen: DEFAULT_PRODUCT,
   drawn: DEFAULT_PRODUCT,
-  scans: { hx: null, merged: null, colmax: null, dmax: null, echotop18: null, echotop45: null, echotop50: null, vil: null },
-  ranges: { hx: null, merged: null, colmax: null, dmax: null, echotop18: null, echotop45: null, echotop50: null, vil: null },
+  scans: Object.fromEntries(OBSERVED_PRODUCTS.map((product) => [product, null])) as NewestScans,
+  ranges: Object.fromEntries(OBSERVED_PRODUCTS.map((product) => [product, null])) as Record<ObservedProduct, ScanRange | null>,
 });
 /**
  * What the bytes of the radar the map draws on the step on screen mean, its

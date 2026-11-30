@@ -311,6 +311,12 @@ test("the radar product round-trips, and one the app does not have is dropped", 
   assert.equal(parseLink("?product=rainbow").product, undefined);
 });
 
+test("a height is linked as the product it is, so the link opens the map at that height", () => {
+  assert.equal(linkSearch("", { layer: "radar", product: "cappi5km" }), "?layer=radar&product=cappi5km");
+  assert.equal(parseLink("?product=cappi5km").product, "cappi5km");
+  assert.equal(parseLink("?product=cappi4km").product, undefined);
+});
+
 test("the storm marks put away round-trip in the key's order, and nothing put away is none", () => {
   const search = linkSearch("", { hide: ["path", "weak"] });
   assert.equal(search, "?hide=weak,path");

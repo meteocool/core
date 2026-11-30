@@ -54,13 +54,14 @@ import type { Ink } from "../lib/rvp6";
 import { trackTileLoads } from "../lib/tileStatus";
 import { NOWCAST_OPACITY } from "./ui";
 import {
-  fetchBelgianRadar, fetchCroatianRadar, fetchCzechRadar, fetchDanishRadar, fetchDutchRadar, fetchEchoTop18, fetchEchoTop45,
+  fetchBelgianRadar, fetchCappi, fetchCroatianRadar, fetchCzechRadar, fetchDanishRadar, fetchDutchRadar, fetchEchoTop18, fetchEchoTop45,
   fetchEchoTop50, fetchEstonianRadar, fetchEuropeColumnMaximum, fetchEuropeRadar, fetchFinnishRadar, fetchFrenchRadar,
   fetchIrishRadar, fetchLithuanianRadar, fetchNorwegianRadar, fetchPolishRadar, fetchSlovakRadar, fetchSwedishRadar,
   fetchSwissRadar, fetchUsColumnMaximum, fetchUsEchoTop18, fetchUsRadar, fetchUsVerticallyIntegratedLiquid,
   fetchVerticallyIntegratedLiquid,
 } from "../api";
 import type { Progress, RadarFrame } from "../api";
+import { CAPPI_HEIGHTS_KM, cappiAt, type CappiProduct } from "../lib/observedProduct";
 import type { NetworkCode } from "./networkHoles";
 
 /** One network, as the map draws it: a EUMETNET member's, a product of all of theirs, or the United States'. */
@@ -272,6 +273,15 @@ export const EUROPE_ECHO_TOP_45: Network = { ...EUROPE_COLUMN_MAXIMUM, code: "ec
 export const EUROPE_ECHO_TOP_50: Network = { ...EUROPE_COLUMN_MAXIMUM, code: "echotop50", fetch: fetchEchoTop50 };
 
 export const EUROPE_VIL: Network = { ...EUROPE_COLUMN_MAXIMUM, code: "vil", fetch: fetchVerticallyIntegratedLiquid };
+
+/**
+ * The reflectivity at each height above sea level, from the same pass: on
+ * the column maximum's grid, drawn like it, and RVP6 like it.
+ */
+export const EUROPE_CAPPIS = Object.fromEntries(CAPPI_HEIGHTS_KM.map((km) => [
+  cappiAt(km),
+  { ...EUROPE_COLUMN_MAXIMUM, code: cappiAt(km), fetch: (nanobar?: Progress) => fetchCappi(km, nanobar) },
+])) as Record<CappiProduct, Network>;
 
 /**
  * The column maximum of every network, cut to the ground the networks draw
