@@ -11,7 +11,7 @@
  * so there is one wherever anything is. Their 1 km voxels say which of their
  * quarters hold echo, and the fine tiles are asked only there, and only where
  * the map would draw them: a quarter's zoom-10 tile, or its four zoom-11
- * tiles where it is a core's. Checked against the demo's 21 coarse tiles of
+ * tiles where it is a core's. Checked against the 21 coarse tiles of
  * 2026-10-05 22:10: no quarter whose column maximum stayed under 26 dBZ had
  * a tile, and every one over 29 had.
  *

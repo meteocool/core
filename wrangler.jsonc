@@ -25,10 +25,9 @@
     "html_handling": "none",
   },
 
-  // Three environments, one per Worker and Vite mode: `production` from
-  // `main`, `next` and `demo` from `develop` (.github/workflows). Build each
-  // with its own `--mode`, as its deploy script does; production's is Vite's
-  // default.
+  // Two environments, one per Worker and Vite mode: `production` from `main`,
+  // `next` from `develop` (.github/workflows). Build each with its own
+  // `--mode`, as its deploy script does; production's is Vite's default.
   //
   // A custom domain belongs to one Worker at a time, and a deploy from CI
   // takes it over without asking. Never list a hostname in two environments,
@@ -44,7 +43,7 @@
     // meteocool.com, and app.meteocool.com, where the native apps load their
     // map and send their push registrations. Its backend is production's,
     // the Flanders cluster (meteocool/ng, doc/flanders.md), on production's
-    // own hostnames; next and demo below share the staging cluster.
+    // own hostnames; next below is on the staging cluster.
     "production": {
       "name": "meteocool-production",
       "compatibility_date": "2026-09-20",
@@ -60,8 +59,8 @@
         "traces": { "enabled": true },
       },
       "vars": {
-        // The only environment search engines index (worker/seo.ts); next and
-        // demo set none and are noindexed.
+        // The only environment search engines index (worker/seo.ts); next
+        // sets none and is noindexed.
         "CANONICAL_ORIGIN": "https://meteocool.com",
         "PREVIEW_ORIGIN": "https://api.meteocool.com",
         "API_ORIGIN": "https://api.meteocool.com",
@@ -92,29 +91,6 @@
         "API_ORIGIN": "https://api-next.meteocool.com",
         "DATA_ORIGIN": "https://data-staging.meteocool.com",
         "ASSET_ORIGIN": "https://assets-staging.meteocool.com",
-      },
-      "services": [{ "binding": "PREVIEW", "service": "meteocool-preview" }],
-    },
-    // demo.meteocool.com: develop again, on a backend replaying a recorded storm.
-    "demo": {
-      "name": "meteocool-demo",
-      "compatibility_date": "2026-09-20",
-      "logpush": true,
-      "workers_dev": false,
-      "preview_urls": false,
-      "routes": [
-        { "pattern": "demo.meteocool.com", "custom_domain": true },
-      ],
-      "observability": {
-        "enabled": true,
-        "logs": { "enabled": true },
-        "traces": { "enabled": true },
-      },
-      "vars": {
-        "PREVIEW_ORIGIN": "https://api-demo.meteocool.com",
-        "API_ORIGIN": "https://api-demo.meteocool.com",
-        "DATA_ORIGIN": "https://data-demo.meteocool.com",
-        "ASSET_ORIGIN": "https://assets-demo.meteocool.com",
       },
       "services": [{ "binding": "PREVIEW", "service": "meteocool-preview" }],
     },

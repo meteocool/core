@@ -244,9 +244,7 @@
       "production": "Tavaline",
       "production_detail": "Praegune ilm. Soovitatav.",
       "experimental": "Katselised funktsioonid",
-      "experimental_detail": "Praegune ilm koos veel arendatavate funktsioonidega. Võib käituda ootamatult. 🐛",
-      "demo": "Demo",
-      "demo_detail": "Salvestatud äike, mida esitatakse nii, nagu toimuks see praegu. Mitte praegune ilm."
+      "experimental_detail": "Praegune ilm koos veel arendatavate funktsioonidega. Võib käituda ootamatult. 🐛"
     },
     "mode_hint": "Laadib kaardi valitud režiimis samas vaates uuesti. Igal režiimil on oma seaded."
   },

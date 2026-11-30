@@ -149,7 +149,7 @@ export function flightLinkQuery(start: FlightStart): string {
  * always app.meteocool.com, whichever of its hostnames the page is on. That
  * is the host the apps claim, so a link sent from meteocool.com opens a
  * flight in the app of whoever has it, and the same flight in the browser
- * for whoever has not. On next and demo, the deployment it was made on.
+ * for whoever has not. On next, next itself.
  */
 export function flightLinkOrigin(here: string, production = import.meta.env?.MODE === "production" && !import.meta.env?.DEV): string {
   return production ? APP_ORIGIN : here;

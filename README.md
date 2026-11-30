@@ -47,16 +47,15 @@ Non-existent, but here's a few pointers:
 
 ## Deployment
 
-Three Worker environments in `wrangler.jsonc`, each with its own Vite mode:
+Two Worker environments in `wrangler.jsonc`, each with its own Vite mode:
 
 | Environment | Hostnames | Deployed from | Build |
 |---|---|---|---|
 | `production` | meteocool.com, app.meteocool.com | `main` | `vite build` |
 | `next` | next.meteocool.com | `develop` | `vite build --mode next` |
-| `demo` | demo.meteocool.com | `develop` | `vite build --mode demo` |
 
-CI deploys on every push to those branches. `npm run deploy:production`,
-`deploy:next` and `deploy:demo` do the same by hand.
+CI deploys on every push to those branches. `npm run deploy:production`
+and `deploy:next` do the same by hand.
 The Pages build guard must stay enabled while legacy apps use that project.
 
 ## Warning: Recreational Programming

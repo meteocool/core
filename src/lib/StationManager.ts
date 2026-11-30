@@ -189,7 +189,7 @@ export default class StationManager {
     const askedMs = Date.now();
     const load = fetchStationObservations(parametersFor(choice), at, STATIONS_MAX_AGE_MINUTES, bar)
       .then(({ features }) => features, (error: unknown) => {
-        // No stations served here (demo, or a backend without them yet) is an empty overlay.
+        // No stations served here (a backend without them yet) is an empty overlay.
         if (error instanceof NothingPublished) return [];
         throw error;
       })

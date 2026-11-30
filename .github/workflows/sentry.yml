@@ -1,7 +1,7 @@
 name: SentryRelease
 
 # A production release, so only for what production runs: `main`. `develop`
-# goes to next and demo (deploy.yml), and a release cut from each push there
+# goes to next (deploy.yml), and a release cut from each push there
 # would claim to be production.
 on:
   push:

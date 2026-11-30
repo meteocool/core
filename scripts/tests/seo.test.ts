@@ -3,8 +3,8 @@ import test from "node:test";
 import { aliasRedirect, canonicalUrl, INDEXED_PATHS, robotsTxt, seoFileResponse } from "../../worker/seo.ts";
 
 /**
- * Production's pages are indexed under one URL each; next's and demo's, and
- * the apps' wrappers, are not, and only production lists a sitemap.
+ * Production's pages are indexed under one URL each; next's, and the
+ * apps' wrappers, are not, and only production lists a sitemap.
  */
 
 const PRODUCTION = "https://meteocool.com";
@@ -38,7 +38,7 @@ test("robots.txt lets every host be crawled, and only production names its sitem
   assert.match(robotsTxt(PRODUCTION, PRODUCTION), /^Sitemap: https:\/\/meteocool\.com\/sitemap\.xml$/m);
   assert.doesNotMatch(robotsTxt("https://app.meteocool.com", PRODUCTION), /Sitemap/);
   assert.doesNotMatch(robotsTxt("https://next.meteocool.com", undefined), /Sitemap/);
-  for (const robots of [robotsTxt(PRODUCTION, PRODUCTION), robotsTxt("https://demo.meteocool.com", undefined)]) {
+  for (const robots of [robotsTxt(PRODUCTION, PRODUCTION), robotsTxt("https://next.meteocool.com", undefined)]) {
     assert.doesNotMatch(robots, /Disallow/);
   }
 });

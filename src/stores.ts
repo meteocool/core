@@ -212,8 +212,7 @@ export const serverStatus = writable<{ status: ServiceStatus; receivedAt: number
 export const socketDown = writable<boolean>(false);
 /**
  * Whether the backend is replaying a recorded storm instead of serving live
- * weather, as the demo environment always is. Replay rewrites every timestamp
- * to the present, so nothing on the map can tell; the backend says so on the
+ * weather, as a local one can. Replay rewrites every timestamp to the present, so nothing on the map can tell; the backend says so on the
  * radar timeseries, and the top pill says "Demo" where it would say "Latest".
  */
 export const replay = writable<boolean>(false);

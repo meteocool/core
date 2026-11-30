@@ -100,11 +100,11 @@ test("a forwarded read keeps its path and query", () => {
     new Request(
       "https://app.meteocool.com/v3/preview/og.png?latLonZ=48.137,11.575,9.5&aspectRatio=square&logo=false",
     ),
-    "https://api-demo.meteocool.com",
+    "https://api.meteocool.com",
   );
   assert.equal(
     preview.url,
-    "https://api-demo.meteocool.com/v3/preview/og.png?latLonZ=48.137,11.575,9.5&aspectRatio=square&logo=false",
+    "https://api.meteocool.com/v3/preview/og.png?latLonZ=48.137,11.575,9.5&aspectRatio=square&logo=false",
   );
   assert.equal(preview.method, "GET");
 });

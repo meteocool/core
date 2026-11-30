@@ -244,9 +244,7 @@
       "production": "Standardni",
       "production_detail": "Trenutačno vrijeme. Preporučeno.",
       "experimental": "Eksperimentalne značajke",
-      "experimental_detail": "Trenutačno vrijeme, sa značajkama koje su još u razvoju. Moguće je neočekivano ponašanje. 🐛",
-      "demo": "Demo",
-      "demo_detail": "Snimljena oluja, reproducirana kao da se događa sada. Nije trenutačno vrijeme."
+      "experimental_detail": "Trenutačno vrijeme, sa značajkama koje su još u razvoju. Moguće je neočekivano ponašanje. 🐛"
     },
     "mode_hint": "Ponovno učitava kartu u odabranom načinu rada, s istim prikazom. Svaki način rada ima vlastite postavke."
   },

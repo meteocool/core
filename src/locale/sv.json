@@ -244,9 +244,7 @@
       "production": "Produktion",
       "production_detail": "Aktuellt väder. Rekommenderas.",
       "experimental": "Experimentella funktioner",
-      "experimental_detail": "Aktuellt väder, med funktioner som fortfarande utvecklas. Kan bete sig oväntat. 🐛",
-      "demo": "Demo",
-      "demo_detail": "Ett inspelat oväder, uppspelat som om det pågick nu. Inte aktuellt väder."
+      "experimental_detail": "Aktuellt väder, med funktioner som fortfarande utvecklas. Kan bete sig oväntat. 🐛"
     },
     "mode_hint": "Laddar om kartan i det valda läget, med samma vy. Varje läge har sina egna inställningar."
   },

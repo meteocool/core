@@ -244,9 +244,7 @@
       "production": "Produkcja",
       "production_detail": "Aktualna pogoda. Zalecane.",
       "experimental": "Funkcje eksperymentalne",
-      "experimental_detail": "Aktualna pogoda z funkcjami, które są jeszcze w fazie rozwoju. Może działać nieoczekiwanie. 🐛",
-      "demo": "Demo",
-      "demo_detail": "Nagrana burza odtwarzana tak, jakby trwała teraz. To nie jest aktualna pogoda."
+      "experimental_detail": "Aktualna pogoda z funkcjami, które są jeszcze w fazie rozwoju. Może działać nieoczekiwanie. 🐛"
     },
     "mode_hint": "Ponownie wczytuje mapę w wybranym trybie, z tym samym widokiem. Każdy tryb ma własne ustawienia."
   },

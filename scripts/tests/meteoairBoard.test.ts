@@ -20,7 +20,6 @@ const state = (patch: Partial<FlightState> = {}): FlightState => ({
 
 test("each site flies on its own board's widget, a dev server on the test key, and a build of no known site on none", () => {
   assert.equal(boardSitekey({ mode: "next", dev: false }), BOARD_SITEKEYS.next);
-  assert.equal(boardSitekey({ mode: "demo", dev: false }), null);
   assert.equal(boardSitekey({ mode: "development", dev: true }), TEST_SITEKEY);
   assert.equal(boardSitekey({ mode: "production", dev: false }), BOARD_SITEKEYS.production);
   assert.equal(new Set(Object.values(BOARD_SITEKEYS)).size, 2);

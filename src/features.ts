@@ -1,7 +1,6 @@
 /**
  * Features a build offers, set per Vite mode: on in .env for every mode,
- * off in .env.production, so next and demo offer them and meteocool.com
- * does not.
+ * off in .env.production, so next offers them and meteocool.com does not.
  *
  * Each hides only the ways in: the menu entries, buttons and settings that
  * lead to the feature. The code ships in every build, and a link straight to

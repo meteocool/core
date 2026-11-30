@@ -39,10 +39,10 @@ interface Env {
   /**
    * Origin serving `/v3/preview/og.png`, set per environment in
    * wrangler.jsonc. The Worker is bundled by wrangler rather than Vite, so
-   * `--mode` does not reach it and a hardcoded default would have next and
-   * demo advertising another environment's preview image in their OpenGraph
-   * tags. Falls back to production so a deploy that forgets the var behaves as
-   * it always did.
+   * `--mode` does not reach it and a hardcoded default would have next
+   * advertising another environment's preview image in its OpenGraph tags.
+   * Falls back to production so a deploy that forgets the var behaves as it
+   * always did.
    */
   PREVIEW_ORIGIN?: string;
   /**
@@ -67,7 +67,7 @@ interface Env {
   /**
    * The one origin whose pages are indexed, which every hostname of this
    * environment names as its pages' canonical URL (seo.ts). Production's
-   * alone: unset, as on next and demo, every page is noindexed.
+   * alone: unset, as on next, every page is noindexed.
    */
   CANONICAL_ORIGIN?: string;
 }
@@ -134,7 +134,7 @@ function forSearch(response: Response, url: URL, env: Env, tags = ""): Response 
   const canonical = env.CANONICAL_ORIGIN ? canonicalUrl(url.pathname, env.CANONICAL_ORIGIN) : null;
   const head = `${tags}${canonical ? `<link rel="canonical" href="${escapeAttribute(canonical)}" />\n` : ""}`;
   const page = head ? new HTMLRewriter().on("head", new MetaTagHandler(head)).transform(response) : response;
-  // A page without one URL to fold into: next's and demo's, and the apps' wrappers.
+  // A page without one URL to fold into: next's, and the apps' wrappers.
   return canonical ? page : withHeader(page, "X-Robots-Tag", "noindex");
 }
 

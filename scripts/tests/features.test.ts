@@ -6,7 +6,7 @@ import { loadEnv } from "vite";
 /**
  * Which features each deployment's build offers (src/features.ts), as Vite
  * reads them for its mode: production's build is `vite build` with no mode,
- * next's and demo's name theirs, and the dev server and the UI tests run in
+ * next's names its own, and the dev server and the UI tests run in
  * development.
  */
 
@@ -25,7 +25,7 @@ test("production offers none of them", () => {
   for (const flag of FLAGS) assert.equal(env[flag], "0", flag);
 });
 
-for (const mode of ["next", "demo", "development"]) {
+for (const mode of ["next", "development"]) {
   test(`${mode} offers all of them`, () => {
     const env = loadEnv(mode, root, "VITE_FEATURE_");
     for (const flag of FLAGS) assert.equal(env[flag], "1", flag);

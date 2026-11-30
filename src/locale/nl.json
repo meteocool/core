@@ -244,9 +244,7 @@
       "production": "Productie",
       "production_detail": "Actueel weer. Aanbevolen.",
       "experimental": "Experimentele functies",
-      "experimental_detail": "Actueel weer, met functies die nog in ontwikkeling zijn. Kan zich onverwacht gedragen. 🐛",
-      "demo": "Demo",
-      "demo_detail": "Een opgenomen onweer, afgespeeld alsof het nu gebeurt. Geen actueel weer."
+      "experimental_detail": "Actueel weer, met functies die nog in ontwikkeling zijn. Kan zich onverwacht gedragen. 🐛"
     },
     "mode_hint": "Laadt de kaart opnieuw in de gekozen modus, met hetzelfde beeld. Elke modus heeft zijn eigen instellingen."
   },

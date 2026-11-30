@@ -21,6 +21,12 @@ test("the Playback section's loop switch is off, and remembered when turned on",
   await expect(page.getByRole("switch", { name: "Start playback two hours back" })).toBeChecked();
 });
 
+test("the Mode picker offers the live site and next", async ({ page }) => {
+  const modes = page.getByRole("radiogroup", { name: "Mode" }).getByRole("radio");
+  await expect(modes).toHaveText([/^\s*Production/, /^\s*Experimental features/]);
+  await expect(modes.nth(1)).toBeChecked();
+});
+
 test("the player has no -2h button of its own any more", async ({ page }) => {
   await expect(page.getByRole("button", { name: /two hours back/i })).toHaveCount(0);
 });

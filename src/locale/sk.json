@@ -244,9 +244,7 @@
       "production": "Produkcia",
       "production_detail": "Aktuálne počasie. Odporúčané.",
       "experimental": "Experimentálne funkcie",
-      "experimental_detail": "Aktuálne počasie s funkciami, ktoré sú ešte vo vývoji. Môže sa správať neočakávane. 🐛",
-      "demo": "Demo",
-      "demo_detail": "Zaznamenaná búrka prehrávaná, akoby prebiehala práve teraz. Nie je to aktuálne počasie."
+      "experimental_detail": "Aktuálne počasie s funkciami, ktoré sú ešte vo vývoji. Môže sa správať neočakávane. 🐛"
     },
     "mode_hint": "Znovu načíta mapu vo zvolenom režime s rovnakým výrezom. Každý režim má vlastné nastavenia."
   },

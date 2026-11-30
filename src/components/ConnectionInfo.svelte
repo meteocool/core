@@ -136,7 +136,7 @@ function quantile(sorted: number[], q: number): number | undefined {
 const SERVICES: Array<{ name: string; match: RegExp }> = [
   { name: "radar_grid", match: /\/v3\/radar\/timeseries/ },
   { name: "api_other", match: /\/v3\/(?!radar\/timeseries)/ },
-  { name: "radar_tiles", match: /(\/tiles\/|assets(-staging|-demo)?\.meteocool).*\.png/ },
+  { name: "radar_tiles", match: /(\/tiles\/|assets(-staging)?\.meteocool).*\.png/ },
   { name: "basemap", match: /map\.meteocool\.com|\.mvt(\?|$)/ },
   { name: "lightning", match: /lightning_cache|\/lightning/ },
   { name: "mesocyclones", match: /mesocyclone/ },
@@ -439,7 +439,7 @@ function contextRows(): Row[] {
  *
  * Worth its own section because the answer is not obvious and is usually no:
  * the service worker only routes tiles-a.meteocool.com, so a deployed build
- * (assets-staging, assets-demo) or a dev build (the vite proxy) requests tiles the worker
+ * (assets-staging) or a dev build (the vite proxy) requests tiles the worker
  * never sees, and nothing is cached however healthy the panel otherwise looks.
  * That is what "routed" reports, tested against the worker's own patterns,
  * imported rather than restated, so this cannot go on claiming a route that

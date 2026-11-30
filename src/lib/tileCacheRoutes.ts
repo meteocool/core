@@ -27,8 +27,8 @@ export const TERRAIN_ROUTE = /^https:\/\/(map\.meteocool\.com\/mapterhorn-[^/]+|
  * Every frame's tiles live under a `tile_id` that names that one rendering,
  * so a URL never changes content: the timeseries decides which frame is
  * current, without asking for the tile again. Matched on production's tile
- * host and the cluster's `assets-<environment>` ones alike, so a staging or
- * demo build is cached the same way.
+ * host and the cluster's `assets-<environment>` ones alike, so a staging
+ * build is cached the same way.
  */
 export const WEATHER_TILE_ROUTE = /^https:\/\/(?:tiles-a|assets-[a-z]+)\.meteocool\.com\/.+\.png$/;
 

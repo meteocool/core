@@ -848,9 +848,7 @@
       "production": "Production",
       "production_detail": "Current weather. Recommended.",
       "experimental": "Experimental features",
-      "experimental_detail": "Current weather, plus features still in development. Some may not work as expected. 🐛",
-      "demo": "Demo",
-      "demo_detail": "A recorded storm, replayed as if it were happening now. Not current weather."
+      "experimental_detail": "Current weather, plus features still in development. Some may not work as expected. 🐛"
     },
     "mode_hint": "Reloads the map in the mode you pick, at the same view. Each mode keeps its own settings."
   },

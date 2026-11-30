@@ -244,9 +244,7 @@
       "production": "Tuotanto",
       "production_detail": "Nykyinen sää. Suositeltu.",
       "experimental": "Kokeelliset ominaisuudet",
-      "experimental_detail": "Nykyinen sää sekä ominaisuuksia, jotka ovat vielä kehitteillä. Saattaa toimia odottamattomasti. 🐛",
-      "demo": "Demo",
-      "demo_detail": "Tallennettu ukkonen, toistettuna ikään kuin se tapahtuisi juuri nyt. Ei nykyinen sää."
+      "experimental_detail": "Nykyinen sää sekä ominaisuuksia, jotka ovat vielä kehitteillä. Saattaa toimia odottamattomasti. 🐛"
     },
     "mode_hint": "Lataa kartan uudelleen valitussa tilassa samalla näkymällä. Jokaisella tilalla on omat asetuksensa."
   },

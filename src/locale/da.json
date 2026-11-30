@@ -244,9 +244,7 @@
       "production": "Produktion",
       "production_detail": "Aktuelt vejr. Anbefales.",
       "experimental": "Eksperimentelle funktioner",
-      "experimental_detail": "Aktuelt vejr med funktioner, der stadig er under udvikling. Kan opføre sig uventet. 🐛",
-      "demo": "Demo",
-      "demo_detail": "Et optaget uvejr, afspillet som om det skete nu. Ikke aktuelt vejr."
+      "experimental_detail": "Aktuelt vejr med funktioner, der stadig er under udvikling. Kan opføre sig uventet. 🐛"
     },
     "mode_hint": "Genindlæser kortet i den valgte tilstand med samme udsnit. Hver tilstand har sine egne indstillinger."
   },

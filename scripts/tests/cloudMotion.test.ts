@@ -3,7 +3,7 @@ import test from "node:test";
 import { cloudMotion, driftKm, mercator, metreAt } from "../../src/lib/cloudMotion.ts";
 import type { MotionTile } from "../../src/lib/cloudMotion.ts";
 
-/** Where the synthetic storms are: the Gulf of Lion, as on the demo. */
+/** Where the synthetic storms are: the Gulf of Lion. */
 const [LON, LAT] = [4.6, 43.3];
 const METRE = metreAt(LAT);
 const [X0, Y0] = mercator(LON, LAT);

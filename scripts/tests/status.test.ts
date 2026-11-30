@@ -125,7 +125,7 @@ test("a forecast with no newest left is affected as down", () => {
 });
 
 test("an absent component is unknown, not down", () => {
-  // Demo lists no stations: nothing about them is late.
+  // A server that lists no stations: nothing about them is late.
   assert.deepEqual(affected(status([component("radar", "ok", "de")]), OVER_DE, ALL_ON, COVERAGE), []);
   assert.equal(radarDownInView(status([]), OVER_DE, COVERAGE), false);
 });

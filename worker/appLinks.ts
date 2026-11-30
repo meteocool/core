@@ -12,8 +12,7 @@
  *
  * Served on every hostname of every environment, but the apps claim only
  * app.meteocool.com (the iOS entitlement, the Android intent filter): a link
- * to next or demo opens in the browser, where it shows the deployment it was
- * made on.
+ * to next opens in the browser, where it shows the deployment it was made on.
  *
  * Both files must be answered directly, without a redirect, as JSON: Apple's
  * CDN and Android's verifier follow neither a redirect nor an HTML page.

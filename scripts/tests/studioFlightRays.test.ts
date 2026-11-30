@@ -6,7 +6,7 @@ import {
 import type { Vec3 } from "../../src/lib/studio/flight/view.ts";
 import { radarSite } from "../../src/lib/radarSites.ts";
 
-// Over the Po valley, as demo's replay has it: Monte Lema saw it, and nothing else does there.
+// Over the Po valley: Monte Lema saw it, and nothing else does there.
 const storm = { lon: 9.2, lat: 45.6 };
 const tile = (lon: number, lat: number, sites: string[], coarse = false) => ({ lon, lat, coarse, sites });
 

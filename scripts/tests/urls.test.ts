@@ -4,12 +4,11 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
 // Each deployed build's backend, by Vite mode: production's is the default
-// mode, on the production cluster's own hostnames; next and demo are the two
-// environments on the staging cluster.
+// mode, on the production cluster's own hostnames; next is on the staging
+// cluster.
 for (const [mode, api, data, tiles, geocoding] of [
   ["production", "api", "data", "assets", "geocoding"],
   ["next", "api-next", "data-staging", "assets-staging", "geocoding-staging"],
-  ["demo", "api-demo", "data-demo", "assets-demo", "geocoding-staging"],
 ]) {
   test(`${mode} build selects its own backend`, async () => {
     const result = await build({

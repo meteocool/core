@@ -11,7 +11,7 @@ const storm = (lon: number, lat: number, half: [number, number], centre: [number
 }) as unknown as Cutaway;
 
 test("the same storm five minutes on is its successor", () => {
-  // Demo's German Bight core at 04:15 and 04:20: a kilometre apart, new code.
+  // A German Bight core at 04:15 and 04:20: a kilometre apart, new code.
   const earlier = storm(9.71087, 54.40429, [19.875, 19.875]);
   const later = storm(9.71080, 54.41302, [19.875, 19.875]);
   assert.ok(isSuccessor(earlier, later));

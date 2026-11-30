@@ -244,9 +244,7 @@
       "production": "Produktion",
       "production_detail": "Aktuelles Wetter. Empfohlen.",
       "experimental": "Experimentelle Funktionen",
-      "experimental_detail": "Aktuelles Wetter, mit Funktionen, die noch in Entwicklung sind. Kann Fehler enthalten. 🐛",
-      "demo": "Demo",
-      "demo_detail": "Ein aufgezeichnetes Unwetter, abgespielt, als fände es gerade statt. Nicht das aktuelle Wetter."
+      "experimental_detail": "Aktuelles Wetter, mit Funktionen, die noch in Entwicklung sind. Kann Fehler enthalten. 🐛"
     },
     "mode_hint": "Lädt die Karte im gewählten Modus neu, mit derselben Ansicht. Jeder Modus hat seine eigenen Einstellungen."
   },

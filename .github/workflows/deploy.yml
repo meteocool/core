@@ -1,7 +1,7 @@
-# Deploys the frontend to next and demo on every push to `develop`, the
-# default branch that feature branches merge into. Both are Cloudflare
-# Workers (wrangler.jsonc, envs `next` and `demo`). meteocool.com and the
-# apps are deployed from `main` (deploy-production.yml).
+# Deploys the frontend to next on every push to `develop`, the default branch
+# that feature branches merge into. It is a Cloudflare Worker (wrangler.jsonc,
+# env `next`). meteocool.com and the apps are deployed from `main`
+# (deploy-production.yml).
 #
 # This repository is public, and this and deploy-production.yml are the only
 # workflows holding a secret: a Cloudflare API token that can publish
@@ -10,9 +10,9 @@
 # - Push only. No `pull_request`, and never `pull_request_target`: a fork's
 #   pull request must not be able to run anything next to the token. Adding
 #   either trigger here would undo the rest of this list.
-# - The token lives in the `next` and `demo` GitHub Environments, not in the
-#   repository's secrets, and both Environments only admit `develop`. A
-#   workflow on any other ref cannot read it even if it names the Environment.
+# - The token lives in the `next` GitHub Environment, not in the repository's
+#   secrets, and that Environment only admits `develop`. A workflow on any
+#   other ref cannot read it even if it names the Environment.
 # - The job that holds it installs nothing from package-lock.json. The app's
 #   dependency tree (a thousand packages, some with install scripts) is
 #   installed and built in `build`, which has no secrets, and the Worker imports
@@ -56,14 +56,10 @@ jobs:
       - name: test
         run: npm test
 
-  # One build per environment: `--mode` decides which backend a build talks to
-  # (src/urls.ts), so the two cannot share one.
+  # `--mode` decides which backend a build talks to (src/urls.ts).
   build:
     needs: check
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        environment: [next, demo]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -74,10 +70,10 @@ jobs:
           cache: npm
       - run: npm ci
       - name: build
-        run: npx vite build --mode "${{ matrix.environment }}"
+        run: npx vite build --mode next
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: dist-${{ matrix.environment }}
+          name: dist-next
           path: dist
           retention-days: 3
           if-no-files-found: error
@@ -85,18 +81,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    strategy:
-      # Next failing to publish is no reason to leave demo on an old build.
-      fail-fast: false
-      matrix:
-        include:
-          - environment: next
-            url: https://next.meteocool.com
-          - environment: demo
-            url: https://demo.meteocool.com
     environment:
-      name: ${{ matrix.environment }}
-      url: ${{ matrix.url }}
+      name: next
+      url: https://next.meteocool.com
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -106,7 +93,7 @@ jobs:
           node-version-file: .node-version
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: dist-${{ matrix.environment }}
+          name: dist-next
           path: dist
       # The same wrangler package.json pins, fetched on its own rather than with
       # the app's dependencies. Keep the two versions in step.
@@ -114,4 +101,4 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4.131.1 deploy --env "${{ matrix.environment }}"
+        run: npx --yes wrangler@4.131.1 deploy --env next

@@ -801,8 +801,8 @@ export function fetchSweeps(
  * The weather stations' newest values of `parameters`, at `at` or now, none
  * older than `maxAgeMinutes`.
  *
- * `optional`: a backend that does not serve stations (demo, which replays a
- * storm, or one not yet updated) answers 404, and that is a map with no
+ * `optional`: a backend that does not serve stations (one not yet
+ * updated, or a local replay) answers 404, and that is a map with no
  * stations on it, not a broken backend.
  */
 export function fetchStationObservations(

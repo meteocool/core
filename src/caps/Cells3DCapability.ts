@@ -412,7 +412,7 @@ const drapeLayerId = (id: string, slot: DrapeSlot) => (slot ? `${id}-next` : id)
  * How many steps the drape's crossfade between two scans takes. Not every
  * frame: on the terrain, a draped raster whose opacity changes has every
  * tile of the ground drawn again under it, which took a frame of a blend
- * from 9 ms to 24 on the demo's storms. In eight, each step is an eighth of
+ * from 9 ms to 24 on a recorded storm. In eight, each step is an eighth of
  * a third of the drape's opacity, which reads as a fade under the clouds,
  * and a time-lapse of a second a scan pays for eight frames of sixty.
  */

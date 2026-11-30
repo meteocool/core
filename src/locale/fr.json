@@ -244,9 +244,7 @@
       "production": "Production",
       "production_detail": "Météo actuelle. Recommandé.",
       "experimental": "Fonctionnalités expérimentales",
-      "experimental_detail": "Météo actuelle, avec des fonctionnalités encore en développement. Peut se comporter de façon inattendue. 🐛",
-      "demo": "Démo",
-      "demo_detail": "Un orage enregistré, rejoué comme s'il avait lieu maintenant. Pas la météo actuelle."
+      "experimental_detail": "Météo actuelle, avec des fonctionnalités encore en développement. Peut se comporter de façon inattendue. 🐛"
     },
     "mode_hint": "Recharge la carte dans le mode choisi, sur la même vue. Chaque mode garde ses propres réglages."
   },

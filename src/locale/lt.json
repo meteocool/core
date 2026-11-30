@@ -244,9 +244,7 @@
       "production": "Įprastas",
       "production_detail": "Dabartiniai orai. Rekomenduojama.",
       "experimental": "Eksperimentinės funkcijos",
-      "experimental_detail": "Dabartiniai orai su dar kuriamomis funkcijomis. Gali veikti netikėtai. 🐛",
-      "demo": "Demo",
-      "demo_detail": "Įrašyta audra, atkuriama taip, lyg vyktų dabar. Tai ne dabartiniai orai."
+      "experimental_detail": "Dabartiniai orai su dar kuriamomis funkcijomis. Gali veikti netikėtai. 🐛"
     },
     "mode_hint": "Iš naujo įkelia žemėlapį pasirinktu režimu, tame pačiame vaizde. Kiekvienas režimas turi savo nustatymus."
   },

@@ -26,7 +26,7 @@
  * then fine around the best, then between cells by the shape of the
  * difference around its least.
  *
- * The depth, not the strongest echo in the column. Tried on the demo's
+ * The depth, not the strongest echo in the column. Tried on recorded
  * storms over the Gulf of Lion, the strongest echo was a shield of rain
  * that stood still while the cells in it moved north, and the match said
  * they had not moved; the depth is the towers, which are what a reader sees
