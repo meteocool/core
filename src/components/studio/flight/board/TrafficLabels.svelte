@@ -21,6 +21,7 @@ import { _ } from "svelte-i18n";
 import Icon from "../../../Icon.svelte";
 import type { Pilot } from "../../../../lib/studio/flight/pilot";
 import type { BoardEntry } from "../../../../lib/studio/flight/board/wire";
+import { entryOf } from "../../../../lib/studio/flight/board/view";
 import { apart, dockPlace, doingOf } from "../../../../lib/studio/flight/airspace/card";
 import type { Box, Doing } from "../../../../lib/studio/flight/airspace/card";
 import { overCloseUp } from "../../../../lib/studio/flight/airspace/shared";
@@ -113,7 +114,7 @@ function say(): void {
   const { shown } = aircraft;
   const sight = pilot.sight;
   const distance = sight ? apart(sight, shown) : null;
-  const entry = top.find((row) => row.callsign === aircraft.callsign);
+  const entry = entryOf(top, aircraft);
   const standing = entry
     ? $_("studio.flight.traffic.rank", { values: { rank: entry.rank, points: points.format(entry.points) } })
     : $_("studio.flight.traffic.unranked");

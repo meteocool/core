@@ -81,6 +81,8 @@ export interface Shown {
 export interface OtherAircraft {
   id: number;
   callsign: string;
+  /** What the board knows its pilot by, as another may have the callsign; empty where the airspace does not say. */
+  key: string;
   /** What else to draw of it, as its newest state says. */
   look: Look;
   shown: Shown;
@@ -108,7 +110,7 @@ export class Traffic {
   /** Every aircraft heard of and not yet forgotten. The same array from frame to frame. */
   readonly list: OtherAircraft[] = [];
   private readonly byId = new Map<number, OtherAircraft>();
-  private readonly names = new Map<number, string>();
+  private readonly names = new Map<number, { callsign: string; key: string }>();
   private limits: AirspaceLimits = DEFAULT_LIMITS;
   /** The airspace's clock unwrapped, as the last snapshot said it; and the page's clock less it, least seen. */
   private clock: number | null = null;
@@ -129,15 +131,20 @@ export class Traffic {
     this.limits = limits;
   }
 
-  /** The callsigns of aircraft about to be heard of, by their ids. */
-  name(names: Record<string, unknown>): void {
-    for (const [key, value] of Object.entries(names)) {
-      const id = Number(key);
+  /** The callsigns of aircraft about to be heard of, and the board's keys of their pilots, by their ids. */
+  name(names: Record<string, unknown>, keys: Record<string, unknown> | null = null): void {
+    for (const [numbered, value] of Object.entries(names)) {
+      const id = Number(numbered);
       if (!Number.isInteger(id) || typeof value !== "string") continue;
       const callsign = value.slice(0, 16);
-      this.names.set(id, callsign);
+      const keyed = keys?.[numbered];
+      const key = typeof keyed === "string" ? keyed : "";
+      this.names.set(id, { callsign, key });
       const known = this.byId.get(id);
-      if (known) known.callsign = callsign;
+      if (known) {
+        known.callsign = callsign;
+        known.key = key;
+      }
     }
     // Ids are reused a minute after: kept for the ones heard, and a few more.
     if (this.names.size > 4 * (this.limits.near + this.limits.far)) {
@@ -177,7 +184,7 @@ export class Traffic {
     let aircraft = this.byId.get(heard.id);
     if (!aircraft) {
       aircraft = {
-        id: heard.id, callsign: this.names.get(heard.id) ?? "", look: blankLook(),
+        id: heard.id, callsign: this.names.get(heard.id)?.callsign ?? "", key: this.names.get(heard.id)?.key ?? "", look: blankLook(),
         shown: {
           lon: heard.lon, lat: heard.lat, altitude: heard.altitude, heading: heard.heading, pitch: heard.pitch, roll: heard.roll,
           east: 0, north: 0, up: 0, flags: heard.flags, opacity: 0,

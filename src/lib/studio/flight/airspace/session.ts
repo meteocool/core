@@ -188,7 +188,7 @@ export class AirspaceSession {
         this.schedule();
         break;
       case "names":
-        if (message.names && typeof message.names === "object") this.traffic.name(message.names);
+        if (message.names && typeof message.names === "object") this.traffic.name(message.names, message.keys);
         break;
       case "ended":
         // The board says this flight is over: nothing more is heard of it until the next join.

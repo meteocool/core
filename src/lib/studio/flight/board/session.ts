@@ -146,7 +146,7 @@ export class BoardSession {
   constructor(deps: BoardDeps) {
     this.deps = deps;
     this.pilot = readPilot(deps.storage);
-    if (this.pilot) this.patch({ callsign: this.pilot.callsign });
+    if (this.pilot) this.patch({ callsign: this.pilot.callsign, key: this.pilot.key ?? null });
     this.openSocket();
   }
 
@@ -315,9 +315,9 @@ export class BoardSession {
       if (step.do === "take") {
         const made = step.body as Partial<PilotAnswer> | null;
         if (typeof made?.pilot !== "string" || typeof made.callsign !== "string") return unavailable();
-        this.pilot = { pilot: made.pilot, callsign: made.callsign };
+        this.pilot = { pilot: made.pilot, callsign: made.callsign, ...(typeof made.key === "string" ? { key: made.key } : {}) };
         keepPilot(this.deps.storage, this.pilot);
-        this.patch({ callsign: made.callsign, reachable: true });
+        this.patch({ callsign: made.callsign, key: this.pilot.key ?? null, reachable: true });
       } else if (step.do === "token") {
         tokenRetried = true;
       } else if (step.do === "wait" || step.do === "backoff") {
@@ -379,11 +379,12 @@ export class BoardSession {
       gathered: NOTHING, sending: null, sentAt: this.deps.now(), notBefore: 0, failures: 0, most: Infinity, timer: null, over: false,
     };
     const callsign = started.callsign ?? this.pilot?.callsign ?? "";
-    if (this.pilot && callsign && callsign !== this.pilot.callsign) {
-      this.pilot = { ...this.pilot, callsign };
+    const key = typeof started.key === "string" ? started.key : this.pilot?.key;
+    if (this.pilot && callsign && (callsign !== this.pilot.callsign || key !== this.pilot.key)) {
+      this.pilot = { ...this.pilot, callsign, key };
       keepPilot(this.deps.storage, this.pilot);
     }
-    this.state.update((view) => withFlight(view, started.flight, callsign, goesOn));
+    this.state.update((view) => withFlight(view, started.flight, callsign, goesOn, key ?? null));
     this.schedule(this.boarded, SEND_EVERY_MS);
   }
 

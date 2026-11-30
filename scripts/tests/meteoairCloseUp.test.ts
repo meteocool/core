@@ -21,7 +21,7 @@ function seen(m: Float32Array, [f, r, d]: number[]): number[] {
 
 function aircraft(change: Partial<OtherAircraft["shown"]> = {}, id = 5): OtherAircraft {
   return {
-    id, callsign: "D-ABCD", look: blankLook(), heardAt: 0, since: 0, interval: 200, delay: 400, drawn: null, states: [], first: 0, count: 0, evaluatedAt: 0,
+    id, callsign: "D-ABCD", key: "", look: blankLook(), heardAt: 0, since: 0, interval: 200, delay: 400, drawn: null, states: [], first: 0, count: 0, evaluatedAt: 0,
     shown: { lon: 9.5, lat: 50.4, altitude: 10_000, heading: 90, pitch: 2, roll: 0, east: 220, north: 0, up: 0, flags: 0, opacity: 1, ...change },
   };
 }

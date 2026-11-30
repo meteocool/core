@@ -5,7 +5,7 @@ import { backoffMs, retryAfterOf, stepFor } from "../../src/lib/studio/flight/bo
 import type { Answer } from "../../src/lib/studio/flight/board/answers.ts";
 import { afterClose, DAY_OVER, FRESH_SOCKET, socketUrl } from "../../src/lib/studio/flight/board/socketPlan.ts";
 import { bodyOf, gather, newClaims, nextBatch, nextSampleAt, NOTHING, sampleAt, sampleDue, splitOf } from "../../src/lib/studio/flight/board/track.ts";
-import { boardCorrection, featStanding, isOwn, NO_BOARD, stoppedBy, SYNC_EVERY_MS, syncDue, withFlight, withState, withTop } from "../../src/lib/studio/flight/board/view.ts";
+import { boardCorrection, entryOf, featStanding, isOwn, NO_BOARD, stoppedBy, SYNC_EVERY_MS, syncDue, withFlight, withState, withTop } from "../../src/lib/studio/flight/board/view.ts";
 import { forgetPilot, keepPilot, PILOT_KEY, readPilot } from "../../src/lib/studio/flight/board/pilotStore.ts";
 import { frameOf } from "../../src/lib/studio/flight/board/frame.ts";
 import { DEFAULT_LIMITS } from "../../src/lib/studio/flight/board/wire.ts";
@@ -233,6 +233,22 @@ test("the pilot's own entry on the board is marked, by their flight or their cal
   assert.equal(isOwn({ ...entry, callsign: "D-ABCD" }, view), true);
 });
 
+test("pilots of one callsign are told apart by the board's key, where it says it", () => {
+  const view = withFlight(NO_BOARD, "f2", "D-ABCD", false, "mine");
+  const entry = { rank: 1, callsign: "D-ABCD", key: "theirs", points: 10, feats: [], flying: false, flight: "f9" };
+  assert.equal(isOwn(entry, view), false);
+  assert.equal(isOwn({ ...entry, key: "mine" }, view), true);
+  assert.equal(isOwn({ ...entry, flight: "f2" }, view), true);
+  const top = [entry, { ...entry, rank: 2, key: "other" }];
+  assert.equal(entryOf(top, { callsign: "D-ABCD", key: "other" })?.rank, 2);
+  assert.equal(entryOf(top, { callsign: "D-ABCD", key: "third" }), undefined);
+  // A board or an airspace that says no key: by the callsign, as before. An aircraft not named yet is nobody's.
+  assert.equal(entryOf(top, { callsign: "D-ABCD", key: "" })?.rank, 1);
+  assert.equal(entryOf(top, { callsign: "", key: "" }), undefined);
+  assert.equal(withFlight(view, "f3", "D-ABCD").key, "mine");
+  assert.equal(withFlight(view, "f3", "D-ABCD", true).key, "mine");
+});
+
 test("the board's top twenty are kept, and no more", () => {
   const top = Array.from({ length: 25 }, (_, i) => ({ rank: i + 1, callsign: `X${i}`, points: 100 - i, feats: [], flying: false, flight: `${i}` }));
   const view = withTop(NO_BOARD, { day: "2026-11-26", top }, true);
@@ -277,6 +293,8 @@ test("a pilot is kept, read back and forgotten", () => {
   assert.equal(readPilot(storage), null);
   keepPilot(storage, { pilot: "0123456789abcdef0123456789abcdef", callsign: "D-ABCD" });
   assert.deepEqual(readPilot(storage), { pilot: "0123456789abcdef0123456789abcdef", callsign: "D-ABCD" });
+  keepPilot(storage, { pilot: "0123456789abcdef0123456789abcdef", callsign: "D-ABCD", key: "mine" });
+  assert.equal(readPilot(storage)?.key, "mine");
   forgetPilot(storage);
   assert.equal(readPilot(storage), null);
 });

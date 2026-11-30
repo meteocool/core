@@ -18,6 +18,8 @@ export interface FeatClaim {
 export interface PilotAnswer {
   pilot: string;
   callsign: string;
+  /** What the board tells pilots who share a callsign apart by; none from a board that does not say. */
+  key?: string;
 }
 
 /** The flight's limits, as `POST /flights` gives them. */
@@ -35,6 +37,7 @@ export interface FlightAnswer {
   flight: string;
   started_at: string;
   callsign: string;
+  key?: string;
   limits: FlightLimits;
 }
 
@@ -66,6 +69,7 @@ export interface TrackBody {
 export interface BoardEntry {
   rank: number;
   callsign: string;
+  key?: string;
   points: number;
   feats: string[];
   flying: boolean;

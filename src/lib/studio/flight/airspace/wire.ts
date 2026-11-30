@@ -53,7 +53,7 @@ export const DEFAULT_LIMITS: AirspaceLimits = {
 export type AirspaceMessage =
   | { type: "joined"; id: number; callsign: string; send_hz: number; limits: Partial<AirspaceLimits> }
   | { type: "rate"; send_hz: number }
-  | { type: "names"; names: Record<string, string> }
+  | { type: "names"; names: Record<string, string>; keys?: Record<string, string> }
   | { type: "ended" };
 
 /** A text frame, read: null for anything that is not one of the airspace's. */

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { curtainUp, emptyAircraft, noGeocoder, openRadar } from "./app";
 import { RECORDED_STEP, serveArchive } from "./archive";
-import { airspaceHeard, boardAsked, scriptBoard, STAND_IN_CALLSIGN, STAND_IN_FLIGHT, STAND_IN_PILOT, TEST_TOKEN } from "./board";
+import { airspaceHeard, boardAsked, scriptBoard, STAND_IN_CALLSIGN, STAND_IN_FLIGHT, STAND_IN_KEYS, STAND_IN_PILOT, TEST_TOKEN } from "./board";
 
 /**
  * meteoair's board: a live flight goes on today's board, the cockpit shows
@@ -130,8 +130,11 @@ test.describe("in flight, on a desktop", () => {
     await expect(boardCard(page)).toBeVisible();
     await expect(boardCard(page)).toContainText(STAND_IN_CALLSIGN);
     const top = boardCard(page).getByRole("list", { name: "Today's top twenty" }).getByRole("listitem");
-    await expect(top).toHaveCount(2);
+    await expect(top).toHaveCount(3);
     await expect(top.nth(1)).toHaveAttribute("aria-current", "true");
+    // Not the namesake: another pilot, by the board's key.
+    await expect(top.nth(2)).toContainText(STAND_IN_CALLSIGN);
+    await expect(top.nth(2)).not.toHaveAttribute("aria-current", "true");
     await expect(top.nth(0)).not.toHaveAttribute("aria-current", "true");
     await boardCard(page).getByRole("button", { name: "Close today's board" }).click();
     await expect(boardCard(page)).toHaveCount(0);
@@ -260,7 +263,7 @@ test.describe("in flight, on a desktop", () => {
     expect((await flightTraffic(page))?.renderer).toBe("none");
 
     // Two aircraft near: heard, charted, drawn as models, and only now what draws them fetched.
-    scriptBoard(page, {}, { aircraft: [{ id: 41, callsign: "F-BSKE", north: 1500, east: 0 }, { id: 42, callsign: "OE-KXR", north: 0, east: 3000 }] });
+    scriptBoard(page, {}, { aircraft: [{ id: 41, callsign: "F-BSKE", north: 1500, east: 0 }, { id: 42, callsign: "OE-KXR", key: STAND_IN_KEYS.ahead, north: 0, east: 3000 }] });
     await expect.poll(async () => (await flightTraffic(page))?.heard, { timeout: 20_000 }).toBe(2);
     await expect.poll(async () => (await flightTraffic(page))?.renderer, { timeout: 30_000 }).toBe("ready");
     expect(urls.filter(trafficish).length).toBeGreaterThan(0);
@@ -290,7 +293,7 @@ test.describe("in flight, on a desktop", () => {
     expect(drawing.rect.w).toBeGreaterThan(0);
 
     // Its aircraft goes behind: its pin leaves the view, its card stays, still drawing it.
-    scriptBoard(page, {}, { aircraft: [{ id: 41, callsign: "F-BSKE", north: 1500, east: 0 }, { id: 42, callsign: "OE-KXR", north: 0, east: -4000 }] });
+    scriptBoard(page, {}, { aircraft: [{ id: 41, callsign: "F-BSKE", north: 1500, east: 0 }, { id: 42, callsign: "OE-KXR", key: STAND_IN_KEYS.ahead, north: 0, east: -4000 }] });
     await expect.poll(() => page.evaluate(() => (window as any).flightTraffic?.labels as string[]), { timeout: 30_000 }).not.toContain("OE-KXR");
     const before = (await closeUp(page))!.frames;
     await expect.poll(async () => (await closeUp(page))?.frames ?? 0, { timeout: 30_000 }).toBeGreaterThan(before + 3);

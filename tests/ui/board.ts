@@ -30,10 +30,14 @@ export interface BoardAsked {
 /** An answer: a status and a body, a Retry-After, or no answer at all (a network error). */
 export type BoardReply = { status: number; body?: unknown; retryAfter?: number } | "network";
 
-/** The day's top twenty the stand-in socket sends: someone else ahead, and the pilot's own flight. */
+/** The board's keys of the pilot, of the one ahead, and of another by the pilot's own callsign. */
+export const STAND_IN_KEYS = { own: "a".repeat(24), ahead: "b".repeat(24), namesake: "c".repeat(24) };
+
+/** The day's top twenty the stand-in socket sends: someone else ahead, the pilot's own flight, and a namesake's. */
 export const STAND_IN_TOP = [
-  { rank: 1, callsign: "OE-KXR", points: 5120, feats: ["core", "hail"], flying: false, flight: "ffffffffffffffffffffffff" },
-  { rank: 2, callsign: STAND_IN_CALLSIGN, points: 1234, feats: ["core"], flying: true, flight: STAND_IN_FLIGHT },
+  { rank: 1, callsign: "OE-KXR", key: STAND_IN_KEYS.ahead, points: 5120, feats: ["core", "hail"], flying: false, flight: "ffffffffffffffffffffffff" },
+  { rank: 2, callsign: STAND_IN_CALLSIGN, key: STAND_IN_KEYS.own, points: 1234, feats: ["core"], flying: true, flight: STAND_IN_FLIGHT },
+  { rank: 3, callsign: STAND_IN_CALLSIGN, key: STAND_IN_KEYS.namesake, points: 900, feats: [], flying: false, flight: "e".repeat(24) },
 ];
 
 const TURNSTILE_STAND_IN = `
@@ -82,10 +86,11 @@ export interface AirspaceHeard {
   at: { lon: number; lat: number; altitude: number } | null;
 }
 
-/** An aircraft the stand-in airspace says is near: so far north and east of the page's own, metres, with a callsign. */
+/** An aircraft the stand-in airspace says is near: so far north and east of the page's own, metres, with a callsign and its pilot's key. */
 export interface ScriptedAircraft {
   id: number;
   callsign: string;
+  key?: string;
   north: number;
   east: number;
 }
@@ -138,12 +143,12 @@ function flightState(ended: boolean): object {
 
 /** What a board that takes everything answers. */
 function taken(method: string, route: string): BoardReply {
-  if (method === "POST" && route === "/pilots") return { status: 201, body: { pilot: STAND_IN_PILOT, callsign: STAND_IN_CALLSIGN } };
+  if (method === "POST" && route === "/pilots") return { status: 201, body: { pilot: STAND_IN_PILOT, callsign: STAND_IN_CALLSIGN, key: STAND_IN_KEYS.own } };
   if (method === "POST" && route === "/flights") {
     return {
       status: 201,
       body: {
-        flight: STAND_IN_FLIGHT, started_at: new Date().toISOString(), callsign: STAND_IN_CALLSIGN,
+        flight: STAND_IN_FLIGHT, started_at: new Date().toISOString(), callsign: STAND_IN_CALLSIGN, key: STAND_IN_KEYS.own,
         limits: { batch_interval_s: 5, max_samples: 64, max_bytes: 8192, max_feats: 8, flight_s: 3600, max_refused: 60 },
       },
     };
@@ -218,7 +223,11 @@ export async function standInBoard(page: Page): Promise<void> {
           if (!stand.heard.at || !stand.aircraft.length) return;
           // Their callsigns before they are first in a snapshot.
           if (named !== stand.aircraft.length) {
-            ws.send(JSON.stringify({ type: "names", names: Object.fromEntries(stand.aircraft.map((plane) => [plane.id, plane.callsign])) }));
+            ws.send(JSON.stringify({
+              type: "names",
+              names: Object.fromEntries(stand.aircraft.map((plane) => [plane.id, plane.callsign])),
+              keys: Object.fromEntries(stand.aircraft.filter((plane) => plane.key).map((plane) => [plane.id, plane.key])),
+            }));
             named = stand.aircraft.length;
           }
           ws.send(snapshotOf(Date.now() - started, stand.heard.at, stand.aircraft));

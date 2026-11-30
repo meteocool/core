@@ -122,6 +122,18 @@ test("a first flight makes the browser a pilot, starts a flight, and sends a sam
   assert.equal(board.view().callsign, "D-ABCD");
 });
 
+test("the pilot's key is kept as the board says it, for a pilot kept from before it did too", async () => {
+  const made = harness({ "POST /pilots": [{ status: 201, body: { pilot: PILOT, callsign: "D-ABCD", key: "mine" } }] });
+  await made.fly(1);
+  assert.equal(JSON.parse(made.kept.get(PILOT_KEY)!).key, "mine");
+  // Its flight's answer says none: the one it had stands.
+  assert.equal(made.view().key, "mine");
+  const before = harness({ "POST /flights": [{ status: 201, body: { flight: FLIGHT, started_at: "x", callsign: "OE-KXR", key: "mine" } }] }, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }));
+  await before.fly(1);
+  assert.equal(before.view().key, "mine");
+  assert.equal(JSON.parse(before.kept.get(PILOT_KEY)!).key, "mine");
+});
+
 test("a pilot kept from before starts its flight straight away", async () => {
   const board = harness({}, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }));
   await board.fly(1);

@@ -187,11 +187,15 @@ test("snapshots and names are heard; the end of the flight lets everything go", 
   advance(100, boarded);
   socket().open();
   socket().say(joined);
-  socket().say({ type: "names", names: { 23: "F-BSKE" } });
+  socket().say({ type: "names", names: { 23: "F-BSKE" }, keys: { 23: "theirs" } });
   const own: OwnState = { flags: 0, lon: 9.6, lat: 50.4, altitude: 9000, east: 0, north: 200, up: 0, heading: 0, pitch: 0, roll: 0, look: encodeLook(INTACT) };
   socket().onmessage?.({ data: writeSnapshot(1000, [{ id: 23, ageMs: 0, state: own }]) });
   assert.equal(session.traffic.list.length, 1);
   assert.equal(session.traffic.list[0].callsign, "F-BSKE");
+  assert.equal(session.traffic.list[0].key, "theirs");
+  // The id another pilot's now, from an airspace that says no keys: not the last one's.
+  socket().say({ type: "names", names: { 23: "F-BSKE" } });
+  assert.equal(session.traffic.list[0].key, "");
   session.leave();
   assert.deepEqual(socket().texts().at(-1), { type: "leave" });
   assert.equal(socket().closedWith, 1000);

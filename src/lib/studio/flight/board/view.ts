@@ -18,6 +18,8 @@ export interface BoardView {
   phase: BoardPhase;
   /** The pilot's name on the board; null until it has one. */
   callsign: string | null;
+  /** What tells the pilot from another of the same callsign; null until the board has said. */
+  key: string | null;
   /** The board's score for this flight, and where it stands among the other pilots' best today (null below a full board); null until it has said. */
   points: number | null;
   rank: number | null;
@@ -42,7 +44,7 @@ export interface BoardView {
 }
 
 export const NO_BOARD: BoardView = {
-  phase: "joining", callsign: null, points: null, rank: null, cockpitThen: null, carried: 0, granted: [], refused: [], ended: null, reachable: true,
+  phase: "joining", callsign: null, key: null, points: null, rank: null, cockpitThen: null, carried: 0, granted: [], refused: [], ended: null, reachable: true,
   day: null, top: [], live: false, flights: [],
 };
 
@@ -53,9 +55,9 @@ const feats = (names: readonly string[] | undefined): Feat[] => (names ?? []).fi
  * A new flight on the board: its id kept, its score and feats not yet said.
  * One the cockpit's flight `goesOn` with keeps what the board said of it before.
  */
-export function withFlight(view: BoardView, flight: string, callsign: string, goesOn = false): BoardView {
+export function withFlight(view: BoardView, flight: string, callsign: string, goesOn = false, key: string | null = view.key): BoardView {
   return {
-    ...view, phase: "flying", callsign, points: 0, rank: null, cockpitThen: 0, ended: null, reachable: true,
+    ...view, phase: "flying", callsign, key, points: 0, rank: null, cockpitThen: 0, ended: null, reachable: true,
     ...(goesOn ? {} : { carried: 0, granted: [], refused: [] }),
     flights: view.flights.includes(flight) ? view.flights : [...view.flights, flight],
   };
@@ -84,9 +86,25 @@ export function withTop(view: BoardView, answer: BoardAnswer, live: boolean): Bo
   return { ...view, day: answer.day, top: Array.isArray(answer.top) ? answer.top.slice(0, 20) : [], live };
 }
 
-/** Whether an entry on the board is the pilot's own: one of the flights this page started, or their callsign. */
-export function isOwn(entry: BoardEntry, view: Pick<BoardView, "flights" | "callsign">): boolean {
-  return view.flights.includes(entry.flight) || (view.callsign !== null && entry.callsign === view.callsign);
+interface Named {
+  callsign: string | null;
+  key?: string | null;
+}
+
+/** Whether two are the same pilot: by the board's keys where both have one, as pilots may share a callsign; by callsign where not. */
+function samePilot(a: Named, b: Named): boolean {
+  if (a.key && b.key) return a.key === b.key;
+  return Boolean(a.callsign) && a.callsign === b.callsign;
+}
+
+/** Whether an entry on the board is the pilot's own: one of the flights this page started, or theirs. */
+export function isOwn(entry: BoardEntry, view: Pick<BoardView, "flights" | "callsign" | "key">): boolean {
+  return view.flights.includes(entry.flight) || samePilot(entry, view);
+}
+
+/** Another aircraft's pilot's entry among the board's top; undefined where they have none. */
+export function entryOf(top: readonly BoardEntry[], aircraft: Named): BoardEntry | undefined {
+  return top.find((entry) => samePilot(entry, aircraft));
 }
 
 /** How a feat the cockpit earned stands on the board: granted, refused (the cockpit's alone), or not yet said. */
