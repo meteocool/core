@@ -56,7 +56,6 @@ export async function flatPixel(page: Page, lon: number, lat: number): Promise<{
 /** No place names offline: what asks for one (a storm's panel, the 3D map) goes without. */
 export async function noGeocoder(page: Page): Promise<void> {
   await page.route("**/geocoding/**", (route) => route.fulfill({ status: 404, json: {} }));
-  await page.route("https://api.bigdatacloud.net/**", (route) => route.fulfill({ status: 404, json: {} }));
 }
 
 /**

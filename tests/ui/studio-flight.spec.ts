@@ -216,7 +216,6 @@ test.describe("on a desktop", () => {
     test.slow();
     // The menu's heading asks where it is; nowhere, here.
     await page.route("**/geocoding/**", (route) => route.fulfill({ status: 404, json: {} }));
-    await page.route("https://api.bigdatacloud.net/**", (route) => route.fulfill({ status: 404, json: {} }));
     const VIEW = "50.50000,9.50000,7.00";
     await page.goto(`/?latLonZ=${VIEW}`);
     const map = page.locator("#map");
