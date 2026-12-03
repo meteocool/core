@@ -30,6 +30,6 @@ test("the echo tops and VIL share the event under their own product names, as th
 
 test("each height shares the event under its own product name, as the echo tops do", () => {
   const heights = PRODUCT_GROUPS.find(({ group }) => group === "heights")!.products;
-  assert.equal(heights.length, 5);
+  assert.equal(heights.length, 4);
   for (const product of heights) assert.ok((SHARED_NETWORK_EVENTS as readonly string[]).includes(product), product);
 });

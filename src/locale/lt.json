@@ -627,9 +627,6 @@
       "vil_option": "VIL",
       "vil_hint": "Vertikaliai integruotas skystas vanduo: kiek vandens yra visame stulpelyje, kg/m²",
       "vil_grid": "Tinklelis: ~180 × 280 m",
-      "cappi1km": "Atspindys 1 km aukštyje",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Tik prie radarų: lietus žemai, po debesų pagrindu; vienu ar dviem skenavimais atsilieka",
       "cappi2km": "Atspindys 2 km aukštyje",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "Audros sandara žemai debesyje; vienu ar dviem skenavimais atsilieka",
@@ -903,8 +900,8 @@
     },
     "heights": {
       "title": "Atspindys aukštyje",
-      "p1": "Ketvirtoji vaizdo rūšis tuos pačius kampus perpjauna horizontaliai: atspindys 1, 2, 3, 5 ar 8 km aukštyje virš jūros lygio, CAPPI (constant-altitude plan position indicator). Kai aukštis patenka tarp dviejų radaro kampų, stiprumas nuskaitomas tarp jų, o skaičiuojamas stipriausias iš visų radarų. 1 ir 2 km rodo audros sandarą žemai; 5 ir 8 km aukštyje auga kruša, o stiprus aidas ten yra ledas, kurį laiko kylanti srovė.",
-      "p2": "Aukštis rodomas tik ten, kur radaro kampai siekia ir virš jo, ir po juo: 1 km tik prie radarų, aukštesni ne tiesiai virš radaro, o 8 km ne prie radarų, kurių kampai baigiasi žemai. Tarp šių žiedų žemėlapis tuščias, kaip ir ten, kur nesiekia joks radaras: tai ne giedras oras. Kaip ir stulpelio maksimumas, jis sudaromas kartą per penkių minučių ciklą, vienu ar dviem skenavimais atsilikęs."
+      "p1": "Ketvirtoji vaizdo rūšis tuos pačius kampus perpjauna horizontaliai: atspindys 2, 3, 5 ar 8 km aukštyje virš jūros lygio, CAPPI (constant-altitude plan position indicator). Kai aukštis patenka tarp dviejų radaro kampų, stiprumas nuskaitomas tarp jų, o skaičiuojamas stipriausias iš visų radarų. 2 km rodo audros sandarą žemai; 5 ir 8 km aukštyje auga kruša, o stiprus aidas ten yra ledas, kurį laiko kylanti srovė.",
+      "p2": "Aukštis rodomas tik ten, kur radaro kampai siekia ir virš jo, ir po juo: 2 km tik prie radarų, joks ne tiesiai virš radaro, o 8 km ne prie radarų, kurių kampai baigiasi žemai. Tarp šių žiedų žemėlapis tuščias, kaip ir ten, kur nesiekia joks radaras: tai ne giedras oras. Kaip ir stulpelio maksimumas, jis sudaromas kartą per penkių minučių ciklą, vienu ar dviem skenavimais atsilikęs."
     },
     "cycle": {
       "title": "Penkios minutės, minutė po minutės",
@@ -992,7 +989,7 @@
       "vil_how": "Skystas vanduo kiekviename stulpelyje, kg/m², pagal Greene ir Clark iš tų pačių kampų to paties apdorojimo metu, skaičiuojamas tik tarp žemiausio ir aukščiausio pluošto; daugiausia iš visų radarų. Kartą per ciklą, vienu ar dviem skenavimais atsilikęs. Rodomas tik pasirinkus radaro produktų sąraše.",
       "cappi": "Europos CAPPI",
       "cappi_from": "neapdoroti skenavimai, visi kampai",
-      "cappi_how": "Atspindys 1, 2, 3, 5 ir 8 km aukštyje virš jūros lygio, nuskaitytas tarp dviejų kiekvieno radaro kampų virš ir po tuo aukščiu, stulpelio maksimumo apdorojimo metu; stipriausias iš visų radarų. Tuščia ten, kur jokio radaro kampai nesiekia abiejų pusių. Kartą per ciklą, vienu ar dviem skenavimais atsilikęs. Rodomas tik pasirinkus radaro produktų sąraše.",
+      "cappi_how": "Atspindys 2, 3, 5 ir 8 km aukštyje virš jūros lygio, nuskaitytas tarp dviejų kiekvieno radaro kampų virš ir po tuo aukščiu, stulpelio maksimumo apdorojimo metu; stipriausias iš visų radarų. Tuščia ten, kur jokio radaro kampai nesiekia abiejų pusių. Kartą per ciklą, vienu ar dviem skenavimais atsilikęs. Rodomas tik pasirinkus radaro produktų sąraše.",
       "us": "Radaro žemėlapis, JAV",
       "us_from": "MRMS",
       "us_how": "Pačios NOAA kompozitas, stulpelio maksimumas, 18 dBZ aido viršūnės ir VIL kas dvi minutes. meteocool supjausto juos į plyteles, nuspalvina ir iš kompozito skaičiuoja savo trumpalaikę prognozę.",
@@ -1060,7 +1057,7 @@
       "m_vil": "Europos VIL",
       "m_vil_sub": "vanduo stulpelyje",
       "m_cappi": "Europos CAPPI",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, visi kampai",
+      "m_cappi_sub": "2, 3, 5, 8 km, visi kampai",
       "m_us": "Radaro žemėlapis, JAV",
       "m_us_sub": "kompozitas, viršūnės, VIL",
       "m_lt": "Žaibai",

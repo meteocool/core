@@ -628,9 +628,6 @@
       "vil_option": "VIL",
       "vil_hint": "Vertikálně integrovaná kapalná voda: kolik vody obsahuje celý sloupec, v kg/m²",
       "vil_grid": "Mřížka: ~180 × 280 m",
-      "cappi1km": "Odrazivost ve výšce 1 km",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Jen blízko radarů: déšť nízko, pod základnou oblaků; o jeden až dva skeny později",
       "cappi2km": "Odrazivost ve výšce 2 km",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "Stavba bouřky nízko v oblaku; o jeden až dva skeny později",
@@ -904,8 +901,8 @@
     },
     "heights": {
       "title": "Odrazivost ve výšce",
-      "p1": "Čtvrtý druh obrazu krájí tytéž náklony vodorovně: odrazivost v 1, 2, 3, 5 nebo 8 km nad mořem, CAPPI (constant-altitude plan position indicator). Leží-li výška mezi dvěma náklony radaru, čte se síla mezi nimi a počítá se nejsilnější ze všech radarů. 1 a 2 km ukazují stavbu bouřky nízko, v 5 a 8 km rostou kroupy a silný odraz tam je led, který drží výstupný proud.",
-      "p2": "Výška se ukazuje jen tam, kde náklony radaru sahají nad ni i pod ni: 1 km jen blízko radarů, vyšší ne přímo nad radarem a 8 km ne u radarů, jejichž náklony končí nízko. Mezi těmito prstenci je mapa prázdná, stejně jako tam, kam žádný radar nedosáhne: to není jasné nebe. Jako sloupcové maximum vzniká jednou za pětiminutový cyklus, o jeden až dva skeny později."
+      "p1": "Čtvrtý druh obrazu krájí tytéž náklony vodorovně: odrazivost v 2, 3, 5 nebo 8 km nad mořem, CAPPI (constant-altitude plan position indicator). Leží-li výška mezi dvěma náklony radaru, čte se síla mezi nimi a počítá se nejsilnější ze všech radarů. 2 km ukazuje stavbu bouřky nízko, v 5 a 8 km rostou kroupy a silný odraz tam je led, který drží výstupný proud.",
+      "p2": "Výška se ukazuje jen tam, kde náklony radaru sahají nad ni i pod ni: 2 km jen blízko radarů, žádná přímo nad radarem a 8 km ne u radarů, jejichž náklony končí nízko. Mezi těmito prstenci je mapa prázdná, stejně jako tam, kam žádný radar nedosáhne: to není jasné nebe. Jako sloupcové maximum vzniká jednou za pětiminutový cyklus, o jeden až dva skeny později."
     },
     "cycle": {
       "title": "Pět minut, minutu po minutě",
@@ -993,7 +990,7 @@
       "vil_how": "Kapalná voda v každém sloupci, v kg/m², podle Greena a Clarka ze stejných náklonů ve stejném průchodu, počítaná jen mezi nejnižším a nejvyšším paprskem; nejvíc ze všech radarů. Jednou za cyklus, o jeden až dva skeny později. Zobrazí se jen po výběru ve volbě radarového produktu.",
       "cappi": "CAPPI Evropy",
       "cappi_from": "surové skeny, všechny náklony",
-      "cappi_how": "Odrazivost v 1, 2, 3, 5 a 8 km nad mořem, čtená mezi dvěma náklony každého radaru nad a pod danou výškou, v průchodu sloupcového maxima; nejsilnější ze všech radarů. Prázdná tam, kde náklony žádného radaru nesahají na obě strany. Jednou za cyklus, o jeden až dva skeny později. Zobrazí se jen po výběru ve volbě radarového produktu.",
+      "cappi_how": "Odrazivost v 2, 3, 5 a 8 km nad mořem, čtená mezi dvěma náklony každého radaru nad a pod danou výškou, v průchodu sloupcového maxima; nejsilnější ze všech radarů. Prázdná tam, kde náklony žádného radaru nesahají na obě strany. Jednou za cyklus, o jeden až dva skeny později. Zobrazí se jen po výběru ve volbě radarového produktu.",
       "us": "Radarová mapa USA",
       "us_from": "MRMS",
       "us_how": "Vlastní kompozit, maximum sloupce, echotopy 18 dBZ a VIL od NOAA, každé dvě minuty. meteocool je rozřeže na dlaždice, obarví a na kompozitu počítá svůj nowcast.",
@@ -1061,7 +1058,7 @@
       "m_vil": "VIL Evropy",
       "m_vil_sub": "voda ve sloupci",
       "m_cappi": "CAPPI Evropy",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, všechny náklony",
+      "m_cappi_sub": "2, 3, 5, 8 km, všechny náklony",
       "m_us": "Radarová mapa, USA",
       "m_us_sub": "kompozit, echotopy, VIL",
       "m_lt": "Blesky",

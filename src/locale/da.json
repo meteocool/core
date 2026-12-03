@@ -627,9 +627,6 @@
       "vil_option": "VIL",
       "vil_hint": "Vertikalt integreret flydende vand: hvor meget vand hele søjlen rummer, i kg/m²",
       "vil_grid": "Gitter: ~180 × 280 m",
-      "cappi1km": "Reflektivitet i 1 km",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Kun nær radarerne: regnen langt nede, under skybasen; et eller to scan bagud",
       "cappi2km": "Reflektivitet i 2 km",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "En bygs opbygning lavt i skyen; et eller to scan bagud",
@@ -903,8 +900,8 @@
     },
     "heights": {
       "title": "Reflektivitet i en højde",
-      "p1": "Den fjerde slags billede skærer de samme vinkler vandret: reflektiviteten i 1, 2, 3, 5 eller 8 km over havet, en CAPPI (constant-altitude plan position indicator). Ligger en højde mellem to af en radars vinkler, læses styrken dér mellem dem, og den kraftigste af alle radarer tæller. 1 og 2 km viser en byges opbygning langt nede; i 5 og 8 km vokser hagl, og et kraftigt ekko dér er is, som opvinden holder oppe.",
-      "p2": "En højde vises kun, hvor en radars vinkler når både over og under den: 1 km kun nær radarerne, de højere ikke lige over en radar og 8 km ikke nær radarer, hvis vinkler stopper lavt. Mellem de ringe er kortet tomt, som dér hvor ingen radar når: det er ikke klar luft. Som søjlemaksimummet laves det én gang pr. femminutterscyklus, et eller to scan bagud."
+      "p1": "Den fjerde slags billede skærer de samme vinkler vandret: reflektiviteten i 2, 3, 5 eller 8 km over havet, en CAPPI (constant-altitude plan position indicator). Ligger en højde mellem to af en radars vinkler, læses styrken dér mellem dem, og den kraftigste af alle radarer tæller. 2 km viser en byges opbygning langt nede; i 5 og 8 km vokser hagl, og et kraftigt ekko dér er is, som opvinden holder oppe.",
+      "p2": "En højde vises kun, hvor en radars vinkler når både over og under den: 2 km kun nær radarerne, ingen lige over en radar og 8 km ikke nær radarer, hvis vinkler stopper lavt. Mellem de ringe er kortet tomt, som dér hvor ingen radar når: det er ikke klar luft. Som søjlemaksimummet laves det én gang pr. femminutterscyklus, et eller to scan bagud."
     },
     "cycle": {
       "title": "Fem minutter, minut for minut",
@@ -992,7 +989,7 @@
       "vil_how": "Det flydende vand i hver søjle, i kg/m², efter Greene og Clark fra de samme vinkler i samme gennemløb, kun talt mellem den laveste og den højeste stråle; det meste af alle radarer. Én gang pr. cyklus, et eller to scan bagud. Vises kun, når det er valgt i vælgeren for radarprodukt.",
       "cappi": "Europæisk CAPPI",
       "cappi_from": "rå sweeps, alle vinkler",
-      "cappi_how": "Reflektiviteten i 1, 2, 3, 5 og 8 km over havet, læst mellem de to vinkler fra hver radar over og under højden, i søjlemaksimummets gennemløb; den kraftigste af alle radarer. Tomt, hvor ingen radars vinkler når på begge sider. Én gang pr. cyklus, et eller to scan bagud. Vises kun, når det er valgt i vælgeren for radarprodukt.",
+      "cappi_how": "Reflektiviteten i 2, 3, 5 og 8 km over havet, læst mellem de to vinkler fra hver radar over og under højden, i søjlemaksimummets gennemløb; den kraftigste af alle radarer. Tomt, hvor ingen radars vinkler når på begge sider. Én gang pr. cyklus, et eller to scan bagud. Vises kun, når det er valgt i vælgeren for radarprodukt.",
       "us": "Radarkort, USA",
       "us_from": "MRMS",
       "us_how": "NOAA's egen komposit, søjlemaksimum, ekkotoppe ved 18 dBZ og VIL, hvert andet minut. meteocool deler dem i fliser, farver dem og regner sin korttidsprognose på kompositten.",
@@ -1060,7 +1057,7 @@
       "m_vil": "Europæisk VIL",
       "m_vil_sub": "vand i søjlen",
       "m_cappi": "Europæisk CAPPI",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, alle vinkler",
+      "m_cappi_sub": "2, 3, 5, 8 km, alle vinkler",
       "m_us": "Radarkort, USA",
       "m_us_sub": "komposit, ekkotoppe, VIL",
       "m_lt": "Lyn",

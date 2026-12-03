@@ -628,9 +628,6 @@
       "vil_option": "VIL",
       "vil_hint": "Verticaal geïntegreerd vloeibaar water: hoeveel water de hele kolom bevat, in kg/m²",
       "vil_grid": "Raster: ~180 × 280 m",
-      "cappi1km": "Reflectiviteit op 1 km",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Alleen dicht bij de radars: de regen laag, onder de wolkenbasis; een à twee scans later",
       "cappi2km": "Reflectiviteit op 2 km",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "De opbouw van een bui laag in de wolk; een à twee scans later",
@@ -904,8 +901,8 @@
     },
     "heights": {
       "title": "Reflectiviteit op een hoogte",
-      "p1": "De vierde soort beeld snijdt dezelfde hoeken plat: de reflectiviteit op 1, 2, 3, 5 of 8 km boven zeeniveau, een CAPPI (constant-altitude plan position indicator). Valt een hoogte tussen twee hoeken van een radar, dan wordt de sterkte daar tussen beide gelezen, en telt de sterkste van alle radars. 1 en 2 km tonen de opbouw van een bui laag bij de grond; op 5 en 8 km groeit hagel, en een sterke echo daar is ijs dat de opwaartse stroming omhoog houdt.",
-      "p2": "Een hoogte wordt alleen getoond waar de hoeken van een radar er zowel boven als onder komen: 1 km alleen dicht bij de radars, de hogere niet recht boven een radar, en 8 km niet bij radars waarvan de hoeken laag ophouden. Tussen die ringen is de kaart leeg, net als waar geen radar komt: dat is geen heldere lucht. Net als het kolommaximum wordt hij eens per vijfminutencyclus gemaakt, een à twee scans later."
+      "p1": "De vierde soort beeld snijdt dezelfde hoeken plat: de reflectiviteit op 2, 3, 5 of 8 km boven zeeniveau, een CAPPI (constant-altitude plan position indicator). Valt een hoogte tussen twee hoeken van een radar, dan wordt de sterkte daar tussen beide gelezen, en telt de sterkste van alle radars. 2 km toont de opbouw van een bui laag bij de grond; op 5 en 8 km groeit hagel, en een sterke echo daar is ijs dat de opwaartse stroming omhoog houdt.",
+      "p2": "Een hoogte wordt alleen getoond waar de hoeken van een radar er zowel boven als onder komen: 2 km alleen dicht bij de radars, geen enkele recht boven een radar, en 8 km niet bij radars waarvan de hoeken laag ophouden. Tussen die ringen is de kaart leeg, net als waar geen radar komt: dat is geen heldere lucht. Net als het kolommaximum wordt hij eens per vijfminutencyclus gemaakt, een à twee scans later."
     },
     "cycle": {
       "title": "Vijf minuten, minuut voor minuut",
@@ -993,7 +990,7 @@
       "vil_how": "Het vloeibare water in elke kolom, in kg/m², volgens Greene en Clark uit dezelfde hoeken in dezelfde ronde, alleen geteld tussen de laagste en de hoogste bundel; het meeste van alle radars. Eén keer per cyclus, een à twee scans later. Alleen zichtbaar als je het in de radarproductkiezer kiest.",
       "cappi": "Europese CAPPI",
       "cappi_from": "ruwe sweeps, alle hoeken",
-      "cappi_how": "De reflectiviteit op 1, 2, 3, 5 en 8 km boven zeeniveau, gelezen tussen de twee hoeken van elke radar boven en onder die hoogte, in de doorgang van het kolommaximum; de sterkste van alle radars. Leeg waar de hoeken van geen enkele radar aan beide kanten komen. Eens per cyclus, een à twee scans later. Alleen zichtbaar als je het in de radarproductkiezer kiest.",
+      "cappi_how": "De reflectiviteit op 2, 3, 5 en 8 km boven zeeniveau, gelezen tussen de twee hoeken van elke radar boven en onder die hoogte, in de doorgang van het kolommaximum; de sterkste van alle radars. Leeg waar de hoeken van geen enkele radar aan beide kanten komen. Eens per cyclus, een à twee scans later. Alleen zichtbaar als je het in de radarproductkiezer kiest.",
       "us": "Radarkaart VS",
       "us_from": "MRMS",
       "us_how": "De eigen composiet, het kolommaximum, de echotoppen bij 18 dBZ en de VIL van de NOAA, elke twee minuten. meteocool knipt ze in tegels, kleurt ze en rekent zijn nowcast op de composiet.",
@@ -1061,7 +1058,7 @@
       "m_vil": "Europese VIL",
       "m_vil_sub": "water in de kolom",
       "m_cappi": "Europese CAPPI",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, alle hoeken",
+      "m_cappi_sub": "2, 3, 5, 8 km, alle hoeken",
       "m_us": "Radarkaart, VS",
       "m_us_sub": "composiet, echotoppen, VIL",
       "m_lt": "Bliksem",

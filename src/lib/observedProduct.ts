@@ -20,7 +20,7 @@
  *   echo reaches 18, 45 and 50 dBZ, and how much liquid water it holds, read
  *   up the same tilts in the same pass as `colmax` and drawn whole like it. Heights and kilograms rather than dBZ, so they are drawn
  *   in palettes of their own (lib/columnValues.ts).
- * - `cappi1km` to `cappi8km`: the reflectivity at a fixed height above sea
+ * - `cappi2km` to `cappi8km`: the reflectivity at a fixed height above sea
  *   level, a CAPPI, from the same tilts in the same pass and drawn whole like
  *   it: dBZ again, in reflectivity's palette. One picture a height; the
  *   picker offers them as one row and a height (`cappiAt`, `heightOf`).
@@ -39,8 +39,12 @@
 /** What the column maximum of every network's pass reads up each column besides it; see `PRODUCT_GROUPS`. */
 export type ColumnProduct = "echotop18" | "echotop45" | "echotop50" | "vil";
 
-/** The heights above sea level the reflectivity is drawn at, km, lowest first: not evenly spaced. */
-export const CAPPI_HEIGHTS_KM = [1, 2, 3, 5, 8] as const;
+/**
+ * The heights above sea level the reflectivity is drawn at, km, lowest first:
+ * not evenly spaced. None at 1 km, which a radar's tilts bracket only close to
+ * it: an eighth of the map, and nowhere 2 km does not reach as well.
+ */
+export const CAPPI_HEIGHTS_KM = [2, 3, 5, 8] as const;
 
 export type CappiHeight = (typeof CAPPI_HEIGHTS_KM)[number];
 
@@ -94,7 +98,7 @@ export const PRODUCT_GROUPS: readonly { group: ProductGroup; products: readonly 
  */
 export const WHOLE_PRODUCTS = [
   "merged", "colmax", "echotop18", "echotop45", "echotop50", "vil",
-  "cappi1km", "cappi2km", "cappi3km", "cappi5km", "cappi8km",
+  "cappi2km", "cappi3km", "cappi5km", "cappi8km",
 ] as const satisfies readonly AlternativeProduct[];
 
 export type WholeProduct = (typeof WHOLE_PRODUCTS)[number];
@@ -163,8 +167,12 @@ const BEHIND_ALLOWED_S: Record<AlternativeProduct, number> = {
 
 /** The value a setting holds, as a product: anything unknown is the default. */
 export function parseObservedProduct(value: unknown): ObservedProduct {
+  if (value === RETIRED_HEIGHT) return cappiAt(2);
   return OBSERVED_PRODUCTS.includes(value as ObservedProduct) ? (value as ObservedProduct) : DEFAULT_PRODUCT;
 }
+
+/** The 1 km reflectivity, offered for a while and dropped: a link or a setting naming it gets the next height up. */
+const RETIRED_HEIGHT = "cappi1km";
 
 /**
  * Whether a product is not worth drawing now: it has nothing fresh, or its

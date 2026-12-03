@@ -627,9 +627,6 @@
       "vil_option": "VIL",
       "vil_hint": "Pystysuunnassa integroitu nestemäinen vesi: kuinka paljon vettä koko pylväässä on, kg/m²",
       "vil_grid": "Hila: ~180 × 280 m",
-      "cappi1km": "Heijastavuus 1 km:ssä",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Vain tutkien lähellä: sade matalalla, pilven alapinnan alla; yhden tai kaksi keilausta jäljessä",
       "cappi2km": "Heijastavuus 2 km:ssä",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "Kuuron rakenne matalalla pilvessä; yhden tai kaksi keilausta jäljessä",
@@ -903,8 +900,8 @@
     },
     "heights": {
       "title": "Heijastavuus korkeudella",
-      "p1": "Neljäs kuvatyyppi leikkaa samat kulmat vaakasuoraan: heijastavuus 1, 2, 3, 5 tai 8 km:n korkeudella merenpinnasta, CAPPI (constant-altitude plan position indicator). Kun korkeus osuu tutkan kahden kulman väliin, voimakkuus luetaan niiden välistä, ja voimakkain tutka ratkaisee. 1 ja 2 km näyttävät kuuron rakenteen alhaalla; 5 ja 8 km:ssä rakeet kasvavat, ja voimakas kaiku siellä on jäätä, jota nousuvirtaus pitää ylhäällä.",
-      "p2": "Korkeus näytetään vain siellä, missä tutkan kulmat ulottuvat sekä sen ylä- että alapuolelle: 1 km vain tutkien lähellä, ylemmät eivät aivan tutkan yläpuolella, ja 8 km ei niiden tutkien lähellä, joiden kulmat loppuvat matalalla. Näiden renkaiden välissä kartta on tyhjä, kuten siellä, minne mikään tutka ei ulotu: se ei ole kirkasta ilmaa. Kuten pylväsmaksimi, se tehdään kerran viiden minuutin jaksossa, yhden tai kaksi keilausta jäljessä."
+      "p1": "Neljäs kuvatyyppi leikkaa samat kulmat vaakasuoraan: heijastavuus 2, 3, 5 tai 8 km:n korkeudella merenpinnasta, CAPPI (constant-altitude plan position indicator). Kun korkeus osuu tutkan kahden kulman väliin, voimakkuus luetaan niiden välistä, ja voimakkain tutka ratkaisee. 2 km näyttää kuuron rakenteen alhaalla; 5 ja 8 km:ssä rakeet kasvavat, ja voimakas kaiku siellä on jäätä, jota nousuvirtaus pitää ylhäällä.",
+      "p2": "Korkeus näytetään vain siellä, missä tutkan kulmat ulottuvat sekä sen ylä- että alapuolelle: 2 km vain tutkien lähellä, mikään ei aivan tutkan yläpuolella, ja 8 km ei niiden tutkien lähellä, joiden kulmat loppuvat matalalla. Näiden renkaiden välissä kartta on tyhjä, kuten siellä, minne mikään tutka ei ulotu: se ei ole kirkasta ilmaa. Kuten pylväsmaksimi, se tehdään kerran viiden minuutin jaksossa, yhden tai kaksi keilausta jäljessä."
     },
     "cycle": {
       "title": "Viisi minuuttia minuutti minuutilta",
@@ -992,7 +989,7 @@
       "vil_how": "Nestemäinen vesi kussakin pylväässä, kg/m², Greenen ja Clarkin mukaan samoista kulmista samalla ajokerralla, laskettuna vain alimman ja ylimmän keilan väliltä; suurin kaikista tutkista. Kerran jaksossa, yhden tai kaksi keilausta jäljessä. Näkyy vain, kun se valitaan tutkatuotteen valitsimesta.",
       "cappi": "Euroopan CAPPI",
       "cappi_from": "raakapyyhkäisyt, kaikki kulmat",
-      "cappi_how": "Heijastavuus 1, 2, 3, 5 ja 8 km:n korkeudella merenpinnasta, luettuna kunkin tutkan korkeuden ylä- ja alapuolisen kulman välistä pylväsmaksimin ajossa; voimakkain tutka. Tyhjä, missä minkään tutkan kulmat eivät ulotu molemmin puolin. Kerran jaksossa, yhden tai kaksi keilausta jäljessä. Näkyy vain, kun se valitaan tutkatuotteen valitsimesta.",
+      "cappi_how": "Heijastavuus 2, 3, 5 ja 8 km:n korkeudella merenpinnasta, luettuna kunkin tutkan korkeuden ylä- ja alapuolisen kulman välistä pylväsmaksimin ajossa; voimakkain tutka. Tyhjä, missä minkään tutkan kulmat eivät ulotu molemmin puolin. Kerran jaksossa, yhden tai kaksi keilausta jäljessä. Näkyy vain, kun se valitaan tutkatuotteen valitsimesta.",
       "us": "Tutkakartta, Yhdysvallat",
       "us_from": "MRMS",
       "us_how": "NOAA:n oma yhdistelmä, pylväsmaksimi, 18 dBZ:n kaikukorkeudet ja VIL kahden minuutin välein. meteocool paloittelee ne tiiliksi, värittää ne ja laskee lähiennusteensa yhdistelmästä.",
@@ -1060,7 +1057,7 @@
       "m_vil": "Euroopan VIL",
       "m_vil_sub": "vesi pylväässä",
       "m_cappi": "Euroopan CAPPI",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, kaikki kulmat",
+      "m_cappi_sub": "2, 3, 5, 8 km, kaikki kulmat",
       "m_us": "Tutkakartta, Yhdysvallat",
       "m_us_sub": "yhdistelmä, kaikukorkeudet, VIL",
       "m_lt": "Salamat",

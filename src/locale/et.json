@@ -627,9 +627,6 @@
       "vil_option": "VIL",
       "vil_hint": "Vertikaalselt integreeritud vedel vesi: kui palju vett on kogu sambas, kg/m²",
       "vil_grid": "Ruudustik: ~180 × 280 m",
-      "cappi1km": "Peegeldumine 1 km kõrgusel",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Ainult radarite lähedal: vihm madalal, pilvede alumise piiri all; üks või kaks skaneeringut maas",
       "cappi2km": "Peegeldumine 2 km kõrgusel",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "Tormi ehitus madalal pilves; üks või kaks skaneeringut maas",
@@ -903,8 +900,8 @@
     },
     "heights": {
       "title": "Peegeldumine kõrgusel",
-      "p1": "Neljas pildiliik lõikab samad tõusunurgad rõhtsalt: peegeldumine 1, 2, 3, 5 või 8 km kõrgusel merepinnast, CAPPI (constant-altitude plan position indicator). Kui kõrgus jääb radari kahe tõusunurga vahele, loetakse tugevus nende vahelt ja arvesse läheb kõige tugevam radar. 1 ja 2 km näitavad tormi ehitust madalal; 5 ja 8 km kõrgusel kasvab rahe ning tugev kaja on seal jää, mida tõusev õhuvool üleval hoiab.",
-      "p2": "Kõrgust näidatakse ainult seal, kus radari tõusunurgad ulatuvad nii sellest üles kui alla: 1 km ainult radarite lähedal, kõrgemad mitte otse radari kohal ja 8 km mitte nende radarite lähedal, mille tõusunurgad lõpevad madalal. Nende rõngaste vahel on kaart tühi, nagu seal, kuhu ükski radar ei ulatu: see ei ole selge õhk. Nagu sambamaksimum, tehakse see kord viieminutilise tsükli jooksul, üks või kaks skaneeringut maas."
+      "p1": "Neljas pildiliik lõikab samad tõusunurgad rõhtsalt: peegeldumine 2, 3, 5 või 8 km kõrgusel merepinnast, CAPPI (constant-altitude plan position indicator). Kui kõrgus jääb radari kahe tõusunurga vahele, loetakse tugevus nende vahelt ja arvesse läheb kõige tugevam radar. 2 km näitab tormi ehitust madalal; 5 ja 8 km kõrgusel kasvab rahe ning tugev kaja on seal jää, mida tõusev õhuvool üleval hoiab.",
+      "p2": "Kõrgust näidatakse ainult seal, kus radari tõusunurgad ulatuvad nii sellest üles kui alla: 2 km ainult radarite lähedal, ükski mitte otse radari kohal ja 8 km mitte nende radarite lähedal, mille tõusunurgad lõpevad madalal. Nende rõngaste vahel on kaart tühi, nagu seal, kuhu ükski radar ei ulatu: see ei ole selge õhk. Nagu sambamaksimum, tehakse see kord viieminutilise tsükli jooksul, üks või kaks skaneeringut maas."
     },
     "cycle": {
       "title": "Viis minutit, minut minuti haaval",
@@ -992,7 +989,7 @@
       "vil_how": "Vedel vesi igas sambas, kg/m², Greene'i ja Clarki järgi samadelt tõusunurkadelt samas läbimises, arvestatuna ainult madalaima ja kõrgeima kiire vahel; suurim kõigist radaritest. Kord tsükli jooksul, üks või kaks skaneeringut maas. Näidatakse ainult siis, kui see on radaritoote valikus valitud.",
       "cappi": "Euroopa CAPPI",
       "cappi_from": "toorskaneeringud, kõik tõusunurgad",
-      "cappi_how": "Peegeldumine 1, 2, 3, 5 ja 8 km kõrgusel merepinnast, loetuna iga radari kõrgusest üleval ja all oleva tõusunurga vahelt, sambamaksimumi läbimisel; kõige tugevam radar. Tühi seal, kus ühegi radari tõusunurgad ei ulatu mõlemale poole. Kord tsüklis, üks või kaks skaneeringut maas. Näidatakse ainult siis, kui see on radaritoote valikus valitud.",
+      "cappi_how": "Peegeldumine 2, 3, 5 ja 8 km kõrgusel merepinnast, loetuna iga radari kõrgusest üleval ja all oleva tõusunurga vahelt, sambamaksimumi läbimisel; kõige tugevam radar. Tühi seal, kus ühegi radari tõusunurgad ei ulatu mõlemale poole. Kord tsüklis, üks või kaks skaneeringut maas. Näidatakse ainult siis, kui see on radaritoote valikus valitud.",
       "us": "Radarikaart, USA",
       "us_from": "MRMS",
       "us_how": "NOAA enda koondpilt, sambamaksimum, 18 dBZ kaja ülapiirid ja VIL iga kahe minuti järel. meteocool lõikab need paanideks, värvib need ja arvutab koondpildilt oma lühiprognoosi.",
@@ -1060,7 +1057,7 @@
       "m_vil": "Euroopa VIL",
       "m_vil_sub": "vesi sambas",
       "m_cappi": "Euroopa CAPPI",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, kõik nurgad",
+      "m_cappi_sub": "2, 3, 5, 8 km, kõik nurgad",
       "m_us": "Radarikaart, USA",
       "m_us_sub": "koondpilt, ülapiirid, VIL",
       "m_lt": "Välk",

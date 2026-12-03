@@ -627,9 +627,6 @@
       "vil_option": "VIL",
       "vil_hint": "Vertikalno integrirana tekuća voda: koliko vode sadrži cijeli stupac, u kg/m²",
       "vil_grid": "Rešetka: ~180 × 280 m",
-      "cappi1km": "Refleksivnost na visini 1 km",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Samo blizu radara: kiša nisko, ispod baze oblaka; jedan ili dva skena iza",
       "cappi2km": "Refleksivnost na visini 2 km",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "Građa oluje nisko u oblaku; jedan ili dva skena iza",
@@ -903,8 +900,8 @@
     },
     "heights": {
       "title": "Refleksivnost na visini",
-      "p1": "Četvrta vrsta slike siječe iste elevacije vodoravno: refleksivnost na 1, 2, 3, 5 ili 8 km iznad mora, CAPPI (constant-altitude plan position indicator). Kad visina pada između dviju elevacija radara, jakost se čita između njih, a računa se najjači od svih radara. 1 i 2 km pokazuju građu oluje nisko; na 5 i 8 km raste tuča, a jak odjek ondje je led koji drži uzlazna struja.",
-      "p2": "Visina se prikazuje samo ondje gdje elevacije radara sežu i iznad i ispod nje: 1 km samo blizu radara, više ne točno iznad radara, a 8 km ne kod radara čije elevacije završavaju nisko. Između tih prstenova karta je prazna, kao i ondje kamo ne seže nijedan radar: to nije vedro. Kao i maksimum stupca, nastaje jednom u petominutnom ciklusu, jedan ili dva skena iza."
+      "p1": "Četvrta vrsta slike siječe iste elevacije vodoravno: refleksivnost na 2, 3, 5 ili 8 km iznad mora, CAPPI (constant-altitude plan position indicator). Kad visina pada između dviju elevacija radara, jakost se čita između njih, a računa se najjači od svih radara. 2 km pokazuje građu oluje nisko; na 5 i 8 km raste tuča, a jak odjek ondje je led koji drži uzlazna struja.",
+      "p2": "Visina se prikazuje samo ondje gdje elevacije radara sežu i iznad i ispod nje: 2 km samo blizu radara, nijedna točno iznad radara, a 8 km ne kod radara čije elevacije završavaju nisko. Između tih prstenova karta je prazna, kao i ondje kamo ne seže nijedan radar: to nije vedro. Kao i maksimum stupca, nastaje jednom u petominutnom ciklusu, jedan ili dva skena iza."
     },
     "cycle": {
       "title": "Pet minuta, minutu po minutu",
@@ -992,7 +989,7 @@
       "vil_how": "Tekuća voda u svakom stupcu, u kg/m², po Greeneu i Clarku iz istih elevacija u istom prolazu, brojena samo između najniže i najviše zrake; najviše od svih radara. Jednom po ciklusu, jedan ili dva skena iza. Prikazuje se samo kad ga odabereš u izborniku radarskih proizvoda.",
       "cappi": "Europski CAPPI",
       "cappi_from": "sirovi prolazi, sve elevacije",
-      "cappi_how": "Refleksivnost na 1, 2, 3, 5 i 8 km iznad mora, čitana između dviju elevacija svakog radara iznad i ispod te visine, u prolazu maksimuma stupca; najjači od svih radara. Prazno gdje elevacije nijednog radara ne sežu s obje strane. Jednom po ciklusu, jedan ili dva skena iza. Prikazuje se samo kad ga odabereš u izborniku radarskih proizvoda.",
+      "cappi_how": "Refleksivnost na 2, 3, 5 i 8 km iznad mora, čitana između dviju elevacija svakog radara iznad i ispod te visine, u prolazu maksimuma stupca; najjači od svih radara. Prazno gdje elevacije nijednog radara ne sežu s obje strane. Jednom po ciklusu, jedan ili dva skena iza. Prikazuje se samo kad ga odabereš u izborniku radarskih proizvoda.",
       "us": "Radarska karta, SAD",
       "us_from": "MRMS",
       "us_how": "NOAA-in vlastiti kompozit, maksimum stupca, vrhovi odjeka na 18 dBZ i VIL, svake dvije minute. meteocool ih reže na pločice, boji i na kompozitu računa svoju kratkoročnu prognozu.",
@@ -1060,7 +1057,7 @@
       "m_vil": "Europski VIL",
       "m_vil_sub": "voda u stupcu",
       "m_cappi": "Europski CAPPI",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, sve elevacije",
+      "m_cappi_sub": "2, 3, 5, 8 km, sve elevacije",
       "m_us": "Radarska karta, SAD",
       "m_us_sub": "kompozit, vrhovi, VIL",
       "m_lt": "Munje",

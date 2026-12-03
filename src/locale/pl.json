@@ -628,9 +628,6 @@
       "vil_option": "VIL",
       "vil_hint": "Pionowo zintegrowana woda ciekła: ile wody mieści cała kolumna, w kg/m²",
       "vil_grid": "Siatka: ~180 × 280 m",
-      "cappi1km": "Odbiciowość na wysokości 1 km",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Tylko blisko radarów: deszcz nisko, pod podstawą chmur; opóźnienie o jeden lub dwa skany",
       "cappi2km": "Odbiciowość na wysokości 2 km",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "Budowa burzy nisko w chmurze; opóźnienie o jeden lub dwa skany",
@@ -904,8 +901,8 @@
     },
     "heights": {
       "title": "Odbiciowość na wysokości",
-      "p1": "Czwarty rodzaj obrazu tnie te same kąty poziomo: odbiciowość na 1, 2, 3, 5 lub 8 km nad poziomem morza, CAPPI (constant-altitude plan position indicator). Gdy wysokość wypada między dwoma kątami radaru, natężenie odczytuje się między nimi i liczy się najsilniejszy ze wszystkich radarów. 1 i 2 km pokazują budowę burzy nisko; na 5 i 8 km rośnie grad, a silne echo to tam lód utrzymywany przez prąd wstępujący.",
-      "p2": "Wysokość jest pokazana tylko tam, gdzie kąty radaru sięgają nad nią i pod nią: 1 km tylko blisko radarów, wyższe nie tuż nad radarem, a 8 km nie przy radarach, których kąty kończą się nisko. Między tymi pierścieniami mapa jest pusta, tak jak tam, dokąd nie sięga żaden radar: to nie jest czyste powietrze. Jak maksimum kolumnowe powstaje raz na pięciominutowy cykl, z opóźnieniem o jeden lub dwa skany."
+      "p1": "Czwarty rodzaj obrazu tnie te same kąty poziomo: odbiciowość na 2, 3, 5 lub 8 km nad poziomem morza, CAPPI (constant-altitude plan position indicator). Gdy wysokość wypada między dwoma kątami radaru, natężenie odczytuje się między nimi i liczy się najsilniejszy ze wszystkich radarów. 2 km pokazuje budowę burzy nisko; na 5 i 8 km rośnie grad, a silne echo to tam lód utrzymywany przez prąd wstępujący.",
+      "p2": "Wysokość jest pokazana tylko tam, gdzie kąty radaru sięgają nad nią i pod nią: 2 km tylko blisko radarów, żadna tuż nad radarem, a 8 km nie przy radarach, których kąty kończą się nisko. Między tymi pierścieniami mapa jest pusta, tak jak tam, dokąd nie sięga żaden radar: to nie jest czyste powietrze. Jak maksimum kolumnowe powstaje raz na pięciominutowy cykl, z opóźnieniem o jeden lub dwa skany."
     },
     "cycle": {
       "title": "Pięć minut, minuta po minucie",
@@ -993,7 +990,7 @@
       "vil_how": "Woda ciekła w każdej kolumnie, w kg/m², według Greene'a i Clarka z tych samych kątów w tym samym przebiegu, liczona tylko między najniższą a najwyższą wiązką; najwięcej ze wszystkich radarów. Raz na cykl, z opóźnieniem o jeden lub dwa skany. Widoczne tylko po wybraniu w wyborze produktu radarowego.",
       "cappi": "CAPPI Europy",
       "cappi_from": "surowe skany, wszystkie kąty",
-      "cappi_how": "Odbiciowość na 1, 2, 3, 5 i 8 km nad poziomem morza, odczytana między dwoma kątami każdego radaru powyżej i poniżej tej wysokości, w przebiegu maksimum kolumnowego; najsilniejszy ze wszystkich radarów. Pusta tam, gdzie kąty żadnego radaru nie sięgają z obu stron. Raz na cykl, z opóźnieniem o jeden lub dwa skany. Widoczne tylko po wybraniu w wyborze produktu radarowego.",
+      "cappi_how": "Odbiciowość na 2, 3, 5 i 8 km nad poziomem morza, odczytana między dwoma kątami każdego radaru powyżej i poniżej tej wysokości, w przebiegu maksimum kolumnowego; najsilniejszy ze wszystkich radarów. Pusta tam, gdzie kąty żadnego radaru nie sięgają z obu stron. Raz na cykl, z opóźnieniem o jeden lub dwa skany. Widoczne tylko po wybraniu w wyborze produktu radarowego.",
       "us": "Mapa radarowa USA",
       "us_from": "MRMS",
       "us_how": "Własny kompozyt, maksimum kolumny, wierzchołki echa 18 dBZ i VIL od NOAA, co dwie minuty. meteocool tnie je na kafelki, koloruje i liczy na kompozycie swój nowcast.",
@@ -1061,7 +1058,7 @@
       "m_vil": "VIL Europy",
       "m_vil_sub": "woda w kolumnie",
       "m_cappi": "CAPPI Europy",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, wszystkie kąty",
+      "m_cappi_sub": "2, 3, 5, 8 km, wszystkie kąty",
       "m_us": "Mapa radarowa, USA",
       "m_us_sub": "kompozyt, wierzchołki, VIL",
       "m_lt": "Wyładowania",

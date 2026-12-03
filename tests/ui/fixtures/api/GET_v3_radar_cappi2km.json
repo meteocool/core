@@ -1,7 +1,60 @@
 {
- "status": 404,
+ "status": 200,
  "contentType": "application/json",
  "json": {
-  "detail": "no 2 km reflectivity available yet"
+  "processed_time": 1795621761,
+  "upstream_time": 1795621200,
+  "tile_id": "4cd2fb56-3b5f-4581-8808-c793882f7e5b",
+  "source": "observation",
+  "filename": "scratch;products/cappi2km/20261125T15/20261125T154921.tif",
+  "tiles": {
+   "3": {
+    "x": 3,
+    "y": 5,
+    "w": 2,
+    "h": 2,
+    "bits": "0A=="
+   },
+   "4": {
+    "x": 7,
+    "y": 10,
+    "w": 3,
+    "h": 3,
+    "bits": "7YA="
+   },
+   "5": {
+    "x": 15,
+    "y": 20,
+    "w": 4,
+    "h": 6,
+    "bits": "z3dz"
+   },
+   "6": {
+    "x": 30,
+    "y": 40,
+    "w": 8,
+    "h": 11,
+    "bits": "YHB4vj4/Px8eDwc="
+   },
+   "7": {
+    "x": 61,
+    "y": 81,
+    "w": 15,
+    "h": 20,
+    "bits": "OABwAfgD+AH4E/4A/gB4DZge+Df4dfD34HPA6gHAA8gDkAPwAeA="
+   },
+   "8": {
+    "x": 123,
+    "y": 162,
+    "w": 29,
+    "h": 40,
+    "bits": "DAAAADgAAAHAAAAfAAAH/AAAPvgAAP/wAAH9wAAH84AAP4wAIPwgAADY+AAAz8gAAH+AAAN4AAAZAAAgB4AHKDwAex/gA4D/gBxP/wDiB/gHgn/gOgP+APxP8AHgH4AHgOwAPgNgAPEQAAMAAAB8AAAD4AAAHyAAAH4IAAD4QAAHwwAAHx4AAJ5QAAB7AAAD3A=="
+   }
+  },
+  "values": {
+   "tile_id": "4cd2fb56-3b5f-4581-8808-c793882f7e5b",
+   "encoding": "rvp6-u8"
+  },
+  "dbz": null
  }
 }

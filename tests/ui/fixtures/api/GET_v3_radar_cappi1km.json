@@ -1,7 +1,0 @@
-{
- "status": 404,
- "contentType": "application/json",
- "json": {
-  "detail": "no 1 km reflectivity available yet"
- }
-}

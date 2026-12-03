@@ -628,9 +628,6 @@
       "vil_option": "VIL",
       "vil_hint": "Eau liquide intégrée verticalement : combien d'eau contient toute la colonne, en kg/m²",
       "vil_grid": "Grille : ~180 × 280 m",
-      "cappi1km": "Réflectivité à 1 km",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Près des radars seulement : la pluie tout en bas, sous la base des nuages ; un ou deux balayages de retard",
       "cappi2km": "Réflectivité à 2 km",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "La structure d'un orage bas dans le nuage ; un ou deux balayages de retard",
@@ -904,8 +901,8 @@
     },
     "heights": {
       "title": "Réflectivité à une altitude",
-      "p1": "La quatrième sorte d'image coupe les mêmes angles à plat : la réflectivité à 1, 2, 3, 5 ou 8 km au-dessus du niveau de la mer, un CAPPI (constant-altitude plan position indicator). Quand une altitude tombe entre deux angles d'un radar, l'intensité y est lue entre les deux, et c'est le radar le plus fort qui compte. 1 et 2 km montrent la structure basse d'un orage ; à 5 et 8 km grossit la grêle, et un écho fort y est de la glace soutenue par le courant ascendant.",
-      "p2": "Une altitude n'est montrée que là où les angles d'un radar passent au-dessus et au-dessous d'elle : 1 km seulement près des radars, les plus hautes pas juste au-dessus d'un radar, et 8 km pas près des radars dont les angles s'arrêtent bas. Entre ces anneaux la carte est vide, comme là où aucun radar ne porte : ce n'est pas de l'air clair. Comme le maximum de colonne, elle est faite une fois par cycle de cinq minutes, avec un ou deux balayages de retard."
+      "p1": "La quatrième sorte d'image coupe les mêmes angles à plat : la réflectivité à 2, 3, 5 ou 8 km au-dessus du niveau de la mer, un CAPPI (constant-altitude plan position indicator). Quand une altitude tombe entre deux angles d'un radar, l'intensité y est lue entre les deux, et c'est le radar le plus fort qui compte. 2 km montre la structure basse d'un orage ; à 5 et 8 km grossit la grêle, et un écho fort y est de la glace soutenue par le courant ascendant.",
+      "p2": "Une altitude n'est montrée que là où les angles d'un radar passent au-dessus et au-dessous d'elle : 2 km seulement près des radars, aucune juste au-dessus d'un radar, et 8 km pas près des radars dont les angles s'arrêtent bas. Entre ces anneaux la carte est vide, comme là où aucun radar ne porte : ce n'est pas de l'air clair. Comme le maximum de colonne, elle est faite une fois par cycle de cinq minutes, avec un ou deux balayages de retard."
     },
     "cycle": {
       "title": "Cinq minutes, minute par minute",
@@ -993,7 +990,7 @@
       "vil_how": "L'eau liquide de chaque colonne, en kg/m², selon Greene et Clark à partir des mêmes angles lors du même passage, en ne comptant que ce qui se trouve entre le faisceau le plus bas et le plus haut ; le plus élevé de tous les radars. Une fois par cycle, avec un ou deux balayages de retard. Affiché seulement si choisi dans le sélecteur de produit radar.",
       "cappi": "CAPPI Europe",
       "cappi_from": "balayages bruts, tous les angles",
-      "cappi_how": "La réflectivité à 1, 2, 3, 5 et 8 km au-dessus de la mer, lue entre les deux angles de chaque radar de part et d'autre de l'altitude, lors du passage du maximum de colonne ; le radar le plus fort. Vide là où les angles d'aucun radar n'encadrent l'altitude. Une fois par cycle, avec un ou deux balayages de retard. Affiché seulement si choisi dans le sélecteur de produit radar.",
+      "cappi_how": "La réflectivité à 2, 3, 5 et 8 km au-dessus de la mer, lue entre les deux angles de chaque radar de part et d'autre de l'altitude, lors du passage du maximum de colonne ; le radar le plus fort. Vide là où les angles d'aucun radar n'encadrent l'altitude. Une fois par cycle, avec un ou deux balayages de retard. Affiché seulement si choisi dans le sélecteur de produit radar.",
       "us": "Carte radar États-Unis",
       "us_from": "MRMS",
       "us_how": "Le composite, le maximum de colonne, les sommets d'écho à 18 dBZ et le VIL de la NOAA elle-même, toutes les deux minutes. meteocool les découpe en tuiles, les colore et calcule son nowcast sur le composite.",
@@ -1061,7 +1058,7 @@
       "m_vil": "VIL Europe",
       "m_vil_sub": "l'eau de la colonne",
       "m_cappi": "CAPPI Europe",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, tous les angles",
+      "m_cappi_sub": "2, 3, 5, 8 km, tous les angles",
       "m_us": "Carte radar, États-Unis",
       "m_us_sub": "composite, sommets, VIL",
       "m_lt": "Foudre",

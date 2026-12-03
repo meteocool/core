@@ -627,9 +627,6 @@
       "vil_option": "VIL",
       "vil_hint": "Vertikalt integrert flytende vann: hvor mye vann hele kolonnen rommer, i kg/m²",
       "vil_grid": "Rutenett: ~180 × 280 m",
-      "cappi1km": "Reflektivitet i 1 km",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Bare nær radarene: regnet langt nede, under skybasen; ett eller to skann bak",
       "cappi2km": "Reflektivitet i 2 km",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "Oppbygningen av en byge lavt i skyen; ett eller to skann bak",
@@ -903,8 +900,8 @@
     },
     "heights": {
       "title": "Reflektivitet i en høyde",
-      "p1": "Den fjerde typen bilde skjærer de samme elevasjonene vannrett: reflektiviteten i 1, 2, 3, 5 eller 8 km over havet, en CAPPI (constant-altitude plan position indicator). Ligger en høyde mellom to av en radars elevasjoner, leses styrken der mellom dem, og den kraftigste av alle radarer teller. 1 og 2 km viser oppbygningen av en byge langt nede; i 5 og 8 km vokser hagl, og et kraftig ekko der er is som oppvinden holder oppe.",
-      "p2": "En høyde vises bare der en radars elevasjoner når både over og under den: 1 km bare nær radarene, de høyere ikke rett over en radar og 8 km ikke nær radarer med elevasjoner som stopper lavt. Mellom disse ringene er kartet tomt, som der ingen radar når: det er ikke klar luft. Som søylemaksimumet lages det én gang per femminutterssyklus, ett eller to skann bak."
+      "p1": "Den fjerde typen bilde skjærer de samme elevasjonene vannrett: reflektiviteten i 2, 3, 5 eller 8 km over havet, en CAPPI (constant-altitude plan position indicator). Ligger en høyde mellom to av en radars elevasjoner, leses styrken der mellom dem, og den kraftigste av alle radarer teller. 2 km viser oppbygningen av en byge langt nede; i 5 og 8 km vokser hagl, og et kraftig ekko der er is som oppvinden holder oppe.",
+      "p2": "En høyde vises bare der en radars elevasjoner når både over og under den: 2 km bare nær radarene, ingen rett over en radar og 8 km ikke nær radarer med elevasjoner som stopper lavt. Mellom disse ringene er kartet tomt, som der ingen radar når: det er ikke klar luft. Som søylemaksimumet lages det én gang per femminutterssyklus, ett eller to skann bak."
     },
     "cycle": {
       "title": "Fem minutter, minutt for minutt",
@@ -992,7 +989,7 @@
       "vil_how": "Det flytende vannet i hver kolonne, i kg/m², etter Greene og Clark fra de samme elevasjonene i samme kjøring, bare talt mellom den laveste og den høyeste strålen; det meste fra alle radarer. Én gang per syklus, ett eller to skann bak. Vises bare når det er valgt i radarproduktvelgeren.",
       "cappi": "Europeisk CAPPI",
       "cappi_from": "rå sveip, alle elevasjoner",
-      "cappi_how": "Reflektiviteten i 1, 2, 3, 5 og 8 km over havet, lest mellom de to elevasjonene til hver radar over og under høyden, i søylemaksimumets gjennomløp; den kraftigste av alle radarer. Tomt der ingen radars elevasjoner når på begge sider. Én gang per syklus, ett eller to skann bak. Vises bare når det er valgt i radarproduktvelgeren.",
+      "cappi_how": "Reflektiviteten i 2, 3, 5 og 8 km over havet, lest mellom de to elevasjonene til hver radar over og under høyden, i søylemaksimumets gjennomløp; den kraftigste av alle radarer. Tomt der ingen radars elevasjoner når på begge sider. Én gang per syklus, ett eller to skann bak. Vises bare når det er valgt i radarproduktvelgeren.",
       "us": "Radarkart, USA",
       "us_from": "MRMS",
       "us_how": "NOAAs egen kompositt, kolonnemaks, ekkotopper ved 18 dBZ og VIL, annethvert minutt. meteocool deler dem i fliser, farger dem og regner sitt korttidsvarsel på kompositten.",
@@ -1060,7 +1057,7 @@
       "m_vil": "Europeisk VIL",
       "m_vil_sub": "vann i kolonnen",
       "m_cappi": "Europeisk CAPPI",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, alle elevasjoner",
+      "m_cappi_sub": "2, 3, 5, 8 km, alle elevasjoner",
       "m_us": "Radarkart, USA",
       "m_us_sub": "kompositt, ekkotopper, VIL",
       "m_lt": "Lyn",

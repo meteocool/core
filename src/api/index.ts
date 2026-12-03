@@ -635,7 +635,6 @@ export function fetchVerticallyIntegratedLiquid(nanobar?: Progress) {
 
 /** Each height's route: the reflectivity at that height above sea level of every network. */
 const CAPPI_ROUTES = {
-  1: "/v3/radar/cappi1km",
   2: "/v3/radar/cappi2km",
   3: "/v3/radar/cappi3km",
   5: "/v3/radar/cappi5km",

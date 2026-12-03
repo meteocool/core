@@ -20,7 +20,7 @@ const MIN = 60;
 
 const scans = (hx: number | null, merged: number | null, dmax: number | null, colmax: number | null = null): NewestScans => ({
   hx, merged, colmax, dmax, echotop18: null, echotop45: null, echotop50: null, vil: null,
-  cappi1km: null, cappi2km: null, cappi3km: null, cappi5km: null, cappi8km: null,
+  cappi2km: null, cappi3km: null, cappi5km: null, cappi8km: null,
 });
 
 /** What the column maximum's pass reads up the column besides it. */
@@ -31,7 +31,7 @@ const PASS_PRODUCTS: AlternativeProduct[] = [...COLUMN_PRODUCTS, ...CAPPI_PRODUC
 /** HX at `hx`, and every product of the column maximum's pass at `pass`. */
 const pass = (hx: number | null, at: number | null): NewestScans => ({
   ...scans(hx, hx, hx, at), echotop18: at, echotop45: at, echotop50: at, vil: at,
-  cappi1km: at, cappi2km: at, cappi3km: at, cappi5km: at, cappi8km: at,
+  cappi2km: at, cappi3km: at, cappi5km: at, cappi8km: at,
 });
 
 test("the default is never behind, even with nothing to draw", () => {
@@ -92,7 +92,7 @@ test("each of the pass's products is judged by its own scan, not the column maxi
 });
 
 test("each height is its own product, named by its height in km", () => {
-  assert.deepEqual([...CAPPI_HEIGHTS_KM], [1, 2, 3, 5, 8]);
+  assert.deepEqual([...CAPPI_HEIGHTS_KM], [2, 3, 5, 8]);
   for (const km of CAPPI_HEIGHTS_KM) {
     assert.equal(cappiAt(km), `cappi${km}km`);
     assert.equal(heightOf(cappiAt(km)), km);
@@ -116,6 +116,8 @@ test("a setting that names no product is the default", () => {
   for (const product of PASS_PRODUCTS) assert.equal(parseObservedProduct(product), product);
   assert.equal(parseObservedProduct("echotop"), "hx");
   assert.equal(parseObservedProduct("cappi4km"), "hx");
+  // Offered for a while and dropped: the next height up rather than the default.
+  assert.equal(parseObservedProduct("cappi1km"), "cappi2km");
   assert.equal(parseObservedProduct("eu"), "hx");
   assert.equal(parseObservedProduct(true), "hx");
   assert.equal(parseObservedProduct(null), "hx");
@@ -227,15 +229,15 @@ test("an EU product with no frame at all is given up, once its feed has answered
 test("the picker lists every product once: the lowest scans, the column maxima, the echo tops upward and VIL, then the heights", () => {
   assert.deepEqual(PRODUCT_GROUPS.map(({ group }) => group), ["lowest", "column", "tops", "heights"]);
   assert.deepEqual(PRODUCT_GROUPS[2].products, ["echotop18", "echotop45", "echotop50", "vil"]);
-  assert.deepEqual(PRODUCT_GROUPS[3].products, ["cappi1km", "cappi2km", "cappi3km", "cappi5km", "cappi8km"]);
+  assert.deepEqual(PRODUCT_GROUPS[3].products, ["cappi2km", "cappi3km", "cappi5km", "cappi8km"]);
   assert.equal(new Set(OBSERVED_PRODUCTS).size, OBSERVED_PRODUCTS.length);
-  assert.equal(OBSERVED_PRODUCTS.length, 13);
+  assert.equal(OBSERVED_PRODUCTS.length, 12);
   assert.equal(OBSERVED_PRODUCTS[0], DEFAULT_PRODUCT);
 });
 
 test("every product of every network is drawn whole; HX and DMAX keep DWD's grid", () => {
   assert.deepEqual([...WHOLE_PRODUCTS].sort(), [
-    "cappi1km", "cappi2km", "cappi3km", "cappi5km", "cappi8km", "colmax", "echotop18", "echotop45", "echotop50", "merged", "vil",
+    "cappi2km", "cappi3km", "cappi5km", "cappi8km", "colmax", "echotop18", "echotop45", "echotop50", "merged", "vil",
   ]);
   for (const product of OBSERVED_PRODUCTS) {
     assert.equal(isWholeProduct(product), (WHOLE_PRODUCTS as readonly string[]).includes(product), product);

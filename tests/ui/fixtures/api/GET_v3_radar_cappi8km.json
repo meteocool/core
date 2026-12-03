@@ -1,7 +1,60 @@
 {
- "status": 404,
+ "status": 200,
  "contentType": "application/json",
  "json": {
-  "detail": "no 8 km reflectivity available yet"
+  "processed_time": 1795621425,
+  "upstream_time": 1795620900,
+  "tile_id": "a65b6b7f-f7af-42ad-934e-5ac3f906ebdd",
+  "source": "observation",
+  "filename": "scratch;products/cappi8km/20261125T15/20261125T154345.tif",
+  "tiles": {
+   "3": {
+    "x": 3,
+    "y": 5,
+    "w": 2,
+    "h": 2,
+    "bits": "0A=="
+   },
+   "4": {
+    "x": 7,
+    "y": 10,
+    "w": 3,
+    "h": 3,
+    "bits": "7QA="
+   },
+   "5": {
+    "x": 15,
+    "y": 20,
+    "w": 4,
+    "h": 5,
+    "bits": "7zdw"
+   },
+   "6": {
+    "x": 31,
+    "y": 40,
+    "w": 7,
+    "h": 10,
+    "bits": "wePD4cXLmzIw"
+   },
+   "7": {
+    "x": 62,
+    "y": 80,
+    "w": 14,
+    "h": 20,
+    "bits": "QAGABwA+QHwA9AOcAHQB4AHAh4IfCHww8EHBggYADBA4AEA="
+   },
+   "8": {
+    "x": 125,
+    "y": 161,
+    "w": 27,
+    "h": 38,
+    "bits": "YAAABwAAAOAAAA4AAALAAAH+AAAf4IADvwAAf+AAA/iAADcIAAeBAAAADAAAAQAAAfGAAB9AAABgAAADgAAA2AAAHwAQA/gCAH8AAAfwCAH9AABPYBADbAGANoAwAjAEAAwAgAEAEgAAA0AAAGgAAAMAAAAwAQALgAAAkAAACAAA"
+   }
+  },
+  "values": {
+   "tile_id": "a65b6b7f-f7af-42ad-934e-5ac3f906ebdd",
+   "encoding": "rvp6-u8"
+  },
+  "dbz": null
  }
 }

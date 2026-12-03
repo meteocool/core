@@ -21,14 +21,14 @@ export type CellsEvent = Schemas["CellsRefresh"];
 /**
  * One network's composite was re-rendered, or the merged one (`eu`), the column maximum of every
  * network (`colmax`), one of what its pass reads up the column (`echotop18`, `echotop45`, `echotop50`,
- * `vil`, the reflectivity at a height `cappi1km` to `cappi8km`), the United States' own of those
+ * `vil`, the reflectivity at a height `cappi2km` to `cappi8km`), the United States' own of those
  * (`us_colmax`, `us_echotop18`, `us_vil`) or DWD's DMAX (`dmax`); refetch only that frame.
  */
 export type NetworkEvent = Schemas["NetworkRefresh"];
 /** What shares the `network` event without being a country's own composite: each one frame, refetched by its route. */
 export const SHARED_NETWORK_EVENTS = [
   "eu", "colmax", "echotop18", "echotop45", "echotop50", "vil",
-  "cappi1km", "cappi2km", "cappi3km", "cappi5km", "cappi8km", "dmax", "us_colmax", "us_echotop18", "us_vil",
+  "cappi2km", "cappi3km", "cappi5km", "cappi8km", "dmax", "us_colmax", "us_echotop18", "us_vil",
 ] as const satisfies readonly NetworkEvent["network"][];
 /** One of the national networks with a composite of their own, the United States' included: none of `SHARED_NETWORK_EVENTS`. */
 export type CountryNetwork = Exclude<NetworkEvent["network"], (typeof SHARED_NETWORK_EVENTS)[number]>;

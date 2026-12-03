@@ -1232,9 +1232,6 @@
       "vil_option": "VIL",
       "vil_hint": "Vertically integrated liquid: how much water the whole column holds, in kg/m²",
       "vil_grid": "Grid: ~180 × 280 m",
-      "cappi1km": "Reflectivity at 1 km",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Near the radars only: the rain low down, under the cloud base; one or two scans behind",
       "cappi2km": "Reflectivity at 2 km",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "A storm's structure low in the cloud; one or two scans behind",
@@ -1508,8 +1505,8 @@
     },
     "heights": {
       "title": "Reflectivity at a height",
-      "p1": "The fourth kind of picture slices the same tilts flat: the reflectivity at 1, 2, 3, 5 or 8 km above sea level, a CAPPI (constant-altitude plan position indicator). Where a height falls between two of a radar's tilts, the strength there is read between them, and the strongest of any radar counts. 1 and 2 km show a storm's structure low down; 5 and 8 km are where hail grows, and a strong echo there is ice held up by the updraught.",
-      "p2": "A height is shown only where a radar's tilts reach both above and below it: 1 km only near the radars, the higher ones not right above a radar, and 8 km not near radars whose tilts stop low. Between those rings the map is empty, as it is where no radar reaches: that is not clear air. Like the column maximum, it is made once a five-minute cycle, a scan or two behind."
+      "p1": "The fourth kind of picture slices the same tilts flat: the reflectivity at 2, 3, 5 or 8 km above sea level, a CAPPI (constant-altitude plan position indicator). Where a height falls between two of a radar's tilts, the strength there is read between them, and the strongest of any radar counts. 2 km shows a storm's structure low down; 5 and 8 km are where hail grows, and a strong echo there is ice held up by the updraught.",
+      "p2": "A height is shown only where a radar's tilts reach both above and below it: 2 km only near the radars, none right above a radar, and 8 km not near radars whose tilts stop low. Between those rings the map is empty, as it is where no radar reaches: that is not clear air. Like the column maximum, it is made once a five-minute cycle, a scan or two behind."
     },
     "cycle": {
       "title": "Five minutes, minute by minute",
@@ -1597,7 +1594,7 @@
       "vil_how": "The liquid water in each column, kg/m², by Greene and Clark from the same tilts in the same pass, counting only what lies between the lowest and highest beams; the most of any radar. Once a cycle, a scan or two behind. Only shown when chosen in the radar product picker.",
       "cappi": "Europe CAPPI",
       "cappi_from": "raw sweeps, every tilt",
-      "cappi_how": "The reflectivity at 1, 2, 3, 5 and 8 km above sea level, read between the two tilts of each radar either side of the height, in the column maximum's pass; the strongest of any radar. Empty where no radar's tilts reach either side. Once a cycle, a scan or two behind. Only shown when chosen in the radar product picker.",
+      "cappi_how": "The reflectivity at 2, 3, 5 and 8 km above sea level, read between the two tilts of each radar either side of the height, in the column maximum's pass; the strongest of any radar. Empty where no radar's tilts reach either side. Once a cycle, a scan or two behind. Only shown when chosen in the radar product picker.",
       "us": "Radar map, United States",
       "us_from": "MRMS",
       "us_how": "NOAA's own composite, column maximum, 18 dBZ echo tops and VIL, every two minutes. meteocool tiles and colours them and runs its nowcast on the composite.",
@@ -1665,7 +1662,7 @@
       "m_vil": "Europe VIL",
       "m_vil_sub": "water in the column",
       "m_cappi": "Europe CAPPI",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, every tilt",
+      "m_cappi_sub": "2, 3, 5, 8 km, every tilt",
       "m_us": "Radar map, United States",
       "m_us_sub": "composite, tops, VIL",
       "m_lt": "Lightning",

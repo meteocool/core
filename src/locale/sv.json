@@ -627,9 +627,6 @@
       "vil_option": "VIL",
       "vil_hint": "Vertikalt integrerat flytande vatten: hur mycket vatten hela kolumnen rymmer, i kg/m²",
       "vil_grid": "Rutnät: ~180 × 280 m",
-      "cappi1km": "Reflektivitet på 1 km",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Bara nära radarerna: regnet långt ner, under molnbasen; en eller två skanningar efter",
       "cappi2km": "Reflektivitet på 2 km",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "Ett oväders uppbyggnad lågt i molnet; en eller två skanningar efter",
@@ -903,8 +900,8 @@
     },
     "heights": {
       "title": "Reflektivitet på en höjd",
-      "p1": "Den fjärde sortens bild skär samma vinklar vågrätt: reflektiviteten på 1, 2, 3, 5 eller 8 km över havet, en CAPPI (constant-altitude plan position indicator). Ligger en höjd mellan två av en radars vinklar läses styrkan där mellan dem, och den kraftigaste av alla radarer räknas. 1 och 2 km visar ett oväders uppbyggnad långt ner; på 5 och 8 km växer hagel, och ett kraftigt eko där är is som uppvinden håller uppe.",
-      "p2": "En höjd visas bara där en radars vinklar når både över och under den: 1 km bara nära radarerna, de högre inte rakt ovanför en radar och 8 km inte nära radarer vars vinklar slutar lågt. Mellan de ringarna är kartan tom, som där ingen radar når: det är inte klar luft. Som kolumnmaximumet görs den en gång per femminuterscykel, en eller två skanningar efter."
+      "p1": "Den fjärde sortens bild skär samma vinklar vågrätt: reflektiviteten på 2, 3, 5 eller 8 km över havet, en CAPPI (constant-altitude plan position indicator). Ligger en höjd mellan två av en radars vinklar läses styrkan där mellan dem, och den kraftigaste av alla radarer räknas. 2 km visar ett oväders uppbyggnad långt ner; på 5 och 8 km växer hagel, och ett kraftigt eko där är is som uppvinden håller uppe.",
+      "p2": "En höjd visas bara där en radars vinklar når både över och under den: 2 km bara nära radarerna, ingen rakt ovanför en radar och 8 km inte nära radarer vars vinklar slutar lågt. Mellan de ringarna är kartan tom, som där ingen radar når: det är inte klar luft. Som kolumnmaximumet görs den en gång per femminuterscykel, en eller två skanningar efter."
     },
     "cycle": {
       "title": "Fem minuter, minut för minut",
@@ -992,7 +989,7 @@
       "vil_how": "Det flytande vattnet i varje kolumn, i kg/m², enligt Greene och Clark från samma vinklar i samma körning, bara räknat mellan den lägsta och den högsta strålen; det mesta från alla radarer. En gång per cykel, en eller två skanningar efter. Visas bara när det väljs i radarproduktväljaren.",
       "cappi": "Europeisk CAPPI",
       "cappi_from": "råa svep, alla vinklar",
-      "cappi_how": "Reflektiviteten på 1, 2, 3, 5 och 8 km över havet, läst mellan de två vinklarna från varje radar över och under höjden, i kolumnmaximumets genomgång; den kraftigaste av alla radarer. Tom där ingen radars vinklar når på båda sidor. En gång per cykel, en eller två skanningar efter. Visas bara när det väljs i radarproduktväljaren.",
+      "cappi_how": "Reflektiviteten på 2, 3, 5 och 8 km över havet, läst mellan de två vinklarna från varje radar över och under höjden, i kolumnmaximumets genomgång; den kraftigaste av alla radarer. Tom där ingen radars vinklar når på båda sidor. En gång per cykel, en eller två skanningar efter. Visas bara när det väljs i radarproduktväljaren.",
       "us": "Radarkarta, USA",
       "us_from": "MRMS",
       "us_how": "NOAA:s egen komposit, kolumnmax, ekotoppar vid 18 dBZ och VIL, varannan minut. meteocool delar dem i rutor, färgar dem och räknar sin korttidsprognos på kompositen.",
@@ -1060,7 +1057,7 @@
       "m_vil": "Europeiskt VIL",
       "m_vil_sub": "vatten i kolumnen",
       "m_cappi": "Europeisk CAPPI",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, alla vinklar",
+      "m_cappi_sub": "2, 3, 5, 8 km, alla vinklar",
       "m_us": "Radarkarta, USA",
       "m_us_sub": "komposit, ekotoppar, VIL",
       "m_lt": "Blixtar",

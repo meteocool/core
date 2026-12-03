@@ -628,9 +628,6 @@
       "vil_option": "VIL",
       "vil_hint": "Vertikal integriertes Flüssigwasser: wie viel Wasser die ganze Säule enthält, in kg/m²",
       "vil_grid": "Raster: ~180 × 280 m",
-      "cappi1km": "Reflektivität in 1 km",
-      "cappi1km_short": "CAPPI 1 km",
-      "cappi1km_hint": "Nur nahe den Radaren: der Regen weit unten, unter der Wolkenbasis; ein bis zwei Scans später",
       "cappi2km": "Reflektivität in 2 km",
       "cappi2km_short": "CAPPI 2 km",
       "cappi2km_hint": "Der Aufbau eines Gewitters tief in der Wolke; ein bis zwei Scans später",
@@ -904,8 +901,8 @@
     },
     "heights": {
       "title": "Reflektivität in einer Höhe",
-      "p1": "Die vierte Art von Bild schneidet dieselben Winkel waagrecht: die Reflektivität in 1, 2, 3, 5 oder 8 km über dem Meeresspiegel, ein CAPPI (Constant Altitude Plan Position Indicator). Liegt eine Höhe zwischen zwei Winkeln eines Radars, wird die Stärke dort zwischen ihnen gelesen; es zählt das stärkste Echo irgendeines Radars. 1 und 2 km zeigen den Aufbau eines Gewitters weit unten, in 5 und 8 km wächst Hagel, und ein starkes Echo dort ist Eis, das der Aufwind oben hält.",
-      "p2": "Eine Höhe wird nur dort gezeigt, wo die Winkel eines Radars über und unter sie reichen: 1 km nur nahe den Radaren, die höheren nicht direkt über einem Radar und 8 km nicht nahe Radaren, deren Winkel niedrig enden. Zwischen diesen Ringen ist die Karte leer, wie dort, wo kein Radar hinreicht: Das ist keine klare Luft. Wie das Säulenmaximum entsteht es einmal pro Fünf-Minuten-Zyklus, ein bis zwei Scans später."
+      "p1": "Die vierte Art von Bild schneidet dieselben Winkel waagrecht: die Reflektivität in 2, 3, 5 oder 8 km über dem Meeresspiegel, ein CAPPI (Constant Altitude Plan Position Indicator). Liegt eine Höhe zwischen zwei Winkeln eines Radars, wird die Stärke dort zwischen ihnen gelesen; es zählt das stärkste Echo irgendeines Radars. In 2 km zeigt sich der Aufbau eines Gewitters weit unten, in 5 und 8 km wächst Hagel, und ein starkes Echo dort ist Eis, das der Aufwind oben hält.",
+      "p2": "Eine Höhe wird nur dort gezeigt, wo die Winkel eines Radars über und unter sie reichen: 2 km nur nahe den Radaren, keine direkt über einem Radar und 8 km nicht nahe Radaren, deren Winkel niedrig enden. Zwischen diesen Ringen ist die Karte leer, wie dort, wo kein Radar hinreicht: Das ist keine klare Luft. Wie das Säulenmaximum entsteht es einmal pro Fünf-Minuten-Zyklus, ein bis zwei Scans später."
     },
     "cycle": {
       "title": "Fünf Minuten, Minute für Minute",
@@ -993,7 +990,7 @@
       "vil_how": "Das Flüssigwasser in jeder Säule, in kg/m², nach Greene und Clark aus denselben Winkeln im selben Durchlauf, gezählt nur zwischen dem untersten und dem obersten Strahl; das meiste aller Radare. Einmal pro Zyklus, ein bis zwei Scans später. Nur sichtbar, wenn in der Radarproduktauswahl gewählt.",
       "cappi": "Europa-CAPPI",
       "cappi_from": "Rohdaten, alle Winkel",
-      "cappi_how": "Die Reflektivität in 1, 2, 3, 5 und 8 km über dem Meeresspiegel, zwischen den beiden Winkeln jedes Radars ober- und unterhalb der Höhe gelesen, im Durchlauf des Säulenmaximums; das stärkste Echo irgendeines Radars. Leer, wo die Winkel keines Radars beide Seiten erreichen. Einmal pro Zyklus, ein bis zwei Scans später. Nur sichtbar, wenn in der Radarproduktauswahl gewählt.",
+      "cappi_how": "Die Reflektivität in 2, 3, 5 und 8 km über dem Meeresspiegel, zwischen den beiden Winkeln jedes Radars ober- und unterhalb der Höhe gelesen, im Durchlauf des Säulenmaximums; das stärkste Echo irgendeines Radars. Leer, wo die Winkel keines Radars beide Seiten erreichen. Einmal pro Zyklus, ein bis zwei Scans später. Nur sichtbar, wenn in der Radarproduktauswahl gewählt.",
       "us": "Radarkarte USA",
       "us_from": "MRMS",
       "us_how": "NOAAs eigenes Komposit, Säulenmaximum, 18-dBZ-Echotops und VIL, alle zwei Minuten. meteocool kachelt und färbt sie und rechnet seinen Nowcast auf dem Komposit.",
@@ -1061,7 +1058,7 @@
       "m_vil": "Europa-VIL",
       "m_vil_sub": "Wasser in der Säule",
       "m_cappi": "Europa-CAPPI",
-      "m_cappi_sub": "1, 2, 3, 5, 8 km, alle Winkel",
+      "m_cappi_sub": "2, 3, 5, 8 km, alle Winkel",
       "m_us": "Radarkarte USA",
       "m_us_sub": "Komposit, Echotops, VIL",
       "m_lt": "Blitze",

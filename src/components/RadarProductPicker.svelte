@@ -16,7 +16,9 @@
  *
  * The reflectivity at a height is one row, whichever height, with the
  * heights in a segmented control under it: picking the row draws the height
- * last picked (`DEFAULT_CAPPI_HEIGHT` at first), picking a height draws it.
+ * last picked (`DEFAULT_CAPPI_HEIGHT` at first) and closes the menu, as any
+ * choice does; picking a height draws it and leaves the menu open, so the
+ * heights can be gone through one after another.
  *
  * On a forecast step it shows the forecast's product and opens nothing: WN
  * is the forecast whatever was picked (FORECAST_PRODUCT). The choice itself
@@ -221,6 +223,11 @@ function choose(product: ObservedProduct) {
   close(true);
 }
 
+/** A height, from under the heights' row: drawn, with the menu left open. */
+function chooseHeight(km: CappiHeight) {
+  window.settings.set("radarProduct", cappiAt(km));
+}
+
 /** Anything outside the menu and its control closes it, as a menu does. */
 function outside(event: PointerEvent) {
   if (!open) return;
@@ -367,7 +374,7 @@ function portal(node: HTMLElement) {
           </button>
           <div class="heights">
             <Segmented compact stretch options={heights} value={lastHeight} label={$_("chrome.radar_product.height")}
-              on:change={({ detail }) => choose(cappiAt(detail))} />
+              on:change={({ detail }) => chooseHeight(detail)} />
           </div>
         {:else}
         {#each products as product (product)}
