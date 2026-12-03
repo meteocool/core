@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fetchCurrentVolumes, volumesQuery } from "../../src/api/index.ts";
 import { volumesAsked } from "../../src/lib/volumeLevels.ts";
-import { rainBoxes } from "../../src/lib/studio/flight/rainView.ts";
+import { rainTiles } from "../../src/lib/studio/flight/rainView.ts";
 import { systemsAt } from "../../src/lib/studio/flight/fallback.ts";
 
 /**
@@ -58,7 +58,7 @@ test("the flat map, the flight's view onto the rain and its storm check ask as t
     // App.svelte's own lookups: no coarse tiles, no fill.
     await fetchCurrentVolumes(undefined, { at: AT });
     // The view the flight's page opens on picks from the storms' own tiles.
-    await rainBoxes(AT);
+    await rainTiles(AT);
     // Whether the sky has a storm worth flying at: the storms' coarse tiles.
     await systemsAt(AT, AT * 1000);
     assert.deepEqual(server.volumes(), [

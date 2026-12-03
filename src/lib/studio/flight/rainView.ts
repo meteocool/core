@@ -1,30 +1,41 @@
 /**
- * Where the flight's page first looks: at rain, close enough that it fills
- * at least half of the map the page leaves showing.
+ * Where the flight's page first looks: at the radar's strongest storm
+ * system, the whole of it, with the map around it.
  *
- * The rain is the radar's storm boxes (`/cells/volumes`): every zoom-10 tile
- * a storm covers above its seed threshold, abutting and never overlapping.
- * The view chosen is the one that shows the most of them while they cover
- * half of it; where nothing is that dense, the one they cover the most of.
+ * The rain is the radar's storm tiles (`/cells/volumes`), grouped into
+ * systems and ranked as the flight ranks them (spawn.ts): by how much of the
+ * ground they rain on, in km², and how hard. Not by how much of a Web
+ * Mercator map they fill, which overstates the north fourfold by 60°N and
+ * favours a tight patch of clutter over a front twice its size.
+ *
+ * The view is that system's tiles framed with room around them: no more
+ * than `FILL` of the map either way, so the towns and coast it lies over
+ * show; never wider than a country, nor closer than a region.
  */
+import { fromLonLat } from "ol/proj";
 import { fetchCurrentVolumes } from "../../../api";
+import { stormGroups, stormSystem } from "./spawn";
+import type { StormTile } from "./spawn";
 
 /** Web Mercator's half-width, m. */
 const HALF = 20037508.342789244;
-/** The share of the map the rain should cover. */
-export const RAIN_SHARE = 0.5;
-/** The zooms looked at, widest first: not wider than a country, not closer than a valley. */
-const ZOOMS = Array.from({ length: 21 }, (_, i) => 5 + i * 0.25);
+/** The share of the map's width and height the storm may span at most. */
+export const FILL = 0.6;
+/** The widest the view goes, about a country; and the closest, about a region. */
+const MIN_ZOOM = 5;
+const MAX_ZOOM = 8;
 
 /** A storm box in Web Mercator metres: west, south, east, north. */
 export type Box = readonly [number, number, number, number];
 
-/** Where to look: the rain's middle in Web Mercator, metres a pixel, and the share of the view it covers. */
+/** A storm tile that knows its map tile. */
+export type RainTile = StormTile & { tile: readonly [number, number, number] };
+
+/** Where to look: the middle in Web Mercator, and metres a pixel. */
 export interface RainView {
   x: number;
   y: number;
   resolution: number;
-  share: number;
 }
 
 /** A z/x/y tile's box in Web Mercator. */
@@ -37,42 +48,40 @@ export function tileBox([z, x, y]: readonly [number, number, number]): Box {
 const resolutionAt = (zoom: number) => (2 * HALF) / 256 / 2 ** zoom;
 
 /**
- * The view onto `boxes` for a region of the screen `width` by `height` px:
- * the most rain at `RAIN_SHARE` of it or more, else the largest share. Null
- * where there is no rain at all.
+ * The view onto the strongest system of `tiles` for a region of the screen
+ * `width` by `height` px. Null where there is no rain at all.
  */
-export function rainView(boxes: readonly Box[], width: number, height: number): RainView | null {
-  if (!boxes.length || width <= 0 || height <= 0) return null;
-  const centres = boxes.map(([w, s, e, n]) => [(w + e) / 2, (s + n) / 2] as const);
-  let best: (RainView & { covered: number }) | null = null;
-  let densest: (RainView & { covered: number }) | null = null;
-  for (const zoom of ZOOMS) {
-    const resolution = resolutionAt(zoom);
-    const halfW = (width * resolution) / 2;
-    const halfH = (height * resolution) / 2;
-    const area = 4 * halfW * halfH;
-    for (const [x, y] of centres) {
-      let covered = 0;
-      for (const [w, s, e, n] of boxes) {
-        const dx = Math.min(e, x + halfW) - Math.max(w, x - halfW);
-        if (dx <= 0) continue;
-        const dy = Math.min(n, y + halfH) - Math.max(s, y - halfH);
-        if (dy > 0) covered += dx * dy;
-      }
-      const share = covered / area;
-      if (share >= RAIN_SHARE && (!best || covered > best.covered)) best = { x, y, resolution, share, covered };
-      if (!densest || share > densest.share) densest = { x, y, resolution, share, covered };
-    }
+export function rainView(tiles: readonly RainTile[], width: number, height: number): RainView | null {
+  if (!tiles.length || width <= 0 || height <= 0) return null;
+  let strongest: { members: RainTile[]; strength: number; lon: number; lat: number } | null = null;
+  for (const members of stormGroups(tiles)) {
+    const { strength, lon, lat } = stormSystem(members);
+    if (!strongest || strength > strongest.strength) strongest = { members, strength, lon, lat };
   }
-  const chosen = best ?? densest;
-  return chosen && { x: chosen.x, y: chosen.y, resolution: chosen.resolution, share: chosen.share };
+  if (!strongest) return null;
+  const boxes = strongest.members.map((member) => tileBox(member.tile));
+  const west = Math.min(...boxes.map((box) => box[0]));
+  const south = Math.min(...boxes.map((box) => box[1]));
+  const east = Math.max(...boxes.map((box) => box[2]));
+  const north = Math.max(...boxes.map((box) => box[3]));
+  const fit = Math.max((east - west) / (FILL * width), (north - south) / (FILL * height));
+  const resolution = Math.min(resolutionAt(MIN_ZOOM), Math.max(resolutionAt(MAX_ZOOM), fit));
+  if (fit <= resolution) return { x: (west + east) / 2, y: (south + north) / 2, resolution };
+  // Larger than the widest view: on its strongest echo, where the towers are.
+  const [x, y] = fromLonLat([strongest.lon, strongest.lat]);
+  return { x, y, resolution };
 }
 
-/** The radar's storm boxes now, or at `at` (unix seconds) in a past window; none where the list does not come. */
-export async function rainBoxes(at: number | null = null): Promise<Box[]> {
+/** The radar's storm tiles now, or at `at` (unix seconds) in a past window; none where the list does not come. */
+export async function rainTiles(at: number | null = null): Promise<RainTile[]> {
   try {
     const { volumes } = await fetchCurrentVolumes(undefined, { at });
-    return (volumes ?? []).flatMap((volume) => (volume.tile && !volume.coarse ? [tileBox(volume.tile as [number, number, number])] : []));
+    return (volumes ?? []).flatMap((volume) => (volume.tile && !volume.coarse
+      ? [{
+        lon: volume.lon, lat: volume.lat, peakDbz: volume.peak_dbz ?? null, areaKm2: volume.area_km2 ?? null,
+        coarse: false, tile: volume.tile as unknown as readonly [number, number, number],
+      }]
+      : []));
   } catch {
     return [];
   }

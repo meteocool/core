@@ -152,6 +152,11 @@ export function reliefAt(lon: number, lat: number): number {
  * the fine ones where not.
  */
 export function stormSystems(tiles: readonly StormTile[]): StormSystem[] {
+  return stormGroups(tiles).map(stormSystem).sort((a, b) => b.strength - a.strength);
+}
+
+/** The tiles `stormSystems` makes each system of, in no order. */
+export function stormGroups<T extends StormTile>(tiles: readonly T[]): T[][] {
   const coarse = tiles.filter((tile) => tile.coarse);
   const used = coarse.length ? coarse : tiles.filter((tile) => !tile.coarse);
   const parent = used.map((_, i) => i);
@@ -168,29 +173,32 @@ export function stormSystems(tiles: readonly StormTile[]): StormSystem[] {
       if (distanceM(used[i].lon, used[i].lat, used[j].lon, used[j].lat) / KM <= reach) parent[root(i)] = root(j);
     }
   }
-  const groups = new Map<number, StormTile[]>();
+  const groups = new Map<number, T[]>();
   used.forEach((tile, i) => groups.set(root(i), [...groups.get(root(i)) ?? [], tile]));
-  return [...groups.values()].map((members) => {
-    // The middle weighted hard towards the strongest echo, where the towers
-    // are: a system can be hundreds of kilometres of rain, and its middle
-    // by area is somewhere in the drizzle.
-    const weightOf = (tile: StormTile) => 0.01 + Math.max(0, (tile.peakDbz ?? 0) - 35) ** 2;
-    const total = members.reduce((sum, tile) => sum + weightOf(tile), 0);
-    const lon = members.reduce((sum, tile) => sum + tile.lon * weightOf(tile), 0) / total;
-    const lat = members.reduce((sum, tile) => sum + tile.lat * weightOf(tile), 0) / total;
-    const radiusKm = Math.max(...members.map((tile) => distanceM(lon, lat, tile.lon, tile.lat) / KM + tileWidthKm(tile) / 2));
-    const strength = members.reduce((sum, tile) => (
-      sum + Math.max(0, (tile.peakDbz ?? 0) - 30) * (tile.areaKm2 ?? tileWidthKm(tile) ** 2 / 4)
-    ), 0);
-    const extent = members.map((tile) => {
-      const [east, north] = offsetM(lon, lat, tile.lon, tile.lat);
-      return { east: east / KM, north: north / KM, half: tileWidthKm(tile) / 2 };
-    });
-    return {
-      lon, lat, radiusKm, strength, strikes: 0, tiles: members.length, extent,
-      peakDbz: Math.max(...members.map((tile) => tile.peakDbz ?? 0)),
-    };
-  }).sort((a, b) => b.strength - a.strength);
+  return [...groups.values()];
+}
+
+/** One group of `stormGroups` as a system: where, how strong, how large. */
+export function stormSystem(members: readonly StormTile[]): StormSystem {
+  // The middle weighted hard towards the strongest echo, where the towers
+  // are: a system can be hundreds of kilometres of rain, and its middle
+  // by area is somewhere in the drizzle.
+  const weightOf = (tile: StormTile) => 0.01 + Math.max(0, (tile.peakDbz ?? 0) - 35) ** 2;
+  const total = members.reduce((sum, tile) => sum + weightOf(tile), 0);
+  const lon = members.reduce((sum, tile) => sum + tile.lon * weightOf(tile), 0) / total;
+  const lat = members.reduce((sum, tile) => sum + tile.lat * weightOf(tile), 0) / total;
+  const radiusKm = Math.max(...members.map((tile) => distanceM(lon, lat, tile.lon, tile.lat) / KM + tileWidthKm(tile) / 2));
+  const strength = members.reduce((sum, tile) => (
+    sum + Math.max(0, (tile.peakDbz ?? 0) - 30) * (tile.areaKm2 ?? tileWidthKm(tile) ** 2 / 4)
+  ), 0);
+  const extent = members.map((tile) => {
+    const [east, north] = offsetM(lon, lat, tile.lon, tile.lat);
+    return { east: east / KM, north: north / KM, half: tileWidthKm(tile) / 2 };
+  });
+  return {
+    lon, lat, radiusKm, strength, strikes: 0, tiles: members.length, extent,
+    peakDbz: Math.max(...members.map((tile) => tile.peakDbz ?? 0)),
+  };
 }
 
 /** A lightning strike: where, and when, ms since the epoch. */

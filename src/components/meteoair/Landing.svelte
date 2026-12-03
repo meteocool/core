@@ -89,7 +89,7 @@ import { openHistoryStorm } from "../../lib/studio/flight/when";
 import { radarMapHref } from "../../lib/studio/flightPage";
 import { claimMenuMusic } from "../../lib/studio/flight/soundtrack";
 import { curtainDown, lift, lower } from "../../lib/curtain";
-import { rainBoxes, rainView } from "../../lib/studio/flight/rainView";
+import { rainTiles, rainView } from "../../lib/studio/flight/rainView";
 import DragPan from "ol/interaction/DragPan";
 import { noModifierKeys, primaryAction } from "ol/events/condition";
 import type OlMap from "ol/Map";
@@ -357,8 +357,8 @@ function mapRegion(): { left: number; top: number; right: number; bottom: number
 }
 
 /**
- * The page opens on rain: the map moved to where the radar has it, close
- * enough that it fills at least half of what the words leave of the map
+ * The page opens on rain: the map moved onto the radar's strongest storm,
+ * all of it in what the words leave of the map, with the map around it
  * (lib/studio/flight/rainView.ts). Not once the reader has moved the map
  * themselves, nor for a link's flight, which looks where it says.
  */
@@ -370,11 +370,11 @@ async function lookAtRain(): Promise<void> {
   const viewport = map.getViewport();
   viewport.addEventListener("pointerdown", theirs, { once: true });
   viewport.addEventListener("wheel", theirs, { once: true, passive: true });
-  const boxes = await rainBoxes(get(archiveStep));
+  const tiles = await rainTiles(get(archiveStep));
   await tick();
   const region = mapRegion();
-  if (moved || aloft || !region || !boxes.length) return;
-  const found = rainView(boxes, region.right - region.left, region.bottom - region.top);
+  if (moved || aloft || !region || !tiles.length) return;
+  const found = rainView(tiles, region.right - region.left, region.bottom - region.top);
   if (!found) return;
   // The rain's middle at the region's middle: the map's centre is off it by as much.
   const whole = viewport.getBoundingClientRect();
