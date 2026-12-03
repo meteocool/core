@@ -9,6 +9,9 @@
  * covered it: enough to judge it by, and no more. A sketch of where
  * they stand round the storm heads the list, a row picking out its radar.
  *
+ * Over the CAPPI, what the storms are coloured by: reflectivity or the wind
+ * (VolumeQuantityPicker), for the CAPPI and the map's clouds at once.
+ *
  * The flat map's panel takes the radars alone, under its own cutaway.
  *
  * Each radar carries its country's flag, and one whose sweeps are published
@@ -19,11 +22,13 @@
  */
 import { _ } from "svelte-i18n";
 import CappiSweep from "./CappiSweep.svelte";
+import VolumeQuantityPicker from "./VolumeQuantityPicker.svelte";
 import RadarMinimap from "./RadarMinimap.svelte";
 import Flag from "./Flag.svelte";
 import { contributions, countryOf, siteCode } from "../lib/radarSites";
 import { openRadar, openRadarAvailable, radarsWithSweeps } from "../lib/openRadar";
 import type { CellVolume } from "../api";
+import type { VelocityHeader } from "../lib/cellCutaway";
 
 export let volume: CellVolume;
 /** Where the storm is, for how far each radar was from it; none when unknown. */
@@ -34,6 +39,8 @@ export let cappi = true;
 let width = 300;
 /** The radar a row is pointing at, picked out on the minimap. */
 let highlight: string | null = null;
+/** Whose velocity the CAPPI is coloured by, once its velocity is known (CappiSweep). */
+let velocity: VelocityHeader | null | undefined = undefined;
 
 /* A mouse picks by hovering; a finger has no hover, so a tap toggles. What
    pressed is read on the way down: iOS Safari reports a tap's `click` as
@@ -72,7 +79,8 @@ $: unopenable = volume.tier === 1;
       <p class="unopenable">{$_("storm.volume.not_openable")}</p>
     {/if}
     <h3 class="section">CAPPI<span class="aside">{$_("storm.volume.cappi_aside")}</span></h3>
-    <CappiSweep {volume} {width} height={Math.round(Math.min(240, width * 0.66))} />
+    <div class="quantity"><VolumeQuantityPicker {velocity} /></div>
+    <CappiSweep {volume} {width} height={Math.round(Math.min(240, width * 0.66))} bind:velocity />
   {/if}
 
   {#if radars.length}
@@ -133,4 +141,5 @@ $: unopenable = volume.tier === 1;
 .chevron { margin-left: 4px; color: var(--mc-accent); font-weight: 600; }
 .detail { color: var(--mc-text-2); font-variant-numeric: tabular-nums; }
 .unopenable { margin: 0 0 12px; color: var(--mc-text-2); font-size: 13px; line-height: 1.4; }
+.quantity { margin: 0 0 10px; }
 </style>

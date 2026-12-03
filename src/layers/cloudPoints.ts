@@ -40,8 +40,16 @@
  * is a few dozen levels tall and each stands several voxels' width above
  * the last once the map has stretched it, so levels left out as freely as
  * columns are leave a storm seen from the side as a stack of stripes.
+ *
+ * ## The wind
+ *
+ * While the storms are coloured by their radial velocity, a dot takes the
+ * wind's colour at the voxel it stands for, read before it is jittered off
+ * it, and keeps its reflectivity's size and opacity: the same shader with
+ * `VELOCITY` defined (lib/volumeVelocity.ts).
  */
 import type { BoxPart } from "../lib/volumeBox";
+import { VELOCITY_GLSL } from "../lib/volumeVelocity";
 
 /** The least two dots stand apart on screen, in pixels: closer, and some are left out. */
 const SPACING_PX = 3.5;
@@ -130,6 +138,11 @@ uniform float uSizeMax;    // the largest point this context draws
 
 out vec4 vColour;
 
+#ifdef VELOCITY
+uniform vec3 uExtentKm;    // what one unit of the cube is worth, per axis
+${VELOCITY_GLSL}
+#endif
+
 vec3 hash(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
   p += dot(p, p.yxz + 33.33);
@@ -157,6 +170,8 @@ void main() {
   if (dbz < uLow || raw.g <= 0.02) return;
 
   vec3 gap = vec3(uStride) / size;
+  // Where the dot's own voxels are, before it is jittered off them: what its wind is read at.
+  vec3 at = p;
   // Upwards anywhere in its level: the levels stand further apart than the columns, and would show as rows.
   p += (hash(vec3(voxel)) - 0.5) * vec3(${f(JITTER)}, ${f(JITTER)}, 1.0) * gap;
   for (int k = 0; k < ${planes}; k += 1) {
@@ -186,7 +201,12 @@ void main() {
   // A dot that cannot be drawn as small as it is, is drawn fainter: the same light, over more pixels.
   float thin = min(1.0, (wanted * wanted) / (drawn * drawn));
   float alpha = mix(${f(SOLID[0])}, ${f(SOLID[1])}, strength) * raw.g * uWeight * uDim * thin;
+#ifdef VELOCITY
+  // The cube's middle is the box's centre, so this is the voxel in km east and north of it, uRadarKm's frame.
+  vec3 colour = velocityColour(at, (at.xy - 0.5) * uExtentKm.xy);
+#else
   vec3 colour = texture(uRamp, vec2(clamp((dbz + 32.0) / 96.0, 0.0, 1.0), 0.5)).rgb;
+#endif
 
   gl_Position = clip;
   gl_PointSize = drawn;

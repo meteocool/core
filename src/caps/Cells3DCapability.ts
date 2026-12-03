@@ -33,10 +33,13 @@ import { budgetDrapes, flightFog, indexDrapes, lodCamera, lookedAtHeight } from 
 import type { TileIndex } from "../lib/tileIndex";
 import { darkTheme, lightTheme } from "../layers/base";
 import { volumeCollection, footprintCollection } from "../lib/cellExtrusions";
-import { loadCutaway, VolumeGone } from "../lib/cellCutaway";
+import { loadCutaway, loadVelocity, VolumeGone } from "../lib/cellCutaway";
 import {
-  drapeAnchor, flightDrapeBytes, HANDHELD_DRAPE_SIZE, HANDHELD_TILE_CACHE_ZOOM_LEVELS, isHandheld, mapPixelRatio,
+  bytesPerVoxel, drapeAnchor, flightDrapeBytes, HANDHELD_DRAPE_SIZE, HANDHELD_TILE_CACHE_ZOOM_LEVELS, isHandheld,
+  mapPixelRatio, volumeTextureBytes,
 } from "../lib/gpuBudget";
+import { REFLECTIVITY, showsVelocity } from "../lib/volumeVelocity";
+import type { VolumePaint } from "../lib/volumeVelocity";
 import { drawnExtentM, tileBounds, tileCentre, tileCode } from "../lib/volumeBox";
 import {
   atLevel, COARSE_ZOOM, drawnWithin, fineAt, fineWithin, footprintOnScreen, freedAsTiles, volumesAsked,
@@ -52,7 +55,8 @@ import { fetchCellTrack, fetchCurrentCells, fetchCurrentVolumes, quietly } from 
 import {
   archiveStep, capDescription, cells3dFailed, cells3dLoading, cells3dVisible, cloudStyle, cloudsTime, colorSchemeDark, cutRotationDeg,
   cutSweepDeg, mapView, peelLevel, peelManual, peelTop, radarColormap, selectedCell, selectedStorm, sharedActiveCap,
-  stormDetails, showForecastPlaybutton, smallScreen, terrain3dVisible, fullResolution3d, mapBaseLayer,
+  stormDetails, showForecastPlaybutton, smallScreen, srvMotionInUse, terrain3dVisible, fullResolution3d, mapBaseLayer,
+  volumeQuantity,
 } from "../stores";
 import { derived, get } from "svelte/store";
 import { nextSelection } from "../lib/cellSelection";
@@ -67,6 +71,7 @@ import { DeviceDetect as dd } from "../lib/DeviceDetect";
 import { correctCtrlClicks, reportsCtrlClickAsRight } from "../lib/ctrlDrag";
 import { middleDragTurnsAndTilts } from "../lib/middleDrag";
 import { tracked } from "../lib/progress";
+import { isAbort } from "../lib/timedFetch";
 import { boxCasing, boxFootprint, tileWidthM } from "../lib/cloudFootprint";
 import { isPastItsScan, isVolumeBehind, networkOf, scanTime, VolumeFeed } from "../lib/scans";
 import { greyedOut, STALE_GREY } from "../lib/staleTint";
@@ -336,26 +341,23 @@ const VOLUME_FETCHES = 4;
  * box, so a storm drawn small costs little; the cost that grows is the
  * textures. Counted in bytes since the boxes became tiles, each 0.44 of a box:
  * the same 39 MB holds 54 tiles.
+ *
+ * The same 39 MB whatever the storms are coloured by. A voxel is two bytes
+ * of texture for reflectivity and three while velocity is shown, its plane
+ * going up beside the rest only then (`volumeTextureBytes`), so velocity
+ * holds a third fewer storms, 36 tiles' worth, and switching back to
+ * reflectivity brings the other 18 back. Not a larger budget for velocity:
+ * the 39 MB is what a phone's 3D map can afford beside the terrain,
+ * whatever is in it.
  */
 const RESIDENT_BYTES = 24 * 160 * 160 * 32 * 2;
 /**
  * The same for a flight, which is a desktop's and looks to the horizon: a
  * storm system is more sky than the map's share holds, and what was left
  * out stood as slabs of cloud with their sides cut off where the rest
- * should have been.
+ * should have been. Counted the same way, by what the storms are coloured by.
  */
 const FLIGHT_BYTES = RESIDENT_BYTES * 2.5;
-/** One tile's texture, apron included, as the worker builds it (`voxels.TILE_VOXELS`, `APRON`). */
-const TILE_TEXTURE_BYTES = 106 * 106 * 32 * 2;
-/** One core's tile or one coarse tile: half as many voxels across (`voxels.across`). */
-const CORE_TEXTURE_BYTES = 54 * 54 * 32 * 2;
-/** One box's from before tiles. */
-const BOX_TEXTURE_BYTES = 160 * 160 * 32 * 2;
-const textureBytes = (volume: RadarVolume) => {
-  if (!volume.tile) return BOX_TEXTURE_BYTES;
-  // A core's tile and a coarse tile are both half a tile's voxels across.
-  return volume.tile[0] === 10 ? TILE_TEXTURE_BYTES : CORE_TEXTURE_BYTES;
-};
 
 /**
  * How large a coarse tile has to stand on screen, in CSS pixels across, for
@@ -947,6 +949,30 @@ export default class Cells3DCapability extends Capability {
   /** The radar palette the settings name, which every storm here is painted in. */
   private colormap = get(radarColormap);
 
+  /** What the storms are coloured by, and the motion SRV takes out; see `applyPaint`. */
+  private paint: VolumePaint = REFLECTIVITY;
+
+  private unsubscribePaint: (() => void) | null = null;
+
+  /**
+   * The 3D textures a listed volume takes on the GPU, counted for what the
+   * storms are now coloured by (`volumeTextureBytes`): what every budget
+   * here, the map's and a flight's, is counted in.
+   */
+  private readonly textureBytes = (volume: RadarVolume): number => volumeTextureBytes(volume, this.paint.quantity);
+
+  /** The clouds last handed to the layer, whose velocity a velocity quantity fetches; see `askVelocities`. */
+  private handed: ReadonlyArray<{ key: string; cutaway: Cutaway }> = [];
+
+  /** The velocity objects on their way, by volume path; all called off on the way out of velocity. */
+  private velocityFetches = new Map<string, AbortController>();
+
+  /**
+   * The volumes whose velocity would not come down, by path: grey, and not
+   * asked for again until the next way into a velocity quantity or a wake.
+   */
+  private velocityFailed = new Set<string>();
+
   /** MapLibre, once it has loaded; the volume layer needs its Mercator maths. */
   private maplibre: Awaited<ReturnType<typeof loadMapLibre>> | null = null;
 
@@ -1148,6 +1174,10 @@ export default class Cells3DCapability extends Capability {
       // Each style starts its peel where it reads best, until the reader has chosen one.
       if (!get(peelManual)) peelLevel.set(defaultPeel(style));
     });
+    // Reflectivity or velocity, and the motion storm-relative velocity takes
+    // out: the same for every storm here as for the panel's picture.
+    this.unsubscribePaint = derived([volumeQuantity, srvMotionInUse], ([quantity, srv]) => ({ quantity, motion: srv.srv.motion }))
+      .subscribe((paint) => this.applyPaint(paint));
     this.unsubscribeCellsWanted = cells3dVisible.subscribe((wanted) => this.applyCellsWanted(wanted));
     // A past window's step, earlier or later, or the way back to live: its
     // own cells and volumes, now if the map is showing, else on `attach`.
@@ -1746,6 +1776,9 @@ export default class Cells3DCapability extends Capability {
       return;
     }
     void this.refresh();
+    // The velocity that would not come down then: the network may well be back.
+    this.velocityFailed.clear();
+    this.askVelocities();
     const gl = this.gl;
     for (const id of this.failedSources) {
       if (gl.getSource(id)) gl.refreshTiles(id);
@@ -1790,6 +1823,10 @@ export default class Cells3DCapability extends Capability {
     this.picking = null;
     for (const { abort } of this.fetching.values()) abort.abort();
     this.fetching.clear();
+    for (const abort of this.velocityFetches.values()) abort.abort();
+    this.velocityFetches.clear();
+    this.velocityFailed.clear();
+    this.handed = [];
     this.pastFetches.clear();
     this.cutaways.clear();
     this.retries.clear();
@@ -2113,6 +2150,99 @@ export default class Cells3DCapability extends Capability {
     if (this.shown) gl.triggerRepaint();
   }
 
+  /**
+   * Colour the storms by reflectivity, velocity or storm-relative velocity,
+   * and hold as many as the budget then holds (`RESIDENT_BYTES`).
+   *
+   * Into velocity the budget holds fewer: the storms it no longer holds are
+   * let go first, and the velocity of the rest is fetched (`askVelocities`),
+   * each plane going up with the frame after it comes, so the GPU never
+   * holds both. Out of it, the fetches still on their way are called off,
+   * the planes go, on the GPU and here, and the storms the budget holds
+   * again are loaded after, as any refresh would; hidden, that loading waits
+   * for `attach`, whose refresh loads what is missing, as it does for every
+   * other change made while hidden.
+   */
+  private applyPaint(paint: VolumePaint): void {
+    const into = showsVelocity(paint.quantity) && !showsVelocity(this.paint.quantity);
+    const outOf = !showsVelocity(paint.quantity) && showsVelocity(this.paint.quantity);
+    this.paint = paint;
+    if (into) {
+      // A velocity that would not come down last time is asked for again.
+      this.velocityFailed.clear();
+      if (this.cloudsLayer) {
+        this.dropUnlisted();
+        this.pushClouds();
+      }
+    }
+    // The layer asks for a frame when that changes a pixel.
+    this.cloudsLayer?.setPaint(paint);
+    if (outOf) this.dropVelocities();
+    if (into) this.askVelocities();
+    if ((into || outOf) && this.shown) void this.loadClouds();
+  }
+
+  /**
+   * Fetch the velocity of the clouds on the map that do not have theirs, a
+   * few at a time (`VOLUME_FETCHES`), while a velocity quantity is shown and
+   * the map is: each is grey until it comes, and coloured by it from the
+   * frame after. Not for a volume the list says has none (`velocity_site`
+   * null), which no request is made for, nor for one that failed since the
+   * last way into velocity. Again whenever one comes, and whenever the
+   * clouds on the map change (`pushClouds`), so a cloud that arrives while
+   * velocity is shown gets its own too, and one that has left the map stops
+   * downloading its own, as a volume no longer wanted does (`loadClouds`).
+   */
+  private askVelocities(): void {
+    if (!showsVelocity(this.paint.quantity) || !this.shown) return;
+    const onMap = new Set(this.handed.map(({ key }) => key));
+    for (const [key, abort] of this.velocityFetches) {
+      if (onMap.has(key)) continue;
+      abort.abort();
+      this.velocityFetches.delete(key);
+    }
+    const listed = new Map(this.clouds.map((cloud) => [cloud.path, cloud]));
+    for (const { key, cutaway } of this.handed) {
+      if (this.velocityFetches.size >= VOLUME_FETCHES) return;
+      if (cutaway.velocity !== undefined || this.velocityFetches.has(key) || this.velocityFailed.has(key)) continue;
+      const site = listed.get(key)?.velocity_site;
+      if (site === null) {
+        cutaway.velocity = null;
+        continue;
+      }
+      const abort = new AbortController();
+      this.velocityFetches.set(key, abort);
+      void loadVelocity({ path: key, velocity_site: site }, cutaway.header, abort.signal)
+        .then((velocity) => {
+          // Called off, the way out of velocity among them: nothing is kept.
+          if (abort.signal.aborted) return;
+          cutaway.velocity = velocity;
+          if (this.shown) this.gl?.triggerRepaint();
+        }, (error: unknown) => {
+          if (!isAbort(error) && !abort.signal.aborted) this.velocityFailed.add(key);
+        })
+        .finally(() => {
+          if (this.velocityFetches.get(key) !== abort) return;
+          this.velocityFetches.delete(key);
+          this.askVelocities();
+        });
+    }
+  }
+
+  /**
+   * Out of velocity: every fetch on its way called off, and every plane let
+   * go, wherever its volume is held, so the reflectivity map holds what it
+   * always held. Coming back is cheap: the objects are in the HTTP cache.
+   */
+  private dropVelocities(): void {
+    for (const abort of this.velocityFetches.values()) abort.abort();
+    this.velocityFetches.clear();
+    this.velocityFailed.clear();
+    for (const { cutaway } of this.cutaways.values()) delete cutaway.velocity;
+    for (const cutaway of this.studioHeld.values()) delete cutaway.velocity;
+    for (const { cutaway } of this.handed) delete cutaway.velocity;
+  }
+
   /** Tell the layer which storm is open, and which way its slice now runs. */
   private applyCut(): void {
     const turn = get(cutRotationDeg) + get(cutSweepDeg);
@@ -2280,7 +2410,7 @@ export default class Cells3DCapability extends Capability {
     const lookout = this.lookout();
     if (lookout) {
       const usable = this.levelled().filter((cloud) => !this.faint.has(cloud.path) && !this.retries.givenUp(cloud.path));
-      return lookout.support.flightWanted(usable, lookout, FLIGHT_BYTES, textureBytes);
+      return lookout.support.flightWanted(usable, lookout, FLIGHT_BYTES, this.textureBytes);
     }
     const gl = this.gl;
     const bounds = gl?.getBounds();
@@ -2319,7 +2449,7 @@ export default class Cells3DCapability extends Capability {
     const held: RadarVolume[] = [];
     let bytes = 0;
     for (const cloud of ranked) {
-      bytes += textureBytes(cloud);
+      bytes += this.textureBytes(cloud);
       if (bytes > RESIDENT_BYTES) break;
       held.push(cloud);
     }
@@ -2354,7 +2484,7 @@ export default class Cells3DCapability extends Capability {
       if (!cloud.coarse || !cloud.tile) continue;
       const code = tileCode(cloud.tile[0], cloud.tile[1], cloud.tile[2]);
       const inView = this.inView(gl, tileBounds(cloud.tile[0], cloud.tile[1], cloud.tile[2]));
-      if (inView && usable(cloud)) coarseInView += textureBytes(cloud);
+      if (inView && usable(cloud)) coarseInView += this.textureBytes(cloud);
       const freed = this.freedFine(cloud, tiles.get(code) ?? [], usable);
       if (freed === null || !this.drawnFine(gl, cloud.tile)) continue;
       if (!inView) {
@@ -2365,7 +2495,7 @@ export default class Cells3DCapability extends Capability {
         code,
         across: this.acrossPx(gl, tileBounds(cloud.tile[0], cloud.tile[1], cloud.tile[2])),
         coarseBytes: freed,
-        fineBytes: (tiles.get(code) ?? []).reduce((sum, tile) => sum + textureBytes(tile), 0),
+        fineBytes: (tiles.get(code) ?? []).reduce((sum, tile) => sum + this.textureBytes(tile), 0),
       });
     }
     for (const code of fineWithin(candidates, RESIDENT_BYTES - coarseInView)) fine.add(code);
@@ -2382,7 +2512,7 @@ export default class Cells3DCapability extends Capability {
    * network's storm is drawn as its weak parts close up, as a coarse tile is.
    */
   private freedFine(cloud: RadarVolume, tiles: readonly RadarVolume[], usable: (cloud: RadarVolume) => boolean): number | null {
-    const own = usable(cloud) ? textureBytes(cloud) : 0;
+    const own = usable(cloud) ? this.textureBytes(cloud) : 0;
     if (!this.fillSky || !cloud.tile) return own;
     return freedAsTiles(cloud.tile, tiles, own);
   }
@@ -2406,12 +2536,12 @@ export default class Cells3DCapability extends Capability {
     for (const cloud of this.clouds) {
       if (!cloud.coarse || !cloud.tile || !lookout.support.withinHold(lookout, cloud.lon, cloud.lat)) continue;
       const code = tileCode(cloud.tile[0], cloud.tile[1], cloud.tile[2]);
-      coarseHeld += usable(cloud) ? textureBytes(cloud) : 0;
+      coarseHeld += usable(cloud) ? this.textureBytes(cloud) : 0;
       const coarseBytes = this.freedFine(cloud, tiles.get(code) ?? [], usable);
       if (coarseBytes === null) continue;
       places.push({
         code, lon: cloud.lon, lat: cloud.lat, coarseBytes,
-        fineBytes: (tiles.get(code) ?? []).reduce((sum, tile) => sum + textureBytes(tile), 0),
+        fineBytes: (tiles.get(code) ?? []).reduce((sum, tile) => sum + this.textureBytes(tile), 0),
       });
     }
     return lookout.support.flightFine(places, lookout, this.fineTiles, FLIGHT_BYTES - coarseHeld);
@@ -2512,7 +2642,10 @@ export default class Cells3DCapability extends Capability {
     const pending = wanted
       .filter((cloud) => !this.cutaways.has(cloud.path))
       .map((cloud) => placed(cloud.path, cloud));
-    const bytes = new Map([...this.cutaways].map(([path, { cutaway }]) => [path, cutaway.voxels.byteLength]));
+    // Two bytes a voxel, and in the velocity modes the plane's third (`bytesPerVoxel`).
+    const bytes = new Map([...this.cutaways].map(([path, { cutaway }]) => [
+      path, (cutaway.voxels.byteLength / 2) * bytesPerVoxel(this.paint.quantity, listed.get(path)?.velocity_site),
+    ]));
     // The newest scan's parts are waited for; an earlier scan's list is whole.
     const listing = this.past === null && this.pastLoading === null ? this.listing.listing(Date.now()) : new Map<string, number>();
     return handOver(
@@ -2579,7 +2712,11 @@ export default class Cells3DCapability extends Capability {
     this.keepDrawn(drawn);
     const blended = this.blended();
     this.blending = blended !== null;
-    this.cloudsLayer?.setClouds(blended ?? drawn);
+    const handed = blended ?? drawn;
+    this.handed = handed;
+    this.cloudsLayer?.setClouds(handed);
+    // A cloud new to the map, while the storms are coloured by the wind, gets its velocity too.
+    this.askVelocities();
     this.cloudsLayer?.setBlend(blended && this.blend ? this.blend.fraction : null);
     // Kept past its scan, there is nothing newer in it to show: the slice
     // stops where it is, rather than turning through a storm the radar has
@@ -2614,6 +2751,7 @@ export default class Cells3DCapability extends Capability {
     layer.setPeel(get(peelLevel), get(peelManual));
     // A flight under way has its own sky, and a layer made anew in it (a style change) is to have it too.
     layer.setScenic(this.flightSupport?.cloudscape(this.cloudBaseKm) ?? null, this.flightSupport?.makeScenicPass);
+    layer.setPaint(this.paint);
     gl.addLayer(layer);
     this.cloudsLayer = layer;
     this.pushClouds();
@@ -4023,8 +4161,10 @@ export default class Cells3DCapability extends Capability {
     });
     let planned = 0;
     const fine = (place: Place, stormy: Quarter[]) => {
-      // A quarter with a storm in it is about a tile's texture, or a core's four.
-      const cost = stormy.length * TILE_TEXTURE_BYTES;
+      // A quarter with a storm in it is about a tile's texture, or a core's
+      // four, counted for what the storms are coloured by.
+      const tile = [COARSE_ZOOM + 1, place.x * 2, place.y * 2];
+      const cost = stormy.length * volumeTextureBytes({ tile }, this.paint.quantity);
       if (!this.drawnFine(gl, [COARSE_ZOOM, place.x, place.y]) || planned + cost > RESIDENT_BYTES) return false;
       planned += cost;
       return true;
@@ -4723,6 +4863,8 @@ export default class Cells3DCapability extends Capability {
     if (this.listingTimer !== null) clearTimeout(this.listingTimer);
     this.listingTimer = null;
     this.volumes.stop();
+    for (const abort of this.velocityFetches.values()) abort.abort();
+    this.velocityFetches.clear();
     this.unsubscribeTheme?.();
     this.unsubscribeTheme = null;
     for (const unsubscribe of this.unsubscribeStudio) unsubscribe();
@@ -4735,6 +4877,8 @@ export default class Cells3DCapability extends Capability {
     this.unsubscribeColormap = null;
     this.unsubscribeStyle?.();
     this.unsubscribeStyle = null;
+    this.unsubscribePaint?.();
+    this.unsubscribePaint = null;
     this.unsubscribeCellsWanted?.();
     this.unsubscribeCellsWanted = null;
     this.unsubscribeStep?.();

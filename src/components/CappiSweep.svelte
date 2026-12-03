@@ -18,13 +18,19 @@
  * of sweeps: it opens beside the 3D map, which is raymarching the same storm
  * every frame already, so it does not also march at the display's rate for
  * as long as the panel stays open, scrolled out of view included.
+ *
+ * Coloured as the map's clouds are, by reflectivity or by the wind
+ * (`volumeQuantity`): a slice through the wind at one height is where a
+ * rotating updraft shows as a couplet, green beside red.
  */
 import { onDestroy, onMount, tick } from "svelte";
 import { _ } from "svelte-i18n";
-import { loadOpenedCutaway } from "../lib/cellCutaway";
-import type { Cutaway } from "../lib/cellCutaway";
+import { loadOpenedCutaway, PanelVelocity } from "../lib/cellCutaway";
+import type { Cutaway, VelocityHeader } from "../lib/cellCutaway";
 import { createRaymarcher, type Raymarcher } from "../lib/volumeRaymarch";
-import { radarColormap } from "../stores";
+import { repaints, showsVelocity } from "../lib/volumeVelocity";
+import type { VolumePaint } from "../lib/volumeVelocity";
+import { radarColormap, srvMotionInUse, volumeQuantity } from "../stores";
 import { isAbort } from "../lib/timedFetch";
 import { reportShown } from "../lib/sentry";
 import { onWake } from "../lib/wakeup";
@@ -33,6 +39,8 @@ import type { CellVolume } from "../api";
 export let volume: CellVolume;
 export let width = 300;
 export let height = 200;
+/** The loaded volume's velocity radar, for the line beside the choice of colouring; see CellCutaway's. Bindable. */
+export let velocity: VelocityHeader | null | undefined = undefined;
 
 /** Seconds from the storm's base to its top and back. Slow enough to read each height. */
 const CYCLE_SECONDS = 16;
@@ -94,7 +102,10 @@ function start(loaded: Cutaway): void {
     reportShown("cappi", new Error(made), { path: volume.path });
     return;
   }
+  // Coloured as chosen before its first frame: the assignment runs `repaint`.
+  painted = null;
   raymarcher = made;
+  if (velocities.known !== undefined) made.setVelocity(velocities.known);
 
   const halfBox = loaded.extentM[2] / 2000;
   ceilingKm = loaded.extentM[2] / 1000;
@@ -186,6 +197,31 @@ $: if (render) {
   requestDraw();
 }
 
+/** What the storm is coloured by, and the motion storm-relative velocity takes out. */
+let paint: VolumePaint;
+$: paint = { quantity: $volumeQuantity, motion: $srvMotionInUse.srv.motion };
+/** What the raymarcher was last told, so a change that changes no pixel draws nothing. */
+let painted: VolumePaint | null = null;
+$: if (raymarcher && repaints(painted, paint)) repaint(paint);
+
+/** Colour it so from the next frame; a velocity program that will not build leaves it in reflectivity, reported. */
+function repaint(next: VolumePaint): void {
+  painted = next;
+  const problem = raymarcher?.paint(next);
+  if (problem) reportShown("cappi", new Error(problem), { path: volume.path, quantity: next.quantity });
+  requestDraw();
+}
+
+/* The volume's velocity, asked for only while the storm is coloured by the wind; see CellCutaway's. */
+const velocities = new PanelVelocity((landed) => {
+  velocity = landed?.header ?? null;
+  raymarcher?.setVelocity(landed);
+  requestDraw();
+});
+$: wantsVelocity = showsVelocity($volumeQuantity);
+$: if (!wantsVelocity) velocities.retry();
+$: if (cutaway && wantsVelocity) velocities.want(volume, cutaway, controller?.signal);
+
 function onPointerDown(event: PointerEvent): void {
   dragging = true;
   dragFrom = event.clientY;
@@ -219,6 +255,8 @@ function onKey(event: KeyboardEvent): void {
 /** Fetch the volume, and again on a retry or a wake; see CellCutaway's `load`. */
 function load(): void {
   controller?.abort();
+  velocities.forget();
+  velocity = undefined;
   controller = new AbortController();
   failed = null;
   retryable = false;
@@ -238,7 +276,14 @@ function load(): void {
     });
 }
 
-const unsubscribeWake = onWake(() => { if (retryable) load(); });
+const unsubscribeWake = onWake(() => {
+  if (retryable) {
+    load();
+    return;
+  }
+  velocities.retry();
+  if (cutaway && wantsVelocity) velocities.want(volume, cutaway, controller?.signal);
+});
 
 onMount(() => {
   still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -248,6 +293,7 @@ onMount(() => {
 onDestroy(() => {
   unsubscribeWake();
   controller?.abort();
+  velocities.forget();
   if (frame) cancelAnimationFrame(frame);
   raymarcher?.dispose();
 });

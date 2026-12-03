@@ -10,11 +10,22 @@
  * The cut discards everything on the positive side of one plane. A vertical
  * plane through the storm is the cross-section; a horizontal one with its
  * normal pointing up is a CAPPI, everything above the chosen height gone.
+ *
+ * Either picture can be coloured by the wind instead of the rain
+ * (`volumeVelocity.ts`): the same march, the same opacity, with the colour
+ * looked up from the volume's velocity plane, which comes apart from the
+ * volume and later (`setVelocity`). That is a second program, built the
+ * first time it is asked for, and a second texture, held only while it is
+ * drawn.
  */
 import { FRAMING_DBZ } from "./stormFrame";
 import { drawnExtentM } from "./volumeBox";
-import type { Cutaway } from "./cellCutaway";
+import type { Cutaway, CutawayVelocity } from "./cellCutaway";
 import { dbzColour } from "./cellVolume";
+import {
+  motionTakenOut, radarInBox, showsVelocity, VELOCITY_GLSL, velocityRampTexture, velocityTexture, withVelocity,
+} from "./volumeVelocity";
+import type { VolumePaint } from "./volumeVelocity";
 
 type Vec3 = [number, number, number];
 
@@ -64,6 +75,10 @@ uniform float uDbzScale;
 uniform float uSteps;
 
 out vec4 fragColour;
+
+#ifdef VELOCITY
+${VELOCITY_GLSL}
+#endif
 
 /**
  * Where a ray enters and leaves the drawn part of the box, or nothing: all of
@@ -160,7 +175,13 @@ void main() {
     float density = smoothstep(${DBZ_LOW}.0, ${DBZ_HIGH}.0, field.x) * field.y;
     if (density <= 0.002) continue;
 
+#ifdef VELOCITY
+    // The wind's colour on the rain's shape: everything below is as it is
+    // for reflectivity, opacity and light alike.
+    vec3 colour = velocityColour(toTexture(p), p.xy);
+#else
     vec3 colour = texture(uRamp, vec2(clamp((field.x + 32.0) / 96.0, 0.0, 1.0), 0.5)).rgb;
+#endif
 
     float alpha;
     if (cutFace && i < 1.0) {
@@ -255,8 +276,25 @@ export interface RaymarchView {
 
 export interface Raymarcher {
   render(view: RaymarchView): void;
+  /**
+   * Colour the storm by this quantity from the next frame on, taking this
+   * motion out for storm-relative velocity; reflectivity until asked. The
+   * velocity plane goes up on the way into a velocity quantity and is let go
+   * on the way out. Null when it took; else why not, and the storm stays
+   * coloured by its reflectivity.
+   */
+  paint(paint: VolumePaint): string | null;
+  /**
+   * The volume's velocity, once its object has come: drawn from the next
+   * frame wherever a velocity quantity is. Null for a volume with none.
+   * Until it is told, a velocity quantity draws the storm grey.
+   */
+  setVelocity(velocity: CutawayVelocity | null): void;
   dispose(): void;
 }
+
+/** The texture units the samplers read; velocity's are their own, so the two programs never share a unit between a 2D and a 3D sampler. */
+const UNITS = { uVolume: 0, uRamp: 1, uVelocity: 2, uVelocityRamp: 3 } as const;
 
 /**
  * Set a canvas up to draw one storm's volume, or say why it cannot.
@@ -270,34 +308,106 @@ export function createRaymarcher(canvas: HTMLCanvasElement, loaded: Cutaway, col
   const context = canvas.getContext("webgl2", { alpha: true, antialias: false });
   if (!context) return "no webgl2";
 
-  const program = context.createProgram()!;
-  context.attachShader(program, compile(context, context.VERTEX_SHADER, VERTEX));
-  context.attachShader(program, compile(context, context.FRAGMENT_SHADER, FRAGMENT));
-  context.linkProgram(program);
-  if (!context.getProgramParameter(program, context.LINK_STATUS)) {
-    return context.getProgramInfoLog(program) ?? "shader would not link";
-  }
-  context.useProgram(program);
-
-  const at = (name: string) => context.getUniformLocation(program, name);
-  context.activeTexture(context.TEXTURE0);
-  volumeTexture(context, loaded);
-  context.uniform1i(at("uVolume"), 0);
-  context.activeTexture(context.TEXTURE1);
-  rampTexture(context, colormap);
-  context.uniform1i(at("uRamp"), 1);
-
   const half: Vec3 = [loaded.extentM[0] / 2000, loaded.extentM[1] / 2000, loaded.extentM[2] / 2000];
-  context.uniform3fv(at("uHalf"), half);
-  context.uniform3fv(at("uDrawnHalf"), drawnExtentM(loaded).map((metres) => metres / 2000));
-  context.uniform1f(at("uDbzFloor"), loaded.header.dbz_floor);
-  context.uniform1f(at("uDbzScale"), loaded.header.dbz_scale);
-  context.uniform1f(at("uSteps"), STEPS);
+  /** The volume's velocity once it has come (`setVelocity`), and where its radar stands in the box. */
+  let landed: CutawayVelocity | null = null;
+  let radarKm: [number, number] = [0, 0];
+
+  /** Reflectivity's program and velocity's, the second built the first time it is drawn. */
+  const programs = new Map<boolean, WebGLProgram>();
+  const programFor = (velocity: boolean): WebGLProgram | string => {
+    const built = programs.get(velocity);
+    if (built) return built;
+    const made = context.createProgram()!;
+    try {
+      context.attachShader(made, compile(context, context.VERTEX_SHADER, VERTEX));
+      context.attachShader(made, compile(context, context.FRAGMENT_SHADER, velocity ? withVelocity(FRAGMENT) : FRAGMENT));
+    } catch (error) {
+      return (error as Error).message;
+    }
+    context.linkProgram(made);
+    if (!context.getProgramParameter(made, context.LINK_STATUS)) {
+      return context.getProgramInfoLog(made) ?? "shader would not link";
+    }
+    // What does not change from frame to frame, set once on each program,
+    // whose uniforms are its own. A uniform one of them does not have is
+    // looked up as null, and setting null does nothing.
+    context.useProgram(made);
+    const at = (name: string) => context.getUniformLocation(made, name);
+    for (const [name, unit] of Object.entries(UNITS)) context.uniform1i(at(name), unit);
+    context.uniform3fv(at("uHalf"), half);
+    context.uniform3fv(at("uDrawnHalf"), drawnExtentM(loaded).map((metres) => metres / 2000));
+    context.uniform1f(at("uDbzFloor"), loaded.header.dbz_floor);
+    context.uniform1f(at("uDbzScale"), loaded.header.dbz_scale);
+    context.uniform1f(at("uSteps"), STEPS);
+    context.uniform2fv(at("uRadarKm"), radarKm);
+    programs.set(velocity, made);
+    return made;
+  };
+
+  const reflectivity = programFor(false);
+  if (typeof reflectivity === "string") return reflectivity;
+  let program = reflectivity;
+
+  context.activeTexture(context.TEXTURE0 + UNITS.uVolume);
+  volumeTexture(context, loaded);
+  context.activeTexture(context.TEXTURE0 + UNITS.uRamp);
+  rampTexture(context, colormap);
+
+  /** The velocity plane and its palette while velocity is drawn; null otherwise, so the rain holds what it always held. */
+  let velocity: { plane: WebGLTexture; ramp: WebGLTexture } | null = null;
+
+  /** The velocity plane up as it now is: the one that came, or one grey texel until one has. */
+  const putPlane = (): WebGLTexture => {
+    context.activeTexture(context.TEXTURE0 + UNITS.uVelocity);
+    return velocityTexture(context, loaded.header, landed?.plane ?? null);
+  };
+
+  const paint = (next: VolumePaint): string | null => {
+    if (!showsVelocity(next.quantity)) {
+      if (velocity) {
+        context.deleteTexture(velocity.plane);
+        context.deleteTexture(velocity.ramp);
+        velocity = null;
+      }
+      program = reflectivity;
+      return null;
+    }
+    const built = programFor(true);
+    if (typeof built === "string") return built;
+    if (!velocity) {
+      const plane = putPlane();
+      context.activeTexture(context.TEXTURE0 + UNITS.uVelocityRamp);
+      velocity = { plane, ramp: velocityRampTexture(context) };
+    }
+    program = built;
+    const motion = motionTakenOut(next);
+    context.useProgram(program);
+    context.uniform2f(context.getUniformLocation(program, "uMotion"), motion.speedMs, (motion.headingDeg * Math.PI) / 180);
+    return null;
+  };
 
   context.enable(context.BLEND);
   context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
 
+  const setVelocity = (next: CutawayVelocity | null): void => {
+    landed = next;
+    radarKm = radarInBox(loaded.header, next?.header) ?? [0, 0];
+    // The program's own copy, where it is built; one built later sets it then.
+    const built = programs.get(true);
+    if (built) {
+      context.useProgram(built);
+      context.uniform2fv(context.getUniformLocation(built, "uRadarKm"), radarKm);
+    }
+    if (velocity) {
+      context.deleteTexture(velocity.plane);
+      velocity.plane = putPlane();
+    }
+  };
+
   return {
+    paint,
+    setVelocity,
     render({ eye, target, planeNormal, planePoint }) {
       const forward: Vec3 = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
       const length = Math.hypot(...forward);
@@ -307,6 +417,8 @@ export function createRaymarcher(canvas: HTMLCanvasElement, loaded: Cutaway, col
       const r: Vec3 = [f[1] / rl, -f[0] / rl, 0];
       const u: Vec3 = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
 
+      context.useProgram(program);
+      const at = (name: string) => context.getUniformLocation(program, name);
       context.uniform3fv(at("uEye"), eye);
       context.uniform3fv(at("uForward"), f);
       context.uniform3fv(at("uRight"), r);

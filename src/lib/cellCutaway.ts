@@ -24,112 +24,27 @@
  * under a confident-looking cloud would not do the same job, because nobody
  * reads the caption over the render.
  *
- * ## The Wire Format
+ * ## Velocity, Apart
  *
- * `MCVX`, a version, a JSON header and then the voxels as interleaved bytes,
- * gzipped whole and served with `Content-Encoding: gzip`, so the browser has
- * already unwrapped it by the time this sees it and the page ships no
- * decompressor of its own.
+ * One radar's radial velocity through the same box, which the panels and
+ * the 3D map colour the storm by when a reader asks for the wind
+ * (`volumeVelocity.ts`), is an object of its own beside the volume, fetched
+ * only then (`loadVelocity`). How both are laid out, and read, is
+ * `volumeDecode.ts`.
  */
 import type { CellVolume } from "../api";
 import { tileBaseUrl } from "../urls";
 import { tracked } from "./progress";
 import { timedFetch } from "./timedFetch";
-import { locateStorm, STORM_DBZ } from "./stormFrame";
-import { parentOf, tileCode } from "./volumeBox";
+import { STORM_DBZ } from "./stormFrame";
+import { parentOf, parentVelocity, tileCode } from "./volumeBox";
+import { cutawayOf, decodeCutaway, decodeVelocity, velocityPath } from "./volumeDecode";
+import type { Cutaway, CutawayHeader, CutawayVelocity } from "./volumeDecode";
 
-const MAGIC = 0x5856434d; // "MCVX", little-endian
-
-/** What the header says about the box, once it has been read off the wire. */
-export interface CutawayHeader {
-  code: string;
-  reference_time: string;
-  /** Where the box is centred: its tile's middle in Mercator, or before tiles the storm's peak. */
-  lon: number;
-  lat: number;
-  nx: number;
-  ny: number;
-  nz: number;
-  /** Voxel size in metres, x then y then z. */
-  step_m: [number, number, number];
-  /** The box's corner relative to its centre, in metres. */
-  origin_m: [number, number, number];
-  /** Reflectivity is `byte / dbz_scale + dbz_floor`. */
-  dbz_floor: number;
-  dbz_scale: number;
-  /** Which radars contributed, by EUMETNET node code (older volumes: DWD's bare short name). */
-  sites: string[];
-  /** Mean confidence through the 3-to-8 km layer, 0 to 1. */
-  coverage: number;
-  /** The network whose composite the core was found in; absent on older volumes. */
-  network?: string | null;
-  /** 1: drawn but not openable; 2: the cutaway opens. Absent on older volumes, which were all openable. */
-  tier?: number | null;
-  /** The newest and the oldest sweep in the box, ISO; absent on older volumes. */
-  scanned_at?: string | null;
-  oldest_scan_at?: string | null;
-  /** The Web Mercator tile the box fills, z, x, y; absent on volumes from before tiles. */
-  tile?: [number, number, number] | null;
-  /**
-   * Voxels at each end of each axis that are the neighbouring tiles' ground:
-   * sampled, so the field interpolates across a seam, but never drawn as
-   * this box. Absent on volumes from before tiles, which have none.
-   */
-  apron?: [number, number, number] | null;
-}
-
-export interface Cutaway {
-  header: CutawayHeader;
-  /** Interleaved RG bytes, x fastest, ready for `texImage3D` unchanged. */
-  voxels: Uint8Array;
-  /** The box's size in metres, which is what the ray marches through. */
-  extentM: [number, number, number];
-  /**
-   * Where the storm is inside the box, in kilometres from its centre.
-   *
-   * The box is a fixed 40 by 40 by 16 km around the cell's centroid, and a
-   * storm rarely fills it: a camera framed on the box draws most cells as a
-   * speck in a lot of empty air. These two put the camera on the weather
-   * instead, which is the same problem `CellModel3D` solves with its frame.
-   * See `locateStorm`.
-   */
-  centreKm: [number, number, number];
-  halfKm: [number, number, number];
-}
-
-/** How big the box is on each axis, in metres, apron included: the texture's extent. */
-function extentOf(header: CutawayHeader): [number, number, number] {
-  return [
-    header.nx * header.step_m[0],
-    header.ny * header.step_m[1],
-    header.nz * header.step_m[2],
-  ];
-}
-
-/** `stormDbz` is what the storm's footprint is measured above; see `locateStorm`. */
-export function decodeCutaway(buffer: ArrayBuffer, stormDbz = STORM_DBZ): Cutaway {
-  const view = new DataView(buffer);
-  if (view.getUint32(0, true) !== MAGIC) throw new Error("not a volume");
-  const version = view.getUint32(4, true);
-  if (version !== 1) throw new Error(`unknown volume version ${version}`);
-
-  const headerLength = view.getUint32(8, true);
-  const header = JSON.parse(
-    new TextDecoder().decode(new Uint8Array(buffer, 12, headerLength)),
-  ) as CutawayHeader;
-
-  const voxels = new Uint8Array(buffer, 12 + headerLength);
-  const wanted = header.nx * header.ny * header.nz * 2;
-  if (voxels.length !== wanted) {
-    throw new Error(`volume is ${voxels.length} bytes, header wants ${wanted}`);
-  }
-  return cutawayOf(header, voxels, stormDbz);
-}
-
-/** A volume from its header and voxels, with its extent and its storm's frame worked out. */
-function cutawayOf(header: CutawayHeader, voxels: Uint8Array, stormDbz = STORM_DBZ): Cutaway {
-  return { header, voxels, extentM: extentOf(header), ...locateStorm(header, voxels, stormDbz) };
-}
+// The volume and its header are defined beside their decoder, where the tests
+// can reach them; every renderer has always imported them from here.
+export { decodeCutaway } from "./volumeDecode";
+export type { Cutaway, CutawayHeader, CutawayVelocity, VelocityHeader } from "./volumeDecode";
 
 /**
  * A volume that is not there any more: past its retention, or never built.
@@ -204,21 +119,202 @@ export async function loadOpenedCutaway(
   if (!tile || tile[0] < CORE_ZOOM || !volume.path.includes(own.header.code)) return own;
   const [z, x, y] = tile;
   const quad = [[x & ~1, y & ~1], [x | 1, y & ~1], [x & ~1, y | 1], [x | 1, y | 1]];
+  const paths = quad.map(([cx, cy]) => (
+    cx === x && cy === y ? volume.path : volume.path.replace(own.header.code, tileCode(z, cx, cy))
+  ));
   try {
-    const children = await Promise.all(quad.map(async ([cx, cy]) => {
+    const children = await Promise.all(quad.map(async ([cx, cy], i) => {
       if (cx === x && cy === y) return own;
-      const path = volume.path.replace(own.header.code, tileCode(z, cx, cy));
       try {
-        return await loadCutaway({ ...volume, path }, signal);
+        return await loadCutaway({ ...volume, path: paths[i] }, signal);
       } catch (error) {
         if (error instanceof VolumeGone) return null;
         throw error;
       }
     }));
     const stormDbz = volume.seed_dbz ?? STORM_DBZ;
-    return parentOf(own, children, (header, voxels) => cutawayOf(header, voxels, stormDbz));
+    const parent = parentOf(own, children, (header, voxels) => cutawayOf(header, voxels, stormDbz));
+    // What it is made of, for its velocity to be made of theirs (`loadOpenedVelocity`).
+    const { nx, ny, nz, apron } = own.header;
+    parent.quad = {
+      paths: paths.map((path, i) => (children[i] ? path : null)),
+      opened: quad.findIndex(([cx, cy]) => cx === x && cy === y),
+      child: { nx, ny, nz, apron },
+    };
+    return parent;
   } catch (error) {
     if (signal?.aborted) throw error;
     return own;
+  }
+}
+
+/** An answer for a velocity object that was neither the object nor "none": a failure, which a later ask may get past. */
+class VelocityRefused extends Error {
+  readonly status: number;
+
+  constructor(path: string, status: number) {
+    super(`velocity ${path}: ${status}`);
+    this.name = "VelocityRefused";
+    this.status = status;
+  }
+}
+
+/**
+ * Pull one volume's velocity down, for a volume of size `size`: its plane,
+ * or null where it has none.
+ *
+ * None without asking where the list says so (`velocity_site` null).
+ * Otherwise asked for at `velocityPath`, where 403 and 404 mean none: a
+ * volume without velocity has no object there. That covers a volume whose
+ * list did not say, an older list or a path built here, such as an earlier
+ * scan's or a core tile's siblings. An object that does not fit the volume
+ * is none too (`decodeVelocity`). Any other answer, and a network that is
+ * not there, is a failure, thrown.
+ */
+export function loadVelocity(
+  volume: { path: string; velocity_site?: string | null },
+  size: Pick<CutawayHeader, "nx" | "ny" | "nz">,
+  signal?: AbortSignal,
+): Promise<CutawayVelocity | null> {
+  const path = velocityPath(volume.path);
+  if (volume.velocity_site === null || path === null) return Promise.resolve(null);
+  return tracked(path, async () => {
+    const response = await timedFetch(`${tileBaseUrl}/${path}`, { signal });
+    if (response.status === 403 || response.status === 404) return null;
+    if (!response.ok) throw new VelocityRefused(path, response.status);
+    return decodeVelocity(await response.arrayBuffer(), size);
+  });
+}
+
+/**
+ * The velocity of a volume the panels show (`loadOpenedCutaway`): its own,
+ * or for a core tile's parent, its four tiles' stitched as its voxels are
+ * (`parentVelocity`). A sibling's that would not load leaves its quarter
+ * grey; the opened tile's own failing fails it all, to be asked again.
+ */
+export async function loadOpenedVelocity(
+  volume: CellVolume, cutaway: Cutaway, signal?: AbortSignal,
+): Promise<CutawayVelocity | null> {
+  const quad = cutaway.quad;
+  if (!quad) return loadVelocity(volume, cutaway.header, signal);
+  // The opened tile's radar is the picture's: without it, none of theirs is drawn.
+  if (volume.velocity_site === null) return null;
+  const velocities = await Promise.all(quad.paths.map(async (path, i) => {
+    if (path === null) return null;
+    if (i === quad.opened) return loadVelocity(volume, quad.child, signal);
+    try {
+      return await loadVelocity({ path }, quad.child, signal);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      return null;
+    }
+  }));
+  return parentVelocity(quad.child, velocities, quad.opened);
+}
+
+/**
+ * The opened volume's velocity, for the panels that show it, the cutaway
+ * and the CAPPI: fetched once and shared while either is open, by the
+ * volume's path and the size of the box drawn (a core tile's parent, or the
+ * tile alone where a sibling would not load), which the plane has to fit.
+ * The download is called off, and what came down let go of, once the last
+ * panel holding it lets go. One that failed is let go of at once, so the
+ * next ask fetches again.
+ */
+const openedVelocities = new Map<string, {
+  users: number; abort: AbortController; velocity: Promise<CutawayVelocity | null>;
+}>();
+
+/** A panel's share of its opened volume's velocity; see `openedVelocities`. */
+export interface VelocityHold {
+  velocity: Promise<CutawayVelocity | null>;
+  /** Done with it: the last one to let go calls the download off. Safe to call more than once. */
+  release(): void;
+}
+
+/** Take a share of the opened volume's velocity, fetching it if no panel has; see `openedVelocities`. */
+export function holdOpenedVelocity(volume: CellVolume, cutaway: Cutaway): VelocityHold {
+  const { nx, ny, nz } = cutaway.header;
+  const key = `${volume.path} ${nx}x${ny}x${nz}`;
+  let entry = openedVelocities.get(key);
+  if (!entry) {
+    const abort = new AbortController();
+    const made = { users: 0, abort, velocity: loadOpenedVelocity(volume, cutaway, abort.signal) };
+    made.velocity.catch(() => {
+      if (openedVelocities.get(key) === made) openedVelocities.delete(key);
+    });
+    openedVelocities.set(key, made);
+    entry = made;
+  }
+  const held = entry;
+  held.users += 1;
+  let released = false;
+  return {
+    velocity: held.velocity,
+    release() {
+      if (released) return;
+      released = true;
+      held.users -= 1;
+      if (held.users > 0) return;
+      held.abort.abort();
+      if (openedVelocities.get(key) === held) openedVelocities.delete(key);
+    },
+  };
+}
+
+/**
+ * A panel's velocity for the volume it opened: asked for only while the
+ * storm is coloured by the wind (`want`), shared with the other panel
+ * (`holdOpenedVelocity`), and handed to the panel once it has come. One
+ * that would not come down is not asked for again until `retry`, which the
+ * panel calls on its next way into a velocity quantity and on a wake.
+ */
+export class PanelVelocity {
+  /** What is known of it: the plane, none (null), or not yet (undefined). */
+  known: CutawayVelocity | null | undefined = undefined;
+
+  private hold: VelocityHold | null = null;
+
+  private failed = false;
+
+  /** Told the velocity once it has come: the plane, or null for none. */
+  private readonly landed: (velocity: CutawayVelocity | null) => void;
+
+  constructor(landed: (velocity: CutawayVelocity | null) => void) {
+    this.landed = landed;
+  }
+
+  /** Ask for it, unless it is known, on its way, or failed since the last `retry`; the panel's own abort lets go of it. */
+  want(volume: CellVolume, cutaway: Cutaway, signal?: AbortSignal): void {
+    if (this.known !== undefined || this.hold || this.failed || signal?.aborted) return;
+    const hold = holdOpenedVelocity(volume, cutaway);
+    this.hold = hold;
+    signal?.addEventListener("abort", () => {
+      if (this.hold === hold) this.forget();
+    }, { once: true });
+    hold.velocity.then((velocity) => {
+      if (this.hold !== hold) return;
+      this.known = velocity;
+      this.landed(velocity);
+    }, () => {
+      // Drawn grey meanwhile; nothing on screen claims a radar.
+      if (this.hold !== hold) return;
+      hold.release();
+      this.hold = null;
+      this.failed = true;
+    });
+  }
+
+  /** Let one that failed be asked for again. */
+  retry(): void {
+    this.failed = false;
+  }
+
+  /** Let go of it, and of what was known: another volume, or the panel gone. */
+  forget(): void {
+    this.hold?.release();
+    this.hold = null;
+    this.known = undefined;
+    this.failed = false;
   }
 }

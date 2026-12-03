@@ -23,6 +23,8 @@ import type {
   CellTrackProperties, RadarVolume, Storm, StormDetail, TrackerFeature, TrackerTrack,
 } from "../api";
 import { withKnownVolume } from "./cellTrack";
+import { resolveMotion } from "./srvMotion";
+import type { ManualMotion, SrvMotion } from "./srvMotion";
 
 /** The products a storm's tracks come from, as `properties.tracks` names them. */
 export const KONRAD3D = "dwd/konrad3d";
@@ -310,6 +312,20 @@ export function motionOf(selection: StormSelection): { speedMs: number; headingD
   const heading = last?.heading_deg ?? selection.summary?.properties.heading_deg ?? null;
   if (speed === null || heading === null || speed === undefined || heading === undefined) return null;
   return { speedMs: speed / 3.6, headingDeg: heading };
+}
+
+/**
+ * The motion storm-relative velocity takes out, and whose, wherever SRV is
+ * drawn (a radar's sweep in site mode, the storm volumes), and whether the
+ * selected storm says how it moves: `resolveMotion`'s rule, given the
+ * selection. One rule for both, so a motion set by hand on the radar tray
+ * is the one the volumes take out too (`srvMotionInUse` in stores.ts).
+ */
+export function srvMotionOf(
+  selection: StormSelection | null, manual: ManualMotion, prefersManual: boolean,
+): { srv: SrvMotion; stormMoves: boolean } {
+  const stormMotion = selection ? motionOf(selection) : null;
+  return { srv: resolveMotion(stormMotion, manual, prefersManual), stormMoves: stormMotion !== null };
 }
 
 /**

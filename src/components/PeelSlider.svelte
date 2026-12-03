@@ -25,15 +25,31 @@ export const PEEL_MAX_WIDTH = 560;
  * card, and the credits. At its end, how the storms are drawn (StylePicker),
  * so the edge stays one strip of controls. Which scan the storms are from is
  * Studio's to choose (StudioTimeline); the map here is always the newest.
+ *
+ * At its start, what the storms are coloured by (`volumeQuantity`), so the
+ * map can be switched to the wind without a storm open; the storm's panel
+ * offers the same choice in words. Here in the radar's own shorthand, dBZ,
+ * V and SRV, each with its whole name on hover and for a screen reader. In
+ * the panel's words the three took 237 of the 377 pixels an iPhone 15 gives
+ * the strip, more than the slider's 227; in shorthand they take 102 and
+ * leave the slider 123, and 90 on a phone 360 pixels wide (measured
+ * 2026-11-06), which a thumb can still drag. With the pickers at the other
+ * end as well (features.ts) the slider kept 97, so on a phone the parts
+ * stand 8 pixels apart rather than 12, which gives it 109 (measured
+ * 2026-12-03, the UI tests' iPhone 15). The peel works on reflectivity in
+ * every mode, since that is what a storm's shape is made of, so its track
+ * stays in the reflectivity palette.
  */
 import { onDestroy } from "svelte";
 import { _ } from "svelte-i18n";
-import { cloudStyle, peelLevel, peelManual, peelTop, radarColormap } from "../stores";
+import { cloudStyle, peelLevel, peelManual, peelTop, radarColormap, volumeQuantity } from "../stores";
 import { dbzColour } from "../lib/cellVolume";
 import { STYLE_FIELD } from "../lib/cloudStyle";
+import { VOLUME_QUANTITIES } from "../lib/volumeVelocity";
 import { faCubes } from "@fortawesome/free-solid-svg-icons/faCubes";
 import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDeparture";
 import Icon from "./Icon.svelte";
+import Segmented from "./Segmented.svelte";
 import StylePicker from "./StylePicker.svelte";
 import { FEATURES } from "../features";
 
@@ -53,6 +69,12 @@ $: track = `linear-gradient(to right, ${
   }).join(", ")
 })`;
 
+$: quantities = VOLUME_QUANTITIES.map((value) => ({
+  value,
+  label: $_(`guide_3d.quantity.${value}`),
+  title: $_(`site.quantity.${value}`),
+}));
+
 function moved(event: Event) {
   peelManual.set(true);
   peelLevel.set(Number((event.currentTarget as HTMLInputElement).value));
@@ -65,6 +87,10 @@ onDestroy(() => document.documentElement.style.removeProperty("--mc-peel-h"));
 
 <div class="peel glass glass-tray" bind:offsetHeight={height}
   style:max-width={`${PEEL_MAX_WIDTH}px`}>
+  <span class="quantity">
+    <Segmented compact options={quantities} value={$volumeQuantity} label={$_("guide_3d.quantity_group")}
+      on:change={(event) => volumeQuantity.set(event.detail)} />
+  </span>
   <span class="label" aria-hidden="true">{$_("guide_3d.peel")}</span>
   <input
     type="range"
@@ -110,11 +136,19 @@ onDestroy(() => document.documentElement.style.removeProperty("--mc-peel-h"));
     box-sizing: border-box;
     height: var(--mc-control);
     margin: 0 auto;
-    /* The pickers' pills at the end, as far in from it as from the top and bottom. */
-    padding: 0 calc((var(--mc-control) - var(--mc-pill-h)) / 2) 0 16px;
+    /* The segments at the start and the pickers' pills at the end, each as far
+       in from its end as from the top and bottom. */
+    padding: 0 calc((var(--mc-control) - var(--mc-pill-h)) / 2);
     border-radius: var(--mc-radius-pill);
     color: var(--mc-text);
     font: 600 13px/1 var(--mc-font);
+  }
+  /* On a phone the segments take room the slider needs beside the pills at
+     the end: the parts closer together, the slider keeps a thumb's width. */
+  @media (max-width: 620px) {
+    .peel {
+      gap: 8px;
+    }
   }
   .pickers {
     flex: none;
@@ -124,6 +158,10 @@ onDestroy(() => document.documentElement.style.removeProperty("--mc-peel-h"));
   }
   .label {
     flex: none;
+  }
+  .quantity {
+    flex: none;
+    display: flex;
   }
   /* The ways into the flight and into Studio, at the tray's end: pills as the style picker's is. */
   .studio {

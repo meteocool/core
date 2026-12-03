@@ -10,6 +10,7 @@
  * A desktop browser has the room, so only handheld devices are held back.
  */
 import { DeviceDetect as dd } from "./DeviceDetect";
+import type { VolumeQuantity } from "./volumeVelocity";
 
 /**
  * The layer types MapLibre draws into a texture and drapes over the terrain.
@@ -244,4 +245,40 @@ export function mapPixelRatio(devicePixelRatio: number, handheld: boolean, fullR
  */
 export function drapeAnchor(layers: readonly { id: string; type: string }[]): string | undefined {
   return layers.find((layer) => !DRAPED.has(layer.type))?.id;
+}
+
+/** One tile's voxels as its volume holds them: 104 across, a neighbour's voxel at each side, and 32 up. */
+const TILE_VOXELS = 106 * 106 * 32;
+/** One core's tile or one coarse tile: half as many voxels across. */
+const CORE_VOXELS = 54 * 54 * 32;
+/** One box's from before tiles. */
+const BOX_VOXELS = 160 * 160 * 32;
+
+/**
+ * How many bytes of 3D texture a voxel of a storm volume takes on the 3D
+ * map's GPU while `quantity` is drawn: two for the reflectivity and
+ * confidence (RG8), and in the velocity modes one more for the velocity
+ * plane (R8), fetched and uploaded only then (lib/volumeVelocity.ts).
+ *
+ * Not for a volume the list says has no velocity (`velocity_site` null):
+ * nothing is fetched for it, and it is drawn grey from a single texel. One
+ * whose list entry does not say, an older list or a path built here, is
+ * counted as having it, so the budget errs on the side of holding less.
+ */
+export function bytesPerVoxel(quantity: VolumeQuantity, velocitySite?: string | null): number {
+  return quantity !== "reflectivity" && velocitySite !== null ? 3 : 2;
+}
+
+/**
+ * The 3D textures one listed volume takes on the 3D map's GPU while
+ * `quantity` is drawn, which the map's budget (`RESIDENT_BYTES`,
+ * caps/Cells3DCapability.ts) is counted in.
+ */
+export function volumeTextureBytes(
+  volume: { tile?: readonly number[] | null; velocity_site?: string | null },
+  quantity: VolumeQuantity,
+): number {
+  // A core's tile and a coarse tile are both half a tile's voxels across.
+  const voxels = !volume.tile ? BOX_VOXELS : volume.tile[0] === 10 ? TILE_VOXELS : CORE_VOXELS;
+  return voxels * bytesPerVoxel(quantity, volume.velocity_site);
 }

@@ -3,7 +3,7 @@ import { fetchSweeps, quietly } from "../api";
 import type { Progress } from "../api";
 import {
   archiveStep, archiveWindow, capLatestObservation, capTimeIndicator, compositeDim, radarColormap, selectedStorm, siteMarksVisible, siteMode,
-  siteSweepView, srvManualMotion, srvPrefersManual,
+  siteSweepView, srvManualMotion, srvMotionInUse, srvPrefersManual,
 } from "../stores";
 import { tileBaseUrl } from "../urls";
 import { decodeSweep, readBin, SweepGone } from "./sweep";
@@ -13,8 +13,6 @@ import type { BinAt, SweepGeometry } from "./sweepGeometry";
 import { aheadOf, listedFor, lowestOnly, offeredQuantities, QUANTITIES, sameMode, settledMode, sweepAt, tiltNear } from "./siteSweeps";
 import type { ListedScan, ListedSite, OfferedTilt, SiteMode, SiteSweepView } from "./siteSweeps";
 import { beamHeightKm, radarSite } from "./radarSites";
-import { motionOf } from "./stormSelection";
-import { resolveMotion } from "./srvMotion";
 import { timedFetch } from "./timedFetch";
 import type { SiteSweepLayer } from "../layers/siteSweep";
 import type { RadarSiteMarks } from "../layers/radarSiteMarks";
@@ -150,14 +148,13 @@ export default class SiteSweepManager {
     return { bin, reading, quantity: mode.quantity, header };
   }
 
-  /** What SRV takes out, and whether a selected storm says how it moves, as the tray reads them. */
+  /**
+   * What SRV takes out, and whether a selected storm says how it moves, as
+   * the tray reads them: the page's one motion, which the storm volumes take
+   * out too (`srvMotionInUse`).
+   */
   private motion(): Pick<SiteSweepView, "srv" | "stormMoves"> {
-    const storm = get(selectedStorm);
-    const stormMotion = storm ? motionOf(storm) : null;
-    return {
-      srv: resolveMotion(stormMotion, get(srvManualMotion), get(srvPrefersManual)),
-      stormMoves: stormMotion !== null,
-    };
+    return get(srvMotionInUse);
   }
 
   /**

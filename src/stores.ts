@@ -17,10 +17,11 @@ import { derived, readable, writable } from "svelte/store";
 import type { CellTrackProperties, Storm, StormGroup } from "./api";
 import type { Section } from "./lib/section";
 import type { CountryNetwork } from "./api/events";
-import { withCell, type StormSelection } from "./lib/stormSelection";
+import { srvMotionOf, withCell, type StormSelection } from "./lib/stormSelection";
 import { windowStep } from "./lib/archive";
 import type { ArchiveWindow } from "./lib/archive";
 import type { ServiceStatus } from "./lib/status";
+import type { VolumeQuantity } from "./lib/volumeVelocity";
 
 // XXX basically a list of places where global state was chosen instead of an actual, working
 // abstraction.
@@ -641,6 +642,24 @@ export const srvManualMotion = writable<ManualMotion>(DEFAULT_MANUAL_MOTION);
  * this page load: selecting a storm next time takes its motion again.
  */
 export const srvPrefersManual = writable<boolean>(false);
+/**
+ * The motion storm-relative velocity takes out, and whose, for every picture
+ * that draws it: the open radar's sweep and the storm volumes alike. The
+ * selected storm's where it says one and the reader has not asked for their
+ * own, else the one set by hand (lib/srvMotion.ts).
+ */
+export const srvMotionInUse = derived(
+  [selectedStorm, srvManualMotion, srvPrefersManual],
+  ([storm, manual, prefersManual]) => srvMotionOf(storm, manual, prefersManual),
+);
+/**
+ * What the storm volumes are coloured by, the cutaway, the CAPPI and every
+ * cloud on the 3D map alike: reflectivity, radial velocity, or velocity
+ * relative to the storm (lib/volumeVelocity.ts). For this page load, as
+ * `srvPrefersManual` is: a reader opens on the rain, which every storm has,
+ * and asks for the wind, which not every storm has.
+ */
+export const volumeQuantity = writable<VolumeQuantity>("reflectivity");
 /**
  * How strongly the composites are drawn, 0 to 1: dimmed under an open
  * radar's own sweep, so the one does not drown in the other. Below 1 they

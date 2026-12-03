@@ -50,6 +50,12 @@
     "pill": "Legend",
     "peel": "Peel",
     "peel_aria": "Peel the storms down to their cores",
+    "quantity_group": "What the storms are coloured by",
+    "quantity": {
+      "reflectivity": "dBZ",
+      "velocity": "V",
+      "srv": "SRV"
+    },
     "controls": "Controls",
     "drag": "Drag",
     "move": "Move the map",
@@ -68,6 +74,8 @@
     "clouds": "Storm clouds",
     "clouds_body": "Radar echo in 3D, coloured by strength. The peel leaves out the faint outside of each, towards its core.",
     "scale_aria": "Reflectivity from {min} to {max} dBZ",
+    "clouds_wind_body": "Radar echo in 3D, coloured by the wind along the nearest radar's beam: green toward it, red away, grey where it measured none. Each peels down to its core and grows back.",
+    "wind_scale_aria": "Radial velocity from {max} m/s toward the radar to {max} m/s away",
     "box": "Boxes",
     "box_body": "The space a storm opens into, coloured by its peak. Click inside it to open the storm. Greyed while the radar is a scan ahead of it.",
     "cut": "Cut open",
@@ -1000,7 +1008,16 @@
       "not_openable": "Not seen well enough to cut open: the radars' beams cover too little of the 3–8 km layer. Drawn on the map, but no cutaway.",
       "cappi_height": "Height of the slice",
       "cappi_caption": "Everything above {km} km cut away. Drag up or down to hold a height.",
-      "open_radar": "Open the {radar} radar"
+      "open_radar": "Open the {radar} radar",
+      "velocity": {
+        "group": "What the storm is coloured by",
+        "legend": "Green toward the radar, red away",
+        "from": "velocity from {radar}",
+        "nyquist": "Nyquist {value} m/s",
+        "not_unfolded": "not unfolded",
+        "none": "No radar's velocity reaches this storm",
+        "relative": "relative to {speed} km/h {direction}"
+      }
     },
     "cut": {
       "north_south": "cut north to south",

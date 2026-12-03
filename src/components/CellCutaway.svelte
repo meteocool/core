@@ -39,13 +39,20 @@
  * voxel, so unsampled air fades out rather than ending in a crisp
  * surface. The label under the canvas says so, because a reader who cannot
  * tell this from the measured view will over-read it.
+ *
+ * Coloured by reflectivity, or by the wind one radar measured in it
+ * (`volumeQuantity`, lib/volumeVelocity.ts): the same storm either way,
+ * only its colours change. The panel puts the choice under it, with a line
+ * naming the radar, which it learns from here (`velocity`).
  */
 import { onDestroy, onMount, tick } from "svelte";
 import { _ } from "svelte-i18n";
-import { loadOpenedCutaway } from "../lib/cellCutaway";
+import { loadOpenedCutaway, PanelVelocity } from "../lib/cellCutaway";
 import { createRaymarcher, type Raymarcher } from "../lib/volumeRaymarch";
-import type { Cutaway } from "../lib/cellCutaway";
-import { cutRotationDeg, cutSweepDeg, radarColormap } from "../stores";
+import type { Cutaway, VelocityHeader } from "../lib/cellCutaway";
+import { repaints, showsVelocity } from "../lib/volumeVelocity";
+import type { VolumePaint } from "../lib/volumeVelocity";
+import { cutRotationDeg, cutSweepDeg, radarColormap, srvMotionInUse, volumeQuantity } from "../stores";
 import { stopSweep } from "../lib/cutSweep";
 import { cutLabel, cutSnapLabels, normaliseCut } from "../lib/cutAngle";
 import { isAbort } from "../lib/timedFetch";
@@ -66,6 +73,13 @@ export let volume: CellVolume;
 export let headingDeg: number | null = null;
 export let width = 320;
 export let height = 210;
+/**
+ * The loaded volume's velocity radar, as its velocity object says, for the
+ * line the panel shows under the choice of colouring: null for a volume
+ * known to have none, undefined until that is known, which it is only once
+ * the storm has been coloured by the wind. Bindable.
+ */
+export let velocity: VelocityHeader | null | undefined = undefined;
 
 let canvas: HTMLCanvasElement;
 let cutaway: Cutaway | null = null;
@@ -126,7 +140,10 @@ function start(loaded: Cutaway): void {
     reportShown("cutaway", new Error(made), { path: volume.path });
     return;
   }
+  // Coloured as chosen before its first frame: the assignment runs `repaint`.
+  painted = null;
   raymarcher = made;
+  if (velocities.known !== undefined) made.setVelocity(velocities.known);
 
   render = () => {
     // Along the track by default, turned by however far the reader has dragged
@@ -205,6 +222,36 @@ $: if (render) {
   requestDraw();
 }
 
+/** What the storm is coloured by, and the motion storm-relative velocity takes out. */
+let paint: VolumePaint;
+$: paint = { quantity: $volumeQuantity, motion: $srvMotionInUse.srv.motion };
+/** What the raymarcher was last told, so a change that changes no pixel draws nothing. */
+let painted: VolumePaint | null = null;
+$: if (raymarcher && repaints(painted, paint)) repaint(paint);
+
+/** Colour it so from the next frame; a velocity program that will not build leaves it in reflectivity, reported. */
+function repaint(next: VolumePaint): void {
+  painted = next;
+  const problem = raymarcher?.paint(next);
+  if (problem) reportShown("cutaway", new Error(problem), { path: volume.path, quantity: next.quantity });
+  requestDraw();
+}
+
+/*
+ * The volume's velocity, an object of its own, asked for only while the
+ * storm is coloured by the wind and shared with the CAPPI's panel. Grey
+ * until it comes, and drawn from the frame after.
+ */
+const velocities = new PanelVelocity((landed) => {
+  velocity = landed?.header ?? null;
+  raymarcher?.setVelocity(landed);
+  requestDraw();
+});
+$: wantsVelocity = showsVelocity($volumeQuantity);
+// Out of the wind, one that would not come down is asked for again on the way back in.
+$: if (!wantsVelocity) velocities.retry();
+$: if (cutaway && wantsVelocity) velocities.want(volume, cutaway, controller?.signal);
+
 function onPointerDown(event: PointerEvent): void {
   dragging = true;
   dragFrom = event.clientX;
@@ -244,6 +291,8 @@ function onKey(event: KeyboardEvent): void {
  */
 function load(): void {
   controller?.abort();
+  velocities.forget();
+  velocity = undefined;
   controller = new AbortController();
   failed = null;
   retryable = false;
@@ -265,7 +314,14 @@ function load(): void {
     });
 }
 
-const unsubscribeWake = onWake(() => { if (retryable) load(); });
+const unsubscribeWake = onWake(() => {
+  if (retryable) {
+    load();
+    return;
+  }
+  velocities.retry();
+  if (cutaway && wantsVelocity) velocities.want(volume, cutaway, controller?.signal);
+});
 
 onMount(() => {
   still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -286,6 +342,7 @@ onMount(() => {
 onDestroy(() => {
   unsubscribeWake();
   controller?.abort();
+  velocities.forget();
   if (frame) cancelAnimationFrame(frame);
   raymarcher?.dispose();
 });

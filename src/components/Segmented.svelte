@@ -19,8 +19,11 @@
 import { createEventDispatcher, onDestroy, onMount, tick } from "svelte";
 import { haptic } from "../lib/haptics";
 
-/** The options, in order. */
-export let options: Array<{ value: T; label: string }> = [];
+/**
+ * The options, in order. `title`, where a label is short for something, is
+ * the whole name: shown on hover and read out in place of the label.
+ */
+export let options: Array<{ value: T; label: string; title?: string }> = [];
 /** The chosen one. Bindable. */
 export let value: T;
 /** What the group is, for assistive tech. */
@@ -350,6 +353,8 @@ onDestroy(() => {
       class:on={dragging ? hovered === option.value : option.value === value}
       aria-checked={option.value === value}
       tabindex={option.value === value ? 0 : -1}
+      title={option.title}
+      aria-label={option.title}
       bind:this={buttons[i]}
       on:click={() => onClick(option.value)}>{option.label}</button>
   {/each}

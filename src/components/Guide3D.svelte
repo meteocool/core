@@ -11,7 +11,9 @@
  * the pill is the way back to it.
  *
  * The swatches are drawn from the same constants and the same palette the map
- * paints with, so the legend cannot drift from what it explains.
+ * paints with, so the legend cannot drift from what it explains: while the
+ * storms are coloured by the wind (`volumeQuantity`), the clouds' scale is
+ * the velocity palette's, and says what green and red are.
  *
  * In the wrappers too, whose native chrome has no legend. On a phone it
  * starts as the pill, and gives way to the storm's sheet, which is where that
@@ -22,9 +24,11 @@ import { get } from "svelte/store";
 import { fade, scale } from "svelte/transition";
 import { _ } from "svelte-i18n";
 import CloseDisc from "./CloseDisc.svelte";
-import { cells3dVisible, cloudStyle, radarColormap, selectedStorm, smallScreen } from "../stores";
+import { cells3dVisible, cloudStyle, radarColormap, selectedStorm, smallScreen, volumeQuantity } from "../stores";
 import { dbzColour, dbzStops } from "../lib/cellVolume";
 import { hullTint, shellLevels, STYLE_FIELD } from "../lib/cloudStyle";
+import { volumeVelocityTable } from "../colormaps";
+import { showsVelocity } from "../lib/volumeVelocity";
 import { BAND_NAMES } from "../lib/cellMetrics";
 import { SEVERITY_COLOURS } from "../layers/cells";
 import { VERTICAL_SCALE } from "../layers/terrain";
@@ -98,6 +102,20 @@ $: ramp = $cloudStyle === "shells"
     ? `linear-gradient(to right, ${Array.from({ length: 13 }, (_unused, i) => SCALE_MIN + i * 5)
       .map((dbz) => `${hull(dbz, $radarColormap)} ${at(dbz)}%`).join(", ")})`
     : `linear-gradient(to right, ${dbzStops($radarColormap).map(([dbz, colour]) => `${colour} ${at(dbz)}%`).join(", ")})`;
+
+/** The radial wind the velocity scale spans, m/s, toward the radar negative; past it the palette washes out. */
+const WIND_MAX = 30;
+const WIND_TICKS = [-20, 0, 20];
+const windAt = (ms: number) => ((ms + WIND_MAX) / (2 * WIND_MAX)) * 100;
+/** The velocity palette, a stop every metre a second: its byte is (v / 0.5) + 128. */
+const windRamp = `linear-gradient(to right, ${
+  Array.from({ length: 2 * WIND_MAX + 1 }, (_unused, i) => {
+    const ms = i - WIND_MAX;
+    const [r, g, b] = volumeVelocityTable()[128 + ms * 2];
+    return `rgb(${r}, ${g}, ${b}) ${windAt(ms)}%`;
+  }).join(", ")
+})`;
+$: wind = showsVelocity($volumeQuantity);
 
 /* A cloud is three shells, faint envelope to strong core, as the map shades
    one, in the palette the settings name. */
@@ -272,17 +290,31 @@ const compass = !dd.isApp();
           <svg class="swatch" viewBox="0 0 32 24" aria-hidden="true">{@render cloud(shells)}</svg>
           <div>
             <strong>{$_("guide_3d.clouds")}</strong>
-            <span>{$_("guide_3d.clouds_body")}</span>
-            <span class="style">{$_(`style_3d.${$cloudStyle}`)}: {$_(`style_3d.${$cloudStyle}_body`)}</span>
-            <div class="scale" role="img" aria-label={$_("guide_3d.scale_aria", { values: { min: SCALE_MIN, max: SCALE_MAX } })}>
-              <div class="ramp" style:background={ramp}></div>
-              <div class="ticks" aria-hidden="true">
-                {#each TICKS as tick (tick)}
-                  <span style:left="{at(tick)}%">{tick}</span>
-                {/each}
-                <span class="unit">dBZ</span>
+            {#if wind}
+              <span>{$_("guide_3d.clouds_wind_body")}</span>
+              <span class="style">{$_(`style_3d.${$cloudStyle}`)}: {$_(`style_3d.${$cloudStyle}_body`)}</span>
+              <div class="scale" role="img" aria-label={$_("guide_3d.wind_scale_aria", { values: { max: WIND_MAX } })}>
+                <div class="ramp" style:background={windRamp}></div>
+                <div class="ticks" aria-hidden="true">
+                  {#each WIND_TICKS as tick (tick)}
+                    <span style:left="{windAt(tick)}%">{tick}</span>
+                  {/each}
+                  <span class="unit">m/s</span>
+                </div>
               </div>
-            </div>
+            {:else}
+              <span>{$_("guide_3d.clouds_body")}</span>
+              <span class="style">{$_(`style_3d.${$cloudStyle}`)}: {$_(`style_3d.${$cloudStyle}_body`)}</span>
+              <div class="scale" role="img" aria-label={$_("guide_3d.scale_aria", { values: { min: SCALE_MIN, max: SCALE_MAX } })}>
+                <div class="ramp" style:background={ramp}></div>
+                <div class="ticks" aria-hidden="true">
+                  {#each TICKS as tick (tick)}
+                    <span style:left="{at(tick)}%">{tick}</span>
+                  {/each}
+                  <span class="unit">dBZ</span>
+                </div>
+              </div>
+            {/if}
           </div>
         </li>
         <li>

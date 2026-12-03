@@ -48,6 +48,12 @@
     "pill": "Legende",
     "peel": "Schälen",
     "peel_aria": "Gewitter bis auf ihren Kern abschälen",
+    "quantity_group": "Wonach die Gewitter eingefärbt sind",
+    "quantity": {
+      "reflectivity": "dBZ",
+      "velocity": "V",
+      "srv": "SRV"
+    },
     "controls": "Bedienung",
     "drag": "Ziehen",
     "move": "Karte verschieben",
@@ -66,6 +72,8 @@
     "clouds": "Gewitterwolken",
     "clouds_body": "Radarecho in 3D, nach Stärke eingefärbt. Das Schälen lässt bei jeder das schwache Äußere weg, bis hin zum Kern.",
     "scale_aria": "Reflektivität von {min} bis {max} dBZ",
+    "clouds_wind_body": "Radarecho in 3D, nach dem Wind entlang des Strahls des nächsten Radars eingefärbt: grün zum Radar hin, rot vom Radar weg, grau wo es keinen gemessen hat. Jede schält sich bis auf den Kern ab und wächst wieder.",
+    "wind_scale_aria": "Radialgeschwindigkeit von {max} m/s zum Radar hin bis {max} m/s vom Radar weg",
     "box": "Kästen",
     "box_body": "Der Raum, in den sich ein Gewitter öffnet, nach Spitzenwert eingefärbt. Klicke hinein, um es zu öffnen. Ausgegraut, solange das Radar einen Scan weiter ist.",
     "cut": "Aufgeschnitten",
@@ -396,7 +404,16 @@
       "not_openable": "Nicht gut genug erfasst, um es aufzuschneiden: Die Radarstrahlen decken die 3–8-km-Schicht zu wenig ab. Auf der Karte gezeichnet, aber kein Schnitt.",
       "cappi_height": "Höhe des Schnitts",
       "cappi_caption": "Alles oberhalb von {km} km ist weggeschnitten. Nach oben oder unten ziehen, um eine Höhe festzuhalten.",
-      "open_radar": "Radar {radar} öffnen"
+      "open_radar": "Radar {radar} öffnen",
+      "velocity": {
+        "group": "Wonach das Gewitter eingefärbt ist",
+        "legend": "Grün zum Radar hin, rot vom Radar weg",
+        "from": "Geschwindigkeit von {radar}",
+        "nyquist": "Nyquist {value} m/s",
+        "not_unfolded": "nicht entfaltet",
+        "none": "Kein Radar misst die Geschwindigkeit in diesem Gewitter",
+        "relative": "relativ zu {speed} km/h {direction}"
+      }
     },
     "cut": {
       "north_south": "Schnitt von Nord nach Süd",

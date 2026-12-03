@@ -760,6 +760,18 @@
             "description": "1: drawn on the map but not openable, its coverage below the floor; 2: the cutaway opens",
             "title": "Tier",
             "type": "integer"
+          },
+          "velocity_site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The radar whose radial velocity is published with the volume, by EUMETNET node code: the nearest that reached it. The velocity is an object of its own, at `path` with the extension `mcvv` in place of `mcvx`: one byte a voxel, in the volume's own order. Null when the volume has none, and nothing is at that path then",
+            "title": "Velocity Site"
           }
         },
         "required": [
@@ -2210,6 +2222,18 @@
             ],
             "description": "The Web Mercator tile the box fills, as z, x, y; absent on volumes from before tiles",
             "title": "Tile"
+          },
+          "velocity_site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The radar whose radial velocity is published with the volume, by EUMETNET node code: the nearest that reached it. The velocity is an object of its own, at `path` with the extension `mcvv` in place of `mcvx`: one byte a voxel, in the volume's own order. Null when the volume has none, and nothing is at that path then",
+            "title": "Velocity Site"
           }
         },
         "required": [

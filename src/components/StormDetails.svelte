@@ -44,6 +44,7 @@ import StormLineage from "./StormLineage.svelte";
 import { severityColour } from "../layers/cells";
 import CellModel3D from "./CellModel3D.svelte";
 import CellCutaway from "./CellCutaway.svelte";
+import VolumeQuantityPicker from "./VolumeQuantityPicker.svelte";
 import SliceDial from "./SliceDial.svelte";
 import StormPanel from "./StormPanel.svelte";
 import SourceBadge from "./SourceBadge.svelte";
@@ -63,6 +64,7 @@ import type { StormSelection } from "../lib/stormSelection";
 import { forecastCell } from "../lib/stormMarks";
 import type { CellStep, CellTrackProperties } from "../api";
 import type { ModelFrame, VolumeInput } from "../lib/cellVolume";
+import type { VelocityHeader } from "../lib/cellCutaway";
 import { share } from "../lib/share";
 
 export let selection: StormSelection;
@@ -146,6 +148,8 @@ $: track = selection.cell;
 $: storm = selection.summary?.properties ?? null;
 /** The box of sky to cut it open by: the cell's own, else the one picked for the storm. */
 $: volume = track?.volume ?? selection.volume ?? null;
+/** Whose velocity the cutaway is coloured by, once its velocity is known (CellCutaway). */
+let cutawayVelocity: VelocityHeader | null | undefined = undefined;
 /** A box of sky with no storm or cell found for it (yet): said as a storm core used to be. */
 $: coreOnly = !track && !storm && Boolean(selection.volume);
 /** A rotation signature of meteocool's within 10 km of the storm: the rotation flag counts DWD's and ours. */
@@ -863,9 +867,15 @@ function close() {
           headingDeg={heading}
           width={CHART.width}
           height={200}
+          bind:velocity={cutawayVelocity}
         />
       {/key}
     </figure>
+    <!-- Reflectivity or the wind, for this picture and every other; not for
+         a storm that does not open, which has no picture to colour. -->
+    {#if volume.tier !== 1}
+      <div class="quantity"><VolumeQuantityPicker velocity={cutawayVelocity} /></div>
+    {/if}
     <!-- The same storm on the 3D map, cut open where it stands among its
          neighbours rather than alone in a box. -->
     {#if $open3DAvailable}
@@ -1107,6 +1117,7 @@ function close() {
   .model figcaption {
     margin: 0 0 8px 12px;
   }
+  .quantity { margin: 10px 0 0; }
   /* A pill in the accent, as the place cards set a secondary action: tinted,
      full width, the ink in the accent. One more way to look at the model
      directly above it, so it sits under it rather than beside the close disc. */

@@ -100,6 +100,22 @@
  * Close up that is nothing. Zoomed out, where every depth on screen crowds up
  * against 1, it is more than the gap between a storm and the ground behind
  * it: over the Alps with terrain on, the clouds vanished.
+ *
+ * ## Coloured by the Wind
+ *
+ * Every cloud can be coloured by its radial velocity instead of its
+ * reflectivity (lib/volumeVelocity.ts), all of them at once: one quantity for
+ * the map, as for the panel. The march, the peel, the cut and the opacity are
+ * the same in every style; wherever a style shows the radar's palette, the
+ * colour comes from the cloud's velocity plane instead, a texture of its own
+ * held only while velocity is shown. A cloud whose plane is not there, not
+ * yet or not at all, is grey. The tinted style's hull stays white: its tint
+ * is the strongest echo in the column, which says nothing about a wind one
+ * radar measured along its beam. Velocity is a second program of each kind,
+ * built the first time it is asked for, so the reflectivity map runs the
+ * shaders it always ran. A storm seen through in a flight keeps its cores in
+ * the radar's palette: they are the strongest echo along each ray, which has
+ * no wind of its own.
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from "maplibre-gl";
 import { drawnPart, echoPart, holdsAny, overlap, tilePart } from "../lib/volumeBox";
@@ -113,6 +129,11 @@ import type { CloudStyle } from "../lib/cloudStyle";
 import { peelLow, peelShare } from "../lib/peel";
 import { carryPlane, MAX_PLANES } from "../lib/studio/planes";
 import type { ClipPlane } from "../lib/studio/planes";
+import {
+  motionTakenOut, radarInBox, REFLECTIVITY, repaints, showsVelocity, VELOCITY_GLSL, velocityRampTexture,
+  velocityTexture, withVelocity,
+} from "../lib/volumeVelocity";
+import type { VolumePaint } from "../lib/volumeVelocity";
 import { VERTICAL_SCALE } from "./terrain";
 import { pointGrid, POINTS_FRAGMENT, pointStride, pointsVertex } from "./cloudPoints";
 
@@ -220,6 +241,13 @@ const CUT_REACH_KM = 40;
  * (lib/studio/planes.ts), a slab among them being two.
  */
 const CLIP_PLANES = MAX_PLANES * 2;
+/**
+ * The texture units the velocity programs read a cloud's plane and the
+ * velocity palette from: past the volume's, the palette's and the column's,
+ * so no unit is read as both a 2D and a 3D texture.
+ */
+const VELOCITY_UNIT = 3;
+const VELOCITY_RAMP_UNIT = 4;
 
 const VERTEX = `#version 300 es
 void main() {
@@ -325,6 +353,10 @@ uniform vec4 uGlow;        // a light inside the clouds: where, in that frame an
 
 out vec4 fragColour;
 
+#ifdef VELOCITY
+${VELOCITY_GLSL}
+#endif
+
 vec3 unproject(vec2 ndc, float z) {
   vec4 p = uInverse * vec4(ndc, z, 1.0);
   return p.xyz / p.w;
@@ -370,6 +402,21 @@ vec3 fieldNormal(vec3 p, float step) {
 
 vec3 paint(float dbz) {
   return texture(uRamp, vec2(clamp((dbz + 32.0) / 96.0, 0.0, 1.0), 0.5)).rgb;
+}
+
+/**
+ * The colour of a point of the field wherever a style shows the radar's
+ * palette: its reflectivity's, or with velocity compiled in, the wind's
+ * there. The cube's middle is the box's centre and its sides are the box's
+ * extent, so the second argument is the point in kilometres east and north
+ * of the centre, the frame uRadarKm is in.
+ */
+vec3 colourAt(vec3 p, float dbz) {
+#ifdef VELOCITY
+  return velocityColour(p, (p.xy - 0.5) * uExtentKm.xy);
+#else
+  return paint(dbz);
+#endif
 }
 
 /** The depth of a point in the cube, in the range MapLibre is drawing with. */
@@ -443,7 +490,7 @@ void marchMedium(vec3 origin, vec3 direction, float near, float far, bool cutFac
       wrote = true;
     }
 
-    vec3 colour = paint(field.x);
+    vec3 colour = colourAt(p, field.x);
     float alpha;
     if (cutFace && i < 1.0) {
       vec2 behind = sampleField(p + direction * dt * 0.5);
@@ -522,7 +569,7 @@ void layShell(float level, vec3 p, vec3 light, vec3 toEye, float step, bool with
   // its own shade: the inside of a bowl, and solid, or an opened storm is
   // a view of whatever stands behind it.
   float lit = 0.34 + 0.5 * max(dot(within ? -normal : normal, light), 0.0) + 0.16 * abs(dot(normal, toEye));
-  lay(paint(level) * (within ? 0.72 * lit : lit), weighed(within ? max(shellAlpha(level), 0.92) : shellAlpha(level)));
+  lay(colourAt(p, level) * (within ? 0.72 * lit : lit), weighed(within ? max(shellAlpha(level), 0.92) : shellAlpha(level)));
 }
 
 /**
@@ -650,7 +697,13 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
   float dt = (far - near) / count;
   float stepKm = dt * length(direction * uExtentKm);
   float towardSun = dot(normalize(direction * uExtentKm), normalize(SUN));
+#ifdef VELOCITY
+  // The tint is the column's strongest echo, which says nothing about the
+  // wind: a white hull, coloured by the wind only where it is cut.
+  bool tinted = false;
+#else
   bool tinted = uStyle == 4;
+#endif
 
   for (float i = 0.0; i < uSteps; i += 1.0) {
     if (i >= count) break;
@@ -667,7 +720,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
         gl_FragDepth = depthOf(p);
         wrote = true;
       }
-      lay(paint(field.x) * 1.12, alpha);
+      lay(colourAt(p, field.x) * 1.12, alpha);
       continue;
     }
     rayKm = (near + dt * (i + dither)) * stepKm / dt;
@@ -1161,6 +1214,16 @@ interface Cloud {
   texture: WebGLTexture | null;
   /** The strongest echo in each of its columns, for `tinted`; made the first time that style draws it. */
   column: WebGLTexture | null;
+  /**
+   * Its velocity plane on the GPU, held only while velocity is shown and
+   * only once its volume's velocity has come (`Cutaway.velocity`); see
+   * `uploadVelocity`. Without it the cloud is drawn grey.
+   */
+  velocity: WebGLTexture | null;
+  /** The plane `velocity` was made from, so one that lands later goes up then. */
+  velocityFrom: Uint8Array | null;
+  /** Where its velocity radar stands, km east and north of its centre (`radarInBox`); the centre for none. */
+  radarKm: [number, number];
 }
 
 /**
@@ -1323,6 +1386,15 @@ export interface CloudsLayer extends CustomLayerInterface {
   setInspection(inspection: { key: string; style: CloudStyle | null; peel: number; at?: readonly [number, number] } | null): void;
   /** Paint the storms in this radar palette, by the name the settings store it under. */
   setColormap(name: string): void;
+  /**
+   * Colour every storm by this quantity, taking this motion out for
+   * storm-relative velocity. Each storm's velocity is what its volume holds
+   * (`Cutaway.velocity`), put there by whoever fetches it: on the way into a
+   * velocity quantity the planes held go up with the next frame, and one
+   * that comes later with the next frame after it, which its fetcher asks
+   * for; until then a storm is grey. On the way out they are let go at once.
+   */
+  setPaint(paint: VolumePaint): void;
   /** Draw the storms this way; see lib/cloudStyle.ts. */
   setStyle(style: CloudStyle): void;
   /**
@@ -1387,10 +1459,22 @@ export function makeCloudsLayer(
   let program: WebGLProgram | null = null;
   let plainProgram: WebGLProgram | null = null;
   let scenicProgram: WebGLProgram | null = null;
-  /** The program the `points` style is drawn with, and its uniforms; see cloudPoints.ts. */
+  /** The program the `points` style is drawn with; see cloudPoints.ts. */
   let pointsProgram: WebGLProgram | null = null;
-  let pointsUniforms = new Map<string, WebGLUniformLocation | null>();
   let pointSizeMax = 64;
+  /**
+   * Each program's sources, and its twin that colours by the wind, built the
+   * first time velocity is drawn with it; null where that would not build,
+   * and the storms stay coloured by their reflectivity. See "Coloured by the
+   * Wind".
+   */
+  const sources = new Map<WebGLProgram, { vertex: string; fragment: string }>();
+  const twins = new Map<WebGLProgram, WebGLProgram | null>();
+  /** What the storms are coloured by, and the motion storm-relative velocity takes out. */
+  let paint: VolumePaint = REFLECTIVITY;
+  /** The velocity palette, and one texel of "no velocity" for a cloud without a plane: held while velocity is shown. */
+  let velocityRamp: WebGLTexture | null = null;
+  let velocityNone: WebGLTexture | null = null;
   /**
    * What a scenic sky brings besides its shape, made for this context while
    * the sky is drawn; see `ScenicPass`.
@@ -1410,7 +1494,7 @@ export function makeCloudsLayer(
   let colormap = initialColormap;
   let style = initialStyle;
   /** Uniform locations, looked up once per program rather than a dozen times a frame. */
-  let uniforms = new Map<string, WebGLUniformLocation | null>();
+  const uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   /** How far every storm is thinned, and whether the reader chose it; see `setPeel`. */
   let peel = 0;
   let peelOwn = false;
@@ -1531,17 +1615,144 @@ export function makeCloudsLayer(
     if (cloud) cloud.column = null;
   }
 
+  /** Let go of a storm's velocity plane, if it has one up. */
+  function dropVelocity(context: WebGL2RenderingContext | null, cloud: Cloud | undefined): void {
+    if (context && cloud?.velocity) context.deleteTexture(cloud.velocity);
+    if (cloud) {
+      cloud.velocity = null;
+      cloud.velocityFrom = null;
+    }
+  }
+
+  /**
+   * Every held storm's velocity plane up, and the palette, for the velocity
+   * programs to read: those not up yet, which on the first frame after
+   * velocity is asked for is all of them, and those whose plane has arrived
+   * since the last frame.
+   *
+   * Done in `render` rather than when asked: MapLibre keeps a copy of the GL
+   * state it set (the 2D texture bound to each unit, the unpack alignment)
+   * and trusts it, and only a custom layer's `render` is followed by it
+   * forgetting that copy. An upload anywhere else would leave it drawing
+   * its own next texture with the palette bound in its place.
+   */
+  function uploadVelocity(context: WebGL2RenderingContext): void {
+    velocityRamp ??= velocityRampTexture(context);
+    velocityNone ??= velocityTexture(context, { nx: 1, ny: 1, nz: 1 }, null);
+    for (const cloud of clouds.values()) {
+      if (!cloud.texture) continue;
+      const landed = cloud.cutaway.velocity ?? null;
+      const plane = landed?.plane ?? null;
+      // Reset whenever its texture is let go, so this is "already up, or nothing to put up".
+      if (plane === cloud.velocityFrom) continue;
+      dropVelocity(context, cloud);
+      if (plane) cloud.velocity = velocityTexture(context, cloud.cutaway.header, plane);
+      cloud.velocityFrom = plane;
+      cloud.radarKm = radarInBox(cloud.cutaway.header, landed?.header) ?? [0, 0];
+    }
+  }
+
+  /** Every velocity plane let go, and the palette, as reflectivity does not read them. */
+  function releaseVelocity(context: WebGL2RenderingContext): void {
+    for (const cloud of clouds.values()) dropVelocity(context, cloud);
+    if (velocityRamp) context.deleteTexture(velocityRamp);
+    if (velocityNone) context.deleteTexture(velocityNone);
+    velocityRamp = null;
+    velocityNone = null;
+  }
+
+  /** A program from these two shaders, linked, its sources kept for its velocity twin (`twinOf`). */
+  function linked(context: WebGL2RenderingContext, vertex: string, fragmentSource: string): WebGLProgram {
+    const made = context.createProgram()!;
+    context.attachShader(made, compile(context, context.VERTEX_SHADER, vertex));
+    context.attachShader(made, compile(context, context.FRAGMENT_SHADER, fragmentSource));
+    context.linkProgram(made);
+    if (!context.getProgramParameter(made, context.LINK_STATUS)) {
+      throw new Error(context.getProgramInfoLog(made) ?? "volume shader would not link");
+    }
+    sources.set(made, { vertex, fragment: fragmentSource });
+    return made;
+  }
 
   /** The shader with this description of the white cloud in it, linked. */
   function link(context: WebGL2RenderingContext, sky: string): WebGLProgram {
-    const linked = context.createProgram()!;
-    context.attachShader(linked, compile(context, context.VERTEX_SHADER, VERTEX));
-    context.attachShader(linked, compile(context, context.FRAGMENT_SHADER, fragment(sky)));
-    context.linkProgram(linked);
-    if (!context.getProgramParameter(linked, context.LINK_STATUS)) {
-      throw new Error(context.getProgramInfoLog(linked) ?? "volume shader would not link");
+    return linked(context, VERTEX, fragment(sky));
+  }
+
+  /**
+   * A program's twin that colours by the wind: the same shaders with
+   * `VELOCITY` defined, built now if it is not yet. Null where it will not
+   * build, which is warned of once, and the storms stay coloured by their
+   * reflectivity.
+   */
+  function twinOf(context: WebGL2RenderingContext, base: WebGLProgram): WebGLProgram | null {
+    const known = twins.get(base);
+    if (known !== undefined) return known;
+    const source = sources.get(base);
+    let twin: WebGLProgram | null = null;
+    try {
+      if (!source) throw new Error("no sources kept for it");
+      // The points draw their colour in the vertex shader, the march in the fragment one.
+      twin = base === pointsProgram
+        ? linked(context, withVelocity(source.vertex), source.fragment)
+        : linked(context, source.vertex, withVelocity(source.fragment));
+    } catch (error) {
+      console.warn("A velocity shader would not compile; the storms stay coloured by reflectivity", error);
     }
-    return linked;
+    twins.set(base, twin);
+    return twin;
+  }
+
+  /** Let go of a program, and of its twin, its sources and its uniforms with it. */
+  function dropProgram(context: WebGL2RenderingContext, base: WebGLProgram | null): void {
+    if (!base) return;
+    const twin = twins.get(base);
+    if (twin) {
+      context.deleteProgram(twin);
+      sources.delete(twin);
+      uniforms.delete(twin);
+    }
+    twins.delete(base);
+    sources.delete(base);
+    uniforms.delete(base);
+    context.deleteProgram(base);
+  }
+
+  /** A uniform's location in a program, looked up once. */
+  function uniformOf(context: WebGL2RenderingContext, of: WebGLProgram, name: string): WebGLUniformLocation | null {
+    let known = uniforms.get(of);
+    if (!known) {
+      known = new Map();
+      uniforms.set(of, known);
+    }
+    let location = known.get(name);
+    if (location === undefined) {
+      location = context.getUniformLocation(of, name);
+      known.set(name, location);
+    }
+    return location;
+  }
+
+  /**
+   * What a velocity program reads that does not change from one cloud to the
+   * next: the palette, the units the planes are bound to, and the motion
+   * storm-relative velocity takes out. Units of their own, past the column's,
+   * so no unit is read as both a 2D and a 3D texture.
+   */
+  function velocityUniforms(context: WebGL2RenderingContext, of: WebGLProgram): void {
+    context.activeTexture(context.TEXTURE0 + VELOCITY_RAMP_UNIT);
+    context.bindTexture(context.TEXTURE_2D, velocityRamp);
+    context.uniform1i(uniformOf(context, of, "uVelocityRamp"), VELOCITY_RAMP_UNIT);
+    context.uniform1i(uniformOf(context, of, "uVelocity"), VELOCITY_UNIT);
+    const motion = motionTakenOut(paint);
+    context.uniform2f(uniformOf(context, of, "uMotion"), motion.speedMs, (motion.headingDeg * Math.PI) / 180);
+  }
+
+  /** One cloud's velocity plane, or the texel of none, and where its radar stands, for a velocity program. */
+  function cloudVelocity(context: WebGL2RenderingContext, of: WebGLProgram, cloud: Cloud): void {
+    context.activeTexture(context.TEXTURE0 + VELOCITY_UNIT);
+    context.bindTexture(context.TEXTURE_3D, cloud.velocity ?? velocityNone);
+    context.uniform2f(uniformOf(context, of, "uRadarKm"), cloud.radarKm[0], cloud.radarKm[1]);
   }
 
   /**
@@ -1550,7 +1761,7 @@ export function makeCloudsLayer(
    * warning, and the storms stay as the map draws them.
    */
   function useSky(context: WebGL2RenderingContext): void {
-    if (scenicProgram) context.deleteProgram(scenicProgram);
+    dropProgram(context, scenicProgram);
     scenicProgram = null;
     if (scenicSky !== null) {
       try {
@@ -1570,7 +1781,6 @@ export function makeCloudsLayer(
       }
     }
     program = scenicProgram ?? plainProgram;
-    uniforms = new Map();
   }
 
   return {
@@ -1584,6 +1794,7 @@ export function makeCloudsLayer(
         if (wanted.has(key)) continue;
         if (gl && cloud.texture) gl.deleteTexture(cloud.texture);
         dropColumn(gl, cloud);
+        dropVelocity(gl, cloud);
         clouds.delete(key);
       }
       for (const { key, cutaway, dim = 1, peels = true, system = null, side = null, drift = STILL, within = null } of next) {
@@ -1600,6 +1811,7 @@ export function makeCloudsLayer(
         }
         if (kept?.texture && gl) gl.deleteTexture(kept.texture);
         dropColumn(gl, kept);
+        dropVelocity(gl, kept);
         // Steps are counted on the tile, so a step is the same length in every box.
         const tile = drawnPart(cutaway.header);
         const across = Math.max(
@@ -1626,6 +1838,10 @@ export function makeCloudsLayer(
           within,
           texture: gl ? upload(gl, cutaway) : null,
           column: null,
+          // Up with the next frame drawn in velocity; see `uploadVelocity`.
+          velocity: null,
+          velocityFrom: null,
+          radarKm: [0, 0],
         });
       }
       const storms = stormsOf([...clouds].map(([key, { cutaway: { header }, system, edges }]) => [
@@ -1646,6 +1862,15 @@ export function makeCloudsLayer(
     setColormap(name) {
       colormap = name;
       if (gl) paintRamp(gl);
+    },
+
+    setPaint(next) {
+      const changed = repaints(paint, next);
+      paint = next;
+      // Into velocity, the planes go up with the next frame (`uploadVelocity`);
+      // out of it, they go now.
+      if (gl && !showsVelocity(next.quantity)) releaseVelocity(gl);
+      if (changed && map?.getContainer().isConnected) map.triggerRepaint();
     },
 
     setPeel(level, own) {
@@ -1715,15 +1940,7 @@ export function makeCloudsLayer(
       plainProgram = link(context, SKY_PLAIN);
       useSky(context);
       try {
-        const linked = context.createProgram()!;
-        context.attachShader(linked, compile(context, context.VERTEX_SHADER, pointsVertex(CLIP_PLANES)));
-        context.attachShader(linked, compile(context, context.FRAGMENT_SHADER, POINTS_FRAGMENT));
-        context.linkProgram(linked);
-        if (!context.getProgramParameter(linked, context.LINK_STATUS)) {
-          throw new Error(context.getProgramInfoLog(linked) ?? "points shader would not link");
-        }
-        pointsProgram = linked;
-        pointsUniforms = new Map();
+        pointsProgram = linked(context, pointsVertex(CLIP_PLANES), POINTS_FRAGMENT);
         pointSizeMax = (context.getParameter(context.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1];
       } catch (error) {
         // Every other style is drawn all the same.
@@ -1785,15 +2002,16 @@ export function makeCloudsLayer(
           });
         }), camera);
 
-      context.useProgram(program);
-      const at = (name: string) => {
-        let location = uniforms.get(name);
-        if (location === undefined) {
-          location = context.getUniformLocation(program!, name);
-          uniforms.set(name, location);
-        }
-        return location;
-      };
+      // The wind's twin of the program while velocity is shown, and the
+      // textures it reads; the rain's own program otherwise, or where the
+      // twin would not build.
+      const marched = showsVelocity(paint.quantity) ? twinOf(context, program) : null;
+      const velocity = marched !== null;
+      const drawing = marched ?? program;
+      if (velocity) uploadVelocity(context);
+      context.useProgram(drawing);
+      const at = (name: string) => uniformOf(context, drawing, name);
+      if (velocity) velocityUniforms(context, drawing);
       context.activeTexture(context.TEXTURE1);
       context.bindTexture(context.TEXTURE_2D, rampTexture);
       context.uniform1i(at("uRamp"), 1);
@@ -1883,14 +2101,10 @@ export function makeCloudsLayer(
 
         if (drawnAs === "points") {
           if (!pointsProgram) continue;
-          const dot = (name: string) => {
-            let location = pointsUniforms.get(name);
-            if (location === undefined) {
-              location = context.getUniformLocation(pointsProgram!, name);
-              pointsUniforms.set(name, location);
-            }
-            return location;
-          };
+          // Coloured by the wind as the march is, where its twin builds.
+          const dotted = velocity ? twinOf(context, pointsProgram) : null;
+          const dots = dotted ?? pointsProgram;
+          const dot = (name: string) => uniformOf(context, dots, name);
           // How far apart two voxels are on screen where the box's middle is, and where the eye is in its cube.
           const middle = [0, 1, 2].map((axis) => (box.min[axis] + box.max[axis]) / 2) as [number, number, number];
           const [mx, my, , mw] = apply(forward, middle[0], middle[1], middle[2]);
@@ -1905,13 +2119,18 @@ export function makeCloudsLayer(
             ew !== 0 ? [ex / ew, ey / ew, ez / ew] : [0.5, 0.5, 2],
           );
           if (!grid.total) continue;
-          context.useProgram(pointsProgram);
+          context.useProgram(dots);
           // A dot at the edge of its box stands out past it.
           context.disable(context.SCISSOR_TEST);
           context.activeTexture(context.TEXTURE0);
           context.bindTexture(context.TEXTURE_3D, cloud.texture);
           context.uniform1i(dot("uVolume"), 0);
           context.uniform1i(dot("uRamp"), 1);
+          if (dotted) {
+            velocityUniforms(context, dots);
+            cloudVelocity(context, dots, cloud);
+            context.uniform3f(dot("uExtentKm"), extentM[0] / 1000, extentM[1] / 1000, extentM[2] / 1000);
+          }
           context.uniformMatrix4fv(dot("uForward"), false, new Float32Array(forward));
           context.uniform2f(dot("uViewport"), width, height);
           context.uniform3i(dot("uStart"), ...grid.start);
@@ -1935,7 +2154,7 @@ export function makeCloudsLayer(
             context.uniform3fv(dot("uPlanePoint"), cuts.flatMap((cut) => cut.point));
           }
           context.drawArrays(context.POINTS, 0, grid.total);
-          context.useProgram(program);
+          context.useProgram(drawing);
           continue;
         }
 
@@ -1961,11 +2180,13 @@ export function makeCloudsLayer(
           context.uniform4f(at("uWorld"), model[12] * NOISE_KM_PER_MERCATOR, model[13] * NOISE_KM_PER_MERCATOR,
             model[0] * NOISE_KM_PER_MERCATOR, model[5] * NOISE_KM_PER_MERCATOR);
         }
-        if (drawnAs === "tinted") {
+        // Velocity leaves the hull white and reads no column; see "Coloured by the Wind".
+        if (drawnAs === "tinted" && !velocity) {
           context.activeTexture(context.TEXTURE2);
           cloud.column ??= uploadColumn(context, cloud.cutaway);
           context.bindTexture(context.TEXTURE_2D, cloud.column);
         }
+        if (velocity) cloudVelocity(context, drawing, cloud);
 
         context.uniform1i(at("uPlaneCount"), cuts.length);
         context.uniform1f(at("uDim"), cloud.dim);
@@ -1998,13 +2219,14 @@ export function makeCloudsLayer(
         cloud.texture = null;
         dropColumn(context, cloud);
       }
+      releaseVelocity(context);
       if (rampTexture) context.deleteTexture(rampTexture);
-      if (plainProgram) context.deleteProgram(plainProgram);
-      if (pointsProgram) context.deleteProgram(pointsProgram);
+      dropProgram(context, plainProgram);
+      dropProgram(context, pointsProgram);
       pointsProgram = null;
       scenicPass?.dispose();
       scenicPass = null;
-      if (scenicProgram) context.deleteProgram(scenicProgram);
+      dropProgram(context, scenicProgram);
       program = null;
       plainProgram = null;
       scenicProgram = null;

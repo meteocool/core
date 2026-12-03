@@ -11,7 +11,7 @@
  * Kept apart from `cellCutaway.ts`, which fetches, so the map layer and the
  * tests can use it without the fetching.
  */
-import type { Cutaway, CutawayHeader } from "./cellCutaway";
+import type { Cutaway, CutawayHeader, CutawayVelocity } from "./cellCutaway";
 
 /**
  * The part of the box that is drawn, as fractions of the texture on each
@@ -125,6 +125,41 @@ export function tileBounds(z: number, x: number, y: number): [number, number, nu
 const EARTH_CIRCUMFERENCE_M = 2 * Math.PI * 6371008.8;
 
 /**
+ * The four core tiles' blocks side by side, as their parent holds them:
+ * `stride` bytes a voxel, zero where a tile gives none. `child` is the size
+ * the four share; `blocks` are in `parentOf`'s order. Rows run south to
+ * north, so the southern pair fills the lower rows.
+ */
+export function stitchQuad(
+  child: Pick<CutawayHeader, "nx" | "nz" | "apron">, blocks: ReadonlyArray<Uint8Array | null>, stride: number,
+): Uint8Array {
+  const apron = child.apron?.[0] ?? 0;
+  const inner = child.nx - 2 * apron;
+  const side = 2 * inner + 2 * apron;
+  const childSide = child.nx;
+  const stitched = new Uint8Array(side * side * child.nz * stride);
+  for (let level = 0; level < child.nz; level += 1) {
+    for (let row = 0; row < side; row += 1) {
+      // The southern pair fills the lower rows, its own rows unshifted.
+      const south = row < apron + inner;
+      const childRow = south ? row : row - inner;
+      for (const east of [0, 1]) {
+        const block = blocks[(south ? 2 : 0) + east];
+        if (!block) continue;
+        // The western child gives its apron and inner columns, the eastern
+        // its inner columns and apron, shifted left by one tile's inner width.
+        const from = east ? apron + inner : 0;
+        const to = east ? side : apron + inner;
+        const source = ((level * childSide + childRow) * childSide + from - east * inner) * stride;
+        const target = ((level * side + row) * side + from) * stride;
+        stitched.set(block.subarray(source, source + (to - from) * stride), target);
+      }
+    }
+  }
+  return stitched;
+}
+
+/**
  * A core tile's parent, made of the four core tiles in it, for the panels.
  *
  * A core's tile is 13 km across, which is too narrow a window on a storm:
@@ -146,26 +181,7 @@ export function parentOf(
   const apron = header.apron?.[0] ?? 0;
   const inner = header.nx - 2 * apron;
   const side = 2 * inner + 2 * apron;
-  const childSide = header.nx;
-  const voxels = new Uint8Array(side * side * header.nz * 2);
-  for (let level = 0; level < header.nz; level += 1) {
-    for (let row = 0; row < side; row += 1) {
-      // The southern pair fills the lower rows, its own rows unshifted.
-      const south = row < apron + inner;
-      const childRow = south ? row : row - inner;
-      for (const east of [0, 1]) {
-        const child = children[(south ? 2 : 0) + east];
-        if (!child) continue;
-        // The western child gives its apron and inner columns, the eastern
-        // its inner columns and apron, shifted left by one tile's inner width.
-        const from = east ? apron + inner : 0;
-        const to = east ? side : apron + inner;
-        const source = ((level * childSide + childRow) * childSide + from - east * inner) * 2;
-        const target = ((level * side + row) * side + from) * 2;
-        voxels.set(child.voxels.subarray(source, source + (to - from) * 2), target);
-      }
-    }
-  }
+  const voxels = stitchQuad(header, children.map((child) => child?.voxels ?? null), 2);
   const parent: [number, number, number] = [z - 1, x >> 1, y >> 1];
   const [lon, lat] = tileCentre(...parent);
   const step = (EARTH_CIRCUMFERENCE_M * Math.cos((lat * Math.PI) / 180)) / 2 ** parent[0] / (2 * inner);
@@ -182,4 +198,31 @@ export function parentOf(
     sites: [...new Set(present.flatMap((child) => child.header.sites))].sort(),
     coverage: present.reduce((sum, child) => sum + child.header.coverage, 0) / present.length,
   }, voxels);
+}
+
+/**
+ * A core tile's parent's velocity, made of the four tiles' velocity objects
+ * as `parentOf` makes its voxels of theirs: `velocities` in its order, null
+ * where a tile has none, `opened` the index of the tile opened, and `child`
+ * the size the four share. Null where the opened tile has none.
+ *
+ * The opened tile's radar's alone: one radar's velocity per picture, because
+ * two radars measure two different numbers along two different beams at one
+ * voxel, and side by side they would show a wind turning at the seam that
+ * is only the radars changing. A tile whose velocity is another radar's, or
+ * that has none, leaves its quarter zero, which is drawn grey, rather than
+ * mixed in. The caption's radar is the opened tile's, whose header this
+ * keeps, sized to the parent.
+ */
+export function parentVelocity(
+  child: Pick<CutawayHeader, "nx" | "nz" | "apron">, velocities: ReadonlyArray<CutawayVelocity | null>, opened: number,
+): CutawayVelocity | null {
+  const own = velocities[opened];
+  if (!own) return null;
+  const plane = stitchQuad(child, velocities.map((velocity) => (
+    velocity && velocity.header.site === own.header.site ? velocity.plane : null
+  )), 1);
+  const apron = child.apron?.[0] ?? 0;
+  const side = 2 * (child.nx - 2 * apron) + 2 * apron;
+  return { header: { ...own.header, nx: side, ny: side }, plane };
 }

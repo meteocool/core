@@ -690,6 +690,11 @@ export interface components {
              * @default 2
              */
             tier: number;
+            /**
+             * Velocity Site
+             * @description The radar whose radial velocity is published with the volume, by EUMETNET node code: the nearest that reached it. The velocity is an object of its own, at `path` with the extension `mcvv` in place of `mcvx`: one byte a voxel, in the volume's own order. Null when the volume has none, and nothing is at that path then
+             */
+            velocity_site?: string | null;
         };
         /**
          * CellsRefresh
@@ -1476,6 +1481,11 @@ export interface components {
              * @description The Web Mercator tile the box fills, as z, x, y; absent on volumes from before tiles
              */
             tile?: number[] | null;
+            /**
+             * Velocity Site
+             * @description The radar whose radial velocity is published with the volume, by EUMETNET node code: the nearest that reached it. The velocity is an object of its own, at `path` with the extension `mcvv` in place of `mcvx`: one byte a voxel, in the volume's own order. Null when the volume has none, and nothing is at that path then
+             */
+            velocity_site?: string | null;
         };
         /**
          * RotationSignature

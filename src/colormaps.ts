@@ -968,3 +968,25 @@ export function sweepEncodingTable(encoding: Encoding): Rgba[] | null {
   }
   return table;
 }
+
+/**
+ * A storm volume's colour where its velocity radar's beams did not reach
+ * (byte 0) or reached and saw no echo (1): the grey of a calm wind, opaque.
+ *
+ * Not transparent, as the sweep draws those bytes. In a volume the shape is
+ * reflectivity's, which other radars may have measured where this one did
+ * not, so the storm is drawn whole and only its colour says that nothing is
+ * known of the wind there. Grey says that in the palette's own terms: no
+ * wind toward or away to read.
+ */
+export const VELOCITY_UNREACHED: Rgba = [VELOCITY_CALM[0], VELOCITY_CALM[1], VELOCITY_CALM[2], 255];
+
+/**
+ * Byte to RGBA for a storm volume's velocity: the sweep's palette, so the two
+ * pictures of one radar's wind read alike, with `VELOCITY_UNREACHED` for the
+ * bytes the sweep leaves transparent. Only the colour is used; a volume's
+ * opacity is its reflectivity's (lib/volumeVelocity.ts).
+ */
+export function volumeVelocityTable(): Rgba[] {
+  return velocityTable().map((rgba, byte) => (byte < 2 ? VELOCITY_UNREACHED : rgba));
+}
