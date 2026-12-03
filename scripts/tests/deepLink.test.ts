@@ -313,6 +313,8 @@ test("the radar product round-trips, and one the app does not have is dropped", 
 
 test("a height is linked as the product it is, so the link opens the map at that height", () => {
   assert.equal(linkSearch("", { layer: "radar", product: "cappi5km" }), "?layer=radar&product=cappi5km");
+  // The 1 km height was offered for a while and dropped: its links open at 2 km.
+  assert.equal(parseLink("?product=cappi1km").product, "cappi2km");
   assert.equal(parseLink("?product=cappi5km").product, "cappi5km");
   assert.equal(parseLink("?product=cappi4km").product, undefined);
 });

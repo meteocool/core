@@ -29,7 +29,7 @@
  */
 import { normaliseCut } from "./cutAngle";
 import type { Quantity } from "./siteSweeps";
-import { OBSERVED_PRODUCTS } from "./observedProduct";
+import { linkedProduct } from "./observedProduct";
 import type { ObservedProduct } from "./observedProduct";
 import { STATION_CHOICES } from "./stations";
 import type { StationChoice } from "./stations";
@@ -424,8 +424,8 @@ export function parseLink(search: string | URLSearchParams): LinkState {
   const overlays = parseOverlays(params.get("overlays"));
   if (overlays) state.overlays = overlays;
 
-  const product = params.get("product") as ObservedProduct | null;
-  if (product && OBSERVED_PRODUCTS.includes(product)) state.product = product;
+  const product = linkedProduct(params.get("product"));
+  if (product) state.product = product;
 
   const hide = parseHide(params.get("hide"));
   if (hide) state.hide = hide;

@@ -167,8 +167,13 @@ const BEHIND_ALLOWED_S: Record<AlternativeProduct, number> = {
 
 /** The value a setting holds, as a product: anything unknown is the default. */
 export function parseObservedProduct(value: unknown): ObservedProduct {
+  return linkedProduct(value) ?? DEFAULT_PRODUCT;
+}
+
+/** The product a link or a setting names, if it names one: a retired height as the one that replaced it. */
+export function linkedProduct(value: unknown): ObservedProduct | null {
   if (value === RETIRED_HEIGHT) return cappiAt(2);
-  return OBSERVED_PRODUCTS.includes(value as ObservedProduct) ? (value as ObservedProduct) : DEFAULT_PRODUCT;
+  return OBSERVED_PRODUCTS.includes(value as ObservedProduct) ? (value as ObservedProduct) : null;
 }
 
 /** The 1 km reflectivity, offered for a while and dropped: a link or a setting naming it gets the next height up. */
