@@ -17,12 +17,21 @@
  * Node.
  */
 
-/** The pages worth a search result, by their one URL. The app wrappers (ios.html, android.html) are not among them. */
-export const INDEXED_PATHS = ["/", "/meteoair.html", "/imprint.html", "/privacy.html"] as const;
+import { MAP_3D_PATH } from "../src/lib/map3dPath";
+
+/**
+ * The pages worth a search result, by their one URL, and so the only ones
+ * Google can pick sitelinks from. The app wrappers (ios.html, android.html)
+ * are not among them, nor the imprint and the privacy policy: still served,
+ * linked and crawled, but noindexed, so the map's own pages take their place.
+ */
+export const INDEXED_PATHS = ["/", MAP_3D_PATH, "/meteoair.html"] as const;
 
 /** Another name a page is reached by, and the URL it is redirected to. */
 const ALIASES: Record<string, string> = {
   "/index.html": "/",
+  "/3d": MAP_3D_PATH,
+  "/3d/": MAP_3D_PATH,
   "/meteoair": "/meteoair.html",
   "/meteoair/": "/meteoair.html",
   "/imprint": "/imprint.html",

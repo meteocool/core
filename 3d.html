@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+  <head>
+    <meta charset="utf-8" />
+    <title>meteocool 3D – Live 3D Rain Radar &amp; Storm Clouds</title>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+    <!-- The hosts the map talks to, warmed before the bundle asks for them. -->
+    <link rel="preconnect" href="https://map.meteocool.com" />
+    <link rel="dns-prefetch" href="https://map.meteocool.com" />
+    <link rel="preconnect" href="https://tiles-a.meteocool.com" />
+    <link rel="dns-prefetch" href="https://tiles-a.meteocool.com" />
+    <link rel="preconnect" href="https://api.ng.meteocool.com" />
+    <link rel="dns-prefetch" href="https://api.ng.meteocool.com" />
+    <link rel="preconnect" href="https://api.meteocool.com" />
+    <link rel="dns-prefetch" href="https://api.meteocool.com" />
+    <link rel="preconnect" href="https://data.meteocool.com" />
+    <link rel="dns-prefetch" href="https://data.meteocool.com" />
+    <link rel="manifest" href="assets/manifest.json">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png" />
+    <link rel="icon" type="image/png" href="favicon.ico" />
+    <meta name="apple-itunes-app" content="app-id=1438364623">
+    <!-- The 3D map's own page, for search: the same app as index.html, which opens
+         on the 3D view at this path (src/lib/map3dPath.ts). Its tags are its own,
+         not the Worker's: shared links go to the root (src/lib/shareLink.ts). -->
+    <meta name="description" content="Fly around live storms in 3D: meteocool's free 3D rain radar for Europe and the US draws every radar scan as clouds, with lightning, storm cell tracking, echo tops and slices through the storm. Open source, in your browser." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="meteocool 3D – Live 3D Rain Radar &amp; Storm Clouds" />
+    <meta property="og:description" content="Fly around live storms in 3D: meteocool's free 3D rain radar for Europe and the US draws every radar scan as clouds, with lightning, storm cell tracking, echo tops and slices through the storm. Open source, in your browser." />
+    <meta property="og:image" content="https://meteocool.com/assets/logo.png" />
+    <meta name="twitter:card" content="summary" />
+
+  </head>
+
+  <body>
+    <!-- For a reader, or a crawler, that runs no script: what the 3D map is, and the pages it links. -->
+    <noscript>
+      <h1>meteocool 3D – live storms as clouds</h1>
+      <p>
+        meteocool's 3D map draws every radar scan of Europe and the United States as clouds, live: orbit a
+        thunderstorm, cut it open to see its core, read its echo tops and watch the lightning in it. It tracks
+        each storm cell as it moves. The 3D map needs JavaScript and WebGL.
+      </p>
+      <ul>
+        <li><a href="/">meteocool: live rain radar, lightning and storm tracking</a></li>
+        <li><a href="/meteoair.html">meteoair: fly through live clouds</a></li>
+        <li><a href="https://apps.apple.com/app/id1438364623">meteocool for iPhone and iPad</a></li>
+        <li><a href="https://play.google.com/store/apps/details?id=com.meteocool">meteocool on Google Play</a></li>
+        <li><a href="/imprint.html">Imprint and data licences</a></li>
+        <li><a href="/privacy.html">Privacy policy</a></li>
+      </ul>
+    </noscript>
+    <script type="module" src="/src/entrypoints/main.ts"></script>
+  </body>
+</html>

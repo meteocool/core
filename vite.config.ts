@@ -56,7 +56,7 @@ function proxyTargets(mode: string) {
  * newer slips into it.
  */
 function browserCheck(): Plugin {
-  const pages = /^\/(index|ios|android|meteoair)\.html$/;
+  const pages = /^\/(index|3d|ios|android|meteoair)\.html$/;
   return {
     name: "meteocool:browser-check",
     async transformIndexHtml(_html, ctx) {
@@ -174,6 +174,7 @@ export default defineConfig(({ mode }) => {
         },
         input: {
           index: here("index.html"),
+          "3d": here("3d.html"),
           ios: here("ios.html"),
           android: here("android.html"),
           meteoair: here("meteoair.html"),

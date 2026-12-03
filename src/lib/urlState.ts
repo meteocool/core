@@ -44,6 +44,7 @@ import {
 import type { StormSelection } from "./stormSelection";
 import { MAP_OVERLAYS, OVERLAYS, STORM_MARKS, isNavigation, linkSearch, parseLink } from "./deepLink";
 import type { LinkState, Overlay, OverlayStates } from "./deepLink";
+import { isMap3dPath, MAP_3D_LAYER } from "./map3dPath";
 import { formatManualMotion, resolveMotion } from "./srvMotion";
 import { DeviceDetect as dd } from "./DeviceDetect";
 import type { LayerManager } from "./LayerManager";
@@ -107,8 +108,26 @@ const STORM_ZOOM = 8;
 /** The zoom a link to a radar opens at when it does not say where to look: its whole reach in view. */
 const RADAR_ZOOM = 7;
 
+/**
+ * The link a URL describes. At the 3D map's own path (lib/map3dPath.ts), a
+ * link that names no map is a link to the 3D one.
+ */
+function pageLink(pathname: string, search: string): LinkState {
+  const link = parseLink(search);
+  if (isMap3dPath(pathname) && link.layer === undefined) link.layer = MAP_3D_LAYER;
+  return link;
+}
+
+/**
+ * The path a state is written under: the 3D map's own only while the 3D map
+ * is up, so a link from the flat map, shared or reloaded, is the root's.
+ */
+function pagePath(pathname: string, state: LinkState): string {
+  return isMap3dPath(pathname) && state.layer !== MAP_3D_LAYER ? "/" : pathname;
+}
+
 /** The link the page was opened with. Read once: the URL is ours to rewrite from here on. */
-export const openingLink: LinkState = parseLink(window.location.search);
+export const openingLink: LinkState = pageLink(window.location.pathname, window.location.search);
 
 /**
  * Whether the opening link says where to look.
@@ -725,10 +744,11 @@ export function startUrlState({ lm, settings, stormmgr, stationmgr, cells3d, nan
     // A Studio scene is written with the camera it stands at, so it is kept likewise.
     const keep = get(mapView) ? [] : ["latLonZ", "pitch", "bearing", "studio"];
     const search = linkSearch(before, state, keep);
-    const push = !settling && isNavigation(parseLink(before), state);
+    const push = !settling && isNavigation(pageLink(window.location.pathname, before), state);
     settling = false;
-    if (search === before) return;
-    const url = `${window.location.pathname}${search}${window.location.hash}`;
+    const path = pagePath(window.location.pathname, state);
+    if (search === before && path === window.location.pathname) return;
+    const url = `${path}${search}${window.location.hash}`;
     try {
       if (push) window.history.pushState(null, "", url);
       else window.history.replaceState(window.history.state, "", url);
@@ -768,7 +788,7 @@ export function startUrlState({ lm, settings, stormmgr, stationmgr, cells3d, nan
   ];
   const unsubscribers = watched.map((store) => store.subscribe(() => schedule()));
 
-  const onPopState = () => apply(parseLink(window.location.search), false);
+  const onPopState = () => apply(pageLink(window.location.pathname, window.location.search), false);
   window.addEventListener("popstate", onPopState);
 
   return () => {

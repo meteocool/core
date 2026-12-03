@@ -134,7 +134,8 @@ function forSearch(response: Response, url: URL, env: Env, tags = ""): Response 
   const canonical = env.CANONICAL_ORIGIN ? canonicalUrl(url.pathname, env.CANONICAL_ORIGIN) : null;
   const head = `${tags}${canonical ? `<link rel="canonical" href="${escapeAttribute(canonical)}" />\n` : ""}`;
   const page = head ? new HTMLRewriter().on("head", new MetaTagHandler(head)).transform(response) : response;
-  // A page without one URL to fold into: next's, and the apps' wrappers.
+  // A page without one URL to fold into: next's, the apps' wrappers, and the
+  // imprint and privacy policy, kept out of search results (seo.ts).
   return canonical ? page : withHeader(page, "X-Robots-Tag", "noindex");
 }
 
