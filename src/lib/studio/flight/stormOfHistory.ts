@@ -15,6 +15,10 @@
  * where none has, the best of them with 3D clouds there all the same. One
  * without any is never it: the radar's history can reach further back than
  * its 3D clouds do.
+ *
+ * The storms are asked for over the last few weeks of it at most
+ * (`stormListWindow`): the storm list refuses a window that reaches further back
+ * than a month, however much further the radar's history goes.
  */
 import { writable } from "svelte/store";
 import { fetchStorms, quietly } from "../../../api";
@@ -44,6 +48,8 @@ const FULL_LIFE_MIN = 90;
 const LOOKED_AT = 6;
 /** A system whose edge is this near where the storm stood holds the storm, km. */
 const SAME_STORM_KM = 30;
+/** How far back the storms are asked for at most: inside the storm list's month, with a day to spare, seconds. */
+export const STORMS_BACK_S = 29 * 86_400;
 
 const seconds = (iso: string) => Date.parse(iso) / 1000;
 
@@ -81,8 +87,20 @@ export function historyCandidates(storms: readonly Storm[], coverage: ArchiveCov
     .map(({ at, lon, lat }) => ({ at, lon, lat }));
 }
 
+/**
+ * The part of the history the storms are asked for over: all of it, but no
+ * further back from `now` (unix seconds) than STORMS_BACK_S. Null where
+ * nothing of it is left that recent.
+ */
+export function stormListWindow(coverage: ArchiveCoverage, now: number): ArchiveCoverage | null {
+  // The first step after the cut-off: a window starting on it is inside the limit.
+  const since = Math.max(coverage.since, onGrid(now - STORMS_BACK_S) + STEP_S);
+  return since < coverage.until ? { ...coverage, since } : null;
+}
+
 async function find(): Promise<HistoryStorm | null> {
-  const coverage = await loadCoverage();
+  const kept = await loadCoverage();
+  const coverage = kept && stormListWindow(kept, Date.now() / 1000);
   if (!coverage) return null;
   let storms: Storm[];
   try {

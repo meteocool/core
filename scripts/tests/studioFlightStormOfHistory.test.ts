@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { historyCandidates } from "../../src/lib/studio/flight/stormOfHistory.ts";
+import { historyCandidates, stormListWindow, STORMS_BACK_S } from "../../src/lib/studio/flight/stormOfHistory.ts";
 
 const coverage = { since: Date.parse("2026-11-22T00:00Z") / 1000, until: Date.parse("2026-11-25T00:00Z") / 1000 };
 
@@ -33,4 +33,21 @@ test("clutter and storms the history no longer keeps are left out", () => {
     // Its middle before the history begins.
     storm("2026-11-21T22:00Z", "2026-11-22T00:30Z", 2),
   ], coverage), []);
+});
+
+test("the storms are asked for over the last 29 days of the history at most", () => {
+  const now = Date.parse("2026-12-23T06:02:17Z") / 1000;
+  const since = Date.parse("2026-11-23T06:00Z") / 1000;
+  const until = Date.parse("2026-12-23T05:55Z") / 1000;
+  const window = stormListWindow({ since, until }, now)!;
+  // Clamped: on the grid, inside the 29 days, and nowhere near the storm list's month.
+  assert.equal(window.until, until);
+  assert.equal(window.since % 300, 0);
+  assert.ok(now - window.since <= STORMS_BACK_S);
+  assert.ok(now - window.since > STORMS_BACK_S - 300);
+  assert.ok(now - window.since < 30 * 86_400);
+  // A history younger than that is asked for whole.
+  assert.deepEqual(stormListWindow(coverage, Date.parse("2026-11-26T00:00Z") / 1000), coverage);
+  // One whose newest step is older than the 29 days has nothing to ask for.
+  assert.equal(stormListWindow(coverage, Date.parse("2027-01-30T00:00Z") / 1000), null);
 });
