@@ -560,7 +560,8 @@
       "back_to_live": "Zurück zu live",
       "pill_live": "{time}, zurück zu live",
       "no_past": "Nicht im Archiv. Zurück zu live, um es zu sehen.",
-      "refused": "Dieses Zeitfenster ist nicht im Archiv. Zurück zu live."
+      "refused": "Dieses Zeitfenster ist nicht im Archiv. Zurück zu live.",
+      "storm_days": "Alle Gewittertage"
     },
     "locate_me": "Standort anzeigen",
     "layer_switcher": "Kartenebenen",

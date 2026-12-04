@@ -8,6 +8,10 @@
  *
  * The days are what `/v3/archive` says it covers, asked for as the picker
  * opens. While nothing is kept yet it says the archive is empty.
+ *
+ * On the website a link at its foot leads to the storm archive's own page
+ * (/archive), every stormy day on a calendar. Not in the apps: the page
+ * would take their view off the map, with no way back to it.
  */
 import { createEventDispatcher, onMount } from "svelte";
 import { _, locale } from "svelte-i18n";
@@ -22,8 +26,10 @@ import {
   type ArchiveCoverage, type WindowHours,
 } from "../lib/archive";
 import getDfnLocale from "../locale/locale";
+import { DeviceDetect } from "../lib/DeviceDetect";
 
 const dispatch = createEventDispatcher<{ close: void }>();
+const inApp = DeviceDetect.isApp();
 
 const dayOf = (ms: number) => startOfDay(ms).getTime();
 const nextDay = (ms: number) => addDays(ms, 1).getTime();
@@ -146,6 +152,9 @@ function retry() {
         </div>
       </form>
     {/if}
+    {#if !inApp}
+      <a class="days" href="/archive">{$_("chrome.archive.storm_days")}<span aria-hidden="true"> →</span></a>
+    {/if}
   </div>
 </GlassPanel>
 
@@ -239,4 +248,12 @@ function retry() {
     opacity: 0.5;
     cursor: default;
   }
+  .days {
+    align-self: flex-start;
+    font: var(--mc-type-label);
+    color: var(--mc-accent);
+    text-decoration: none;
+  }
+  .days:hover { text-decoration: underline; }
+  .days:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: 2px; border-radius: 4px; }
 </style>

@@ -1164,7 +1164,8 @@
       "back_to_live": "Back to live",
       "pill_live": "{time}, back to live",
       "no_past": "Not in the archive. Go back to live to see it.",
-      "refused": "That time isn't in the archive, so the map is back to live."
+      "refused": "That time isn't in the archive, so the map is back to live.",
+      "storm_days": "All storm days"
     },
     "locate_me": "Locate me",
     "layer_switcher": "Map layers",

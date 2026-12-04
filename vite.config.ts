@@ -87,6 +87,25 @@ if (process.env.CF_PAGES && !process.env.MC_ALLOW_PAGES_BUILD) {
   );
 }
 
+/**
+ * The archive's page is archive.html, served at /archive and, for one day,
+ * at /archive/YYYY-MM-DD (the Worker does that when deployed). The dev and
+ * preview servers do it here, so the page and its day links work there too.
+ */
+const ARCHIVE_PAGE = /^\/archive(\/\d{4}-\d{2}-\d{2})?\/?(\?.*)?$/;
+function archivePages(): Plugin {
+  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
+    const match = req.url ? ARCHIVE_PAGE.exec(req.url) : null;
+    if (match) req.url = `/archive.html${match[2] ?? ""}`;
+    next();
+  };
+  return {
+    name: "meteocool:archive-pages",
+    configureServer(server) { server.middlewares.use(rewrite); },
+    configurePreviewServer(server) { server.middlewares.use(rewrite); },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const { API, SOCKET, AIR, DATA, TILES, GEOCODING } = proxyTargets(mode);
 
@@ -94,6 +113,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       svelte(),
       browserCheck(),
+      archivePages(),
       viteStaticCopy({
         // Shoelace loads its icons at runtime from the base path set in
         // src/layers/ui.js, so they cannot be bundled.
@@ -146,6 +166,13 @@ export default defineConfig(({ mode }) => {
             // once the first is heard (board/trafficDraw.ts): left to first
             // use, as their model is (models are never precached).
             "**/trafficDraw-*",
+            // The archive's page (archive.html), a page for search visitors more
+            // than for the app's readers, and the Worker writes each day's words
+            // into it: a precached copy would be served without them. Its own
+            // chunks are left to first use with it.
+            "**/archive.html",
+            "**/ArchivePage-*",
+            "**/archive-text-*",
           ],
         },
       }),
@@ -164,6 +191,10 @@ export default defineConfig(({ mode }) => {
             // folded this re-export into the app's chunk, which then imported
             // the SDK at startup.
             if (id.endsWith("/src/lib/sentryClient.ts")) return "sentry";
+            // Vite's helper for every dynamic import. Left to Rollup it went
+            // into the ol chunk, so a page with no map (archive.html) loaded
+            // all of OpenLayers to import its first chunk.
+            if (id.includes("vite/preload-helper")) return "preload";
             if (!id.includes("node_modules")) return undefined;
             if (id.includes("/node_modules/ol/")) return "ol";
             if (id.includes("@shoelace-style") || id.includes("/node_modules/lit") || id.includes("@lit/")) return "shoelace";
@@ -178,6 +209,7 @@ export default defineConfig(({ mode }) => {
           ios: here("ios.html"),
           android: here("android.html"),
           meteoair: here("meteoair.html"),
+          archive: here("archive.html"),
           imprint: here("imprint.html"),
           privacy: here("privacy.html"),
         },

@@ -17,6 +17,8 @@
  * (api.ts), answers the files that open shared links in the apps
  * (appLinks.ts), the byte ranges a streamed soundtrack asks for
  * (ranges.ts), and what search engines are told about each page (seo.ts).
+ * And it serves the storm archive's pages, `/archive` and one per day,
+ * writing each day into the page as it goes (archivePage.ts).
  */
 
 import {
@@ -31,7 +33,13 @@ import {
 import { appLinksResponse } from "./appLinks";
 import { isStreamedPath, withByteRange } from "./ranges";
 import { alternateLocales, previewCopy } from "./previewCopy";
-import { aliasRedirect, canonicalUrl, seoFileResponse } from "./seo";
+import { aliasRedirect, ARCHIVE_PATH, canonicalUrl, isIndexedOrigin, seoFileResponse, SITEMAP_PATH } from "./seo";
+import {
+  archiveDayRequest, dayPage, keepSeconds, loadCalendar, loadDay, pageRegion, recentDaysHtml,
+  sitemapDays,
+} from "./archivePage";
+import type { ApiAnswer, ArchiveApi } from "./archivePage";
+import { dayOf } from "../src/lib/archiveLinks";
 import { PREVIEW_HEIGHT, PREVIEW_WIDTH, previewPathOf } from "../src/lib/sharePreview";
 
 interface Env {
@@ -115,14 +123,6 @@ function metaTags(
     `;
 }
 
-class MetaTagHandler {
-  constructor(private readonly tags: string) {}
-
-  element(element: Element) {
-    element.append(this.tags, { html: true });
-  }
-}
-
 /**
  * An HTML page as search engines should see it, with `tags` added to its
  * head: an indexed page on production's hostnames with its canonical link,
@@ -133,7 +133,9 @@ function forSearch(response: Response, url: URL, env: Env, tags = ""): Response 
 
   const canonical = env.CANONICAL_ORIGIN ? canonicalUrl(url.pathname, env.CANONICAL_ORIGIN) : null;
   const head = `${tags}${canonical ? `<link rel="canonical" href="${escapeAttribute(canonical)}" />\n` : ""}`;
-  const page = head ? new HTMLRewriter().on("head", new MetaTagHandler(head)).transform(response) : response;
+  const page = head
+    ? new HTMLRewriter().on("head", { element: (element) => { element.append(head, { html: true }); } }).transform(response)
+    : response;
   // A page without one URL to fold into: next's, the apps' wrappers, and the
   // imprint and privacy policy, kept out of search results (seo.ts).
   return canonical ? page : withHeader(page, "X-Robots-Tag", "noindex");
@@ -145,14 +147,226 @@ function withHeader(response: Response, name: string, value: string): Response {
   return copy;
 }
 
+/* ---- the storm archive's pages ------------------------------------------- */
+
+/**
+ * How long a page waits for the archive before it is served without it: not
+ * long, since the page's script can still ask the archive itself, and a
+ * reader should not stare at nothing while a backend hangs.
+ */
+const ARCHIVE_TIMEOUT_MS = 2000;
+
+/**
+ * How long the archive is taken to be down once it was not reached, so the
+ * pages asked for meanwhile are served at once rather than each waiting out
+ * the timeout again.
+ */
+const ARCHIVE_DOWN_S = 60;
+
+/**
+ * Where the archive's answers are kept in the cache: under the Worker's own
+ * origin and a path no page has, never the API's own URL, which the page's
+ * script fetches itself and must get from the API, with its own headers.
+ */
+const ARCHIVE_CACHE_PATH = "/__archive-api";
+
+/**
+ * The archive's statuses that mean "busy, ask again soon", like not being
+ * reached at all: any server error, and a refusal or a "too many" that the
+ * next ask may not get. A page then says "come back later", never that the
+ * day is not worth indexing.
+ */
+function archiveBusy(status: number): boolean {
+  return status >= 500 || status === 429 || status === 403;
+}
+
+/** An answer of the archive's as a page reads it: a 200's body parsed, undefined where it is not JSON. */
+function apiAnswer(status: number, text: string): ApiAnswer {
+  if (status !== 200) return { status, body: null };
+  try {
+    return { status, body: JSON.parse(text) };
+  } catch {
+    return { status, body: undefined };
+  }
+}
+
+/**
+ * The archive's API at `apiOrigin`, each answer kept in this data centre's
+ * cache for as long as it can still be trusted (`keepSeconds`: a final day's a
+ * day, the rest five minutes), so a crawl of every day page costs the API one
+ * ask per day, not one per page view. `pageOrigin` is the origin the page was
+ * asked on, which the cache keys are made under.
+ */
+function archiveApi(apiOrigin: string, pageOrigin: string, ctx: ExecutionContext): ArchiveApi {
+  const cache = caches.default;
+  const down = new Request(`${pageOrigin}${ARCHIVE_CACHE_PATH}/down`);
+  const keep = (key: Request, response: Response) => {
+    ctx.waitUntil(cache.put(key, response).catch(() => undefined));
+  };
+  return async (path: string): Promise<ApiAnswer | null> => {
+    const key = new Request(`${pageOrigin}${ARCHIVE_CACHE_PATH}${path}`);
+    const hit = await cache.match(key).catch(() => undefined);
+    if (hit) return apiAnswer(hit.status, await hit.text());
+    if (await cache.match(down).catch(() => undefined)) return null;
+    let status: number;
+    let text: string;
+    try {
+      const response = await fetch(`${apiOrigin}${path}`, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(ARCHIVE_TIMEOUT_MS),
+      });
+      status = response.status;
+      text = await response.text();
+    } catch {
+      // Not reached, or too slow: remembered a minute, so the next pages
+      // do not wait for it too.
+      keep(down, new Response("", { headers: { "Cache-Control": `public, max-age=${ARCHIVE_DOWN_S}` } }));
+      return null;
+    }
+    if (archiveBusy(status)) return null;
+    const answer = apiAnswer(status, text);
+    // Only a day, a list or a 404 is kept; anything else is asked again.
+    if (status === 404 || (status === 200 && answer.body !== undefined)) {
+      keep(key, new Response(status === 200 ? text : null, {
+        status,
+        headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${keepSeconds(answer)}` },
+      }));
+    }
+    return answer;
+  };
+}
+
+/**
+ * archive.html, the shell every archive page is written into, asked for whole:
+ * without the reader's conditional headers, since the asset's own validators
+ * say nothing about the day written into it.
+ */
+async function archiveShell(url: URL, env: Env): Promise<Response> {
+  const shell = await env.ASSETS.fetch(new Request(new URL("/archive.html", url).toString()));
+  const page = new Response(shell.body, shell);
+  page.headers.delete("ETag");
+  page.headers.delete("Last-Modified");
+  return page;
+}
+
+/** A page with its status and headers set, the rest kept. */
+function withHeaders(response: Response, status: number, headers: Record<string, string>): Response {
+  const page = new Response(response.body, { status, statusText: "", headers: response.headers });
+  for (const [name, value] of Object.entries(headers)) page.headers.set(name, value);
+  return page;
+}
+
+const NOINDEX = { "X-Robots-Tag": "noindex" };
+
+/**
+ * `/archive`: the shell, indexed, with a list of the most recent storm days
+ * written into its words, so a crawler reaches the day pages without script.
+ * Without the archive the static words stay.
+ */
+async function archiveHub(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const [shell, calendar] = await Promise.all([
+    archiveShell(url, env),
+    env.API_ORIGIN ? loadCalendar(archiveApi(env.API_ORIGIN, url.origin, ctx)) : Promise.resolve(null),
+  ]);
+  const recent = calendar ? recentDaysHtml(calendar) : "";
+  if (!recent || !shell.ok) return forSearch(shell, url, env);
+  const page = new HTMLRewriter()
+    .on("#archive-ssr", { element: (element) => { element.append(recent, { html: true }); } })
+    .transform(shell);
+  return forSearch(withHeaders(page, page.status, { "Cache-Control": "public, max-age=300" }), url, env);
+}
+
+/** The head's own tags a day's page replaces, so none is there twice. */
+const REPLACED_HEAD = [
+  "title", "meta[name=\"description\"]", "meta[property^=\"og:\"]", "meta[name^=\"twitter:\"]", "link[rel=\"canonical\"]",
+];
+
+/**
+ * `/archive/YYYY-MM-DD`: the shell with the day written into it
+ * (archivePage.ts), indexed when the day is worth it. A malformed or future
+ * day is a 404, and so is a day the archive has no summary of: the bare
+ * shell, whose script finds there is nothing. A day the archive could not be
+ * asked about, or failed to answer, is a 503 with the shell, unindexed and
+ * uncached, which a crawler takes
+ * as "come back later" rather than as an empty page; one it answered
+ * something unreadable about is the bare shell, unindexed, whose script asks
+ * the archive itself, since asking again later would not mend it.
+ */
+async function archiveDay(url: URL, env: Env, ctx: ExecutionContext, date: string | null): Promise<Response> {
+  const now = new Date();
+  if (date === null) {
+    return withHeaders(await archiveShell(url, env), 404, { ...NOINDEX, "Cache-Control": "public, max-age=300" });
+  }
+  if (!env.API_ORIGIN) {
+    // No archive to ask (a local Worker): the page asks it itself.
+    return withHeaders(await archiveShell(url, env), 200, { ...NOINDEX, "Cache-Control": "no-store" });
+  }
+  const [shell, data] = await Promise.all([
+    archiveShell(url, env), loadDay(archiveApi(env.API_ORIGIN, url.origin, ctx), date),
+  ]);
+  if (!shell.ok) return shell;
+  if (data === "unavailable") {
+    return withHeaders(shell, 503, { ...NOINDEX, "Cache-Control": "no-store", "Retry-After": "300" });
+  }
+  if (data === "unreadable") return withHeaders(shell, 200, { ...NOINDEX, "Cache-Control": "no-store" });
+  const page = dayPage(data, {
+    origin: url.origin,
+    canonicalOrigin: env.CANONICAL_ORIGIN,
+    previewOrigin: env.PREVIEW_ORIGIN ?? DEFAULT_PREVIEW_ORIGIN,
+    region: pageRegion(url.searchParams),
+    today: dayOf(now.getTime() / 1000),
+  });
+  if (!page) {
+    // Nothing kept of this day: the bare shell, whose script asks the archive
+    // and is told so, as a 404 (an empty page under 200 is what search engines
+    // call a soft 404). Nothing written into it, so the page titles itself.
+    return withHeaders(shell, 404, { ...NOINDEX, "Cache-Control": "public, max-age=300" });
+  }
+  let rewriter = new HTMLRewriter();
+  for (const selector of REPLACED_HEAD) rewriter = rewriter.on(selector, { element: (element) => { element.remove(); } });
+  const written = rewriter
+    .on("head", { element: (element) => { element.append(page.head, { html: true }); } })
+    .on("#archive-ssr", {
+      element: (element) => {
+        element.setInnerContent(page.ssr, { html: true });
+        element.after(page.data, { html: true });
+      },
+    })
+    .transform(shell);
+  return withHeaders(written, 200, { "Cache-Control": page.cacheControl, ...(page.indexed ? {} : NOINDEX) });
+}
+
+/**
+ * The sitemap, which lists the archive's storm days too: asked of the archive
+ * and kept an hour. While the archive cannot say, it lists the pages alone,
+ * and is not kept, so the days are back at the next ask.
+ */
+async function sitemap(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const key = new Request(new URL(SITEMAP_PATH, url.origin).toString());
+  if (isIndexedOrigin(url.origin, env.CANONICAL_ORIGIN)) {
+    const kept = await caches.default.match(key).catch(() => undefined);
+    if (kept) return kept;
+  }
+  let listed = false;
+  const response = await seoFileResponse(url, env.CANONICAL_ORIGIN, async () => {
+    const days = env.API_ORIGIN ? await sitemapDays(archiveApi(env.API_ORIGIN, url.origin, ctx)) : null;
+    listed = days !== null;
+    return days;
+  });
+  if (!response) return new Response("Not Found", { status: 404 });
+  if (listed && response.ok) ctx.waitUntil(caches.default.put(key, response.clone()).catch(() => undefined));
+  return response;
+}
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { searchParams, pathname } = url;
 
     const appLinks = appLinksResponse(pathname);
     if (appLinks) return appLinks;
-    const seoFile = seoFileResponse(url, env.CANONICAL_ORIGIN);
+    if (pathname === SITEMAP_PATH) return sitemap(url, env, ctx);
+    const seoFile = await seoFileResponse(url, env.CANONICAL_ORIGIN);
     if (seoFile) return seoFile;
     if (request.method === "GET" || request.method === "HEAD") {
       const redirect = aliasRedirect(url);
@@ -170,6 +384,12 @@ export default {
     }
     if (env.ASSET_ORIGIN && isVolumePath(pathname)) {
       return volumeRedirect(request, env.ASSET_ORIGIN);
+    }
+
+    if (request.method === "GET" || request.method === "HEAD") {
+      if (pathname === ARCHIVE_PATH) return archiveHub(url, env, ctx);
+      const day = archiveDayRequest(pathname, new Date());
+      if (day) return archiveDay(url, env, ctx, "date" in day ? day.date : null);
     }
 
     if (isStreamedPath(pathname)) {

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+  <head>
+    <meta charset="utf-8" />
+    <title>Storm Archive – Past Thunderstorms &amp; Lightning by Day | meteocool</title>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b11" />
+    <!-- The archive's own page: every day the radar and the lightning network kept, on one calendar.
+         The Worker serves it at /archive and, for one day, at /archive/YYYY-MM-DD, where it sets the
+         title, description, social tags and the words below for that day (worker/archivePage.ts). -->
+    <meta name="description" content="Look back at any day's thunderstorms in Europe and North America: where the lightning struck, how hard, the strongest storms and when they peaked. A calendar of storm days from meteocool's radar and lightning archive, free and open source." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="meteocool" />
+    <meta property="og:title" content="Storm Archive – Past Thunderstorms &amp; Lightning by Day" />
+    <meta property="og:description" content="Look back at any day's thunderstorms in Europe and North America: where the lightning struck, how hard, the strongest storms and when they peaked." />
+    <meta property="og:image" content="https://meteocool.com/assets/logo.png" />
+    <meta name="twitter:card" content="summary" />
+    <!-- The API the calendar reads, warmed before the bundle asks. -->
+    <link rel="preconnect" href="https://api.meteocool.com" crossorigin />
+    <link rel="dns-prefetch" href="https://api.meteocool.com" />
+    <!-- Root-absolute: the same page is served at /archive/YYYY-MM-DD, where a relative path would miss. -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="icon" type="image/png" href="/favicon.ico" />
+    <style>
+      /* The page's own ground from the first paint: no white flash before the bundle. */
+      html, body { background: #070b11; color: #f4f6f8; }
+      #archive-ssr { max-width: 760px; margin: 0 auto; padding: 32px 20px; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+      #archive-ssr a { color: #ff9f0a; }
+    </style>
+  </head>
+
+  <body>
+    <!-- What a reader without script, and a crawler, sees: the page's words, and for one day the Worker's
+         summary of it. The page replaces it once it is up. -->
+    <main id="archive-ssr">
+      <h1>Storm Archive – past thunderstorms and lightning, day by day</h1>
+      <p>
+        meteocool keeps the radar and the lightning of the last weeks. This calendar marks every day by how much
+        lightning struck in Europe and North America, shows where it struck, names the strongest storms and
+        opens any of them on the map, as it was.
+      </p>
+      <ul>
+        <li><a href="/">meteocool: live rain radar, lightning and storm tracking</a></li>
+        <li><a href="/3d.html">3D map: live storms as clouds</a></li>
+        <li><a href="/imprint.html">Imprint and data licences</a></li>
+        <li><a href="/privacy.html">Privacy policy</a></li>
+      </ul>
+    </main>
+    <div id="archive-app"></div>
+    <script type="module" src="/src/entrypoints/archive.ts"></script>
+  </body>
+</html>

@@ -560,7 +560,8 @@
       "back_to_live": "Zpět na živě",
       "pill_live": "{time}, zpět na živě",
       "no_past": "Není v archivu. Pro zobrazení se vraťte na živě.",
-      "refused": "Toto okno v archivu není. Zpět na živě."
+      "refused": "Toto okno v archivu není. Zpět na živě.",
+      "storm_days": "Všechny bouřkové dny"
     },
     "locate_me": "Najít mě",
     "layer_switcher": "Vrstvy mapy",

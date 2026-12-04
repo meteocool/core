@@ -560,7 +560,8 @@
       "back_to_live": "Takaisin livenä",
       "pill_live": "{time}, takaisin livenä",
       "no_past": "Ei arkistossa. Palaa liveen nähdäksesi sen.",
-      "refused": "Tätä ajanjaksoa ei ole arkistossa. Takaisin liveen."
+      "refused": "Tätä ajanjaksoa ei ole arkistossa. Takaisin liveen.",
+      "storm_days": "Kaikki ukkospäivät"
     },
     "locate_me": "Paikanna minut",
     "layer_switcher": "Karttatasot",

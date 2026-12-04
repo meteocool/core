@@ -560,7 +560,8 @@
       "back_to_live": "Natrag uživo",
       "pill_live": "{time}, natrag uživo",
       "no_past": "Nije u arhivi. Vratite se uživo da biste ga vidjeli.",
-      "refused": "To razdoblje nije u arhivi. Natrag uživo."
+      "refused": "To razdoblje nije u arhivi. Natrag uživo.",
+      "storm_days": "Svi olujni dani"
     },
     "locate_me": "Pronađi me",
     "layer_switcher": "Slojevi karte",

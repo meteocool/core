@@ -560,7 +560,8 @@
       "back_to_live": "Tillbaka till live",
       "pill_live": "{time}, tillbaka till live",
       "no_past": "Inte i arkivet. Gå tillbaka till live för att se det.",
-      "refused": "Det tidsfönstret finns inte i arkivet. Tillbaka till live."
+      "refused": "Det tidsfönstret finns inte i arkivet. Tillbaka till live.",
+      "storm_days": "Alla åskdagar"
     },
     "locate_me": "Visa min plats",
     "layer_switcher": "Kartlager",

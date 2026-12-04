@@ -52,3 +52,21 @@ export function chooseLocale(sources: Sources = pageSources()): AppLocale {
     ?? (sources.browser ?? []).map(normaliseLocale).find((l): l is AppLocale => l !== null)
     ?? "en";
 }
+
+/**
+ * The locale numbers and dates are written in: the browser's own variety of
+ * the page's language where it has one (en-GB for a British reader of the
+ * English page, with its 24-hour clock), else the page's language. Where a
+ * page's words are set in it too, the numbers in its sentences read as those
+ * in its figures do (13'497 for de-CH in both, never 13.497 in one).
+ */
+export function formatLocale(language: string, browser: readonly string[] = pageSources().browser ?? []): string {
+  const want = language.toLowerCase().split("-")[0];
+  const match = browser.find((tag) => tag && tag.toLowerCase().split(/[-_]/)[0] === want);
+  if (!match) return language;
+  try {
+    return Intl.getCanonicalLocales(match.replace(/_/g, "-"))[0] ?? language;
+  } catch {
+    return language;
+  }
+}

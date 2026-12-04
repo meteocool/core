@@ -560,7 +560,8 @@
       "back_to_live": "Tilbake til direkte",
       "pill_live": "{time}, tilbake til direkte",
       "no_past": "Ikke i arkivet. Gå tilbake til direkte for å se det.",
-      "refused": "Det tidsrommet er ikke i arkivet. Tilbake til direkte."
+      "refused": "Det tidsrommet er ikke i arkivet. Tilbake til direkte.",
+      "storm_days": "Alle tordenværsdager"
     },
     "locate_me": "Finn posisjonen min",
     "layer_switcher": "Kartlag",

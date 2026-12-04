@@ -17,15 +17,23 @@
  * Node.
  */
 
+import { isArchiveDay } from "../src/lib/archiveLinks";
 import { MAP_3D_PATH } from "../src/lib/map3dPath";
+
+/** The storm archive's page, served from archive.html under this one name. */
+export const ARCHIVE_PATH = "/archive";
 
 /**
  * The pages worth a search result, by their one URL, and so the only ones
  * Google can pick sitelinks from. The app wrappers (ios.html, android.html)
  * are not among them, nor the imprint and the privacy policy: still served,
  * linked and crawled, but noindexed, so the map's own pages take their place.
+ *
+ * The archive's day pages (`/archive/2026-11-25`) are indexed too, but only
+ * the days worth reading about, which only the day's numbers can tell
+ * (archivePage.ts); they are listed in the sitemap by those numbers.
  */
-export const INDEXED_PATHS = ["/", MAP_3D_PATH, "/meteoair.html"] as const;
+export const INDEXED_PATHS = ["/", MAP_3D_PATH, "/meteoair.html", ARCHIVE_PATH] as const;
 
 /** Another name a page is reached by, and the URL it is redirected to. */
 const ALIASES: Record<string, string> = {
@@ -38,14 +46,20 @@ const ALIASES: Record<string, string> = {
   "/imprint/": "/imprint.html",
   "/privacy": "/privacy.html",
   "/privacy/": "/privacy.html",
+  "/archive.html": ARCHIVE_PATH,
+  "/archive/": ARCHIVE_PATH,
 };
+
+/** A day's page with a trailing slash, which is redirected to the day's one URL. */
+const DAY_WITH_SLASH = /^\/archive\/(\d{4}-\d{2}-\d{2})\/$/;
 
 export const ROBOTS_PATH = "/robots.txt";
 export const SITEMAP_PATH = "/sitemap.xml";
 
 /** The 301 for a page's other name, keeping the query, or null for any other URL. */
 export function aliasRedirect(url: URL): Response | null {
-  const target = ALIASES[url.pathname];
+  const day = DAY_WITH_SLASH.exec(url.pathname);
+  const target = day ? `${ARCHIVE_PATH}/${day[1]}` : ALIASES[url.pathname];
   if (target === undefined) return null;
   return new Response(null, {
     status: 301,
@@ -71,16 +85,34 @@ export function robotsTxt(origin: string, canonicalOrigin: string | undefined): 
   return `${lines.join("\n")}\n`;
 }
 
-// No lastmod, changefreq or priority: Google ignores the last two, and a
-// lastmod it cannot trust (the map's changes every five minutes) it ignores
-// for the whole file.
-export function sitemapXml(canonicalOrigin: string): string {
-  const urls = INDEXED_PATHS.map((path) => `  <url><loc>${canonicalOrigin}${path}</loc></url>`);
+/**
+ * The indexed pages, and the archive's days worth indexing (`2026-11-25`,
+ * each a day's page), newest first as given.
+ *
+ * No lastmod, changefreq or priority: Google ignores the last two, and a
+ * lastmod it cannot trust (the map's changes every five minutes) it ignores
+ * for the whole file. A day's page has no honest one either: its numbers
+ * settle some time after the day ends, and the words around them change with
+ * every release.
+ */
+export function sitemapXml(canonicalOrigin: string, archiveDays: readonly string[] = []): string {
+  const paths = [...INDEXED_PATHS, ...archiveDays.filter(isArchiveDay).map((day) => `${ARCHIVE_PATH}/${day}`)];
+  const urls = paths.map((path) => `  <url><loc>${canonicalOrigin}${path}</loc></url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }
 
-/** robots.txt or the sitemap for this host, or null for any other path. */
-export function seoFileResponse(url: URL, canonicalOrigin: string | undefined): Response | null {
+/**
+ * robots.txt or the sitemap for this host, or null for any other path.
+ *
+ * `archiveDays` lists the archive's days worth indexing, asked only for the
+ * sitemap; null when the archive cannot say, and the sitemap then lists the
+ * pages alone, for less long, so the days are back at the next ask.
+ */
+export async function seoFileResponse(
+  url: URL,
+  canonicalOrigin: string | undefined,
+  archiveDays: () => Promise<readonly string[] | null> = async () => [],
+): Promise<Response | null> {
   if (url.pathname === ROBOTS_PATH) {
     return new Response(robotsTxt(url.origin, canonicalOrigin), {
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
@@ -88,8 +120,12 @@ export function seoFileResponse(url: URL, canonicalOrigin: string | undefined): 
   }
   if (url.pathname === SITEMAP_PATH) {
     if (!isIndexedOrigin(url.origin, canonicalOrigin)) return new Response("Not Found", { status: 404 });
-    return new Response(sitemapXml(canonicalOrigin!), {
-      headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+    const days = await archiveDays().catch(() => null);
+    return new Response(sitemapXml(canonicalOrigin!, days ?? []), {
+      headers: {
+        "Content-Type": "application/xml; charset=utf-8",
+        "Cache-Control": `public, max-age=${days ? 3600 : 300}`,
+      },
     });
   }
   return null;

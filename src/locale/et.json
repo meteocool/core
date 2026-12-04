@@ -560,7 +560,8 @@
       "back_to_live": "Tagasi otsepilti",
       "pill_live": "{time}, tagasi otsepilti",
       "no_past": "Arhiivis pole. Selle nägemiseks mine tagasi otsepilti.",
-      "refused": "Seda ajavahemikku arhiivis pole. Tagasi otsepilti."
+      "refused": "Seda ajavahemikku arhiivis pole. Tagasi otsepilti.",
+      "storm_days": "Kõik äikesepäevad"
     },
     "locate_me": "Leia mind",
     "layer_switcher": "Kaardikihid",

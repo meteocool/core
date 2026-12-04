@@ -560,7 +560,8 @@
       "back_to_live": "Wróć na żywo",
       "pill_live": "{time}, wróć na żywo",
       "no_past": "Brak w archiwum. Wróć na żywo, aby to zobaczyć.",
-      "refused": "Tego przedziału nie ma w archiwum. Powrót na żywo."
+      "refused": "Tego przedziału nie ma w archiwum. Powrót na żywo.",
+      "storm_days": "Wszystkie dni burzowe"
     },
     "locate_me": "Zlokalizuj mnie",
     "layer_switcher": "Warstwy mapy",

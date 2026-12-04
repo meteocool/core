@@ -560,7 +560,8 @@
       "back_to_live": "Grįžti į tiesioginį",
       "pill_live": "{time}, grįžti į tiesioginį",
       "no_past": "Archyve nėra. Grįžkite į tiesioginį, kad pamatytumėte.",
-      "refused": "Šio laikotarpio archyve nėra. Grįžtama į tiesioginį."
+      "refused": "Šio laikotarpio archyve nėra. Grįžtama į tiesioginį.",
+      "storm_days": "Visos perkūnijos dienos"
     },
     "locate_me": "Rasti mane",
     "layer_switcher": "Žemėlapio sluoksniai",

@@ -570,6 +570,7 @@ const guides = [
       <footer>
         <nav class="links">
           <a href={mapHref}>{$_("studio.flight.page.map")}</a>
+          <a href="/archive">{$_("chrome.archive.storm_days")}</a>
           <a href="imprint.html">{$_("studio.flight.page.imprint")}</a>
           <a href="privacy.html">{$_("studio.flight.page.privacy")}</a>
         </nav>
