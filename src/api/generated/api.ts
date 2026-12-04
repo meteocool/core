@@ -47,6 +47,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v3/archive/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every day the archive has summarised for a region.
+         * @description Every UTC day the archive has summarised, oldest first: lightning, storms and where each day peaked.
+         *
+         *     A row is final once the day's summary will not change any more. A day can
+         *     be opened on the map while it lies between `/v3/archive`'s `since` and
+         *     `until`; one before `since` stays in the list, summarised, without a map.
+         *     Cached five minutes.
+         */
+        get: operations["archive_days_v3_archive_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/archive/days/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One day of the archive in full.
+         * @description One UTC day in a region: its row of the list, its lightning on a grid and its strongest thunderstorms.
+         *
+         *     Each of `top_storms` opens on the map by its `id` while the day can be
+         *     opened at all (`/v3/archive`). Cached a day once `final`, five minutes
+         *     before.
+         */
+        get: operations["archive_day_v3_archive_days__date__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v3/lightning/baseline": {
         parameters: {
             query?: never;
@@ -56,7 +105,7 @@ export interface paths {
         };
         /**
          * Strikes since a baseline.
-         * @description Every strike recorded since `baseline`, as a unix timestamp.
+         * @description Every strike recorded since `baseline`, as a unix timestamp, each discharge once.
          */
         get: operations["since_baseline_v3_lightning_baseline_get"];
         put?: never;
@@ -97,6 +146,8 @@ export interface paths {
         /**
          * Strike counts for an area.
          * @description Per-minute strike counts inside a polygon, for the half hour ending at `until`, unix seconds; now by default.
+         *
+         *     Each discharge is counted once.
          */
         get: operations["stats_v3_lightning_stats_get"];
         put?: never;
@@ -116,11 +167,11 @@ export interface paths {
         };
         /**
          * Strikes in a window.
-         * @description Every strike recorded from `since` up to `until`, unix seconds, oldest first.
+         * @description Every strike recorded from `since` up to `until`, unix seconds, oldest first, each discharge once.
          *
-         *     For a past window: strikes are kept a month. A window is at most three
-         *     hours; a client showing a step reads the hours round it. Shaped as
-         *     `/baseline` is, with `baseline` echoing `since`.
+         *     For a past window as for a recent one. A window is at most three hours; a
+         *     client showing a step reads the hours round it. Shaped as `/baseline` is,
+         *     with `baseline` echoing `since`.
          */
         get: operations["strikes_v3_lightning_strikes_get"];
         put?: never;
@@ -251,11 +302,16 @@ export interface paths {
         /**
          * Register or refresh a push client.
          * @description Upsert a phone's own location and its notification preferences; its places are left alone.
+         *
+         *     `stormLog` turns the phone's storm log on or off, for its location and its
+         *     places. Turning it off, or a registration without it, deletes the log.
          */
         post: operations["post_location_v3_mobile_location_post"];
         /**
          * Forget a push client's location.
-         * @description Remove a phone's own location and its storm log; its places and commutes stay (`PUT` them empty to forget them).
+         * @description Remove a phone's own location and its storm log, its places' entries included.
+         *
+         *     Its places and commutes stay (`PUT` them empty to forget them).
          *
          *     404 only for a token with no registration at all.
          */
@@ -372,6 +428,109 @@ export interface paths {
          *     See `/switzerland` for why this is a route of its own.
          */
         get: operations["belgium_v3_radar_belgium_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/radar/cappi2km": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reflectivity 2 km above sea level of every network tile metadata.
+         * @description The newest reflectivity 2 km above sea level of every network -- one frame, not a timeseries.
+         *
+         *     A CAPPI: at each cell, the reflectivity interpolated between the two
+         *     tilts of a radar that bracket the height, one below and one above, and
+         *     the strongest of any radar that brackets it; from the tilts the column
+         *     maximum of every network is built from, once a cycle and stamped with
+         *     it. Not covered where no radar's tilts bracket the height: the lowest
+         *     beam is above 2 km some 130 km from a radar, so this one is the radars'
+         *     nearer field, a storm's low-level structure. Its tiles are `rvp6-u8`, as
+         *     the column maximum's. Refetched on the `network` socket event
+         *     (`cappi2km`); its past is in `/timeseries` when asked for
+         *     (`products=cappi2km`).
+         */
+        get: operations["cappi2km_v3_radar_cappi2km_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/radar/cappi3km": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reflectivity 3 km above sea level of every network tile metadata.
+         * @description The newest reflectivity 3 km above sea level of every network: as `/cappi2km`, at 3 km.
+         *
+         *     Refetched on the `network` socket event (`cappi3km`), its past in
+         *     `/timeseries` with `products=cappi3km`.
+         */
+        get: operations["cappi3km_v3_radar_cappi3km_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/radar/cappi5km": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reflectivity 5 km above sea level of every network tile metadata.
+         * @description The newest reflectivity 5 km above sea level of every network: as `/cappi2km`, at 5 km.
+         *
+         *     With `cappi8km`, the hail growth zone: a strong echo this high is a
+         *     storm's updraught holding ice aloft. Refetched on the `network` socket
+         *     event (`cappi5km`), its past in `/timeseries` with `products=cappi5km`.
+         */
+        get: operations["cappi5km_v3_radar_cappi5km_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/radar/cappi8km": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reflectivity 8 km above sea level of every network tile metadata.
+         * @description The newest reflectivity 8 km above sea level of every network: as `/cappi2km`, at 8 km.
+         *
+         *     The top of the hail growth zone; only a radar's upper tilts reach it, so
+         *     it is not covered near a radar whose tilts stop low. Refetched on the
+         *     `network` socket event (`cappi8km`), its past in `/timeseries` with
+         *     `products=cappi8km`.
+         */
+        get: operations["cappi8km_v3_radar_cappi8km_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1196,122 +1355,23 @@ export interface paths {
          * A phone's storm log, newest first.
          * @description Every storm that passed over, or within 10 km of, the phone's registered location or one of its places.
          *
-         *     An entry is opened when a tracked storm first comes within reach and
-         *     closed once it has moved away or ended; `ended_at` is null until then.
-         *     Entries are kept for about 13 months, and go when the location or place
-         *     they are for is unregistered. A token without a registration has none.
+         *     Kept only while the phone's registration has `stormLog` on. An entry is
+         *     opened when a tracked storm first comes within reach and closed once it has
+         *     moved away or ended; `ended_at` is null until then.
+         *     Entries are kept for about 13 months. All of them go when the log is turned
+         *     off or the phone's location is unregistered, and a place's when it is
+         *     removed. A token without a registered location has none.
          */
         get: operations["get_storm_log_v4_storm_log_get"];
         put?: never;
         post?: never;
         /**
          * Wipe a phone's storm log.
-         * @description Delete every entry of the phone's storm log, its places' included. Storms that pass later are logged again.
+         * @description Delete every entry of the phone's storm log, its places' included.
+         *
+         *     Storms that pass later are logged again while it is on.
          */
         delete: operations["delete_storm_log_v4_storm_log_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v3/radar/cappi2km": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Reflectivity 2 km above sea level of every network tile metadata.
-         * @description The newest reflectivity 2 km above sea level of every network -- one frame, not a timeseries.
-         *
-         *     A CAPPI: at each cell, the reflectivity interpolated between the two
-         *     tilts of a radar that bracket the height, one below and one above, and
-         *     the strongest of any radar that brackets it; from the tilts the column
-         *     maximum of every network is built from, once a cycle and stamped with
-         *     it. Not covered where no radar's tilts bracket the height: the lowest
-         *     beam is above 2 km some 130 km from a radar, so this one is the radars'
-         *     nearer field, a storm's low-level structure. Its tiles are `rvp6-u8`, as
-         *     the column maximum's. Refetched on the `network` socket event
-         *     (`cappi2km`); its past is in `/timeseries` when asked for
-         *     (`products=cappi2km`).
-         */
-        get: operations["cappi2km_v3_radar_cappi2km_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v3/radar/cappi3km": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Reflectivity 3 km above sea level of every network tile metadata.
-         * @description The newest reflectivity 3 km above sea level of every network: as `/cappi2km`, at 3 km.
-         *
-         *     Refetched on the `network` socket event (`cappi3km`), its past in
-         *     `/timeseries` with `products=cappi3km`.
-         */
-        get: operations["cappi3km_v3_radar_cappi3km_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v3/radar/cappi5km": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Reflectivity 5 km above sea level of every network tile metadata.
-         * @description The newest reflectivity 5 km above sea level of every network: as `/cappi2km`, at 5 km.
-         *
-         *     With `cappi8km`, the hail growth zone: a strong echo this high is a
-         *     storm's updraught holding ice aloft. Refetched on the `network` socket
-         *     event (`cappi5km`), its past in `/timeseries` with `products=cappi5km`.
-         */
-        get: operations["cappi5km_v3_radar_cappi5km_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v3/radar/cappi8km": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Reflectivity 8 km above sea level of every network tile metadata.
-         * @description The newest reflectivity 8 km above sea level of every network: as `/cappi2km`, at 8 km.
-         *
-         *     The top of the hail growth zone; only a radar's upper tilts reach it, so
-         *     it is not covered near a radar whose tilts stop low. Refetched on the
-         *     `network` socket event (`cappi8km`), its past in `/timeseries` with
-         *     `products=cappi8km`.
-         */
-        get: operations["cappi8km_v3_radar_cappi8km_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1360,6 +1420,240 @@ export interface components {
              * @description The oldest step `/cells/volumes` answers with a storm's 3D volume, unix seconds, on the five-minute grid: the volumes are kept for less long than the frames in some environments, and a moment before this has no 3D clouds. A step after it without any had no storm. Null while no volume is kept.
              */
             volumes_since?: number | null;
+        };
+        /**
+         * ArchiveDay
+         * @description One UTC day of the archive in a region in full: its lightning on a grid, and its strongest thunderstorms.
+         */
+        ArchiveDay: {
+            /**
+             * Cells
+             * @description Strikes per cell: `[west, south, n]`, the cell's south-west corner in degrees and its strikes.
+             */
+            cells: number[][];
+            /**
+             * Date
+             * Format: date
+             * @description The UTC day, `YYYY-MM-DD`.
+             */
+            date: string;
+            /**
+             * Final
+             * @description Whether this summary is final; one that is not may still change.
+             */
+            final: boolean;
+            /**
+             * Grid Degrees
+             * @description The size of the cells of `cells`, degrees: 0.25.
+             */
+            grid_degrees: number;
+            /**
+             * Hours
+             * @description Strikes per UTC hour, 24 of them, hour 0 first.
+             */
+            hours: number[];
+            /**
+             * Partial
+             * @description Whether the archive holds only part of this day: it began, or had a gap, then.
+             */
+            partial: boolean;
+            /** @description Where and when the day peaked: the strongest thunderstorm's peak, else the densest lightning of the busiest five minutes; null on a day with neither. */
+            peak?: components["schemas"]["ArchivePeak"] | null;
+            /** @description Where the day's strongest thunderstorm was at its peak; null if unnamed or none. */
+            place?: components["schemas"]["ArchivePlace"] | null;
+            /**
+             * Severe
+             * @description Thunderstorms that reached severity 3 (extreme).
+             */
+            severe: number;
+            /**
+             * Storms
+             * @description Storms born that day in the region that lasted 30 minutes or more.
+             */
+            storms: number;
+            /**
+             * Strikes
+             * @description Lightning strikes in the region that day, each discharge once.
+             */
+            strikes: number;
+            /**
+             * Strong
+             * @description Thunderstorms whose strongest moment reached severity 2 (strong) or more.
+             */
+            strong: number;
+            /**
+             * Thunderstorms
+             * @description Of those, the ones with 10 strikes or more near their path.
+             */
+            thunderstorms: number;
+            /**
+             * Top Storms
+             * @description The day's strongest thunderstorms, strongest first, at most 10: by severity, then lightning, then how long they lived.
+             */
+            top_storms: components["schemas"]["ArchiveStorm"][];
+        };
+        /**
+         * ArchiveDaySummary
+         * @description One UTC day of the archive in a region: how much lightning, how many storms, and where the day peaked.
+         */
+        ArchiveDaySummary: {
+            /**
+             * Date
+             * Format: date
+             * @description The UTC day, `YYYY-MM-DD`.
+             */
+            date: string;
+            /**
+             * Final
+             * @description Whether this summary is final; one that is not may still change.
+             */
+            final: boolean;
+            /**
+             * Hours
+             * @description Strikes per UTC hour, 24 of them, hour 0 first.
+             */
+            hours: number[];
+            /**
+             * Partial
+             * @description Whether the archive holds only part of this day: it began, or had a gap, then.
+             */
+            partial: boolean;
+            /** @description Where and when the day peaked: the strongest thunderstorm's peak, else the densest lightning of the busiest five minutes; null on a day with neither. */
+            peak?: components["schemas"]["ArchivePeak"] | null;
+            /** @description Where the day's strongest thunderstorm was at its peak; null if unnamed or none. */
+            place?: components["schemas"]["ArchivePlace"] | null;
+            /**
+             * Severe
+             * @description Thunderstorms that reached severity 3 (extreme).
+             */
+            severe: number;
+            /**
+             * Storms
+             * @description Storms born that day in the region that lasted 30 minutes or more.
+             */
+            storms: number;
+            /**
+             * Strikes
+             * @description Lightning strikes in the region that day, each discharge once.
+             */
+            strikes: number;
+            /**
+             * Strong
+             * @description Thunderstorms whose strongest moment reached severity 2 (strong) or more.
+             */
+            strong: number;
+            /**
+             * Thunderstorms
+             * @description Of those, the ones with 10 strikes or more near their path.
+             */
+            thunderstorms: number;
+        };
+        /**
+         * ArchiveDays
+         * @description Every day the archive has summarised for a region, oldest first.
+         */
+        ArchiveDays: {
+            /** Days */
+            days: components["schemas"]["ArchiveDaySummary"][];
+            /** @description `eu`, Europe and the Mediterranean, or `na`, North America. */
+            region: components["schemas"]["ArchiveRegion"];
+        };
+        /**
+         * ArchivePeak
+         * @description The day's strongest moment: where and when a map of the day should open.
+         */
+        ArchivePeak: {
+            /**
+             * At
+             * @description Unix seconds, on the five-minute grid. It may fall on the next UTC day: a storm born late in the day may peak after midnight.
+             */
+            at: number;
+            /**
+             * Lat
+             * @description Latitude, WGS84 degrees.
+             */
+            lat: number;
+            /**
+             * Lon
+             * @description Longitude, WGS84 degrees.
+             */
+            lon: number;
+        };
+        /**
+         * ArchivePlace
+         * @description Where something was, named: a town, or for a point at sea near a coast, the country alone.
+         */
+        ArchivePlace: {
+            /**
+             * Country Code
+             * @description The country's ISO 3166-1 alpha-2 code in lower case, e.g. `fr`; null if unknown.
+             */
+            country_code?: string | null;
+            /**
+             * Name
+             * @description The place's name in English, e.g. Martigues, or a country's name alone.
+             */
+            name: string;
+        };
+        /** @enum {string} */
+        ArchiveRegion: "eu" | "na";
+        /**
+         * ArchiveStorm
+         * @description One of the day's strongest thunderstorms, as it was over its whole life.
+         */
+        ArchiveStorm: {
+            /**
+             * Born At
+             * @description When it was first seen, unix seconds.
+             */
+            born_at: number;
+            /**
+             * Id
+             * @description The storm's id, as the map opens it.
+             */
+            id: string;
+            /**
+             * Last Seen
+             * @description When it was last seen, unix seconds.
+             */
+            last_seen: number;
+            /**
+             * Lat
+             * @description Where it stood at `peak_at`, latitude in WGS84 degrees.
+             */
+            lat: number;
+            /**
+             * Lon
+             * @description Where it stood at `peak_at`, longitude in WGS84 degrees.
+             */
+            lon: number;
+            /**
+             * Path
+             * @description Where it went, `[lon, lat]` points oldest first, at most 24. The points carry no times.
+             */
+            path: number[][];
+            /**
+             * Peak At
+             * @description Its strongest moment, the five minutes with the most lightning near it: unix seconds, on the five-minute grid. The middle of its life where none was counted. It may fall on the next UTC day for a storm born late in the day.
+             */
+            peak_at: number;
+            /**
+             * Peak Dbz
+             * @description Its highest reflectivity in its life, dBZ; null if unknown.
+             */
+            peak_dbz: number | null;
+            /** @description Where it stood at its peak; null if unnamed. */
+            place?: components["schemas"]["ArchivePlace"] | null;
+            /**
+             * Severity
+             * @description The highest severity it reached in its life: 0 weak, 1 moderate, 2 strong, 3 extreme.
+             */
+            severity: number;
+            /**
+             * Strikes
+             * @description Lightning strikes within 15 km of its path over its life, each discharge once.
+             */
+            strikes: number;
         };
         /**
          * CellsRefresh
@@ -1752,6 +2046,12 @@ export interface components {
              * @default 0
              */
             speed: number;
+            /**
+             * Stormlog
+             * @description Whether the user turned the storm log on, for the phone's location and its places. Left out, it is off. Turning it off deletes the log.
+             * @default false
+             */
+            stormLog: boolean;
             /**
              * @description How the rain is alerted: `remind` again once the last was seen (the meteocool apps'), `once` a rain, or `updating`, once and then replaced quietly as the forecast changes. A Live Activity is `/v3/mobile/live_activity`'s.
              * @default remind
@@ -2844,6 +3144,94 @@ export interface operations {
             };
         };
     };
+    archive_days_v3_archive_days_get: {
+        parameters: {
+            query?: {
+                /** @description `eu`, Europe and the Mediterranean (the default), or `na`, North America. */
+                region?: components["schemas"]["ArchiveRegion"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveDays"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The archive's days cannot be reached just now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    archive_day_v3_archive_days__date__get: {
+        parameters: {
+            query?: {
+                /** @description `eu`, Europe and the Mediterranean (the default), or `na`, North America. */
+                region?: components["schemas"]["ArchiveRegion"];
+            };
+            header?: never;
+            path: {
+                /** @description The UTC day, `YYYY-MM-DD`. */
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveDay"];
+                };
+            };
+            /** @description The archive has no summary of this day in this region. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The archive's days cannot be reached just now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     since_baseline_v3_lightning_baseline_get: {
         parameters: {
             query: {
@@ -3310,6 +3698,86 @@ export interface operations {
         };
     };
     belgium_v3_radar_belgium_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
+    cappi2km_v3_radar_cappi2km_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
+    cappi3km_v3_radar_cappi3km_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
+    cappi5km_v3_radar_cappi5km_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
+    cappi8km_v3_radar_cappi8km_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4085,86 +4553,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cappi2km_v3_radar_cappi2km_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RadarFrame"];
-                };
-            };
-        };
-    };
-    cappi3km_v3_radar_cappi3km_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RadarFrame"];
-                };
-            };
-        };
-    };
-    cappi5km_v3_radar_cappi5km_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RadarFrame"];
-                };
-            };
-        };
-    };
-    cappi8km_v3_radar_cappi8km_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RadarFrame"];
                 };
             };
         };

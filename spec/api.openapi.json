@@ -59,6 +59,389 @@
         "title": "ArchiveCoverage",
         "type": "object"
       },
+      "ArchiveDay": {
+        "description": "One UTC day of the archive in a region in full: its lightning on a grid, and its strongest thunderstorms.",
+        "properties": {
+          "cells": {
+            "description": "Strikes per cell: `[west, south, n]`, the cell's south-west corner in degrees and its strikes.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "date": {
+            "description": "The UTC day, `YYYY-MM-DD`.",
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "final": {
+            "description": "Whether this summary is final; one that is not may still change.",
+            "title": "Final",
+            "type": "boolean"
+          },
+          "grid_degrees": {
+            "description": "The size of the cells of `cells`, degrees: 0.25.",
+            "title": "Grid Degrees",
+            "type": "number"
+          },
+          "hours": {
+            "description": "Strikes per UTC hour, 24 of them, hour 0 first.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "partial": {
+            "description": "Whether the archive holds only part of this day: it began, or had a gap, then.",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "peak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchivePeak"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where and when the day peaked: the strongest thunderstorm's peak, else the densest lightning of the busiest five minutes; null on a day with neither."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchivePlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the day's strongest thunderstorm was at its peak; null if unnamed or none."
+          },
+          "severe": {
+            "description": "Thunderstorms that reached severity 3 (extreme).",
+            "title": "Severe",
+            "type": "integer"
+          },
+          "storms": {
+            "description": "Storms born that day in the region that lasted 30 minutes or more.",
+            "title": "Storms",
+            "type": "integer"
+          },
+          "strikes": {
+            "description": "Lightning strikes in the region that day, each discharge once.",
+            "title": "Strikes",
+            "type": "integer"
+          },
+          "strong": {
+            "description": "Thunderstorms whose strongest moment reached severity 2 (strong) or more.",
+            "title": "Strong",
+            "type": "integer"
+          },
+          "thunderstorms": {
+            "description": "Of those, the ones with 10 strikes or more near their path.",
+            "title": "Thunderstorms",
+            "type": "integer"
+          },
+          "top_storms": {
+            "description": "The day's strongest thunderstorms, strongest first, at most 10: by severity, then lightning, then how long they lived.",
+            "items": {
+              "$ref": "#/components/schemas/ArchiveStorm"
+            },
+            "title": "Top Storms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "final",
+          "partial",
+          "strikes",
+          "hours",
+          "storms",
+          "thunderstorms",
+          "strong",
+          "severe",
+          "grid_degrees",
+          "cells",
+          "top_storms"
+        ],
+        "title": "ArchiveDay",
+        "type": "object"
+      },
+      "ArchiveDaySummary": {
+        "description": "One UTC day of the archive in a region: how much lightning, how many storms, and where the day peaked.",
+        "properties": {
+          "date": {
+            "description": "The UTC day, `YYYY-MM-DD`.",
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "final": {
+            "description": "Whether this summary is final; one that is not may still change.",
+            "title": "Final",
+            "type": "boolean"
+          },
+          "hours": {
+            "description": "Strikes per UTC hour, 24 of them, hour 0 first.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "partial": {
+            "description": "Whether the archive holds only part of this day: it began, or had a gap, then.",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "peak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchivePeak"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where and when the day peaked: the strongest thunderstorm's peak, else the densest lightning of the busiest five minutes; null on a day with neither."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchivePlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the day's strongest thunderstorm was at its peak; null if unnamed or none."
+          },
+          "severe": {
+            "description": "Thunderstorms that reached severity 3 (extreme).",
+            "title": "Severe",
+            "type": "integer"
+          },
+          "storms": {
+            "description": "Storms born that day in the region that lasted 30 minutes or more.",
+            "title": "Storms",
+            "type": "integer"
+          },
+          "strikes": {
+            "description": "Lightning strikes in the region that day, each discharge once.",
+            "title": "Strikes",
+            "type": "integer"
+          },
+          "strong": {
+            "description": "Thunderstorms whose strongest moment reached severity 2 (strong) or more.",
+            "title": "Strong",
+            "type": "integer"
+          },
+          "thunderstorms": {
+            "description": "Of those, the ones with 10 strikes or more near their path.",
+            "title": "Thunderstorms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "final",
+          "partial",
+          "strikes",
+          "hours",
+          "storms",
+          "thunderstorms",
+          "strong",
+          "severe"
+        ],
+        "title": "ArchiveDaySummary",
+        "type": "object"
+      },
+      "ArchiveDays": {
+        "description": "Every day the archive has summarised for a region, oldest first.",
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveDaySummary"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "region": {
+            "$ref": "#/components/schemas/ArchiveRegion",
+            "description": "`eu`, Europe and the Mediterranean, or `na`, North America."
+          }
+        },
+        "required": [
+          "region",
+          "days"
+        ],
+        "title": "ArchiveDays",
+        "type": "object"
+      },
+      "ArchivePeak": {
+        "description": "The day's strongest moment: where and when a map of the day should open.",
+        "properties": {
+          "at": {
+            "description": "Unix seconds, on the five-minute grid. It may fall on the next UTC day: a storm born late in the day may peak after midnight.",
+            "title": "At",
+            "type": "integer"
+          },
+          "lat": {
+            "description": "Latitude, WGS84 degrees.",
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "description": "Longitude, WGS84 degrees.",
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "lon",
+          "lat"
+        ],
+        "title": "ArchivePeak",
+        "type": "object"
+      },
+      "ArchivePlace": {
+        "description": "Where something was, named: a town, or for a point at sea near a coast, the country alone.",
+        "properties": {
+          "country_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The country's ISO 3166-1 alpha-2 code in lower case, e.g. `fr`; null if unknown.",
+            "title": "Country Code"
+          },
+          "name": {
+            "description": "The place's name in English, e.g. Martigues, or a country's name alone.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ArchivePlace",
+        "type": "object"
+      },
+      "ArchiveRegion": {
+        "enum": [
+          "eu",
+          "na"
+        ],
+        "type": "string"
+      },
+      "ArchiveStorm": {
+        "description": "One of the day's strongest thunderstorms, as it was over its whole life.",
+        "properties": {
+          "born_at": {
+            "description": "When it was first seen, unix seconds.",
+            "title": "Born At",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The storm's id, as the map opens it.",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_seen": {
+            "description": "When it was last seen, unix seconds.",
+            "title": "Last Seen",
+            "type": "integer"
+          },
+          "lat": {
+            "description": "Where it stood at `peak_at`, latitude in WGS84 degrees.",
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "description": "Where it stood at `peak_at`, longitude in WGS84 degrees.",
+            "title": "Lon",
+            "type": "number"
+          },
+          "path": {
+            "description": "Where it went, `[lon, lat]` points oldest first, at most 24. The points carry no times.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "peak_at": {
+            "description": "Its strongest moment, the five minutes with the most lightning near it: unix seconds, on the five-minute grid. The middle of its life where none was counted. It may fall on the next UTC day for a storm born late in the day.",
+            "title": "Peak At",
+            "type": "integer"
+          },
+          "peak_dbz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its highest reflectivity in its life, dBZ; null if unknown.",
+            "title": "Peak Dbz"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchivePlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it stood at its peak; null if unnamed."
+          },
+          "severity": {
+            "description": "The highest severity it reached in its life: 0 weak, 1 moderate, 2 strong, 3 extreme.",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Severity",
+            "type": "integer"
+          },
+          "strikes": {
+            "description": "Lightning strikes within 15 km of its path over its life, each discharge once.",
+            "title": "Strikes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "born_at",
+          "last_seen",
+          "peak_at",
+          "lon",
+          "lat",
+          "severity",
+          "peak_dbz",
+          "strikes",
+          "path"
+        ],
+        "title": "ArchiveStorm",
+        "type": "object"
+      },
       "CellsRefresh": {
         "description": "A nudge that a new KONRAD3D reference time is available.\n\nDeliberately not a `Poke`: the frontend's only `poke` handler reloads every\nradar tile, and deliberately not the cells themselves, which run to hundreds\nof kilobytes on a severe day. Clients refetch `/cells/*` from the data\nservice, scoped to their viewport.",
         "properties": {
@@ -750,6 +1133,12 @@
             "default": 0.0,
             "title": "Speed",
             "type": "number"
+          },
+          "stormLog": {
+            "default": false,
+            "description": "Whether the user turned the storm log on, for the phone's location and its places. Left out, it is off. Turning it off deletes the log.",
+            "title": "Stormlog",
+            "type": "boolean"
           },
           "style": {
             "$ref": "#/components/schemas/AlertStyle",
@@ -2653,9 +3042,120 @@
         ]
       }
     },
+    "/v3/archive/days": {
+      "get": {
+        "description": "Every UTC day the archive has summarised, oldest first: lightning, storms and where each day peaked.\n\nA row is final once the day's summary will not change any more. A day can\nbe opened on the map while it lies between `/v3/archive`'s `since` and\n`until`; one before `since` stays in the list, summarised, without a map.\nCached five minutes.",
+        "operationId": "archive_days_v3_archive_days_get",
+        "parameters": [
+          {
+            "description": "`eu`, Europe and the Mediterranean (the default), or `na`, North America.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ArchiveRegion",
+              "default": "eu",
+              "description": "`eu`, Europe and the Mediterranean (the default), or `na`, North America."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveDays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The archive's days cannot be reached just now."
+          }
+        },
+        "summary": "Every day the archive has summarised for a region.",
+        "tags": [
+          "archive"
+        ]
+      }
+    },
+    "/v3/archive/days/{date}": {
+      "get": {
+        "description": "One UTC day in a region: its row of the list, its lightning on a grid and its strongest thunderstorms.\n\nEach of `top_storms` opens on the map by its `id` while the day can be\nopened at all (`/v3/archive`). Cached a day once `final`, five minutes\nbefore.",
+        "operationId": "archive_day_v3_archive_days__date__get",
+        "parameters": [
+          {
+            "description": "The UTC day, `YYYY-MM-DD`.",
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "description": "The UTC day, `YYYY-MM-DD`.",
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`eu`, Europe and the Mediterranean (the default), or `na`, North America.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ArchiveRegion",
+              "default": "eu",
+              "description": "`eu`, Europe and the Mediterranean (the default), or `na`, North America."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveDay"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The archive has no summary of this day in this region."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The archive's days cannot be reached just now."
+          }
+        },
+        "summary": "One day of the archive in full.",
+        "tags": [
+          "archive"
+        ]
+      }
+    },
     "/v3/lightning/baseline": {
       "get": {
-        "description": "Every strike recorded since `baseline`, as a unix timestamp.",
+        "description": "Every strike recorded since `baseline`, as a unix timestamp, each discharge once.",
         "operationId": "since_baseline_v3_lightning_baseline_get",
         "parameters": [
           {
@@ -2722,7 +3222,7 @@
     },
     "/v3/lightning/stats": {
       "get": {
-        "description": "Per-minute strike counts inside a polygon, for the half hour ending at `until`, unix seconds; now by default.",
+        "description": "Per-minute strike counts inside a polygon, for the half hour ending at `until`, unix seconds; now by default.\n\nEach discharge is counted once.",
         "operationId": "stats_v3_lightning_stats_get",
         "parameters": [
           {
@@ -2783,7 +3283,7 @@
     },
     "/v3/lightning/strikes": {
       "get": {
-        "description": "Every strike recorded from `since` up to `until`, unix seconds, oldest first.\n\nFor a past window: strikes are kept a month. A window is at most three\nhours; a client showing a step reads the hours round it. Shaped as\n`/baseline` is, with `baseline` echoing `since`.",
+        "description": "Every strike recorded from `since` up to `until`, unix seconds, oldest first, each discharge once.\n\nFor a past window as for a recent one. A window is at most three hours; a\nclient showing a step reads the hours round it. Shaped as `/baseline` is,\nwith `baseline` echoing `since`.",
         "operationId": "strikes_v3_lightning_strikes_get",
         "parameters": [
           {
@@ -3092,7 +3592,7 @@
     },
     "/v3/mobile/location": {
       "delete": {
-        "description": "Remove a phone's own location and its storm log; its places and commutes stay (`PUT` them empty to forget them).\n\n404 only for a token with no registration at all.",
+        "description": "Remove a phone's own location and its storm log, its places' entries included.\n\nIts places and commutes stay (`PUT` them empty to forget them).\n\n404 only for a token with no registration at all.",
         "operationId": "unregister_v3_mobile_location_delete",
         "requestBody": {
           "content": {
@@ -3132,7 +3632,7 @@
         ]
       },
       "post": {
-        "description": "Upsert a phone's own location and its notification preferences; its places are left alone.",
+        "description": "Upsert a phone's own location and its notification preferences; its places are left alone.\n\n`stormLog` turns the phone's storm log on or off, for its location and its\nplaces. Turning it off, or a registration without it, deletes the log.",
         "operationId": "post_location_v3_mobile_location_post",
         "requestBody": {
           "content": {
@@ -3327,6 +3827,94 @@
           }
         },
         "summary": "Belgian reflectivity tile metadata.",
+        "tags": [
+          "radar"
+        ]
+      }
+    },
+    "/v3/radar/cappi2km": {
+      "get": {
+        "description": "The newest reflectivity 2 km above sea level of every network -- one frame, not a timeseries.\n\nA CAPPI: at each cell, the reflectivity interpolated between the two\ntilts of a radar that bracket the height, one below and one above, and\nthe strongest of any radar that brackets it; from the tilts the column\nmaximum of every network is built from, once a cycle and stamped with\nit. Not covered where no radar's tilts bracket the height: the lowest\nbeam is above 2 km some 130 km from a radar, so this one is the radars'\nnearer field, a storm's low-level structure. Its tiles are `rvp6-u8`, as\nthe column maximum's. Refetched on the `network` socket event\n(`cappi2km`); its past is in `/timeseries` when asked for\n(`products=cappi2km`).",
+        "operationId": "cappi2km_v3_radar_cappi2km_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadarFrame"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reflectivity 2 km above sea level of every network tile metadata.",
+        "tags": [
+          "radar"
+        ]
+      }
+    },
+    "/v3/radar/cappi3km": {
+      "get": {
+        "description": "The newest reflectivity 3 km above sea level of every network: as `/cappi2km`, at 3 km.\n\nRefetched on the `network` socket event (`cappi3km`), its past in\n`/timeseries` with `products=cappi3km`.",
+        "operationId": "cappi3km_v3_radar_cappi3km_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadarFrame"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reflectivity 3 km above sea level of every network tile metadata.",
+        "tags": [
+          "radar"
+        ]
+      }
+    },
+    "/v3/radar/cappi5km": {
+      "get": {
+        "description": "The newest reflectivity 5 km above sea level of every network: as `/cappi2km`, at 5 km.\n\nWith `cappi8km`, the hail growth zone: a strong echo this high is a\nstorm's updraught holding ice aloft. Refetched on the `network` socket\nevent (`cappi5km`), its past in `/timeseries` with `products=cappi5km`.",
+        "operationId": "cappi5km_v3_radar_cappi5km_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadarFrame"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reflectivity 5 km above sea level of every network tile metadata.",
+        "tags": [
+          "radar"
+        ]
+      }
+    },
+    "/v3/radar/cappi8km": {
+      "get": {
+        "description": "The newest reflectivity 8 km above sea level of every network: as `/cappi2km`, at 8 km.\n\nThe top of the hail growth zone; only a radar's upper tilts reach it, so\nit is not covered near a radar whose tilts stop low. Refetched on the\n`network` socket event (`cappi8km`), its past in `/timeseries` with\n`products=cappi8km`.",
+        "operationId": "cappi8km_v3_radar_cappi8km_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadarFrame"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reflectivity 8 km above sea level of every network tile metadata.",
         "tags": [
           "radar"
         ]
@@ -4259,7 +4847,7 @@
     },
     "/v4/storm-log": {
       "delete": {
-        "description": "Delete every entry of the phone's storm log, its places' included. Storms that pass later are logged again.",
+        "description": "Delete every entry of the phone's storm log, its places' included.\n\nStorms that pass later are logged again while it is on.",
         "operationId": "delete_storm_log_v4_storm_log_delete",
         "parameters": [
           {
@@ -4334,7 +4922,7 @@
         ]
       },
       "get": {
-        "description": "Every storm that passed over, or within 10 km of, the phone's registered location or one of its places.\n\nAn entry is opened when a tracked storm first comes within reach and\nclosed once it has moved away or ended; `ended_at` is null until then.\nEntries are kept for about 13 months, and go when the location or place\nthey are for is unregistered. A token without a registration has none.",
+        "description": "Every storm that passed over, or within 10 km of, the phone's registered location or one of its places.\n\nKept only while the phone's registration has `stormLog` on. An entry is\nopened when a tracked storm first comes within reach and closed once it has\nmoved away or ended; `ended_at` is null until then.\nEntries are kept for about 13 months. All of them go when the log is turned\noff or the phone's location is unregistered, and a place's when it is\nremoved. A token without a registered location has none.",
         "operationId": "get_storm_log_v4_storm_log_get",
         "parameters": [
           {
@@ -4420,94 +5008,6 @@
         "summary": "A phone's storm log, newest first.",
         "tags": [
           "storm log"
-        ]
-      }
-    },
-    "/v3/radar/cappi2km": {
-      "get": {
-        "description": "The newest reflectivity 2 km above sea level of every network -- one frame, not a timeseries.\n\nA CAPPI: at each cell, the reflectivity interpolated between the two\ntilts of a radar that bracket the height, one below and one above, and\nthe strongest of any radar that brackets it; from the tilts the column\nmaximum of every network is built from, once a cycle and stamped with\nit. Not covered where no radar's tilts bracket the height: the lowest\nbeam is above 2 km some 130 km from a radar, so this one is the radars'\nnearer field, a storm's low-level structure. Its tiles are `rvp6-u8`, as\nthe column maximum's. Refetched on the `network` socket event\n(`cappi2km`); its past is in `/timeseries` when asked for\n(`products=cappi2km`).",
-        "operationId": "cappi2km_v3_radar_cappi2km_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RadarFrame"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Reflectivity 2 km above sea level of every network tile metadata.",
-        "tags": [
-          "radar"
-        ]
-      }
-    },
-    "/v3/radar/cappi3km": {
-      "get": {
-        "description": "The newest reflectivity 3 km above sea level of every network: as `/cappi2km`, at 3 km.\n\nRefetched on the `network` socket event (`cappi3km`), its past in\n`/timeseries` with `products=cappi3km`.",
-        "operationId": "cappi3km_v3_radar_cappi3km_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RadarFrame"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Reflectivity 3 km above sea level of every network tile metadata.",
-        "tags": [
-          "radar"
-        ]
-      }
-    },
-    "/v3/radar/cappi5km": {
-      "get": {
-        "description": "The newest reflectivity 5 km above sea level of every network: as `/cappi2km`, at 5 km.\n\nWith `cappi8km`, the hail growth zone: a strong echo this high is a\nstorm's updraught holding ice aloft. Refetched on the `network` socket\nevent (`cappi5km`), its past in `/timeseries` with `products=cappi5km`.",
-        "operationId": "cappi5km_v3_radar_cappi5km_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RadarFrame"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Reflectivity 5 km above sea level of every network tile metadata.",
-        "tags": [
-          "radar"
-        ]
-      }
-    },
-    "/v3/radar/cappi8km": {
-      "get": {
-        "description": "The newest reflectivity 8 km above sea level of every network: as `/cappi2km`, at 8 km.\n\nThe top of the hail growth zone; only a radar's upper tilts reach it, so\nit is not covered near a radar whose tilts stop low. Refetched on the\n`network` socket event (`cappi8km`), its past in `/timeseries` with\n`products=cappi8km`.",
-        "operationId": "cappi8km_v3_radar_cappi8km_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RadarFrame"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Reflectivity 8 km above sea level of every network tile metadata.",
-        "tags": [
-          "radar"
         ]
       }
     }
