@@ -1796,6 +1796,12 @@ export interface components {
              */
             born_at: string;
             /**
+             * Drawn
+             * @description Whether a map draws the storm. Always true for a notable storm. A storm that is not notable is drawn once its rating is high enough, and stays drawn until its rating falls well below that, so it does not blink on and off; a notable storm that loses its mark stays drawn the same way. A client that leaves out the storms for which this is false shows far fewer quiet dots. Every storm is still listed and still belongs to its group
+             * @default true
+             */
+            drawn: boolean;
+            /**
              * Group
              * @description The id of the group it belongs to: the storms a viewer sees as one thing. See `/storms/groups`
              */
@@ -1833,7 +1839,7 @@ export interface components {
             meso: boolean;
             /**
              * Notable
-             * @description Whether to mark the storm on a map: it rates high enough, or highest in its group, or KONRAD3D lists it. Draw the others quietly, inside their group's outline; every storm is still a storm
+             * @description Whether to mark the storm on a map: it rates high enough, or highest in its group, or KONRAD3D lists it. Draw the others quietly, inside their group's outline, or only those for which `drawn` is true; every storm is still a storm
              * @default true
              */
             notable: boolean;
