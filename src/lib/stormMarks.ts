@@ -12,6 +12,7 @@
  * Only the storms that matter are marked so. The backend says which
  * (`notable`); every other storm is a quiet dot, its position alone, still
  * there to be tapped, and drawn in full once it is selected (`stormLook`).
+ * The weakest of those are not drawn at all (`drawn`, `isDrawn`).
  *
  * Pure, and free of OpenLayers (StormManager projects the marks at the
  * edge), so the rules can be tested: what is drawn at all, what a merged
@@ -158,10 +159,16 @@ export function stormLook(storm: Storm, selected: string | null): StormLook {
  * Whether a storm is drawn: still active, or seen within the time a track
  * stays active, so a merge is drawn joined to what it merged into for a
  * while. The selected one always is.
+ *
+ * Not one the backend says to leave out (`drawn` false): a weak storm that
+ * would only be one more dot among many. One from a backend that does not
+ * say is drawn, as every storm was.
  */
 export function isDrawn(storm: Storm, reference: number, selected: string | null): boolean {
   const p = storm.properties;
   if (p.id === selected) return true;
+  // Typed as always there; a backend from before it leaves it out.
+  if ((p as { drawn?: boolean | null }).drawn === false) return false;
   return p.status === "active" || ageMinutes(p.last_seen, reference) <= ACTIVE_MINUTES;
 }
 

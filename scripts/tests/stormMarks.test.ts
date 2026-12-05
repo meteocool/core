@@ -242,6 +242,16 @@ test("a quiet storm still being seen is one a mesocyclone can be matched to", ()
   assert.deepEqual(live.map((l) => l.storm).sort(), [A, B].sort());
 });
 
+test("a quiet storm the backend says to leave out is not drawn; selected, or with nothing said, it is", () => {
+  const left = storm(A, { notable: false, drawn: false });
+  assert.equal(isDrawn(left, now, null), false);
+  assert.deepEqual(drawStorms([left, storm(B, { notable: false, drawn: true })], options).marks.map((m) => m.storm), [B]);
+  assert.equal(isDrawn(left, now, A), true);
+  const older = storm(A, { notable: false });
+  delete (older.properties as { drawn?: boolean }).drawn;
+  assert.equal(isDrawn(older, now, null), true);
+});
+
 test("a quiet storm, selected, is drawn in full", () => {
   const quiet = storm(A, { notable: false });
   assert.equal(stormLook(quiet, A), "full");
