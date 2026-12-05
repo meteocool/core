@@ -949,7 +949,7 @@
         "type": "object"
       },
       "GroupFeature": {
-        "description": "A group of storms as a GeoJSON feature: its outline, the area of moderate echo between and around its storms.\n\nThe outline is empty while fewer than two of its storms are there to draw it round.",
+        "description": "A group of storms as a GeoJSON feature: its outline, the area of moderate echo between and around its storms.\n\nThe outline is empty until a storm of the group has been notable, and while fewer than two of its storms are\nthere to draw it round.",
         "properties": {
           "geometry": {
             "$ref": "#/components/schemas/MultiPolygonGeometry"
@@ -995,6 +995,12 @@
             "format": "date-time",
             "title": "Last Seen",
             "type": "string"
+          },
+          "notable": {
+            "default": false,
+            "description": "Whether a storm of it has stood out while in it: notable for its rating, or listed by DWD's KONRAD3D. Only such a group is outlined, from then on for as long as two of its storms are there; a group none of whose storms has stood out has an empty outline, its storms near each other but none of them marked",
+            "title": "Notable",
+            "type": "boolean"
           },
           "peak_dbz": {
             "anyOf": [
@@ -4435,7 +4441,7 @@
     },
     "/storms/groups": {
       "get": {
-        "description": "Every group two or more of the storms `/storms` lists for the same viewport and window are in.\n\nDraw each group as one outline, its notable storms marked inside it as `/storms` gives them.\nA group down to one storm has an empty outline, and nothing to draw.",
+        "description": "Every group two or more of the storms `/storms` lists for the same viewport and window are in.\n\nDraw each group as one outline, its notable storms marked inside it as `/storms` gives them.\nA group none of whose storms has been notable, and a group down to one storm, has an empty\noutline, and nothing to draw.",
         "operationId": "list_groups_storms_groups_get",
         "parameters": [
           {

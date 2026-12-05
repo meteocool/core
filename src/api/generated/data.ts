@@ -240,7 +240,8 @@ export interface paths {
          * @description Every group two or more of the storms `/storms` lists for the same viewport and window are in.
          *
          *     Draw each group as one outline, its notable storms marked inside it as `/storms` gives them.
-         *     A group down to one storm has an empty outline, and nothing to draw.
+         *     A group none of whose storms has been notable, and a group down to one storm, has an empty
+         *     outline, and nothing to draw.
          */
         get: operations["list_groups_storms_groups_get"];
         put?: never;
@@ -802,7 +803,8 @@ export interface components {
          * GroupFeature
          * @description A group of storms as a GeoJSON feature: its outline, the area of moderate echo between and around its storms.
          *
-         *     The outline is empty while fewer than two of its storms are there to draw it round.
+         *     The outline is empty until a storm of the group has been notable, and while fewer than two of its storms are
+         *     there to draw it round.
          */
         GroupFeature: {
             geometry: components["schemas"]["MultiPolygonGeometry"];
@@ -838,6 +840,12 @@ export interface components {
              * @description When any of its storms was last observed
              */
             last_seen: string;
+            /**
+             * Notable
+             * @description Whether a storm of it has stood out while in it: notable for its rating, or listed by DWD's KONRAD3D. Only such a group is outlined, from then on for as long as two of its storms are there; a group none of whose storms has stood out has an empty outline, its storms near each other but none of them marked
+             * @default false
+             */
+            notable: boolean;
             /**
              * Peak Dbz
              * @description The highest peak reflectivity of its storms
