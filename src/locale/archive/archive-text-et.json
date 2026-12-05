@@ -24,6 +24,7 @@
   "caption_place": "enim piirkonnas {place}",
   "map_loading": "Joonistan päeva välke…",
   "legend_strikes": "Välgulöögid, vähestest paljudeni",
+  "legend_radar": "Päeva tugevaim radarikaja, nõrgast tugevani",
   "legend_storms": "Tugevaimate äikeste teekonnad",
   "credit_map": "Kaart: Natural Earth",
 

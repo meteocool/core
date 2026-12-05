@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
  * The storm archive's page (archive.html): every day the archive keeps, as a
- * long exposure of its lightning on a map, a calendar to pick days from, one
+ * honeycomb of its lightning on a map, a calendar to pick days from, one
  * day read out in full, and the whole period at a glance.
  *
  * The page shows the day its address names (`/archive/2026-11-25`), else the
@@ -31,7 +31,7 @@ import logo from "../../assets/logo.svg";
 import Icon from "../Icon.svelte";
 import { ARCHIVE_REGIONS, mapLink, type ArchiveRegion } from "../../lib/archiveLinks";
 import {
-  addressOf, capitalise, dayWords, placeWords, readAddress, shownDay,
+  addressOf, capitalise, dayWords, DBZ_STEPS, placeWords, readAddress, shownDay,
   type ArchiveCoverage, type ArchiveDay, type ArchiveDaySummary,
 } from "../../lib/archiveDays";
 import { fetchCoverage, fetchDay, fetchDays, keepDay } from "./archiveApi";
@@ -40,6 +40,11 @@ import ExposureMap from "./ExposureMap.svelte";
 import StormCalendar from "./StormCalendar.svelte";
 import DayPanel from "./DayPanel.svelte";
 import AtAGlance from "./AtAGlance.svelte";
+
+/** The legend's reflectivity: the map's steps of colour side by side, weakest first. */
+const ECHO_SWATCH = `linear-gradient(90deg, ${DBZ_STEPS.map(([, [r, g, b]], step) => (
+  `rgb(${r}, ${g}, ${b}) ${(step / DBZ_STEPS.length) * 100}% ${((step + 1) / DBZ_STEPS.length) * 100}%`
+)).join(", ")})`;
 
 const address = readAddress(location.pathname, location.search);
 let region: ArchiveRegion = address.region;
@@ -401,6 +406,9 @@ onDestroy(() => window.removeEventListener("popstate", onPopState));
               {:else if drawing}{$_("archive_page.map_loading")}{:else}&nbsp;{/if}
             </p>
             <p class="legend">
+              {#if mapDay?.reflectivity?.columns}
+                <span><i class="echoes" style="background: {ECHO_SWATCH}" aria-hidden="true"></i>{$_("archive_page.legend_radar")}</span>
+              {/if}
               <span><i class="ramp" aria-hidden="true"></i>{$_("archive_page.legend_strikes")}</span>
               {#if mapDay?.top_storms.length}
                 <span><i class="paths" aria-hidden="true"></i>{$_("archive_page.legend_storms")}</span>
@@ -781,7 +789,13 @@ onDestroy(() => window.removeEventListener("popstate", onPopState));
     width: 42px;
     height: 6px;
     border-radius: 3px;
-    background: linear-gradient(90deg, #e51e1d, #fd903d, #fedb7a, #ffffcc);
+    /* The map's own greys to white (`hexRgb`). */
+    background: linear-gradient(90deg, #9aa6b8, #dfe6f0, #ffffff);
+  }
+  .echoes {
+    width: 60px;
+    height: 6px;
+    border-radius: 3px;
   }
   .paths {
     width: 26px;

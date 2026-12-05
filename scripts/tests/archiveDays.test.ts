@@ -3,8 +3,8 @@ import test from "node:test";
 import { get } from "svelte/store";
 import { addMessages, format, init } from "svelte-i18n";
 import {
-  activity, addressOf, arcPath, capitalise, clockAngle, dayGrade, dayHeat, dayWords, fitView, frameView, GRADE_PIPS,
-  hourProfile, hourShift, logRange, logShare, monthGrids, peakHour, placeWords, positionWords, projectCells, rampColour, readAddress,
+  activity, addressOf, arcPath, beyondRadar, capitalise, clockAngle, dayGrade, dayHeat, dayWords, fitView, frameView, DBZ_STEPS, dbzStep, GRADE_PIPS, HEX_NUMBERS, hexBins, hexRadius, hexRgb,
+  hourProfile, hourShift, logRange, logShare, monthGrids, peakHour, placeWords, positionWords, projectCells, radarFade, rampColour, REACH_FULL_KM, REACH_GONE_KM, readAddress, reflectivityField,
   rotateHours, secondsOfDay, sectorPath, shownDay, stepDay, stormLanes, strikeStep, strongestDays, totals,
   type ArchiveDaySummary,
 } from "../../src/lib/archiveDays.ts";
@@ -217,8 +217,164 @@ test("a day whose lightning was in one part of Europe is framed close on it", ()
   assert.ok(Math.abs(view.w / view.h - 1.25) < 1e-9);
 });
 
+test("a day's strikes are gathered into hexagons that read on the cells' own scale", () => {
+  // A field of 40 strikes in every cell, over the south of France.
+  const cells: [number, number, number][] = [];
+  for (let lon = 0; lon < 6; lon += 0.25) for (let lat = 42; lat < 46; lat += 0.25) cells.push([lon, lat, 40]);
+  const cell = project("eu", 0.25, 0)[0] - project("eu", 0, 0)[0];
+  for (const radius of [cell * 0.9, cell * 3.7]) {
+    const hexes = hexBins("eu", cells, radius);
+    assert.ok(hexes.length > 0 && hexes.length % HEX_NUMBERS === 0);
+    // A hexagon well inside the field holds what a cell there does, whatever its size.
+    const [cx, cy] = project("eu", 3, 44);
+    let nearest = 0;
+    for (let i = HEX_NUMBERS; i < hexes.length; i += HEX_NUMBERS) {
+      if (Math.hypot(hexes[i] - cx, hexes[i + 1] - cy) < Math.hypot(hexes[nearest] - cx, hexes[nearest + 1] - cy)) nearest = i;
+    }
+    assert.ok(Math.abs(hexes[nearest + 2] - 40) < 40 * 0.25, `about 40 a cell, got ${hexes[nearest + 2]}`);
+    // The hexagons sit on one honeycomb: a row every 1.5 radii, each row's hexagons √3 radii apart.
+    for (let i = 0; i < hexes.length; i += HEX_NUMBERS) {
+      // Within radar's reach, so drawn whole.
+      assert.equal(hexes[i + 3], 1);
+      const row = hexes[i + 1] / (radius * 1.5);
+      assert.ok(Math.abs(row - Math.round(row)) < 1e-6);
+      const column = hexes[i] / (radius * Math.sqrt(3)) - Math.round(row) / 2;
+      assert.ok(Math.abs(column - Math.round(column)) < 1e-6);
+    }
+  }
+  // Fewer, larger hexagons hold the same strikes; cells with none add no hexagon.
+  assert.ok(hexBins("eu", cells, cell * 3.7).length < hexBins("eu", cells, cell * 0.9).length);
+  assert.equal(hexBins("eu", [[5, 45, 0]], cell).length, 0);
+  assert.equal(hexBins("eu", cells, 0).length, 0);
+});
+
+test("lightning fades out from 200 km beyond radar's reach, and is gone at 400 km", () => {
+  assert.equal(REACH_FULL_KM, 200);
+  assert.equal(REACH_GONE_KM, 400);
+  // Within the reach, and a little beyond it.
+  assert.equal(beyondRadar("eu", 11.5, 48.1), 0);
+  assert.equal(radarFade("eu", 11.5, 48.1), 1);
+  assert.equal(beyondRadar("na", -98, 38), 0);
+  const naples = beyondRadar("eu", 14.3, 40.8);
+  assert.ok(naples > 50 && naples < 200, `Naples, ${naples} km`);
+  assert.equal(radarFade("eu", 14.3, 40.8), 1);
+  // Fading: the Ionian Sea, some 300 km out.
+  const ionian = beyondRadar("eu", 19, 38);
+  assert.ok(ionian > 250 && ionian < 370, `the Ionian Sea, ${ionian} km`);
+  assert.ok(radarFade("eu", 19, 38) > 0.1 && radarFade("eu", 19, 38) < 0.8);
+  // Gone: Crete, the middle of the Atlantic, Bermuda; and a place past the region's edge reads as its edge.
+  assert.equal(radarFade("eu", 25, 35), 0);
+  assert.equal(radarFade("eu", -25, 45), 0);
+  assert.equal(radarFade("na", -64.7, 32.3), 0);
+  assert.equal(radarFade("eu", -60, 45), 0);
+  // Ever less the further out, with no step: due south from the Alps over the Mediterranean to Africa.
+  let before = 1;
+  for (let lat = 46; lat >= 30; lat -= 0.1) {
+    const fade = radarFade("eu", 12, lat);
+    assert.ok(fade <= before + 1e-9 && before - fade < 0.12, `at ${lat}: ${before} to ${fade}`);
+    before = fade;
+  }
+  assert.equal(before, 0);
+});
+
+test("lightning the map does not draw adds no hexagon and does not pull the view", () => {
+  const cell = project("eu", 0.25, 0)[0] - project("eu", 0, 0)[0];
+  // Off Crete: gone. In the Ionian Sea: there, but faint.
+  assert.equal(hexBins("eu", [[25, 35, 500]], cell).length, 0);
+  const faint = hexBins("eu", [[19, 38, 500]], cell);
+  assert.ok(faint.length > 0);
+  for (let i = 0; i < faint.length; i += HEX_NUMBERS) assert.ok(faint[i + 3] > 0 && faint[i + 3] < 1);
+  // A storm over Provence and far more lightning off Crete: the map frames Provence.
+  const cells: [number, number, number][] = [];
+  for (let lon = 4; lon < 7; lon += 0.25) for (let lat = 43; lat < 44.5; lat += 0.25) cells.push([lon, lat, 50]);
+  for (let lon = 23; lon < 27; lon += 0.25) for (let lat = 33.5; lat < 35.5; lat += 0.25) cells.push([lon, lat, 400]);
+  const view = frameView("eu", projectCells("eu", cells), [], 1.25);
+  const [x, y] = project("eu", 5.5, 43.7);
+  assert.ok(view.w < OUTLINES.eu.width * 0.5, "closer than half of Europe");
+  assert.ok(x > view.x && x < view.x + view.w && y > view.y && y < view.y + view.h, "Provence in view");
+  assert.equal(projectCells("eu", [[25, 35, 500]]).length, 0);
+});
+
+test("the map's hexagons are one size on screen, and never finer than the cells", () => {
+  const cell = project("eu", 0.25, 0)[0] - project("eu", 0, 0)[0];
+  assert.equal(hexRadius("eu", 15, 6.5), 97.5);
+  assert.equal(hexRadius("eu", 0.1, 6.5), cell * 0.6);
+});
+
+test("the map's lightning has no hue: grey to white, paler the more strikes", () => {
+  let before = 0;
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    const [r, g, b] = hexRgb(t);
+    assert.ok(Math.max(r, g, b) - Math.min(r, g, b) < 40, `near grey at ${t}`);
+    assert.ok(r + g + b > before, `paler at ${t}`);
+    before = r + g + b;
+  }
+  assert.deepEqual(hexRgb(1), [0xff, 0xff, 0xff]);
+});
+
+/** A day's radar as the archive sends it: `rows` of dBZ, the southernmost first, 0 for no echo. */
+function echoes(west: number, south: number, rows: number[][]) {
+  const bytes = rows.flat().map((dbz) => (dbz ? (dbz + 32.5) * 2 : 0));
+  return {
+    west, south, columns: rows[0].length, rows: rows.length, encoding: "rvp6-u8" as const, values: btoa(String.fromCharCode(...bytes)),
+  };
+}
+
+test("reflectivity is coloured in steps of 5 dBZ, and nothing under the first", () => {
+  assert.equal(dbzStep(14.5), -1);
+  assert.equal(dbzStep(NaN), -1);
+  assert.equal(dbzStep(15), 0);
+  assert.equal(dbzStep(19.9), 0);
+  assert.equal(dbzStep(47), 6);
+  assert.equal(dbzStep(75), DBZ_STEPS.length - 1);
+  DBZ_STEPS.forEach(([from], step) => assert.equal(from, 15 + 5 * step));
+});
+
+test("a day's radar is a smooth field in the frame, each cell's echo at its middle", () => {
+  // Two cells of 50 dBZ beside one of 30, in Provence.
+  const field = reflectivityField("eu", echoes(5, 43.5, [[50, 50, 30]]), 0.25, 4)!;
+  const at = (lon: number, lat: number) => {
+    const [x, y] = project("eu", lon, lat);
+    const i = Math.floor(((x - field.x) / field.w) * field.width);
+    const j = Math.floor(((y - field.y) / field.h) * field.height);
+    return field.values[j * field.width + i];
+  };
+  // The field reaches a cell beyond the echoes' middles each way, and no further.
+  const [west, north] = project("eu", 4.875, 43.875);
+  const [east, south] = project("eu", 5.875, 43.375);
+  for (const [found, wanted] of [[field.x, west], [field.y, north], [field.x + field.w, east], [field.y + field.h, south]]) {
+    assert.ok(Math.abs(found - wanted) < 1e-6);
+  }
+  assert.equal(field.width, 16);
+  assert.ok(Math.abs(at(5.125, 43.625) - 50) < 4, "a cell's middle reads its own echo");
+  assert.ok(Math.abs(at(5.25, 43.625) - 50) < 4, "and so does the ground between two alike");
+  const between = at(5.5, 43.625);
+  assert.ok(between > 34 && between < 46, `between 50 and 30, got ${between}`);
+  // An echo fades out within a cell of its edge: nothing is drawn at the field's rim.
+  assert.equal(dbzStep(at(4.89, 43.625)), -1);
+  assert.equal(dbzStep(at(5.125, 43.86)), -1);
+});
+
+test("a day with no radar, none to draw, or radar this page cannot read has no field", () => {
+  assert.equal(reflectivityField("eu", null), null);
+  assert.equal(reflectivityField("eu", undefined), null);
+  assert.equal(reflectivityField("eu", echoes(5, 43.5, [[0, 0]])), null);
+  assert.equal(reflectivityField("eu", { west: 5, south: 43.5, columns: 0, rows: 0, encoding: "rvp6-u8", values: "" }), null);
+  // Fewer bytes than cells, bytes that are not base64, and an encoding of another kind.
+  assert.equal(reflectivityField("eu", { ...echoes(5, 43.5, [[50]]), columns: 3 }), null);
+  assert.equal(reflectivityField("eu", { ...echoes(5, 43.5, [[50]]), values: "%%%" }), null);
+  assert.equal(reflectivityField("eu", { ...echoes(5, 43.5, [[50]]), encoding: "height-250m-u8" as never }), null);
+});
+
+test("a field over the whole region is made coarser rather than larger than a browser should hold", () => {
+  const rows = Array.from({ length: 200 }, () => Array.from({ length: 320 }, () => 30));
+  const field = reflectivityField("eu", echoes(-30, 25, rows), 0.25, 6)!;
+  assert.ok(field.width * field.height <= 1_650_000, `${field.width} by ${field.height}`);
+  assert.ok(field.width > 900);
+});
+
 test("a day whose lightning was all over the region is shown whole", () => {
-  const cells: [number, number, number][] = [[-20, 40, 100], [-10, 62, 100], [12, 71, 100], [30, 33, 100], [45, 60, 100], [8, 46, 100]];
+  const cells: [number, number, number][] = [[-8, 53, 100], [-1, 43, 100], [14, 69, 100], [26, 46, 100], [30, 62, 100], [8, 46, 100]];
   const view = frameView("eu", projectCells("eu", cells), [], 1.25);
   assert.equal(view.w, OUTLINES.eu.width);
   assert.deepEqual(frameView("eu", new Float64Array(0), [], 1.25).w, OUTLINES.eu.width);

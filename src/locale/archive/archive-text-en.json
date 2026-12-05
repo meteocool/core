@@ -24,6 +24,7 @@
   "caption_place": "most around {place}",
   "map_loading": "Drawing the day’s lightning…",
   "legend_strikes": "Strikes, few to many",
+  "legend_radar": "Strongest radar echo of the day, weak to intense",
   "legend_storms": "Paths of the strongest storms",
   "credit_map": "Map: Natural Earth",
 

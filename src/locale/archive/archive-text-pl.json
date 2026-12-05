@@ -24,6 +24,7 @@
   "caption_place": "najwięcej w rejonie: {place}",
   "map_loading": "Rysowanie wyładowań z tego dnia…",
   "legend_strikes": "Wyładowania, od nielicznych do licznych",
+  "legend_radar": "Najsilniejsze echo radarowe dnia, od słabego do intensywnego",
   "legend_storms": "Tory najsilniejszych burz",
   "credit_map": "Mapa: Natural Earth",
 

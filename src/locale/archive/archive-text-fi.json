@@ -24,6 +24,7 @@
   "caption_place": "eniten lähellä paikkaa {place}",
   "map_loading": "Piirretään päivän salamoita…",
   "legend_strikes": "Iskut, vähän–paljon",
+  "legend_radar": "Päivän voimakkain tutkakaiku, heikko–voimakas",
   "legend_storms": "Voimakkaimpien ukkosten reitit",
   "credit_map": "Kartta: Natural Earth",
 

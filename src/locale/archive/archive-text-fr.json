@@ -24,6 +24,7 @@
   "caption_place": "surtout autour de {place}",
   "map_loading": "La foudre du jour se dessine…",
   "legend_strikes": "Impacts, de peu à beaucoup",
+  "legend_radar": "Écho radar le plus fort de la journée, de faible à intense",
   "legend_storms": "Trajectoires des orages les plus forts",
   "credit_map": "Carte : Natural Earth",
 

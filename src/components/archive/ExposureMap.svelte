@@ -1,9 +1,10 @@
 <script lang="ts">
 /**
- * The day's long exposure (exposure.ts) as the page's picture: the region's
- * land, the day's strikes glowing on it, and over them the paths of the
- * day's strongest storms in their severity's colour, each numbered at its
- * peak as the list of storms below numbers it.
+ * The day (exposure.ts) as the page's picture: the region's land, the day's
+ * strongest radar echoes where it has them, its strikes as a honeycomb over
+ * them, and on top the paths of the day's strongest storms in their
+ * severity's colour, each numbered at its peak as the list of storms below
+ * numbers it.
  *
  * Framed on the day's activity (`frameView`): close on it where it was in
  * one part of the region, the whole region where it was spread out. A new
@@ -17,11 +18,11 @@ import { onDestroy, onMount } from "svelte";
 import type { ArchiveRegion } from "../../lib/archiveLinks";
 import { project } from "../../lib/archiveOutlines";
 import {
-  between, fitView, frameView, projectCells, SEVERITY_COLOURS, SEVERITY_INKS,
+  between, fitView, frameView, hexBins, hexRadius, projectCells, reflectivityField, SEVERITY_COLOURS, SEVERITY_INKS,
   type ArchiveDay, type View,
 } from "../../lib/archiveDays";
 import { OUTLINES } from "../../lib/archiveOutlines";
-import { drawExposure, type Exposure } from "./exposure";
+import { drawExposure, fieldImage, type Exposure } from "./exposure";
 
 export let region: ArchiveRegion;
 /** The day on show; null while none is (loading, or a day with no summary). */
@@ -37,13 +38,17 @@ let ratio = 1;
 const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** What is drawn now, and the days before it, fading out. */
-let current: { key: string; exposure: Exposure; storms: ArchiveDay["top_storms"] } | null = null;
+let current: { key: string; day: ArchiveDay; cells: Float64Array; exposure: Exposure } | null = null;
 let fading: Exposure[] = [];
 let view: View = fitView({ x: 0, y: 0, ...size(region) }, 1.25, OUTLINES[region]);
 /** Where the view is headed: a move under way follows it if the frame changes on the way. */
 let goal: View = view;
 let frame = 0;
 let moving = false;
+/** A hexagon's corner radius on screen, in CSS pixels. */
+const HEX_PIXELS = 6.5;
+/** The radar's pixels across each of its cells: enough that its steps of colour have smooth edges up close. */
+const FIELD_DETAIL = 6;
 /** The most days fading out at once: pointing quickly across the calendar leaves no more. */
 const FADING_MOST = 3;
 
@@ -102,6 +107,12 @@ function animate(target: View, ms: number, fade: boolean) {
 
 let shownRegion: ArchiveRegion = region;
 
+/** The day's radar as a picture, where the day has any. */
+function fieldOf(of: ArchiveRegion, next: ArchiveDay) {
+  const field = reflectivityField(of, next.reflectivity, next.grid_degrees || 0.25, FIELD_DETAIL);
+  return field ? fieldImage(field) : null;
+}
+
 /**
  * A day (or region, or size) to show: a new day fades in over the last while
  * the view moves to it; the same day again, at a new size, only moves the
@@ -116,12 +127,26 @@ function show(next: ArchiveDay | null, of: ArchiveRegion, instantly: boolean) {
     if (regionChanged) fading = [];
     else if (current) fading = [...fading, { ...current.exposure }].slice(-FADING_MOST);
     current = next
-      ? { key, exposure: { cells: projectCells(of, next.cells, next.grid_degrees || 0.25), opacity: 0 }, storms: next.top_storms }
+      ? {
+        key,
+        day: next,
+        cells: projectCells(of, next.cells, next.grid_degrees || 0.25),
+        exposure: { field: fieldOf(of, next), hexes: new Float64Array(0), radius: 0, opacity: 0 },
+      }
       : null;
   }
-  const target = current && next
-    ? frameView(of, current.exposure.cells, next.top_storms, aspect())
+  const target = current
+    ? frameView(of, current.cells, current.day.top_storms, aspect())
     : fitView({ x: 0, y: 0, ...size(of) }, aspect(), OUTLINES[of]);
+  if (current) {
+    // The honeycomb is made for the view the map settles on: its hexagons one size on screen however close that is.
+    const grid = current.day.grid_degrees || 0.25;
+    const radius = hexRadius(of, target.w / width, HEX_PIXELS, grid);
+    if (Math.abs(radius - current.exposure.radius) > radius * 0.02) {
+      current.exposure.hexes = hexBins(of, current.day.cells, radius, grid);
+      current.exposure.radius = radius;
+    }
+  }
   if (fresh) {
     animate(target, instantly || reduced || regionChanged ? 0 : 650, true);
   } else if (moving) {
@@ -154,9 +179,9 @@ onDestroy(() => {
   cancelAnimationFrame(frame);
 });
 
-/* The storms over the glow, in the frame's units; markers stay the same size on screen however close the view. */
+/* The storms over the honeycomb, in the frame's units; markers stay the same size on screen however close the view. */
 $: unitsPerPixel = width ? view.w / width : 1;
-$: storms = (current?.storms ?? []).map((storm, index) => {
+$: storms = (current?.day.top_storms ?? []).map((storm, index) => {
   const points = storm.path.map(([lon, lat]) => project(region, lon, lat));
   const [x, y] = project(region, storm.lon, storm.lat);
   return {

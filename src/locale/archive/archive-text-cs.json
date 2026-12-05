@@ -24,6 +24,7 @@
   "caption_place": "nejvíc v okolí: {place}",
   "map_loading": "Kreslí se blesky toho dne…",
   "legend_strikes": "Údery, od několika po mnoho",
+  "legend_radar": "Nejsilnější radarový odraz dne, od slabého po intenzivní",
   "legend_storms": "Dráhy nejsilnějších bouřek",
   "credit_map": "Mapa: Natural Earth",
 

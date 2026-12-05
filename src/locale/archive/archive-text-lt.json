@@ -24,6 +24,7 @@
   "caption_place": "daugiausia apylinkėse: {place}",
   "map_loading": "Piešiami dienos žaibai…",
   "legend_strikes": "Iškrovos, nuo kelių iki daugybės",
+  "legend_radar": "Stipriausias dienos radaro atspindys, nuo silpno iki intensyvaus",
   "legend_storms": "Stipriausių audrų keliai",
   "credit_map": "Žemėlapis: Natural Earth",
 

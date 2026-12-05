@@ -13,7 +13,8 @@
  */
 import type { components } from "../api/generated/api";
 import { addDays, isArchiveDay, type ArchiveRegion } from "./archiveLinks";
-import { OUTLINES, project } from "./archiveOutlines";
+import { REACH, REACH_DEGREES } from "./archiveReach";
+import { OUTLINES, project, unproject } from "./archiveOutlines";
 
 /*
  * The shapes are the API schema's own (`spec/api.openapi.json`), made exact
@@ -44,13 +45,24 @@ export interface ArchiveStorm extends Omit<Schemas["ArchiveStorm"], "path" | "pl
   place: ArchivePlace | null;
 }
 
+/**
+ * A day's strongest radar echoes on the grid of its strikes: a box of
+ * `columns` by `rows` cells from the south-west corner `west`, `south`, a
+ * byte a cell, the southernmost row first and each row west to east, base64.
+ * A byte is the radar tiles' own (`rvp6-u8`): (dBZ + 32.5) * 2, 0 no echo.
+ */
+export type ArchiveReflectivity = Schemas["ArchiveReflectivity"];
+
 /** One day in full: its summary, its strikes on a grid, and its strongest storms. */
 export interface ArchiveDay
-  extends ArchiveDaySummary, Omit<Schemas["ArchiveDay"], keyof ArchiveDaySummary | "cells" | "top_storms"> {
+  extends ArchiveDaySummary,
+  Omit<Schemas["ArchiveDay"], keyof ArchiveDaySummary | "cells" | "top_storms" | "reflectivity"> {
   /** Strikes per cell: the cell's south-west corner and its count, `[west, south, n]`. */
   cells: [number, number, number][];
   /** Strongest first, at most ten. */
   top_storms: ArchiveStorm[];
+  /** The day's strongest radar echoes; null or absent on a day summarised without them. */
+  reflectivity?: ArchiveReflectivity | null;
 }
 
 /** `GET /v3/archive/days`: every day the archive has summarised, oldest first. */
@@ -177,17 +189,33 @@ const RAMP: [number, [number, number, number]][] = [
 ];
 
 /** The ramp at `t`, as `[r, g, b]`. */
-export function rampRgb(t: number): [number, number, number] {
+export function rampRgb(t: number, ramp: readonly [number, [number, number, number]][] = RAMP): [number, number, number] {
   const x = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
-  for (let i = 1; i < RAMP.length; i += 1) {
-    const [t1, c1] = RAMP[i];
+  for (let i = 1; i < ramp.length; i += 1) {
+    const [t1, c1] = ramp[i];
     if (x <= t1) {
-      const [t0, c0] = RAMP[i - 1];
+      const [t0, c0] = ramp[i - 1];
       const f = (x - t0) / (t1 - t0);
       return [0, 1, 2].map((k) => Math.round(c0[k] + (c1[k] - c0[k]) * f)) as [number, number, number];
     }
   }
-  return RAMP[RAMP.length - 1][1];
+  return ramp[ramp.length - 1][1];
+}
+
+/**
+ * The map's lightning: greys to white, where strikes are few to where they
+ * are densest. No hue at all, so it is neither one of reflectivity's colours
+ * under it nor one of the storms' severities over it.
+ */
+const HEX_RAMP: [number, [number, number, number]][] = [
+  [0, [0x9a, 0xa6, 0xb8]],
+  [0.5, [0xdf, 0xe6, 0xf0]],
+  [1, [0xff, 0xff, 0xff]],
+];
+
+/** The map's lightning ramp at `t`, as `[r, g, b]`. */
+export function hexRgb(t: number): [number, number, number] {
+  return rampRgb(t, HEX_RAMP);
 }
 
 /** The ramp at `t`, as `#rrggbb`. */
@@ -196,13 +224,13 @@ export function rampColour(t: number): string {
 }
 
 /**
- * The strikes in one 0.25° cell over a day at which its glow is at its
- * hottest: the same for every day, so a quiet day looks quiet beside a
- * stormy one.
+ * The strikes in one 0.25° cell over a day at which the map shows it at its
+ * palest and largest: the same for every day, so a quiet day looks quiet
+ * beside a stormy one.
  */
 export const CELL_HOT = 600;
 
-/** A cell's glow, 0..1, on the scale every day shares. */
+/** A cell's place on the map's scale, 0..1, the scale every day shares. */
 export function cellHeat(n: number): number {
   return logShare(n, CELL_HOT);
 }
@@ -463,17 +491,319 @@ export function fitView(rect: View, aspect: number, frame: { width: number; heig
   return { x: place(cx, w, frame.width), y: place(cy, h, frame.height), w, h };
 }
 
-/** A day's strikes in the region's frame: centre x, y and count per cell, densest last. */
+/* ------------------------------------------------------------------ */
+/* Radar's reach                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * How far beyond radar's reach a day's lightning is still drawn in full, and
+ * how far beyond it none is, km. Lightning is located far past the last
+ * radar; out there the map has no radar to set it against, so it fades out.
+ */
+export const REACH_FULL_KM = 200;
+export const REACH_GONE_KM = 400;
+
+const KM_PER_DEGREE = 111.2;
+/** As far as a distance beyond the reach is worked out: past where the lightning is gone, by more than a cell. */
+const REACH_LIMIT_KM = REACH_GONE_KM + 2 * REACH_DEGREES * KM_PER_DEGREE;
+
+/** A region's grid of cells (`archiveReach.ts`): each cell's distance beyond radar's reach, km. */
+interface Reach {
+  west: number;
+  south: number;
+  columns: number;
+  rows: number;
+  km: Float32Array;
+}
+
+const reaches = new Map<ArchiveRegion, Reach>();
+
+/** A region's distances beyond radar's reach, worked out once. */
+function reachOf(region: ArchiveRegion): Reach {
+  const kept = reaches.get(region);
+  if (kept) return kept;
+  const { west, south, columns, rows, bits } = REACH[region];
+  const packed = atob(bits);
+  const covered = (column: number, row: number) => {
+    if (column < 0 || row < 0 || column >= columns || row >= rows) return false;
+    const at = row * columns + column;
+    return (packed.charCodeAt(at >> 3) & (0x80 >> (at & 7))) !== 0;
+  };
+  const km = new Float32Array(columns * rows).fill(REACH_LIMIT_KM);
+  const side = REACH_DEGREES * KM_PER_DEGREE;
+  const up = Math.ceil(REACH_LIMIT_KM / side);
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      if (!covered(column, row)) continue;
+      km[row * columns + column] = 0;
+      // Only a cell on the reach's edge is the nearest covered one to anywhere beyond it.
+      if (covered(column - 1, row) && covered(column + 1, row) && covered(column, row - 1) && covered(column, row + 1)) continue;
+      const lat = south + (row + 0.5) * REACH_DEGREES;
+      for (let r = Math.max(0, row - up); r <= Math.min(rows - 1, row + up); r += 1) {
+        // A degree of longitude at the latitude half way between the two cells.
+        const narrow = Math.max(0.05, Math.cos(((lat + ((r - row) * REACH_DEGREES) / 2) * Math.PI) / 180));
+        const across = Math.ceil(REACH_LIMIT_KM / (side * narrow));
+        for (let c = Math.max(0, column - across); c <= Math.min(columns - 1, column + across); c += 1) {
+          const far = Math.hypot((c - column) * side * narrow, (r - row) * side);
+          if (far < km[r * columns + c]) km[r * columns + c] = far;
+        }
+      }
+    }
+  }
+  const made = { west, south, columns, rows, km };
+  reaches.set(region, made);
+  return made;
+}
+
+/**
+ * How far a place lies beyond radar's reach, km: 0 within it, and no more
+ * than a little past `REACH_GONE_KM` however far out. To the nearest half
+ * cell of the reach's grid, some 30 km.
+ */
+export function beyondRadar(region: ArchiveRegion, lon: number, lat: number): number {
+  const { west, south, columns, rows, km } = reachOf(region);
+  // Between the middles of the four cells about the place; a place past the grid's edge reads as the edge.
+  const fx = Math.min(columns - 1, Math.max(0, (lon - west) / REACH_DEGREES - 0.5));
+  const fy = Math.min(rows - 1, Math.max(0, (lat - south) / REACH_DEGREES - 0.5));
+  const c0 = Math.floor(fx);
+  const r0 = Math.floor(fy);
+  const c1 = Math.min(columns - 1, c0 + 1);
+  const r1 = Math.min(rows - 1, r0 + 1);
+  const tx = fx - c0;
+  const ty = fy - r0;
+  const south0 = km[r0 * columns + c0] * (1 - tx) + km[r0 * columns + c1] * tx;
+  const north0 = km[r1 * columns + c0] * (1 - tx) + km[r1 * columns + c1] * tx;
+  return south0 * (1 - ty) + north0 * ty;
+}
+
+/**
+ * How much of a place's lightning the map draws, 0..1: all of it within
+ * radar's reach and up to `REACH_FULL_KM` beyond, less and less from there,
+ * none from `REACH_GONE_KM`.
+ */
+export function radarFade(region: ArchiveRegion, lon: number, lat: number): number {
+  const t = (beyondRadar(region, lon, lat) - REACH_FULL_KM) / (REACH_GONE_KM - REACH_FULL_KM);
+  if (t <= 0) return 1;
+  if (t >= 1) return 0;
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/**
+ * A day's strikes in the region's frame, as much of them as the map draws
+ * (`radarFade`): centre x, y and count per cell, densest last. What the map
+ * is framed on, so lightning it does not draw does not pull the view.
+ */
 export function projectCells(region: ArchiveRegion, cells: readonly [number, number, number][], grid = 0.25): Float64Array {
-  const sorted = cells.filter((cell) => cell[2] > 0).slice().sort((a, b) => a[2] - b[2]);
-  const out = new Float64Array(sorted.length * 3);
-  sorted.forEach(([west, south, n], i) => {
+  const drawn: [number, number, number][] = [];
+  for (const [west, south, n] of cells) {
+    if (!(n > 0)) continue;
+    const shown = n * radarFade(region, west + grid / 2, south + grid / 2);
+    if (shown > 0) drawn.push([west, south, shown]);
+  }
+  drawn.sort((a, b) => a[2] - b[2]);
+  const out = new Float64Array(drawn.length * 3);
+  drawn.forEach(([west, south, n], i) => {
     const [x, y] = project(region, west + grid / 2, south + grid / 2);
     out[i * 3] = x;
     out[i * 3 + 1] = y;
     out[i * 3 + 2] = n;
   });
   return out;
+}
+
+/** How many points across and up each cell is spread over before it is gathered into hexagons. */
+const HEX_SPREAD = 3;
+/** The smallest hexagon, as its corner radius over a cell's width: no smaller than the strikes are counted. */
+const HEX_LEAST = 0.6;
+/** How many numbers `hexBins` gives a hexagon. */
+export const HEX_NUMBERS = 4;
+
+/**
+ * The corner radius of the map's hexagons in the region's frame, for a map
+ * that shows `unitsPerPixel` of the frame in each pixel: `pixels` on screen,
+ * and never finer than the cells the strikes come counted in.
+ */
+export function hexRadius(region: ArchiveRegion, unitsPerPixel: number, pixels: number, grid = 0.25): number {
+  const cell = project(region, grid, 0)[0] - project(region, 0, 0)[0];
+  return Math.max(cell * HEX_LEAST, pixels * unitsPerPixel);
+}
+
+/**
+ * A day's strikes gathered into a honeycomb in the region's frame: pointy
+ * hexagons of corner radius `radius`, the grid's origin at the frame's own,
+ * so the same radius gives the same hexagons. Each cell is spread evenly
+ * over its own ground before it is gathered, so the square grid the strikes
+ * were counted on does not beat against the hexagons.
+ *
+ * Four numbers a hexagon: centre x, y; its strikes, as strikes per cell of
+ * its place (a hexagon's sum over the cells it covers), so a hexagon reads
+ * on the scale of `cellHeat` whatever its size; and how much of it the map
+ * draws, 0..1 (`radarFade`). A hexagon the map draws none of is left out.
+ */
+export function hexBins(
+  region: ArchiveRegion, cells: readonly [number, number, number][], radius: number, grid = 0.25,
+): Float64Array {
+  if (!(radius > 0)) return new Float64Array(0);
+  const sums = new Map<number, number>();
+  const part = grid / HEX_SPREAD;
+  const share = 1 / (HEX_SPREAD * HEX_SPREAD);
+  // Axial coordinates as one key: far more hexagons each way than a frame holds.
+  const SPAN = 1 << 15;
+  for (const [west, south, n] of cells) {
+    if (!(n > 0)) continue;
+    for (let i = 0; i < HEX_SPREAD; i += 1) {
+      for (let j = 0; j < HEX_SPREAD; j += 1) {
+        const [x, y] = project(region, west + part * (i + 0.5), south + part * (j + 0.5));
+        // The hexagon the point falls in: its place in axial coordinates, rounded as a cube.
+        const fq = ((Math.sqrt(3) / 3) * x - y / 3) / radius;
+        const fr = ((2 / 3) * y) / radius;
+        let q = Math.round(fq);
+        let r = Math.round(fr);
+        const s = Math.round(-fq - fr);
+        const dq = Math.abs(q - fq);
+        const dr = Math.abs(r - fr);
+        const ds = Math.abs(s + fq + fr);
+        if (dq > dr && dq > ds) q = -r - s;
+        else if (dr > ds) r = -q - s;
+        const key = (q + SPAN) * 2 * SPAN + (r + SPAN);
+        sums.set(key, (sums.get(key) ?? 0) + n * share);
+      }
+    }
+  }
+  const cell = project(region, grid, 0)[0] - project(region, 0, 0)[0];
+  const area = 1.5 * Math.sqrt(3) * radius * radius;
+  const out = new Float64Array(sums.size * HEX_NUMBERS);
+  let at = 0;
+  for (const [key, sum] of sums) {
+    const q = Math.floor(key / (2 * SPAN)) - SPAN;
+    const r = (key % (2 * SPAN)) - SPAN;
+    const x = radius * Math.sqrt(3) * (q + r / 2);
+    const y = radius * 1.5 * r;
+    const [lon, lat] = unproject(region, x, y);
+    const fade = radarFade(region, lon, lat);
+    if (!(fade > 0)) continue;
+    // A cell is as wide everywhere in the frame, and taller the further from the equator.
+    const tall = 1 / Math.max(0.05, Math.cos((lat * Math.PI) / 180));
+    out[at] = x;
+    out[at + 1] = y;
+    out[at + 2] = (sum * cell * cell * tall) / area;
+    out[at + 3] = fade;
+    at += HEX_NUMBERS;
+  }
+  return out.subarray(0, at);
+}
+
+/* ------------------------------------------------------------------ */
+/* The day's radar                                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The colours of reflectivity, as the map's own scale has them, in steps of
+ * 5 dBZ: each step's lowest dBZ and its `[r, g, b]`, weakest first. An echo
+ * under the first step is not drawn.
+ */
+export const DBZ_STEPS: readonly [number, [number, number, number]][] = [
+  [15, [66, 96, 161]],
+  [20, [103, 200, 223]],
+  [25, [15, 195, 22]],
+  [30, [10, 131, 14]],
+  [35, [214, 198, 3]],
+  [40, [255, 167, 0]],
+  [45, [226, 0, 0]],
+  [50, [255, 200, 255]],
+  [55, [237, 54, 239]],
+  [60, [121, 0, 226]],
+];
+
+/** The step of `DBZ_STEPS` an echo of `dbz` falls in; -1 under the first. */
+export function dbzStep(dbz: number): number {
+  if (!(dbz >= DBZ_STEPS[0][0])) return -1;
+  return Math.min(DBZ_STEPS.length - 1, Math.floor((dbz - DBZ_STEPS[0][0]) / 5));
+}
+
+/** A day's radar as a picture in the region's frame: where it lies there, and its dBZ pixel by pixel, north row first. */
+export interface Field {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  width: number;
+  height: number;
+  values: Float32Array;
+}
+
+/** What a place with no echo counts as between cells, dBZ: well under the first step, so an echo's edge falls off inside its own cell. */
+const DBZ_NONE = 0;
+/** The most pixels a field is made of: a finer one is made coarser to fit. */
+const FIELD_MOST = 1_600_000;
+
+/** The encoding of `ArchiveReflectivity.values` this page reads. */
+const RVP6 = "rvp6-u8";
+
+/**
+ * A day's strongest echoes (`reflectivity`) as a smooth field in the
+ * region's frame: `detail` pixels across each cell of `grid` degrees, each
+ * pixel's dBZ read between the four cells nearest it, so the cells' squares
+ * do not show. Null where there is nothing to draw, or nothing this page
+ * can read.
+ */
+export function reflectivityField(
+  region: ArchiveRegion, echoes: ArchiveReflectivity | null | undefined, grid = 0.25, detail = 3,
+): Field | null {
+  if (!echoes || echoes.encoding !== RVP6 || !(grid > 0)) return null;
+  const { west, south } = echoes;
+  const across = Math.floor(echoes.columns);
+  const up = Math.floor(echoes.rows);
+  if (!(across > 0) || !(up > 0) || across * up > 1_000_000) return null;
+  let bytes: string;
+  try {
+    bytes = atob(echoes.values);
+  } catch {
+    return null;
+  }
+  if (bytes.length < across * up) return null;
+  // The cells' dBZ on their own grid, with a ring of none about them.
+  const columns = across + 2;
+  const rows = up + 2;
+  const dbz = new Float32Array(columns * rows).fill(DBZ_NONE);
+  let any = false;
+  for (let row = 0; row < up; row += 1) {
+    for (let column = 0; column < across; column += 1) {
+      const byte = bytes.charCodeAt(row * across + column);
+      if (byte === 0) continue;
+      dbz[(row + 1) * columns + column + 1] = byte / 2 - 32.5;
+      any = true;
+    }
+  }
+  if (!any) return null;
+  const east = west + (across - 1) * grid;
+  const north = south + (up - 1) * grid;
+  // The picture spans the cells' middles, the ring's included: a cell and a half beyond the outermost corners.
+  const [x0, y0] = project(region, west - grid / 2, north + grid * 1.5);
+  const [x1, y1] = project(region, east + grid * 1.5, south - grid / 2);
+  const cell = project(region, grid, 0)[0] - project(region, 0, 0)[0];
+  let unit = cell / Math.max(1, detail);
+  unit *= Math.max(1, Math.sqrt(((x1 - x0) / unit) * ((y1 - y0) / unit) / FIELD_MOST));
+  const width = Math.max(1, Math.round((x1 - x0) / unit));
+  const height = Math.max(1, Math.round((y1 - y0) / unit));
+  const values = new Float32Array(width * height);
+  for (let j = 0; j < height; j += 1) {
+    const lat = unproject(region, x0, y0 + ((j + 0.5) / height) * (y1 - y0))[1];
+    // In cells from the ring's first middle: column 0 and row 0 of `dbz`.
+    const v = Math.min(rows - 1.001, Math.max(0, (lat - south) / grid + 0.5));
+    const r = Math.floor(v);
+    const fv = v - r;
+    for (let i = 0; i < width; i += 1) {
+      const u = Math.min(columns - 1.001, Math.max(0, ((i + 0.5) / width) * (columns - 1)));
+      const c = Math.floor(u);
+      const fu = u - c;
+      const at = r * columns + c;
+      const low = dbz[at] + (dbz[at + 1] - dbz[at]) * fu;
+      const high = dbz[at + columns] + (dbz[at + columns + 1] - dbz[at + columns]) * fu;
+      values[j * width + i] = low + (high - low) * fv;
+    }
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, width, height, values };
 }
 
 /** The share of a day's frame a "compact" day's busiest part may span, at most, across. */

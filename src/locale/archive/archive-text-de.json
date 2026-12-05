@@ -24,6 +24,7 @@
   "caption_place": "die meisten bei {place}",
   "map_loading": "Die Blitze des Tages werden gezeichnet…",
   "legend_strikes": "Einschläge, wenige bis viele",
+  "legend_radar": "Stärkstes Radarecho des Tages, schwach bis intensiv",
   "legend_storms": "Zugbahnen der stärksten Gewitter",
   "credit_map": "Karte: Natural Earth",
 
