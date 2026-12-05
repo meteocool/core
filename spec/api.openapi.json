@@ -124,6 +124,17 @@
             ],
             "description": "Where the day's strongest thunderstorm was at its peak; null if unnamed or none."
           },
+          "reflectivity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchiveReflectivity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The strongest radar echo each cell had that day, from the region's composite every five minutes: a picture of where the day's rain and storms went. Null on a day summarised without it: before this was kept, or with none of its radar frames held."
+          },
           "severe": {
             "description": "Thunderstorms that reached severity 3 (extreme).",
             "title": "Severe",
@@ -338,6 +349,54 @@
           "name"
         ],
         "title": "ArchivePlace",
+        "type": "object"
+      },
+      "ArchiveReflectivity": {
+        "description": "A day's strongest radar echoes on the grid of `cells`: the box of cells that holds them, a byte a cell.",
+        "properties": {
+          "columns": {
+            "description": "Cells across, each `grid_degrees` wide; 0 on a day with no echo.",
+            "minimum": 0.0,
+            "title": "Columns",
+            "type": "integer"
+          },
+          "encoding": {
+            "const": "rvp6-u8",
+            "description": "What a byte of `values` means, as a radar tile's does. `rvp6-u8`: (dBZ + 32.5) * 2, 0 no echo.",
+            "title": "Encoding",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Cells up, each `grid_degrees` tall; 0 on a day with no echo.",
+            "minimum": 0.0,
+            "title": "Rows",
+            "type": "integer"
+          },
+          "south": {
+            "description": "The box's south edge, degrees: its first row's.",
+            "title": "South",
+            "type": "number"
+          },
+          "values": {
+            "description": "`rows` * `columns` bytes, base64: the southernmost row first, each row west to east. A cell's byte is the one nine tenths of its ground stayed at or under all day, so a cell reads a little under its storms' peaks; a cell under 15 dBZ is 0.",
+            "title": "Values",
+            "type": "string"
+          },
+          "west": {
+            "description": "The box's west edge, degrees: its first column's.",
+            "title": "West",
+            "type": "number"
+          }
+        },
+        "required": [
+          "west",
+          "south",
+          "columns",
+          "rows",
+          "encoding",
+          "values"
+        ],
+        "title": "ArchiveReflectivity",
         "type": "object"
       },
       "ArchiveRegion": {

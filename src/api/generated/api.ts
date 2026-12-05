@@ -1461,6 +1461,8 @@ export interface components {
             peak?: components["schemas"]["ArchivePeak"] | null;
             /** @description Where the day's strongest thunderstorm was at its peak; null if unnamed or none. */
             place?: components["schemas"]["ArchivePlace"] | null;
+            /** @description The strongest radar echo each cell had that day, from the region's composite every five minutes: a picture of where the day's rain and storms went. Null on a day summarised without it: before this was kept, or with none of its radar frames held. */
+            reflectivity?: components["schemas"]["ArchiveReflectivity"] | null;
             /**
              * Severe
              * @description Thunderstorms that reached severity 3 (extreme).
@@ -1594,6 +1596,43 @@ export interface components {
              * @description The place's name in English, e.g. Martigues, or a country's name alone.
              */
             name: string;
+        };
+        /**
+         * ArchiveReflectivity
+         * @description A day's strongest radar echoes on the grid of `cells`: the box of cells that holds them, a byte a cell.
+         */
+        ArchiveReflectivity: {
+            /**
+             * Columns
+             * @description Cells across, each `grid_degrees` wide; 0 on a day with no echo.
+             */
+            columns: number;
+            /**
+             * Encoding
+             * @description What a byte of `values` means, as a radar tile's does. `rvp6-u8`: (dBZ + 32.5) * 2, 0 no echo.
+             * @constant
+             */
+            encoding: "rvp6-u8";
+            /**
+             * Rows
+             * @description Cells up, each `grid_degrees` tall; 0 on a day with no echo.
+             */
+            rows: number;
+            /**
+             * South
+             * @description The box's south edge, degrees: its first row's.
+             */
+            south: number;
+            /**
+             * Values
+             * @description `rows` * `columns` bytes, base64: the southernmost row first, each row west to east. A cell's byte is the one nine tenths of its ground stayed at or under all day, so a cell reads a little under its storms' peaks; a cell under 15 dBZ is 0.
+             */
+            values: string;
+            /**
+             * West
+             * @description The box's west edge, degrees: its first column's.
+             */
+            west: number;
         };
         /** @enum {string} */
         ArchiveRegion: "eu" | "na";
