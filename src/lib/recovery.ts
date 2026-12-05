@@ -1,5 +1,5 @@
 import { apiHealth } from "../stores";
-import { wake } from "./wakeup";
+import { isPageHidden, onVisibilityChange, wake, whenVisible } from "./wakeup";
 
 /**
  * Coming back for what a flaky network took away.
@@ -44,10 +44,19 @@ const probes = new Map<string, Probe>();
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let probing = false;
-let unsubscribe: (() => void) | null = null;
+let unsubscribeHealth: (() => void) | null = null;
+let unsubscribeVisibility: (() => void) | null = null;
+
+function deferUntilVisible() {
+  whenVisible("recovery", () => { if (probes.size) void probe(); });
+}
 
 function schedule(delay: number) {
   if (timer !== null || probing || !probes.size) return;
+  if (isPageHidden()) {
+    deferUntilVisible();
+    return;
+  }
   timer = setTimeout(() => {
     timer = null;
     void probe();
@@ -59,8 +68,8 @@ async function probe() {
   if (!next) return;
   const [id, ask] = next;
   // A hidden page asks nothing: coming back to it resyncs anyway.
-  if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-    schedule(PROBE_MS);
+  if (isPageHidden()) {
+    deferUntilVisible();
     return;
   }
   probing = true;
@@ -90,7 +99,7 @@ export function noteTransientFailure(id: string, ask: Probe): void {
  */
 export function initRecovery(): void {
   cleanupRecovery();
-  unsubscribe = apiHealth.subscribe((health) => {
+  unsubscribeHealth = apiHealth.subscribe((health) => {
     for (const id of [...probes.keys()]) {
       if (!health.failing.includes(id)) probes.delete(id);
     }
@@ -99,11 +108,20 @@ export function initRecovery(): void {
       timer = null;
     }
   });
+  unsubscribeVisibility = onVisibilityChange((visible) => {
+    if (!visible && timer !== null && probes.size) {
+      clearTimeout(timer);
+      timer = null;
+      deferUntilVisible();
+    }
+  });
 }
 
 export function cleanupRecovery(): void {
-  unsubscribe?.();
-  unsubscribe = null;
+  unsubscribeHealth?.();
+  unsubscribeHealth = null;
+  unsubscribeVisibility?.();
+  unsubscribeVisibility = null;
   if (timer !== null) clearTimeout(timer);
   timer = null;
   probing = false;

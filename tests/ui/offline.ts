@@ -150,7 +150,7 @@ export function fulfilBlankTile(route: Route, url: URL): Promise<void> {
  * silence never reads as a dead line.
  */
 export async function quietLightningSocket(page: Page): Promise<void> {
-  const line = { open: new Set<WebSocketRoute>(), cut: false };
+  const line = { open: new Set<WebSocketRoute>(), cut: false, opened: 0, closed: 0 };
   lines.set(page, line);
   await page.routeWebSocket(/\/socket\.io\//, (ws) => {
     // A cut line refuses every attempt to reconnect, as a backend that is gone does.
@@ -158,8 +158,12 @@ export async function quietLightningSocket(page: Page): Promise<void> {
       void ws.close({ code: 1011, reason: "cut" });
       return;
     }
+    line.opened += 1;
     line.open.add(ws);
-    ws.onClose(() => line.open.delete(ws));
+    ws.onClose(() => {
+      line.open.delete(ws);
+      line.closed += 1;
+    });
     const open = { sid: "ui-test", upgrades: [], pingInterval: 3_600_000, pingTimeout: 3_600_000, maxPayload: 1_000_000 };
     ws.send(`0${JSON.stringify(open)}`);
     ws.onMessage((message) => {
@@ -171,7 +175,14 @@ export async function quietLightningSocket(page: Page): Promise<void> {
 }
 
 /** Each page's stand-in line: the sockets open on it, and whether it has been cut. */
-const lines = new WeakMap<Page, { open: Set<WebSocketRoute>; cut: boolean }>();
+const lines = new WeakMap<Page, { open: Set<WebSocketRoute>; cut: boolean; opened: number; closed: number }>();
+
+/** Snapshot of the stand-in socket's open/close lifecycle on `page`. */
+export function socketActivity(page: Page): { open: number; opened: number; closed: number } {
+  const line = lines.get(page);
+  if (!line) throw new Error("The page has no stand-in socket.");
+  return { open: line.open.size, opened: line.opened, closed: line.closed };
+}
 
 /** Cut the page's socket and refuse it from now on, as an outage would. */
 export async function cutSocket(page: Page): Promise<void> {

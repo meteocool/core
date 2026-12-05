@@ -66,7 +66,8 @@ import { DEFAULT_MANUAL_MOTION, formatManualMotion, parseManualMotion, sameManua
 // The app's own stylesheets, over its components' (see the file).
 import "./app.css";
 import { websocketBaseUrl } from "./urls";
-import { onWake, wake, whenVisible, wokeWithin } from "./lib/wakeup";
+import { isPageHidden, onVisibilityChange, onWake, wake, whenVisible, wokeWithin } from "./lib/wakeup";
+import { createSocketVisibilityController } from "./lib/socketVisibility";
 import { retryFailedTiles } from "./lib/tileStatus";
 import { installScrollbars } from "./lib/scrollbars";
 import { fetchCurrentVolumes, fetchLightningCache, fetchMesocyclones, quietly } from "./api";
@@ -577,18 +578,24 @@ const SOCKET_RESYNC_QUIET_MS = 15_000;
 const radarSocketIO: Socket<ServerToClientEvents, ClientToServerEvents> = io(`${websocketBaseUrl}/radar`, {
   transports: ["websocket", "polling"],
   tryAllTransports: true,
-  autoConnect: !screenshot,
+  autoConnect: !screenshot && !isPageHidden(),
 });
 /* A socket that comes back has missed whatever was poked while it was gone,
    and nothing else says so: the map would keep the frames it had until the
    next poke, minutes away. So a reconnect resyncs, unless a wake has just
    done that (coming back to the page reconnects the socket too). */
 let socketConnectedBefore = false;
+const socketVisibility = createSocketVisibilityController({
+  screenshot,
+  isSocketDown: () => get(socketDown),
+  isSocketConnected: () => radarSocketIO.connected,
+  setSocketDown: (down) => socketDown.set(down),
+  connectSocket: () => radarSocketIO.connect(),
+  disconnectSocket: () => radarSocketIO.disconnect(),
+});
 radarSocketIO.on("connect", () => {
   console.log("radar/forecast websocket connected!");
-  window.clearTimeout(socketDownTimer);
-  socketDownTimer = undefined;
-  socketDown.set(false);
+  socketVisibility.onSocketConnect();
   if (socketConnectedBefore && !wokeWithin(SOCKET_RESYNC_QUIET_MS)) wake("socket reconnected");
   socketConnectedBefore = true;
 });
@@ -598,19 +605,14 @@ radarSocketIO.on("connect", () => {
    while (a blip reconnects within seconds), `socketDown` says so, the
    status sheet tells the reader, and the map asks on a timer of its own
    (below). From the start too: a socket that never connects is as gone. */
-const SOCKET_DOWN_AFTER_MS = 30_000;
-let socketDownTimer: number | undefined;
-function socketLost() {
-  if (screenshot || socketDownTimer !== undefined || get(socketDown)) return;
-  socketDownTimer = window.setTimeout(() => {
-    socketDownTimer = undefined;
-    if (!radarSocketIO.connected) socketDown.set(true);
-  }, SOCKET_DOWN_AFTER_MS);
-}
-radarSocketIO.on("disconnect", socketLost);
-radarSocketIO.on("connect_error", socketLost);
-socketLost();
-onDestroy(() => window.clearTimeout(socketDownTimer));
+radarSocketIO.on("disconnect", socketVisibility.socketLost);
+radarSocketIO.on("connect_error", socketVisibility.socketLost);
+socketVisibility.socketLost();
+const unsubscribeSocketVisibility = onVisibilityChange(socketVisibility.onVisibilityChange);
+onDestroy(() => {
+  unsubscribeSocketVisibility();
+  socketVisibility.destroy();
+});
 
 /* What is late, judged by the backend (lib/statusFeed.ts): asked for now,
    when it says something changed, on waking and on its own timer. */
@@ -947,13 +949,56 @@ radarSocketIO.on("mesocyclones", (data) => {
 // being old: fadeStrikes/fadeCyclones existed and were never called, so a quiet
 // day left half-hour-old strikes on the map until the ring buffer wrapped.
 const FADE_INTERVAL_MS = 5 * 60 * 1000;
-const fadeInterval = screenshot ? undefined : window.setInterval(() => {
+let fadeInterval: number | undefined;
+let fadeDelay: number | undefined;
+let lastFadeAt = Date.now();
+const runFade = () => {
+  lastFadeAt = Date.now();
   // A past window's strikes are the step's half hour, drawn anew on every step.
   if (get(archiveWindow)) return;
   strikemgr.fadeStrikes();
   mesocyclonemgr.fadeCyclones();
-}, FADE_INTERVAL_MS);
-onDestroy(() => window.clearInterval(fadeInterval));
+};
+const stopFade = () => {
+  window.clearTimeout(fadeDelay);
+  fadeDelay = undefined;
+  window.clearInterval(fadeInterval);
+  fadeInterval = undefined;
+};
+const startFadeInterval = () => {
+  if (screenshot || fadeInterval !== undefined || isPageHidden()) return;
+  fadeInterval = window.setInterval(runFade, FADE_INTERVAL_MS);
+};
+const scheduleFade = () => {
+  stopFade();
+  if (screenshot || isPageHidden()) return;
+  const remaining = Math.max(0, FADE_INTERVAL_MS - Math.max(0, Date.now() - lastFadeAt));
+  if (remaining < FADE_INTERVAL_MS) {
+    fadeDelay = window.setTimeout(() => {
+      fadeDelay = undefined;
+      if (isPageHidden()) return;
+      runFade();
+      startFadeInterval();
+    }, remaining);
+    return;
+  }
+  startFadeInterval();
+};
+if (!screenshot) {
+  startFadeInterval();
+  const unsubscribeFadeVisibility = onVisibilityChange((visible) => {
+    if (!visible) {
+      stopFade();
+      return;
+    }
+    if (Date.now() - lastFadeAt >= FADE_INTERVAL_MS) runFade();
+    scheduleFade();
+  });
+  onDestroy(() => {
+    unsubscribeFadeVisibility();
+    stopFade();
+  });
+}
 
 // Was `export let lm`, assigned from inside the component: an outward binding
 // for a named import that nothing used, and a prop you cannot write to in
@@ -1592,6 +1637,7 @@ const unsubscribeWake = onWake(() => {
   /* socket.io's reconnect backoff is a timer, and it was suspended along with
      everything else, so the socket can sit disconnected for minutes after we
      are back. The poke that refreshes the map comes over it. */
+  socketVisibility.onWake();
   if (radarSocketIO.disconnected) radarSocketIO.connect();
   /* The cells follow the map and the socket, and neither moves for a page
      that was away or a fetch that failed: nothing else would ask again. */

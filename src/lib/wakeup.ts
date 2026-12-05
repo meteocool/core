@@ -61,13 +61,27 @@ export const CLOCK_JUMP_MS = 20_000;
  */
 export const MIN_HIDDEN_MS = 60_000;
 
+export type VisibilityListener = (visible: boolean) => void;
+
 const listeners = new Set<WakeListener>();
+const visibilityListeners = new Set<VisibilityListener>();
 let lastWakeAt = 0;
 let teardown: Array<() => void> = [];
 /** When the page was last hidden, or null while it is showing. */
 let hiddenAt: number | null = null;
 /** Work put off while the page was hidden, by key so a repeat replaces rather than stacks. */
 const deferred = new Map<string, () => void>();
+
+/** Whether the page is currently hidden from the reader. */
+export function isPageHidden(): boolean {
+  return typeof document !== "undefined" && document.visibilityState === "hidden";
+}
+
+/** Register interest in visibility changes. Returns the unsubscribe, like a store does. */
+export function onVisibilityChange(listener: VisibilityListener): () => void {
+  visibilityListeners.add(listener);
+  return () => visibilityListeners.delete(listener);
+}
 
 /**
  * Run `work` now if the page is showing, otherwise once it shows again.
@@ -80,7 +94,7 @@ const deferred = new Map<string, () => void>();
  * deferred for ten seconds still has to land when the page comes back.
  */
 export function whenVisible(key: string, work: () => void): void {
-  if (typeof document === "undefined" || document.visibilityState !== "hidden") {
+  if (!isPageHidden()) {
     work();
     return;
   }
@@ -115,7 +129,7 @@ export function wake(reason: string, awayMs: number | null = null) {
   // A wake nobody is looking at (the watchdog noticing a throttled tab's
   // clock jump, the network coming back to a hidden page) is put off like a
   // poke. It runs, once, when the page shows again.
-  if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+  if (isPageHidden()) {
     deferred.set("wake", () => wake(reason, awayMs));
     return;
   }
@@ -145,12 +159,47 @@ export function initWakeup() {
   cleanupWakeup();
   if (typeof window === "undefined") return;
 
+  let watchdog: number | null = null;
+  let expectedAt = 0;
+
+  const stopWatchdog = () => {
+    if (watchdog === null) return;
+    window.clearInterval(watchdog);
+    watchdog = null;
+  };
+
+  const startWatchdog = () => {
+    if (watchdog !== null || isPageHidden()) return;
+    expectedAt = Date.now() + WATCHDOG_INTERVAL_MS;
+    watchdog = window.setInterval(() => {
+      const now = Date.now();
+      const drift = now - expectedAt;
+      expectedAt = now + WATCHDOG_INTERVAL_MS;
+      if (drift > CLOCK_JUMP_MS) wake(`clock jumped ${Math.round(drift / 1000)}s`, drift);
+    }, WATCHDOG_INTERVAL_MS);
+  };
+
+  const notifyVisibility = (visible: boolean) => {
+    for (const listener of [...visibilityListeners]) listener(visible);
+  };
+
+  if (isPageHidden()) {
+    hiddenAt = Date.now();
+  } else {
+    startWatchdog();
+  }
+  teardown.push(stopWatchdog);
+
   /* Only a return from a real absence is a wake; see MIN_HIDDEN_MS. The
      deferred pokes run on any return, however short: they were put off, not
      judged unnecessary. */
   const back = (reason: string) => {
+    if (isPageHidden()) return;
+    const wasHidden = hiddenAt !== null;
     const away = hiddenFor();
     hiddenAt = null;
+    startWatchdog();
+    if (wasHidden) notifyVisibility(true);
     runDeferred();
     if (away >= MIN_HIDDEN_MS) wake(`${reason} after ${Math.round(away / 1000)}s`, away);
   };
@@ -159,7 +208,10 @@ export function initWakeup() {
       back("visibilitychange");
       return;
     }
+    const wasVisible = hiddenAt === null;
     hiddenAt ??= Date.now();
+    stopWatchdog();
+    if (wasVisible) notifyVisibility(false);
     // Pausing playback on the way out is the app's business, not ours; it is on
     // window because that is where the iOS host calls it from.
     window.leaveForeground?.();
@@ -182,15 +234,6 @@ export function initWakeup() {
   const onOnline = () => wake("back online");
   window.addEventListener("online", onOnline);
   teardown.push(() => window.removeEventListener("online", onOnline));
-
-  let expectedAt = Date.now() + WATCHDOG_INTERVAL_MS;
-  const watchdog = window.setInterval(() => {
-    const now = Date.now();
-    const drift = now - expectedAt;
-    expectedAt = now + WATCHDOG_INTERVAL_MS;
-    if (drift > CLOCK_JUMP_MS) wake(`clock jumped ${Math.round(drift / 1000)}s`, drift);
-  }, WATCHDOG_INTERVAL_MS);
-  teardown.push(() => window.clearInterval(watchdog));
 }
 
 export function cleanupWakeup() {

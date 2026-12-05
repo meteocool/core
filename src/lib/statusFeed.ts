@@ -10,6 +10,7 @@ import {
   type Affected, type DrawnLayers, type ServiceStatus, type ShownNotice,
 } from "./status";
 import { STATUS_COVERAGE } from "../layers/statusCoverage";
+import { isPageHidden, onVisibilityChange, whenVisible } from "./wakeup";
 
 /**
  * Asking the backend what is late (lib/status.ts), and publishing the answer
@@ -51,6 +52,8 @@ function publish(now = Date.now()) {
 }
 
 let asking: Promise<void> | null = null;
+let lastPollAt: number | null = null;
+let feedGeneration = 0;
 
 /**
  * Ask for the status now. A 404 forgets any earlier answer: the backend has
@@ -59,40 +62,103 @@ let asking: Promise<void> | null = null;
  */
 export function refreshStatus(): Promise<void> {
   if (asking) return asking;
+  const gen = feedGeneration;
+  lastPollAt = Date.now();
   asking = fetchStatus(quietly)
-    .then((status) => { latest = { status, receivedAt: Date.now() }; })
-    .catch((error) => { if (error instanceof NothingPublished) latest = null; })
+    .then((status) => { if (gen === feedGeneration) latest = { status, receivedAt: Date.now() }; })
+    .catch((error) => { if (gen === feedGeneration && error instanceof NothingPublished) latest = null; })
     .finally(() => {
-      asking = null;
-      publish();
+      if (gen === feedGeneration) {
+        asking = null;
+        publish();
+      }
     });
   return asking;
 }
 
 let poll: ReturnType<typeof setInterval> | null = null;
+let pollDelay: ReturnType<typeof setTimeout> | null = null;
 const unsubscribe: (() => void)[] = [];
 
+function pollIntervalMs(down: boolean): number {
+  return down ? SOCKET_DOWN_POLL_MS : POLL_MS;
+}
+
+function stopPoll() {
+  if (pollDelay !== null) {
+    clearTimeout(pollDelay);
+    pollDelay = null;
+  }
+  if (poll !== null) {
+    clearInterval(poll);
+    poll = null;
+  }
+}
+
+function deferRefresh() {
+  const gen = feedGeneration;
+  whenVisible("status", () => {
+    if (gen === feedGeneration) void refreshStatus();
+  });
+}
+
+function startPollInterval(down: boolean) {
+  stopPoll();
+  if (isPageHidden()) return;
+  poll = setInterval(() => {
+    if (!isPageHidden()) void refreshStatus();
+  }, pollIntervalMs(down));
+}
+
 function schedule(down: boolean) {
-  if (poll !== null) clearInterval(poll);
-  poll = setInterval(() => void refreshStatus(), down ? SOCKET_DOWN_POLL_MS : POLL_MS);
+  stopPoll();
+  if (isPageHidden()) return;
+  const intervalMs = pollIntervalMs(down);
+  const elapsed = lastPollAt === null ? 0 : Math.max(0, Date.now() - lastPollAt);
+  const remaining = Math.max(0, intervalMs - elapsed);
+  if (remaining < intervalMs) {
+    pollDelay = setTimeout(() => {
+      pollDelay = null;
+      if (isPageHidden()) return;
+      void refreshStatus();
+      startPollInterval(get(socketDown));
+    }, remaining);
+    return;
+  }
+  startPollInterval(down);
 }
 
 /** Start asking. Idempotent, like the other init functions. */
 export function initStatusFeed() {
   cleanupStatusFeed();
   if (typeof window === "undefined") return;
-  void refreshStatus();
+  deferRefresh();
   unsubscribe.push(archiveWindow.subscribe(() => publish()));
-  // Called at once with the socket as it is, which starts the timer.
+  // Called at once with the socket as it is, which starts the timer when visible.
   unsubscribe.push(socketDown.subscribe(schedule));
+  unsubscribe.push(onVisibilityChange((visible) => {
+    if (!visible) {
+      stopPoll();
+      return;
+    }
+    const down = get(socketDown);
+    if (latest === null || lastPollAt === null || Date.now() - lastPollAt >= pollIntervalMs(down)) {
+      deferRefresh();
+    }
+    schedule(down);
+  }));
 }
 
 export function cleanupStatusFeed() {
-  if (poll !== null) clearInterval(poll);
-  poll = null;
+  feedGeneration += 1;
+  asking = null;
+  latest = null;
+  lastPollAt = null;
+  stopPoll();
   if (expiry !== null) clearTimeout(expiry);
   expiry = null;
   while (unsubscribe.length) unsubscribe.pop()!();
+  if (get(serverStatus) !== null) serverStatus.set(null);
 }
 
 /** Which layers draw what the status judges, on the map on screen. */
