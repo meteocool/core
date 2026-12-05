@@ -1,0 +1,13 @@
+/* The app's own global stylesheets, over the libraries' (src/vendor.css):
+   src/glass.css last, as it re-points Shoelace's panel, overlay and primary
+   tokens and restyles OpenLayers' controls.
+
+   Each kept in one file whose @imports the build inlines, because the build
+   keeps an order only within a file. Imported one by one from scripts, these
+   went into whichever chunks the build chose, and the chunks' order on the
+   page decided the cascade: once a second page imported global.css and
+   glass.css too, they made a shared chunk that loaded before OpenLayers', and
+   its white controls drew over the glass. Import them here, never from a
+   component. */
+@import "./global.css";
+@import "./glass.css";

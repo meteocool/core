@@ -1,0 +1,4 @@
+/* The archive page's stylesheets (entrypoints/archive.ts), in one file for the
+   same reason as src/app.css. */
+@import "./global.css";
+@import "./glass.css";

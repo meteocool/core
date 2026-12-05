@@ -1,6 +1,5 @@
 <script lang="ts">
   import McLayerSwitcher from "./McLayerSwitcher.svelte";
-  import "ol/ol.css";
   import { layerswitcherVisible, bottomToolbarMode, sharedActiveCap } from "../stores";
   import { tick } from "svelte";
   import { get } from "svelte/store";

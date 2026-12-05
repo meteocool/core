@@ -10,8 +10,7 @@
  * map installs it once a link opens it. Its words are its own too
  * (components/archive/text.ts), not the app's catalogues.
  */
-import "../global.css";
-import "../glass.css";
+import "../archive.css";
 import { mount } from "svelte";
 import { startSentry } from "../lib/sentry";
 import { loadArchiveText } from "../components/archive/text";

@@ -1,8 +1,8 @@
 /* ============================================================================
    src/glass.css: meteocool's Liquid Glass token layer.
 
-   Import order in App.svelte is load-bearing:
-     ./global.css -> shoelace themes/light.css -> themes/dark.css -> ./glass.css
+   Import order is load-bearing, kept by src/vendor.css and src/app.css:
+     ol/ol.css -> shoelace themes/light.css -> themes/dark.css -> ./global.css -> ./glass.css
    This file re-points Shoelace's panel/overlay/primary tokens, so it goes last.
 
    TWO separate schemes:

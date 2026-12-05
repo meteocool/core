@@ -1,4 +1,6 @@
 <script lang="ts">
+// The libraries' stylesheets, first, under everything of ours (see the file).
+import "./vendor.css";
 import { onDestroy, tick } from "svelte";
 import { derived, get } from "svelte/store";
 import View from "ol/View";
@@ -61,12 +63,8 @@ import { shownIn } from "./lib/archive";
 import { parseStationChoice } from "./lib/stations";
 import { DEFAULT_MANUAL_MOTION, formatManualMotion, parseManualMotion, sameManualMotion } from "./lib/srvMotion";
 
-import "./global.css";
-import "@shoelace-style/shoelace/dist/themes/light.css";
-// Scoped to .sl-theme-dark, which ui.ts toggles from the colorSchemeDark store.
-import "@shoelace-style/shoelace/dist/themes/dark.css";
-// Last on purpose: it re-points Shoelace's panel, overlay and primary tokens.
-import "./glass.css";
+// The app's own stylesheets, over its components' (see the file).
+import "./app.css";
 import { websocketBaseUrl } from "./urls";
 import { onWake, wake, whenVisible, wokeWithin } from "./lib/wakeup";
 import { retryFailedTiles } from "./lib/tileStatus";

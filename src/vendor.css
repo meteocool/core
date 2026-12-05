@@ -1,0 +1,9 @@
+/* The libraries' stylesheets, under everything of ours: App.svelte imports
+   this before anything else, src/app.css after its components. One file whose
+   @imports the build inlines into the app's own stylesheet, so they come
+   first in it whatever chunks the build makes (see src/app.css). Import them
+   here, never from a component. */
+@import "ol/ol.css";
+@import "@shoelace-style/shoelace/dist/themes/light.css";
+/* Scoped to .sl-theme-dark, which ui.ts toggles from the colorSchemeDark store. */
+@import "@shoelace-style/shoelace/dist/themes/dark.css";
