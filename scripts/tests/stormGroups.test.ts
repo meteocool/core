@@ -104,6 +104,13 @@ test("without the group's outline, a storm's system is the storms held that shar
   assert.equal(systemSize(held[0], [], held), 2);
 });
 
+test("a group none of whose storms has stood out is no system; one that does not say is", () => {
+  const of = storm(A, { group: G });
+  assert.equal(systemSize(of, [group(G, [A, B], { notable: false })], []), null);
+  assert.equal(systemSize(of, [group(G, [A, B], { notable: true })], []), 2);
+  assert.equal(systemSize(of, [group(G, [A, B])], []), 2);
+});
+
 test("a group of one is no system", () => {
   const alone = storm(A, { group: G });
   assert.equal(systemSize(alone, [], [alone]), null);

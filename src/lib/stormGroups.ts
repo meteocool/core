@@ -125,6 +125,9 @@ export function groupOutlines(groups: readonly StormGroup[], moment: number): Gr
  * when it is in none of two or more. The group's own list when the groups
  * answer has it; otherwise the storms held that share its id, which is what
  * a backend's storms say when its groups are out of view or not yet in.
+ * A group that says none of its storms has stood out is no system: a few
+ * quiet storms that happen to sit together. One that does not say is one,
+ * as every group was before groups said.
  */
 export function systemSize(
   storm: Pick<Storm, "properties"> | null | undefined,
@@ -134,6 +137,7 @@ export function systemSize(
   const id = storm?.properties.group;
   if (!id) return null;
   const group = groups.find((candidate) => (candidate.id ?? candidate.properties?.id) === id);
+  if (group?.properties?.notable === false) return null;
   const count = group && Array.isArray(group.properties?.storms)
     ? group.properties.storms.length
     : new Set([storm.properties.id, ...held.filter((other) => other.properties.group === id).map((other) => other.properties.id)]).size;
