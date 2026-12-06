@@ -38,6 +38,8 @@ function shapesOf(region: OutlineRegion): Shapes {
 /** A hexagon's size against its place in the honeycomb, at the fewest strikes and at the most: a gap always shows between two. */
 const SIZE_LEAST = 0.36;
 const SIZE_MOST = 0.8;
+/** On a small map the fewest strikes' hexagon is larger: smaller, its corners would not show. */
+const SIZE_LEAST_SMALL = 0.6;
 /** The heat under which a hexagon is left out: a stray strike or two spread thin over a large hexagon. */
 const HEAT_LEAST = 0.04;
 /** How many steps of colour the hexagons come in. */
@@ -154,6 +156,7 @@ export function drawExposure(canvas: HTMLCanvasElement, options: DrawOptions): v
   for (const { hexes, radius, opacity } of exposures) {
     if (opacity <= 0) continue;
     const full = radius * k;
+    const least = small ? SIZE_LEAST_SMALL : SIZE_LEAST;
     paths.fill(null);
     for (let i = 0; i < hexes.length; i += HEX_NUMBERS) {
       const x = (hexes[i] - view.x) * k;
@@ -164,14 +167,15 @@ export function drawExposure(canvas: HTMLCanvasElement, options: DrawOptions): v
       const fade = Math.min(FADES, Math.ceil(hexes[i + 3] * FADES));
       if (fade < 1) continue;
       const level = Math.round(heat * (LEVELS - 1));
-      const size = full * (SIZE_LEAST + (SIZE_MOST - SIZE_LEAST) * heat);
+      const size = full * (least + (SIZE_MOST - least) * heat);
       const at = (fade - 1) * LEVELS + level;
       const path = paths[at] ?? (paths[at] = new Path2D());
       path.moveTo(x + CORNERS[0][0] * size, y + CORNERS[0][1] * size);
       for (let c = 1; c < 6; c += 1) path.lineTo(x + CORNERS[c][0] * size, y + CORNERS[c][1] * size);
       path.closePath();
     }
-    ctx.lineJoin = "round";
+    // Mitred on a small map, so a hexagon a few pixels across keeps its corners.
+    ctx.lineJoin = small ? "miter" : "round";
     ctx.lineWidth = (small ? 0.8 : 1.2) * ratio;
     ctx.strokeStyle = "rgba(7, 11, 17, 0.9)";
     paths.forEach((path, at) => {

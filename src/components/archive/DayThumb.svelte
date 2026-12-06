@@ -13,8 +13,8 @@ import { drawExposure, fieldImage } from "./exposure";
 export let region: ArchiveRegion;
 export let date: string;
 
-/** A hexagon's corner radius on screen, in CSS pixels: finer than the page's map, for a picture this small. */
-const HEX_PIXELS = 3.5;
+/** A hexagon's corner radius on screen, in CSS pixels: large enough for its six sides to show at this size. */
+const HEX_PIXELS = 7;
 
 let canvas: HTMLCanvasElement;
 let drawn = false;
