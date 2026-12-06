@@ -75,9 +75,6 @@ function toast(
  * the map until it was closed, and told the reader to reload a page that would
  * recover without it. The model comparison, which
  * reports open-meteo failing through here, shows its own error in its panel.
- *
- * console.error, not log: the Sentry CaptureConsole integration is configured
- * for the error level, and this is the one path errors are reported through.
  */
 export function reportError(message: unknown) {
   console.error(message);

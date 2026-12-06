@@ -68,8 +68,8 @@ function browserCheck(): Plugin {
   };
 }
 
-// Cloudflare Pages sets COMMIT_REF; GitHub Actions sets GITHUB_SHA. Webpack read
-// only the first, so every CI build shipped an undefined Sentry release.
+// Cloudflare Pages sets COMMIT_REF; GitHub Actions sets GITHUB_SHA. Shown in
+// the connection diagnostics (components/ConnectionInfo.svelte).
 const commit = process.env.COMMIT_REF ?? process.env.GITHUB_SHA ?? process.env.GIT_COMMIT_HASH ?? "";
 
 /*
@@ -187,10 +187,6 @@ export default defineConfig(({ mode }) => {
           // only the app leaves them cached: they are most of the bytes and
           // change least often.
           manualChunks(id) {
-            // Loaded on demand by src/lib/sentry.ts. Left to itself, Rollup
-            // folded this re-export into the app's chunk, which then imported
-            // the SDK at startup.
-            if (id.endsWith("/src/lib/sentryClient.ts")) return "sentry";
             // Vite's helper for every dynamic import. Left to Rollup it went
             // into the ol chunk, so a page with no map (archive.html) loaded
             // all of OpenLayers to import its first chunk.
@@ -199,7 +195,6 @@ export default defineConfig(({ mode }) => {
             if (id.includes("/node_modules/ol/")) return "ol";
             if (id.includes("@shoelace-style") || id.includes("/node_modules/lit") || id.includes("@lit/")) return "shoelace";
             if (id.includes("/node_modules/chart.js/") || id.includes("@kurkle/")) return "chartjs";
-            if (id.includes("@sentry")) return "sentry";
             return undefined;
           },
         },

@@ -203,8 +203,7 @@ function npmEntry(dir) {
  * Packages compiled into a dependency's own files and so not installed here,
  * by name, with their SPDX licence; their texts go in scripts/licences/,
  * named after the package (`@scope/name` as `scope-name.txt`). None ship at
- * the moment: Sentry's replay carried rrweb and its feedback widget Preact
- * until src/lib/sentryClient.ts stopped shipping both.
+ * the moment.
  */
 const BUNDLED_LICENSES = {};
 

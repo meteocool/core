@@ -42,6 +42,7 @@ import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
 import CloseDisc from "../../CloseDisc.svelte";
 import Icon from "../../Icon.svelte";
 import AircraftPreview from "./AircraftPreview.svelte";
+import ModelCredit from "./ModelCredit.svelte";
 import SoundSwitch from "./SoundSwitch.svelte";
 import { radarColour } from "./instruments";
 import { labelsOnly } from "../../../layers/vector";
@@ -602,7 +603,7 @@ function keydown(event: KeyboardEvent): void {
           </div>
         {/each}
       </dl>
-      <p class="credit">{$_("studio.flight.model_credit")}</p>
+      <p class="credit"><ModelCredit /></p>
     </div>
   </div>
 

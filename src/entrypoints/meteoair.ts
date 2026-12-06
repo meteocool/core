@@ -8,10 +8,6 @@
  * is never made (`studioFlightOnly`). The same page is index.html opened at
  * `#meteoair` (lib/studio/flightPage.ts).
  */
-import { startSentry } from "../lib/sentry";
-
-if (import.meta.env.PROD) startSentry();
-
 import { registerServiceWorker } from "../lib/serviceWorker";
 import { mount } from "svelte";
 import { cleanupNetworkStatus, initNetworkStatus } from "../lib/networkStatus";

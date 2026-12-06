@@ -58,6 +58,25 @@ CI deploys on every push to those branches. `npm run deploy:production`
 and `deploy:next` do the same by hand.
 The Pages build guard must stay enabled while legacy apps use that project.
 
+## Licence
+
+The code is licensed under the AGPL-3.0 (see [LICENSE](LICENSE)).
+Third-party material in this repository is not covered by it and stays
+under its authors' own terms:
+
+* the aircraft model in `public/models/a320` (CC BY 4.0, see its
+  `LICENCE.txt`);
+* icons and artwork from Freepik and other sources, including the artwork
+  the logo is adapted from;
+* the music, thunder recordings and voice callouts in `public/audio`;
+* the bundled open-source packages (`public/third-party-licences.json`).
+
+The [imprint](imprint.html) lists every source with its licence. The data
+the app shows belongs to its providers, which the imprint also lists.
+
+Contributions are welcome under the project's
+[Contributor Licence Agreement](CLA.md); see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Warning: Recreational Programming
 
 I do not consider myself to be a web (nor frontend) developer, and

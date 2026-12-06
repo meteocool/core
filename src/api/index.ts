@@ -1,8 +1,8 @@
 /**
  * The backend, as typed calls generated from the backend's OpenAPI schemas.
  *
- * Each wrapper drives the loading bar and reports a failure (to Sentry, and to
- * apiHealth, which the status pill reads), so a caller cannot forget either.
+ * Each wrapper drives the loading bar and reports a failure (to the console,
+ * and to apiHealth, which the status pill reads), so a caller cannot forget either.
  * It throws on a non-2xx instead of handing back an error body that reads as
  * a successful response.
  */
@@ -259,8 +259,8 @@ async function request<T>(
         noAnswer(error, sentAt);
         recordOutcome(id, error);
         if (transient(error)) {
-          // The reader's network, not a fault of ours: a warning rather than a
-          // Sentry report, and asked again until it answers (lib/recovery.ts).
+          // The reader's network, not a fault of ours: a warning rather than an
+          // error, and asked again until it answers (lib/recovery.ts).
           console.warn(error);
           noteTransientFailure(id, () => probe(id, send, optional, absent));
         } else {

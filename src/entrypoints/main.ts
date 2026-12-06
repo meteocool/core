@@ -1,11 +1,8 @@
-import { startSentry } from "../lib/sentry";
 import { screenshotRequested } from "../lib/screenshot";
 
 // A screenshot is a page nobody looks at for long (lib/screenshot.ts): no
-// error reports, no service worker, no wakes, no position.
+// service worker, no wakes, no position.
 const screenshot = screenshotRequested(window.location.href);
-
-if (import.meta.env.PROD && !screenshot) startSentry();
 
 import { registerServiceWorker } from "../lib/serviceWorker";
 import { mount } from "svelte";

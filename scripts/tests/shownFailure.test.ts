@@ -3,8 +3,8 @@ import test from "node:test";
 import { failureKind } from "../../src/lib/shownFailure.ts";
 
 /**
- * The kinds the "could not be loaded" reports are grouped by in Sentry, so
- * one failure is one issue whatever the browser calls it.
+ * The kinds the "could not be loaded" reports are grouped by, so one
+ * failure is one kind whatever the browser calls it.
  */
 
 test("every browser's way of saying the network failed is one kind", () => {
@@ -38,8 +38,8 @@ test("a stall, WebGL, and everything else", () => {
   assert.equal(failureKind(null), "other");
 });
 
-test("with reporting off, a shown failure goes to the console, a few of each kind, never an abort", async (t) => {
-  const { reportShown } = await import("../../src/lib/sentry.ts");
+test("a shown failure goes to the console, a few of each kind, never an abort", async (t) => {
+  const { reportShown } = await import("../../src/lib/report.ts");
   const warned: unknown[][] = [];
   t.mock.method(console, "warn", (...args: unknown[]) => { warned.push(args); });
   const abort = Object.assign(new Error("aborted"), { name: "AbortError" });

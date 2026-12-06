@@ -26,7 +26,6 @@
     "@dagrejs/dagre": "^3.1.1",
     "@fortawesome/free-brands-svg-icons": "^6.7.2",
     "@fortawesome/free-solid-svg-icons": "^6.7.2",
-    "@sentry/browser": "^8.55.0",
     "@shoelace-style/shoelace": "^2.20.1",
     "chart.js": "^4.4.9",
     "date-fns": "^4.1.0",

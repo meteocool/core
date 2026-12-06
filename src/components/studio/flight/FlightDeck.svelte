@@ -32,6 +32,7 @@ import { STYLE_FIELD } from "../../../lib/cloudStyle";
 import { radarColormap } from "../../../stores";
 import Icon from "../../Icon.svelte";
 import FlightKeys from "./FlightKeys.svelte";
+import ModelCredit from "./ModelCredit.svelte";
 import FlightSettings from "./FlightSettings.svelte";
 import TouchControls from "./TouchControls.svelte";
 import FlightMinimap from "./FlightMinimap.svelte";
@@ -253,6 +254,8 @@ async function loadDataLicences(): Promise<void> {
       link.setAttribute("target", "_blank");
       link.setAttribute("rel", "noopener");
     }
+    // The aircraft's credit is the card's own first line.
+    section.querySelector("#aircraft-model")?.remove();
     dataLicences = section.innerHTML;
   } catch {
     dataLicencesFailed = true;
@@ -822,6 +825,10 @@ const WARNINGS = {
       {#if status.paused && !$touchControls}
         <p class="note">{$_("studio.flight.paused")}</p>
       {/if}
+      {#if status.keys && $touchControls && status.view !== "clean"}
+        <!-- Under a finger the help is shown, not written: this one line is the keys' card's, said here instead. -->
+        <p class="note">{$_("studio.flight.keys.disclaimer")}</p>
+      {/if}
       {#if board && status.view !== "clean"}
         <svelte:component this={board.Note} {board} />
       {/if}
@@ -883,7 +890,7 @@ const WARNINGS = {
         <div class="licences-body">
           <h3>{$_("studio.flight.licences_flight")}</h3>
           <ul>
-            <li>{$_("studio.flight.model_credit")}</li>
+            <li><ModelCredit /></li>
             <li>{$_("studio.flight.licences_thunder")}</li>
             {#if attribution}<li>{$_("studio.flight.licences_map")} {attribution}</li>{/if}
           </ul>

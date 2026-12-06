@@ -56,7 +56,7 @@ import { cutRotationDeg, cutSweepDeg, radarColormap, srvMotionInUse, volumeQuant
 import { stopSweep } from "../lib/cutSweep";
 import { cutLabel, cutSnapLabels, normaliseCut } from "../lib/cutAngle";
 import { isAbort } from "../lib/timedFetch";
-import { reportShown } from "../lib/sentry";
+import { reportShown } from "../lib/report";
 import { onWake } from "../lib/wakeup";
 import type { CellVolume } from "../api";
 

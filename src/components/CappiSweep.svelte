@@ -32,7 +32,7 @@ import { repaints, showsVelocity } from "../lib/volumeVelocity";
 import type { VolumePaint } from "../lib/volumeVelocity";
 import { radarColormap, srvMotionInUse, volumeQuantity } from "../stores";
 import { isAbort } from "../lib/timedFetch";
-import { reportShown } from "../lib/sentry";
+import { reportShown } from "../lib/report";
 import { onWake } from "../lib/wakeup";
 import type { CellVolume } from "../api";
 

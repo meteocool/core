@@ -22,7 +22,7 @@ import { fetchHourlySeries, type HourlySeries } from "../lib/compare/openMeteo";
 import { drawSpread, RAINFALL, type SpreadSpec } from "../lib/compare/spreadChart";
 import { stepAt } from "../lib/compare/outlook";
 import { onWake } from "../lib/wakeup";
-import { reportShown } from "../lib/sentry";
+import { reportShown } from "../lib/report";
 import Segmented from "./Segmented.svelte";
 
 export let lat: number;

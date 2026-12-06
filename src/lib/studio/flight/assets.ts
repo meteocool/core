@@ -14,6 +14,11 @@ export const AIRCRAFT_FILES = `${import.meta.env?.BASE_URL ?? "/"}models/a320/`;
 export const AIRCRAFT_MODEL = "a320.bin";
 export const AIRCRAFT_BYTES = 13_861_648;
 
+/** What the aircraft's credit links to: the model's own page, its licence, and the list of what was changed. */
+export const AIRCRAFT_SOURCE = "https://sketchfab.com/3d-models/airbus-a320-lufthansa-with-cockpit-interior-3752efaa49d24f7096c0024dc8a9c26c";
+export const AIRCRAFT_LICENCE = "https://creativecommons.org/licenses/by/4.0/";
+export const AIRCRAFT_CHANGES = `${AIRCRAFT_FILES}LICENCE.txt`;
+
 /** How long a file may send nothing before it is given up on, ms. */
 const STALL_MS = 30_000;
 

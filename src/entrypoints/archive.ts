@@ -12,10 +12,7 @@
  */
 import "../archive.css";
 import { mount } from "svelte";
-import { startSentry } from "../lib/sentry";
 import { loadArchiveText } from "../components/archive/text";
-
-if (import.meta.env.PROD) startSentry();
 
 // The page's ground is night, whatever the reader's system says (src/glass.css keys on these).
 document.documentElement.dataset.theme = "dark";

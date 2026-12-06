@@ -18,7 +18,7 @@
   import { consensusOf, tierFor, type Consensus } from "../lib/compare/consensus";
   import { modelById } from "../lib/compare/models";
   import { weatherCode } from "../lib/compare/weatherCodes";
-  import { reportShown } from "../lib/sentry";
+  import { reportShown } from "../lib/report";
   import ModelSpread from "./ModelSpread.svelte";
   import { reverseGeocode } from "../lib/reverseGeocode";
   import { _, locale } from "svelte-i18n";

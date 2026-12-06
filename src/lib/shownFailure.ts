@@ -1,11 +1,10 @@
 /**
- * What kind of failure a reader was shown, for grouping them in Sentry.
+ * What kind of failure a reader was shown.
  *
- * Each "could not be loaded" line with a Retry button is reported
- * (`reportShown` in lib/sentry.ts) under the surface it was shown on and one of
- * these kinds. Without that, the component logged the error to the console at
- * most, and nothing left the reader's browser. Grouping by kind makes an issue
- * read "the CAPPI, a chunk that would not load" instead of one issue per error
+ * Each "could not be loaded" line with a Retry button is logged
+ * (`reportShown` in lib/report.ts) under the surface it was shown on and one of
+ * these kinds, which also caps the repeats. Grouping by kind makes a line
+ * read "the CAPPI, a chunk that would not load" instead of one per error
  * message, URL and browser wording.
  */
 

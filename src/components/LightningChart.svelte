@@ -31,7 +31,7 @@ import { archiveStep, mapTapped, sharedActiveCap } from "../stores";
 import { format } from "date-fns";
 import { reverseGeocode, scaleForZoom } from "../lib/reverseGeocode";
 import { onWake } from "../lib/wakeup";
-import { reportShown } from "../lib/sentry";
+import { reportShown } from "../lib/report";
 import DismissableStrip from "./DismissableStrip.svelte";
 import ChartSkeleton from "./ChartSkeleton.svelte";
 

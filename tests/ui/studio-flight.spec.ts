@@ -364,6 +364,8 @@ test.describe("on a desktop", () => {
     await deck(page).getByRole("button", { name: "Licences" }).click();
     const card = page.getByRole("dialog", { name: "Licences" });
     await expect(card).toContainText("by izcyk, CC BY 4.0");
+    await expect(card.getByRole("link", { name: "licence", exact: true })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
+    await expect(card.getByRole("link", { name: "model", exact: true })).toHaveAttribute("href", /sketchfab\.com/);
     // The imprint's list of the data, the same for every map.
     await expect(card).toContainText("Deutscher Wetterdienst (DWD)", { timeout: 20_000 });
     await expect(card.getByRole("link", { name: "MeteoSwiss" })).toHaveAttribute("target", "_blank");

@@ -1,7 +1,3 @@
-import { startSentry } from "../lib/sentry";
-
-if (import.meta.env.PROD) startSentry();
-
 import { registerServiceWorker } from "../lib/serviceWorker";
 import { mount } from "svelte";
 import { cleanupNetworkStatus, initNetworkStatus } from "../lib/networkStatus";

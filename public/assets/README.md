@@ -1,3 +1,3 @@
 # Copyright
 
-Legend Icons: Vitaly Gorbachev https://www.flaticon.com/authors/vitaly-gorbachev
+Legend Icons: Vitaly Gorbachev https://www.freepik.com/author/vitaly-gorbachev

@@ -22,7 +22,7 @@ import { onDestroy, onMount } from "svelte";
 import { _ } from "svelte-i18n";
 import "@shoelace-style/shoelace/dist/components/spinner/spinner.js";
 import { onWake } from "../lib/wakeup";
-import { reportShown } from "../lib/sentry";
+import { reportShown } from "../lib/report";
 
 export let load: () => Promise<T>;
 export let floating = false;

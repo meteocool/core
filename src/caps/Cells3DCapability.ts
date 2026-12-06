@@ -103,7 +103,7 @@ import type { CoarsePlace, Lookout } from "../lib/studio/flight/selection";
 import { maplibreLocateControl } from "../lib/GeolocateControl";
 import { maplibreShareControl } from "../lib/ShareControl";
 import { canShare } from "../lib/shareSupport";
-import { reportShown } from "../lib/sentry";
+import { reportShown } from "../lib/report";
 import type {
   CellCurrent, CellTrack, CellTrackProperties, CellVolume, CurrentVolumes, RadarFrame, RadarVolume,
 } from "../api";
@@ -1541,7 +1541,7 @@ export default class Cells3DCapability extends Capability {
       });
       /* A tile that failed is noted for `resync` to ask for again. Listening
          at all also stops MapLibre's own console.error for each one, which
-         went to Sentry as a fault of ours for every tile a phone lost. */
+         read as a fault of ours for every tile a phone lost. */
       gl.on("error", (event) => {
         // A source's errors carry which source and tile; MapLibre's typing
         // knows only the error.
