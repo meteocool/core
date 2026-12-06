@@ -21,6 +21,15 @@ import { faCloudBolt } from "@fortawesome/free-solid-svg-icons/faCloudBolt";
 import { faClockRotateLeft } from "@fortawesome/free-solid-svg-icons/faClockRotateLeft";
 import { faRoute } from "@fortawesome/free-solid-svg-icons/faRoute";
 import { faCube } from "@fortawesome/free-solid-svg-icons/faCube";
+import { faSatelliteDish } from "@fortawesome/free-solid-svg-icons/faSatelliteDish";
+import { faTowerCell } from "@fortawesome/free-solid-svg-icons/faTowerCell";
+import { faBolt } from "@fortawesome/free-solid-svg-icons/faBolt";
+import { faSnowflake } from "@fortawesome/free-solid-svg-icons/faSnowflake";
+import { faTemperatureHalf } from "@fortawesome/free-solid-svg-icons/faTemperatureHalf";
+import { faCalendarDays } from "@fortawesome/free-solid-svg-icons/faCalendarDays";
+import { faLayerGroup } from "@fortawesome/free-solid-svg-icons/faLayerGroup";
+import { faCode } from "@fortawesome/free-solid-svg-icons/faCode";
+import { faScroll } from "@fortawesome/free-solid-svg-icons/faScroll";
 import { faArrowDown } from "@fortawesome/free-solid-svg-icons/faArrowDown";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { faMapLocationDot } from "@fortawesome/free-solid-svg-icons/faMapLocationDot";
@@ -458,20 +467,53 @@ onDestroy(() => window.removeEventListener("popstate", onPopState));
 
     <section class="about" aria-labelledby="about-heading">
       <h2 id="about-heading">{$_("archive_page.about_title")}</h2>
+      <p class="open">{$_("archive_page.about_lede")}</p>
+      <h3>{$_("archive_page.about_keeps")}</h3>
       <ul>
         <li>
-          <Icon icon={faClockRotateLeft} />
-          <p><strong>{$_("archive_page.about_replay")}</strong> {$_("archive_page.about_replay_text")}</p>
+          <Icon icon={faSatelliteDish} />
+          <p><strong>{$_("archive_page.about_radar")}</strong> {$_("archive_page.about_radar_text")}</p>
+        </li>
+        <li>
+          <Icon icon={faLayerGroup} />
+          <p><strong>{$_("archive_page.about_products")}</strong> {$_("archive_page.about_products_text")}</p>
+        </li>
+        <li>
+          <Icon icon={faTowerCell} />
+          <p><strong>{$_("archive_page.about_sweeps")}</strong> {$_("archive_page.about_sweeps_text")}</p>
+        </li>
+        <li>
+          <Icon icon={faBolt} />
+          <p><strong>{$_("archive_page.about_lightning")}</strong> {$_("archive_page.about_lightning_text")}</p>
         </li>
         <li>
           <Icon icon={faRoute} />
-          <p><strong>{$_("archive_page.about_follow")}</strong> {$_("archive_page.about_follow_text")}</p>
+          <p><strong>{$_("archive_page.about_storms")}</strong> {$_("archive_page.about_storms_text")}</p>
         </li>
         <li>
           <Icon icon={faCube} />
           <p><strong>{$_("archive_page.about_3d")}</strong> {$_("archive_page.about_3d_text")}</p>
         </li>
+        <li>
+          <Icon icon={faSnowflake} />
+          <p><strong>{$_("archive_page.about_types")}</strong> {$_("archive_page.about_types_text")}</p>
+        </li>
+        <li>
+          <Icon icon={faTemperatureHalf} />
+          <p><strong>{$_("archive_page.about_stations")}</strong> {$_("archive_page.about_stations_text")}</p>
+        </li>
+        <li>
+          <Icon icon={faCalendarDays} />
+          <p><strong>{$_("archive_page.about_days")}</strong> {$_("archive_page.about_days_text")}</p>
+        </li>
       </ul>
+      <h3>{$_("archive_page.about_api")}</h3>
+      <p class="open">{$_("archive_page.about_api_text")}</p>
+      <nav class="read" aria-label={$_("archive_page.about_api")}>
+        <a href="https://api.meteocool.com/docs" target="_blank" rel="noopener"><Icon icon={faCode} /> {$_("archive_page.about_api_docs")}</a>
+        <a href="/imprint.html#data"><Icon icon={faScroll} /> {$_("archive_page.about_api_licences")}</a>
+        <a href="https://github.com/meteocool/core#meteocool" target="_blank" rel="noopener"><Icon icon={faGithub} /> {$_("archive_page.about_api_source")}</a>
+      </nav>
       <div class="go">
         <a class="live big" href="/">
           <img src={logo} alt="" />
@@ -851,7 +893,13 @@ onDestroy(() => window.removeEventListener("popstate", onPopState));
     border-top: 1px solid var(--rule);
   }
 
-  .about h2 { margin-bottom: 20px; }
+  .about h2 { margin-bottom: 16px; }
+  /* The open paragraphs read at the lede's width; the products in columns under their own heading. */
+  .about .open { max-width: 38em; margin: 0; color: var(--ink-2); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+  .about h3 { margin: 32px 0 16px; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+  .about .read { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 14px; font-size: 15px; font-weight: 600; }
+  .about .read a { display: inline-flex; align-items: center; gap: 8px; color: var(--ink) !important; }
+  .about .read :global(svg) { width: 14px; height: 14px; color: var(--mc-orange); }
   .about ul {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

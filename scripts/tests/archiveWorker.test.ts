@@ -283,7 +283,7 @@ test("a storm day is served indexed, with its own head in place of the shell's",
   // The day's words in place of the shell's, and its data after them.
   assert.match(text, /<main id="archive-ssr"><nav aria-label="Breadcrumb">/);
   assert.match(text, /<h1>Thunderstorms on 25 November 2026<\/h1>/);
-  assert.doesNotMatch(text, /Storm Archive – past thunderstorms and lightning, day by day/);
+  assert.doesNotMatch(text, /Storm Archive – free, open radar and lightning data, day by day/);
   assert.ok(text.indexOf("id=\"archive-day\"") > text.indexOf("</main>"));
   assert.deepEqual(dayScript(text), { eu: EU_25, na: null });
   assert.match(text, /<div id="archive-app"><\/div>/);
@@ -358,7 +358,7 @@ test("a day the archive has no summary of is a 404 with the bare shell", async (
   assert.equal(response.headers.get("X-Robots-Tag"), "noindex");
   assert.equal(response.headers.get("Cache-Control"), "public, max-age=300");
   assert.doesNotMatch(text, /rel="canonical"/);
-  assert.match(text, /Storm Archive – past thunderstorms and lightning, day by day/);
+  assert.match(text, /Storm Archive – free, open radar and lightning data, day by day/);
   // Nothing written in: the page asks the archive itself and titles itself after the day.
   assert.equal(dayScript(text), undefined);
 });
@@ -474,7 +474,7 @@ test("/archive is indexed, with the recent storm days written in for crawlers", 
   assert.equal(times(text, "rel=\"canonical\""), 1);
   assert.match(text, /<link rel="canonical" href="https:\/\/meteocool.com\/archive" \/>/);
   // The shell's own title stays: the hub is the shell.
-  assert.match(text, /<title>Storm Archive – Past Thunderstorms &amp; Lightning by Day \| meteocool<\/title>/);
+  assert.match(text, /<title>Storm Archive – Free, Open Radar &amp; Lightning Data by Day \| meteocool<\/title>/);
   const recent = /<section id="archive-recent">[\s\S]*?<\/section>/.exec(text);
   assert.ok(recent);
   assert.ok(text.indexOf(recent[0]) < text.indexOf("</main>"));

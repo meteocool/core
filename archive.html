@@ -2,18 +2,18 @@
 <html lang="en" prefix="og: https://ogp.me/ns#">
   <head>
     <meta charset="utf-8" />
-    <title>Storm Archive – Past Thunderstorms &amp; Lightning by Day | meteocool</title>
+    <title>Storm Archive – Free, Open Radar &amp; Lightning Data by Day | meteocool</title>
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#070b11" />
     <!-- The archive's own page: every day the radar and the lightning network kept, on one calendar.
          The Worker serves it at /archive and, for one day, at /archive/YYYY-MM-DD, where it sets the
          title, description, social tags and the words below for that day (worker/archivePage.ts). -->
-    <meta name="description" content="Look back at any day's thunderstorms in Europe and North America: where the lightning struck, how hard, the strongest storms and when they peaked. A calendar of storm days from meteocool's radar and lightning archive, free and open source." />
+    <meta name="description" content="Free, open data on every day's thunderstorms over Europe and North America: where the lightning struck, how hard, the strongest storms and when they peaked. Radar, lightning, storm tracks and 3D volumes, day by day, from meteocool's open API." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="meteocool" />
-    <meta property="og:title" content="Storm Archive – Past Thunderstorms &amp; Lightning by Day" />
-    <meta property="og:description" content="Look back at any day's thunderstorms in Europe and North America: where the lightning struck, how hard, the strongest storms and when they peaked." />
+    <meta property="og:title" content="Storm Archive – Free, Open Radar &amp; Lightning Data by Day" />
+    <meta property="og:description" content="Free, open data on every day's thunderstorms over Europe and North America: where the lightning struck, how hard, the strongest storms and when they peaked." />
     <meta property="og:image" content="https://meteocool.com/assets/logo.png" />
     <meta name="twitter:card" content="summary" />
     <!-- The API the calendar reads, warmed before the bundle asks. -->
@@ -36,16 +36,20 @@
     <!-- What a reader without script, and a crawler, sees: the page's words, and for one day the Worker's
          summary of it. The page replaces it once it is up. -->
     <main id="archive-ssr">
-      <h1>Storm Archive – past thunderstorms and lightning, day by day</h1>
+      <h1>Storm Archive – free, open radar and lightning data, day by day</h1>
       <p>
-        meteocool keeps the radar and the lightning of the last weeks. This calendar marks every day by how much
-        lightning struck in Europe and North America, shows where it struck, names the strongest storms and
-        opens any of them on the map, as it was.
+        meteocool keeps the radar and the lightning of the last weeks as free, open data. This calendar marks every
+        day by how much lightning struck over Europe and North America, shows where, names the strongest storms, and
+        opens any day on the map as it was. The same data is yours to fetch from the open API: the radar composite of
+        every network every five minutes, each radar's own sweeps, every lightning strike, the storms and their
+        tracks, the storms' 3D volumes, the precipitation types, the weather stations' readings, and a summary of
+        every day.
       </p>
       <ul>
         <li><a href="/">meteocool: live rain radar, lightning and storm tracking</a></li>
         <li><a href="/3d.html">3D map: live storms as clouds</a></li>
-        <li><a href="/imprint.html">Imprint and data licences</a></li>
+        <li><a href="https://api.meteocool.com/docs">API documentation</a></li>
+        <li><a href="/imprint.html#data">Data sources and licences</a></li>
         <li><a href="/privacy.html">Privacy policy</a></li>
       </ul>
     </main>
