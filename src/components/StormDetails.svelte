@@ -25,13 +25,13 @@ import { get } from "svelte/store";
 import { onDestroy } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import {
-  capLatestObservation, heldStormGroups, radarColormap, rotationSignatures, selectedStorm, sharedActiveCap, smallScreen,
+  archiveStep, capLatestObservation, heldStormGroups, radarColormap, rotationSignatures, selectedStorm, sharedActiveCap, smallScreen,
   stormDetails,
 } from "../stores";
 import { systemSize } from "../lib/stormGroups";
 import { nearestSignature } from "../lib/rotationSignatures";
 import { afterClose } from "../lib/cellSelection";
-import { cellRecency, radarOffsetLabel } from "../lib/cellRecency";
+import { cellRecency, radarOffsetLabel, SAME_FRAME_MINUTES } from "../lib/cellRecency";
 import { cellStatus } from "../lib/cellStatus";
 import { stormStatus } from "../lib/stormStatus";
 import { MAX_FAMILY, missingRelatives } from "../lib/cellLineage";
@@ -239,6 +239,13 @@ let tick = Date.now();
 const clockTimer = setInterval(() => { tick = Date.now(); }, 15_000);
 onDestroy(() => clearInterval(clockTimer));
 
+/**
+ * The present this panel reads against: the step on screen while an archive
+ * window is open, else the clock above. Without it a storm opened in the
+ * archive was measured against today, and its charts ran on to the real now.
+ */
+$: now = $archiveStep !== null ? $archiveStep * 1000 : tick;
+
 $: times = series.map((step) => new Date(step.t).getTime());
 
 /**
@@ -275,14 +282,14 @@ $: familyTimes = relatives.flatMap((other) => (other.series ?? [])
  * runs to the right-hand edge whether it was measured a minute ago or an hour. Carrying the axis to the present puts the gap on
  * the page, where the `now` line then says what it is.
  *
- * `tick` rather than `Date.now()` so the line moves: it is the same
+ * `now` rather than `Date.now()` so the line moves: it is the same
  * quarter-minute clock the "6 min ago" reading runs on, so the two cannot
- * disagree about what time it is.
+ * disagree about what time it is, and in the archive it is the step on screen.
  */
 $: span = (() => {
   if (times.length < 2) return null;
   const from = Math.min(times[0], ...familyTimes);
-  const end = Math.max(times[times.length - 1], ...familyTimes, tick);
+  const end = Math.max(times[times.length - 1], ...familyTimes, now);
   // A little past the end, so `now` lands inside the plot with a gap after it
   // rather than on the axis line. Without this the marker is always exactly on
   // the right-hand edge (carrying the window to now makes now the edge by
@@ -425,7 +432,15 @@ $: tickMarks = span
  * ordinary case for a cell being detected right now: a line on the axis says
  * nothing there, and the label would sit on top of the last tick.
  */
-$: nowAt = span && tick > span.from ? atX(tick) : null;
+$: nowAt = span && now > span.from ? atX(now) : null;
+/**
+ * "Now" live; in the archive, the step's own time, which is what the line
+ * marks. Not there when the step is the last reading: the line is then the
+ * end of the trace, and its time is on the axis under it.
+ */
+$: nowText = $archiveStep === null
+  ? $_("now")
+  : seenMs !== null && now - seenMs < SAME_FRAME_MINUTES * 60_000 ? null : clock(new Date(now).toISOString());
 /**
  * Which side of the line the label sits on.
  *
@@ -592,7 +607,11 @@ function frameFor(
 
 /** Since the storm was born, or its cell first seen. */
 $: since = storm?.born_at ?? track?.first_seen ?? null;
-$: age = since ? duration((Date.now() - new Date(since).getTime()) / 60_000, $_) : null;
+/** Up to now while it lasts; a storm that is over was tracked until it was last seen. */
+$: trackedUntil = status && status.kind !== "live" && status.kind !== "stale" && seenMs !== null
+  ? Math.min(now, seenMs)
+  : now;
+$: age = since ? duration(Math.max(0, trackedUntil - new Date(since).getTime()) / 60_000, $_) : null;
 
 /* ---- the family ---------------------------------------------------------- */
 
@@ -709,10 +728,22 @@ onDestroy(() => {
 
 /** When it was last seen: the storm, its cell, or the scan its box is from. */
 $: lastSeen = storm?.last_seen ?? track?.last_seen ?? selection.volume?.reference_time ?? null;
+/**
+ * Whether the record runs on past the archive step on screen: a storm opened
+ * in the archive comes with all of its history, so its last sighting and its
+ * status ("dissipated") may be from after the moment being looked at.
+ */
+$: lastSeenMs = lastSeen ? new Date(lastSeen).getTime() : null;
+$: goesOn = lastSeenMs !== null && lastSeenMs > now;
+/** When it was last seen as of `now`: its newest reading up to then, where it runs on past it. */
+$: seenMs = goesOn
+  ? (times.filter((t) => t <= now).pop() ?? now)
+  : lastSeenMs;
 $: recency = cellRecency(
-  lastSeen ? new Date(lastSeen).getTime() : tick,
-  tick,
-  $capLatestObservation > 0 ? $capLatestObservation * 1000 : null,
+  seenMs ?? now,
+  now,
+  // In the archive the radar under it is the step on screen, not the window's newest frame.
+  $archiveStep !== null ? now : $capLatestObservation > 0 ? $capLatestObservation * 1000 : null,
 );
 $: radarOffset = radarOffsetLabel(recency.behindMinutes, $_);
 
@@ -722,11 +753,15 @@ $: radarOffset = radarOffsetLabel(recency.behindMinutes, $_);
  * its own says only when it was seen.
  */
 $: status = storm
-  ? stormStatus(storm, recency.ageMinutes, $_)
+  ? stormStatus(goesOn ? { status: "active" } : storm, recency.ageMinutes, $_)
   : track
-    ? cellStatus({ active: track.active, child_codes: track.child_codes, ageMinutes: recency.ageMinutes }, $_)
+    ? cellStatus({
+      active: goesOn || track.active,
+      child_codes: goesOn ? [] : track.child_codes,
+      ageMinutes: recency.ageMinutes,
+    }, $_)
     : null;
-$: observedAt = lastSeen ? clock(lastSeen) : "–";
+$: observedAt = seenMs !== null ? clock(new Date(seenMs).toISOString()) : "–";
 
 /**
  * Closing leaves the cell's forecast on the map on a phone, and clears it
@@ -910,9 +945,9 @@ function close() {
               <line class="nowline" x1={nowAt} x2={nowAt} y1={CHART.top} y2={panel.y0} />
               <!-- Named once, on the upper panel: it has the headroom, and the
                    lower one's top gridline label sits where this would go. -->
-              {#if panelIndex === 0 && nowLabel}
+              {#if panelIndex === 0 && nowLabel && nowText}
                 <text class="nowlabel" x={nowLabel.x} y={CHART.top + 7}
-                      text-anchor={nowLabel.anchor}>{$_("now")}</text>
+                      text-anchor={nowLabel.anchor}>{nowText}</text>
               {/if}
             {/if}
 
@@ -960,7 +995,7 @@ function close() {
 
   <StormLineage {selection} />
   {#if track}
-    <CellLineage {track} known={family} loading={loadingFamily} now={tick} />
+    <CellLineage {track} known={family} loading={loadingFamily} {now} />
   {/if}
 
   {#if showVolume}
