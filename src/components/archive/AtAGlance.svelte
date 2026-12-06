@@ -24,7 +24,7 @@ $: sums = totals(days);
 $: profile = hourProfile(days, clock.offsetOf);
 $: most = Math.max(1, ...profile.hours);
 $: busiest = peakHour(profile.hours);
-$: best = strongestDays(days, 6);
+$: best = strongestDays(days, 6, region);
 
 /** A link to a day on this page: chosen in place, without loading the page again. */
 function choose(event: MouseEvent, date: string) {

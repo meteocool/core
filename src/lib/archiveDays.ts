@@ -109,13 +109,30 @@ export function shownDay(days: readonly ArchiveDaySummary[], named: string | nul
   return best?.date ?? null;
 }
 
-/** The most active days, most active first; the earlier of a tie first. */
-export function strongestDays(days: readonly ArchiveDaySummary[], count: number): ArchiveDaySummary[] {
+/**
+ * How much a day had going on where radar sees it: as `activity`, its
+ * lightning counted only as far as its peak lies within radar's reach
+ * (`radarFade`). A day whose lightning peaked far out of reach, with no
+ * thunderstorm the radar followed, has none.
+ */
+export function activityInReach(region: ArchiveRegion, day: ArchiveDaySummary): number {
+  const seen = day.peak ? radarFade(region, day.peak.lon, day.peak.lat) : 1;
+  return activity({ ...day, strikes: day.strikes * seen });
+}
+
+/**
+ * The most active days, most active first; the earlier of a tie first.
+ * Given a region, only what radar sees counts (`activityInReach`), and a
+ * day with nothing there is never one.
+ */
+export function strongestDays(days: readonly ArchiveDaySummary[], count: number, region?: ArchiveRegion): ArchiveDaySummary[] {
+  const score = (day: ArchiveDaySummary) => (region ? activityInReach(region, day) : activity(day));
   return days
-    .filter((day) => day.strikes > 0 || day.thunderstorms > 0)
-    .slice()
-    .sort((a, b) => activity(b) - activity(a) || (a.date < b.date ? -1 : 1))
-    .slice(0, count);
+    .map((day) => ({ day, score: score(day) }))
+    .filter(({ score: s }) => s > 0)
+    .sort((a, b) => b.score - a.score || (a.day.date < b.day.date ? -1 : 1))
+    .slice(0, count)
+    .map(({ day }) => day);
 }
 
 /** What a day was, by its strongest thunderstorm; "lightning" for strikes with no thunderstorm. */

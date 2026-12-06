@@ -70,6 +70,14 @@ test("the strongest days are the most active, and a day of nothing is never one"
   assert.deepEqual(strongestDays([day("2026-11-30")], 6), []);
 });
 
+test("among a region's strongest days, lightning counts only where radar sees it", () => {
+  // 11-30: lightning off Rhodes, no thunderstorm; 11-29: less of it, off the west of Ireland.
+  const rhodes = day("2026-11-30", { strikes: 10785, peak: { at: 0, lon: 27.625, lat: 36.125 } });
+  const ireland = day("2026-11-29", { strikes: 12441, thunderstorms: 1, peak: { at: 0, lon: -9.4883, lat: 53.5798 } });
+  assert.deepEqual(strongestDays([rhodes, ireland], 6, "eu").map((d) => d.date), ["2026-11-29"]);
+  assert.deepEqual(strongestDays([rhodes, ireland], 6).map((d) => d.date), ["2026-11-29", "2026-11-30"]);
+});
+
 test("a day is graded by its strongest thunderstorm, with a pip for each step", () => {
   assert.equal(dayGrade(NOVEMBER[2]), "severe");
   assert.equal(dayGrade(NOVEMBER[3]), "strong");
