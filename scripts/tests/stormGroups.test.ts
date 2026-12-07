@@ -119,6 +119,15 @@ test("a system counts the storms a map draws: one left out is not counted, the o
   assert.equal(systemSize(out, [group(G, [A, B, C])], [of, out]), 3);
 });
 
+test("once the map has drawn, a system is the storms it drew and the one the panel is of", () => {
+  const of = storm(A, { group: G });
+  const listed = [group(G, [A, B, C, sid("D")])];
+  assert.equal(systemSize(of, listed, [of], new Set([A, B, C])), 3);
+  assert.equal(systemSize(of, listed, [of], new Set([B])), 2);
+  assert.equal(systemSize(of, listed, [of], new Set([A])), null);
+  assert.equal(systemSize(of, [], [of, storm(B, { group: G }), storm(C, { group: G })], new Set([A, C])), 2);
+});
+
 test("a system with one storm drawn is no system", () => {
   const of = storm(A, { group: G });
   assert.equal(systemSize(of, [group(G, [A, B])], [of, storm(B, { group: G, drawn: false })]), null);

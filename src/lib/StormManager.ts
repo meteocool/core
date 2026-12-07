@@ -12,7 +12,7 @@ import { heldStormGroups, hiddenStormMarks, selectedStorm } from "../stores";
 import { covers, padExtent, worldExtent } from "./cellGeometry";
 import type { Extent } from "./cellGeometry";
 import { liveReference } from "./cellPulse";
-import { drawStorms } from "./stormMarks";
+import { drawStorms, drawnStorms } from "./stormMarks";
 import { asksForGroups, groupOutlines } from "./stormGroups";
 import type { GroupOutline } from "./stormGroups";
 import type { StormMark } from "./stormMarks";
@@ -356,6 +356,8 @@ export default class StormManager {
       now, reference, selection: get(selectedStorm), at: this.at, hidden,
     });
     this.live = live;
+    // A selection or the map key changes neither the answer nor which of its storms are there.
+    if (change !== "view") heldStormGroups.set({ ...this.answer, drawn: drawnStorms(storms, reference, this.at) });
 
     const ease = change !== "view" && eases({
       reducedMotion: reducedMotion(), drawnBefore: this.drawnOnce, stepGap: change === "step" ? stepGap : undefined,

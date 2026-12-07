@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { drawStorms, forecastCell, isDrawn, nearestOn, selectedMark, stormAsOf, stormLook } from "../../src/lib/stormMarks.ts";
+import { drawStorms, drawnStorms, forecastCell, isDrawn, nearestOn, selectedMark, stormAsOf, stormLook } from "../../src/lib/stormMarks.ts";
 import { fromStorm, withCell, withDetail } from "../../src/lib/stormSelection.ts";
 import { T0, at, cell, detail, sid, storm, trackFeature } from "./stormFixtures.ts";
 
@@ -272,4 +272,18 @@ test("no join is drawn to or from a quiet storm", () => {
   assert.deepEqual(kinds(fromQuiet.marks, B), []);
   const branch = storm(B, { born_at: at(-40), split_from: A, notable: false }, [[10.12, 50.05], [10.2, 50.1]]);
   assert.deepEqual(drawStorms([storm(A), branch], options).links, []);
+});
+
+test("the storms a map draws: still going or just over, not left out; on an earlier frame, as they stood then", () => {
+  const [C, D, E] = [sid("C"), sid("D"), sid("E")];
+  const storms = [
+    storm(A),
+    storm(B, { status: "ended", last_seen: at(-45) }),
+    storm(C, { drawn: false }),
+    storm(D, { status: "merged", last_seen: at(-5) }),
+    storm(E, { born_at: at(-10) }),
+  ];
+  assert.deepEqual([...drawnStorms(storms, now, null)].sort(), [A, D, E].sort());
+  const then = T0 - 50 * 60_000;
+  assert.deepEqual([...drawnStorms(storms, then, then)].sort(), [A, B, D].sort());
 });

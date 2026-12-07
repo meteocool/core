@@ -490,7 +490,7 @@ function trackerReadings(t: Translate): Shown[] {
  * How many storms the system it is part of has, when it is one of two or
  * more (lib/stormGroups.ts); null otherwise, and the reading is left out.
  */
-$: system = systemSize(selection.summary ?? selection.detail?.storm ?? null, $heldStormGroups.groups, $heldStormGroups.storms);
+$: system = systemSize(selection.summary ?? selection.detail?.storm ?? null, $heldStormGroups.groups, $heldStormGroups.storms, $heldStormGroups.drawn);
 
 /** The system, as one more reading: a count, with no scale to measure it on. */
 const systemReading = (count: number, t: Translate): Shown => ({

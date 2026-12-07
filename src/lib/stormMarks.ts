@@ -172,6 +172,21 @@ export function isDrawn(storm: Storm, reference: number, selected: string | null
   return p.status === "active" || ageMinutes(p.last_seen, reference) <= ACTIVE_MINUTES;
 }
 
+/**
+ * The storms of `storms` a map draws at a moment, by id: each as it stood at
+ * `at` (the present for null), and drawn as `isDrawn` has it with none
+ * selected. What the map key turns off is still one of them: that is the
+ * reader's choice of what to look at, not what is there.
+ */
+export function drawnStorms(storms: readonly Storm[], reference: number, at: number | null): Set<string> {
+  const drawn = new Set<string>();
+  for (const storm of storms) {
+    const then = at === null ? storm : stormAsOf(storm, at);
+    if (then && isDrawn(then, reference, null)) drawn.add(then.properties.id);
+  }
+  return drawn;
+}
+
 /** The vertex of `path` nearest `point`: where a merged storm's join meets the storm it merged into. */
 export function nearestOn(path: LonLat[], point: LonLat): LonLat {
   const cos = Math.cos((point[1] * Math.PI) / 180);

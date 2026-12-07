@@ -421,10 +421,11 @@ export const selectedStorm = writable<StormSelection | null>(null);
 
 /**
  * What the flat map holds of the storms in view: the storms and the groups
- * of them that are one system, as StormManager last drew them. The panel
- * reads how many storms a storm's system has from it.
+ * of them that are one system, as StormManager last drew them, and which of
+ * the storms it drew (absent until it has drawn). The panel reads how many
+ * storms a storm's system has from it.
  */
-export const heldStormGroups = writable<{ storms: Storm[]; groups: StormGroup[] }>({ storms: [], groups: [] });
+export const heldStormGroups = writable<{ storms: Storm[]; groups: StormGroup[]; drawn?: ReadonlySet<string> }>({ storms: [], groups: [] });
 
 /**
  * The selected storm's KONRAD3D track, for what still reads one: the family

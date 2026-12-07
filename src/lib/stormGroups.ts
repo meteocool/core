@@ -126,9 +126,11 @@ export function groupOutlines(groups: readonly StormGroup[], moment: number): Gr
  * answer has it; otherwise the storms held that share its id, which is what
  * a backend's storms say when its groups are out of view or not yet in.
  * Only the storms a map draws count, so the panel says what the map shows:
- * a storm held that says to leave it out is not one of them, unless it is
- * `storm` itself, which is on the map while its panel is open. One the
- * group lists and no storm held speaks for counts.
+ * those in `drawn`, the ids the map drew, and `storm` itself, which is on
+ * the map while its panel is open. A group lists the storms it has had, so
+ * most of a long-lived one's are over and off the map. Before the map has
+ * drawn (`drawn` absent), every storm counts but one held that says to
+ * leave it out.
  * A group that says none of its storms has stood out is no system: a few
  * quiet storms that happen to sit together. One that does not say is one,
  * as every group was before groups said.
@@ -137,6 +139,7 @@ export function systemSize(
   storm: Pick<Storm, "properties"> | null | undefined,
   groups: readonly StormGroup[],
   held: readonly Storm[],
+  drawn?: ReadonlySet<string> | null,
 ): number | null {
   const id = storm?.properties.group;
   if (!id) return null;
@@ -145,8 +148,12 @@ export function systemSize(
   const members = new Set(group && Array.isArray(group.properties?.storms)
     ? group.properties.storms
     : held.filter((other) => other.properties.group === id).map((other) => other.properties.id));
-  // Typed as always there; a backend from before it leaves it out.
-  for (const other of held) if ((other.properties as { drawn?: boolean | null }).drawn === false) members.delete(other.properties.id);
+  if (drawn) {
+    for (const member of [...members]) if (!drawn.has(member)) members.delete(member);
+  } else {
+    // Typed as always there; a backend from before it leaves it out.
+    for (const other of held) if ((other.properties as { drawn?: boolean | null }).drawn === false) members.delete(other.properties.id);
+  }
   members.add(storm.properties.id);
   return members.size >= 2 ? members.size : null;
 }
