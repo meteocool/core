@@ -125,6 +125,10 @@ export function groupOutlines(groups: readonly StormGroup[], moment: number): Gr
  * when it is in none of two or more. The group's own list when the groups
  * answer has it; otherwise the storms held that share its id, which is what
  * a backend's storms say when its groups are out of view or not yet in.
+ * Only the storms a map draws count, so the panel says what the map shows:
+ * a storm held that says to leave it out is not one of them, unless it is
+ * `storm` itself, which is on the map while its panel is open. One the
+ * group lists and no storm held speaks for counts.
  * A group that says none of its storms has stood out is no system: a few
  * quiet storms that happen to sit together. One that does not say is one,
  * as every group was before groups said.
@@ -138,8 +142,11 @@ export function systemSize(
   if (!id) return null;
   const group = groups.find((candidate) => (candidate.id ?? candidate.properties?.id) === id);
   if (group?.properties?.notable === false) return null;
-  const count = group && Array.isArray(group.properties?.storms)
-    ? group.properties.storms.length
-    : new Set([storm.properties.id, ...held.filter((other) => other.properties.group === id).map((other) => other.properties.id)]).size;
-  return count >= 2 ? count : null;
+  const members = new Set(group && Array.isArray(group.properties?.storms)
+    ? group.properties.storms
+    : held.filter((other) => other.properties.group === id).map((other) => other.properties.id));
+  // Typed as always there; a backend from before it leaves it out.
+  for (const other of held) if ((other.properties as { drawn?: boolean | null }).drawn === false) members.delete(other.properties.id);
+  members.add(storm.properties.id);
+  return members.size >= 2 ? members.size : null;
 }

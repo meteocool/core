@@ -111,6 +111,19 @@ test("a group none of whose storms has stood out is no system; one that does not
   assert.equal(systemSize(of, [group(G, [A, B])], []), 2);
 });
 
+test("a system counts the storms a map draws: one left out is not counted, the one the panel is of always", () => {
+  const out = storm(B, { group: G, drawn: false });
+  const of = storm(A, { group: G });
+  assert.equal(systemSize(of, [group(G, [A, B, C])], [of, out]), 2);
+  assert.equal(systemSize(of, [], [of, out, storm(C, { group: G })]), 2);
+  assert.equal(systemSize(out, [group(G, [A, B, C])], [of, out]), 3);
+});
+
+test("a system with one storm drawn is no system", () => {
+  const of = storm(A, { group: G });
+  assert.equal(systemSize(of, [group(G, [A, B])], [of, storm(B, { group: G, drawn: false })]), null);
+});
+
 test("a group of one is no system", () => {
   const alone = storm(A, { group: G });
   assert.equal(systemSize(alone, [], [alone]), null);
