@@ -114,7 +114,7 @@ export interface AircraftView {
   lost?: Readonly<Record<string, ArrayLike<number> | null>>;
   /** What burns and bursts on and round it, and the lights and the air made visible; nothing where not said. */
   effects?: AircraftEffects;
-  /** How the airframe gives, in the aircraft's frame (lib/studio/flight/airframe.ts); rigid where not said. */
+  /** How the airframe gives, in the aircraft's frame (lib/studio/flight/airframe.ts); rigid where not said, and for what has come off. */
   flex?: Flex;
   /** Which way is up in the aircraft's frame, a unit vector: what the paint reflects the sky from. Straight up where not said. */
   up?: Vec3;
@@ -280,11 +280,12 @@ vec3 flexed(vec3 p, inout vec3 n) {
   float held = 1.0 - smoothstep(2.4, 3.6, length(r * vec3(0.8, 1.0, 1.0)));
   moved.x += wing * held * r.z * uAux.x;
   moved.z -= wing * held * r.x * uAux.x;
-  n.x += wing * held * n.z * uAux.x;
-  n.z -= wing * held * n.x * uAux.x;
-  // The tail: behind the wing, the tailplane low and the fin high.
+  // The normal turned by the same nod, from what it was before it.
+  vec2 nodded = vec2(n.x + n.z * uAux.x, n.z - n.x * uAux.x);
+  n.xz = mix(n.xz, nodded, wing * held);
+  // The tail: behind the wing, the tailplane low (the model has it a metre or so over the hull's axis) and the fin high.
   float rear = 1.0 - smoothstep(-12.5, -10.5, p.x);
-  float plane = rear * (1.0 - smoothstep(-2.4, -1.4, p.z)) * smoothstep(0.7, 1.2, reach);
+  float plane = rear * smoothstep(-2.6, -2.1, p.z) * smoothstep(0.7, 1.2, reach);
   float t = clamp((reach - 0.9) / 5.4, 0.0, 1.0);
   moved.z -= plane * uAux.y * t * t;
   n.y -= plane * (-uAux.y * 2.0 * t / 5.4 * side) * n.z;
@@ -1422,6 +1423,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     fire: [0, 0, 0, 0],
     flex: [0, 0, 0, 0],
     aux: [0, 0, 0, 0],
+    // Whether the shader has the give as it is (true) or none (for what has come off).
+    bent: true,
   };
 
   // What every mesh is drawn with alike, for whichever shader draws it.
@@ -1443,6 +1446,22 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     webgl.uniform4f(uniform(using, "uFire"), fire[0]!, fire[1]!, fire[2]!, fire[3]!);
     webgl.uniform4f(uniform(using, "uFlex"), flex[0]!, flex[1]!, flex[2]!, flex[3]!);
     webgl.uniform4f(uniform(using, "uAux"), aux[0]!, aux[1]!, aux[2]!, aux[3]!);
+    drawing.bent = true;
+  }
+
+  /*
+   * The airframe's give is the hull's: a piece that has come off, or a
+   * surface that has, is drawn rigid, as it was built. Set only when it
+   * changes, which is once or twice a frame for a broken aircraft.
+   */
+  function bend(using: WebGLProgram, bent: boolean): void {
+    if (drawing.bent === bent) return;
+    const webgl = context;
+    const { flex, aux } = drawing;
+    const k = bent ? 1 : 0;
+    webgl.uniform4f(uniform(using, "uFlex"), flex[0]! * k, flex[1]! * k, flex[2]! * k, flex[3]! * k);
+    webgl.uniform4f(uniform(using, "uAux"), aux[0]! * k, aux[1]! * k, aux[2]! * k, aux[3]! * k);
+    drawing.bent = bent;
   }
 
   function place(into: Frame, moved?: ArrayLike<number>): Frame {
@@ -1487,6 +1506,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       const away = chunk.part !== undefined ? loose.get(chunk.part) : undefined;
       if (away !== undefined) {
         if (away) {
+          bend(shader, false);
           webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, away.modelView);
           webgl.uniform3f(uniform(shader, "uLight"), away.light[0], away.light[1], away.light[2]);
           if (broken) webgl.uniform1i(uniform(shader, "uKeep"), EVERY_PIECE);
@@ -1502,6 +1522,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
         if (!through || done & (1 << piece)) continue;
         const keep = keptOf(chunk.pieces, through);
         done |= keep;
+        bend(shader, through === hull);
         const moved = chunk.part ? through.poser.posed.get(chunk.part) : undefined;
         const light = moved?.light ?? through.light;
         webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, moved?.modelView ?? through.modelView);
@@ -1541,6 +1562,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       if (!through || done & (1 << piece)) continue;
       const keep = keptOf(chunk.pieces, through);
       done |= keep;
+      bend(shader, through === frames[0]);
       if (broken) webgl.uniform1i(uniform(shader, "uKeep"), allKept(chunk.pieces, keep) ? EVERY_PIECE : keep);
       const smeared = through.poser.smeared.get(chunk.part!);
       if (smeared) {
@@ -1573,7 +1595,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
    * `draw` and `drawInset` both draw once they have set the picture up.
    */
   /** What the hull's paint and the airframe's give are drawn by this frame: from `view`, into `drawing`. */
-  function paintedBy(view: AircraftView, broken: boolean): void {
+  function paintedBy(view: AircraftView): void {
     const m = view.modelView;
     const upWay = view.up ?? DOWN_IS_UP;
     for (let i = 0; i < 3; i++) {
@@ -1581,7 +1603,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       drawing.upView[i] = m[i]! * upWay[0] + m[4 + i]! * upWay[1] + m[8 + i]! * upWay[2];
     }
     const unit = (value: number | undefined, fallback: number) => Math.min(Math.max(value ?? fallback, 0), 1);
-    const flex = broken ? undefined : view.flex;
+    // A broken aircraft's hull still gives (what has come off is drawn rigid, see `bend`).
+    const flex = view.flex;
     drawing.skin = [unit(view.sunlight, 1), unit(view.daylight, 1), unit(view.wet, 0), unit(view.ice, 0)];
     drawing.skinMore = [view.inside ? 0 : 1, flex?.wrinkle ?? 0];
     // The strongest of what burns, from the eye: it lights the skin that faces it.
@@ -1624,7 +1647,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     drawing.glare = glare;
     drawing.flash = flash;
     drawing.fogLight = 0.4 + 0.6 * Math.min(Math.max(view.daylight ?? 1, 0), 1);
-    paintedBy(view, broken);
+    paintedBy(view);
     prepare(shader);
     webgl.activeTexture(webgl.TEXTURE0);
 

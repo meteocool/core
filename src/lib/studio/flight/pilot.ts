@@ -2151,7 +2151,8 @@ export class Pilot {
       fans: { angle: this.fanAngle, sweep: fan * FAN_EXPOSURE_S },
       ...wrecked,
       effects,
-      flex: whole ? flex : undefined,
+      // What is still on the hull gives; the renderer draws what has come off rigid.
+      flex,
       up: inAircraft(pose, [0, 0, -1]),
       wet: this.telemetry.wet,
       ice: this.telemetry.frost,
