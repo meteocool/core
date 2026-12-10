@@ -130,6 +130,8 @@ import { peelLow, peelShare } from "../lib/peel";
 import { carryPlane, MAX_PLANES } from "../lib/studio/planes";
 import { sameFidelity, STANDARD } from "../lib/studio/flight/fidelity";
 import type { Fidelity } from "../lib/studio/flight/fidelity";
+import { cloudBudget } from "../lib/studio/flight/cloudBudget";
+import { cloudNoise, NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
 import type { ClipPlane } from "../lib/studio/planes";
 import {
   motionTakenOut, radarInBox, REFLECTIVITY, repaints, showsVelocity, VELOCITY_GLSL, velocityRampTexture,
@@ -250,6 +252,8 @@ const CLIP_PLANES = MAX_PLANES * 2;
  */
 const VELOCITY_UNIT = 3;
 const VELOCITY_RAMP_UNIT = 4;
+/** The unit of the cube of noise the scenic sky reads (cloudNoise.ts); the five before it are taken. */
+const NOISE_UNIT = 5;
 
 const VERTEX = `#version 300 es
 void main() {
@@ -352,6 +356,9 @@ uniform vec3 uBoxMax;
 uniform sampler2D uColumn; // the strongest echo in each column, for tinted; see columnMax
 uniform vec4 uWorld;       // the cube's corner and size on the ground, in km of one frame for every tile
 uniform vec4 uGlow;        // a light inside the clouds: where, in that frame and km up, and how bright; see setGlow
+uniform sampler3D uNoise;  // a tileable cube of noise, made once; see cloudNoise.ts. Only the scenic sky reads it
+uniform vec4 uBudget;      // what the high fidelity sky spends: sun looks, sky looks, scatterings, erosion; see cloudBudget.ts
+uniform float uFrame;      // a different number each frame in high fidelity, so the steps' offsets do not hold still; 0 otherwise
 
 out vec4 fragColour;
 
@@ -707,6 +714,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
   bool tinted = uStyle == 4;
 #endif
 
+  float empty = 0.0;
   for (float i = 0.0; i < uSteps; i += 1.0) {
     if (i >= count) break;
     vec3 p = origin + direction * (near + dt * (i + dither));
@@ -727,7 +735,16 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     }
     rayKm = (near + dt * (i + dither)) * stepKm / dt;
     float density = skyDensity(p, field);
-    if (density <= 0.002) continue;
+    if (density <= 0.002) {
+      // Nothing for two steps running, and nothing yet seen on this ray: the air ahead is likely as empty, so one step is left out.
+      empty += 1.0;
+      if (empty >= 2.0 && !wrote) {
+        i += 1.0;
+        empty = 0.0;
+      }
+      continue;
+    }
+    empty = 0.0;
     if (!wrote) {
       gl_FragDepth = depthOf(p);
       wrote = true;
@@ -739,8 +756,10 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       float t = clamp((dbz - ${HULL_TINT.from}.0) / ${HULL_TINT.full - HULL_TINT.from}.0, 0.0, 1.0);
       colour *= mix(vec3(1.0), paint(dbz), ${HULL_TINT.strength} * t * t * (3.0 - 2.0 * t));
     }
-    // Exposed as film is: a sunlit top just short of white, a shadow grey.
+#ifndef SKY_TONED
+    // Exposed as film is: a sunlit top just short of white, a shadow grey. (A sky that tones its own light, as the flight's does, skips this.)
     colour = 1.0 - exp(-2.4 * colour);
+#endif
     // Weighted here only: its shadows (skyLight) are the whole cloud's.
     lay(colour, 1.0 - exp(-density * uWeight * stepKm * ${SKY_OPACITY_PER_KM}));
     if (accumulated.a > uOpaque) break;
@@ -778,7 +797,7 @@ void main() {
   // Where in its first step each ray starts, so the steps do not band: interleaved gradient noise, not a hash's white
   // noise. Its neighbours differ evenly, so what is left of the steps is a fine, even weave that the picture's
   // stretch over the map (scenicPass.ts) smooths away, not grain in clumps.
-  float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034);
   if (uStyle == 2) marchShells(origin, direction, near, far, dither);
   else if (uStyle >= 3) marchSky(origin, direction, near, far, cutFace, dither);
   else marchMedium(origin, direction, near, far, cutFace, dither);
@@ -1494,6 +1513,11 @@ export function makeCloudsLayer(
   let scenicScale = 0.5;
   /** What the flight's drawing may spend; see `setFidelity`. */
   let fidelity: Fidelity = STANDARD;
+  /** The cube of noise the scenic sky reads, made when first drawn and kept; see `noiseTexture`. */
+  let noise: WebGLTexture | null = null;
+  /** Frames drawn in high fidelity, for the offsets of the steps to move by; held to 64 so a float keeps its fraction. */
+  let frame = 0;
+  const stillMotion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   let scenicSky: string | null = null;
   let rampTexture: WebGLTexture | null = null;
   const clouds = new Map<string, Cloud>();
@@ -1743,6 +1767,28 @@ export function makeCloudsLayer(
       known.set(name, location);
     }
     return location;
+  }
+
+  /**
+   * The cube of noise the scenic sky reads (cloudNoise.ts), made on first use:
+   * 128 kilobytes, four values at each point, wrapping on all three sides so
+   * the sky can lay it end to end. Plain 8-bit RGBA, which every WebGL2 card
+   * filters, so nothing here needs an extension.
+   */
+  function noiseTexture(context: WebGL2RenderingContext): WebGLTexture | null {
+    if (noise) return noise;
+    noise = context.createTexture();
+    context.activeTexture(context.TEXTURE0 + NOISE_UNIT);
+    context.bindTexture(context.TEXTURE_3D, noise);
+    context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
+    context.texImage3D(context.TEXTURE_3D, 0, context.RGBA8, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, 0,
+      context.RGBA, context.UNSIGNED_BYTE, cloudNoise(NOISE_SIZE));
+    for (const axis of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T, context.TEXTURE_WRAP_R]) {
+      context.texParameteri(context.TEXTURE_3D, axis, context.REPEAT);
+    }
+    context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MIN_FILTER, context.LINEAR);
+    context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MAG_FILTER, context.LINEAR);
+    return noise;
   }
 
   /**
@@ -2039,6 +2085,17 @@ export function makeCloudsLayer(
       // A unit of its own whether or not the style reads it: two samplers of
       // different kinds on one unit fail the draw.
       context.uniform1i(at("uColumn"), 2);
+      context.uniform1i(at("uNoise"), NOISE_UNIT);
+      if (scenicProgram !== null) {
+        context.activeTexture(context.TEXTURE0 + NOISE_UNIT);
+        context.bindTexture(context.TEXTURE_3D, noiseTexture(context));
+      }
+      const budget = cloudBudget(fidelity);
+      context.uniform4f(at("uBudget"), budget.sunTaps, budget.skyTaps, budget.octaves, budget.erosion);
+      // Another offset to the steps every frame, so that what is left of their weave averages out as the eye follows it;
+      // not for a reader who asked for less movement, and not in standard fidelity, which has always held still.
+      frame = fidelity.high && !stillMotion?.matches ? (frame + 1) % 64 : 0;
+      context.uniform1f(at("uFrame"), frame);
       context.uniform2f(at("uViewport"), width, height);
       // Whatever MapLibre has set for this layer; see "Depth" above.
       const [depthNear, depthFar] = depthRangeSet(map, context);
@@ -2189,7 +2246,9 @@ export function makeCloudsLayer(
         context.uniform3f(at("uBoxMin"), ...box.min);
         context.uniform3f(at("uBoxMax"), ...box.max);
         // A scenic sky's cloud is soft at every scale: three steps in four do for it.
-        context.uniform1f(at("uSteps"), Math.max(8, Math.round(cloud.steps * detail * (apart ? 0.75 : 1))));
+        // The flight's high fidelity takes more steps still, as its budget says.
+        const share = apart ? 0.75 * budget.stepShare : 1;
+        context.uniform1f(at("uSteps"), Math.max(8, Math.round(cloud.steps * detail * share)));
         context.uniform1f(at("uDbzFloor"), header.dbz_floor);
         context.uniform1f(at("uDbzScale"), header.dbz_scale);
         context.uniform1i(at("uStyle"), STYLE_INDEX[drawnAs]);
@@ -2241,6 +2300,8 @@ export function makeCloudsLayer(
       }
       releaseVelocity(context);
       if (rampTexture) context.deleteTexture(rampTexture);
+      if (noise) context.deleteTexture(noise);
+      noise = null;
       dropProgram(context, plainProgram);
       dropProgram(context, pointsProgram);
       pointsProgram = null;

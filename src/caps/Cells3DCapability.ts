@@ -2754,7 +2754,7 @@ export default class Cells3DCapability extends Capability {
     );
     layer.setPeel(get(peelLevel), get(peelManual));
     // A flight under way has its own sky, and a layer made anew in it (a style change) is to have it too.
-    layer.setScenic(this.flightSupport?.cloudscape(this.cloudBaseKm) ?? null, this.flightSupport?.makeScenicPass);
+    layer.setScenic(this.flightSupport?.cloudscape(this.cloudBaseKm, this.flightFidelity.high) ?? null, this.flightSupport?.makeScenicPass);
     layer.setFidelity(this.flightFidelity);
     layer.setPaint(this.paint);
     gl.addLayer(layer);
@@ -3348,7 +3348,7 @@ export default class Cells3DCapability extends Capability {
       this.studioHeldBytes = 0;
       this.studioDrawn.clear();
       this.blendMotions.clear();
-      this.cloudsLayer?.setScenic(support.cloudscape(this.cloudBaseKm), support.makeScenicPass);
+      this.cloudsLayer?.setScenic(support.cloudscape(this.cloudBaseKm, this.flightFidelity.high), support.makeScenicPass);
       this.flight = {
         minZoom: gl.getMinZoom(),
         maxZoom: gl.getMaxZoom(),
@@ -3517,7 +3517,9 @@ export default class Cells3DCapability extends Capability {
   setCloudBase(km: number): void {
     if (Math.abs(km - this.cloudBaseKm) < 0.05) return;
     this.cloudBaseKm = km;
-    if (this.flightSupport) this.cloudsLayer?.setScenic(this.flightSupport.cloudscape(km), this.flightSupport.makeScenicPass);
+    if (this.flightSupport) {
+      this.cloudsLayer?.setScenic(this.flightSupport.cloudscape(km, this.flightFidelity.high), this.flightSupport.makeScenicPass);
+    }
   }
 
   /**
@@ -3657,12 +3659,18 @@ export default class Cells3DCapability extends Capability {
 
   /**
    * What the flight's drawing may spend (flight/fidelity.ts), handed to the
-   * clouds, their scenic sky and the water to keep: nothing is drawn
-   * differently for it yet. Outside a flight it is always `STANDARD`.
+   * clouds, their scenic sky and the water to keep. The switch decides which
+   * sky is compiled (`cloudscape`), so flipping it mid-flight sets the sky
+   * again; sharpness only changes how much of it is spent, and sets nothing.
+   * Outside a flight it is always `STANDARD`.
    */
   setFlightFidelity(fidelity: Fidelity): void {
+    const wasHigh = this.flightFidelity.high;
     this.flightFidelity = this.flight ? fidelity : STANDARD;
     this.cloudsLayer?.setFidelity(this.flightFidelity);
+    if (this.flightSupport && this.flightFidelity.high !== wasHigh) {
+      this.cloudsLayer?.setScenic(this.flightSupport.cloudscape(this.cloudBaseKm, this.flightFidelity.high), this.flightSupport.makeScenicPass);
+    }
     if (this.gl) this.flightSupport?.water.fidelity(this.gl, this.flightFidelity);
   }
 
