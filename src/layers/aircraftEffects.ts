@@ -568,18 +568,114 @@ function impactSprites(effects: AircraftEffects, extra: number): void {
 /** Height above the ground, metres, of something thrown at `speed` along a direction that is `rise` up, `t` seconds on. */
 const ballistic = (speed: number, rise: number, t: number) => Math.max(0, speed * rise * t - 0.5 * GRAVITY * t * t);
 
+/** When something thrown up at `speed` along a slope of `rise` comes back down, seconds. */
+const landed = (speed: number, rise: number) => (2 * speed * rise) / GRAVITY;
+
+/** How far out from the hull's middle the engines hang, metres: where they drag on the ground. */
+const ENGINE_OUT_M = 6.2;
+
+/** Along the ground and across the way the thing went: `heading`, and `up` crossed with it. */
+function acrossOf(up: Vec3, heading: Vec3): Vec3 {
+  const x = up[1] * heading[2] - up[2] * heading[1];
+  const y = up[2] * heading[0] - up[0] * heading[2];
+  const z = up[0] * heading[1] - up[1] * heading[0];
+  const length = Math.hypot(x, y, z);
+  return length > 1e-4 ? [x / length, y / length, z / length] : aside(up);
+}
+
+/** How fast what came down still slides, 0 (stopped) to 1, from the air going past it. */
+const slidingOf = (effects: AircraftEffects) => smooth(Math.hypot(effects.air[0], effects.air[1], effects.air[2]) / 12);
+
+/**
+ * What a slide leaves behind it from where it came down to where it is now:
+ * `heat` (dust, or foam on water) hanging over the track, older and thinner
+ * the further back, rising by `rise` metres a second; and, in high
+ * fidelity, a dark scar dug along the ground.
+ */
+function track(effects: AircraftEffects, impact: AircraftImpact, age: number, extra: number, heat: number, rise: number): void {
+  const { at, heading, born } = impact;
+  const to = impact.to ?? at;
+  const way: Vec3 = [to[0] - at[0], to[1] - at[1], to[2] - at[2]];
+  const length = Math.hypot(way[0], way[1], way[2]);
+  if (length < 2) return;
+  const { up } = effects;
+  const across = acrossOf(up, heading);
+  const flat = heat === SPRAY;
+  const n = Math.min(counted(flat ? 16 : 10, flat ? 24 : 16, extra), Math.ceil(length / (flat ? 1.5 : 2.5)));
+  for (let j = 0; j < n; j++) {
+    const f = (j + 0.5) / n;
+    const seed = chance(born * 4.1 + j * 7.3);
+    // Raised as the hull went by: the nearer the start, the longer ago.
+    const since = age * (1 - f);
+    const wide = (seed - 0.5) * 5;
+    const high = 0.5 + since * rise;
+    if (flat) {
+      // On water a wake of foam: streaks lying along the way it went, spreading as they age.
+      const long = 1.5 + since * 0.3;
+      put(
+        at[0] + way[0] * f + across[0] * wide * (1 + since * 0.2) + up[0] * 0.15,
+        at[1] + way[1] * f + across[1] * wide * (1 + since * 0.2) + up[1] * 0.15,
+        at[2] + way[2] * f + across[2] * wide * (1 + since * 0.2) + up[2] * 0.15,
+        0.5 + 0.3 * seed, heading[0] * long, heading[1] * long, heading[2] * long, heat, 0.65 * smooth(since / 0.3) * Math.exp(-since / 10), seed, 0.3, 0,
+      );
+      continue;
+    }
+    put(
+      at[0] + way[0] * f + across[0] * wide + up[0] * high,
+      at[1] + way[1] * f + across[1] * wide + up[1] * high,
+      at[2] + way[2] * f + across[2] * wide + up[2] * high,
+      2 + 1.4 * seed + since * 1.1, 0, 0, 0, heat, 0.55 * smooth(since / 0.4) * Math.exp(-since / 7), seed, 1, 0.3,
+    );
+  }
+  if (extra <= 0 || flat) return;
+  const scars = Math.min(counted(0, 12, extra), Math.ceil(length / 5));
+  for (let k = 0; k < scars; k++) {
+    const f = (k + 0.5) / scars;
+    const half = length / scars / 2;
+    put(
+      at[0] + way[0] * f, at[1] + way[1] * f, at[2] + way[2] * f,
+      1.1, heading[0] * half, heading[1] * half, heading[2] * half, EARTH, 0.7 * smooth(age * f / 0.3), chance(born + k * 3.3), 0.4, 0.6,
+    );
+  }
+}
+
+/** What a hull still sliding throws up round itself: `heat` behind it and to both sides, as much as it is still moving. */
+function kicked(effects: AircraftEffects, impact: AircraftImpact, age: number, extra: number, heat: number, size: number): void {
+  const sliding = slidingOf(effects);
+  if (sliding < 0.02) return;
+  const { heading, born } = impact;
+  const to = impact.to ?? impact.at;
+  const { up } = effects;
+  const across = acrossOf(up, heading);
+  const n = counted(6, 8, extra);
+  for (let j = 0; j < n; j++) {
+    const seed = chance(born * 6.7 + j * 2.3);
+    const life = cycle(age * 1.4 + seed, 1);
+    const side = (j % 2 ? 1 : -1) * (2 + 6 * chance(seed * 13));
+    const back = 3 + life * 14;
+    const high = 0.6 + life * size * 0.5;
+    put(
+      to[0] - heading[0] * back + across[0] * side + up[0] * high,
+      to[1] - heading[1] * back + across[1] * side + up[1] * high,
+      to[2] - heading[2] * back + across[2] * side + up[2] * high,
+      size * (0.5 + life), 0, 0, 0, heat, 0.55 * sliding * smooth(life / 0.15) * (1 - life), seed, 1, 0.3,
+    );
+  }
+}
+
+/** Where it met the ground and did not burn at once: a cloud of dust where it hit, clods thrown, and the track it slid. */
 function dust(effects: AircraftEffects, impact: AircraftImpact, age: number, extra: number): void {
   const { at, size, heading, born } = impact;
   const { up } = effects;
   const own = born * 5.9 + at[0] * 1.3 + at[1] * 2.1;
   const left = 1 - age / IMPACT_S;
-  const along = size * 0.6 * (1 - Math.exp(-age));
   const puffs = counted(10, 14, extra);
   for (let j = 0; j < puffs; j++) {
     const seed = chance(own + j * 9.7);
     const spread = direction(seed * 31 + j);
     const reach = (3 + 9 * seed) * Math.sqrt(size / 8) * ((1 - Math.exp(-age * 0.5)) / 0.5) * 0.5;
-    // A cloud over the ground, in along the way the thing came and a little to each side, rising and thinning.
+    // A cloud over the ground, thrown on a little the way the thing came and to each side, rising and thinning.
+    const along = size * 0.4 * (1 - Math.exp(-age)) * seed;
     const high = (0.6 + 0.12 * size * seed) * Math.min(age * 2, 1) * (1 + age * 0.4);
     put(
       at[0] + heading[0] * along + spread[0] * reach + up[0] * high,
@@ -591,19 +687,28 @@ function dust(effects: AircraftEffects, impact: AircraftImpact, age: number, ext
   const clods = counted(4, 10, extra);
   for (let j = 0; j < clods; j++) {
     const seed = chance(own + 41.3 + j * 6.1);
-    const t = Math.min(age, 2.5);
     const thrown = direction(seed * 83 + j);
     const speed = (5 + 11 * seed) * Math.sqrt(size / 8);
-    const lift = ballistic(speed, Math.abs(thrown[0] * up[0] + thrown[1] * up[1] + thrown[2] * up[2]) + 0.5, t);
+    const rise = Math.abs(thrown[0] * up[0] + thrown[1] * up[1] + thrown[2] * up[2]) + 0.5;
+    // In flight until it comes down, and where it came down after.
+    const t = Math.min(age, landed(speed, rise));
+    const lift = ballistic(speed, rise, t);
     put(
       at[0] + thrown[0] * speed * t * 0.7 + up[0] * lift, at[1] + thrown[1] * speed * t * 0.7 + up[1] * lift, at[2] + thrown[2] * speed * t * 0.7 + up[2] * lift,
       0.12 + 0.2 * seed, 0, 0, 0, EARTH, age < 2.5 ? 1 : left, seed, 0, 0.3,
     );
   }
+  track(effects, impact, age, extra, DUST, 0.5);
+  kicked(effects, impact, age, extra, DUST, 3.2);
 }
 
+/**
+ * Where it met the water: a column that goes up and falls in on itself, a
+ * ring of spray thrown out round it that rises and falls back, foam left on
+ * the surface, and spray and a foam wake from a hull that skids on.
+ */
 function splash(effects: AircraftEffects, impact: AircraftImpact, age: number, extra: number): void {
-  const { at, size, born } = impact;
+  const { at, size, born, heading } = impact;
   const { up } = effects;
   const own = born * 3.7 + at[0] * 1.7 + at[1] * 2.9;
   const left = 1 - age / IMPACT_S;
@@ -618,47 +723,97 @@ function splash(effects: AircraftEffects, impact: AircraftImpact, age: number, e
       size * (0.22 + 0.2 * along) * (1 + age * 0.15), 0, 0, 0, SPRAY, 0.8 * smooth(age / 0.1) * left ** 1.3 * (1 - 0.4 * along), seed, 1, 0.2,
     );
   }
+  // The ring: a crown of spray thrown out and up, falling back as it spreads.
+  const across = acrossOf(up, heading);
+  const crown = counted(12, 12, extra);
+  const thrownUp = 5 + 0.6 * size;
+  const height = ballistic(thrownUp, 1, age);
+  const out = size * (0.35 + 0.8 * (1 - Math.exp(-age * 1.2)));
+  for (let j = 0; j < crown; j++) {
+    const seed = chance(own + 17.9 + j * 5.1);
+    const round = ((j + seed * 0.6) / crown) * Math.PI * 2;
+    const c = Math.cos(round) * out;
+    const s = Math.sin(round) * out;
+    const high = height * (0.7 + 0.6 * seed);
+    put(
+      at[0] + heading[0] * c + across[0] * s + up[0] * high,
+      at[1] + heading[1] * c + across[1] * s + up[1] * high,
+      at[2] + heading[2] * c + across[2] * s + up[2] * high,
+      size * 0.11 * (1 + age * 0.5), 0, 0, 0, SPRAY, 0.75 * smooth(age / 0.1) * (high > 0.3 ? 1 : 0.4) * left, seed, 1, 0.3,
+    );
+  }
   const drops = counted(8, 16, extra);
   for (let j = 0; j < drops; j++) {
     const seed = chance(own + 29.1 + j * 2.9);
     const thrown = direction(seed * 53 + j);
     const speed = (4 + 12 * seed) * Math.sqrt(size / 8);
-    const t = Math.min(age, 3);
-    const height = ballistic(speed, Math.abs(thrown[0] * up[0] + thrown[1] * up[1] + thrown[2] * up[2]) + 0.6, t);
+    const rise = Math.abs(thrown[0] * up[0] + thrown[1] * up[1] + thrown[2] * up[2]) + 0.6;
+    const t = Math.min(age, landed(speed, rise));
+    const lift = ballistic(speed, rise, t);
     put(
-      at[0] + thrown[0] * speed * t * 0.6 + up[0] * height, at[1] + thrown[1] * speed * t * 0.6 + up[1] * height, at[2] + thrown[2] * speed * t * 0.6 + up[2] * height,
-      0.1 + 0.12 * seed, 0, 0, 0, SPRAY, height > 0 || age < 0.5 ? 0.9 : 0, seed, 0, 0.3,
+      at[0] + thrown[0] * speed * t * 0.6 + up[0] * lift, at[1] + thrown[1] * speed * t * 0.6 + up[1] * lift, at[2] + thrown[2] * speed * t * 0.6 + up[2] * lift,
+      0.1 + 0.12 * seed, 0, 0, 0, SPRAY, age < landed(speed, rise) ? 0.9 : 0, seed, 0, 0.3,
     );
   }
+  // The foam it leaves: streaks lying flat on the surface round where it went in, there once the water has fallen back, and slow to go.
+  const foam = counted(16, 16, extra);
+  for (let j = 0; j < foam; j++) {
+    const seed = chance(own + 53.3 + j * 3.7);
+    const round = ((j + seed) / foam) * Math.PI * 2;
+    const c = Math.cos(round);
+    const s = Math.sin(round);
+    const reach = size * (0.3 + 0.7 * chance(seed * 29)) * (0.6 + 0.4 * (1 - Math.exp(-age * 0.5)));
+    // Drawn out round the ring, not standing up off it.
+    const long = size * 0.14 + age * 0.2;
+    put(
+      at[0] + (heading[0] * c + across[0] * s) * reach + up[0] * 0.15,
+      at[1] + (heading[1] * c + across[1] * s) * reach + up[1] * 0.15,
+      at[2] + (heading[2] * c + across[2] * s) * reach + up[2] * 0.15,
+      0.5 + 0.4 * seed, (across[0] * c - heading[0] * s) * long, (across[1] * c - heading[1] * s) * long, (across[2] * c - heading[2] * s) * long,
+      SPRAY, 0.7 * smooth((age - 0.8) / 1.2) * left ** 0.6, seed, 0.3, 0,
+    );
+  }
+  track(effects, impact, age, extra, SPRAY, 0);
+  kicked(effects, impact, age, extra, SPRAY, 2.6);
 }
 
-/** How long a belly slides, throwing sparks, seconds. */
+/** How long a belly slides, throwing sparks, seconds, at most. */
 const SLIDE_S = 4;
 
+/** A belly on the ground: sparks thrown back off it and the engines while it slides, streaking and dying; and the dust it raises. */
 function sparks(effects: AircraftEffects, impact: AircraftImpact, age: number, extra: number): void {
-  const { at, size, heading, born } = impact;
-  const { up } = effects;
-  const own = born * 2.9 + at[0] * 1.1 + at[1] * 3.3;
-  if (age < SLIDE_S) {
-    // Along the ground, as far as the belly has slid: sparks fly off behind it and die as they go.
-    const slid = size * 2.4 * (1 - Math.exp(-age * 0.8));
-    const n = counted(14, 22, extra);
+  const { heading, born } = impact;
+  const to = impact.to ?? impact.at;
+  const { up, air } = effects;
+  const speed = Math.hypot(air[0], air[1], air[2]);
+  const sliding = slidingOf(effects) * (1 - smooth((age - SLIDE_S + 1) / 1));
+  if (sliding > 0.01) {
+    const across = acrossOf(up, heading);
+    const own = born * 2.9;
+    const n = counted(18, 26, extra);
     for (let j = 0; j < n; j++) {
       const seed = chance(own + j * 3.1);
-      const life = cycle(age * 2.2 + seed, 1);
-      const back = life * size * 0.6;
-      const side = (chance(seed * 17) - 0.5) * size * 0.5;
-      const lift = Math.sin(life * Math.PI) * (0.4 + 1.6 * seed);
+      // Each spark lives a third of a second, and another takes its place.
+      const life = cycle(age * 3 + seed, 1);
+      // From under the belly, or from under an engine.
+      const from = j % 3;
+      const out = from === 0 ? 0 : (from === 1 ? -1 : 1) * ENGINE_OUT_M;
+      const forward = from === 0 ? 4 - 12 * chance(seed * 7) : 4;
+      const back = life * (5 + 0.4 * speed);
+      const wide = out + (chance(seed * 17) - 0.5) * (0.8 + life * 6);
+      const lift = Math.sin(life * Math.PI) * (0.3 + 1.4 * seed);
+      const streak = 0.5 + 0.05 * speed;
       put(
-        at[0] + heading[0] * (slid - back) - heading[1] * side + up[0] * lift,
-        at[1] + heading[1] * (slid - back) + heading[0] * side + up[1] * lift,
-        at[2] + heading[2] * (slid - back) + up[2] * lift,
-        0.06 + 0.05 * seed, -heading[0] * 0.9, -heading[1] * 0.9, -heading[2] * 0.9, 2 - 1.1 * life, (1 - life) ** 0.8 * (1 - age / SLIDE_S), seed, 0, 0.3,
+        to[0] + heading[0] * (forward - back) + across[0] * wide + up[0] * lift,
+        to[1] + heading[1] * (forward - back) + across[1] * wide + up[1] * lift,
+        to[2] + heading[2] * (forward - back) + across[2] * wide + up[2] * lift,
+        0.16 + 0.1 * seed, -heading[0] * streak, -heading[1] * streak, -heading[2] * streak,
+        2.2 - 1.2 * life, (1 - life) ** 0.7 * sliding, seed, 0, 0.3,
       );
     }
   }
-  // And the dust the belly raises.
-  dust(effects, { ...impact, size: impact.size * 0.5 }, age, 0);
+  // And the dust the belly raises, where it came down and along the way.
+  dust(effects, { ...impact, size: impact.size * 0.5 }, age, extra);
 }
 
 /** A column of smoke over a wreck that stands for as long as it burns: puffs that rise, widen and lean off. */

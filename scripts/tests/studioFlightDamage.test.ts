@@ -368,6 +368,40 @@ test("an aircraft that has come down throws up what it came down on: dust on lan
   assert.equal(belly.impacts![0].kind, "sparks");
 });
 
+test("where it came down stays where it was as the hull slides on, so what it throws up is left along the way", () => {
+  const level = { ...cruise, roll: 0, pitch: 0, heading: 0, track: 0, flightPath: 0, verticalSpeed: 0, loadFactor: 1 };
+  const sliding = { ...level, crash: "gear" as const, onGround: true, tas: 20, touchdown: { sink: 2, tas: 70, pitch: 0, roll: 0, load: 1.6 } };
+  const soon = shown(held(sliding, 1, flightOf(sliding, 2.3)).damage, sliding)!.effects.impacts![0];
+  const later = shown(held(sliding, 3, flightOf(sliding, 2.3)).damage, sliding)!.effects.impacts![0];
+  near(later.at[0] - soon.at[0], -40, 2);
+  assert.deepEqual(later.to, soon.to, "the hull is where it is");
+  near(later.to![2], 2.3, 1e-6);
+});
+
+test("at sea nothing goes up and nothing burns: a hard entry tears it apart, a slide puts no fire on the engines", () => {
+  const level = { ...cruise, roll: 0, pitch: 0, heading: 0, track: 0, flightPath: 0, verticalSpeed: 0, loadFactor: 1 };
+  const steep = { ...level, crash: "hard" as const, onGround: true, tas: 20, touchdown: { sink: 30, tas: 100, pitch: 0, roll: 0, load: 13 } };
+  const sea = (state: AircraftState): Flight => ({ ...flightOf(state, 2.3), water: true });
+  const entry = held(steep, 1, sea(steep));
+  assert.equal(entry.damage.blasts.length, 0);
+  assert.equal(entry.damage.fires.length, 0);
+  assert.ok(entry.damage.lost.leftWing && entry.damage.lost.rightWing && entry.damage.lost.tail);
+  assert.equal(shown(entry.damage, steep)!.effects.impacts![0].kind, "splash", "known to be water from how it came down");
+  // A hard landing, hard enough that on land its fuel goes up once it has stopped.
+  const ditched = { ...steep, tas: 0, touchdown: { sink: 9, tas: 75, pitch: 0, roll: -5, load: 4 } };
+  const ashore = held(ditched, 20, flightOf(ditched, 2.3));
+  assert.ok(ashore.damage.fires.length > 0 && ashore.events.some((event) => event.kind === "blast"), "on land it burns");
+  const afloat = held(ditched, 20, sea(ditched));
+  assert.equal(afloat.damage.fires.length, 0);
+  assert.equal(afloat.damage.blasts.length, 0);
+  assert.ok(!afloat.events.some((event) => event.kind === "blast"));
+  // Ditched gently, whole and with nothing burning: the spray it throws up is still drawn.
+  const gentle = { ...steep, crash: "gear" as const, touchdown: { sink: 2, tas: 65, pitch: 6, roll: 0, load: 1.4 } };
+  const whole = held(gentle, 1, sea(gentle)).damage;
+  assert.equal(whole.fires.length + whole.blasts.length + whole.debris.length, 0);
+  assert.equal(shown(whole, gentle)?.effects.impacts?.[0]?.kind, "splash");
+});
+
 test("a piece that has come off in the air is handed to the renderer to trail smoke as it falls", () => {
   const torn = held(cruise, 4, { ias: BREAKUP_MS + 2, mach: 0.6, gear: 0, over: null }).damage;
   assert.ok(broken(torn), "it breaks up");

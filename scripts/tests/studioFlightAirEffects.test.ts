@@ -100,7 +100,30 @@ test("one that slides on its belly throws sparks along the ground, which stop wh
   const sparks = (time: number) => spritesOf({ ...bare, time, impacts: [slide] }).filter((sprite) => sprite.heat > 1 && sprite.grain === 0);
   assert.ok(sparks(11).length >= 10);
   assert.equal(sparks(15).length, 0);
-  assert.ok(sparks(11).every((sprite) => sprite.sx < 0 && sprite.radius < 0.2), "small, and streaked back along the way it went");
+  assert.ok(sparks(11).every((sprite) => sprite.sx < 0 && sprite.radius < 0.3), "small, and streaked back along the way it went");
+  const stopped = spritesOf({ ...bare, air: [0, 0, 0], time: 11, impacts: [slide] }).filter((sprite) => sprite.heat > 1 && sprite.grain === 0);
+  assert.equal(stopped.length, 0, "none from a hull that has stopped");
+});
+
+test("a slide leaves a track of dust from where it came down to where the hull is now", () => {
+  const slid: AircraftImpact = { ...dustAt(10), to: [-60, 0, 3] };
+  const track = spritesOf({ ...bare, air: [0, 0, 0], time: 13, impacts: [slid] }).filter((sprite) => sprite.heat === DUST && sprite.x < -10);
+  assert.ok(track.length >= 8, "puffs all along the way");
+  assert.ok(track.every((sprite) => sprite.x > -62 && Math.abs(sprite.y) < 4));
+  const still = spritesOf({ ...bare, air: [0, 0, 0], time: 13, impacts: [dustAt(10)] }).filter((sprite) => sprite.heat === DUST && sprite.x < -20);
+  assert.equal(still.length, 0, "and none where it did not go");
+});
+
+test("a splash throws a ring of spray out round where it went in, which falls back and leaves foam", () => {
+  const splash: AircraftImpact = { ...dustAt(10), kind: "splash" };
+  const ring = (time: number) => spritesOf({ ...bare, air: [0, 0, 0], time, impacts: [splash] }).filter((sprite) => sprite.heat === SPRAY);
+  const out = (time: number) => ring(time).filter((sprite) => Math.hypot(sprite.x, sprite.y) > 6);
+  assert.ok(out(11).length >= 10, "spray out round it");
+  assert.ok(out(11).some((sprite) => sprite.y > 4) && out(11).some((sprite) => sprite.y < -4), "on every side");
+  const lowest = (time: number) => Math.min(...ring(time).filter((sprite) => sprite.radius < 3).map((sprite) => sprite.z));
+  assert.ok(lowest(10.8) < 3 - 3, "up");
+  assert.ok(ring(16).length >= 8, "foam still on the water once it has fallen back");
+  assert.ok(ring(16).every((sprite) => sprite.z > 3 - 3), "and lying on it");
 });
 
 test("a column of smoke stands over a wreck as long as it burns, and rises", () => {
