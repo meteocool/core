@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { airAt, roughAir, temperatureAt } from "../../src/lib/studio/flight/weather.ts";
 import {
-  boltBrightness, boltPaths, boltThickness, FLASH_S, flicker, glare, LEADER_S, LEADER_STEPS, leaderReach, thunderDelay,
+  boltBrightness, boltPaths, boltThickness, buriedOf, CLOUD_BURIED, FLASH_S, flicker, glare, LEADER_S, LEADER_STEPS, leaderReach, thunderDelay,
 } from "../../src/lib/studio/flight/lightning.ts";
-import { BOLT_FLOATS, boltStrips } from "../../src/layers/weatherPass.ts";
+import { BOLT_FLOATS, boltStrips, boltVeil } from "../../src/layers/weatherPass.ts";
+import { DRY } from "../../src/lib/studio/flight/precipitation.ts";
 
 const near = (a: number, b: number, tolerance: number) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b} ± ${tolerance}`);
 
@@ -153,21 +154,25 @@ test("a bolt comes down from its top to the strike, the same every time, with br
   near(channel[0][2], 2800, 1e-9);
   assert.deepEqual(channel[channel.length - 1], [0, 0, 0]);
   for (let i = 1; i < channel.length; i += 1) assert.ok(channel[i][2] < channel[i - 1][2]);
-  // Fractal: the channel is broken in half four times, so seventeen points.
-  assert.equal(channel.length, 17);
-  assert.ok(branches.length >= 2 && branches.length <= 15);
+  // Fractal: the channel is broken in half six times, so sixty-five points.
+  assert.equal(channel.length, 65);
+  assert.ok(branches.length >= 4 && branches.length <= 16);
   assert.ok(branches.some((branch) => branch.generation === 1));
   for (const branch of branches) {
     assert.ok(branch.points[branch.points.length - 1][2] > 0);
     assert.equal(branch.along.length, branch.points.length);
+    // Thinner than the channel, and thinning to the tip.
+    assert.equal(branch.taper.length, branch.points.length);
+    assert.ok(branch.taper[0] < 1 && branch.taper[branch.taper.length - 1] < branch.taper[0]);
   }
+  assert.ok(paths[0].taper.every((width) => width === 1));
   // How far down it is, counted from the cloud, from nothing to all of it.
   assert.equal(along[0], 0);
   near(along[along.length - 1], 1, 1e-9);
   for (let i = 1; i < along.length; i += 1) assert.ok(along[i] > along[i - 1]);
-  // A strip of six corners for every stretch of every path, fourteen numbers each.
+  // A strip of six corners for every stretch of every path, `BOLT_FLOATS` numbers each.
   const stretches = paths.reduce((sum, path) => sum + path.points.length - 1, 0);
-  const bolts = paths.map(({ points, along: down, generation }) => ({ points, along: down, generation, brightness: 1 }));
+  const bolts = paths.map(({ points, along: down, generation, taper }) => ({ points, along: down, generation, taper, brightness: 1 }));
   assert.equal(boltStrips(bolts).length, stretches * 6 * BOLT_FLOATS);
 });
 
@@ -183,6 +188,18 @@ test("a flash in the cloud runs level and never reaches the ground; one through 
   assert.deepEqual(lower.points[0], through.exit);
   assert.deepEqual(lower.points[lower.points.length - 1], [0, 0, 0]);
   assert.ok(lower.along[0] > upper.along[upper.along.length - 1]);
+});
+
+test("a bolt is hidden in the cloud from its base up, and a flash that stays in the cloud is mostly hidden everywhere", () => {
+  assert.deepEqual(buriedOf([0, 1500, 1800, 2100, 5000], 1500), [0, 0, 0.5, 1, 1]);
+  assert.deepEqual(buriedOf([0, 5000], 1500, "cloud"), [CLOUD_BURIED, 1]);
+});
+
+test("the vertices of a bolt carry how wide and how buried it is at each end of every stretch", () => {
+  const strips = boltStrips([{ points: [[0, 0, 0], [0, 0, 10]], brightness: 1, taper: [0.7, 0.2], buried: [0, 0.5] }]);
+  assert.deepEqual([...strips.slice(14, 18)].map((value) => Math.round(value * 10) / 10), [0.7, 0.2, 0, 0.5]);
+  const plain = boltStrips([{ points: [[0, 0, 0], [0, 0, 10]], brightness: 1 }]);
+  assert.deepEqual([...plain.slice(14, 18)], [1, 1, 0, 0]);
 });
 
 test("a bolt is brighter and thicker the nearer it is, and a flash in the cloud is dimmer than one to the ground", () => {
@@ -229,4 +246,13 @@ test("the briefing says where it freezes, and minds a level in the ice", async (
   assert.match(line(4000).text, /FL131 IS IN IT/);
   assert.equal(line(4000).caution, true);
   assert.match(line(7300, { km: 1.2, stations: 5, warmer: 6.5 }).text, /^FL109 · ICE IN CLD TO FL209$/);
+});
+
+
+test("rain round the eye hides a far bolt as a thin cloud would, and never more than the thickest rain can", () => {
+  assert.equal(boltVeil(0, DRY), 0);
+  assert.equal(boltVeil(0.8, DRY), 0.8);
+  assert.ok(Math.abs(boltVeil(0, { ...DRY, rain: 1 }) - 0.35) < 1e-9);
+  assert.equal(boltVeil(0, { ...DRY, rain: 1, hail: 1, graupel: 1 }), 0.6);
+  assert.equal(boltVeil(0.9, { ...DRY, rain: 1 }), 0.9);
 });

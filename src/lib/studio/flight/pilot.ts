@@ -65,13 +65,14 @@ import { airAt, noise, roughAir } from "./weather";
 import { advance, BLAST_FROM, broken, harmed, intact, shown, shudder, surfacesLost } from "./damage";
 import type { Damage, DamageEvent } from "./damage";
 import {
-  boltBrightness, boltPaths, boltThickness, FLASH_S, flicker, glare, LEADER_S, leaderReach, THROUGH_M, THUNDER_M, thunderDelay,
+  boltBrightness, boltPaths, boltThickness, buriedOf, CHARGE_ABOVE_BASE_M, FLASH_S, flicker, glare, LEADER_S, leaderReach, THROUGH_M,
+  THUNDER_M, thunderDelay,
 } from "./lightning";
 import type { BoltForm, Through } from "./lightning";
 import { blend, DRY, fallingOf } from "./precipitation";
 import type { CellFlags, Falling } from "./precipitation";
 import { precipitationClassAt } from "./precipitationNow";
-import { chargeOf, daylightOf, glassWeather, wetted } from "./glass";
+import { chargeOf, daylightOf, glassWeather, glazed, wetted } from "./glass";
 import { bestScore, FEATS, keepBest, landedScore, NO_SCORE, scored, synced } from "./score";
 import { Sharpness } from "./sharpness";
 import type { Feat, FlightScore } from "./score";
@@ -516,6 +517,8 @@ export class Pilot {
   private flashes: Array<{ lon: number; lat: number; born: number; seed: number; ground: boolean; through: boolean }> = [];
   /** What is falling at the aircraft, smoothed over a moment (precipitation.ts), and what it is worked out from: the radar's class and the nearest cell. */
   private falling: Falling = DRY;
+  /** How much clear ice freezing rain has built up on the glass, 0 to 1 (glass.ts `glazed`). */
+  private glaze = 0;
   private klass: number | null = null;
   private cellFlags: CellFlags | null = null;
   /** What a close strike has left on the eye, 0 to 1: it fades over a few seconds. */
@@ -1498,8 +1501,10 @@ export class Pilot {
     telemetry.temperature = air.temperature;
     // Ice takes a couple of minutes to cover the glass, and goes nearly as slowly once the aircraft is out of what made it.
     telemetry.frost = Math.min(1, Math.max(0, telemetry.frost + (air.icing > 0.05 ? air.icing / 150 : -1 / 110) * flown));
-    const wetting = Math.max(air.rain, this.falling.rain + this.falling.drizzle * 0.6);
+    // Sleet is half water, and wets the glass nearly as rain does.
+    const wetting = Math.max(air.rain, this.falling.rain + this.falling.drizzle * 0.6 + this.falling.sleet * 0.7);
     telemetry.wet = wetted(telemetry.wet, { ...air, rain: wetting, tas: state.tas, glaze: this.falling.glaze }, dt);
+    this.glaze = glazed(this.glaze, this.falling.glaze, Math.max(this.falling.rain, this.falling.drizzle), dt);
     this.falling = blend(this.falling, fallingOf({ air, klass: this.klass, cell: this.cellFlags }), 1 - Math.exp(-dt / 0.4));
     // The charge builds over a couple of seconds and goes a little faster; the light changes as fast as the cloud does.
     const charge = chargeOf(air, telemetry.flash);
@@ -2007,7 +2012,8 @@ export class Pilot {
       if (!glow || brightness > glow.brightness) glow = { lon: flash.lon, lat: flash.lat, km, brightness };
       // One that reaches the ground is a bolt down to it, or through the aircraft; one that does not, a flash along inside the cloud.
       const form: BoltForm = flash.through ? "through" : flash.ground ? "ground" : "cloud";
-      const top = (this.baseKm + (flash.ground ? 1.2 : 3.5)) * 1000;
+      // A bolt to the ground comes from up in the charge, kilometres over the base: from below the cloud most of it is above the eye.
+      const top = this.baseKm * 1000 + (flash.ground ? CHARGE_ABOVE_BASE_M : 3500);
       const reveal = leaderReach(time - flash.born);
       const thickness = boltThickness(away, form);
       const through = flash.through ? this.throughAircraft(north, east, flash.seed) : undefined;
@@ -2017,6 +2023,8 @@ export class Pilot {
           points: path.points.map(([pe, pn, up]) => inAircraft(pose, [north + pn, east + pe, -(up - state.altitude) * VERTICAL_SCALE])),
           along: path.along,
           generation: path.generation,
+          taper: path.taper,
+          buried: buriedOf(path.points.map((point) => point[2]), this.baseKm * 1000, form),
           reveal,
           thickness,
         });
@@ -2137,7 +2145,7 @@ export class Pilot {
         time, speed: state.tas, wet: this.telemetry.wet, hail: Math.max(this.telemetry.hail, this.falling.hail),
         charge: this.reducedMotion ? 0 : this.telemetry.charge,
         frost: this.telemetry.frost,
-        ...glassWeather(this.falling),
+        ...glassWeather(this.falling, this.glaze),
         // A device the flight has had to draw coarser gets coarser water too: a phone starts there, and earns the rest.
         fine: this.sharpness.quality >= GLASS_FINE_QUALITY,
       },

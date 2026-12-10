@@ -8,8 +8,10 @@
  * channel within half a second, which is why lightning flickers. A bolt here
  * is that channel: jagged at every scale (a line broken in half again and
  * again, each half pushed a little sideways), with branches that fork and
- * end in the air. A flash that never reaches the ground is a channel through
- * the cloud, level and wide. One that strikes the aircraft itself comes in at
+ * end in the air, thinning to nothing at their tips. A flash that never
+ * reaches the ground is a channel through the cloud, level and wide. What of
+ * a bolt is inside the cloud is not seen as a line, only as the cloud lit
+ * round it (`buriedOf`). One that strikes the aircraft itself comes in at
  * the nose and leaves at the wing tip or the tail.
  *
  * Everything is worked out from a strike's own number, so the same strike
@@ -76,6 +78,8 @@ export interface BoltPath {
   along: number[];
   /** 0 for the channel, 1 for a branch of it, 2 for a fork of a branch. */
   generation: number;
+  /** How wide the line is at each point against the channel, 0 to 1: a branch thins to its tip. */
+  taper: number[];
 }
 
 /** Where a bolt that strikes the aircraft goes in and comes out, metres east, north and up of the strike. */
@@ -84,11 +88,14 @@ export interface Through {
   exit: Vec3;
 }
 
+/** How much less each level of breaking pushes than the one before: a little more than a half, so the small kinks are as sharp as the large. */
+const ROUGHNESS = 0.58;
+
 /**
  * A line from one point to another broken in half `levels` times, each new
- * middle pushed off the line by up to `spread` metres (half as much at each
- * level), the push in height scaled by `vertical`. Always the same for a
- * seed and a `salt`.
+ * middle pushed off the line by up to `spread` metres (`ROUGHNESS` as much at
+ * each level), the push in height scaled by `vertical`. Always the same for
+ * a seed and a `salt`.
  */
 function fractal(from: Vec3, to: Vec3, seed: number, salt: number, levels: number, spread: number, vertical: number): Vec3[] {
   let points: Vec3[] = [from, to];
@@ -105,7 +112,7 @@ function fractal(from: Vec3, to: Vec3, seed: number, salt: number, levels: numbe
       ], b);
     }
     points = next;
-    reach /= 2;
+    reach *= ROUGHNESS;
   }
   return points;
 }
@@ -135,19 +142,28 @@ function branchesOf(
       start[1] + Math.sin(heading) * length,
       Math.max(start[2] - length * (0.3 + chance(seed, salt + 60 + b) * 0.5) * vertical, floor),
     ];
-    const points = fractal(start, end, seed, salt + 80 + b, 3, length * 0.12, 0.3);
+    const points = fractal(start, end, seed, salt + 80 + b, 4, length * 0.14, 0.3);
     const lengthAlong = lengths(points);
-    out.push({ points: points.map((p) => [p[0], p[1], Math.max(p[2], floor)]), along: lengthAlong.map((l) => along[from] + l / total), generation: 1 });
+    const last = lengthAlong[lengthAlong.length - 1] || 1;
+    out.push({
+      points: points.map((p) => [p[0], p[1], Math.max(p[2], floor)]),
+      along: lengthAlong.map((l) => along[from] + l / total),
+      generation: 1,
+      taper: lengthAlong.map((l) => 0.7 - 0.6 * (l / last)),
+    });
     // Some branches fork again, a little way along.
     if (chance(seed, salt + 100 + b) > 0.45) {
       const mid = 2 + Math.floor(chance(seed, salt + 110 + b) * (points.length - 4));
       const [forkStart, side] = [points[mid], (chance(seed, salt + 120 + b) - 0.5) * 2];
       const forkEnd: Vec3 = [forkStart[0] - side * length * 0.4, forkStart[1] + side * length * 0.3, Math.max(forkStart[2] - length * 0.15, floor)];
-      const fork = fractal(forkStart, forkEnd, seed, salt + 130 + b, 2, length * 0.06, 0.3);
+      const fork = fractal(forkStart, forkEnd, seed, salt + 130 + b, 3, length * 0.08, 0.3);
+      const forkLength = lengths(fork);
+      const forkLast = forkLength[forkLength.length - 1] || 1;
       out.push({
         points: fork.map((p) => [p[0], p[1], Math.max(p[2], floor)]),
-        along: lengths(fork).map((l) => out[out.length - 1].along[mid] + l / total),
+        along: forkLength.map((l) => out[out.length - 1].along[mid] + l / total),
         generation: 2,
+        taper: forkLength.map((l) => 0.4 - 0.32 * (l / forkLast)),
       });
     }
   }
@@ -175,50 +191,72 @@ export function boltPaths(seed: number, top: number, form: BoltForm = "ground", 
     const heading = chance(seed, 4) * Math.PI;
     const half = 2600 + chance(seed, 5) * 1800;
     const [dx, dy] = [Math.cos(heading) * half, Math.sin(heading) * half];
-    const points = fractal([-dx, -dy, top], [dx, dy, top], seed, 1, 5, half * 0.16, 0.5);
+    const points = fractal([-dx, -dy, top], [dx, dy, top], seed, 1, 6, half * 0.16, 0.5);
     const total = lengths(points);
-    const channel: BoltPath = { points, along: total.map((l) => l / total[total.length - 1]), generation: 0 };
+    const channel: BoltPath = { points, along: total.map((l) => l / total[total.length - 1]), generation: 0, taper: points.map(() => 1) };
     const branches = branchesOf(seed, channel, total[total.length - 1], half * 0.5, 3 + Math.floor(chance(seed, 3) * 4), 200, 1, top - 2200);
     return [channel, ...branches];
   }
   const start: Vec3 = [(chance(seed, 1) - 0.5) * top * 0.5, (chance(seed, 2) - 0.5) * top * 0.5, top];
-  const spread = top * 0.07;
+  const spread = top * 0.11;
+  // How many more branches than two, from the seed: four to eight to the ground.
+  const more = Math.floor(chance(seed, 3) * 5);
   if (form === "through" && through) {
-    const upper = fractal(start, through.nose, seed, 1, 4, spread, 0);
-    const lower = fractal(through.exit, [0, 0, 0], seed, 2, 3, spread * 0.5, 0);
+    const upper = fractal(start, through.nose, seed, 1, 6, spread, 0);
+    const lower = fractal(through.exit, [0, 0, 0], seed, 2, 5, spread * 0.5, 0);
     const [upperLength, lowerLength] = [lengths(upper), lengths(lower)];
     const gap = Math.hypot(through.exit[0] - through.nose[0], through.exit[1] - through.nose[1], through.exit[2] - through.nose[2]);
     const total = upperLength[upperLength.length - 1] + gap + lowerLength[lowerLength.length - 1];
-    const upperPath: BoltPath = { points: upper, along: upperLength.map((l) => l / total), generation: 0 };
+    const upperPath: BoltPath = { points: upper, along: upperLength.map((l) => l / total), generation: 0, taper: upper.map(() => 1) };
     const lowerStart = (upperLength[upperLength.length - 1] + gap) / total;
-    const lowerPath: BoltPath = { points: lower, along: lowerLength.map((l) => lowerStart + l / total), generation: 0 };
-    return [upperPath, lowerPath, ...branchesOf(seed, upperPath, total, top * 0.22, 2 + Math.floor(chance(seed, 3) * 3), 200, 1, top * 0.08)];
+    const lowerPath: BoltPath = { points: lower, along: lowerLength.map((l) => lowerStart + l / total), generation: 0, taper: lower.map(() => 1) };
+    return [upperPath, lowerPath, ...branchesOf(seed, upperPath, total, top * 0.2, 3 + more, 200, 1, top * 0.08)];
   }
-  const points = fractal(start, [0, 0, 0], seed, 1, 4, spread, 0);
+  const points = fractal(start, [0, 0, 0], seed, 1, 6, spread, 0);
   const total = lengths(points);
-  const channel: BoltPath = { points, along: total.map((l) => l / total[total.length - 1]), generation: 0 };
-  return [channel, ...branchesOf(seed, channel, total[total.length - 1], top * 0.22, 2 + Math.floor(chance(seed, 3) * 4), 200, 1, top * 0.08)];
+  const channel: BoltPath = { points, along: total.map((l) => l / total[total.length - 1]), generation: 0, taper: points.map(() => 1) };
+  return [channel, ...branchesOf(seed, channel, total[total.length - 1], top * 0.2, 4 + more, 200, 1, top * 0.08)];
 }
 
 /**
+ * How much of each point of a bolt is inside the cloud, 0 in clear air to 1
+ * deep in it, from its height and the cloud's base, metres: none below the
+ * base, all of it from 600 m over it. A flash that stays in the cloud is
+ * mostly hidden wherever it is, so never less than `CLOUD_BURIED` for that.
+ * What is buried is drawn as a glow in the cloud, not as a line.
+ */
+export function buriedOf(heights: readonly number[], baseM: number, form: BoltForm = "ground"): number[] {
+  return heights.map((height) => {
+    const inside = Math.min(Math.max((height - baseM) / 600, 0), 1);
+    return form === "cloud" ? Math.max(inside, CLOUD_BURIED) : inside;
+  });
+}
+
+/** How hidden a flash that stays in the cloud always is, 0 to 1. */
+export const CLOUD_BURIED = 0.85;
+
+/** How far over the cloud's base a bolt to the ground starts, metres: up where the charge is, a few kilometres in. */
+export const CHARGE_ABOVE_BASE_M = 3200;
+
+/**
  * How bright a bolt is drawn, 0 to 1, from how far off it is, metres: a
- * strike overhead is as bright as it gets, one at the edge of sight a half
+ * strike overhead is as bright as it gets, one at the edge of sight a third
  * of that, and a flash inside the cloud is dimmer than one that reaches the
  * ground, since the cloud takes most of its light.
  */
 export function boltBrightness(distance: number, form: BoltForm = "ground"): number {
   const near = 1 - Math.min(1, Math.max(0, distance) / 25_000);
-  return (0.5 + 0.5 * near) * (form === "cloud" ? 0.55 : 1);
+  return (0.35 + 0.65 * near) * (form === "cloud" ? 0.55 : 1);
 }
 
 /**
  * How thick a bolt is drawn against the middle, from how far off it is,
- * metres: three times as thick overhead as at the edge of sight, and a
+ * metres: nearly six times as thick overhead as at the edge of sight, and a
  * flash in the cloud, lit all through, broader than a channel to the ground.
  */
 export function boltThickness(distance: number, form: BoltForm = "ground"): number {
-  const near = 1 - Math.min(1, Math.max(0, distance) / 15_000);
-  return (0.8 + 1.6 * near * near) * (form === "cloud" ? 1.4 : 1);
+  const near = 1 - Math.min(1, Math.max(0, distance) / 20_000);
+  return (0.5 + 2.4 * near * near) * (form === "cloud" ? 1.4 : 1);
 }
 
 /**
