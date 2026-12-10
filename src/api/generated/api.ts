@@ -2035,6 +2035,12 @@ export interface components {
              * @description Notify this many minutes ahead
              */
             ahead: number;
+            /**
+             * Androiddataalerts
+             * @description Whether this Android installation can display data-only rain alerts while in the background.
+             * @default false
+             */
+            androidDataAlerts: boolean;
             /** @default meteocool */
             app: components["schemas"]["App"];
             /**

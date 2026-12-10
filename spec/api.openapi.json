@@ -1095,6 +1095,12 @@
             "title": "Ahead",
             "type": "integer"
           },
+          "androidDataAlerts": {
+            "default": false,
+            "description": "Whether this Android installation can display data-only rain alerts while in the background.",
+            "title": "Androiddataalerts",
+            "type": "boolean"
+          },
           "app": {
             "$ref": "#/components/schemas/App",
             "default": "meteocool"
