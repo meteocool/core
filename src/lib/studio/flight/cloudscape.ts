@@ -175,10 +175,15 @@ const SKY_HIGH = `
   // What the ground sends back: little, and lost to the cloud above; its colour is that of dark fields and sea.
   float ground = (1.0 - open) * (1.0 - smoothstep(BASE_KM, BASE_KM + 3.0, heightKm));`;
 
-/** A lightning stroke as a point, as the flight has always had it. */
+/**
+ * A lightning stroke as a point, as the flight has always had it; how far
+ * from it is told in true kilometres (the frame's are stretched by the
+ * latitude), and the light is `bloom`'s.
+ */
 const LIGHTNING_STANDARD = `
     vec3 from = vec3(worldKm(p).xy, heightKm) - uGlow.xyz;
-    colour += vec3(0.78, 0.84, 1.0) * uGlow.w * 2.6 * exp(-dot(from, from) / 60.0);`;
+    from.xy *= abs(uExtentKm.xy / uWorld.zw);
+    glow = bloom(dot(from, from));`;
 
 /**
  * A stroke as a channel: the vertical line from just under the base up to the
@@ -192,15 +197,16 @@ const LIGHTNING_HIGH = `
     vec3 here = vec3(worldKm(p).xy, heightKm);
     vec3 channel = vec3(uGlow.xy, clamp(heightKm, BASE_KM - 0.2, uGlow.z + 1.5));
     vec3 from = here - channel;
+    from.xy *= abs(uExtentKm.xy / uWorld.zw);
     float far2 = dot(from, from);
-    if (far2 < 400.0) {
+    if (far2 < 144.0) {
       float blocked = 0.0;
       for (int k = 0; k < 3; k += 1) {
         vec3 km = mix(here, channel, (float(k) + 0.5) / 3.0);
         blocked += skyBody(vec3((km.xy - uWorld.xy) / uWorld.zw, km.z / uExtentKm.z));
       }
       blocked *= sqrt(far2) / 3.0 * ${SHADOW_PER_KM} * 0.6;
-      colour += vec3(0.74, 0.8, 1.0) * uGlow.w * 4.0 * exp(-far2 / 110.0) * (0.15 + 0.85 * exp(-blocked));
+      glow = bloom(far2) * (0.25 + 0.75 * exp(-blocked));
     }`;
 
 /**
@@ -227,6 +233,8 @@ const float FIDELITY_HIGH = ${high ? "1.0" : "0.0"};
 const int SKY_STEPS = ${high ? STEPS_HIGH : STEPS_STANDARD};
 const float STEP_GROWS_KM = ${SKY_STEP_GROWS_KM.toFixed(2)};
 const float STEP_LONGEST_KM = ${SKY_STEP_LONGEST_KM.toFixed(2)};
+/** Cloud this dense where a ray comes into it is a body, whose edge the march finds rather than dithers past; thinner is rain and haze. */
+const float SKIN_DENSITY = 0.08;
 /** Directions the sun's looks are spread in, a cone round the line to the sun, not on any particular unit. */
 const vec3 CONE[6] = vec3[6](
   vec3(0.6, 0.3, -0.5), vec3(-0.5, 0.6, 0.4), vec3(0.2, -0.7, 0.5),
@@ -267,6 +275,16 @@ float phase(float cosine, float flatten) {
 vec3 filmic(vec3 x) {
   x *= 1.3;
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+/**
+ * How much a flash lights cloud whose distance from it, squared, is \`far2\`
+ * km²: a bright core some two and a half kilometres across, where the cloud
+ * round the stroke takes its light, and a faint halo a few kilometres more.
+ * Not further: a flash lights its own cloud, not the sky's every one.
+ */
+float bloom(float far2) {
+  return uGlow.w * (2.4 * exp(-far2 / 6.0) + 0.4 * exp(-sqrt(far2) / 2.5));
 }
 
 /** The base's height here, km: level, and uneven by a hundred metres or so over a few kilometres. */
@@ -497,12 +515,21 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   vec3 wet = mix(vec3(0.33, 0.37, 0.43), vec3(0.15, 0.17, 0.21), lastShaft);
   colour = mix(colour, wet * (0.55 + 0.45 * direct), under * 0.9);
   // Lightning: a light inside the cloud, where it is, for as long as it flickers.
+  float glow = 0.0;
   if (uGlow.w > 0.0) {
     ${high ? LIGHTNING_HIGH : LIGHTNING_STANDARD}
   }
   // The air between: far clouds go the colour of the horizon, warmed towards the sun's side.
   vec3 haze = mix(vec3(0.66, 0.8, 1.05), SUNLIGHT * 0.85, 0.5 * pow(max(towardSun, 0.0), 4.0));
-  return filmic(mix(colour, haze, 0.8 * (1.0 - exp(-rayKm / 120.0))));
+  float mist = 0.8 * (1.0 - exp(-rayKm / 120.0));
+  vec3 toned = filmic(mix(colour, haze, mist));
+  // The flash's light goes on after the curve, over what headroom the picture
+  // has left: added before it, a flash in daylight was lost in the shoulder
+  // of a sunlit cloud and whitened every grey one alike. So it shows on the
+  // shaded sides by day and on everything at dusk, and comes from inside: the
+  // thick of the cloud takes more of it than a thin edge does.
+  float within = 0.3 + 0.7 * (1.0 - exp(-lastDensity * 5.0));
+  return toned + (1.0 - toned) * vec3(0.8, 0.84, 1.0) * (1.0 - exp(-glow * within)) * (1.0 - mist);
 }
 
 /**
@@ -510,12 +537,25 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
  * of a few hundred metres beside the eye that lengthen with the distance,
  * twice as long through clear air, and back half a stride when cloud turns
  * up after one, so its edge is found at the fine length and not jumped.
+ *
+ * Where it comes out of clear air into the body of a cloud, the edge is then
+ * found, to a sixteenth of a step and then in proportion between, and the
+ * steps go on from there. A cloud's
+ * skin is a couple of hundred metres deep and a step far off is most of a
+ * kilometre: left at the dither's offset, one pixel's first step fell just
+ * short of the skin and its neighbour's just in it, and the base and the
+ * edges came out stippled. From the edge, neighbours step alike. A thin
+ * cloud, rain, keeps the dither: a light thing stepped alike everywhere
+ * shows its steps as contours.
  */
 void skyMarch(vec3 origin, vec3 direction, float near, float far, float dither) {
   float kmPerUnit = length(direction * uExtentKm);
   float towardSun = dot(direction * uExtentKm / kmPerUnit, normalize(SUN));
   float t = near + dither * min(uStepKm * (1.0 + near * kmPerUnit / STEP_GROWS_KM), STEP_LONGEST_KM) / kmPerUnit;
   float clear = 0.0;
+  // The last place found clear (none yet), and whether the last step was in cloud.
+  float open = -1.0;
+  bool inside = false;
   for (int i = 0; i < SKY_STEPS; i += 1) {
     if (t >= far) break;
     float km = t * kmPerUnit;
@@ -526,6 +566,8 @@ void skyMarch(vec3 origin, vec3 direction, float near, float far, float dither) 
     float density = skyDensity(p, sampleField(p));
     if (density <= 0.002) {
       clear += 1.0;
+      open = t;
+      inside = false;
       t += clear > 2.0 ? 2.0 * dt : dt;
       continue;
     }
@@ -535,6 +577,35 @@ void skyMarch(vec3 origin, vec3 direction, float near, float far, float dither) 
       t -= dt;
       continue;
     }
+    if (!inside && open >= 0.0 && density > SKIN_DENSITY) {
+      // Into a cloud's body from clear air: halve the way back to the clear until the edge is close, and step on from it.
+      // Then, between the last clear and the first cloud of those, where the
+      // density crosses the edge, in proportion: snapped to the halving's
+      // sixteenths, neighbouring pixels found the edge in steps of those and
+      // the faces came out ribbed like wood.
+      float shy = open;
+      float thin = 0.0;
+      float thick = density;
+      for (int k = 0; k < 4; k += 1) {
+        float mid = 0.5 * (shy + t);
+        vec3 q = origin + direction * mid;
+        float there = skyDensity(q, sampleField(q));
+        if (there > 0.002) {
+          t = mid;
+          thick = there;
+        } else {
+          shy = mid;
+          thin = there;
+        }
+      }
+      t = mix(shy, t, clamp((0.002 - thin) / max(thick - thin, 1e-4), 0.0, 1.0));
+      p = origin + direction * t;
+      km = t * kmPerUnit;
+      rayKm = km;
+      // Asked again here, for what skyDensity leaves behind for the light.
+      density = skyDensity(p, sampleField(p));
+    }
+    inside = true;
     clear = 0.0;
     if (!wrote) {
       gl_FragDepth = depthOf(p);
