@@ -21,6 +21,7 @@ import type { ViewName } from "./camera";
 import type { AircraftScreen, AircraftView, TrafficPass, WeatherView } from "../../layers/aircraftLayer";
 import type { Fidelity } from "./flight/fidelity";
 import type { StormMark } from "./flight/marks";
+import type { CellFlags } from "./flight/precipitation";
 import logoUrl from "../../assets/logo.svg";
 import { download, loadImage, RECORD_FPS, startRecording } from "./record";
 import type { Recording } from "./record";
@@ -197,6 +198,8 @@ export interface Stage {
   sectionAhead(from: { lon: number; lat: number; track: number; altitude: number }): RouteSection | null;
   /** The storm cells the radar network tracks, as marks for the view (flight/marks.ts); none where it tracks none. */
   trackedCells(): StormMark[];
+  /** The tracked storm cell whose weather the place is most in, with its flags (hail, heavy rain, gusts); null where none reaches it. */
+  cellFlagsNear(lon: number, lat: number): CellFlags | null;
   /** Draw the aircraft as this camera sees it, or not at all for null (layers/aircraftLayer.ts). */
   setAircraft(view: AircraftView | null, screens?: AircraftScreen[]): void;
   /** The ground's height at a point, true metres; null where the map has none loaded there. */

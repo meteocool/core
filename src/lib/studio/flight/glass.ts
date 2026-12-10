@@ -15,6 +15,7 @@
  */
 import { VERTEX_BYTES } from "./model";
 import type { AircraftModel } from "./model";
+import type { Falling } from "./precipitation";
 
 const ramp = (value: number, low: number, high: number) => Math.min(Math.max((value - low) / (high - low), 0), 1);
 
@@ -30,6 +31,32 @@ export interface GlassAir {
   temperature: number;
   /** The true airspeed, m/s: what drives water off the glass. */
   tas: number;
+  /** How much of the liquid freezes where it lands, 0 to 1 (precipitation.ts): it wets the glass however cold it is. None where not said. */
+  glaze?: number;
+}
+
+/** What the weather puts on the windows beyond water: snow, glaze, the hail's size and how large the drops are (`CockpitGlass`). */
+export interface GlassWeather {
+  snow: number;
+  glaze: number;
+  hailMm: number;
+  drop: number;
+}
+
+/**
+ * What is falling, as the glass shows it: snow sticks, and sleet and graupel
+ * a little; rain that freezes glazes; drizzle's drops are about half as large
+ * as rain's and heavy rain's a third larger again.
+ */
+export function glassWeather(falling: Falling): GlassWeather {
+  const liquid = falling.drizzle + falling.rain;
+  const fine = liquid > 0.01 ? falling.drizzle / liquid : 0;
+  return {
+    snow: Math.min(1, falling.snow * 1.2 + falling.sleet * 0.5 + falling.graupel * 0.3),
+    glaze: falling.glaze,
+    hailMm: falling.hailMm > 0 ? falling.hailMm : 10,
+    drop: 1 - 0.45 * fine + 0.35 * falling.heavy,
+  };
 }
 
 /** How long water takes to come on the glass in rain, seconds. */
@@ -44,7 +71,7 @@ const DRIED_S = 50;
  * window's edges (`windowPanes`).
  */
 export function wetted(wet: number, air: GlassAir, dt: number): number {
-  const liquid = ramp(air.temperature, -4, 1);
+  const liquid = Math.max(ramp(air.temperature, -4, 1), air.glaze ?? 0);
   const target = Math.min(1, Math.max(air.rain, 0.45 * air.cloud) * liquid);
   const pace = target >= wet ? WETTING_S : BLOWN_OFF_S + (DRIED_S - BLOWN_OFF_S) * (1 - ramp(air.tas, 10, 80));
   return wet + (target - wet) * (1 - Math.exp(-Math.max(dt, 0) / pace));

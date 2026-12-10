@@ -1,8 +1,22 @@
 /**
- * The weather a flight is in, as it goes past the eye: rain and hail in
- * streaks, ice crystals, shreds of cloud, a lightning bolt. (What is on the
- * glass, ice built up there too, is the aircraft's renderer's: on the
- * windows themselves.)
+ * The weather a flight is in, as it goes past the eye: drizzle, rain and heavy
+ * rain, snow, sleet, graupel, hail and ice crystals, each as itself, shreds of
+ * cloud, and lightning bolts. (What is on the glass, ice and snow built up
+ * there too, is the aircraft's renderer's: on the windows themselves.)
+ *
+ * Each kind has its own look. Drizzle is fine, dense and slow. Rain is
+ * slanted and lengthened by how fast the aircraft goes through it, in a few
+ * depths and sizes. Heavy rain adds sheets and curtains that sweep past and
+ * closes the view in. Snow is flakes that tumble and sway, sleet and graupel
+ * hard pellets, hail stones as large as the data says, which bounce off the
+ * nose. When lightning lights the drops they are frozen where they hang: short
+ * and bright, not streaks. How much of each there is, and what size the hail
+ * is, is `WeatherView.falling` (lib/studio/flight/precipitation.ts).
+ *
+ * A bolt is drawn from its stepped leader to its return stroke and its
+ * re-strikes, each channel and branch with a glow and a haze round it, thicker
+ * and brighter the nearer it is; and a flash that a close strike leaves on the
+ * eye, a dark blotch, is drawn over the whole picture.
  *
  * And behind the engines, where the air is cold enough to freeze their
  * exhaust, a condensation trail each.
@@ -22,17 +36,25 @@
  *
  * Nothing here remembers a particle. Each has a home in a box round the eye,
  * made up from its number, and all of them are carried through the box, and
- * round it, by how far the air has gone past (`travel`); the box goes with
- * the eye. So ten thousand of them cost four uniforms a frame, and a change
- * of speed or of view moves none of them by a jump.
+ * round it, by how far the air has gone past (`travel`) and how far each kind
+ * has fallen since the flight began; the box goes with the eye. So ten
+ * thousand of them cost a few uniforms a frame, and a change of speed or of
+ * view moves none of them by a jump. The only thing remembered is how far
+ * each kind has fallen, a vector a kind.
  */
 import { perspective } from "../lib/studio/flight/view";
 import type { Vec3 } from "../lib/studio/flight/view";
 import { cloudColour } from "../lib/studio/flight/glass";
 import type { Fidelity } from "../lib/studio/flight/fidelity";
+import { DRY, FALL_SPEED, hailFallSpeed } from "../lib/studio/flight/precipitation";
+import type { Falling } from "../lib/studio/flight/precipitation";
+
+/** What a layer of streaks is of, which is also what its fall is counted under. */
+type Of = "drizzle" | "rain" | "heavy" | "snow" | "sleet" | "graupel" | "hail" | "ice";
 
 /** One kind of thing falling past: how many, how long and thick a streak, what colour. */
 interface Fall {
+  of: Of;
   /** How many there are when there is as much of it as there can be. */
   count: number;
   /** The box round the eye they fill: metres forward, across and down. */
@@ -45,24 +67,119 @@ interface Fall {
   colour: Vec3;
   alpha: number;
   seed: number;
+  /** How much larger and smaller than the middle size they come, 0 to 1. */
+  variety: number;
+  /** How far they sway from side to side, metres: flakes tumble. */
+  sway: number;
+  /** How much each is lit on one side like a ball, 0 to 1; streaks of water are not. */
+  shade: number;
+  /** Only with high fidelity, and then by how much of its extra work there is room for. */
+  high?: boolean;
 }
 
-const RAIN: Fall = { count: 5200, box: [70, 44, 30], exposure: 1 / 110, longest: 2.4, width: 0.0025, colour: [0.78, 0.83, 0.9], alpha: 0.26, seed: 1 };
-const HAIL: Fall = { count: 900, box: [50, 36, 26], exposure: 1 / 260, longest: 0.9, width: 0.008, colour: [1, 1, 1], alpha: 0.75, seed: 2 };
-const ICE: Fall = { count: 3000, box: [60, 40, 30], exposure: 1 / 400, longest: 0.5, width: 0.0035, colour: [0.95, 0.97, 1], alpha: 0.42, seed: 3 };
+const RAIN: Fall = {
+  of: "rain", count: 5200, box: [70, 44, 30], exposure: 1 / 110, longest: 2.4, width: 0.0025, colour: [0.78, 0.83, 0.9], alpha: 0.26,
+  seed: 1, variety: 0.8, sway: 0, shade: 0,
+};
+/** Rain a good way off: fewer, wider, fainter, in a box that reaches far, so the rain has depth. */
+const RAIN_FAR: Fall = { ...RAIN, count: 1800, box: [240, 160, 100], longest: 6, width: 0.005, alpha: 0.13, seed: 12 };
+/** Rain in between, and large drops, for high fidelity. */
+const RAIN_MID: Fall = { ...RAIN, count: 3600, box: [130, 86, 54], longest: 3.6, width: 0.0035, alpha: 0.18, seed: 17, high: true };
+const DRIZZLE: Fall = {
+  of: "drizzle", count: 6200, box: [46, 32, 22], exposure: 1 / 120, longest: 0.7, width: 0.0011, colour: [0.82, 0.86, 0.92], alpha: 0.2,
+  seed: 11, variety: 0.3, sway: 0.05, shade: 0,
+};
+/** Heavy rain on top of the rain: big drops, close and thick. */
+const HEAVY: Fall = {
+  of: "heavy", count: 4200, box: [60, 40, 26], exposure: 1 / 90, longest: 3.2, width: 0.0038, colour: [0.74, 0.8, 0.88], alpha: 0.32,
+  seed: 13, variety: 1, sway: 0, shade: 0,
+};
+const SNOW: Fall = {
+  of: "snow", count: 3200, box: [44, 30, 24], exposure: 1 / 60, longest: 0.35, width: 0.015, colour: [0.97, 0.98, 1], alpha: 0.8,
+  seed: 14, variety: 0.9, sway: 0.4, shade: 0.25,
+};
+const SLEET: Fall = {
+  of: "sleet", count: 2200, box: [44, 30, 24], exposure: 1 / 200, longest: 0.5, width: 0.0065, colour: [0.8, 0.87, 0.97], alpha: 0.5,
+  seed: 15, variety: 0.5, sway: 0.05, shade: 0.5,
+};
+const GRAUPEL: Fall = {
+  of: "graupel", count: 1500, box: [44, 30, 24], exposure: 1 / 200, longest: 0.5, width: 0.009, colour: [1, 1, 1], alpha: 0.85,
+  seed: 16, variety: 0.4, sway: 0.03, shade: 1,
+};
+const HAIL: Fall = {
+  of: "hail", count: 900, box: [50, 36, 26], exposure: 1 / 260, longest: 0.9, width: 0.008, colour: [1, 1, 1], alpha: 0.75,
+  seed: 2, variety: 0.5, sway: 0, shade: 1,
+};
+const ICE: Fall = {
+  of: "ice", count: 3000, box: [60, 40, 30], exposure: 1 / 400, longest: 0.5, width: 0.0035, colour: [0.95, 0.97, 1], alpha: 0.42,
+  seed: 3, variety: 0.6, sway: 0.1, shade: 0,
+};
 
 /** Shreds of cloud: this many soft patches in a box this large, each this many metres across at most. */
 const WISPS = { count: 56, box: [640, 360, 240] as Vec3, size: 110 };
 /** And smaller ones, seen from outside, round the way from the eye to the aircraft: close enough to go past between them. */
 const SHREDS = { count: 64, box: [170, 110, 70] as Vec3, size: 17 };
+/** Curtains of heavy rain: sheets this large (metres across and down) in a box this large, so many at most. */
+const CURTAINS = { count: 6, high: 10, box: [150, 90, 60] as Vec3, size: [26, 48] as const };
+/** Stones and spray thrown back off the nose: how many at most, with high fidelity how many more. */
+const BOUNCES = { hail: [70, 190], spray: [90, 160] } as const;
 
 /** How long a condensation trail is drawn, metres: as far back as it reads as one from beside the aircraft. */
 const TRAIL_M = 620;
 
-/** A lightning bolt: where it runs, in the aircraft's frame, and how bright it is this frame, 0 to 1. */
+/** How fast a kind falls, m/s: of the data's own hail size for hail. */
+function fallSpeedOf(of: Of, falling: Falling): number {
+  return of === "hail" ? hailFallSpeed(falling.hailMm || 10) : FALL_SPEED[of];
+}
+
+/** A layer that is drawn this frame: what it is, how much of it there is, and so how many of it are drawn. */
+export interface Drawn {
+  layer: Fall;
+  amount: number;
+  count: number;
+}
+
+/**
+ * Which layers of streaks are drawn for what is falling, and how many of
+ * each. The cheap layers always; the dear ones (a layer between rain near and
+ * far, and more of everything) only with high fidelity, by how much of it
+ * there is room for (`Fidelity.extra`).
+ */
+export function streakLayers(falling: Falling, fidelity: Fidelity): Drawn[] {
+  const wanted: Array<[Fall, number]> = [
+    [DRIZZLE, falling.drizzle],
+    [RAIN, falling.rain],
+    [RAIN_FAR, falling.rain],
+    [RAIN_MID, falling.rain],
+    [HEAVY, falling.rain * falling.heavy],
+    [SNOW, falling.snow],
+    [SLEET, falling.sleet],
+    [GRAUPEL, falling.graupel],
+    [HAIL, falling.hail],
+    [ICE, falling.ice],
+  ];
+  const out: Drawn[] = [];
+  for (const [layer, amount] of wanted) {
+    if (amount <= 0.01 || (layer.high && !fidelity.high)) continue;
+    const scale = layer.high ? fidelity.extra : 1 + 0.5 * fidelity.extra;
+    const count = Math.round(layer.count * scale * Math.min(amount, 1));
+    if (count > 0) out.push({ layer, amount, count });
+  }
+  return out;
+}
+
+/** One line of a lightning bolt: where it runs, in the aircraft's frame, and how bright it is this frame, 0 to 1. */
 export interface Bolt {
   points: Vec3[];
   brightness: number;
+  /** How far down the whole bolt each point is, 0 to 1 (lightning.ts `BoltPath.along`); evenly along the line where not said. */
+  along?: number[];
+  /** How many forks deep this line is: 0 the channel, then thinner. */
+  generation?: number;
+  /** How much of the bolt the leader has reached, 0 to 1: all of it where not said. */
+  reveal?: number;
+  /** How thick it is drawn against the middle, from how near it is: 1 where not said. */
+  thickness?: number;
 }
 
 /** The weather to draw this frame. */
@@ -71,13 +188,24 @@ export interface WeatherView {
   modelView: ArrayLike<number>;
   fov: number;
   eye: Vec3;
-  /** How far the air has gone past the aircraft since the flight began, metres, in its frame; and which way it goes now, m/s. */
+  /**
+   * How far the air has gone past the aircraft since the flight began, metres, in its frame; and which way it goes now, m/s.
+   * With `falling` this is the aircraft's own motion alone; what falls is added here, kind by kind.
+   */
   travel: Vec3;
   air: Vec3;
-  /** How much of each there is, 0 to 1. */
+  /** How much of each there is, 0 to 1. With `falling` these three are not read. */
   rain: number;
   hail: number;
   ice: number;
+  /** What is falling, of which kind and how hard (lib/studio/flight/precipitation.ts). Where not given, `rain`, `hail` and `ice` are all there is. */
+  falling?: Falling;
+  /** The flight's clock, seconds: what the fall, the tumble of flakes and what bounces off the nose are counted from. */
+  time?: number;
+  /** Which way is down, a unit vector in the aircraft's frame. Straight down it where not said. */
+  down?: Vec3;
+  /** Where the nose is, in the aircraft's frame: where hail bounces and heavy rain sprays. None where not said. */
+  nose?: Vec3;
   wisps: number;
   bolts: Bolt[];
   /** Seen from outside: what goes past nearer than the aircraft is drawn over it, by `drawNear`. */
@@ -87,6 +215,10 @@ export interface WeatherView {
   /** How far cloud round the eye hides the world, 0 to 1; and lightning on the glass, 0 to 1. */
   veil: number;
   flash: number;
+  /** What a close strike leaves on the eye, 0 to 1: a dark blotch, fading. None where not said. */
+  afterimage?: number;
+  /** How green-black the light is under a hail core, 0 to 1. None where not said. */
+  hailTint?: number;
   /** How light the sky is, 0 to 1 (lib/studio/flight/glass.ts): the cloud round the eye is a storm's grey, not white, where it is dark. All of it where not said. */
   sky?: number;
   /** Condensation trails: where each begins, in the aircraft's frame, and how much of one there is, 0 to 1. */
@@ -95,6 +227,16 @@ export interface WeatherView {
   fidelity: Fidelity;
 }
 
+/** What is falling this frame, from the view: its own where it has one, else what `rain`, `hail` and `ice` make of it. */
+export function fallingIn(view: Pick<WeatherView, "falling" | "rain" | "hail" | "ice">): Falling {
+  if (view.falling) return view.falling;
+  return { ...DRY, rain: view.rain, hail: view.hail, ice: view.ice, hailMm: view.hail > 0 ? 10 : 0 };
+}
+
+/**
+ * A streak's capsule, drawn along where it goes: round at both ends, brighter
+ * at its head than its tail, and a ball (lit on one side) for a pellet.
+ */
 const STREAK_VERTEX = `#version 300 es
 uniform mat4 uModelView;
 uniform mat4 uProjection;
@@ -104,8 +246,13 @@ uniform vec3 uTravel;
 uniform vec3 uStreak;
 uniform float uWidth;
 uniform float uSeed;
-out float vAcross;
+uniform float uTime;
+uniform float uSway;
+uniform float uVariety;
+out vec2 vLocal;
+out float vLen;
 out float vFade;
+out float vSpin;
 vec3 home(float n) {
   return fract(sin(vec3(n * 12.9898 + uSeed, n * 78.233 + uSeed * 1.7, n * 37.719 + uSeed * 2.3)) * 43758.5453);
 }
@@ -114,30 +261,114 @@ void main() {
   // Two triangles of a strip along the streak: its tail and its head, one side and the other.
   float along = (corner == 1 || corner == 2 || corner == 4) ? 1.0 : 0.0;
   float across = (corner == 2 || corner == 4 || corner == 5) ? 1.0 : -1.0;
-  vec3 place = fract(home(float(gl_VertexID / 6)) + uTravel / uBox) - 0.5;
-  vec3 from = (uModelView * vec4(place * uBox + uEye, 1.0)).xyz;
-  vec3 to = (uModelView * vec4(place * uBox + uEye + uStreak, 1.0)).xyz;
-  vec3 at = mix(from, to, along);
-  float far = max(-at.z, 0.0);
-  // Across the streak and facing the eye; no thinner than about a pixel is at that distance.
-  vec3 side = normalize(cross(to - from, at) + vec3(1e-6, 0.0, 0.0));
-  at += side * across * max(uWidth, far * 0.00038);
+  vec3 h = home(float(gl_VertexID / 6));
+  vec3 place = fract(h + uTravel / uBox) - 0.5;
+  // Sizes come in a spread, most of them small and a few large.
+  float r = fract(h.x * 91.7 + h.y * 13.3);
+  float size = mix(1.0, 0.5 + 1.2 * r * r, uVariety);
+  // Flakes sway and glint as they turn.
+  vec3 sway = uSway * vec3(sin(uTime * 1.7 + h.x * 40.0), sin(uTime * 2.3 + h.y * 40.0) * 0.6, cos(uTime * 1.3 + h.z * 40.0));
+  vec3 world = place * uBox + uEye + sway;
+  vec3 from = (uModelView * vec4(world, 1.0)).xyz;
+  vec3 to = (uModelView * vec4(world + uStreak * (0.7 + 0.3 * size), 1.0)).xyz;
+  vec3 middle = (from + to) * 0.5;
+  float far = max(-middle.z, 0.0);
+  // Half a streak's width: no thinner than about a pixel is at that distance.
+  float radius = max(uWidth * size, far * 0.00038);
+  vec3 line = to - from;
+  float span = length(line);
+  vec3 dir = span > 1e-5 ? line / span : vec3(0.0, -1.0, 0.0);
+  // Across the streak and facing the eye.
+  vec3 side = normalize(cross(dir, middle) + vec3(1e-6, 0.0, 0.0));
+  vec3 at = from + dir * (along * (span + radius) - (1.0 - along) * radius) + side * across * radius;
   vec3 edge = abs(place) * 2.0;
   // Faded where it comes into the box and goes out of it, and right in front of the eye, where it would be a slab.
   vFade = (1.0 - smoothstep(0.72, 1.0, max(edge.x, max(edge.y, edge.z)))) * smoothstep(1.2, 4.5, far);
-  vAcross = across;
+  vLocal = vec2(along * (span / radius + 1.0) - (1.0 - along), across);
+  vLen = span / radius;
+  vSpin = uSway > 0.0 ? 0.65 + 0.35 * sin(uTime * 4.0 + h.z * 60.0) : 1.0;
+  gl_Position = uProjection * vec4(at, 1.0);
+}`;
+
+/**
+ * What bounces off the nose, as short streaks: stones and spray thrown out
+ * and swept back by the air, over and over, each from its own start. The same
+ * fragment as a streak's.
+ */
+const BOUNCE_VERTEX = `#version 300 es
+uniform mat4 uModelView;
+uniform mat4 uProjection;
+uniform vec3 uNose;
+uniform vec3 uAir;
+uniform float uTime;
+uniform float uRate;
+uniform float uLife;
+uniform float uWidth;
+uniform float uSeed;
+out vec2 vLocal;
+out float vLen;
+out float vFade;
+out float vSpin;
+vec3 home(float n) {
+  return fract(sin(vec3(n * 12.9898 + uSeed, n * 78.233 + uSeed * 1.7, n * 37.719 + uSeed * 2.3)) * 43758.5453);
+}
+// Where a thing thrown from the nose is after so long: it starts at its own speed and is carried back by the air.
+vec3 flown(vec3 thrown, float since) {
+  float hold = 0.3;
+  float k = hold * (1.0 - exp(-since / hold));
+  return uNose + uAir * (since - k) + thrown * k;
+}
+void main() {
+  int corner = gl_VertexID % 6;
+  float along = (corner == 1 || corner == 2 || corner == 4) ? 1.0 : 0.0;
+  float across = (corner == 2 || corner == 4 || corner == 5) ? 1.0 : -1.0;
+  float id = float(gl_VertexID / 6);
+  vec3 h = home(id);
+  float t = uTime * uRate + h.x;
+  float again = fract(t);
+  vec3 r = home(id + floor(t) * 31.0 + 7.0);
+  float since = again * uLife;
+  // Out and up and to the sides of the nose, as off a curved surface.
+  vec3 thrown = normalize(vec3(0.4 + r.x, (r.y - 0.5) * 2.4, -0.2 - r.z * 1.4)) * (3.0 + 8.0 * r.z);
+  vec3 head = (uModelView * vec4(flown(thrown, since), 1.0)).xyz;
+  vec3 tail = (uModelView * vec4(flown(thrown, max(since - 0.03, 0.0)), 1.0)).xyz;
+  vec3 middle = (head + tail) * 0.5;
+  float far = max(-middle.z, 0.0);
+  float radius = max(uWidth * (0.6 + 0.8 * r.y), far * 0.00038);
+  vec3 line = head - tail;
+  float span = length(line);
+  vec3 dir = span > 1e-5 ? line / span : vec3(0.0, -1.0, 0.0);
+  vec3 side = normalize(cross(dir, middle) + vec3(1e-6, 0.0, 0.0));
+  vec3 at = tail + dir * (along * (span + radius) - (1.0 - along) * radius) + side * across * radius;
+  vFade = smoothstep(0.0, 0.06, again) * (1.0 - again) * smoothstep(1.0, 3.0, far);
+  vLocal = vec2(along * (span / radius + 1.0) - (1.0 - along), across);
+  vLen = span / radius;
+  vSpin = 1.0;
   gl_Position = uProjection * vec4(at, 1.0);
 }`;
 
 const STREAK_FRAGMENT = `#version 300 es
 precision highp float;
-in float vAcross;
+in vec2 vLocal;
+in float vLen;
 in float vFade;
+in float vSpin;
 uniform vec4 uColour;
+uniform float uShade;
 out vec4 colour;
 void main() {
-  float alpha = uColour.a * vFade * (1.0 - vAcross * vAcross);
-  colour = vec4(uColour.rgb * alpha, alpha);
+  // The nearest point of the streak's line, and how far from it this one is, in widths.
+  float on = clamp(vLocal.x, 0.0, vLen);
+  vec2 q = vec2(vLocal.x - on, vLocal.y);
+  float d = length(q);
+  if (d >= 1.0) discard;
+  float body = 1.0 - smoothstep(0.35, 1.0, d);
+  // A head brighter than its tail.
+  float head = mix(0.3, 1.0, vLen > 1e-3 ? on / vLen : 1.0);
+  float alpha = uColour.a * vFade * vSpin * body * head;
+  // A pellet is a ball, lit from above.
+  float lit = mix(1.0, 0.62 + 0.5 * (0.5 - 0.5 * q.y) * (1.0 - d * d) + 0.2 * (1.0 - d), uShade);
+  colour = vec4(uColour.rgb * lit * alpha, alpha);
 }`;
 
 const WISP_VERTEX = `#version 300 es
@@ -181,35 +412,130 @@ void main() {
   colour = vec4(uColour.rgb * alpha, alpha);
 }`;
 
+/* A curtain of heavy rain: a tall sheet that stands up along the way down and
+   turns to face the eye, drawn as streaks that run down it. */
+const CURTAIN_VERTEX = `#version 300 es
+uniform mat4 uModelView;
+uniform mat4 uProjection;
+uniform vec3 uCentre;
+uniform vec3 uBox;
+uniform vec3 uTravel;
+uniform vec3 uDown;
+uniform vec2 uSize;
+out vec2 vAt;
+out float vFade;
+out float vId;
+vec3 home(float n) {
+  return fract(sin(vec3(n * 61.17 + 2.1, n * 17.93 + 6.3, n * 43.71 + 3.9)) * 43758.5453);
+}
+void main() {
+  int corner = gl_VertexID % 6;
+  vec2 at = vec2((corner == 1 || corner == 2 || corner == 4) ? 1.0 : -1.0, (corner == 2 || corner == 4 || corner == 5) ? 1.0 : -1.0);
+  float id = float(gl_VertexID / 6);
+  vec3 seed = home(id);
+  vec3 place = fract(seed + uTravel / uBox) - 0.5;
+  vec3 centre = (uModelView * vec4(place * uBox + uCentre, 1.0)).xyz;
+  vec3 up = normalize((uModelView * vec4(-uDown, 0.0)).xyz);
+  vec3 side = normalize(cross(up, centre) + vec3(1e-6, 0.0, 0.0));
+  float wide = uSize.x * (0.6 + 0.8 * seed.x);
+  float tall = uSize.y * (0.7 + 0.5 * seed.y);
+  vec3 edge = abs(place) * 2.0;
+  vFade = (1.0 - smoothstep(0.6, 1.0, max(edge.x, max(edge.y, edge.z)))) * smoothstep(wide * 0.4, wide * 1.6, -centre.z);
+  vAt = at;
+  vId = id + seed.z * 10.0;
+  gl_Position = uProjection * vec4(centre + side * at.x * wide + up * at.y * tall, 1.0);
+}`;
+
+const CURTAIN_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vAt;
+in float vFade;
+in float vId;
+uniform vec4 uColour;
+uniform float uTime;
+out vec4 colour;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  // Columns of streaks, each running down at its own pace in bands.
+  float column = floor(vAt.x * 22.0 + vId * 3.0);
+  float pace = 1.5 + 2.5 * hash(vec2(column, 1.0));
+  float band = hash(vec2(column, floor(vAt.y * 4.0 + uTime * pace + vId)));
+  float streak = smoothstep(0.35, 0.9, band);
+  float edge = (1.0 - smoothstep(0.55, 1.0, abs(vAt.x))) * (1.0 - smoothstep(0.5, 1.0, abs(vAt.y)));
+  float alpha = uColour.a * vFade * edge * (0.25 + 0.75 * streak);
+  colour = vec4(uColour.rgb * alpha, alpha);
+}`;
+
+/** The floats of a vertex of a bolt: from (3), to (3), corner (2), how far down at each end (2), forks deep (1), reveal, thickness, brightness (3). */
+export const BOLT_FLOATS = 14;
+
 /* A bolt is a line of points; each stretch between two is a strip, widened in
    the camera's frame so that it is as wide on the screen near as far. */
 const BOLT_VERTEX = `#version 300 es
 layout(location = 0) in vec3 aFrom;
 layout(location = 1) in vec3 aTo;
 layout(location = 2) in vec2 aCorner;
+layout(location = 3) in vec2 aSpan;
+layout(location = 4) in float aGeneration;
+layout(location = 5) in vec3 aLook;
 uniform mat4 uModelView;
 uniform mat4 uProjection;
 uniform float uWidth;
 out float vAcross;
+out float vDown;
+out float vReveal;
+out float vBright;
 void main() {
   vec3 from = (uModelView * vec4(aFrom, 1.0)).xyz;
   vec3 to = (uModelView * vec4(aTo, 1.0)).xyz;
   vec3 at = mix(from, to, aCorner.x);
   vec3 side = normalize(cross(to - from, at) + vec3(1e-6, 0.0, 0.0));
-  at += side * aCorner.y * uWidth * max(-at.z, 1.0);
+  // Forks are thinner than the channel they leave.
+  float fork = aGeneration < 0.5 ? 1.0 : (aGeneration < 1.5 ? 0.6 : 0.4);
+  at += side * aCorner.y * uWidth * aLook.y * fork * max(-at.z, 1.0);
   vAcross = aCorner.y;
+  vDown = mix(aSpan.x, aSpan.y, aCorner.x);
+  vReveal = aLook.x;
+  vBright = aLook.z;
   gl_Position = uProjection * vec4(at, 1.0);
 }`;
 
 const BOLT_FRAGMENT = `#version 300 es
 precision highp float;
 in float vAcross;
+in float vDown;
+in float vReveal;
+in float vBright;
 uniform vec4 uColour;
+// 0 for a sharp channel, 1 for a glow that fades out like a haze.
+uniform float uSoft;
 out vec4 colour;
 void main() {
-  float core = 1.0 - abs(vAcross);
-  colour = vec4(uColour.rgb, 1.0) * uColour.a * core * core;
+  // The leader has reached only so far down; beyond it there is nothing yet.
+  float reached = 1.0 - smoothstep(vReveal, vReveal + 0.04, vDown);
+  float sharp = pow(1.0 - abs(vAcross), 2.0);
+  float haze = exp(-vAcross * vAcross * 4.0) * (1.0 - abs(vAcross));
+  float k = mix(sharp, haze, uSoft) * uColour.a * vBright * reached;
+  colour = vec4(uColour.rgb * k, k);
 }`;
+
+/** The vertices of every stretch of the bolts, six to a stretch, `BOLT_FLOATS` each. */
+export function boltStrips(bolts: readonly Bolt[]): Float32Array {
+  const corners = [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]];
+  const stretches = bolts.reduce((sum, bolt) => sum + Math.max(bolt.points.length - 1, 0), 0);
+  const out = new Float32Array(stretches * 6 * BOLT_FLOATS);
+  let at = 0;
+  for (const { points, along, generation = 0, reveal = 1, thickness = 1, brightness } of bolts) {
+    for (let i = 0; i + 1 < points.length; i += 1) {
+      const span = [along?.[i] ?? i / (points.length - 1), along?.[i + 1] ?? (i + 1) / (points.length - 1)];
+      for (const [toward, across] of corners) {
+        out.set([...points[i], ...points[i + 1], toward, across, ...span, generation, reveal, thickness, brightness], at);
+        at += BOLT_FLOATS;
+      }
+    }
+  }
+  return out;
+}
 
 /* A condensation trail: a ribbon back from an engine, a strip to each of its
    stretches, widening and thinning as the exhaust spreads into the air. */
@@ -268,6 +594,21 @@ uniform vec4 uColour;
 out vec4 colour;
 void main() { colour = uColour; }`;
 
+/** What a bright flash leaves on the eye: a dark blotch with a faint violet rim, where it was looked at. */
+const AFTERIMAGE_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vAt;
+uniform float uAmount;
+uniform float uAspect;
+out vec4 colour;
+void main() {
+  vec2 p = (vAt - vec2(0.12, 0.06)) * vec2(uAspect, 1.0);
+  float r = length(p);
+  float blot = uAmount * (1.0 - smoothstep(0.1, 0.75, r));
+  vec3 rim = mix(vec3(0.0, 0.02, 0.03), vec3(0.2, 0.06, 0.26), smoothstep(0.12, 0.5, r));
+  colour = vec4(rim * blot, blot * 0.92);
+}`;
+
 function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
   const program = gl.createProgram()!;
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
@@ -285,23 +626,6 @@ function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
 /** A length in a box, wrapped into it: `travel` grows for as long as a flight lasts, and a float does not. */
 const wrapped = (travel: Vec3, box: Vec3): Vec3 => [0, 1, 2].map((axis) => ((travel[axis] % box[axis]) + box[axis]) % box[axis]) as Vec3;
 
-/** The vertices of every stretch of the bolts, six to a stretch: where it starts, where it ends, and which corner. */
-export function boltStrips(bolts: readonly Bolt[]): Float32Array {
-  const corners = [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]];
-  const stretches = bolts.reduce((sum, bolt) => sum + Math.max(bolt.points.length - 1, 0), 0);
-  const out = new Float32Array(stretches * 6 * 8);
-  let at = 0;
-  for (const { points } of bolts) {
-    for (let i = 0; i + 1 < points.length; i += 1) {
-      for (const [along, across] of corners) {
-        out.set([...points[i], ...points[i + 1], along, across], at);
-        at += 8;
-      }
-    }
-  }
-  return out;
-}
-
 export interface WeatherPass {
   /** What is beyond the aircraft: drawn before it. And from the cockpit, everything. */
   draw(view: WeatherView): void;
@@ -309,16 +633,23 @@ export interface WeatherPass {
    * From outside, what goes past round the eye: drawn after the aircraft,
    * through its `range` (the near and far its lens draws it with), and
    * behind it where `depth` says its depth is there to be tested against.
+   * From the cockpit, only what the eye itself sees: the blotch a flash leaves.
    */
   drawNear(view: WeatherView, range: [number, number], depth: boolean): void;
   dispose(): void;
 }
 
+/** The most a frame's step may be when counting how far things have fallen, seconds: a stalled tab does not drop everything at once. */
+const LONGEST_STEP_S = 0.25;
+
 export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
   const streak = compile(gl, STREAK_VERTEX, STREAK_FRAGMENT);
+  const bounce = compile(gl, BOUNCE_VERTEX, STREAK_FRAGMENT);
   const wisp = compile(gl, WISP_VERTEX, WISP_FRAGMENT);
+  const curtain = compile(gl, CURTAIN_VERTEX, CURTAIN_FRAGMENT);
   const bolt = compile(gl, BOLT_VERTEX, BOLT_FRAGMENT);
   const wash = compile(gl, FULL_VERTEX, WASH_FRAGMENT);
+  const blotch = compile(gl, FULL_VERTEX, AFTERIMAGE_FRAGMENT);
   const trail = compile(gl, TRAIL_VERTEX, TRAIL_FRAGMENT);
   // Nothing in it: the streaks and the wisps are made from their numbers alone.
   const empty = gl.createVertexArray()!;
@@ -326,12 +657,11 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
   const boltBuffer = gl.createBuffer()!;
   gl.bindVertexArray(boltArray);
   gl.bindBuffer(gl.ARRAY_BUFFER, boltBuffer);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
-  gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
-  gl.enableVertexAttribArray(2);
-  gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+  const stride = BOLT_FLOATS * 4;
+  for (const [location, size, offset] of [[0, 3, 0], [1, 3, 3], [2, 2, 6], [3, 2, 8], [4, 1, 10], [5, 3, 11]] as const) {
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset * 4);
+  }
   gl.bindVertexArray(null);
   const locations = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   const uniform = (of: WebGLProgram, name: string) => {
@@ -339,6 +669,24 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     locations.set(of, known);
     if (!known.has(name)) known.set(name, gl.getUniformLocation(of, name));
     return known.get(name) ?? null;
+  };
+
+  // How far each kind has fallen since the flight began, in the aircraft's frame, and the moment that was last counted to.
+  const fallen = new Map<Of, Vec3>();
+  let counted: number | null = null;
+  /** Count the fall up to this frame's time: once a frame, however many times the pass is drawn in it. */
+  const fall = (view: WeatherView, falling: Falling) => {
+    if (view.time === undefined) return;
+    if (counted !== null && view.time !== counted) {
+      const step = Math.min(Math.max(view.time - counted, 0), LONGEST_STEP_S);
+      const down = view.down ?? [0, 0, 1];
+      for (const kind of ["drizzle", "rain", "heavy", "snow", "sleet", "graupel", "hail", "ice"] as const) {
+        const metres = fallSpeedOf(kind, falling) * step;
+        const dropped = fallen.get(kind) ?? [0, 0, 0];
+        fallen.set(kind, [dropped[0] + down[0] * metres, dropped[1] + down[1] * metres, dropped[2] + down[2] * metres]);
+      }
+    }
+    counted = view.time;
   };
 
   /** The state every part starts from: blended over what is there, no depth, the whole picture. */
@@ -373,61 +721,157 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     gl.drawArrays(gl.TRIANGLES, 0, kind.count * 6);
   };
 
-  /** What goes past the eye: shreds of cloud, and rain, ice and hail in streaks. */
-  const goingPast = (view: WeatherView, modelView: Float32Array, projection: Float32Array) => {
+  /** Where everything that falls has got to by now: the aircraft's own travel, and the kind's fall. */
+  const placed = (view: WeatherView, kind: Of, box: Vec3): Vec3 => {
+    const dropped = fallen.get(kind) ?? [0, 0, 0];
+    return wrapped([view.travel[0] + dropped[0], view.travel[1] + dropped[1], view.travel[2] + dropped[2]], box);
+  };
+
+  /** How lit the drops are by a flash, 0 to 1: they are held still where they hang. */
+  const frozen = (view: WeatherView) => Math.min(Math.max(view.flash, 0), 1);
+
+  /** What goes past the eye: shreds of cloud, and everything that falls, in streaks. */
+  const goingPast = (view: WeatherView, modelView: Float32Array, projection: Float32Array, falling: Falling) => {
     gl.bindVertexArray(empty);
     if (view.wisps > 0.01) patches(view, modelView, projection, WISPS, view.eye, 0.34 * view.wisps);
     // Halfway from the eye to the aircraft, which is where the frame's origin is.
     if (view.shreds > 0.01) patches(view, modelView, projection, SHREDS, view.eye.map((at) => at / 2) as Vec3, 0.5 * view.shreds);
-    const speed = Math.hypot(...view.air);
-    if (speed > 1) {
-      gl.useProgram(streak);
-      gl.uniformMatrix4fv(uniform(streak, "uModelView"), false, modelView);
-      gl.uniformMatrix4fv(uniform(streak, "uProjection"), false, projection);
-      gl.uniform3f(uniform(streak, "uEye"), ...view.eye);
-      for (const [fall, amount] of [[RAIN, view.rain], [ICE, view.ice], [HAIL, view.hail]] as const) {
-        if (amount <= 0.01) continue;
-        const length = Math.min(speed * fall.exposure, fall.longest) / speed;
-        gl.uniform3f(uniform(streak, "uBox"), ...fall.box);
-        gl.uniform3f(uniform(streak, "uTravel"), ...wrapped(view.travel, fall.box));
-        // Drawn out behind it: from where it is back along the way it came.
-        gl.uniform3f(uniform(streak, "uStreak"), -view.air[0] * length, -view.air[1] * length, -view.air[2] * length);
-        gl.uniform1f(uniform(streak, "uWidth"), fall.width);
-        gl.uniform1f(uniform(streak, "uSeed"), fall.seed);
-        gl.uniform4f(uniform(streak, "uColour"), ...fall.colour, fall.alpha);
-        gl.drawArrays(gl.TRIANGLES, 0, Math.round(fall.count * Math.min(amount, 1)) * 6);
-      }
+    const down = view.down ?? [0, 0, 1];
+    const flash = frozen(view);
+    const time = view.time ?? 0;
+    gl.useProgram(streak);
+    gl.uniformMatrix4fv(uniform(streak, "uModelView"), false, modelView);
+    gl.uniformMatrix4fv(uniform(streak, "uProjection"), false, projection);
+    gl.uniform3f(uniform(streak, "uEye"), ...view.eye);
+    gl.uniform1f(uniform(streak, "uTime"), time);
+    for (const { layer, amount, count } of streakLayers(falling, view.fidelity)) {
+      // What the air does past it: the aircraft's own motion, and the way this kind falls.
+      const fallSpeed = view.time === undefined ? 0 : fallSpeedOf(layer.of, falling);
+      const way: Vec3 = [view.air[0] + down[0] * fallSpeed, view.air[1] + down[1] * fallSpeed, view.air[2] + down[2] * fallSpeed];
+      const speed = Math.hypot(...way);
+      if (speed < 0.05) continue;
+      // Held still by a flash: the streak shortens to the drop.
+      const length = (Math.min(speed * layer.exposure, layer.longest) / speed) * (1 - 0.85 * flash);
+      gl.uniform3f(uniform(streak, "uBox"), ...layer.box);
+      gl.uniform3f(uniform(streak, "uTravel"), ...placed(view, layer.of, layer.box));
+      // Drawn out behind it: from where it is back along the way it came.
+      gl.uniform3f(uniform(streak, "uStreak"), -way[0] * length, -way[1] * length, -way[2] * length);
+      gl.uniform1f(uniform(streak, "uWidth"), layer.of === "hail" ? Math.max(layer.width, falling.hailMm * 0.0007) : layer.width);
+      gl.uniform1f(uniform(streak, "uSeed"), layer.seed);
+      gl.uniform1f(uniform(streak, "uSway"), layer.sway);
+      gl.uniform1f(uniform(streak, "uVariety"), layer.variety);
+      gl.uniform1f(uniform(streak, "uShade"), layer.shade);
+      const lit = 1 + 1.6 * flash;
+      const brightened = layer.colour.map((c) => Math.min(1, c * (1 + 0.25 * flash))) as Vec3;
+      gl.uniform4f(uniform(streak, "uColour"), ...brightened, Math.min(1, layer.alpha * lit * (0.6 + 0.4 * Math.min(amount, 1))));
+      gl.drawArrays(gl.TRIANGLES, 0, count * 6);
+    }
+    if (falling.rain * falling.heavy > 0.3) curtains(view, modelView, projection, falling, down, time);
+    if (view.nose && view.time !== undefined) thrownBack(view, modelView, projection, falling, time);
+  };
+
+  /** Sheets of heavy rain sweeping past: more of them the heavier it is. */
+  const curtains = (view: WeatherView, modelView: Float32Array, projection: Float32Array, falling: Falling, down: Vec3, time: number) => {
+    const heavy = falling.rain * falling.heavy;
+    const most = view.fidelity.high ? CURTAINS.count + Math.round((CURTAINS.high - CURTAINS.count) * view.fidelity.extra) : CURTAINS.count;
+    const count = Math.round(most * Math.min(1, (heavy - 0.3) / 0.6));
+    if (count <= 0) return;
+    gl.useProgram(curtain);
+    gl.uniformMatrix4fv(uniform(curtain, "uModelView"), false, modelView);
+    gl.uniformMatrix4fv(uniform(curtain, "uProjection"), false, projection);
+    gl.uniform3f(uniform(curtain, "uCentre"), ...view.eye);
+    gl.uniform3f(uniform(curtain, "uBox"), ...CURTAINS.box);
+    gl.uniform3f(uniform(curtain, "uTravel"), ...placed(view, "heavy", CURTAINS.box));
+    gl.uniform3f(uniform(curtain, "uDown"), ...down);
+    gl.uniform2f(uniform(curtain, "uSize"), ...CURTAINS.size);
+    gl.uniform1f(uniform(curtain, "uTime"), time);
+    const light = lightOf(view);
+    gl.uniform4f(uniform(curtain, "uColour"), 0.7 * light, 0.75 * light, 0.82 * light, 0.2 + 0.2 * Math.min(heavy, 1));
+    gl.drawArrays(gl.TRIANGLES, 0, count * 6);
+  };
+
+  /** Stones that bounce off the nose, and the spray of heavy rain on it. */
+  const thrownBack = (view: WeatherView, modelView: Float32Array, projection: Float32Array, falling: Falling, time: number) => {
+    if (!view.nose) return;
+    const extra = view.fidelity.extra;
+    const kinds = [
+      {
+        share: falling.hail, most: BOUNCES.hail, width: Math.max(0.006, falling.hailMm * 0.0006),
+        colour: [1, 1, 1], alpha: 0.9, rate: 2.2, life: 0.6, shade: 1, seed: 21,
+      },
+      {
+        share: falling.rain * falling.heavy, most: BOUNCES.spray, width: 0.003,
+        colour: [0.82, 0.88, 0.96], alpha: 0.4, rate: 3.5, life: 0.35, shade: 0, seed: 22,
+      },
+    ];
+    gl.useProgram(bounce);
+    gl.uniformMatrix4fv(uniform(bounce, "uModelView"), false, modelView);
+    gl.uniformMatrix4fv(uniform(bounce, "uProjection"), false, projection);
+    gl.uniform3f(uniform(bounce, "uNose"), ...view.nose);
+    gl.uniform3f(uniform(bounce, "uAir"), ...view.air);
+    gl.uniform1f(uniform(bounce, "uTime"), time);
+    for (const kind of kinds) {
+      const count = Math.round((kind.most[0] + kind.most[1] * extra) * Math.min(1, kind.share));
+      if (kind.share <= 0.05 || count <= 0) continue;
+      gl.uniform1f(uniform(bounce, "uRate"), kind.rate);
+      gl.uniform1f(uniform(bounce, "uLife"), kind.life);
+      gl.uniform1f(uniform(bounce, "uWidth"), kind.width);
+      gl.uniform1f(uniform(bounce, "uSeed"), kind.seed);
+      gl.uniform1f(uniform(bounce, "uShade"), kind.shade);
+      gl.uniform4f(uniform(bounce, "uColour"), kind.colour[0], kind.colour[1], kind.colour[2], kind.alpha);
+      gl.drawArrays(gl.TRIANGLES, 0, count * 6);
     }
   };
 
+  /** The dark blotch a close flash leaves on the eye, over the whole picture. */
+  const afterimage = (view: WeatherView, aspect: number) => {
+    const amount = Math.min(Math.max(view.afterimage ?? 0, 0), 1);
+    if (amount <= 0.01) return;
+    gl.bindVertexArray(empty);
+    gl.useProgram(blotch);
+    gl.uniform1f(uniform(blotch, "uAmount"), amount);
+    gl.uniform1f(uniform(blotch, "uAspect"), aspect);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+
+  /** Whether anything falls past the eye this frame. */
+  const anyFalling = (falling: Falling) => Object.values({ ...falling, hailMm: 0, heavy: 0, glaze: 0 }).some((amount) => amount > 0.01);
+
   return {
     draw(view) {
-      const { rain, hail, ice, wisps, bolts } = view;
+      const falling = fallingIn(view);
+      fall(view, falling);
+      const { wisps, bolts } = view;
       const lit = bolts.filter((each) => each.brightness > 0.01 && each.points.length > 1);
       const trailing = view.trails.strength > 0.01 && view.trails.from.length > 0;
-      const past = !view.outside && (rain > 0.01 || hail > 0.01 || ice > 0.01 || wisps > 0.01);
-      if (!past && !lit.length && view.veil <= 0.003 && view.flash <= 0.003 && !trailing) return;
+      const past = !view.outside && (anyFalling(falling) || wisps > 0.01);
+      // Heavy rain closes the view in; hail darkens it green.
+      const closing = Math.min(falling.rain * falling.heavy * 0.3, 0.3);
+      const veilAmount = Math.min(view.veil + closing * (1 - view.veil), 1);
+      const tint = Math.min(Math.max(view.hailTint ?? 0, 0), 1);
+      if (!past && !lit.length && veilAmount <= 0.003 && view.flash <= 0.003 && tint <= 0.003 && !trailing) return;
       const aspect = begin();
       const modelView = new Float32Array(view.modelView);
       const projection = new Float32Array(perspective(view.fov, aspect, 0.3, 60_000));
 
       // Lightning first: the furthest thing here, behind the rain it lights.
       if (lit.length) {
+        const strips = boltStrips(lit);
         gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(bolt);
         gl.uniformMatrix4fv(uniform(bolt, "uModelView"), false, modelView);
         gl.uniformMatrix4fv(uniform(bolt, "uProjection"), false, projection);
         gl.bindVertexArray(boltArray);
         gl.bindBuffer(gl.ARRAY_BUFFER, boltBuffer);
-        for (const each of lit) {
-          const strips = boltStrips([each]);
-          gl.bufferData(gl.ARRAY_BUFFER, strips, gl.DYNAMIC_DRAW);
-          // Its glow, wide and faint, and the bolt itself in it.
-          for (const [wide, strength, colour] of [[0.011, 0.22, [0.6, 0.7, 1]], [0.0022, 1, [0.95, 0.97, 1]]] as const) {
-            gl.uniform1f(uniform(bolt, "uWidth"), wide);
-            gl.uniform4f(uniform(bolt, "uColour"), colour[0], colour[1], colour[2], strength * each.brightness);
-            gl.drawArrays(gl.TRIANGLES, 0, strips.length / 8);
-          }
+        gl.bufferData(gl.ARRAY_BUFFER, strips, gl.DYNAMIC_DRAW);
+        // A haze round it, a glow in that, and the channel itself in the glow.
+        for (const [wide, soft, strength, colour] of [
+          [0.034, 1, 0.1, [0.5, 0.55, 1]], [0.011, 1, 0.3, [0.6, 0.7, 1]], [0.0022, 0, 1, [0.97, 0.98, 1]],
+        ] as const) {
+          gl.uniform1f(uniform(bolt, "uWidth"), wide);
+          gl.uniform1f(uniform(bolt, "uSoft"), soft);
+          gl.uniform4f(uniform(bolt, "uColour"), colour[0], colour[1], colour[2], strength);
+          gl.drawArrays(gl.TRIANGLES, 0, strips.length / BOLT_FLOATS);
         }
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       }
@@ -448,33 +892,40 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
       // Cloud round the eye, over the world and the lightning in it; what is nearer than that goes past in front of it.
       gl.useProgram(wash);
       const veil = cloudColour(view.sky);
-      for (const [colour, strength] of [[veil, view.veil * 0.96], [[1, 1, 1], view.flash * 0.6]] as const) {
+      for (const [colour, strength] of [
+        [veil, veilAmount * 0.96], [[0.01, 0.05, 0.03], tint * 0.3], [[1, 1, 1], view.flash * 0.6],
+      ] as const) {
         if (strength <= 0.003) continue;
         gl.uniform4f(uniform(wash, "uColour"), colour[0] * strength, colour[1] * strength, colour[2] * strength, strength);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
-      if (past) goingPast(view, modelView, projection);
+      if (past) goingPast(view, modelView, projection, falling);
 
       gl.bindVertexArray(null);
       gl.depthMask(true);
     },
 
     drawNear(view, range, depth) {
-      if (!view.outside) return;
-      if (view.rain <= 0.01 && view.hail <= 0.01 && view.ice <= 0.01 && view.wisps <= 0.01 && view.shreds <= 0.01) return;
+      const falling = fallingIn(view);
+      const afterimaged = (view.afterimage ?? 0) > 0.01;
+      const near = view.outside && (anyFalling(falling) || view.wisps > 0.01 || view.shreds > 0.01);
+      if (!near && !afterimaged) return;
       const aspect = begin();
-      if (depth) {
-        gl.enable(gl.DEPTH_TEST);
-        gl.depthFunc(gl.LEQUAL);
+      if (near) {
+        if (depth) {
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LEQUAL);
+        }
+        goingPast(view, new Float32Array(view.modelView), new Float32Array(perspective(view.fov, aspect, range[0], range[1])), falling);
+        gl.disable(gl.DEPTH_TEST);
       }
-      goingPast(view, new Float32Array(view.modelView), new Float32Array(perspective(view.fov, aspect, range[0], range[1])));
-      gl.disable(gl.DEPTH_TEST);
+      afterimage(view, aspect);
       gl.bindVertexArray(null);
       gl.depthMask(true);
     },
 
     dispose() {
-      for (const program of [streak, wisp, bolt, wash, trail]) gl.deleteProgram(program);
+      for (const program of [streak, bounce, wisp, curtain, bolt, wash, blotch, trail]) gl.deleteProgram(program);
       gl.deleteVertexArray(empty);
       gl.deleteVertexArray(boltArray);
       gl.deleteBuffer(boltBuffer);
