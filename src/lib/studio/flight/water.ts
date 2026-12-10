@@ -44,6 +44,8 @@ import { BASEMAP_SOURCE } from "../../../layers/maplibreStyle";
 import { SUN_DIRECTION } from "../../../layers/scenicPass";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
 import { cameraOf } from "../../drawOrder";
+import { sameFidelity, STANDARD } from "./fidelity";
+import type { Fidelity } from "./fidelity";
 import { drapeAnchor, isHandheld } from "../../gpuBudget";
 import { heightsOf, piecesOf, surfaceHeights, type Piece, type WaterFeature } from "./waterMesh";
 
@@ -323,6 +325,7 @@ export function wavesFor(quality: number, handheld: boolean): number | null {
 
 export interface WaterLayer extends CustomLayerInterface {
   setQuality(share: number): void;
+  setFidelity(fidelity: Fidelity): void;
 }
 
 export type CoverageIndex = NonNullable<ReturnType<NonNullable<GlMap["terrain"]>["getCoverageIndex"]>>;
@@ -357,7 +360,7 @@ function drawnZoom(index: CoverageIndex, wrap: number, x: number, y: number): nu
   return drawnTile(index, wrap, x, y)?.z ?? null;
 }
 
-function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
+function makeWaterLayer(look: WaterLook, quality: number, fidelity: Fidelity): WaterLayer {
   let map: GlMap | null = null;
   let context: WebGL2RenderingContext | null = null;
   const programs = new Map<number, { program: WebGLProgram; at: Map<string, WebGLUniformLocation | null> }>();
@@ -369,6 +372,8 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
   /** The map's index of the ground it draws, as last measured against: a new one is new ground. */
   let measuredOn: unknown = null;
   let waves = wavesFor(quality, isHandheld());
+  /** What the flight's drawing may spend (fidelity.ts): kept for the water to read. */
+  let current = fidelity;
   const body = bodyOf(look);
   const started = performance.now();
 
@@ -573,6 +578,12 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       waves = wavesFor(share, isHandheld());
     },
 
+    setFidelity(next) {
+      if (sameFidelity(next, current)) return;
+      current = next;
+      map?.triggerRepaint();
+    },
+
     onAdd(added: GlMap, gl: WebGL2RenderingContext) {
       map = added;
       context = gl;
@@ -702,10 +713,10 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
  * under the storms and the names (see `drapeAnchor`: it goes in just under
  * the first layer that stands up).
  */
-function add(gl: GlMap, look: WaterLook, quality: number): void {
+function add(gl: GlMap, look: WaterLook, quality: number, fidelity: Fidelity = STANDARD): void {
   remove(gl);
   if (!gl.getSource(BASEMAP_SOURCE)) return;
-  gl.addLayer(makeWaterLayer(look, quality), drapeAnchor(gl.getStyle().layers));
+  gl.addLayer(makeWaterLayer(look, quality, fidelity), drapeAnchor(gl.getStyle().layers));
 }
 
 function remove(gl: GlMap): void {
@@ -718,5 +729,11 @@ function quality(gl: GlMap, share: number): void {
   layer?.implementation?.setQuality(share);
 }
 
+/** What the flight's drawing may spend changed (`setFlightFidelity`). */
+function fidelity(gl: GlMap, spend: Fidelity): void {
+  const layer = gl.getLayer(FLIGHT_WATER) as unknown as { implementation?: WaterLayer } | undefined;
+  layer?.implementation?.setFidelity(spend);
+}
+
 /** Handed to the 3D map with the rest of the flight's code (support.ts). */
-export const water = { add, remove, quality };
+export const water = { add, remove, quality, fidelity };

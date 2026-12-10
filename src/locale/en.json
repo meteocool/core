@@ -303,6 +303,8 @@
         "close": "Close the settings",
         "musicVolume": "Music volume",
         "soundVolume": "Aircraft sound volume",
+        "highFidelity": "High fidelity",
+        "highFidelity_hint": "The clouds, the lightning, the rain and the aircraft are drawn in more detail. It wants a fast graphics card, and the flight is drawn more coarsely where the card cannot keep up.",
         "radarBeams": "Radar beams",
         "radarBeams_hint": "While you look into a storm, a beam from each radar that saw it, brighter the lower that radar saw into it."
       },

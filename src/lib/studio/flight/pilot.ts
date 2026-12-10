@@ -51,6 +51,8 @@ import type { SharedInspection } from "./inspection";
 import type { RouteSection } from "./routeSection";
 import type { StormMark } from "./marks";
 import { radarsOf, rayRuns } from "./radarRays";
+import { fidelityOf, sameFidelity, STANDARD } from "./fidelity";
+import type { Fidelity } from "./fidelity";
 import { flightSettings } from "./settings";
 import type { RayPoint, RayRadar } from "./radarRays";
 import { cockpitEye, inAircraft, outsideEye, seenFrom } from "./view";
@@ -544,6 +546,9 @@ export class Pilot {
   private raysSince = 0;
   /** Whether the reader has the beams drawn at all (settings.ts), and letting go of the settings at landing. */
   private radarBeams = false;
+  /** Whether the reader has high fidelity on (settings.ts), and what that and the sharpness leave the drawing to spend; see `spend`. */
+  private highFidelity = false;
+  private fidelity: Fidelity = STANDARD;
   private unsubscribeSettings: (() => void) | null = null;
   /** Where the cut through it stands, once it has been cut open; see cut.ts. */
   private cutSetting: CutSetting = UNSET_CUT;
@@ -598,6 +603,8 @@ export class Pilot {
     this.sharpness = new Sharpness(settledQuality);
     this.telemetry.quality = settledQuality;
     this.stage.setFlightQuality(settledQuality);
+    this.highFidelity = get(flightSettings).highFidelity;
+    this.spend();
     this.findBase();
     // The newest scan's storms, whichever Studio had on the map: an earlier
     // one's are looked for where the map's camera has stood, and a camera in
@@ -619,6 +626,11 @@ export class Pilot {
       // Turned on with a storm already looked into, its beams grow out from it as if it had just been picked.
       if (settings.radarBeams && !this.radarBeams) this.raysSince = this.telemetry.time;
       this.radarBeams = settings.radarBeams;
+      // Flipped in flight: the next frame is drawn with it.
+      if (settings.highFidelity !== this.highFidelity) {
+        this.highFidelity = settings.highFidelity;
+        this.spend();
+      }
     });
     document.addEventListener("visibilitychange", this.hidden);
     window.addEventListener("pagehide", this.away);
@@ -1961,6 +1973,19 @@ export class Pilot {
     settledQuality = quality;
     this.telemetry.quality = quality;
     this.stage.setFlightQuality(quality);
+    this.spend();
+  }
+
+  /**
+   * What the drawing may spend, from the setting and the sharpness as they
+   * are now (fidelity.ts): the stage keeps it for its layers, and the next
+   * `place` hands it to the views. Told only when it has changed.
+   */
+  private spend(): void {
+    const next = fidelityOf(this.highFidelity, this.sharpness.quality);
+    if (sameFidelity(next, this.fidelity)) return;
+    this.fidelity = next;
+    this.stage.setFlightFidelity(next);
   }
 
   /**
@@ -2032,6 +2057,7 @@ export class Pilot {
       cockpit: this.levers,
       fans: { angle: this.fanAngle, sweep: fan * FAN_EXPOSURE_S },
       ...wrecked,
+      fidelity: this.fidelity,
     }, outside ? [] : this.screens);
     const sight = this.sight ?? (this.sight = {
       lon: 0, lat: 0, altitude: 0, attitude: { heading: 0, pitch: 0, roll: 0 }, modelView: eye.modelView, fov: this.fov, view,
@@ -2078,6 +2104,7 @@ export class Pilot {
       sky: this.telemetry.sky,
       // Trails form where the air is cold enough to freeze the exhaust at once, and show against clear sky.
       trails: { from: EXHAUSTS, strength: Math.min(1, Math.max(0, (-38 - this.telemetry.temperature) / 6)) * (1 - cloud) },
+      fidelity: this.fidelity,
     }, this.reducedMotion ? null : lightning.glow);
   }
 

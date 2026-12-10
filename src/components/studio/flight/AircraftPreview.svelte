@@ -10,6 +10,7 @@ import { onDestroy, onMount } from "svelte";
 import { loadAircraft, makeAircraftRenderer } from "../../../layers/aircraftRenderer";
 import type { AircraftRenderer } from "../../../layers/aircraftRenderer";
 import { AIRCRAFT_FILES, SUN } from "../../../lib/studio/flight/cockpit";
+import { STANDARD } from "../../../lib/studio/flight/fidelity";
 import { inAircraft, outsideEye } from "../../../lib/studio/flight/view";
 import { frameDelta } from "../../../lib/sideways";
 
@@ -58,6 +59,7 @@ function draw(now: number): void {
     flash: 0,
     // In flight, as it will be when the flight starts: the gear up.
     gear: 0,
+    fidelity: STANDARD,
   }, []);
 }
 

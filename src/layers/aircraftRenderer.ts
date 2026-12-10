@@ -33,6 +33,7 @@ import type { EffectsPass } from "./aircraftEffects";
 import { perspectiveInto } from "../lib/studio/flight/view";
 import { cloudColour, windowPanes } from "../lib/studio/flight/glass";
 import type { WindowPane } from "../lib/studio/flight/glass";
+import type { Fidelity } from "../lib/studio/flight/fidelity";
 import type { Vec3 } from "../lib/studio/flight/view";
 import { AIRCRAFT_BYTES, AIRCRAFT_MODEL, fetchAsset, forgetAsset } from "../lib/studio/flight/assets";
 
@@ -111,6 +112,8 @@ export interface AircraftView {
   lost?: Readonly<Record<string, ArrayLike<number> | null>>;
   /** What burns and bursts on and round it; nothing where not said. */
   effects?: AircraftEffects;
+  /** What this frame's drawing may spend (lib/studio/flight/fidelity.ts): `STANDARD` where no flight is behind it. */
+  fidelity: Fidelity;
 }
 
 /**

@@ -19,6 +19,7 @@ import type { Moment, Scene, SceneState, StudioCamera } from "./scene";
 import { viewCamera } from "./camera";
 import type { ViewName } from "./camera";
 import type { AircraftScreen, AircraftView, TrafficPass, WeatherView } from "../../layers/aircraftLayer";
+import type { Fidelity } from "./flight/fidelity";
 import type { StormMark } from "./flight/marks";
 import logoUrl from "../../assets/logo.svg";
 import { download, loadImage, RECORD_FPS, startRecording } from "./record";
@@ -163,6 +164,12 @@ export interface Stage {
    * quarter: fewer pixels and coarser clouds, for a machine that cannot keep up.
    */
   setFlightQuality(share: number): void;
+  /**
+   * What the flight's drawing may spend (flight/fidelity.ts): kept by the
+   * clouds, the scenic sky and the water for their passes to read, and
+   * `STANDARD` again once the flight is left.
+   */
+  setFlightFidelity(fidelity: Fidelity): void;
   /** Have the clouds of a flight begin this high, kilometres above the sea (flight/cloudBase.ts). */
   setCloudBase(km: number): void;
   /** Paint the radar's picture on the ground under the storms, or leave the ground as the basemap has it. */

@@ -128,6 +128,8 @@ import { HULL_TINT, SHELL_STEP, SHELL_TOP, STYLE_FIELD } from "../lib/cloudStyle
 import type { CloudStyle } from "../lib/cloudStyle";
 import { peelLow, peelShare } from "../lib/peel";
 import { carryPlane, MAX_PLANES } from "../lib/studio/planes";
+import { sameFidelity, STANDARD } from "../lib/studio/flight/fidelity";
+import type { Fidelity } from "../lib/studio/flight/fidelity";
 import type { ClipPlane } from "../lib/studio/planes";
 import {
   motionTakenOut, radarInBox, REFLECTIVITY, repaints, showsVelocity, VELOCITY_GLSL, velocityRampTexture,
@@ -1314,6 +1316,8 @@ export interface ScenicPass {
     cores: readonly StormCore[], low: number, reachKm: number, ramp: WebGLTexture,
     mapWidth: number, mapHeight: number, scale: number,
   ): void;
+  /** What this frame's drawing may spend (lib/studio/flight/fidelity.ts): stored for the passes to read. */
+  setFidelity(fidelity: Fidelity): void;
   dispose(): void;
 }
 
@@ -1418,6 +1422,12 @@ export interface CloudsLayer extends CustomLayerInterface {
    */
   setDetail(share: number, scale?: number): void;
   /**
+   * What the flight's drawing may spend (lib/studio/flight/fidelity.ts):
+   * kept, and handed on to the scenic sky's passes. `STANDARD` outside a
+   * flight.
+   */
+  setFidelity(fidelity: Fidelity): void;
+  /**
    * Thin every storm to this peel, 0 whole to 1 down to its core (lib/peel.ts).
    * `own` says the reader set it themself: then it is drawn wherever the
    * camera stands, where a style's default comes in only close up.
@@ -1482,6 +1492,8 @@ export function makeCloudsLayer(
   let scenicPass: ScenicPass | null = null;
   let makeScenicPass: ((context: WebGL2RenderingContext, map: GlMap | null) => ScenicPass) | null = null;
   let scenicScale = 0.5;
+  /** What the flight's drawing may spend; see `setFidelity`. */
+  let fidelity: Fidelity = STANDARD;
   let scenicSky: string | null = null;
   let rampTexture: WebGLTexture | null = null;
   const clouds = new Map<string, Cloud>();
@@ -1775,6 +1787,7 @@ export function makeCloudsLayer(
     if (scenicProgram && makeScenicPass) {
       try {
         scenicPass = makeScenicPass(context, map);
+        scenicPass.setFidelity(fidelity);
       } catch (error) {
         // The clouds are drawn all the same: straight onto the map, and without a sun.
         console.warn("The scenic sky's own passes would not compile", error);
@@ -1913,6 +1926,13 @@ export function makeCloudsLayer(
       if (next === detail && size === scenicScale) return;
       detail = next;
       scenicScale = size;
+      if (map?.getContainer().isConnected) map.triggerRepaint();
+    },
+
+    setFidelity(next) {
+      if (sameFidelity(next, fidelity)) return;
+      fidelity = next;
+      scenicPass?.setFidelity(next);
       if (map?.getContainer().isConnected) map.triggerRepaint();
     },
 

@@ -10,6 +10,8 @@
 import type { Cutaway } from "../lib/cellCutaway";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
+import { STANDARD } from "../lib/studio/flight/fidelity";
+import type { Fidelity } from "../lib/studio/flight/fidelity";
 import { apply, compile, depthRangeSet, invert, screenRect, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 
 /*
@@ -428,7 +430,14 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   };
   layLate = layWaiting;
 
+  /** What the flight's drawing may spend (lib/studio/flight/fidelity.ts): `spend.fidelity` is for the passes here to read. */
+  const spend: { fidelity: Fidelity } = { fidelity: STANDARD };
+
   return {
+    setFidelity(next) {
+      spend.fidelity = next;
+    },
+
     drawSun(main: Mat4) {
       const back = invert(main);
       if (!back) return;

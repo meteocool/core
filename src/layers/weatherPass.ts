@@ -29,6 +29,7 @@
 import { perspective } from "../lib/studio/flight/view";
 import type { Vec3 } from "../lib/studio/flight/view";
 import { cloudColour } from "../lib/studio/flight/glass";
+import type { Fidelity } from "../lib/studio/flight/fidelity";
 
 /** One kind of thing falling past: how many, how long and thick a streak, what colour. */
 interface Fall {
@@ -90,6 +91,8 @@ export interface WeatherView {
   sky?: number;
   /** Condensation trails: where each begins, in the aircraft's frame, and how much of one there is, 0 to 1. */
   trails: { from: Vec3[]; strength: number };
+  /** What this frame's drawing may spend (lib/studio/flight/fidelity.ts): `STANDARD` where no flight is behind it. */
+  fidelity: Fidelity;
 }
 
 const STREAK_VERTEX = `#version 300 es

@@ -90,6 +90,8 @@ import type { Motion } from "../lib/cloudMotion";
 import type { Placed } from "../lib/volumeHandover";
 import { FetchRetries } from "../lib/fetchRetries";
 import type { StudioPlanesLayer } from "../layers/studioPlanesLayer";
+import { STANDARD } from "../lib/studio/flight/fidelity";
+import type { Fidelity } from "../lib/studio/flight/fidelity";
 import type { RouteSection } from "../lib/studio/flight/routeSection";
 import { DEFAULT_FOV, STUDIO_MAX_PITCH } from "../lib/studio/scene";
 import type { StudioCamera } from "../lib/studio/scene";
@@ -1125,6 +1127,8 @@ export default class Cells3DCapability extends Capability {
   private flightWeather: WeatherView | null = null;
   /** The share of its full sharpness a flight is drawn at; see `setFlightQuality`. */
   private flightQuality = 1;
+  /** What a flight's drawing may spend; see `setFlightFidelity`. */
+  private flightFidelity: Fidelity = STANDARD;
 
   /** Whether a scene is moving the camera, frame by frame; see `setDirected`. */
   private directed = false;
@@ -1459,7 +1463,7 @@ export default class Cells3DCapability extends Capability {
           gl.setSky(FLIGHT_SKY);
           this.ensureAircraft(gl);
           this.flightSupport?.peaks.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
-          this.flightSupport?.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality);
+          this.flightSupport?.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality, this.flightFidelity);
           this.flightSupport?.airports.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
         }
       });
@@ -2751,6 +2755,7 @@ export default class Cells3DCapability extends Capability {
     layer.setPeel(get(peelLevel), get(peelManual));
     // A flight under way has its own sky, and a layer made anew in it (a style change) is to have it too.
     layer.setScenic(this.flightSupport?.cloudscape(this.cloudBaseKm) ?? null, this.flightSupport?.makeScenicPass);
+    layer.setFidelity(this.flightFidelity);
     layer.setPaint(this.paint);
     gl.addLayer(layer);
     this.cloudsLayer = layer;
@@ -3365,7 +3370,7 @@ export default class Cells3DCapability extends Capability {
         this.flightSupport?.peaks.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
         if (!this.terrainWanted) applyTerrain(gl, true, this.dark, this.drapeSize());
         this.applyFlightLod(gl);
-        support.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality);
+        support.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality, this.flightFidelity);
         support.airports.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
       }
       this.applySections();
@@ -3388,6 +3393,7 @@ export default class Cells3DCapability extends Capability {
     this.trafficPass = null;
     this.cloudsLayer?.setGlow(null);
     this.setFlightQuality(1);
+    this.setFlightFidelity(STANDARD);
     studioFlying.set(false);
     if (gl) {
       if (gl.getLayer(AIRCRAFT_LAYER)) gl.removeLayer(AIRCRAFT_LAYER);
@@ -3647,6 +3653,17 @@ export default class Cells3DCapability extends Capability {
     this.gl?.setPixelRatio(Math.max(Math.min(full, 0.5), full * Math.min(1, Math.sqrt(next / 0.45))));
     this.applyCloudDetail();
     if (this.gl) this.flightSupport?.water.quality(this.gl, next);
+  }
+
+  /**
+   * What the flight's drawing may spend (flight/fidelity.ts), handed to the
+   * clouds, their scenic sky and the water to keep: nothing is drawn
+   * differently for it yet. Outside a flight it is always `STANDARD`.
+   */
+  setFlightFidelity(fidelity: Fidelity): void {
+    this.flightFidelity = this.flight ? fidelity : STANDARD;
+    this.cloudsLayer?.setFidelity(this.flightFidelity);
+    if (this.gl) this.flightSupport?.water.fidelity(this.gl, this.flightFidelity);
   }
 
   /**

@@ -23,7 +23,7 @@ type Switch = { [Name in keyof FlightSettings]: FlightSettings[Name] extends boo
 type Level = { [Name in keyof FlightSettings]: FlightSettings[Name] extends number ? Name : never }[keyof FlightSettings];
 
 /** The settings in the order the card lists them. */
-const SETTINGS: Switch[] = ["radarBeams"];
+const SETTINGS: Switch[] = ["highFidelity", "radarBeams"];
 const LEVELS: Level[] = ["musicVolume", "soundVolume"];
 
 function flip(name: Switch, event: Event): void {
