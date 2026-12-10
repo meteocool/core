@@ -11,13 +11,16 @@ const [LON, LAT] = [13.405, 52.52];
 const flat = (byte: number): ClassRaster => ({ width: 512, height: 512, values: new Uint8Array(512 * 512).fill(byte) });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function rig(tile: (url: string) => Promise<ClassRaster | null> = async () => flat(3)) {
+function rig(
+  tile: (url: string) => Promise<ClassRaster | null> = async () => flat(3),
+  frame: (moment: number | null) => Promise<string | null> = async () => TEMPLATE,
+) {
   const calls = { frames: [] as Array<number | null>, tiles: [] as string[] };
   const clock = { now: 1_000_000 };
   const reader = makeClassReader({
     frame: async (moment) => {
       calls.frames.push(moment);
-      return TEMPLATE;
+      return frame(moment);
     },
     tile: async (url) => {
       calls.tiles.push(url);
@@ -86,6 +89,42 @@ test("the live frame is asked for again after five minutes, a pinned one never i
   reader.classAt(LON, LAT, 600);
   await settle();
   assert.deepEqual(calls.frames, [null, 600, null]);
+});
+
+test("a past frame that failed is asked for again after five minutes, and the frames kept are bounded", async () => {
+  let fails = true;
+  const { reader, calls, clock } = rig(undefined, async () => {
+    if (fails) throw new Error("offline");
+    return TEMPLATE;
+  });
+  reader.classAt(LON, LAT, 600);
+  await settle();
+  clock.now += ASK_AGAIN_MS - 1;
+  reader.classAt(LON, LAT, 600);
+  await settle();
+  assert.deepEqual(calls.frames, [600]);
+  fails = false;
+  clock.now += 2;
+  reader.classAt(LON, LAT, 600);
+  await settle();
+  assert.deepEqual(calls.frames, [600, 600]);
+  assert.equal(reader.classAt(LON, LAT, 600), null);
+  await settle();
+  assert.equal(reader.classAt(LON, LAT, 600), 3);
+  // Once it is there it is not asked for again.
+  clock.now += 10 * ASK_AGAIN_MS;
+  reader.classAt(LON, LAT, 600);
+  await settle();
+  assert.deepEqual(calls.frames, [600, 600]);
+  // Many moments on, the oldest are dropped, and so asked for anew.
+  for (let moment = 1; moment <= 20; moment += 1) {
+    reader.classAt(LON, LAT, moment * 600 + 100_000);
+    await settle();
+  }
+  const asked = calls.frames.length;
+  reader.classAt(LON, LAT, 600);
+  await settle();
+  assert.equal(calls.frames.length, asked + 1);
 });
 
 test("a byte of zero is no precipitation", async () => {

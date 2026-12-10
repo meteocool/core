@@ -1461,7 +1461,7 @@ export class Pilot {
       : input;
     for (let left = flown; left > 1e-6; left -= MAX_DT) state = step(state, asked, Math.min(left, MAX_DT), env);
     // Over the sea the floor is the water; inland water is not told apart from land.
-    this.strain(state, floor, ground === null || ground <= 0, flown);
+    this.strain(state, floor, ground !== null && ground <= 0, flown);
     flexStep(this.structure, {
       load: state.loadFactor, vertical: env.gust.vertical, roll: env.gust.roll, slip: state.slip, speed: state.tas,
       stress: this.damage.stress, flutter: this.damage.flutter, buffet: this.damage.buffet, onGround: state.onGround, still: this.reducedMotion,
@@ -1665,7 +1665,7 @@ export class Pilot {
     if (cause === "ground") return "wing";
     if (cause === "flutter") return "flutter";
     if (cause === "load") return "breakup";
-    if (state.crash && violence !== null && violence >= BLAST_FROM) return "impact";
+    if (state.crash && violence !== null && violence >= BLAST_FROM) return this.damage.touched?.water ? "sea" : "impact";
     return state.crash;
   }
 
@@ -2098,8 +2098,8 @@ export class Pilot {
       : cockpitEye(shaken, this.head, SEAT);
     // What has come off the aircraft, each piece where it has got to, and what burns (damage.ts): nothing for a whole one.
     const ground = this.telemetry.ground;
-    // Over the sea the floor is the water; inland water is not told apart from land.
-    const water = ground === null || ground <= 0;
+    // Over the sea the floor is the water; inland water is not told apart from land. Ground not known yet is land.
+    const water = ground !== null && ground <= 0;
     const flex = flexOf(this.structure, {
       load: state.loadFactor, stress: this.damage.stress, flutter: this.damage.flutter, still: this.reducedMotion,
     });

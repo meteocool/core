@@ -220,11 +220,23 @@ export const SUN_DIRECTION: [number, number, number] = [-0.8, -0.25, 0.55];
 
 function link(context: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
   const program = context.createProgram()!;
-  context.attachShader(program, compile(context, context.VERTEX_SHADER, vertex));
-  context.attachShader(program, compile(context, context.FRAGMENT_SHADER, fragment));
-  context.linkProgram(program);
-  if (!context.getProgramParameter(program, context.LINK_STATUS)) {
-    throw new Error(context.getProgramInfoLog(program) ?? "scenic pass would not link");
+  const shaders: WebGLShader[] = [];
+  try {
+    for (const [type, source] of [[context.VERTEX_SHADER, vertex], [context.FRAGMENT_SHADER, fragment]] as const) {
+      const shader = compile(context, type, source);
+      shaders.push(shader);
+      context.attachShader(program, shader);
+    }
+    context.linkProgram(program);
+    if (!context.getProgramParameter(program, context.LINK_STATUS)) {
+      throw new Error(context.getProgramInfoLog(program) ?? "scenic pass would not link");
+    }
+  } catch (error) {
+    context.deleteProgram(program);
+    throw error;
+  } finally {
+    // Flagged for deletion, a shader lives on for as long as the program it is attached to does.
+    for (const shader of shaders) context.deleteShader(shader);
   }
   return program;
 }

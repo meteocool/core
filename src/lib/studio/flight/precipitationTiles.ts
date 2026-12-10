@@ -39,6 +39,8 @@ export const ASK_AGAIN_MS = 5 * 60_000;
 export const SAME_MOMENT_S = 10 * 60;
 /** How many tiles are kept: a flight crosses a few at most. */
 const KEPT_TILES = 24;
+/** How many frames are kept, the live one and past moments: a pinned time moves on ten minutes at a time. */
+const KEPT_FRAMES = 12;
 
 interface Frame {
   askedAt: number;
@@ -64,13 +66,21 @@ export function makeClassReader(sources: ClassSources) {
   const askFrame = (moment: number | null): Frame => {
     const key = String(moment);
     const known = frames.get(key);
-    const stale = known !== undefined && moment === null && sources.now() - known.askedAt >= ASK_AGAIN_MS;
+    // The live frame is rebuilt every five minutes; a past one that failed or was not there is tried again as late, one that came never.
+    const stale = known !== undefined && (moment === null || known.template === null) && sources.now() - known.askedAt >= ASK_AGAIN_MS;
     if ((known === undefined || stale) && !asking.has(key)) {
       asking.add(key);
       const askedAt = sources.now();
       sources.frame(moment).then((template) => template, () => null).then((template) => {
         asking.delete(key);
+        // Last in line, so that what is dropped for room is the moment asked for longest ago.
+        frames.delete(key);
         frames.set(key, { askedAt, template });
+        while (frames.size > KEPT_FRAMES) {
+          const oldest = frames.keys().next();
+          if (oldest.done) break;
+          frames.delete(oldest.value);
+        }
       });
     }
     return known ?? { askedAt: 0, template: null };

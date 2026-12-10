@@ -29,6 +29,22 @@ test("with no class and no cell the answer is today's inference from the echo, a
   assert.deepEqual(fallingOf({ air: air(45), klass: 0, cell: null }), fallingOf({ air: air(45), klass: null, cell: null }));
 });
 
+test("without a class, rain below freezing glazes only weakly and only just under zero, and is not called freezing rain", () => {
+  // Seven hundred metres up, -5 degrees at the aircraft: the model's rain is still liquid there.
+  const cold = air(45, 700, -15.5);
+  near(cold.temperature, -5, 0.1);
+  const unclassed = fallingOf({ air: cold, klass: null, cell: null });
+  assert.ok(unclassed.rain > 0.3, `${unclassed.rain}`);
+  assert.equal(unclassed.glaze, 0);
+  assert.notEqual(kindOf(unclassed), "freezingRain");
+  // The same air with the class saying rain glazes fully.
+  assert.ok(fallingOf({ air: cold, klass: CLASS.rain, cell: null }).glaze > 0.9);
+  // Just under freezing (-1.5 degrees) it is weak, below the half that makes freezing rain.
+  const brief = fallingOf({ air: air(45, 700, -12), klass: null, cell: null });
+  assert.ok(brief.glaze > 0.2 && brief.glaze < 0.5, `${brief.glaze}`);
+  assert.notEqual(kindOf(brief), "freezingRain");
+});
+
 test("drizzle is the class's drizzle, and rain below freezing glazes on the glass", () => {
   const drizzle = fallingOf({ air: air(35), klass: CLASS.drizzle, cell: null });
   assert.ok(drizzle.drizzle > 0.2 && drizzle.rain === 0);

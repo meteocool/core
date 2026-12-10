@@ -90,6 +90,9 @@ export function cellWeight(distanceKm: number, reachKm: number): number {
   return clamp01(2 - distanceKm / reachKm);
 }
 
+/** The most glaze rain without a class makes: under `kindOf`'s half, so it is felt on the glass but not called freezing rain. */
+const UNCLASSED_GLAZE = 0.4;
+
 /**
  * What is falling at the aircraft.
  *
@@ -107,6 +110,8 @@ export function cellWeight(distanceKm: number, reachKm: number): number {
  * - A cell's hail flag makes hail of its own, inside the cell's reach; its
  *   heavy rain flag makes heavy rain.
  * - Below 22 degrees below freezing the ground's class is not believed.
+ * - Glaze is full only where the class says rain or drizzle. Without a class (the tiles cover Germany only) the model's rain
+ *   is liquid to far below freezing, so it glazes weakly, and only within a few degrees of freezing.
  */
 export function fallingOf({ air, klass, cell }: { air: Air; klass: number | null; cell: CellFlags | null }): Falling {
   const t = air.temperature;
@@ -175,7 +180,12 @@ export function fallingOf({ air, klass, cell }: { air: Air; klass: number | null
   out.heavy = Math.max(out.heavy, ramp(out.rain, 0.65, 0.95));
   // Rain that is below freezing and still liquid: it freezes where it lands.
   const liquid = Math.max(out.rain, out.drizzle);
-  out.glaze = liquid > 0 ? ramp(-t, 0.3, 2) * (1 - ramp(-t, 10, 16)) : 0;
+  // The class says it is freezing rain: full glaze. Without it the model's own rain stays liquid well below freezing,
+  // which is not freezing rain, so it is the exception there: weak, and only just under freezing.
+  const glazing = known && (klass === CLASS.rain || klass === CLASS.drizzle)
+    ? ramp(-t, 0.3, 2) * (1 - ramp(-t, 10, 16))
+    : UNCLASSED_GLAZE * ramp(-t, 0.3, 2) * (1 - ramp(-t, 2, 4));
+  out.glaze = liquid > 0 ? glazing : 0;
   out.hailMm = out.hail > 0 ? hailSizeMm(air.dbz, cell && weight > 0 ? cell.hail : 0) : 0;
   return out;
 }

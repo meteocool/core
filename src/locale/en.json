@@ -658,7 +658,8 @@
         "breakup": "The aircraft broke apart",
         "flutter": "Too fast: the aircraft broke apart",
         "wing": "A wing struck the ground",
-        "impact": "Flew into the ground"
+        "impact": "Flew into the ground",
+        "sea": "Flew into the sea"
       },
       "flaps": {
         "label": "Flaps",

@@ -715,7 +715,6 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
   bool tinted = uStyle == 4;
 #endif
 
-  float empty = 0.0;
   for (float i = 0.0; i < uSteps; i += 1.0) {
     if (i >= count) break;
     vec3 p = origin + direction * (near + dt * (i + dither));
@@ -736,16 +735,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     }
     rayKm = (near + dt * (i + dither)) * stepKm / dt;
     float density = skyDensity(p, field);
-    if (density <= 0.002) {
-      // Nothing for two steps running, and nothing yet seen on this ray: the air ahead is likely as empty, so one step is left out.
-      empty += 1.0;
-      if (empty >= 2.0 && !wrote) {
-        i += 1.0;
-        empty = 0.0;
-      }
-      continue;
-    }
-    empty = 0.0;
+    if (density <= 0.002) continue;
     if (!wrote) {
       gl_FragDepth = depthOf(p);
       wrote = true;
@@ -886,7 +876,9 @@ export function compile(gl: WebGL2RenderingContext, type: number, source: string
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    throw new Error(gl.getShaderInfoLog(shader) ?? "volume shader would not compile");
+    const log = gl.getShaderInfoLog(shader);
+    gl.deleteShader(shader);
+    throw new Error(log ?? "volume shader would not compile");
   }
   return shader;
 }
@@ -1708,11 +1700,23 @@ export function makeCloudsLayer(
   /** A program from these two shaders, linked, its sources kept for its velocity twin (`twinOf`). */
   function linked(context: WebGL2RenderingContext, vertex: string, fragmentSource: string): WebGLProgram {
     const made = context.createProgram()!;
-    context.attachShader(made, compile(context, context.VERTEX_SHADER, vertex));
-    context.attachShader(made, compile(context, context.FRAGMENT_SHADER, fragmentSource));
-    context.linkProgram(made);
-    if (!context.getProgramParameter(made, context.LINK_STATUS)) {
-      throw new Error(context.getProgramInfoLog(made) ?? "volume shader would not link");
+    const shaders: WebGLShader[] = [];
+    try {
+      for (const [type, source] of [[context.VERTEX_SHADER, vertex], [context.FRAGMENT_SHADER, fragmentSource]] as const) {
+        const shader = compile(context, type, source);
+        shaders.push(shader);
+        context.attachShader(made, shader);
+      }
+      context.linkProgram(made);
+      if (!context.getProgramParameter(made, context.LINK_STATUS)) {
+        throw new Error(context.getProgramInfoLog(made) ?? "volume shader would not link");
+      }
+    } catch (error) {
+      context.deleteProgram(made);
+      throw error;
+    } finally {
+      // Flagged for deletion, a shader lives on for as long as the program it is attached to does.
+      for (const shader of shaders) context.deleteShader(shader);
     }
     sources.set(made, { vertex, fragment: fragmentSource });
     return made;
