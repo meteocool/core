@@ -330,8 +330,12 @@ export interface Damage {
   /** How hard it came down, once it has, 0 to 1; and what its wreck still has coming. */
   violence: number | null;
   coming: Coming[];
-  /** Where and when it came down, once it has: the ground under the hull (the world's frame, metres from the hull's middle) and the way it was going over it. */
-  touched?: { born: number; under: Vec3; heading: Vec3 };
+  /**
+   * Where and when it came down, once it has: the ground there (the world's frame, metres from the hull's middle, and left
+   * behind as the hull slides on), the way it was going over it, how far under the hull's middle the ground is now, and
+   * whether it was water.
+   */
+  touched?: { born: number; under: Vec3; heading: Vec3; below: number; water: boolean };
 }
 
 /** What happened in a step, for whoever makes the noise of it: how much of the aircraft went, or how large a blast, 0 to 1. */
@@ -350,6 +354,8 @@ export interface Flight {
   gear: number;
   /** How far under the hull's middle the ground is, metres as the aircraft is drawn over it; null where it is not known. */
   over: number | null;
+  /** Whether the ground under it is water. */
+  water?: boolean;
 }
 
 /** An aircraft with nothing wrong with it. */
@@ -551,7 +557,8 @@ function tear(damage: Damage, piece: AircraftPiece, state: AircraftState, cause:
       turn: hull, spin, born: damage.clock, resting: false,
     }];
   }
-  if (piece !== "tail") {
+  // A wing's fuel takes light where it tears, unless it tears in the water.
+  if (piece !== "tail" && !damage.touched?.water) {
     damage.fires = [
       ...damage.fires,
       { on: "hull", at: root, size: FIRE_M.stump, strength: 0.85, born: damage.clock },
@@ -695,25 +702,31 @@ function impact(damage: Damage, state: AircraftState, flight: Flight, events: Da
     }
   }
   const under: Vec3 = [0, 0, Math.max(0, (flight.over ?? 2) - 1)];
-  damage.touched = { born: damage.clock, under: [0, 0, flight.over ?? 2], heading: headingOf(state) };
+  const water = flight.water === true;
+  damage.touched = { born: damage.clock, under: [0, 0, flight.over ?? 2], heading: headingOf(state), below: flight.over ?? 2, water };
+  // The sea puts out what burned on the hull; what comes off in it is not set alight (see `tear`).
+  if (water) damage.fires = damage.fires.filter((fire) => fire.on !== "hull");
   if (violence >= BLAST_FROM) {
-    // Hard: it goes up where it hits, and what was still on it is thrown clear.
+    // Hard: it goes up where it hits, or on water throws up a column of it (see `shown`), and what was still on it is thrown clear.
     const size = BLAST_M[0] + ((BLAST_M[1] - BLAST_M[0]) * (violence - BLAST_FROM)) / (1 - BLAST_FROM);
-    damage.blasts = [...damage.blasts, { at: under, size, born: damage.clock }];
+    if (!water) damage.blasts = [...damage.blasts, { at: under, size, born: damage.clock }];
     const carried = Math.min(THROWN_ON_MS, (came?.tas ?? 0) * THROWN_ON) * (0.6 + 0.8 * chance(damage));
     for (const piece of ALL) tear(damage, piece, state, null, 1.5 + 2 * violence, carried);
-    damage.fires = [
-      ...damage.fires.filter((fire) => fire.on !== "hull"),
-      { on: "hull", at: [1, 0, 0.6], size: FIRE_M.wreck, strength: 1, born: damage.clock },
-      { on: "hull", at: [-9, 0, 0.4], size: FIRE_M.aft, strength: 0.8, born: damage.clock },
-    ];
+    if (!water) {
+      damage.fires = [
+        ...damage.fires.filter((fire) => fire.on !== "hull"),
+        { on: "hull", at: [1, 0, 0.6], size: FIRE_M.wreck, strength: 1, born: damage.clock },
+        { on: "hull", at: [-9, 0, 0.4], size: FIRE_M.aft, strength: 0.8, born: damage.clock },
+      ];
+    }
+    // On water too: the noise of it is as loud.
     events.push({ kind: "blast", strength: violence });
     return;
   }
   // More gently, it slides: the engines drag along the ground and burn; hard enough, a wing tears off on the way, the
-  // one it came down on first; harder still the tail goes too, and the fuel goes up once it has stopped.
+  // one it came down on first; harder still the tail goes too, and the fuel goes up once it has stopped. On water nothing burns.
   for (const side of [-1, 1]) {
-    if (damage.lost[side < 0 ? "leftWing" : "rightWing"]) continue;
+    if (water || damage.lost[side < 0 ? "leftWing" : "rightWing"]) continue;
     damage.fires = [...damage.fires, { on: "hull", at: [ENGINE[0] - 2, ENGINE[1] * side, ENGINE[2] - 0.8], size: FIRE_M.engine, strength: 0.3 + violence, born: damage.clock }];
   }
   const lean = came?.roll ?? 0;
@@ -722,7 +735,7 @@ function impact(damage: Damage, state: AircraftState, flight: Flight, events: Da
   if (sheds && !damage.lost[low]) damage.coming = [...damage.coming, { at: damage.clock + 0.35 + 0.4 * chance(damage), piece: low }];
   if (violence > SLIDE_BURNS) {
     if (!damage.lost.tail) damage.coming = [...damage.coming, { at: damage.clock + 0.8 + 0.5 * chance(damage), piece: "tail" }];
-    damage.coming = [...damage.coming, { at: damage.clock + 2.4 + chance(damage), blast: AFTER_BLAST_M }];
+    if (!water) damage.coming = [...damage.coming, { at: damage.clock + 2.4 + chance(damage), blast: AFTER_BLAST_M }];
   }
 }
 
@@ -820,6 +833,16 @@ function fall(damage: Damage, state: AircraftState, flight: Flight, dt: number):
   damage.blasts = damage.blasts
     .filter((blast) => damage.clock - blast.born < BLAST_S)
     .map((blast) => (blast.aloft ? blast : { ...blast, at: [blast.at[0] - hull[0] * dt, blast.at[1] - hull[1] * dt, blast.at[2] - hull[2] * dt] as Vec3 }));
+  // So does where it came down: the start of the track it slides.
+  const touched = damage.touched;
+  if (touched) {
+    const { under } = touched;
+    damage.touched = {
+      ...touched,
+      under: [under[0] - hull[0] * dt, under[1] - hull[1] * dt, under[2] - hull[2] * dt],
+      below: flight.over ?? touched.below,
+    };
+  }
   // A fire on a piece that is no longer followed is out of sight; a puff of smoke has thinned away.
   damage.fires = damage.fires.filter((fire) => (fire.on === "hull" || damage.debris.some((piece) => piece.piece === fire.on))
     && !(fire.fades !== undefined && damage.clock - fire.born >= fire.fades));
@@ -888,7 +911,8 @@ export function shown(
 ): {
   pieces: Partial<Record<AircraftPiece, number[] | null>>; lost: Record<string, number[] | null>; effects: AircraftEffects;
 } | null {
-  if (!harmed(damage) && !damage.fires.length && !damage.blasts.length) return null;
+  // Whole and come down with nothing burning, as from a ditching, it still throws up what it came down on.
+  if (!harmed(damage) && !damage.fires.length && !damage.blasts.length && !damage.touched) return null;
   const inward = transpose(rotation(state));
   const places = new Map(damage.debris.map((piece) => [piece.piece, placed(inward, piece, PIECES[piece.piece].centre)]));
   const pieces: Partial<Record<AircraftPiece, number[] | null>> = {};
@@ -930,12 +954,14 @@ export function shown(
   const touched = damage.touched;
   if (touched) {
     const at = apply(inward, touched.under);
+    const to = apply(inward, [0, 0, touched.below]);
     const heading = apply(inward, touched.heading);
     const violence = damage.violence ?? 0;
-    const kind = site.water ? "splash" : state.crash === "gear" ? "sparks" : "dust";
-    effects.impacts = [{ kind, at, size: 6 + 10 * violence, born: touched.born, heading }];
+    const water = site.water || touched.water;
+    const kind = water ? "splash" : state.crash === "gear" ? "sparks" : "dust";
+    effects.impacts = [{ kind, at, to, size: 6 + 10 * violence, born: touched.born, heading }];
     // Where it burns on, smoke stands over the wreck.
-    if (!site.water && violence > SLIDE_BURNS) effects.columns = [{ at, size: 2.2 + 2.5 * violence, born: touched.born + 0.8 }];
+    if (!water && violence > SLIDE_BURNS) effects.columns = [{ at: to, size: 2.2 + 2.5 * violence, born: touched.born + 0.8 }];
   }
   return { pieces, lost, effects };
 }

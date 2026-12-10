@@ -1460,7 +1460,8 @@ export class Pilot {
       ? { ...input, pitch: input.pitch / warp, roll: input.roll / warp, yaw: input.yaw / warp, throttle: input.throttle / warp }
       : input;
     for (let left = flown; left > 1e-6; left -= MAX_DT) state = step(state, asked, Math.min(left, MAX_DT), env);
-    this.strain(state, floor, flown);
+    // Over the sea the floor is the water; inland water is not told apart from land.
+    this.strain(state, floor, ground === null || ground <= 0, flown);
     flexStep(this.structure, {
       load: state.loadFactor, vertical: env.gust.vertical, roll: env.gust.roll, slip: state.slip, speed: state.tas,
       stress: this.damage.stress, flutter: this.damage.flutter, buffet: this.damage.buffet, onGround: state.onGround, still: this.reducedMotion,
@@ -1581,11 +1582,11 @@ export class Pilot {
    * aircraft that has lost a wing or the tail in the air says why from then
    * on.
    */
-  private strain(state: AircraftState, floor: number, dt: number): void {
+  private strain(state: AircraftState, floor: number, water: boolean, dt: number): void {
     const flight = {
       ias: indicatedFromTrue(state.tas, state.altitude), mach: machOf(state.tas, state.altitude), gear: this.telemetry.gear,
-      // The ground under the hull's middle, as far down as the aircraft is drawn over it.
-      over: (state.altitude - floor) * VERTICAL_SCALE,
+      // The ground under the hull's middle, as far down as the aircraft is drawn over it, and whether it is the sea.
+      over: (state.altitude - floor) * VERTICAL_SCALE, water,
     };
     const whole = this.damage.violence === null;
     const before = this.damage;

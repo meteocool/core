@@ -204,7 +204,9 @@ export interface AircraftLamps {
 /** Where an aircraft met the ground and what it met there: all in the hull's frame, the point being the ground under it. */
 export interface AircraftImpact {
   kind: "dust" | "splash" | "sparks";
+  /** Where it came down, and where what came down is now (the track it slid between them): the ground there, in the hull's frame. */
   at: Vec3;
+  to?: Vec3;
   /** How large (metres across) the thing is that came down, and when. */
   size: number;
   born: number;
@@ -756,8 +758,15 @@ uniform vec3 uBreaks;
 // Which breaks are open: the left wing's, the right wing's, the tail's.
 uniform vec3 uTorn;
 #endif
+// For what has come off: how near the eye it begins to go, and from where it is all there, metres; none for the rest.
+uniform vec2 uGone;
 out vec4 colour;
 void main() {
+  // What has come off thins out as it comes at the eye, in a fine stipple, rather than filling the picture.
+  if (uGone.y > 0.0) {
+    float shown = smoothstep(uGone.x, uGone.y, vFar);
+    if (shown < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+  }
   vec4 base = uTextured ? texture(uTexture, vUv) : vec4(uColour, 1.0);
   float facing = dot(normalize(vNormal), uLight);
   float lit = uLighting.x + uLighting.y * max(facing, 0.0) + uLighting.z * max(-facing, 0.0);
@@ -1082,6 +1091,9 @@ export const OUTSIDE_RANGE: [number, number] = [2, 4000];
 /** How near the eye smoke and flame begin to be drawn, and from where in full, metres: none is cut off sharp by the lens's near edge. */
 const INSIDE_FADE: [number, number] = [0.3, 2.5];
 const OUTSIDE_FADE: [number, number] = [2, 12];
+/** How near the eye a piece that has come off begins to go, and from where it is all there, metres: from a seat, and from outside. */
+const INSIDE_GONE: [number, number] = [1, 4];
+const OUTSIDE_GONE: [number, number] = [3, 9];
 
 /** Ambient, lit, turned away; see the shader. */
 const INSIDE_LIGHTING: Vec3 = [0.62, 0.42, 0.1];
@@ -1533,6 +1545,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     aux: [0, 0, 0, 0],
     // Whether the shader has the give as it is (true) or none (for what has come off).
     bent: true,
+    // Whether the shader thins what it draws near the eye (for what has come off).
+    gone: false,
   };
 
   // What every mesh is drawn with alike, for whichever shader draws it.
@@ -1555,6 +1569,16 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     webgl.uniform4f(uniform(using, "uFlex"), flex[0]!, flex[1]!, flex[2]!, flex[3]!);
     webgl.uniform4f(uniform(using, "uAux"), aux[0]!, aux[1]!, aux[2]!, aux[3]!);
     drawing.bent = true;
+    webgl.uniform2f(uniform(using, "uGone"), 0, 0);
+    drawing.gone = false;
+  }
+
+  /** Whether what is drawn next has come off: thinned near the eye if so. Set only when it changes. */
+  function goneBy(using: WebGLProgram, gone: boolean): void {
+    if (drawing.gone === gone) return;
+    const [from, full] = gone ? (drawing.view.inside ? INSIDE_GONE : OUTSIDE_GONE) : [0, 0];
+    context.uniform2f(uniform(using, "uGone"), from, full);
+    drawing.gone = gone;
   }
 
   /*
@@ -1615,6 +1639,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       if (away !== undefined) {
         if (away) {
           bend(shader, false);
+          goneBy(shader, true);
           webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, away.modelView);
           webgl.uniform3f(uniform(shader, "uLight"), away.light[0], away.light[1], away.light[2]);
           if (broken) webgl.uniform1i(uniform(shader, "uKeep"), EVERY_PIECE);
@@ -1631,6 +1656,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
         const keep = keptOf(chunk.pieces, through);
         done |= keep;
         bend(shader, through === hull);
+        goneBy(shader, through !== hull);
         const moved = chunk.part ? through.poser.posed.get(chunk.part) : undefined;
         const light = moved?.light ?? through.light;
         webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, moved?.modelView ?? through.modelView);
@@ -1671,6 +1697,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       const keep = keptOf(chunk.pieces, through);
       done |= keep;
       bend(shader, through === frames[0]);
+      goneBy(shader, through !== frames[0]);
       if (broken) webgl.uniform1i(uniform(shader, "uKeep"), allKept(chunk.pieces, keep) ? EVERY_PIECE : keep);
       const smeared = through.poser.smeared.get(chunk.part!);
       if (smeared) {
@@ -1746,7 +1773,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     perspectiveInto(projection, view.fov, width / Math.max(height, 1), near, far);
     const off = view.pieces;
     const broken = off !== undefined && ("leftWing" in off || "rightWing" in off || "tail" in off);
-    const shader = body(broken, view.fidelity.high);
+    // The skin's paint is for the hull seen from outside; from the seat it fills the picture for nothing seen, so the plain one.
+    const shader = body(broken, view.fidelity.high && !view.inside);
     // A blast lights what is round it for as long as it flashes.
     const glare = view.effects ? blastGlare(view.effects) : 0;
     skyLighting(view.inside ? INSIDE_LIGHTING : OUTSIDE_LIGHTING, view.sunlight, view.daylight, lighting);
