@@ -14,9 +14,13 @@
  * is, is `WeatherView.falling` (lib/studio/flight/precipitation.ts).
  *
  * A bolt is drawn from its stepped leader to its return stroke and its
- * re-strikes, each channel and branch with a glow and a haze round it, thicker
- * and brighter the nearer it is; and a flash that a close strike leaves on the
- * eye, a dark blotch, is drawn over the whole picture.
+ * re-strikes: a white-hot core laid over everything, a blue glow added round
+ * it and a violet haze round that, mostly added light with a little tint laid
+ * over, which is what lets it be seen against white cloud at all. Thicker and brighter the nearer it is, the branches
+ * thinning to their tips; what is inside the cloud is the haze alone, wider,
+ * and the cloud and rain between the eye and it take their share. A flash
+ * that a close strike leaves on the eye, a dark blotch, is drawn over the
+ * whole picture.
  *
  * And behind the engines, where the air is cold enough to freeze their
  * exhaust, a condensation trail each.
@@ -85,8 +89,9 @@ const RAIN: Fall = {
 const RAIN_FAR: Fall = { ...RAIN, count: 1800, box: [240, 160, 100], longest: 6, width: 0.005, alpha: 0.13, seed: 12 };
 /** Rain in between, and large drops, for high fidelity. */
 const RAIN_MID: Fall = { ...RAIN, count: 3600, box: [130, 86, 54], longest: 3.6, width: 0.0035, alpha: 0.18, seed: 17, high: true };
+/** Drizzle: a mist of tiny beads, many and close, hardly drawn out at all. */
 const DRIZZLE: Fall = {
-  of: "drizzle", count: 6200, box: [46, 32, 22], exposure: 1 / 120, longest: 0.7, width: 0.0011, colour: [0.82, 0.86, 0.92], alpha: 0.2,
+  of: "drizzle", count: 9000, box: [40, 28, 20], exposure: 1 / 500, longest: 0.16, width: 0.0009, colour: [0.84, 0.88, 0.94], alpha: 0.3,
   seed: 11, variety: 0.3, sway: 0.05, shade: 0,
 };
 /** Heavy rain on top of the rain: big drops, close and thick. */
@@ -98,13 +103,16 @@ const SNOW: Fall = {
   of: "snow", count: 3200, box: [44, 30, 24], exposure: 1 / 60, longest: 0.35, width: 0.015, colour: [0.97, 0.98, 1], alpha: 0.8,
   seed: 14, variety: 0.9, sway: 0.4, shade: 0.25,
 };
+/** Sleet: wet flakes, grey and half melted, that sway a little, and drops of rain among them (`SLEET_DROPS`). */
 const SLEET: Fall = {
-  of: "sleet", count: 2200, box: [44, 30, 24], exposure: 1 / 200, longest: 0.5, width: 0.0065, colour: [0.8, 0.87, 0.97], alpha: 0.5,
-  seed: 15, variety: 0.5, sway: 0.05, shade: 0.5,
+  of: "sleet", count: 1600, box: [44, 30, 24], exposure: 1 / 60, longest: 0.7, width: 0.0055, colour: [0.74, 0.79, 0.86], alpha: 0.42,
+  seed: 15, variety: 0.7, sway: 0.18, shade: 0.35,
 };
+const SLEET_DROPS: Fall = { ...RAIN, of: "sleet", count: 3200, alpha: 0.3, seed: 18 };
+/** Graupel: small soft white pellets, round and hard-edged, which bounce off the nose (`thrownBack`). */
 const GRAUPEL: Fall = {
-  of: "graupel", count: 1500, box: [44, 30, 24], exposure: 1 / 200, longest: 0.5, width: 0.009, colour: [1, 1, 1], alpha: 0.85,
-  seed: 16, variety: 0.4, sway: 0.03, shade: 1,
+  of: "graupel", count: 2400, box: [44, 30, 24], exposure: 1 / 320, longest: 0.22, width: 0.0042, colour: [0.97, 0.98, 1], alpha: 0.92,
+  seed: 16, variety: 0.35, sway: 0.02, shade: 1,
 };
 const HAIL: Fall = {
   of: "hail", count: 900, box: [50, 36, 26], exposure: 1 / 260, longest: 0.9, width: 0.008, colour: [1, 1, 1], alpha: 0.75,
@@ -121,8 +129,8 @@ const WISPS = { count: 56, box: [640, 360, 240] as Vec3, size: 110 };
 const SHREDS = { count: 64, box: [170, 110, 70] as Vec3, size: 17 };
 /** Curtains of heavy rain: sheets this large (metres across and down) in a box this large, so many at most. */
 const CURTAINS = { count: 6, high: 10, box: [150, 90, 60] as Vec3, size: [26, 48] as const };
-/** Stones and spray thrown back off the nose: how many at most, with high fidelity how many more. */
-const BOUNCES = { hail: [70, 190], spray: [90, 160] } as const;
+/** Stones, pellets and spray thrown back off the nose: how many at most, with high fidelity how many more. */
+const BOUNCES = { hail: [70, 190], spray: [90, 160], graupel: [60, 140] } as const;
 
 /** How long a condensation trail is drawn, metres: as far back as it reads as one from beside the aircraft. */
 const TRAIL_M = 620;
@@ -154,6 +162,7 @@ export function streakLayers(falling: Falling, fidelity: Fidelity): Drawn[] {
     [HEAVY, falling.rain * falling.heavy],
     [SNOW, falling.snow],
     [SLEET, falling.sleet],
+    [SLEET_DROPS, falling.sleet],
     [GRAUPEL, falling.graupel],
     [HAIL, falling.hail],
     [ICE, falling.ice],
@@ -180,6 +189,10 @@ export interface Bolt {
   reveal?: number;
   /** How thick it is drawn against the middle, from how near it is: 1 where not said. */
   thickness?: number;
+  /** How wide it is at each point against the channel, 0 to 1 (lightning.ts `BoltPath.taper`): 1 where not said. */
+  taper?: number[];
+  /** How far inside the cloud each point is, 0 to 1 (lightning.ts `buriedOf`): a glow there, not a line. None where not said. */
+  buried?: number[];
 }
 
 /** The weather to draw this frame. */
@@ -466,8 +479,11 @@ void main() {
   colour = vec4(uColour.rgb * alpha, alpha);
 }`;
 
-/** The floats of a vertex of a bolt: from (3), to (3), corner (2), how far down at each end (2), forks deep (1), reveal, thickness, brightness (3). */
-export const BOLT_FLOATS = 14;
+/**
+ * The floats of a vertex of a bolt: from (3), to (3), corner (2), how far down at each end (2), forks deep (1),
+ * reveal, thickness, brightness (3), width at each end (2), how buried at each end (2).
+ */
+export const BOLT_FLOATS = 18;
 
 /* A bolt is a line of points; each stretch between two is a strip, widened in
    the camera's frame so that it is as wide on the screen near as far. */
@@ -478,25 +494,37 @@ layout(location = 2) in vec2 aCorner;
 layout(location = 3) in vec2 aSpan;
 layout(location = 4) in float aGeneration;
 layout(location = 5) in vec3 aLook;
+layout(location = 6) in vec2 aTaper;
+layout(location = 7) in vec2 aBuried;
 uniform mat4 uModelView;
 uniform mat4 uProjection;
 uniform float uWidth;
+// How much wider this layer is where the bolt is buried in cloud: 0 for the core.
+uniform float uSpread;
+// How thick the cloud and rain are round the eye, 0 to 1: they hide what is far.
+uniform float uVeil;
 out float vAcross;
 out float vDown;
 out float vReveal;
 out float vBright;
+out float vBuried;
+out float vClear;
 void main() {
   vec3 from = (uModelView * vec4(aFrom, 1.0)).xyz;
   vec3 to = (uModelView * vec4(aTo, 1.0)).xyz;
   vec3 at = mix(from, to, aCorner.x);
   vec3 side = normalize(cross(to - from, at) + vec3(1e-6, 0.0, 0.0));
-  // Forks are thinner than the channel they leave.
-  float fork = aGeneration < 0.5 ? 1.0 : (aGeneration < 1.5 ? 0.6 : 0.4);
-  at += side * aCorner.y * uWidth * aLook.y * fork * max(-at.z, 1.0);
+  float buried = mix(aBuried.x, aBuried.y, aCorner.x);
+  float taper = max(mix(aTaper.x, aTaper.y, aCorner.x), 0.05);
+  at += side * aCorner.y * uWidth * aLook.y * taper * (1.0 + uSpread * buried) * max(-at.z, 1.0);
   vAcross = aCorner.y;
   vDown = mix(aSpan.x, aSpan.y, aCorner.x);
   vReveal = aLook.x;
-  vBright = aLook.z;
+  // A thin branch is fainter as well as thinner.
+  vBright = aLook.z * mix(0.45, 1.0, taper);
+  vBuried = buried;
+  // The veil hides a bolt over about 1.5 km at its thickest.
+  vClear = exp(-uVeil * length(at) / 1500.0);
   gl_Position = uProjection * vec4(at, 1.0);
 }`;
 
@@ -506,18 +534,49 @@ in float vAcross;
 in float vDown;
 in float vReveal;
 in float vBright;
+in float vBuried;
+in float vClear;
 uniform vec4 uColour;
 // 0 for a sharp channel, 1 for a glow that fades out like a haze.
 uniform float uSoft;
+// 1 for the core, which is not seen at all where the cloud hides it; 0 for the glow round it, which is dimmed there only.
+uniform float uCore;
+// How much of what is behind it this layer covers: 0 adds its light, 1 lays it over.
+uniform float uCover;
 out vec4 colour;
 void main() {
   // The leader has reached only so far down; beyond it there is nothing yet.
   float reached = 1.0 - smoothstep(vReveal, vReveal + 0.04, vDown);
-  float sharp = pow(1.0 - abs(vAcross), 2.0);
-  float haze = exp(-vAcross * vAcross * 4.0) * (1.0 - abs(vAcross));
-  float k = mix(sharp, haze, uSoft) * uColour.a * vBright * reached;
-  colour = vec4(uColour.rgb * k, k);
+  float across = abs(vAcross);
+  // A flat white-hot middle with a quick edge, or a haze that fades out.
+  float sharp = smoothstep(1.0, 0.35, across);
+  float haze = exp(-across * across * 4.0) * (1.0 - across);
+  float hidden = mix(0.35 * vBuried, vBuried, uCore);
+  float k = min(mix(sharp, haze, uSoft) * uColour.a * vBright * reached * (1.0 - hidden) * vClear, 1.0);
+  colour = vec4(uColour.rgb * k, k * uCover);
 }`;
+
+/**
+ * How much of a far bolt the air round the eye hides, 0 to 1: the cloud's veil, or what is falling, whichever is
+ * thicker. Rain hides a bolt a few kilometres off by half; a cloud, by much more.
+ */
+export function boltVeil(veil: number, falling: Falling): number {
+  const falls = falling.rain + falling.drizzle * 0.6 + falling.snow * 1.5 + falling.sleet + falling.graupel + falling.hail * 0.8;
+  return Math.min(Math.max(veil, Math.min(0.6, falls * 0.35)), 1);
+}
+
+/**
+ * The layers a bolt is drawn in, outermost first: how wide against the distance (radians either side), how much of what is
+ * there it covers (0 adds light to it, 1 lays the colour over it), how soft, whether it is the core, how much wider where
+ * buried, the colour and strength. A haze that covered more would darken a bright sky round the bolt.
+ */
+const BOLT_LAYERS: ReadonlyArray<{
+  width: number; cover: number; soft: number; core: number; spread: number; colour: Vec3; strength: number;
+}> = [
+  { width: 0.05, cover: 0.25, soft: 1, core: 0, spread: 2.5, colour: [0.5, 0.4, 1], strength: 0.4 },
+  { width: 0.012, cover: 0, soft: 1, core: 0, spread: 3, colour: [0.55, 0.62, 1], strength: 0.6 },
+  { width: 0.0028, cover: 1, soft: 0, core: 1, spread: 0, colour: [1, 0.99, 1], strength: 1 },
+];
 
 /** The vertices of every stretch of the bolts, six to a stretch, `BOLT_FLOATS` each. */
 export function boltStrips(bolts: readonly Bolt[]): Float32Array {
@@ -525,11 +584,13 @@ export function boltStrips(bolts: readonly Bolt[]): Float32Array {
   const stretches = bolts.reduce((sum, bolt) => sum + Math.max(bolt.points.length - 1, 0), 0);
   const out = new Float32Array(stretches * 6 * BOLT_FLOATS);
   let at = 0;
-  for (const { points, along, generation = 0, reveal = 1, thickness = 1, brightness } of bolts) {
+  for (const { points, along, generation = 0, reveal = 1, thickness = 1, brightness, taper, buried } of bolts) {
     for (let i = 0; i + 1 < points.length; i += 1) {
       const span = [along?.[i] ?? i / (points.length - 1), along?.[i + 1] ?? (i + 1) / (points.length - 1)];
+      const widths = [taper?.[i] ?? 1, taper?.[i + 1] ?? 1];
+      const hidden = [buried?.[i] ?? 0, buried?.[i + 1] ?? 0];
       for (const [toward, across] of corners) {
-        out.set([...points[i], ...points[i + 1], toward, across, ...span, generation, reveal, thickness, brightness], at);
+        out.set([...points[i], ...points[i + 1], toward, across, ...span, generation, reveal, thickness, brightness, ...widths, ...hidden], at);
         at += BOLT_FLOATS;
       }
     }
@@ -658,7 +719,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
   gl.bindVertexArray(boltArray);
   gl.bindBuffer(gl.ARRAY_BUFFER, boltBuffer);
   const stride = BOLT_FLOATS * 4;
-  for (const [location, size, offset] of [[0, 3, 0], [1, 3, 3], [2, 2, 6], [3, 2, 8], [4, 1, 10], [5, 3, 11]] as const) {
+  for (const [location, size, offset] of [[0, 3, 0], [1, 3, 3], [2, 2, 6], [3, 2, 8], [4, 1, 10], [5, 3, 11], [6, 2, 14], [7, 2, 16]] as const) {
     gl.enableVertexAttribArray(location);
     gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset * 4);
   }
@@ -790,7 +851,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     gl.drawArrays(gl.TRIANGLES, 0, count * 6);
   };
 
-  /** Stones that bounce off the nose, and the spray of heavy rain on it. */
+  /** Stones and graupel that bounce off the nose, and the spray of heavy rain on it. */
   const thrownBack = (view: WeatherView, modelView: Float32Array, projection: Float32Array, falling: Falling, time: number) => {
     if (!view.nose) return;
     const extra = view.fidelity.extra;
@@ -798,6 +859,10 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
       {
         share: falling.hail, most: BOUNCES.hail, width: Math.max(0.006, falling.hailMm * 0.0006),
         colour: [1, 1, 1], alpha: 0.9, rate: 2.2, life: 0.6, shade: 1, seed: 21,
+      },
+      {
+        share: falling.graupel, most: BOUNCES.graupel, width: 0.004,
+        colour: [0.97, 0.98, 1], alpha: 0.85, rate: 2.8, life: 0.45, shade: 1, seed: 23,
       },
       {
         share: falling.rain * falling.heavy, most: BOUNCES.spray, width: 0.003,
@@ -854,28 +919,6 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
       const modelView = new Float32Array(view.modelView);
       const projection = new Float32Array(perspective(view.fov, aspect, 0.3, 60_000));
 
-      // Lightning first: the furthest thing here, behind the rain it lights.
-      if (lit.length) {
-        const strips = boltStrips(lit);
-        gl.blendFunc(gl.ONE, gl.ONE);
-        gl.useProgram(bolt);
-        gl.uniformMatrix4fv(uniform(bolt, "uModelView"), false, modelView);
-        gl.uniformMatrix4fv(uniform(bolt, "uProjection"), false, projection);
-        gl.bindVertexArray(boltArray);
-        gl.bindBuffer(gl.ARRAY_BUFFER, boltBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER, strips, gl.DYNAMIC_DRAW);
-        // A haze round it, a glow in that, and the channel itself in the glow.
-        for (const [wide, soft, strength, colour] of [
-          [0.034, 1, 0.1, [0.5, 0.55, 1]], [0.011, 1, 0.3, [0.6, 0.7, 1]], [0.0022, 0, 1, [0.97, 0.98, 1]],
-        ] as const) {
-          gl.uniform1f(uniform(bolt, "uWidth"), wide);
-          gl.uniform1f(uniform(bolt, "uSoft"), soft);
-          gl.uniform4f(uniform(bolt, "uColour"), colour[0], colour[1], colour[2], strength);
-          gl.drawArrays(gl.TRIANGLES, 0, strips.length / BOLT_FLOATS);
-        }
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      }
-
       gl.bindVertexArray(empty);
       if (trailing) {
         gl.useProgram(trail);
@@ -889,15 +932,39 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
           gl.drawArrays(gl.TRIANGLES, 0, TRAIL_STRETCHES * 6);
         }
       }
-      // Cloud round the eye, over the world and the lightning in it; what is nearer than that goes past in front of it.
+      // Cloud round the eye, over the world; what is nearer than that goes past in front of it.
       gl.useProgram(wash);
       const veil = cloudColour(view.sky);
       for (const [colour, strength] of [
-        [veil, veilAmount * 0.96], [[0.01, 0.05, 0.03], tint * 0.3], [[1, 1, 1], view.flash * 0.6],
+        [veil, veilAmount * 0.96], [[0.01, 0.05, 0.03], tint * 0.3], [[0.86, 0.89, 1], Math.min(view.flash, 1) * 0.72],
       ] as const) {
         if (strength <= 0.003) continue;
         gl.uniform4f(uniform(wash, "uColour"), colour[0] * strength, colour[1] * strength, colour[2] * strength, strength);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      // Lightning over the cloud round the eye, which hides it as far as it is thick, and behind the rain it lights.
+      if (lit.length) {
+        const strips = boltStrips(lit);
+        gl.useProgram(bolt);
+        gl.uniformMatrix4fv(uniform(bolt, "uModelView"), false, modelView);
+        gl.uniformMatrix4fv(uniform(bolt, "uProjection"), false, projection);
+        gl.uniform1f(uniform(bolt, "uVeil"), boltVeil(veilAmount, falling));
+        gl.bindVertexArray(boltArray);
+        gl.bindBuffer(gl.ARRAY_BUFFER, boltBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, strips, gl.DYNAMIC_DRAW);
+        // A violet haze tinting what is there, a blue glow added in it, and the white-hot channel laid over both.
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        for (const layer of BOLT_LAYERS) {
+          gl.uniform1f(uniform(bolt, "uCover"), layer.cover);
+          gl.uniform1f(uniform(bolt, "uWidth"), layer.width);
+          gl.uniform1f(uniform(bolt, "uSoft"), layer.soft);
+          gl.uniform1f(uniform(bolt, "uCore"), layer.core);
+          gl.uniform1f(uniform(bolt, "uSpread"), layer.spread);
+          gl.uniform4f(uniform(bolt, "uColour"), ...layer.colour, layer.strength);
+          gl.drawArrays(gl.TRIANGLES, 0, strips.length / BOLT_FLOATS);
+        }
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindVertexArray(empty);
       }
       if (past) goingPast(view, modelView, projection, falling);
 

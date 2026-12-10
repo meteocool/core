@@ -45,18 +45,34 @@ export interface GlassWeather {
 
 /**
  * What is falling, as the glass shows it: snow sticks, and sleet and graupel
- * a little; rain that freezes glazes; drizzle's drops are about half as large
+ * only a little, since sleet is mostly water and graupel bounces off; rain that freezes glazes, as far as the glaze has built up
+ * (`glazed`; as much as is freezing now where not said); drizzle's drops are about half as large
  * as rain's and heavy rain's a third larger again.
  */
-export function glassWeather(falling: Falling): GlassWeather {
+export function glassWeather(falling: Falling, built?: number): GlassWeather {
   const liquid = falling.drizzle + falling.rain;
   const fine = liquid > 0.01 ? falling.drizzle / liquid : 0;
   return {
-    snow: Math.min(1, falling.snow * 1.2 + falling.sleet * 0.5 + falling.graupel * 0.3),
-    glaze: falling.glaze,
+    snow: Math.min(1, falling.snow * 1.2 + falling.sleet * 0.2 + falling.graupel * 0.15),
+    glaze: built ?? falling.glaze,
     hailMm: falling.hailMm > 0 ? falling.hailMm : 10,
     drop: 1 - 0.45 * fine + 0.35 * falling.heavy,
   };
+}
+
+/** How long clear ice takes to build up on the glass in freezing rain, and to go once out of it, seconds. */
+const GLAZING_S = 25;
+const THAWING_S = 90;
+
+/**
+ * How much clear ice is on the glass, 0 to 1, `dt` seconds on from `glaze`:
+ * it builds up while the rain freezes where it lands (`freezing`, 0 to 1),
+ * the faster the more rain there is (`rain`, 0 to 1), and goes slowly after.
+ */
+export function glazed(glaze: number, freezing: number, rain: number, dt: number): number {
+  const target = Math.min(1, Math.max(freezing, 0) * Math.min(1, 0.4 + Math.max(rain, 0)));
+  const pace = target >= glaze ? GLAZING_S : THAWING_S;
+  return glaze + (target - glaze) * (1 - Math.exp(-Math.max(dt, 0) / pace));
 }
 
 /** How long water takes to come on the glass in rain, seconds. */

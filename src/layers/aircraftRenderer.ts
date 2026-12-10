@@ -318,6 +318,112 @@ void main() {
 }`;
 
 /**
+ * Hail striking the glass, for the glass's shader. Each stone is a smack: a
+ * white-hot core the size of the stone and a flash round it, gone within a
+ * twentieth of a second; then the ice it broke into, a splash of fragments
+ * thrown out from the point and carried off by the air over the glass, and a
+ * smear of slush sliding off after them, all gone within half a second. A
+ * large stone (20 mm and more) now and then leaves a chip, with a star of
+ * cracks round it and an arc or two between them, that stays for several
+ * seconds. Each cell of the glass, 9 cm across, takes a stone now and then on
+ * a clock of its own, the oftener the denser the hail. Needs `hash`, `noise`,
+ * `uTime` and `uFine` from the shader; `p` is metres over the glass, `pixel`
+ * how far over it a pixel goes, `way` the way the air drives what is on it and
+ * `blow` how hard, 0 to 1. Gives the light added (`glow`) and the ice laid
+ * over the glass (`ice`, premultiplied).
+ */
+export const HAIL_HITS = `
+void hailHits(vec2 p, float pixel, vec2 way, float hail, float mm, float blow, out vec3 glow, out vec4 ice) {
+  glow = vec3(0.0);
+  ice = vec4(0.0);
+  const float CELL = 0.09;
+  // A stone across, metres; and how large it is against what dents and cracks.
+  float stone = clamp(mm, 3.0, 70.0) * 0.001;
+  float large = step(20.0, mm) * smoothstep(15.0, 45.0, mm);
+  vec2 home = floor(p / CELL);
+  // In full, the cells round the point too: a splash and a crack reach out of their own.
+  int reach = uFine ? 1 : 0;
+  int specks = uFine ? 7 : 4;
+  for (int i = -reach; i <= reach; i += 1) {
+    for (int j = -reach; j <= reach; j += 1) {
+      vec2 cell = home + vec2(float(i), float(j));
+      // A stone a moment, or none: a moment is half a second to a second and a half.
+      float period = mix(0.5, 1.4, hash(cell + 71.0));
+      float clock = uTime / period + hash(cell + 73.0) * 13.0;
+      float moment = mod(floor(clock), 997.0);
+      vec2 key = cell + vec2(moment * 0.618, moment * 0.347);
+      if (hash(key + 75.0) < hail * 0.45) {
+        // Seconds since it struck, how large it is, and where.
+        float t = fract(clock) * period;
+        float size = stone * (0.6 + 0.8 * hash(key + 77.0));
+        vec2 at = (cell + 0.2 + 0.6 * vec2(hash(key + 79.0), hash(key + 81.0))) * CELL;
+        vec2 d = p - at;
+        float r = length(d);
+        // The smack: a white-hot core and a flash round it.
+        float smack = exp(-t / 0.035);
+        float core = smoothstep(size * 0.5 + pixel, max(size * 0.5 - pixel, 0.0), r);
+        glow += vec3(1.0, 1.0, 0.97) * smack * (core * 2.2 + exp(-r * r / (size * size * 5.0)) * 0.9);
+        if (t < 0.55) {
+          // How far the air has carried what it broke into, metres: faster the harder it blows, picking up speed.
+          vec2 slide = way * (0.04 + 0.5 * blow) * t * t;
+          float fading = 1.0 - smoothstep(0.15, 0.55, t);
+          // The slush: a smear drawn out the way it slides.
+          vec2 s = d - slide * 0.7;
+          float a = dot(s, way) / (size * 1.1 + length(slide) * 0.8);
+          float b = (s.x * way.y - s.y * way.x) / (size * 0.7);
+          float smear = smoothstep(1.0, 0.4, a * a + b * b) * fading * smoothstep(0.0, 0.03, t);
+          ice += vec4(vec3(0.82, 0.87, 0.92), 1.0) * 0.22 * smear * (1.0 - ice.a);
+          // The fragments, thrown out round the point and slowing, then carried off.
+          for (int k = 0; k < 7; k += 1) {
+            if (k >= specks) break;
+            float fk = float(k);
+            float turn = fk * 6.2832 / float(specks) + hash(key + fk * 3.1) * 0.9;
+            float thrown = size * (0.9 + 1.6 * hash(key + fk * 5.3)) * (1.0 - exp(-t / 0.06));
+            vec2 bit = at + vec2(cos(turn), sin(turn)) * thrown + slide * (0.8 + 0.4 * hash(key + fk * 7.7));
+            float radius = max(size * (0.06 + 0.1 * hash(key + fk * 9.1)) * fading, pixel * 0.7 * fading);
+            float there = smoothstep(radius + pixel, max(radius - pixel * 0.5, 0.0), length(p - bit)) * step(0.02, t);
+            ice += vec4(vec3(0.95, 0.97, 1.0), 1.0) * 0.7 * there * (1.0 - ice.a);
+            glow += vec3(0.9, 0.95, 1.0) * there * 0.35 * exp(-t / 0.15);
+          }
+        }
+      }
+      // A large stone's chip: a pit with a star of cracks, which stays some seconds and fades.
+      if (large > 0.0) {
+        float chipClock = uTime / 14.0 + hash(cell + 83.0) * 7.0;
+        float chipMoment = mod(floor(chipClock), 997.0);
+        vec2 chipKey = cell + vec2(chipMoment * 0.618, chipMoment * 0.347) + 31.0;
+        if (hash(chipKey) < hail * 0.06 * large) {
+          float age = fract(chipClock);
+          float left = smoothstep(0.0, 0.01, age) * (1.0 - smoothstep(0.7, 1.0, age));
+          vec2 at = (cell + (uFine ? 0.2 + 0.6 * vec2(hash(chipKey + 1.0), hash(chipKey + 2.0)) : vec2(0.5))) * CELL;
+          vec2 d = p - at;
+          float r = length(d);
+          float pit = stone * 0.3;
+          float turn = atan(d.y, d.x);
+          // Six rays, each in its own sixth of the way round, a little off true and wandering as they go.
+          float sector = floor((turn + 3.1416) / 1.0472);
+          float wander = (noise(vec2(r * 300.0, sector * 3.1 + chipKey.x)) - 0.5) * 0.14;
+          float ray = (sector + 0.5 + (hash(chipKey + sector + 3.0) - 0.5) * 0.5) * 1.0472 - 3.1416 + wander;
+          float longest = min(stone * (1.0 + 1.6 * hash(chipKey + sector + 5.0)), uFine ? CELL * 1.2 : CELL * 0.45);
+          float off = abs(sin(turn - ray)) * r;
+          // Out along the ray only, not back through the pit, and thinning to its tip.
+          float crack = smoothstep(pixel * 1.3, pixel * 0.3, off) * smoothstep(longest, longest * 0.5, r) * step(pit * 0.8, r)
+            * step(0.0, cos(turn - ray));
+          // An arc across some of the sixths, part of the way out.
+          float ring = longest * (0.4 + 0.2 * hash(chipKey + sector + 7.0));
+          float arc = smoothstep(pixel * 1.2, pixel * 0.2, abs(r - ring - wander * stone)) * step(0.7, hash(chipKey + sector + 9.0));
+          float hole = smoothstep(pit + pixel, max(pit - pixel, 0.0), r * (0.85 + 0.3 * noise(vec2(turn * 2.0, chipKey.y))));
+          glow += vec3(0.92, 0.95, 1.0) * left * (max(crack, arc * 0.7) * 0.45 * large + hole * 0.25);
+          // The pit is crushed glass, white and dull; its rim dark where it bends the light away.
+          float rim = smoothstep(pit * 1.5, pit, r) * (1.0 - hole);
+          ice += vec4(vec3(0.85, 0.88, 0.9) * hole, hole * 0.8 + rim * 0.35) * left * (1.0 - ice.a);
+        }
+      }
+    }
+  }
+}`;
+
+/**
  * St Elmo's fire on the glass, for the glass's shader: short discharges, a
  * fraction of a second each, that feel their way out over it in steps, dim,
  * then flash along the whole of their path and flicker out; violet, white at
@@ -639,6 +745,7 @@ vec3 bead(vec2 p, float seed, float amount, float blow, vec2 way) {
   return nearest;
 }
 ${ST_ELMO}
+${HAIL_HITS}
 #endif
 #ifdef BROKEN
 // The pieces this draw is of, a bit each (hull, left wing, right wing, tail); all four for a mesh that is not cut.
@@ -712,8 +819,8 @@ void main() {
     float rings = smoothstep(0.7, 0.95, noise(vec2(turn * 45.0, length(off) * 350.0))) * smoothstep(3.14, 2.9, abs(turn));
     light += vec3(1.0, 0.97, 0.9) * rings * noise(onGlass * 500.0) * pow(toward, 60.0) * 0.6 * uSun;
   }
-  // A flash lights what is on the glass, and the glass itself a little.
-  light += sky * uBolt * 0.06;
+  // A flash lights what is on the glass, and the glass itself: the dirt and the haze on it catch a close one hard.
+  light += sky * uBolt * 0.06 + vec3(0.8, 0.84, 1.0) * uBolt * uBolt * 0.22;
 
   vec4 water = vec4(0.0);
   if (uWet > 0.01) {
@@ -778,27 +885,14 @@ void main() {
     light += glint * cover * (sky * 0.35 + vec3(1.0, 0.97, 0.9) * uSun * pow(toward, 2.0) * 1.2 + vec3(0.9, 0.93, 1.0) * uBolt * 0.7);
   }
 
-  // Hail striking the glass: a white burst, larger for a larger stone, that is gone again at once. Drawn in full, cracks run out of
-  // it for a moment; and a large stone leaves a chip with its cracks that stays a while and fades.
+  // Hail striking the glass: a smack, a splash of ice carried off by the air, and with large stones a chip with cracks (HAIL_HITS).
+  float pixel = length(fwidth(onGlass));
+  vec4 hailIce = vec4(0.0);
   if (uHail > 0.01) {
-    float big = clamp(uHailMm / 40.0, 0.0, 1.0);
-    vec2 g = onGlass / 0.06;
-    vec2 cell = floor(g);
-    float beat = fract(uTime * (0.6 + hash(cell + 33.0)) + hash(cell + 31.0) * 5.0);
-    vec2 d = fract(g) - 0.5 - (vec2(hash(cell + 35.0), hash(cell + 37.0)) - 0.5) * 0.5;
-    float radius = length(d);
-    float turn = atan(d.y, d.x);
-    float spikes = 0.6 + 0.4 * sin(turn * 7.0 + hash(cell) * 20.0);
-    float hit = step(hash(cell + 39.0), uHail * 0.5);
-    light += vec3(0.95) * 0.8 * hit * (1.0 - smoothstep(0.0, 0.2, beat)) * smoothstep((0.1 + 0.12 * big) * spikes + 0.02, 0.0, radius);
-    // Lines out from the point of impact: eight, each a little off true.
-    float cracks = smoothstep(0.05, 0.0, abs(sin(turn * 4.0 + hash(cell + 41.0) * 6.283)) * radius) * smoothstep(0.34, 0.04, radius);
-    if (uFine) light += vec3(0.9) * 0.5 * hit * (1.0 - smoothstep(0.0, 0.35, beat)) * cracks * (0.4 + 0.6 * big);
-    if (big > 0.35) {
-      float chipAge = fract(uTime * 0.04 + hash(cell + 43.0));
-      float chip = step(hash(cell + 45.0), uHail * 0.12 * big) * (1.0 - chipAge);
-      light += vec3(0.7, 0.75, 0.8) * 0.3 * chip * (smoothstep(0.07, 0.0, radius) + (uFine ? 0.6 * cracks : 0.0));
-    }
+    vec3 hailGlow;
+    hailHits(onGlass, pixel, way, uHail, uHailMm, blow, hailGlow, hailIce);
+    light += hailGlow * (0.6 + 0.4 * uDay);
+    hailIce.rgb *= 0.45 + 0.55 * uDay;
   }
 
   // Snow settling on the glass: soft white clumps that grow, slide a little down the way the air takes them, and are swept off.
@@ -823,15 +917,29 @@ void main() {
   }
 
   // St Elmo's fire: short violet discharges finding their way over the glass; a few in a little charge, many in a lot.
-  float pixel = length(fwidth(onGlass));
   if (uCharge > 0.01) light += stElmo(onGlass, pixel, uCharge);
 
   // The water over the glass.
   colour = vec4(water.rgb + colour.rgb * (1.0 - water.a), water.a + colour.a * (1.0 - water.a));
   colour = vec4(snow.rgb + colour.rgb * (1.0 - snow.a), snow.a + colour.a * (1.0 - snow.a));
+  colour = vec4(hailIce.rgb + colour.rgb * (1.0 - hailIce.a), hailIce.a + colour.a * (1.0 - hailIce.a));
   if (uGlaze > 0.01) {
-    // The glaze between the beads: a thin, uneven film that dulls the glass.
-    float film = uGlaze * (0.05 + 0.1 * noise(onGlass * 40.0));
+    // Clear ice: rain frozen as it ran, in ridges along the way the air drove it. It bends the world behind it in waves across
+    // the ridges, catches the light along their crests, and is dulled a little where it is thin and uneven.
+    vec2 runs = vec2(way.y * onGlass.x - way.x * onGlass.y, dot(onGlass, way));
+    float ridges = noise(runs * vec2(70.0, 9.0)) * 0.65 + noise(runs * vec2(190.0, 22.0) + 3.7) * 0.35;
+    if (uRefract) {
+      vec2 bend = vec2(way.y, -way.x) * (ridges - 0.5) * 0.012 * uGlaze;
+      vec2 shift = abs(determinant(perPixel)) > 1e-14 ? inverse(perPixel) * bend : vec2(0.0);
+      shift *= min(1.0, 40.0 / max(length(shift), 1e-3));
+      vec3 behind = texture(uScene, (gl_FragCoord.xy + shift) / uViewport).rgb;
+      float clear = min(0.85, uGlaze * 0.9);
+      colour = vec4(behind * clear + colour.rgb * (1.0 - clear), clear + colour.a * (1.0 - clear));
+    }
+    float crest = smoothstep(0.62, 0.8, ridges) * uGlaze;
+    light += (vec3(0.85, 0.9, 0.97) * (0.15 + 0.35 * uDay) + vec3(1.0, 0.97, 0.9) * uSun * pow(toward, 3.0) + vec3(0.9, 0.93, 1.0) * uBolt)
+      * crest * 0.3;
+    float film = uGlaze * (0.06 + 0.12 * noise(onGlass * 40.0));
     colour = vec4(vec3(0.85, 0.9, 0.95) * (0.4 + 0.6 * uDay) * film + colour.rgb * (1.0 - film), film + colour.a * (1.0 - film));
   }
 
