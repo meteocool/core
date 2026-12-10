@@ -305,6 +305,8 @@ export interface Damage {
   /** How hard it came down, once it has, 0 to 1; and what its wreck still has coming. */
   violence: number | null;
   coming: Coming[];
+  /** Where and when it came down, once it has: the ground under the hull (the world's frame, metres from the hull's middle) and the way it was going over it. */
+  touched?: { born: number; under: Vec3; heading: Vec3 };
 }
 
 /** What happened in a step, for whoever makes the noise of it: how much of the aircraft went, or how large a blast, 0 to 1. */
@@ -602,6 +604,16 @@ function strain(damage: Damage, state: AircraftState, flight: Flight, dt: number
   }
 }
 
+/** The way the aircraft is going over the ground, a unit vector in the world's frame: along its nose where it is all but still. */
+function headingOf(state: AircraftState): Vec3 {
+  const [north, east] = velocityOf(state);
+  const speed = Math.hypot(north, east);
+  if (speed > 1) return [north / speed, east / speed, 0];
+  const nose = apply(rotation(state), [1, 0, 0]);
+  const flat = Math.hypot(nose[0], nose[1]) || 1;
+  return [nose[0] / flat, nose[1] / flat, 0];
+}
+
 /** The aircraft has just met the ground for good: what happens there. */
 function impact(damage: Damage, state: AircraftState, flight: Flight, events: DamageEvent[]): void {
   const violence = violenceOf(state);
@@ -616,6 +628,7 @@ function impact(damage: Damage, state: AircraftState, flight: Flight, events: Da
     }
   }
   const under: Vec3 = [0, 0, Math.max(0, (flight.over ?? 2) - 1)];
+  damage.touched = { born: damage.clock, under: [0, 0, flight.over ?? 2], heading: headingOf(state) };
   if (violence >= BLAST_FROM) {
     // Hard: it goes up where it hits, and what was still on it is thrown clear.
     const size = BLAST_M[0] + ((BLAST_M[1] - BLAST_M[0]) * (violence - BLAST_FROM)) / (1 - BLAST_FROM);
@@ -770,13 +783,25 @@ function placed(inward: Mat3, piece: Pick<Debris, "at" | "turn">, centre: Vec3):
   };
 }
 
+/** What the aircraft came down on, and how much of high fidelity's extra work there is room for. */
+export interface Site {
+  /** Whether the ground it came down on is water. */
+  water?: boolean;
+  extra?: number;
+}
+
+/** How long fuel streams from a wing's stump before it takes light or is gone, seconds. */
+const LEAK_S = 2.5;
+/** How long a piece that has come off is drawn with its trail, seconds. */
+const TRAIL_S = 8;
+
 /**
  * The damage as the aircraft's renderer draws it (`AircraftView.pieces`,
  * `lost` and `effects`), for a hull in `state`; null for an aircraft that
  * is whole and has nothing burning.
  */
 export function shown(
-  damage: Damage, state: AircraftState,
+  damage: Damage, state: AircraftState, site: Site = {},
 ): {
   pieces: Partial<Record<AircraftPiece, number[] | null>>; lost: Record<string, number[] | null>; effects: AircraftEffects;
 } | null {
@@ -796,15 +821,38 @@ export function shown(
     return { at: moved, size, strength: strength * left, born };
   });
   const speed = velocityOf(state);
-  return {
-    pieces,
-    lost,
-    effects: {
-      time: damage.clock,
-      fires,
-      blasts: damage.blasts.map(({ at, size, born, aloft }) => ({ at: aloft ? at : apply(inward, at), size, born })),
-      air: apply(inward, [-speed[0], -speed[1], -speed[2]]),
-      up: apply(inward, [0, 0, -1]),
-    },
+  const effects: AircraftEffects = {
+    time: damage.clock,
+    fires,
+    blasts: damage.blasts.map(({ at, size, born, aloft }) => ({ at: aloft ? at : apply(inward, at), size, born })),
+    air: apply(inward, [-speed[0], -speed[1], -speed[2]]),
+    up: apply(inward, [0, 0, -1]),
+    extra: site.extra ?? 0,
   };
+  // What streams from a wing's stump, and what falls burning or smoking: a piece that is not at rest, for as long as it is seen.
+  const leaks: NonNullable<AircraftEffects["leaks"]> = [];
+  const falling: NonNullable<AircraftEffects["debris"]> = [];
+  for (const piece of damage.debris) {
+    const age = damage.clock - piece.born;
+    if (piece.resting || age > TRAIL_S) continue;
+    const burning = damage.fires.some((fire) => fire.on === piece.piece);
+    falling.push({ at: apply(inward, piece.at), size: piece.piece === "tail" ? 1.1 : 0.9, born: piece.born, burning });
+    if (piece.piece !== "tail" && age < LEAK_S) leaks.push({ at: [-1, (piece.piece === "leftWing" ? -1 : 1) * BREAKS.wingRoot, 0.4], size: 1.4, born: piece.born });
+  }
+  for (const piece of damage.shed) {
+    if (damage.clock - piece.born < TRAIL_S / 2) falling.push({ at: apply(inward, piece.at), size: 0.5, born: piece.born, burning: false });
+  }
+  if (leaks.length) effects.leaks = leaks;
+  if (falling.length) effects.debris = falling;
+  const touched = damage.touched;
+  if (touched) {
+    const at = apply(inward, touched.under);
+    const heading = apply(inward, touched.heading);
+    const violence = damage.violence ?? 0;
+    const kind = site.water ? "splash" : state.crash === "gear" ? "sparks" : "dust";
+    effects.impacts = [{ kind, at, size: 6 + 10 * violence, born: touched.born, heading }];
+    // Where it burns on, smoke stands over the wreck.
+    if (!site.water && violence > SLIDE_BURNS) effects.columns = [{ at, size: 2.2 + 2.5 * violence, born: touched.born + 0.8 }];
+  }
+  return { pieces, lost, effects };
 }

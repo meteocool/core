@@ -28,12 +28,14 @@
  */
 import { BREAKS, cockpitDrives, multiplyInto, parseModel, PartPoser, pieceOf, PIECES, piecesOf, spins, VERTEX_BYTES } from "../lib/studio/flight/model";
 import type { AircraftModel, CockpitDrive, CockpitPose, PartPositions } from "../lib/studio/flight/model";
-import { blastGlare, makeEffectsPass } from "./aircraftEffects";
+import { blastGlare, effectsShown, makeEffectsPass, MAX_SPRITES_HIGH, ownLight } from "./aircraftEffects";
 import type { EffectsPass } from "./aircraftEffects";
 import { perspectiveInto } from "../lib/studio/flight/view";
 import { cloudColour, windowPanes } from "../lib/studio/flight/glass";
 import type { WindowPane } from "../lib/studio/flight/glass";
 import type { Fidelity } from "../lib/studio/flight/fidelity";
+import type { Flex } from "../lib/studio/flight/airframe";
+import type { Vapour } from "../lib/studio/flight/vapour";
 import type { Vec3 } from "../lib/studio/flight/view";
 import { AIRCRAFT_BYTES, AIRCRAFT_MODEL, fetchAsset, forgetAsset } from "../lib/studio/flight/assets";
 
@@ -110,8 +112,15 @@ export interface AircraftView {
    * where it hung. All on where not said.
    */
   lost?: Readonly<Record<string, ArrayLike<number> | null>>;
-  /** What burns and bursts on and round it; nothing where not said. */
+  /** What burns and bursts on and round it, and the lights and the air made visible; nothing where not said. */
   effects?: AircraftEffects;
+  /** How the airframe gives, in the aircraft's frame (lib/studio/flight/airframe.ts); rigid where not said. */
+  flex?: Flex;
+  /** Which way is up in the aircraft's frame, a unit vector: what the paint reflects the sky from. Straight up where not said. */
+  up?: Vec3;
+  /** How wet the hull is, and how iced its leading edges, 0 to 1 each; dry and clear where not said. */
+  wet?: number;
+  ice?: number;
   /** What this frame's drawing may spend (lib/studio/flight/fidelity.ts): `STANDARD` where no flight is behind it. */
   fidelity: Fidelity;
 }
@@ -154,6 +163,46 @@ export interface AircraftEffects {
   up: Vec3;
   /** Without a blast's flash, on the picture and on the aircraft: for a reader who has asked for less motion. With it where not said. */
   calm?: boolean;
+  /** How much of high fidelity's extra work there is room for, 0 to 1 (`Fidelity.extra`): more sprites, finer. None where not said. */
+  extra?: number;
+  /** The aircraft's lights: they are drawn with the rest, and light the cloud and rain ahead. None where not said. */
+  lamps?: AircraftLamps;
+  /** The air made visible round it (lib/studio/flight/vapour.ts). None where not said. */
+  vapour?: Vapour;
+  /** Fuel streaming from where a wing has torn, until it takes light: where, how much (metres across) and since when. */
+  leaks?: Array<{ at: Vec3; size: number; born: number }>;
+  /** What has come off and is burning or smoking on its way down: where it is now, and since when. They trail smoke back down `air`. */
+  debris?: Array<{ at: Vec3; size: number; born: number; burning: boolean }>;
+  /** Where the aircraft has met the ground, by what it came down on: dust and earth, water thrown up, or sparks along the belly. */
+  impacts?: AircraftImpact[];
+  /** A column of smoke that stands over a wreck, for as long as it burns: where it rises from, how wide it is at its foot, since when. */
+  columns?: Array<{ at: Vec3; size: number; born: number }>;
+}
+
+/** The lights an aircraft shows, and the cloud and rain they shine into. */
+export interface AircraftLamps {
+  /** The red and green at the wingtips and the white at the tail; the white strobes; the red beacon; the landing lights. */
+  nav: boolean;
+  strobe: boolean;
+  beacon: boolean;
+  landing: boolean;
+  /** How much cloud or rain there is in the air ahead for the beams to show in, 0 to 1. */
+  beams: number;
+  /** A clock in seconds that only runs forward: what the flashes are timed by. */
+  clock: number;
+  /** How far the wingtips are up of where the model has them, metres (left, right): the lights go with the wing. */
+  tips: [number, number];
+}
+
+/** Where an aircraft met the ground and what it met there: all in the hull's frame, the point being the ground under it. */
+export interface AircraftImpact {
+  kind: "dust" | "splash" | "sparks";
+  at: Vec3;
+  /** How large (metres across) the thing is that came down, and when. */
+  size: number;
+  born: number;
+  /** Which way it was going over the ground, a unit vector in the hull's frame. */
+  heading: Vec3;
 }
 
 /** A live screen: a picture, and the four corners it is stretched over, in the aircraft's frame. */
@@ -191,18 +240,70 @@ uniform vec2 uUvSize;
 out vec3 vNormal;
 out vec2 vUv;
 out float vFar;
-#if defined(BROKEN) || defined(GLASS)
+#if defined(BROKEN) || defined(GLASS) || defined(SKIN)
 // Where the point is on the model as it was built, and from the eye.
 out vec3 vPlace;
 out vec3 vSeen;
 #endif
+#ifdef FLEX
+// The airframe's give (lib/studio/flight/airframe.ts): how far the left and right wingtips are up, the twist at them and how far
+// they are drawn aft; then the engines' nod, how far the tailplane's tips are up and the fin's top is to the right.
+uniform vec4 uFlex;
+uniform vec4 uAux;
+// The model's points moved by the airframe, and the normal turned with them. The wing is a cantilever: the bend grows as the
+// square of the way out it, the twist and the sweep with it; the engines nod about their pylons, the tailplane's tips flap
+// and the fin leans, each more the further it is from where it is held.
+vec3 flexed(vec3 p, inout vec3 n) {
+  float side = p.y < 0.0 ? -1.0 : 1.0;
+  float reach = abs(p.y);
+  vec3 moved = p;
+  // Forward of the tail, outboard of the fuselage's side: the wing, with what hangs on it.
+  float wing = smoothstep(-10.0, -8.0, p.x) * smoothstep(1.9, 2.3, reach);
+  float s = clamp((reach - 2.15) / 14.2, 0.0, 1.0);
+  float shape = s * s * (3.0 - s) * 0.5;
+  float slope = (3.0 * s - 1.5 * s * s) / 14.2 * side;
+  float tip = side < 0.0 ? uFlex.x : uFlex.y;
+  moved.z -= wing * tip * shape;
+  moved.x -= wing * uFlex.w * shape;
+  moved.z -= wing * (p.x + 1.0) * uFlex.z * s;
+  n.y -= wing * (-tip * slope) * n.z;
+  // An engine nods on its pylon, and goes with the wing it hangs from.
+  vec3 pivot = vec3(1.5, side * 5.6, 0.6);
+  vec3 r = p - pivot;
+  float held = 1.0 - smoothstep(2.4, 3.6, length(r * vec3(0.8, 1.0, 1.0)));
+  moved.x += wing * held * r.z * uAux.x;
+  moved.z -= wing * held * r.x * uAux.x;
+  n.x += wing * held * n.z * uAux.x;
+  n.z -= wing * held * n.x * uAux.x;
+  // The tail: behind the wing, the tailplane low and the fin high.
+  float rear = 1.0 - smoothstep(-12.5, -10.5, p.x);
+  float plane = rear * (1.0 - smoothstep(-2.4, -1.4, p.z)) * smoothstep(0.7, 1.2, reach);
+  float t = clamp((reach - 0.9) / 5.4, 0.0, 1.0);
+  moved.z -= plane * uAux.y * t * t;
+  n.y -= plane * (-uAux.y * 2.0 * t / 5.4 * side) * n.z;
+  float fin = rear * smoothstep(-2.0, -3.0, p.z);
+  float h = clamp((-p.z - 1.7) / 6.4, 0.0, 1.0);
+  moved.y += fin * uAux.z * h * h;
+  n.z += fin * uAux.z * 2.0 * h / 6.4 * n.y;
+  return moved;
+}
+#endif
 void main() {
-  vNormal = aNormal;
+  vec3 normal = aNormal;
   vUv = aUv * uUvSize + uUvMin;
-  vec4 place = vec4(aPosition * uSize + uMin, 1.0);
+  vec3 at = aPosition * uSize + uMin;
+#ifdef FLEX
+  vec3 flex = flexed(at, normal);
+  vNormal = normalize(normal);
+  vec4 place = vec4(at, 1.0);
+  vec4 seen = uModelView * vec4(flex, 1.0);
+#else
+  vNormal = normal;
+  vec4 place = vec4(at, 1.0);
   vec4 seen = uModelView * place;
+#endif
   vFar = length(seen.xyz);
-#if defined(BROKEN) || defined(GLASS)
+#if defined(BROKEN) || defined(GLASS) || defined(SKIN)
   vPlace = place.xyz;
   vSeen = seen.xyz;
 #endif
@@ -329,7 +430,7 @@ uniform vec3 uLight;
 uniform vec3 uLighting;
 // Light from a lightning strike, on every face alike.
 uniform vec3 uFlash;
-#if defined(BROKEN) || defined(GLASS)
+#if defined(BROKEN) || defined(GLASS) || defined(SKIN)
 in vec3 vPlace;
 in vec3 vSeen;
 uniform mat4 uModelView;
@@ -343,6 +444,75 @@ float noise(vec2 p) {
   vec2 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+#endif
+#ifdef SKIN
+// The sun and what is up, from the eye; then how much of the sun reaches the aircraft, how light the sky is, how wet and how iced the
+// hull is; then whether it is seen from outside, and how much the skin wrinkles. And the strongest fire or blast, from the eye, and
+// how strongly it lights.
+uniform vec3 uSunView;
+uniform vec3 uUpView;
+uniform vec4 uSkin;
+uniform vec4 uSkinMore;
+uniform vec4 uFire;
+// The sky as a painted hull has it in its flanks: a gradient from the horizon up to blue, and the ground's dull colour below.
+vec3 reflectedSky(vec3 dir) {
+  float h = dot(dir, uUpView);
+  vec3 up = mix(vec3(0.78, 0.86, 0.95), vec3(0.28, 0.5, 0.88), pow(max(h, 0.0), 0.5));
+  vec3 down = mix(vec3(0.62, 0.66, 0.7), vec3(0.2, 0.2, 0.18), smoothstep(0.0, 0.4, -h));
+  return (h > 0.0 ? up : down) * (0.3 + 0.7 * uSkin.y);
+}
+#ifdef HIGH
+// How much of the sun a point under the wing misses, 0 to 1, in the model as it was built: the ray to the sun is followed up to the
+// wing's plane, and the planform (swept back, narrowing out) says whether it hits.
+float underWing(vec3 p, vec3 sun) {
+  if (sun.z > -0.05 || p.z < 0.35) return 0.0;
+  float t = (0.35 - p.z) / sun.z;
+  vec3 h = p + t * sun;
+  float a = abs(h.y);
+  float front = 5.0 - 0.45 * (a - 2.15);
+  float back = -1.5 - 0.22 * (a - 2.15);
+  return step(2.3, a) * step(a, 16.5) * step(back, h.x) * step(h.x, front) * smoothstep(0.0, 0.25, t);
+}
+#endif
+// The painted metal of the hull, lit: Fresnel and the sky in its flanks, the sun's glint, a sheen of wet, ice on the leading edges,
+// skin that wrinkles, and a fire's light on it.
+vec3 painted(vec3 base, float lit, float facing, float alpha) {
+  vec3 model = normalize(vNormal);
+  float wing = smoothstep(-10.0, -8.0, vPlace.x) * smoothstep(1.9, 2.3, abs(vPlace.y));
+  // Skin wrinkles at the wing's root and along the fuselage behind it, as a wing in a hard pull gives them.
+  float root = uSkinMore.y * wing * exp(-(abs(vPlace.y) - 2.3) / 2.5);
+  model = normalize(model + root * 0.55 * vec3(
+    noise(vPlace.xy * 7.0) - 0.5, noise(vPlace.yz * 6.0 + 3.0) - 0.5, noise(vPlace.zx * 8.0 + 7.0) - 0.5));
+  vec3 n = normalize(mat3(uModelView) * model);
+  vec3 eye = normalize(-vSeen);
+  if (dot(n, eye) < 0.0) n = -n;
+  float paint = smoothstep(0.25, 0.7, dot(base, vec3(0.3, 0.59, 0.11))) * uSkinMore.x * min(alpha * 1.4, 1.0);
+  float across = max(dot(n, eye), 0.0);
+  float fresnel = 0.04 + 0.96 * pow(1.0 - across, 5.0);
+  float wet = uSkin.z;
+#ifdef HIGH
+  // Under the wing the sun does not reach: its direct light goes, the sky's stays.
+  float shade = underWing(vPlace, uLight);
+  lit -= uLighting.y * max(facing, 0.0) * shade;
+#else
+  float shade = 0.0;
+#endif
+  vec3 skin = base * (vec3(lit) + uFlash);
+  // The sky in the paint, more of it the more it is wet and the more it is seen edge on.
+  skin = mix(skin, reflectedSky(reflect(-eye, n)), clamp((0.05 + 0.5 * wet) * paint + fresnel * paint * 0.6, 0.0, 0.85));
+  // The sun's glint, sharper and fiercer on a hull that is dry.
+  float shine = mix(70.0, 260.0, wet);
+  float glint = pow(max(dot(n, normalize(normalize(uSunView) + eye)), 0.0), shine) * (shine + 8.0) / 60.0;
+  skin += vec3(1.0, 0.96, 0.88) * glint * uSkin.x * paint * (1.0 - shade) * step(0.0, dot(n, normalize(uSunView)));
+  // Ice on whatever faces forward on the wing and its engines.
+  float ice = uSkin.w * wing * smoothstep(0.3, 0.75, model.x) * (0.75 + 0.25 * noise(vPlace.yz * 9.0));
+  skin = mix(skin, vec3(0.86, 0.9, 0.95) * (lit + 0.2), 0.85 * ice);
+  // What burns lights what faces it.
+  vec3 toFire = uFire.xyz - vSeen;
+  float away = length(toFire);
+  skin += vec3(1.0, 0.45, 0.12) * base * uFire.w * max(dot(n, toFire / max(away, 0.01)), 0.0) / (1.0 + away * away * 0.01);
+  return skin;
 }
 #endif
 #ifdef GLASS
@@ -496,7 +666,12 @@ void main() {
   float alpha = base.a * uOpacity;
   // Never quite gone: a shape in the cloud, which is how an aircraft in one is seen from close behind.
   float fogged = min(1.0 - exp(-vFar * uFog.w), 0.93);
-  colour = vec4(mix(base.rgb * (vec3(lit) + uFlash), uFog.rgb, fogged) * alpha, alpha);
+#ifdef SKIN
+  vec3 shown = painted(base.rgb, lit, facing, alpha);
+#else
+  vec3 shown = base.rgb * (vec3(lit) + uFlash);
+#endif
+  colour = vec4(mix(shown, uFog.rgb, fogged) * alpha, alpha);
 #ifdef GLASS
   vec3 n = normalize(vNormal);
   // Metres over the glass: across and up the windshield, along and up a side window (down is positive, as the model has it).
@@ -683,7 +858,9 @@ void main() {
 }`;
 
 const WHOLE = "#version 300 es\n";
-const BROKEN = "#version 300 es\n#define BROKEN\n";
+/** The hull's own shaders: the airframe flexes, and its paint shines; and with `HIGH`, the wing casts its shadow. */
+const hullShader = (broken: boolean, high: boolean): string =>
+  `#version 300 es\n#define SKIN\n#define FLEX\n${broken ? "#define BROKEN\n" : ""}${high ? "#define HIGH\n" : ""}`;
 /** The most windows ice is drawn on, and the most edges of them all. */
 const MAX_PANES = 8;
 const MAX_EDGES = 64;
@@ -912,6 +1089,9 @@ void main() {
   gl_Position = uProjection * seen;
 }`;
 
+/** Straight up in the aircraft's frame, where its attitude is not said: z is down. */
+const DOWN_IS_UP: Vec3 = [0, 0, -1];
+
 /** What draws the aircraft into one WebGL picture. */
 export interface AircraftRenderer {
   /** Hand over the model, once it is loaded. */
@@ -933,11 +1113,22 @@ export interface AircraftRenderer {
 }
 
 export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftRenderer {
-  const program = compile(context, WHOLE + VERTEX, WHOLE + FRAGMENT);
   const veil = compile(context, VEIL_VERTEX, VEIL_FRAGMENT);
   const screen = compile(context, WHOLE + SCREEN_VERTEX, WHOLE + FRAGMENT);
   /* Made when first needed, and by most flights never: the shader of an aircraft in pieces, and what burns. */
-  let torn: WebGLProgram | null = null;
+  const bodies = new Map<string, WebGLProgram>();
+  /** The hull's shader for what is drawn: whole or in pieces, and in high fidelity or not; each made once, when first wanted. */
+  function body(broken: boolean, high: boolean): WebGLProgram {
+    const key = `${broken ? "broken" : "whole"}-${high ? "high" : "standard"}`;
+    let made = bodies.get(key);
+    if (!made) {
+      const head = hullShader(broken, high);
+      made = compile(context, head + VERTEX, head + FRAGMENT);
+      bodies.set(key, made);
+    }
+    return made;
+  }
+  body(false, false);
   let glass: WebGLProgram | null = null;
   /*
    * The picture behind the windows, copied before the aircraft is drawn, for
@@ -1160,7 +1351,23 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
   };
 
   /** What the aircraft drawn now is drawn with, for what draws its meshes: kept, never made anew. */
-  const drawing = { view: null as unknown as AircraftView, broken: false, glare: 0, flash: 0, fogLight: 1, sweep: 0, calls: 0 };
+  const drawing = {
+    view: null as unknown as AircraftView,
+    broken: false,
+    glare: 0,
+    flash: 0,
+    fogLight: 1,
+    sweep: 0,
+    calls: 0,
+    // What the hull's paint is seen by (see `painted`): the sun and up from the eye, then the sun, the sky, the wet and the ice; the outside and the wrinkles; the fire.
+    sunView: [0, 0, 1] as Vec3,
+    upView: [0, 0, 1] as Vec3,
+    skin: [1, 1, 0, 0],
+    skinMore: [1, 0],
+    fire: [0, 0, 0, 0],
+    flex: [0, 0, 0, 0],
+    aux: [0, 0, 0, 0],
+  };
 
   // What every mesh is drawn with alike, for whichever shader draws it.
   function prepare(using: WebGLProgram): void {
@@ -1173,6 +1380,14 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     webgl.uniform1i(uniform(using, "uTexture"), 0);
     // The cloud the aircraft goes from sight in is the one round the eye, lit as the sky has it: grey in a storm, not white (cloudColour).
     webgl.uniform4f(uniform(using, "uFog"), 0.86 * fogLight, 0.89 * fogLight, 0.92 * fogLight, view.inside ? 0 : view.fog ?? 0);
+    const { sunView, upView, skin, skinMore, fire, flex, aux } = drawing;
+    webgl.uniform3f(uniform(using, "uSunView"), sunView[0], sunView[1], sunView[2]);
+    webgl.uniform3f(uniform(using, "uUpView"), upView[0], upView[1], upView[2]);
+    webgl.uniform4f(uniform(using, "uSkin"), skin[0]!, skin[1]!, skin[2]!, skin[3]!);
+    webgl.uniform4f(uniform(using, "uSkinMore"), skinMore[0]!, skinMore[1]!, 0, 0);
+    webgl.uniform4f(uniform(using, "uFire"), fire[0]!, fire[1]!, fire[2]!, fire[3]!);
+    webgl.uniform4f(uniform(using, "uFlex"), flex[0]!, flex[1]!, flex[2]!, flex[3]!);
+    webgl.uniform4f(uniform(using, "uAux"), aux[0]!, aux[1]!, aux[2]!, aux[3]!);
   }
 
   function place(into: Frame, moved?: ArrayLike<number>): Frame {
@@ -1302,6 +1517,32 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
    * `height` pixels, over what is there and with a depth of its own: what
    * `draw` and `drawInset` both draw once they have set the picture up.
    */
+  /** What the hull's paint and the airframe's give are drawn by this frame: from `view`, into `drawing`. */
+  function paintedBy(view: AircraftView, broken: boolean): void {
+    const m = view.modelView;
+    const upWay = view.up ?? DOWN_IS_UP;
+    for (let i = 0; i < 3; i++) {
+      drawing.sunView[i] = m[i]! * view.light[0] + m[4 + i]! * view.light[1] + m[8 + i]! * view.light[2];
+      drawing.upView[i] = m[i]! * upWay[0] + m[4 + i]! * upWay[1] + m[8 + i]! * upWay[2];
+    }
+    const unit = (value: number | undefined, fallback: number) => Math.min(Math.max(value ?? fallback, 0), 1);
+    const flex = broken ? undefined : view.flex;
+    drawing.skin = [unit(view.sunlight, 1), unit(view.daylight, 1), unit(view.wet, 0), unit(view.ice, 0)];
+    drawing.skinMore = [view.inside ? 0 : 1, flex?.wrinkle ?? 0];
+    // The strongest of what burns, from the eye: it lights the skin that faces it.
+    const burning = view.effects ? ownLight(view.effects) : null;
+    drawing.fire = burning
+      ? [
+        m[0]! * burning.at[0] + m[4]! * burning.at[1] + m[8]! * burning.at[2] + m[12]!,
+        m[1]! * burning.at[0] + m[5]! * burning.at[1] + m[9]! * burning.at[2] + m[13]!,
+        m[2]! * burning.at[0] + m[6]! * burning.at[1] + m[10]! * burning.at[2] + m[14]!,
+        burning.strength,
+      ]
+      : [0, 0, 0, 0];
+    drawing.flex = flex ? [flex.left, flex.right, flex.twist, flex.lead] : [0, 0, 0, 0];
+    drawing.aux = flex ? [flex.nod, flex.tail, flex.fin, flex.wrinkle] : [0, 0, 0, 0];
+  }
+
   function drawAircraft(view: AircraftView, screens: readonly AircraftScreen[], width: number, height: number): number {
     const webgl = context;
     drawing.view = view;
@@ -1319,8 +1560,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     perspectiveInto(projection, view.fov, width / Math.max(height, 1), near, far);
     const off = view.pieces;
     const broken = off !== undefined && ("leftWing" in off || "rightWing" in off || "tail" in off);
-    if (broken) torn ??= compile(context, BROKEN + VERTEX, BROKEN + FRAGMENT);
-    const shader = broken && torn ? torn : program;
+    const shader = body(broken, view.fidelity.high);
     // A blast lights what is round it for as long as it flashes.
     const glare = view.effects ? blastGlare(view.effects) : 0;
     skyLighting(view.inside ? INSIDE_LIGHTING : OUTSIDE_LIGHTING, view.sunlight, view.daylight, lighting);
@@ -1329,6 +1569,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     drawing.glare = glare;
     drawing.flash = flash;
     drawing.fogLight = 0.4 + 0.6 * Math.min(Math.max(view.daylight ?? 1, 0), 1);
+    paintedBy(view, broken);
     prepare(shader);
     webgl.activeTexture(webgl.TEXTURE0);
 
@@ -1411,9 +1652,9 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     webgl.depthMask(false);
     pass(false, clear);
     // What burns, over the aircraft and behind whatever of it is nearer.
-    if (view.effects && (view.effects.fires.length || view.effects.blasts.length)) {
-      effects ??= makeEffectsPass(context, (vertex, fragment) => compile(context, vertex, fragment));
-      effects.draw(view.effects, view.modelView, projection, view.light, view.inside ? INSIDE_FADE : OUTSIDE_FADE);
+    if (view.effects && effectsShown(view.effects)) {
+      effects ??= makeEffectsPass(context, (vertex, fragment) => compile(context, vertex, fragment), MAX_SPRITES_HIGH);
+      effects.draw(view.effects, view.modelView, projection, view.light, view.inside ? INSIDE_FADE : OUTSIDE_FADE, view.fidelity.high);
       drawing.calls++;
     }
     webgl.depthMask(true);
@@ -1486,8 +1727,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       screenTextures.clear();
       for (const buffer of screenBuffers) context.deleteBuffer(buffer);
       context.deleteVertexArray(screenVao);
-      for (const each of [program, veil, screen, torn, glass]) if (each) context.deleteProgram(each);
-      torn = null;
+      for (const each of [...bodies.values(), veil, screen, glass]) if (each) context.deleteProgram(each);
+      bodies.clear();
       glass = null;
       forgetBehind();
       effects?.dispose();

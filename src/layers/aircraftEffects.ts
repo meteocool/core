@@ -18,8 +18,19 @@
  * aircraft where it is nearer (aircraftRenderer.ts). A flame gives light
  * rather than hiding what is behind it, and smoke hides it: one blend does
  * both, each sprite saying how much of it is which.
+ *
+ * Beside what burns, the same sprites draw the aircraft's lights with
+ * their glow (and the beams of its landing lights in cloud and rain), the
+ * air made visible round it (lib/studio/flight/vapour.ts), fuel streaming
+ * from a torn wing, the trails of what falls from it, what a crash throws
+ * up by what it came down on, and the column of smoke over a wreck. A
+ * sprite's `heat` says what it is: 0 to 2 soot, flame and white heat; below
+ * zero a kind of matter (-1 mist, -2 dust, -3 water spray, -4 earth, -5
+ * fuel, -6 haze); from 3 up a light (3 red, 4 green, 5 white, 6 a landing
+ * beam); and a negative `grain` makes the sprite a ring, a shock wave.
  */
-import type { AircraftEffects } from "./aircraftRenderer";
+import { seen } from "../lib/studio/flight/vapour";
+import type { AircraftEffects, AircraftImpact } from "./aircraftRenderer";
 
 type Vec3 = [number, number, number];
 
@@ -27,6 +38,8 @@ type Vec3 = [number, number, number];
 export const SPRITE_FLOATS = 12;
 /** No more are drawn than this, however much burns. */
 export const MAX_SPRITES = 480;
+/** The most that are drawn with all of high fidelity's extra work (`AircraftEffects.extra`). */
+export const MAX_SPRITES_HIGH = 960;
 
 const FLAMES = 7;
 const FLAME_S = 0.55;
@@ -43,11 +56,30 @@ const SWELL_S = 0.13;
 const FLASH_S = 0.3;
 const GLARE_FULL_M = 15;
 const GRAVITY = 9.81;
+/** How long a blast's shock ring is seen, seconds. */
+const RING_S = 0.7;
+/** How long what a crash throws up is seen, seconds. */
+export const IMPACT_S = 12;
+/** What matter a sprite is of (its `heat`, below zero), and the lights (from 3 up). */
+export const MIST = -1;
+export const DUST = -2;
+export const SPRAY = -3;
+export const EARTH = -4;
+export const FUEL = -5;
+export const HAZE = -6;
+export const RED = 3;
+export const GREEN = 4;
+export const WHITE = 5;
+export const BEAM = 6;
 
 const clamp = (value: number, low = 0, high = 1) => Math.min(Math.max(value, low), high);
 const smooth = (t: number) => { const c = clamp(t); return c * c * (3 - 2 * c); };
 /** A number from 0 to 1 that is always the same for the same `n`, and unlike its neighbours'. */
 const chance = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+/** How far a cycle of `period` seconds has got at `time`, 0 to 1. */
+const cycle = (time: number, period: number) => { const c = time / period; return c - Math.floor(c); };
+/** A count that grows with high fidelity's extra work: `base` with none, `base + more` with all. */
+const counted = (base: number, more: number, extra: number) => Math.round(base + more * extra);
 
 /**
  * How far something light has gone after `age` seconds in air moving at
@@ -102,8 +134,11 @@ export function effectSprites(effects: AircraftEffects, out: Float32Array): numb
   const dy = wind > 1e-6 ? air[1] / wind : 0;
   const dz = wind > 1e-6 ? air[2] / wind : 0;
   writing = out;
-  room = Math.min(MAX_SPRITES, Math.floor(out.length / SPRITE_FLOATS));
+  const extra = clamp(effects.extra ?? 0);
+  room = Math.min(MAX_SPRITES + Math.round((MAX_SPRITES_HIGH - MAX_SPRITES) * extra), Math.floor(out.length / SPRITE_FLOATS));
   count = 0;
+  lampSprites(effects);
+  vapourSprites(effects, extra);
 
   for (let number = 0; number < effects.fires.length; number++) {
     const { at, size, strength: asked, born } = effects.fires[number];
@@ -180,12 +215,22 @@ export function effectSprites(effects: AircraftEffects, out: Float32Array): numb
       put(at[0], at[1], at[2], size * (0.9 + 3.5 * age), 0, 0, 0, 2, 0.6 * (1 - age / FLASH_S) ** 2, chance(own), 0, 1);
     }
     if (age < 0.6) put(mx, my, mz, radius * 0.9, 0, 0, 0, 2, 1 - age / 0.6, chance(own + 1), 0.3, 0.5);
-    for (let j = 0; j < LOBES; j++) {
+    if (age < RING_S && !effects.calm) {
+      // The shock wave: a thin ring that outruns the fireball and is gone in under a second.
+      const front = age / RING_S;
+      put(at[0], at[1], at[2], size * (0.5 + 2.6 * (1 - (1 - front) ** 3)), 0, 0, 0, 1, 0.4 * (1 - front) ** 2, chance(own + 2), -1, 0);
+    }
+    const lobes = counted(LOBES, 8, extra);
+    for (let j = 0; j < lobes; j++) {
       const seed = chance(own + 9.1 + j * 5.7);
       const out3 = direction(seed * 71.3 + j);
       const from = radius * 0.5;
+      // The ball rolls: what faces up climbs faster than what faces down, and the head of it mushrooms.
+      const facing = Math.max(0, out3[0] * up[0] + out3[1] * up[1] + out3[2] * up[2]);
+      const rolled = extra > 0 ? facing * size * 0.12 * (1 - Math.exp(-age * 1.2)) : 0;
       put(
-        mx + out3[0] * from, my + out3[1] * from, mz + out3[2] * from, radius * (0.62 + 0.25 * seed), 0, 0, 0,
+        mx + out3[0] * from + up[0] * rolled, my + out3[1] * from + up[1] * rolled, mz + out3[2] * from + up[2] * rolled,
+        radius * (0.62 + 0.25 * seed), 0, 0, 0,
         heat * (0.8 + 0.4 * seed), (0.75 + 0.15 * Math.min(heat, 1)) * fade ** 1.5, seed, 1, 0,
       );
     }
@@ -214,10 +259,72 @@ export function effectSprites(effects: AircraftEffects, out: Float32Array): numb
           (az * speed * slowed - up[2] * GRAVITY * age) * 0.05,
           2 - 0.4 * age, (1 - age / FRAGMENT_S) ** 0.7, seed, 0, 0.5,
         );
+        // A burning piece leaves a trail of smoke along the way it came.
+        const trail = counted(0, 2, extra);
+        for (let k = 1; k <= trail; k++) {
+          const back = Math.max(0, age - k * 0.09);
+          const flownBack = (1 - Math.exp(-back * 0.6)) / 0.6;
+          const fallenBack = 0.5 * GRAVITY * back * back;
+          const windBack = carried(back, 1.5);
+          put(
+            at[0] + ax * speed * flownBack - up[0] * fallenBack + air[0] * windBack,
+            at[1] + ay * speed * flownBack - up[1] * fallenBack + air[1] * windBack,
+            at[2] + az * speed * flownBack - up[2] * fallenBack + air[2] * windBack,
+            size * 0.02 * (1 + 0.5 * k), 0, 0, 0, 0.3, 0.35 * (1 - k / (trail + 1)) * (1 - age / FRAGMENT_S), seed + k, 0.9, 0.3,
+          );
+        }
+      }
+      // Embers: finer and many, flung wider and fading fast.
+      const embers = counted(0, 24, extra);
+      for (let j = 0; j < embers; j++) {
+        const seed = chance(own + 61.7 + j * 3.9);
+        const thrown = direction(seed * 97.1 + j * 2.3);
+        const speed = (5 + 20 * seed) * Math.sqrt(size / 6);
+        const flownEmber = (1 - Math.exp(-Math.min(age, 1.6 + 1.4 * seed) * 0.9)) / 0.9;
+        const fallenEmber = 0.5 * GRAVITY * age * age * 0.6;
+        const windEmber = carried(age, 1.5);
+        put(
+          at[0] + thrown[0] * speed * flownEmber - up[0] * fallenEmber + air[0] * windEmber,
+          at[1] + thrown[1] * speed * flownEmber - up[1] * fallenEmber + air[1] * windEmber,
+          at[2] + thrown[2] * speed * flownEmber - up[2] * fallenEmber + air[2] * windEmber,
+          0.07 + 0.06 * seed, thrown[0] * 0.25, thrown[1] * 0.25, thrown[2] * 0.25,
+          1.6 - 0.9 * (age / FRAGMENT_S), (1 - age / FRAGMENT_S) ** 1.3, seed, 0, 0.5,
+        );
       }
     }
   }
+  leakSprites(effects);
+  debrisSprites(effects, extra);
+  impactSprites(effects, extra);
+  columnSprites(effects, extra);
   return count;
+}
+
+/** Whether there is anything at all for `effectSprites` to make: a drawn aircraft with none of it spends nothing on it. */
+export function effectsShown(effects: AircraftEffects): boolean {
+  return effects.fires.length > 0 || effects.blasts.length > 0 || effects.lamps !== undefined
+    || (effects.vapour !== undefined && seen(effects.vapour)) || (effects.leaks?.length ?? 0) > 0 || (effects.debris?.length ?? 0) > 0
+    || (effects.impacts?.length ?? 0) > 0 || (effects.columns?.length ?? 0) > 0;
+}
+
+/**
+ * The strongest light the aircraft makes of its own at this moment: where, in
+ * the effects' frame, and how bright, 0 to 1 (the skin facing it is lit by it);
+ * nothing where nothing burns.
+ */
+export function ownLight(effects: AircraftEffects): { at: Vec3; strength: number } | null {
+  let best: { at: Vec3; strength: number } | null = null;
+  const offer = (at: Vec3, strength: number) => {
+    if (strength > (best?.strength ?? 0.02)) best = { at, strength };
+  };
+  for (const { at, size, strength, born } of effects.fires) {
+    if (effects.time >= born) offer(at, clamp(strength * 0.35 + size * 0.05) * 0.8);
+  }
+  for (const { at, size, born } of effects.blasts) {
+    const age = effects.time - born;
+    if (age >= 0 && age < 3) offer(at, Math.min(1, size / GLARE_FULL_M) * (1 - age / 3) ** 1.5 * 0.9);
+  }
+  return best;
 }
 
 /** Where `effectSprites` writes its sprites, how many fit, and how many it has written: kept here, so that `put` is made once. */
@@ -262,6 +369,325 @@ function direction(n: number): Readonly<Vec3> {
   directed[1] = flat * Math.sin(round);
   directed[2] = z;
   return directed;
+}
+
+/** Which way is along the ground for a column to lean when there is no wind to say: across `up`. */
+function aside(up: Vec3): Vec3 {
+  const x = up[1];
+  const y = -up[0];
+  const length = Math.hypot(x, y);
+  return length > 1e-4 ? [x / length, y / length, 0] : [0, 1, 0];
+}
+
+/** The aircraft's lights and the glow round them. */
+function lampSprites(effects: AircraftEffects): void {
+  const lamps = effects.lamps;
+  if (!lamps) return;
+  const { clock, tips } = lamps;
+  if (lamps.nav) {
+    put(-3.9, -16.7, -0.5 - tips[0], 0.32, 0, 0, 0, RED, 1, 0.1, 0, 2);
+    put(-3.9, 16.7, -0.5 - tips[1], 0.32, 0, 0, 0, GREEN, 1, 0.2, 0, 2);
+    put(-20.3, 0, -1.6, 0.28, 0, 0, 0, WHITE, 0.85, 0.3, 0, 2);
+  }
+  if (lamps.strobe) {
+    // Two quick flashes a second, the two sides a little apart.
+    for (const [side, offset] of [[-1, 0], [1, 0.07]] as const) {
+      const t = cycle(clock + offset, 1.1);
+      if (t < 0.05 || (t > 0.14 && t < 0.19)) put(-4.1, side * 16.7, -0.55 - tips[side < 0 ? 0 : 1], 1.1, 0, 0, 0, WHITE, 1, 0.4, 0, 3);
+    }
+    if (cycle(clock + 0.3, 1.1) < 0.05) put(-20.4, 0, -1.7, 1, 0, 0, 0, WHITE, 1, 0.5, 0, 3);
+  }
+  if (lamps.beacon) {
+    // Red, turning: seen as a flash from the fin and from the belly.
+    const t = cycle(clock, 1.2);
+    const turned = t < 0.3 ? Math.sin((t / 0.3) * Math.PI) : 0;
+    if (turned > 0.02) {
+      put(-4, 0, -2.3, 0.8, 0, 0, 0, RED, turned, 0.6, 0, 3);
+      put(-4, 0, 2.3, 0.8, 0, 0, 0, RED, turned * 0.8, 0.7, 0, 3);
+    }
+  }
+  if (lamps.landing) {
+    const beams = clamp(lamps.beams);
+    for (const side of [-1, 1]) {
+      put(2.5, side * 4, 0.8, 0.5, 0, 0, 0, WHITE, 1, 0.8, 0, 2);
+      // The cone of light, seen in the cloud and the rain it shines into: a warm streak reaching forward.
+      if (beams > 0.02) {
+        for (let k = 0; k < 4; k++) {
+          put(2.5 + 14 + k * 26, side * (4 + k * 1.2), 0.8 + k * 1.5, 3.2 + k * 2.2, 13 + k * 8, 0, 0, BEAM, 0.16 * beams, 0.9 + k, 0, 0);
+        }
+      }
+    }
+  }
+}
+
+/** The air made visible, on the model's wings and behind it: see lib/studio/flight/vapour.ts for how much of each there is. */
+function vapourSprites(effects: AircraftEffects, extra: number): void {
+  const air = effects.vapour;
+  if (!air) return;
+  const { time } = effects;
+  const flicker = (i: number) => 0.8 + 0.2 * chance(Math.floor(time * 9) + i * 3.1);
+  const sides = [-1, 1];
+  if (air.veil > 0.01) {
+    const n = counted(5, 7, extra);
+    for (const side of sides) {
+      for (let i = 0; i < n; i++) {
+        const y = 3.5 + (9.5 * (i + chance(i * 1.3 + side))) / n;
+        put(-1.3 - 0.28 * (y - 3), side * y, -0.25, 1.5, 1.8, 0, 0, MIST, 0.32 * air.veil * flicker(i + side), chance(i + 7 * side), 1, 0.6);
+      }
+    }
+  }
+  if (air.tips > 0.01) {
+    const n = counted(10, 14, extra);
+    for (const side of sides) {
+      for (let i = 0; i < n; i++) {
+        // A helix that unwinds behind the tip as it goes, thickening and fading.
+        const u = i / n;
+        const turn = u * 16 + time * 9 * side;
+        const radius = 0.15 + 0.7 * u;
+        put(
+          -5 - 46 * u, side * (16.3 - 1.4 * u) + Math.cos(turn) * radius, -0.4 + Math.sin(turn) * radius,
+          0.3 + 0.7 * u, 2.2, 0, 0, MIST, 0.55 * air.tips * (1 - u) ** 0.9, chance(i + side), 0.7, 0.4,
+        );
+      }
+    }
+  }
+  if (air.flaps > 0.01) {
+    const n = counted(4, 6, extra);
+    for (const side of sides) {
+      for (const edge of [4.6, 9.4]) {
+        for (let i = 0; i < n; i++) {
+          const u = i / n;
+          const turn = u * 11 + time * 7 * side + edge;
+          put(
+            -6.4 - 0.28 * (edge - 3) - 24 * u, side * edge + Math.cos(turn) * 0.3 * u, 0.2 + Math.sin(turn) * 0.3 * u,
+            0.25 + 0.5 * u, 2, 0, 0, MIST, 0.4 * air.flaps * (1 - u), chance(i + edge), 0.7, 0.4,
+          );
+        }
+      }
+    }
+  }
+  if (air.cone > 0.01) {
+    // A ring of cloud round the rear fuselage, ragged and shifting: the air gone past the speed of sound there.
+    const n = counted(9, 9, extra);
+    for (let i = 0; i < n; i++) {
+      const round = (i / n) * Math.PI * 2 + time * 0.8;
+      const along = -9.5 - 2.5 * chance(i * 1.9) + Math.sin(time * 5 + i) * 0.25;
+      put(along, Math.cos(round) * 2.5, Math.sin(round) * 2.5, 0.9, 2.6, 0, 0, MIST, 0.4 * air.cone, chance(i), 1, 0.5);
+    }
+  }
+  if (air.mist > 0.01) {
+    const n = counted(5, 8, extra);
+    for (const side of sides) {
+      for (let i = 0; i < n; i++) {
+        const u = cycle(time * 0.9 + i / n, 1);
+        const y = 4 + 10 * chance(i * 2.7 + side);
+        put(
+          -5.2 - 0.28 * (y - 3) - 22 * u, side * y, -0.1 - 0.4 * u, 0.7 + 2.2 * u, 3, 0, 0,
+          MIST, 0.24 * air.mist * (1 - u) * smooth(u / 0.1), chance(i + 5 * side), 1, 0.5,
+        );
+      }
+    }
+  }
+  if (air.haze > 0.01) {
+    const n = counted(4, 4, extra);
+    for (const side of sides) {
+      for (let i = 0; i < n; i++) {
+        const u = cycle(time * 1.4 + i / n, 1);
+        put(-1.2 - 18 * u, side * 5.6, 2.1 - 0.4 * u, 0.7 + 1.6 * u, 2.5, 0, 0, HAZE, 0.16 * air.haze * (1 - u), chance(i + side * 3), 1, 0.2);
+      }
+    }
+  }
+  if (air.spray > 0.01) {
+    const n = counted(6, 10, extra);
+    for (const side of sides) {
+      for (let i = 0; i < n; i++) {
+        const u = cycle(time * 1.6 + i / n, 1);
+        put(
+          -3 - 14 * u, side * 3.6 + side * 1.6 * u, 4.1 - 3.2 * Math.sin(u * Math.PI) * (0.6 + 0.4 * chance(i)),
+          0.5 + 1.8 * u, 3, 0, 0, SPRAY, 0.5 * air.spray * (1 - u) ** 1.2, chance(i + side), 1, 0.4,
+        );
+      }
+    }
+  }
+}
+
+/** Fuel streaming off a torn wing, in a mist that the air takes away. */
+function leakSprites(effects: AircraftEffects): void {
+  if (!effects.leaks) return;
+  const { time, air, up } = effects;
+  for (const { at, size, born } of effects.leaks) {
+    const age = time - born;
+    if (age < 0 || !(size > 0)) continue;
+    const n = 9;
+    for (let j = 0; j < n; j++) {
+      const turn = age * 1.4 + j / n;
+      const u = turn - Math.floor(turn);
+      if (u / 1.4 > age) continue;
+      const seed = chance(born * 3.1 + j * 7.3 + Math.floor(turn));
+      put(
+        at[0] + air[0] * u * 0.5 - up[0] * u * u * 3 + (seed - 0.5) * size * 0.4,
+        at[1] + air[1] * u * 0.5 - up[1] * u * u * 3 + (chance(seed * 9) - 0.5) * size * 0.4,
+        at[2] + air[2] * u * 0.5 - up[2] * u * u * 3,
+        size * (0.2 + 0.9 * u), air[0] * 0.04, air[1] * 0.04, air[2] * 0.04, FUEL, 0.5 * (1 - u), seed, 1, 0.3,
+      );
+    }
+  }
+}
+
+/** What falls from the aircraft, burning or smoking: a head and the trail it leaves down the air. */
+function debrisSprites(effects: AircraftEffects, extra: number): void {
+  if (!effects.debris) return;
+  const { time, air, up } = effects;
+  for (const { at, size, born, burning } of effects.debris) {
+    const age = time - born;
+    if (age < 0 || !(size > 0)) continue;
+    const n = counted(6, 6, extra);
+    for (let k = 0; k < n; k++) {
+      const lag = Math.min(k * 0.11, age);
+      put(
+        at[0] + air[0] * lag * 0.9 + up[0] * lag * 0.6, at[1] + air[1] * lag * 0.9 + up[1] * lag * 0.6, at[2] + air[2] * lag * 0.9 + up[2] * lag * 0.6,
+        size * (0.25 + 0.14 * k), air[0] * 0.03, air[1] * 0.03, air[2] * 0.03,
+        burning && k < 2 ? 1.4 - 0.4 * k : 0.2, 0.7 * (1 - k / (n + 1)) * (burning ? 1 : 0.6), chance(born + k * 5.1), 1, 0.3,
+      );
+    }
+  }
+}
+
+/** What the aircraft threw up where it met the ground: by kind, for as long as it takes to settle. */
+function impactSprites(effects: AircraftEffects, extra: number): void {
+  if (!effects.impacts) return;
+  for (const impact of effects.impacts) {
+    const age = effects.time - impact.born;
+    if (age < 0 || age > IMPACT_S || !(impact.size > 0)) continue;
+    if (impact.kind === "dust") dust(effects, impact, age, extra);
+    else if (impact.kind === "splash") splash(effects, impact, age, extra);
+    else sparks(effects, impact, age, extra);
+  }
+}
+
+/** Height above the ground, metres, of something thrown at `speed` along a direction that is `rise` up, `t` seconds on. */
+const ballistic = (speed: number, rise: number, t: number) => Math.max(0, speed * rise * t - 0.5 * GRAVITY * t * t);
+
+function dust(effects: AircraftEffects, impact: AircraftImpact, age: number, extra: number): void {
+  const { at, size, heading, born } = impact;
+  const { up } = effects;
+  const own = born * 5.9 + at[0] * 1.3 + at[1] * 2.1;
+  const left = 1 - age / IMPACT_S;
+  const along = size * 0.6 * (1 - Math.exp(-age));
+  const puffs = counted(10, 14, extra);
+  for (let j = 0; j < puffs; j++) {
+    const seed = chance(own + j * 9.7);
+    const spread = direction(seed * 31 + j);
+    const reach = (3 + 9 * seed) * Math.sqrt(size / 8) * ((1 - Math.exp(-age * 0.5)) / 0.5) * 0.5;
+    // A cloud over the ground, in along the way the thing came and a little to each side, rising and thinning.
+    const high = (0.6 + 0.12 * size * seed) * Math.min(age * 2, 1) * (1 + age * 0.4);
+    put(
+      at[0] + heading[0] * along + spread[0] * reach + up[0] * high,
+      at[1] + heading[1] * along + spread[1] * reach + up[1] * high,
+      at[2] + heading[2] * along + spread[2] * reach + up[2] * high,
+      size * (0.15 + 0.18 * seed) + age * 0.7, 0, 0, 0, DUST, 0.5 * smooth(age / 0.12) * left ** 1.4, seed, 1, 0.3,
+    );
+  }
+  const clods = counted(4, 10, extra);
+  for (let j = 0; j < clods; j++) {
+    const seed = chance(own + 41.3 + j * 6.1);
+    const t = Math.min(age, 2.5);
+    const thrown = direction(seed * 83 + j);
+    const speed = (5 + 11 * seed) * Math.sqrt(size / 8);
+    const lift = ballistic(speed, Math.abs(thrown[0] * up[0] + thrown[1] * up[1] + thrown[2] * up[2]) + 0.5, t);
+    put(
+      at[0] + thrown[0] * speed * t * 0.7 + up[0] * lift, at[1] + thrown[1] * speed * t * 0.7 + up[1] * lift, at[2] + thrown[2] * speed * t * 0.7 + up[2] * lift,
+      0.12 + 0.2 * seed, 0, 0, 0, EARTH, age < 2.5 ? 1 : left, seed, 0, 0.3,
+    );
+  }
+}
+
+function splash(effects: AircraftEffects, impact: AircraftImpact, age: number, extra: number): void {
+  const { at, size, born } = impact;
+  const { up } = effects;
+  const own = born * 3.7 + at[0] * 1.7 + at[1] * 2.9;
+  const left = 1 - age / IMPACT_S;
+  // The column that goes up and falls in on itself.
+  const rise = size * 1.3 * (1 - Math.exp(-age * 2.4)) * Math.exp(-age * 0.45);
+  const n = counted(6, 8, extra);
+  for (let j = 0; j < n; j++) {
+    const along = (j + 0.5) / n;
+    const seed = chance(own + j * 4.3);
+    put(
+      at[0] + up[0] * rise * along + (seed - 0.5) * size * 0.2, at[1] + up[1] * rise * along + (chance(seed * 7) - 0.5) * size * 0.2, at[2] + up[2] * rise * along,
+      size * (0.22 + 0.2 * along) * (1 + age * 0.15), 0, 0, 0, SPRAY, 0.8 * smooth(age / 0.1) * left ** 1.3 * (1 - 0.4 * along), seed, 1, 0.2,
+    );
+  }
+  const drops = counted(8, 16, extra);
+  for (let j = 0; j < drops; j++) {
+    const seed = chance(own + 29.1 + j * 2.9);
+    const thrown = direction(seed * 53 + j);
+    const speed = (4 + 12 * seed) * Math.sqrt(size / 8);
+    const t = Math.min(age, 3);
+    const height = ballistic(speed, Math.abs(thrown[0] * up[0] + thrown[1] * up[1] + thrown[2] * up[2]) + 0.6, t);
+    put(
+      at[0] + thrown[0] * speed * t * 0.6 + up[0] * height, at[1] + thrown[1] * speed * t * 0.6 + up[1] * height, at[2] + thrown[2] * speed * t * 0.6 + up[2] * height,
+      0.1 + 0.12 * seed, 0, 0, 0, SPRAY, height > 0 || age < 0.5 ? 0.9 : 0, seed, 0, 0.3,
+    );
+  }
+}
+
+/** How long a belly slides, throwing sparks, seconds. */
+const SLIDE_S = 4;
+
+function sparks(effects: AircraftEffects, impact: AircraftImpact, age: number, extra: number): void {
+  const { at, size, heading, born } = impact;
+  const { up } = effects;
+  const own = born * 2.9 + at[0] * 1.1 + at[1] * 3.3;
+  if (age < SLIDE_S) {
+    // Along the ground, as far as the belly has slid: sparks fly off behind it and die as they go.
+    const slid = size * 2.4 * (1 - Math.exp(-age * 0.8));
+    const n = counted(14, 22, extra);
+    for (let j = 0; j < n; j++) {
+      const seed = chance(own + j * 3.1);
+      const life = cycle(age * 2.2 + seed, 1);
+      const back = life * size * 0.6;
+      const side = (chance(seed * 17) - 0.5) * size * 0.5;
+      const lift = Math.sin(life * Math.PI) * (0.4 + 1.6 * seed);
+      put(
+        at[0] + heading[0] * (slid - back) - heading[1] * side + up[0] * lift,
+        at[1] + heading[1] * (slid - back) + heading[0] * side + up[1] * lift,
+        at[2] + heading[2] * (slid - back) + up[2] * lift,
+        0.06 + 0.05 * seed, -heading[0] * 0.9, -heading[1] * 0.9, -heading[2] * 0.9, 2 - 1.1 * life, (1 - life) ** 0.8 * (1 - age / SLIDE_S), seed, 0, 0.3,
+      );
+    }
+  }
+  // And the dust the belly raises.
+  dust(effects, { ...impact, size: impact.size * 0.5 }, age, 0);
+}
+
+/** A column of smoke over a wreck that stands for as long as it burns: puffs that rise, widen and lean off. */
+function columnSprites(effects: AircraftEffects, extra: number): void {
+  if (!effects.columns) return;
+  const { time, air, up } = effects;
+  const wind = Math.hypot(air[0], air[1], air[2]);
+  const lean: Vec3 = wind > 1 ? [air[0] / wind, air[1] / wind, air[2] / wind] : aside(up);
+  const bend = Math.min(wind, 6) * 0.3 + 1;
+  const period = 16;
+  for (const { at, size, born } of effects.columns) {
+    const age = time - born;
+    if (age < 0 || !(size > 0)) continue;
+    const n = counted(14, 14, extra);
+    for (let j = 0; j < n; j++) {
+      const turn = age / period + j / n;
+      const phase = turn - Math.floor(turn);
+      if (phase * period > age) continue;
+      const seed = chance(born * 1.7 + j * 5.3 + Math.floor(turn) * 2.9);
+      const height = phase * size * 10;
+      const leaned = phase * phase * size * 3 * bend;
+      put(
+        at[0] + up[0] * height + lean[0] * leaned + (seed - 0.5) * size * 0.4,
+        at[1] + up[1] * height + lean[1] * leaned + (chance(seed * 13) - 0.5) * size * 0.4,
+        at[2] + up[2] * height + lean[2] * leaned,
+        size * (0.45 + 1.6 * phase), 0, 0, 0, 0, 0.7 * smooth(phase / 0.08) * (1 - phase) ** 1.2 * smooth(age / 2), seed, 1, 0.2,
+      );
+    }
+  }
 }
 
 const VERTEX = `#version 300 es
@@ -327,11 +753,55 @@ float noise(vec2 p) {
 void main() {
   float body = 1.0 - length(vAt);
   if (body <= 0.0 || vOpacity <= 0.0) discard;
+  if (vHeat >= 2.5) {
+    // A light: a bright core and a glow, added to what is behind it. 3 red, 4 green, 5 white, 6 a beam of landing light.
+    if (vHeat > 5.5) {
+      float beam = smoothstep(0.0, 0.8, body) * (1.0 - abs(vAt.x) * 0.6);
+      float a = beam * vOpacity;
+      colour = vec4(vec3(1.0, 0.9, 0.7) * a, a * 0.12);
+      return;
+    }
+    vec3 tint = vHeat < 3.5 ? vec3(1.0, 0.08, 0.04) : (vHeat < 4.5 ? vec3(0.1, 1.0, 0.25) : vec3(0.95, 0.97, 1.0));
+    float core = smoothstep(0.55, 1.0, body);
+    float a = (pow(body, 2.4) * 0.7 + core) * vOpacity;
+    colour = vec4(mix(tint, vec3(1.0), core * 0.6) * a, a * 0.1);
+    return;
+  }
+  if (vGrain < -0.5) {
+    // A shock wave: a thin bright ring that is thinner as it thins.
+    float r = length(vAt);
+    float ring = smoothstep(0.62, 0.9, r) * (1.0 - smoothstep(0.9, 1.0, r));
+    float a = ring * vOpacity;
+    colour = vec4(vec3(1.0, 0.85, 0.6) * a, a * 0.3);
+    return;
+  }
+  // Fading billows are eaten into more: the same lobe thins to tatters rather than to a plain smaller disc.
+  float eaten = vGrain * (1.0 + (1.0 - vOpacity) * 1.2);
   // The grain as round on a sprite drawn out as on a round one.
   vec2 q = vec2(vAt.x * vLong, vAt.y);
   float grain = noise(q * 2.3 + vSeed * 37.0) * 0.65 + noise(q * 5.1 - vSeed * 11.0) * 0.35;
+#ifdef HIGH
+  grain = grain * 0.8 + noise(q * 11.0 + vSeed * 5.0) * 0.2;
+#endif
+  if (vHeat <= -0.5) {
+    // Matter that is not smoke or fire: mist, dust, spray, earth, fuel, warm air. Tinted, lit from the sun side, and lighter for it.
+    float code = -vHeat;
+    float thick = smoothstep(0.0, 0.6, body + eaten * (grain - 0.55) * 0.9) * smoothstep(0.0, 0.12, body);
+    vec3 tint = code < 1.5 ? vec3(0.93, 0.95, 0.98)
+      : (code < 2.5 ? vec3(0.62, 0.55, 0.45)
+      : (code < 3.5 ? vec3(0.86, 0.9, 0.94)
+      : (code < 4.5 ? vec3(0.22, 0.17, 0.12)
+      : (code < 5.5 ? vec3(0.9, 0.88, 0.8) : vec3(1.0, 0.9, 0.8)))));
+    float lit = 0.75 + 0.3 * dot(vAcross, uSun);
+#ifdef HIGH
+    lit += 0.15 * dot(vAcross, uSun) * grain;
+#endif
+    float a = thick * vOpacity;
+    colour = vec4(tint * lit * a, a * (code > 5.5 ? 0.3 : 1.0));
+    return;
+  }
   // Billows eat into the edge; a plain glow just falls away.
-  float density = smoothstep(0.0, 0.6, body + vGrain * (grain - 0.62) * 0.9) * smoothstep(0.0, 0.12, body);
+  float density = smoothstep(0.0, 0.6, body + eaten * (grain - 0.62) * 0.9) * smoothstep(0.0, 0.12, body);
   float alpha = density * vOpacity;
   // Hotter in the thick of it, and patchy: the cooler patches are the first to turn to soot.
   float heat = vHeat * mix(1.0, 0.45 + 0.75 * grain + 0.35 * body, vGrain);
@@ -353,28 +823,37 @@ export interface EffectsPass {
    * fades in.
    * Leaves the blend on, the depth read and not written.
    */
-  draw(effects: AircraftEffects, modelView: ArrayLike<number>, projection: ArrayLike<number>, light: Vec3, near: [number, number]): void;
+  draw(effects: AircraftEffects, modelView: ArrayLike<number>, projection: ArrayLike<number>, light: Vec3, near: [number, number], high?: boolean): void;
   /**
    * Draw `count` sprites made already (`effectSprites`'s, `SPRITE_FLOATS`
    * each, in `sprites`), as `draw` does; tested against the depth there, or
    * over everything where `depth` is false.
    */
   drawSprites(
-    sprites: Float32Array, count: number, modelView: ArrayLike<number>, projection: ArrayLike<number>, light: Vec3, near: [number, number], depth?: boolean,
+    sprites: Float32Array, count: number, modelView: ArrayLike<number>, projection: ArrayLike<number>, light: Vec3, near: [number, number],
+    depth?: boolean, high?: boolean,
   ): void;
   dispose(): void;
 }
 
-export function makeEffectsPass(gl: WebGL2RenderingContext, compile: (vertex: string, fragment: string) => WebGLProgram): EffectsPass {
-  const program = compile(VERTEX, FRAGMENT);
-  const uniforms = Object.fromEntries(
-    ["uModelView", "uProjection", "uNear", "uSun"].map((name) => [name, gl.getUniformLocation(program, name)]),
-  );
+/** The fragment shader with the finer grain and the stronger lighting of high fidelity. */
+const FRAGMENT_HIGH = FRAGMENT.replace("#version 300 es", "#version 300 es\n#define HIGH");
+
+export function makeEffectsPass(
+  gl: WebGL2RenderingContext, compile: (vertex: string, fragment: string) => WebGLProgram, capacity = MAX_SPRITES,
+): EffectsPass {
+  const names = ["uModelView", "uProjection", "uNear", "uSun"];
+  const locate = (program: WebGLProgram) => Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
+  const standard = compile(VERTEX, FRAGMENT);
+  const standardUniforms = locate(standard);
+  // Only a reader who asked for high fidelity pays for its variant.
+  let fine: WebGLProgram | null = null;
+  let fineUniforms = standardUniforms;
   const vao = gl.createVertexArray()!;
   const buffer = gl.createBuffer()!;
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, MAX_SPRITES * SPRITE_FLOATS * 4, gl.DYNAMIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, capacity * SPRITE_FLOATS * 4, gl.DYNAMIC_DRAW);
   for (let i = 0; i < 3; i++) {
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i, 4, gl.FLOAT, false, SPRITE_FLOATS * 4, i * 16);
@@ -382,10 +861,10 @@ export function makeEffectsPass(gl: WebGL2RenderingContext, compile: (vertex: st
   }
   gl.bindVertexArray(null);
   gl.bindBuffer(gl.ARRAY_BUFFER, null);
-  const sprites = new Float32Array(MAX_SPRITES * SPRITE_FLOATS);
-  const sorted = new Float32Array(MAX_SPRITES * SPRITE_FLOATS);
-  const depth = new Float32Array(MAX_SPRITES);
-  const order = new Uint16Array(MAX_SPRITES);
+  const sprites = new Float32Array(capacity * SPRITE_FLOATS);
+  const sorted = new Float32Array(capacity * SPRITE_FLOATS);
+  const depth = new Float32Array(capacity);
+  const order = new Uint16Array(capacity);
   /** The first so many of `order`, each made once; and the farther of two first. */
   const firsts: Uint16Array[] = [];
   const farther = (a: number, b: number) => depth[a] - depth[b];
@@ -393,9 +872,9 @@ export function makeEffectsPass(gl: WebGL2RenderingContext, compile: (vertex: st
   const projectionIn = new Float32Array(16);
 
   function drawSprites(
-    sprites: Float32Array, made: number, modelView: ArrayLike<number>, projection: ArrayLike<number>, light: Vec3, near: [number, number], tested = true,
+    sprites: Float32Array, made: number, modelView: ArrayLike<number>, projection: ArrayLike<number>, light: Vec3, near: [number, number], tested = true, high = false,
   ): void {
-    const count = Math.min(made, MAX_SPRITES);
+    const count = Math.min(made, capacity);
     if (!count) return;
     // The farthest first: smoke covers what is behind it, and has to be laid over it. Nothing made anew: drawn every frame.
     for (let i = 0; i < count; i++) {
@@ -412,6 +891,12 @@ export function makeEffectsPass(gl: WebGL2RenderingContext, compile: (vertex: st
     const sunX = modelView[0] * light[0] + modelView[4] * light[1] + modelView[8] * light[2];
     const sunY = modelView[1] * light[0] + modelView[5] * light[1] + modelView[9] * light[2];
 
+    if (high && !fine) {
+      fine = compile(VERTEX, FRAGMENT_HIGH);
+      fineUniforms = locate(fine);
+    }
+    const program = high && fine ? fine : standard;
+    const uniforms = high && fine ? fineUniforms : standardUniforms;
     gl.useProgram(program);
     modelViewIn.set(modelView);
     projectionIn.set(projection);
@@ -433,8 +918,8 @@ export function makeEffectsPass(gl: WebGL2RenderingContext, compile: (vertex: st
   }
 
   return {
-    draw(effects, modelView, projection, light, near) {
-      drawSprites(sprites, effectSprites(effects, sprites), modelView, projection, light, near);
+    draw(effects, modelView, projection, light, near, high = false) {
+      drawSprites(sprites, effectSprites(effects, sprites), modelView, projection, light, near, true, high);
     },
 
     drawSprites,
@@ -442,7 +927,8 @@ export function makeEffectsPass(gl: WebGL2RenderingContext, compile: (vertex: st
     dispose() {
       gl.deleteBuffer(buffer);
       gl.deleteVertexArray(vao);
-      gl.deleteProgram(program);
+      gl.deleteProgram(standard);
+      if (fine) gl.deleteProgram(fine);
     },
   };
 }
