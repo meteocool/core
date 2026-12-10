@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cloudBudget, OCTAVES_MOST, SKY_TAPS_MOST, STANDARD_BUDGET, STEPS_EXTRA, SUN_TAPS_MOST } from "../../src/lib/studio/flight/cloudBudget.ts";
+import {
+  cloudBudget, OCTAVES_MOST, SKY_STEP_COARSEST_KM, SKY_STEP_FINEST_KM, SKY_STEP_GROWS_KM, SKY_STEP_KM, SKY_STEP_LONGEST_KM, SKY_TAPS_MOST,
+  skyStepAt, skyStepKm, STANDARD_BUDGET, STEPS_EXTRA, SUN_TAPS_MOST,
+} from "../../src/lib/studio/flight/cloudBudget.ts";
 import { fidelityOf, STANDARD } from "../../src/lib/studio/flight/fidelity.ts";
 import { QUALITY_LEAST } from "../../src/lib/studio/flight/sharpness.ts";
 
@@ -49,4 +52,31 @@ test("the looks are whole numbers, which the shader counts its loops in", () => 
 
 test("at the least extra work a machine that is struggling still gets more steps than standard", () => {
   assert.ok(cloudBudget(fidelityOf(true, QUALITY_LEAST)).stepShare > 1);
+});
+
+test("standard fidelity at full detail steps the usual few hundred metres beside the eye", () => {
+  assert.equal(skyStepKm(1, STANDARD_BUDGET), SKY_STEP_KM);
+});
+
+test("high fidelity steps more finely than standard beside the eye, but never below the finest step", () => {
+  const high = skyStepKm(1, cloudBudget(fidelityOf(true, 1)));
+  assert.ok(high < SKY_STEP_KM);
+  assert.ok(high >= SKY_STEP_FINEST_KM);
+});
+
+test("less detail makes the step longer, up to the coarsest", () => {
+  let last = 0;
+  for (const detail of [1, 0.8, 0.6, 0.4, 0.2, 0]) {
+    const step = skyStepKm(detail, STANDARD_BUDGET);
+    assert.ok(step >= last);
+    assert.ok(step <= SKY_STEP_COARSEST_KM);
+    last = step;
+  }
+});
+
+test("a step is twice its length beside the eye at the distance it grows by, and never longer than the longest", () => {
+  assert.equal(skyStepAt(0.3, 0), 0.3);
+  assert.ok(Math.abs(skyStepAt(0.3, SKY_STEP_GROWS_KM) - 0.6) < 1e-9);
+  assert.equal(skyStepAt(0.3, 1000), SKY_STEP_LONGEST_KM);
+  assert.equal(skyStepAt(0.3, -5), 0.3);
 });
