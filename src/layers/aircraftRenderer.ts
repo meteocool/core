@@ -139,6 +139,13 @@ export interface CockpitGlass {
   hail: number;
   charge: number;
   frost?: number;
+  /** Snow stuck to the glass, and rain frozen on it, 0 to 1 each; none where not said. */
+  snow?: number;
+  glaze?: number;
+  /** The hail's stones across, millimetres: how large its bursts are and whether the large ones leave chips; 10 where not said. */
+  hailMm?: number;
+  /** How large the drops are against rain's: under 1 for drizzle's fine ones, over 1 for heavy rain's; 1 where not said. */
+  drop?: number;
   /** Water drawn in full, or more cheaply for a device that is short of frames; in full where not said. */
   fine?: boolean;
 }
@@ -523,6 +530,11 @@ uniform float uSpeed;
 uniform float uWet;
 uniform float uHail;
 uniform float uCharge;
+// Snow stuck to the glass and rain frozen on it, 0 to 1 each; the hail's stones across, mm; how large the drops are against rain's, 1 for rain.
+uniform float uSnow;
+uniform float uGlaze;
+uniform float uHailMm;
+uniform float uDrop;
 // How much of the sun gets to the glass, how light the sky is, and lightning on it, 0 to 1 each.
 uniform float uSun;
 uniform float uDay;
@@ -578,10 +590,12 @@ vec3 beadFrom(vec2 p, vec2 home, float seed, float amount, float blow, vec2 way)
   float pace = (0.015 + 0.11 * pow(hash(cell + 3.1), 2.5)) * (1.0 + 2.5 * blow);
   float life = fract(uTime * pace + hash(cell) * 7.0);
   // Mostly small ones, now and then a large one.
-  float largest = 0.07 + 0.27 * pow(hash(cell + 5.7), 2.0);
+  // Drizzle's are fine and many, heavy rain's fat (uDrop).
+  float largest = min((0.07 + 0.27 * pow(hash(cell + 5.7), 2.0)) * uDrop, 0.46);
   float grows = 0.05 + 0.55 * hash(cell + 6.3);
   // How long it takes to go, seconds: most within a second or two, some in a blink, some drying away over several; sooner when blown off.
-  float going = mix(0.08, 7.0, pow(hash(cell + 7.9), 2.2)) * (1.0 - 0.7 * blow);
+  // Rain that freezes on the glass stays where it falls.
+  float going = mix(0.08, 7.0, pow(hash(cell + 7.9), 2.2)) * (1.0 - 0.7 * blow) * (1.0 + 8.0 * uGlaze);
   float gone = smoothstep(1.0 - min(0.85, going * pace), 1.0, life);
   // Drying, it shrinks slowly at first and then is gone; one that goes in a blink just goes.
   float size = largest * (0.35 + 0.65 * smoothstep(0.0, grows, life)) * smoothstep(0.0, 0.03, life) * sqrt(max(1.0 - gone, 0.0));
@@ -589,7 +603,7 @@ vec3 beadFrom(vec2 p, vec2 home, float seed, float amount, float blow, vec2 way)
   // Standing, only the big ones run, and slowly.
   float runs = blow + (1.0 - blow) * 0.25 * smoothstep(0.24, 0.3, size);
   // How far it goes before it is gone, cells: some hardly move, some run a long way; picking up speed as it goes.
-  float travel = runs * mix(0.05, 2.0, pow(hash(cell + 15.0), 1.6)) * mix(life, life * life, 0.5);
+  float travel = runs * mix(0.05, 2.0, pow(hash(cell + 15.0), 1.6)) * mix(life, life * life, 0.5) * (1.0 - 0.85 * uGlaze);
   // Drawn coarse, no cell but its own is looked in: none runs out of it.
   if (!uFine) travel = min(travel, 0.3);
   vec2 centre = home + 0.5 + (vec2(hash(cell + 1.3), hash(cell + 2.9)) - 0.5) * max(0.0, 0.9 - 2.0 * largest) + way * travel;
@@ -741,7 +755,7 @@ void main() {
       float across = fract(lane) - 0.5 - (hash(vec2(id, 1.7)) - 0.5) * 0.4 + 0.08 * sin(q.y * 60.0 + id);
       float edge = min(fwidth(across / thick) * 1.5, 0.5);
       float stream = step(hash(vec2(id, floor(along))), uWet * 0.35) * smoothstep(1.0, 1.0 - edge, abs(across) / thick)
-        * smoothstep(0.0, 0.6, s) * smoothstep(1.0, 0.94, s) * blow;
+        * smoothstep(0.0, 0.6, s) * smoothstep(1.0, 0.94, s) * blow * (1.0 - 0.9 * uGlaze);
       if (stream > cover) {
         cover = stream;
         bend = -vec2(driven.y, -driven.x) * across * 0.008 * 4.0;
@@ -758,19 +772,54 @@ void main() {
       through = texture(uScene, (gl_FragCoord.xy + shift) / uViewport).rgb;
     }
     vec3 seen = through * (1.04 - 0.75 * rim) + sky * 0.03;
+    // Frozen, a bead is milky: the world through it scattered, white at its rim.
+    seen = mix(seen, mix(through, vec3(0.9, 0.94, 0.98) * (0.4 + 0.6 * uDay), 0.55 + 0.4 * rim), uGlaze);
     water = vec4(seen * cover, cover);
     light += glint * cover * (sky * 0.35 + vec3(1.0, 0.97, 0.9) * uSun * pow(toward, 2.0) * 1.2 + vec3(0.9, 0.93, 1.0) * uBolt * 0.7);
   }
 
-  // Hail striking the glass: a white burst that is gone again at once.
+  // Hail striking the glass: a white burst, larger for a larger stone, that is gone again at once. Drawn in full, cracks run out of
+  // it for a moment; and a large stone leaves a chip with its cracks that stays a while and fades.
   if (uHail > 0.01) {
+    float big = clamp(uHailMm / 40.0, 0.0, 1.0);
     vec2 g = onGlass / 0.06;
     vec2 cell = floor(g);
     float beat = fract(uTime * (0.6 + hash(cell + 33.0)) + hash(cell + 31.0) * 5.0);
     vec2 d = fract(g) - 0.5 - (vec2(hash(cell + 35.0), hash(cell + 37.0)) - 0.5) * 0.5;
-    float spikes = 0.6 + 0.4 * sin(atan(d.y, d.x) * 7.0 + hash(cell) * 20.0);
-    light += vec3(0.95) * 0.8 * step(hash(cell + 39.0), uHail * 0.5) * (1.0 - smoothstep(0.0, 0.2, beat))
-      * smoothstep(0.1 * spikes + 0.02, 0.0, length(d));
+    float radius = length(d);
+    float turn = atan(d.y, d.x);
+    float spikes = 0.6 + 0.4 * sin(turn * 7.0 + hash(cell) * 20.0);
+    float hit = step(hash(cell + 39.0), uHail * 0.5);
+    light += vec3(0.95) * 0.8 * hit * (1.0 - smoothstep(0.0, 0.2, beat)) * smoothstep((0.1 + 0.12 * big) * spikes + 0.02, 0.0, radius);
+    // Lines out from the point of impact: eight, each a little off true.
+    float cracks = smoothstep(0.05, 0.0, abs(sin(turn * 4.0 + hash(cell + 41.0) * 6.283)) * radius) * smoothstep(0.34, 0.04, radius);
+    if (uFine) light += vec3(0.9) * 0.5 * hit * (1.0 - smoothstep(0.0, 0.35, beat)) * cracks * (0.4 + 0.6 * big);
+    if (big > 0.35) {
+      float chipAge = fract(uTime * 0.04 + hash(cell + 43.0));
+      float chip = step(hash(cell + 45.0), uHail * 0.12 * big) * (1.0 - chipAge);
+      light += vec3(0.7, 0.75, 0.8) * 0.3 * chip * (smoothstep(0.07, 0.0, radius) + (uFine ? 0.6 * cracks : 0.0));
+    }
+  }
+
+  // Snow settling on the glass: soft white clumps that grow, slide a little down the way the air takes them, and are swept off.
+  vec4 snow = vec4(0.0);
+  if (uSnow > 0.01) {
+    float stuck = 0.0;
+    int clumps = uFine ? 2 : 1;
+    for (int layer = 0; layer < clumps; layer += 1) {
+      float size = layer == 0 ? 0.03 : 0.017;
+      vec2 g = onGlass / size + float(layer) * 7.3;
+      vec2 cell = floor(g);
+      float age = fract(uTime * (0.03 + 0.05 * hash(cell + 51.0)) + hash(cell + 53.0));
+      // Each clump is there only in a share of its cycle; the more snow, the larger the share.
+      float there = step(hash(cell + 55.0), uSnow * 0.8);
+      vec2 d = fract(g) - 0.5 - (vec2(hash(cell + 57.0), hash(cell + 59.0)) - 0.5) * 0.4 - way * 0.35 * age * age;
+      float grown = smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(0.85, 1.0, age));
+      float lump = (0.18 + 0.3 * hash(cell + 61.0)) * grown * (0.6 + 0.4 * uSnow) * (0.85 + 0.3 * noise(g * 3.0));
+      stuck = max(stuck, there * smoothstep(lump, lump * 0.4, length(d)));
+    }
+    vec3 white = vec3(0.92, 0.95, 1.0) * (0.45 + 0.55 * uDay) + vec3(0.85, 0.9, 1.0) * uBolt * 0.5;
+    snow = vec4(white * stuck * 0.9, stuck * 0.9);
   }
 
   // St Elmo's fire: short violet discharges finding their way over the glass; a few in a little charge, many in a lot.
@@ -779,6 +828,12 @@ void main() {
 
   // The water over the glass.
   colour = vec4(water.rgb + colour.rgb * (1.0 - water.a), water.a + colour.a * (1.0 - water.a));
+  colour = vec4(snow.rgb + colour.rgb * (1.0 - snow.a), snow.a + colour.a * (1.0 - snow.a));
+  if (uGlaze > 0.01) {
+    // The glaze between the beads: a thin, uneven film that dulls the glass.
+    float film = uGlaze * (0.05 + 0.1 * noise(onGlass * 40.0));
+    colour = vec4(vec3(0.85, 0.9, 0.95) * (0.4 + 0.6 * uDay) * film + colour.rgb * (1.0 - film), film + colour.a * (1.0 - film));
+  }
 
   // Ice: grown in from the edges of each window, further in the more of it there is; on the pane, so it stays where it is on its
   // window however the head turns. Thick and white at the frame, and beyond that crystals: needles growing in from the edge with
@@ -1627,6 +1682,10 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       webgl.uniform1f(uniform(glass, "uWet"), onGlass.wet);
       webgl.uniform1f(uniform(glass, "uHail"), onGlass.hail);
       webgl.uniform1f(uniform(glass, "uCharge"), onGlass.charge);
+      webgl.uniform1f(uniform(glass, "uSnow"), Math.min(Math.max(onGlass.snow ?? 0, 0), 1));
+      webgl.uniform1f(uniform(glass, "uGlaze"), Math.min(Math.max(onGlass.glaze ?? 0, 0), 1));
+      webgl.uniform1f(uniform(glass, "uHailMm"), onGlass.hailMm ?? 10);
+      webgl.uniform1f(uniform(glass, "uDrop"), onGlass.drop ?? 1);
       webgl.uniform1f(uniform(glass, "uSun"), view.sunlight ?? 1);
       webgl.uniform1f(uniform(glass, "uDay"), view.daylight ?? 1);
       webgl.uniform1f(uniform(glass, "uBolt"), view.lightning ?? 0);
@@ -1694,7 +1753,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       if (!drawn.length) return false;
       // From the seat, with water on the glass, the world behind it as it is now, for the water to show bent.
       // And with ice on it, for the ice to scatter.
-      const wet = view.inside && ((view.glass?.wet ?? 0) > 0.01 || (view.glass?.frost ?? 0) > 0.01);
+      const wet = view.inside && ((view.glass?.wet ?? 0) > 0.01 || (view.glass?.frost ?? 0) > 0.01 || (view.glass?.glaze ?? 0) > 0.01);
       if (wet) copyBehind(width, height);
       // Dry again: its memory back.
       else forgetBehind();
