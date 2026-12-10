@@ -320,6 +320,34 @@ test("what the renderer is given is in the hull's own frame: up is up as the hul
   near(apply(rotation(wreck), shown(blown.damage, wreck)!.effects.up)[2], -1, 1e-9);
 });
 
+test("an aircraft that has come down throws up what it came down on: dust on land, spray on water, sparks from a belly, and smoke over a hard one", () => {
+  const banked = { ...cruise, roll: 0, pitch: 0, heading: 0, track: 0, flightPath: 0, verticalSpeed: 0, loadFactor: 1 };
+  assert.equal(shown(held(banked, 0.2).damage, banked)?.effects.impacts, undefined);
+  const wreck = { ...banked, crash: "hard" as const, onGround: true, tas: 20, touchdown: { sink: 30, tas: 100, pitch: 0, roll: 0, load: 13 } };
+  const blown = held(wreck, 1, flightOf(wreck, 2.3)).damage;
+  const land = shown(blown, wreck)!.effects;
+  assert.equal(land.impacts?.length, 1);
+  assert.equal(land.impacts![0].kind, "dust");
+  assert.ok(land.impacts![0].size > 6);
+  assert.equal(land.columns?.length, 1);
+  assert.ok(land.impacts![0].born <= land.time && land.columns![0].born >= land.impacts![0].born);
+  const sea = shown(blown, wreck, { water: true, extra: 0.5 })!.effects;
+  assert.equal(sea.impacts![0].kind, "splash");
+  assert.equal(sea.columns, undefined);
+  assert.equal(sea.extra, 0.5);
+  const slid = { ...wreck, crash: "gear" as const, touchdown: { sink: 2, tas: 70, pitch: 0, roll: 0, load: 1.6 } };
+  const belly = shown(held(slid, 1, flightOf(slid, 2.3)).damage, slid)!.effects;
+  assert.equal(belly.impacts![0].kind, "sparks");
+});
+
+test("a piece that has come off in the air is handed to the renderer to trail smoke as it falls", () => {
+  const torn = held(cruise, 4, { ias: BREAKUP_MS + 2, mach: 0.6, gear: 0, over: null }).damage;
+  assert.ok(broken(torn), "it breaks up");
+  const effects = shown(torn, cruise)!.effects;
+  assert.ok(effects.debris!.length >= 1);
+  assert.ok(effects.debris!.every((piece) => piece.born <= effects.time && piece.size > 0));
+});
+
 /* ---- what is left flies as it would ---- */
 
 test("with a wing gone it rolls towards the stump whatever the stick says, and falls; it comes down in pieces", () => {

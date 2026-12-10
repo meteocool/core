@@ -55,6 +55,8 @@ import { fidelityOf, sameFidelity, STANDARD } from "./fidelity";
 import type { Fidelity } from "./fidelity";
 import { flightSettings } from "./settings";
 import type { RayPoint, RayRadar } from "./radarRays";
+import { airframe, flexOf, step as flexStep } from "./airframe";
+import { vapourOf } from "./vapour";
 import { cockpitEye, inAircraft, outsideEye, seenFrom } from "./view";
 import type { Attitude as FlightAttitude, Eye, Look, Vec3 } from "./view";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
@@ -72,6 +74,7 @@ import { FlightSound } from "./sound";
 import { alarmsOf, alarmStep, NO_ALARMS, silence, silencedOf } from "./alarms";
 import type { AlarmMemory } from "./alarms";
 import type { AircraftScreen, TrafficPass } from "../../../layers/aircraftLayer";
+import type { AircraftEffects } from "../../../layers/aircraftRenderer";
 import { COCKPIT_CONTROLS, controlAlong, onQuad, touchAlong } from "./cockpit";
 import type { CockpitControl, CockpitPick, ScreenTouch } from "./cockpit";
 import { chartStorms } from "./efb";
@@ -158,6 +161,8 @@ const ORBIT_PITCH: [number, number] = [-80, 80];
 const OUTSIDE_DISTANCE = 60;
 /** How far off through thick cloud an aircraft seen from outside is two thirds gone, metres; and through heavy rain. */
 const CLOUD_SEEN_M = 45;
+/** Below this height over the ground, with the gear down, the landing lights are on, metres. */
+const LANDING_LIGHTS_BELOW_M = 3000;
 const RAIN_SEEN_M = 320;
 const OUTSIDE_RANGE: [number, number] = [28, 600];
 
@@ -518,6 +523,8 @@ export class Pilot {
   private takenControls = false;
   private stopped = false;
   private readonly reducedMotion = prefersReducedMotion();
+  /** How the airframe gives and rings (airframe.ts): stepped with the flight, bent by in the renderer. */
+  private readonly structure = airframe();
   /** What the flight borrowed of Studio, to give back. */
   private readonly before: { style: CloudStyle; peel: number; manual: boolean; fov: number; scan: number | null };
   private readonly look: { lon: number; lat: number; bearing: number };
@@ -1439,6 +1446,10 @@ export class Pilot {
       : input;
     for (let left = flown; left > 1e-6; left -= MAX_DT) state = step(state, asked, Math.min(left, MAX_DT), env);
     this.strain(state, floor, flown);
+    flexStep(this.structure, {
+      load: state.loadFactor, vertical: env.gust.vertical, roll: env.gust.roll, slip: state.slip, speed: state.tas,
+      stress: this.damage.stress, flutter: this.damage.flutter, buffet: this.damage.buffet, onGround: state.onGround, still: this.reducedMotion,
+    }, flown);
     // An autopilot does not fly a stall, nor a landing, nor an aircraft that has lost anything.
     if ((state.stalled || state.onGround || harmed(this.damage)) && this.autopilot !== null) this.act("autopilot", false);
     this.landed(before, state, dt);
@@ -1998,7 +2009,7 @@ export class Pilot {
     const { state, turbulence, time, cloud } = this.telemetry;
     // A wreck is watched from outside, wherever the reader was sitting; the view they chose is theirs again after the cut.
     const view = this.seenView();
-    const pose ={ lon: state.lon, lat: state.lat, altitude: state.altitude, heading: state.heading, pitch: state.pitch, roll: state.roll };
+    const pose = { lon: state.lon, lat: state.lat, altitude: state.altitude, heading: state.heading, pitch: state.pitch, roll: state.roll };
     const outside = view === "outside";
     // The seat's lens is the wheel's; the map's camera is given the same one, so the two pictures stay one.
     this.fov = view === "cockpit" ? this.zoomed : FLIGHT_FOV;
@@ -2023,8 +2034,37 @@ export class Pilot {
       ? outsideEye(pose, orbit, orbit.distance)
       : cockpitEye(shaken, this.head, SEAT);
     // What has come off the aircraft, each piece where it has got to, and what burns (damage.ts): nothing for a whole one.
-    const wrecked = shown(this.damage, state);
+    const ground = this.telemetry.ground;
+    // Over the sea the floor is the water; inland water is not told apart from land.
+    const water = ground === null || ground <= 0;
+    const flex = flexOf(this.structure, {
+      load: state.loadFactor, stress: this.damage.stress, flutter: this.damage.flutter, still: this.reducedMotion,
+    });
+    const wrecked = shown(this.damage, state, { water, extra: this.fidelity.extra });
     if (wrecked && this.reducedMotion) wrecked.effects.calm = true;
+    // The aircraft's lights and the air it makes visible, with what burns if anything does.
+    const rain = this.telemetry.rain;
+    const whole = !broken(this.damage);
+    const effects: AircraftEffects = wrecked?.effects ?? {
+      time: this.damage.clock, fires: [], blasts: [], air: [0, 0, 0], up: inAircraft(pose, [0, 0, -1]), extra: this.fidelity.extra,
+    };
+    const low = this.telemetry.radarAltitude ?? Infinity;
+    if (whole) {
+      const aloft = !state.onGround;
+      effects.lamps = {
+        nav: true,
+        beacon: true,
+        strobe: aloft || state.tas > 5,
+        landing: (low < LANDING_LIGHTS_BELOW_M && this.telemetry.gear > 0.5) || (state.onGround && state.tas > 5 && state.tas < 90),
+        beams: Math.min(1, Math.max(cloud * 2, rain)),
+        clock: time,
+        tips: [flex.left, flex.right],
+      };
+      effects.vapour = vapourOf({
+        load: state.loadFactor, mach: this.telemetry.mach, speed: state.tas, flaps: state.flaps / FLAPS_MOST, thrust: state.spool,
+        humidity: Math.min(1, cloud + this.telemetry.wet * 0.3), rain, height: low, onGround: state.onGround,
+      });
+    }
     this.stage.setFlightCamera(pose, eye);
     // The fans with the engines: turning as fast as an eye follows, and smeared over the rest; winding down in a wreck.
     const fan = fanSpeed(state.spool, state.spool / IDLE_SPOOL);
@@ -2057,6 +2097,11 @@ export class Pilot {
       cockpit: this.levers,
       fans: { angle: this.fanAngle, sweep: fan * FAN_EXPOSURE_S },
       ...wrecked,
+      effects,
+      flex: whole ? flex : undefined,
+      up: inAircraft(pose, [0, 0, -1]),
+      wet: this.telemetry.wet,
+      ice: this.telemetry.frost,
       fidelity: this.fidelity,
     }, outside ? [] : this.screens);
     const sight = this.sight ?? (this.sight = {
@@ -2089,7 +2134,7 @@ export class Pilot {
     const lightning = this.lightning(pose);
     this.glare = lightning.glare;
     this.telemetry.flash = this.reducedMotion ? 0 : lightning.glare;
-    const { rain, hail, ice } = this.telemetry;
+    const { hail, ice } = this.telemetry;
     this.stage.setFlightWeather({
       modelView: eye.modelView, fov: this.fov, eye: eye.at, travel: this.travel, air,
       rain, hail, ice,
