@@ -35,6 +35,45 @@ export const OCTAVES_MOST = 3;
 /** The most steps a ray takes more than it did, as a share, at full extra work. */
 export const STEPS_EXTRA = 0.5;
 
+/*
+ * How long a ray's steps through the flight's sky are.
+ *
+ * Measured in kilometres, not in the radar's voxels: a voxel of these tiles
+ * is a kilometre or more across, and a cloud whose billows are two or three
+ * kilometres across, marched a voxel and a half at a time, comes out as the
+ * radar's columns drawn out and smeared. So a step is a few hundred metres
+ * beside the eye, where a billow is many pixels across, and grows with the
+ * distance, as a billow shrinks on the screen, up to a kilometre and a half
+ * far off. The shader (cloudscape.ts) works the growth out at every step from
+ * these numbers; the step beside the eye is a uniform, from `skyStepKm`.
+ */
+
+/** A ray's step beside the eye, km, in standard fidelity at full sharpness. */
+export const SKY_STEP_KM = 0.3;
+/** Never finer than this, km, however much is spent: below it a step finds nothing a longer one would not. */
+export const SKY_STEP_FINEST_KM = 0.15;
+/** The longest a step is beside the eye, km, on a machine that is struggling. */
+export const SKY_STEP_COARSEST_KM = 0.6;
+/** How far from the eye a step is twice its length beside it, km. */
+export const SKY_STEP_GROWS_KM = 5;
+/** The longest a step gets far off, km. */
+export const SKY_STEP_LONGEST_KM = 1.5;
+
+/**
+ * The step beside the eye, km, for the clouds' share of the picture's detail
+ * (`detail`, 0 to 1, from the sharpness) and the budget's share of steps: a
+ * longer step for less detail, a shorter one for more steps.
+ */
+export function skyStepKm(detail: number, budget: CloudBudget): number {
+  const spent = Math.max(0.25, Math.min(1, detail)) * Math.max(1, budget.stepShare);
+  return Math.min(SKY_STEP_COARSEST_KM, Math.max(SKY_STEP_FINEST_KM, SKY_STEP_KM / spent));
+}
+
+/** How long a step is `distanceKm` from the eye, for a step of `nearKm` beside it: the sum the shader does. */
+export function skyStepAt(nearKm: number, distanceKm: number): number {
+  return Math.min(SKY_STEP_LONGEST_KM, nearKm * (1 + Math.max(0, distanceKm) / SKY_STEP_GROWS_KM));
+}
+
 /**
  * The budget for a fidelity. Standard fidelity gets the standard one whatever
  * its sharpness; high fidelity gets more of everything in proportion to the

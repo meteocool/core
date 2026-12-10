@@ -130,7 +130,7 @@ import { peelLow, peelShare } from "../lib/peel";
 import { carryPlane, MAX_PLANES } from "../lib/studio/planes";
 import { sameFidelity, STANDARD } from "../lib/studio/flight/fidelity";
 import type { Fidelity } from "../lib/studio/flight/fidelity";
-import { cloudBudget } from "../lib/studio/flight/cloudBudget";
+import { cloudBudget, skyStepKm } from "../lib/studio/flight/cloudBudget";
 import { cloudNoise, NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
 import type { ClipPlane } from "../lib/studio/planes";
 import {
@@ -359,6 +359,7 @@ uniform vec4 uGlow;        // a light inside the clouds: where, in that frame an
 uniform sampler3D uNoise;  // a tileable cube of noise, made once; see cloudNoise.ts. Only the scenic sky reads it
 uniform vec4 uBudget;      // what the high fidelity sky spends: sun looks, sky looks, scatterings, erosion; see cloudBudget.ts
 uniform float uFrame;      // a different number each frame in high fidelity, so the steps' offsets do not hold still; 0 otherwise
+uniform float uStepKm;     // a ray's step beside the eye, km, for a sky with a march of its own (SKY_MARCH); see cloudBudget.ts
 
 out vec4 fragColour;
 
@@ -799,6 +800,10 @@ void main() {
   // stretch over the map (scenicPass.ts) smooths away, not grain in clumps.
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034);
   if (uStyle == 2) marchShells(origin, direction, near, far, dither);
+#ifdef SKY_MARCH
+  // A sky that brings its own march (the flight's): steps in kilometres, not in the radar's voxels. A cut's face is still the map's.
+  else if (uStyle >= 3 && !cutFace) skyMarch(origin, direction, near, far, dither);
+#endif
   else if (uStyle >= 3) marchSky(origin, direction, near, far, cutFace, dither);
   else marchMedium(origin, direction, near, far, cutFace, dither);
 
@@ -1426,6 +1431,9 @@ export interface CloudsLayer extends CustomLayerInterface {
    * map's own again for null. Studio's flight has one, of clouds to fly
    * among rather than to read a storm from, and brings it with it: it is
    * not part of the map. With it comes what else such a sky draws (`pass`).
+   * A sky that defines `SKY_MARCH` brings its own march as well,
+   * `skyMarch(origin, direction, near, far, dither)`, drawn in place of the
+   * map's wherever no cut is opened, with `uStepKm` its step beside the eye.
    */
   setScenic(sky: string | null, pass?: ((context: WebGL2RenderingContext, map: GlMap | null) => ScenicPass) | null): void;
   /**
@@ -2092,6 +2100,7 @@ export function makeCloudsLayer(
       }
       const budget = cloudBudget(fidelity);
       context.uniform4f(at("uBudget"), budget.sunTaps, budget.skyTaps, budget.octaves, budget.erosion);
+      context.uniform1f(at("uStepKm"), skyStepKm(detail, budget));
       // Another offset to the steps every frame, so that what is left of their weave averages out as the eye follows it;
       // not for a reader who asked for less movement, and not in standard fidelity, which has always held still.
       frame = fidelity.high && !stillMotion?.matches ? (frame + 1) % 64 : 0;
