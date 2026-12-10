@@ -65,8 +65,8 @@ import { airAt, noise, roughAir } from "./weather";
 import { advance, BLAST_FROM, broken, harmed, intact, shown, shudder, surfacesLost } from "./damage";
 import type { Damage, DamageEvent } from "./damage";
 import {
-  boltBrightness, boltPaths, boltThickness, buriedOf, CHARGE_ABOVE_BASE_M, FLASH_S, flicker, glare, LEADER_S, leaderReach, THROUGH_M,
-  THUNDER_M, thunderDelay,
+  boltBrightness, boltPaths, boltThickness, buriedOf, CHARGE_ABOVE_BASE_M, CLOUD_FLASH_GLASS, FLASH_S, flicker, glare, LEADER_S, leaderReach, nearEye,
+  THROUGH_M, THUNDER_M, thunderDelay,
 } from "./lightning";
 import type { BoltForm, Through } from "./lightning";
 import { blend, DRY, fallingOf } from "./precipitation";
@@ -2007,18 +2007,21 @@ export class Pilot {
       if (brightness <= 0.01) continue;
       const [north, east] = flatOffset(state.lon, state.lat, flash.lon, flash.lat);
       const away = Math.hypot(north, east);
-      onGlass = Math.max(onGlass, brightness * glare(away));
+      // One that reaches the ground is a bolt down to it, or through the aircraft; one that does not, a flash along inside the cloud.
+      const form: BoltForm = flash.through ? "through" : flash.ground ? "ground" : "cloud";
+      // A flash inside the cloud is a glow in it (the clouds' own light, below), and the cloud round it keeps most of it off the glass.
+      onGlass = Math.max(onGlass, brightness * glare(away) * (form === "cloud" ? CLOUD_FLASH_GLASS : 1));
       // In the cloud, some way over its base: where the charge is.
       const km = this.baseKm + 3.5;
       if (!glow || brightness > glow.brightness) glow = { lon: flash.lon, lat: flash.lat, km, brightness };
-      // One that reaches the ground is a bolt down to it, or through the aircraft; one that does not, a flash along inside the cloud.
-      const form: BoltForm = flash.through ? "through" : flash.ground ? "ground" : "cloud";
       // A bolt to the ground comes from up in the charge, kilometres over the base: from below the cloud most of it is above the eye.
       const top = this.baseKm * 1000 + (flash.ground ? CHARGE_ABOVE_BASE_M : 3500);
       const reveal = leaderReach(time - flash.born);
       const thickness = boltThickness(away, form);
       const through = flash.through ? this.throughAircraft(north, east, flash.seed) : undefined;
-      for (const path of boltPaths(flash.seed, top, form, through)) {
+      // Broken finer where it passes the eye, which is where the strike is from the aircraft's side of it.
+      const eye: [number, number, number] = [-east, -north, state.altitude];
+      for (const path of boltPaths(flash.seed, top, form, through).map((whole) => nearEye(whole, eye, flash.seed))) {
         bolts.push({
           brightness: brightness * boltBrightness(away, form),
           points: path.points.map(([pe, pn, up]) => inAircraft(pose, [north + pn, east + pe, -(up - state.altitude) * VERTICAL_SCALE])),

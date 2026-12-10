@@ -218,6 +218,58 @@ export function boltPaths(seed: number, top: number, form: BoltForm = "ground", 
   return [channel, ...branchesOf(seed, channel, total[total.length - 1], top * 0.2, 4 + more, 200, 1, top * 0.08)];
 }
 
+/** How long a stretch of a bolt may be against its distance from the eye before it is broken again: about a degree. */
+export const EYE_ANGLE = 0.02;
+
+/** How many more times a stretch is broken in half at most, near the eye: a 70 m one to some two metres. */
+export const EYE_LEVELS = 5;
+
+/** The metres from a point to the nearest point of a stretch. */
+function awayFrom(eye: Vec3, a: Vec3, b: Vec3): number {
+  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const length2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+  const s = length2 > 0 ? Math.min(Math.max(((eye[0] - a[0]) * ab[0] + (eye[1] - a[1]) * ab[1] + (eye[2] - a[2]) * ab[2]) / length2, 0), 1) : 0;
+  return Math.hypot(a[0] + ab[0] * s - eye[0], a[1] + ab[1] * s - eye[1], a[2] + ab[2] * s - eye[2]);
+}
+
+/**
+ * A bolt's line as seen from `eye` (metres east, north and up of the strike,
+ * as its points are): each stretch that looks longer from there than
+ * `EYE_ANGLE` is broken in half again, the middle pushed off the line by up
+ * to a fifth of the stretch, up to `EYE_LEVELS` times. Seen from kilometres
+ * off the fractal's own kinks are fine enough; one through the aircraft, seen
+ * from the cockpit, was a straight stretch of 70 m beside the eye, a laser
+ * and not lightning. Its ends stay where they were, `along` and `taper` go
+ * between those of the ends, and it is the same every time for a seed.
+ */
+export function nearEye(path: BoltPath, eye: Vec3, seed: number): BoltPath {
+  const points: Vec3[] = [path.points[0]];
+  const along = [path.along[0]];
+  const taper = [path.taper[0]];
+  const split = (a: Vec3, b: Vec3, from: [number, number], to: [number, number], level: number, n: number): void => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (level < EYE_LEVELS && length > EYE_ANGLE * Math.max(awayFrom(eye, a, b), 1)) {
+      const push = length * 0.2;
+      const middle: Vec3 = [
+        (a[0] + b[0]) / 2 + (chance(seed, n) - 0.5) * 2 * push,
+        (a[1] + b[1]) / 2 + (chance(seed, n + 1) - 0.5) * 2 * push,
+        (a[2] + b[2]) / 2 + (chance(seed, n + 2) - 0.5) * 2 * push,
+      ];
+      const half: [number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+      split(a, middle, from, half, level + 1, n * 2 + 7);
+      split(middle, b, half, to, level + 1, n * 2 + 13);
+      return;
+    }
+    points.push(b);
+    along.push(to[0]);
+    taper.push(to[1]);
+  };
+  for (let i = 1; i < path.points.length; i += 1) {
+    split(path.points[i - 1], path.points[i], [path.along[i - 1], path.taper[i - 1]], [path.along[i], path.taper[i]], 0, 5000 + i * 61);
+  }
+  return { points, along, generation: path.generation, taper };
+}
+
 /**
  * How much of each point of a bolt is inside the cloud, 0 in clear air to 1
  * deep in it, from its height and the cloud's base, metres: none below the
@@ -267,6 +319,13 @@ export function boltThickness(distance: number, form: BoltForm = "ground"): numb
 export function glare(distance: number): number {
   return Math.max(0, 1 - distance / 12_000) ** 2;
 }
+
+/**
+ * How much of that a flash inside the cloud puts on the glass: the cloud
+ * round it scatters the rest, which is the glow the clouds draw, so it lights
+ * its own cloud and does not wash the whole sky.
+ */
+export const CLOUD_FLASH_GLASS = 0.35;
 
 /** How long thunder takes to arrive from so far, seconds. */
 export const thunderDelay = (distance: number): number => distance / 343;
