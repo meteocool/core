@@ -268,15 +268,18 @@ test("a piece that comes off is where the model has it at first, then falls behi
   const over = { ...cruise, loadFactor: 5, roll: 20, pitch: 4 };
   let { damage } = first({ ...over, loadFactor: 3.8 }, flightOf(over), intact(2));
   const piece = damage.lost.leftWing ? "leftWing" : "rightWing";
-  // The step it came off in, it has hardly moved: its matrix is next to none.
+  // The step it came off in, it has hardly moved: only turned up about the hull's forward axis, as far as the load had bent it.
   const fresh = held({ ...over, loadFactor: 3.8 }, 0.02, flightOf(over), { ...intact(2), stress: 0.999 });
   const matrix = shown(fresh.damage, over)!.pieces[piece]!;
-  [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0].forEach((value, i) => near(matrix[i], value, 0.12));
+  [1, 0, 0, 0, 0, 0, 0, 0].forEach((value, i) => near(matrix[[0, 1, 2, 3, 4, 7, 8, 11][i]], value, 1e-9));
+  const bend = Math.atan2(matrix[6], matrix[5]) * (piece === "leftWing" ? 1 : -1);
+  assert.ok(bend > 0.1 && bend < 0.2, `turned ${bend} rad up`);
   assert.ok(Math.hypot(matrix[12], matrix[13], matrix[14]) < 3);
   assert.equal(shown(fresh.damage, over)!.pieces[piece === "leftWing" ? "rightWing" : "leftWing"], undefined, "the other wing is still on");
 
   const flying = { ...cruise, loadFactor: 1 };
-  damage = held(flying, 2.6, flightOf(flying), damage).damage;
+  // Its first moments it folds on the hull, which throws it up; then it is on its own, and comes down.
+  damage = held(flying, 5, flightOf(flying), damage).damage;
   const seen = shown(damage, flying)!;
   const [forward, , below] = [seen.pieces[piece]![12], seen.pieces[piece]![13], seen.pieces[piece]![14]];
   assert.ok(forward < -150, `${forward} m ahead`);
@@ -298,6 +301,31 @@ test("a piece that comes off is where the model has it at first, then falls behi
   const gone = shown(held(flying, 31, flightOf(flying), damage).damage, flying)!;
   assert.equal(gone.pieces[piece], null);
   assert.equal(gone.effects.fires.length, 1);
+});
+
+test("a wing that fails in the air folds about its root, up under load and down under a push, before it flies free", () => {
+  /** Where a point of the model is, from the hull's middle in its own frame, as the renderer's matrix puts it. */
+  const where = (m: number[], p: number[]) => [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
+  for (const load of [3.8, -2.5]) {
+    const over = { ...cruise, loadFactor: load };
+    const after = (seconds: number) => held(over, seconds, flightOf(over), { ...intact(2), stress: 0.999 }).damage;
+    const begun = after(0.02);
+    const piece = begun.lost.leftWing ? "leftWing" : "rightWing";
+    assert.ok(begun.lost[piece], `a wing has gone at ${load} g`);
+    const side = piece === "leftWing" ? -1 : 1;
+    const root = [-0.5, side * 2.15, 0.9];
+    const tip = [-3, side * 16, 0.9];
+    const early = shown(begun, over)!.pieces[piece]!;
+    const folding = shown(after(0.3), over)!.pieces[piece]!;
+    // The root stays where it was on the hull; the tip swings up (z down) or down, further than it began.
+    where(folding, root).forEach((value, i) => near(value, root[i], 1e-6));
+    const rose = where(early, tip)[2] - where(folding, tip)[2];
+    assert.ok(load > 0 ? rose > 2 : rose < -2, `the tip went ${rose} m up at ${load} g`);
+    // Folded as far as it goes it lets go, and is on its own way.
+    const free = after(0.6);
+    assert.equal(free.debris[0].fold, undefined);
+    assert.ok(Math.hypot(...where(shown(free, over)!.pieces[piece]!, root).map((value, i) => value - root[i])) > 0.5);
+  }
 });
 
 test("what the renderer is given is in the hull's own frame: up is up as the hull has it, and the air comes from ahead", () => {

@@ -35,6 +35,7 @@
  */
 import type { AircraftEffects, AircraftPiece } from "../../../layers/aircraftRenderer";
 import type { LostSurface } from "../store";
+import { restingBend } from "./airframe";
 import { BREAKS } from "./model";
 import { dynamicPressure, FLAP_LIMIT_MS, G, GEAR_LIMIT_MS, turned, VMO_MS, WEIGHT_N, WING_M2 } from "./physics";
 import type { AircraftState, Lost } from "./physics";
@@ -178,6 +179,17 @@ const PIECES: Record<AircraftPiece, { centre: Vec3; root: Vec3; terminal: number
 };
 const ALL: AircraftPiece[] = ["leftWing", "rightWing", "tail"];
 
+/**
+ * A wing that fails in the air folds about its root before it lets go: up,
+ * or down under a load the other way. It starts from the angle the load's
+ * bend held its tip at, `WING_REACH_M` out, folds `FOLD_RAD` radians further
+ * over `FOLD_S` seconds, faster and faster, and leaves turning as fast as it
+ * was by then. Until it lets go it goes where the hull does.
+ */
+const FOLD_S = 0.4;
+const FOLD_RAD = 0.5;
+const WING_REACH_M = 14.5;
+
 /** How long a piece is followed, seconds, and how far, metres. */
 const DEBRIS_S = 30;
 const DEBRIS_M = 4000;
@@ -229,6 +241,19 @@ export interface Debris {
   /** When it came off, on the damage's clock; and whether it has come to rest on the ground. */
   born: number;
   resting: boolean;
+  /** A wing still folding about its root, before it lets go. */
+  fold?: Fold;
+}
+
+/**
+ * A wing folding: which side it is (-1 the left), which way (1 up), from
+ * what angle, radians; and the push it leaves with, m/s in the hull's frame.
+ */
+export interface Fold {
+  side: -1 | 1;
+  way: -1 | 1;
+  from: number;
+  push: Vec3;
 }
 
 /** A surface that has fluttered off, on its own way: as a piece is, for the few seconds it is in sight. */
@@ -501,16 +526,31 @@ function tear(damage: Damage, piece: AircraftPiece, state: AircraftState, cause:
   const hull = rotation(state);
   const { centre, root, kick } = PIECES[piece];
   const jitter = () => (chance(damage) - 0.5) * 2;
-  const push = apply(hull, [kick[0] * thrown + jitter() * 2, kick[1] * thrown + jitter() * 2, kick[2] * thrown + jitter() * 2]);
+  const shove: Vec3 = [kick[0] * thrown + jitter() * 2, kick[1] * thrown + jitter() * 2, kick[2] * thrown + jitter() * 2];
+  const push = apply(hull, shove);
   // What the hull is doing now, and `onward`, m/s: what a hull the ground has just stopped was doing, which its pieces still are.
   const going = velocityOf(state);
   const speed: Vec3 = [going[0] + onward * Math.cos(state.track * RADIANS), going[1] + onward * Math.sin(state.track * RADIANS), going[2]];
   // A wing tumbles mostly about its own length, the tail about the wings' line.
   const about: Vec3 = piece === "tail" ? [jitter(), 2 + chance(damage) * 2, jitter()] : [jitter(), (2.5 + chance(damage) * 2.5) * (jitter() < 0 ? -1 : 1), jitter() * 1.5];
-  damage.debris = [...damage.debris, {
-    piece, at: apply(hull, centre), velocity: [speed[0] + push[0], speed[1] + push[1], speed[2] + push[2]],
-    turn: hull, spin: apply(hull, about), born: damage.clock, resting: false,
-  }];
+  const spin = apply(hull, about);
+  if (piece !== "tail" && (cause === "load" || cause === "flutter")) {
+    // Failed in the air: it folds about its root first, from as far as the load had bent it.
+    const fold: Fold = {
+      side: piece === "leftWing" ? -1 : 1,
+      way: state.loadFactor < 0 ? -1 : 1,
+      from: Math.abs(restingBend(state.loadFactor, false)) / WING_REACH_M,
+      // The fold throws it up or down already; the push only takes it back and out.
+      push: [shove[0], shove[1], 0],
+    };
+    const { at, velocity, turn } = folded(fold, 0, piece, state);
+    damage.debris = [...damage.debris, { piece, at, velocity, turn, spin, born: damage.clock, resting: false, fold }];
+  } else {
+    damage.debris = [...damage.debris, {
+      piece, at: apply(hull, centre), velocity: [speed[0] + push[0], speed[1] + push[1], speed[2] + push[2]],
+      turn: hull, spin, born: damage.clock, resting: false,
+    }];
+  }
   if (piece !== "tail") {
     damage.fires = [
       ...damage.fires,
@@ -518,6 +558,33 @@ function tear(damage: Damage, piece: AircraftPiece, state: AircraftState, cause:
       { on: piece, at: root, size: FIRE_M.wing, strength: 0.6, born: damage.clock },
     ];
   }
+}
+
+/**
+ * A folding wing `age` seconds after it began to go, carried by the hull:
+ * where its middle is and how fast it moves (the world's frame, from the
+ * hull's middle), its attitude, and how fast it turns about the hull's
+ * forward axis, radians a second.
+ */
+function folded(fold: Fold, age: number, piece: AircraftPiece, state: AircraftState): { at: Vec3; velocity: Vec3; turn: Mat3; rate: number } {
+  const t = clamp(age / FOLD_S, 0, 1);
+  // About the hull's forward axis, z down: a left wing folds up turning the right-handed way, a right one the other.
+  const angle = -fold.side * fold.way * (fold.from + FOLD_RAD * t * t);
+  const rate = (-fold.side * fold.way * 2 * FOLD_RAD * t) / FOLD_S;
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const bent: Mat3 = [[1, 0, 0], [0, c, -s], [0, s, c]];
+  const { centre, root } = PIECES[piece];
+  const arm = apply(bent, [centre[0] - root[0], centre[1] - root[1], centre[2] - root[2]]);
+  const hull = rotation(state);
+  const going = velocityOf(state);
+  // Its middle swings about the root: the turn across the arm.
+  const swing = apply(hull, [0, -rate * arm[2], rate * arm[1]]);
+  return {
+    at: apply(hull, [root[0] + arm[0], root[1] + arm[1], root[2] + arm[2]]),
+    velocity: [going[0] + swing[0], going[1] + swing[1], going[2] + swing[2]],
+    turn: multiply(hull, bent),
+    rate,
+  };
 }
 
 /** The structure in the air, a step on: what load, speed and the ground do to it. */
@@ -683,8 +750,24 @@ function unfold(damage: Damage, state: AircraftState, events: DamageEvent[]): vo
 function fall(damage: Damage, state: AircraftState, flight: Flight, dt: number): void {
   const hull = velocityOf(state);
   const floor = flight.over === null ? Infinity : flight.over - LYING_M;
-  damage.debris = damage.debris.flatMap((piece) => {
-    if (damage.clock - piece.born > DEBRIS_S || Math.hypot(...piece.at) > DEBRIS_M) return [];
+  damage.debris = damage.debris.flatMap((each) => {
+    if (damage.clock - each.born > DEBRIS_S || Math.hypot(...each.at) > DEBRIS_M) return [];
+    let piece = each;
+    if (piece.fold) {
+      const { fold, ...free } = piece;
+      const age = damage.clock - piece.born;
+      const { at, velocity, turn, rate } = folded(fold, age, piece.piece, state);
+      // Still folding, it goes where the hull does; folded as far as it goes, it lets go, turning as it was and pushed clear.
+      if (age < FOLD_S) return [{ ...piece, at, velocity, turn }];
+      const frame = rotation(state);
+      const push = apply(frame, fold.push);
+      const turning = apply(frame, [rate, 0, 0]);
+      piece = {
+        ...free, at, turn,
+        velocity: [velocity[0] + push[0], velocity[1] + push[1], velocity[2] + push[2]],
+        spin: [piece.spin[0] + turning[0], piece.spin[1] + turning[1], piece.spin[2] + turning[2]],
+      };
+    }
     if (piece.resting) {
       // Lying where it stopped, as the hull slides on.
       return [{ ...piece, at: [piece.at[0] - hull[0] * dt, piece.at[1] - hull[1] * dt, floor] as Vec3 }];
