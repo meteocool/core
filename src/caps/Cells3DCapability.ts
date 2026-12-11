@@ -90,6 +90,8 @@ import type { Motion } from "../lib/cloudMotion";
 import type { Placed } from "../lib/volumeHandover";
 import { FetchRetries } from "../lib/fetchRetries";
 import type { StudioPlanesLayer } from "../layers/studioPlanesLayer";
+import { STANDARD } from "../lib/studio/flight/fidelity";
+import type { Fidelity } from "../lib/studio/flight/fidelity";
 import type { RouteSection } from "../lib/studio/flight/routeSection";
 import { DEFAULT_FOV, STUDIO_MAX_PITCH } from "../lib/studio/scene";
 import type { StudioCamera } from "../lib/studio/scene";
@@ -98,6 +100,7 @@ import type { FlightCut, FlightEye, FlightPose, FlightSupport, InspectMode, Stor
 import type { SectionPlane } from "../lib/studio/planes";
 import type { AircraftLayer, AircraftScreen, AircraftView, TrafficPass, WeatherView } from "../layers/aircraftLayer";
 import type { StormMark } from "../lib/studio/flight/marks";
+import type { CellFlags } from "../lib/studio/flight/precipitation";
 import type { CoarsePlace, Lookout } from "../lib/studio/flight/selection";
 
 import { maplibreLocateControl } from "../lib/GeolocateControl";
@@ -1125,6 +1128,8 @@ export default class Cells3DCapability extends Capability {
   private flightWeather: WeatherView | null = null;
   /** The share of its full sharpness a flight is drawn at; see `setFlightQuality`. */
   private flightQuality = 1;
+  /** What a flight's drawing may spend; see `setFlightFidelity`. */
+  private flightFidelity: Fidelity = STANDARD;
 
   /** Whether a scene is moving the camera, frame by frame; see `setDirected`. */
   private directed = false;
@@ -1459,7 +1464,7 @@ export default class Cells3DCapability extends Capability {
           gl.setSky(FLIGHT_SKY);
           this.ensureAircraft(gl);
           this.flightSupport?.peaks.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
-          this.flightSupport?.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality);
+          this.flightSupport?.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality, this.flightFidelity);
           this.flightSupport?.airports.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
         }
       });
@@ -2750,7 +2755,8 @@ export default class Cells3DCapability extends Capability {
     );
     layer.setPeel(get(peelLevel), get(peelManual));
     // A flight under way has its own sky, and a layer made anew in it (a style change) is to have it too.
-    layer.setScenic(this.flightSupport?.cloudscape(this.cloudBaseKm) ?? null, this.flightSupport?.makeScenicPass);
+    layer.setScenic(this.flightSupport?.cloudscape(this.cloudBaseKm, this.flightFidelity.high) ?? null, this.flightSupport?.makeScenicPass);
+    layer.setFidelity(this.flightFidelity);
     layer.setPaint(this.paint);
     gl.addLayer(layer);
     this.cloudsLayer = layer;
@@ -3343,7 +3349,7 @@ export default class Cells3DCapability extends Capability {
       this.studioHeldBytes = 0;
       this.studioDrawn.clear();
       this.blendMotions.clear();
-      this.cloudsLayer?.setScenic(support.cloudscape(this.cloudBaseKm), support.makeScenicPass);
+      this.cloudsLayer?.setScenic(support.cloudscape(this.cloudBaseKm, this.flightFidelity.high), support.makeScenicPass);
       this.flight = {
         minZoom: gl.getMinZoom(),
         maxZoom: gl.getMaxZoom(),
@@ -3365,7 +3371,7 @@ export default class Cells3DCapability extends Capability {
         this.flightSupport?.peaks.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
         if (!this.terrainWanted) applyTerrain(gl, true, this.dark, this.drapeSize());
         this.applyFlightLod(gl);
-        support.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality);
+        support.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality, this.flightFidelity);
         support.airports.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
       }
       this.applySections();
@@ -3388,6 +3394,7 @@ export default class Cells3DCapability extends Capability {
     this.trafficPass = null;
     this.cloudsLayer?.setGlow(null);
     this.setFlightQuality(1);
+    this.setFlightFidelity(STANDARD);
     studioFlying.set(false);
     if (gl) {
       if (gl.getLayer(AIRCRAFT_LAYER)) gl.removeLayer(AIRCRAFT_LAYER);
@@ -3511,7 +3518,9 @@ export default class Cells3DCapability extends Capability {
   setCloudBase(km: number): void {
     if (Math.abs(km - this.cloudBaseKm) < 0.05) return;
     this.cloudBaseKm = km;
-    if (this.flightSupport) this.cloudsLayer?.setScenic(this.flightSupport.cloudscape(km), this.flightSupport.makeScenicPass);
+    if (this.flightSupport) {
+      this.cloudsLayer?.setScenic(this.flightSupport.cloudscape(km, this.flightFidelity.high), this.flightSupport.makeScenicPass);
+    }
   }
 
   /**
@@ -3607,6 +3616,20 @@ export default class Cells3DCapability extends Capability {
     }));
   }
 
+  cellFlagsNear(lon: number, lat: number): CellFlags | null {
+    const support = this.flightSupport;
+    if (!support) return null;
+    let best: CellFlags | null = null;
+    for (const cell of this.cells) {
+      const distanceKm = support.distanceM(lon, lat, cell.lon, cell.lat) / 1000;
+      // The weather of a cell reaches a little past its ellipse, and never less than a few km.
+      const reachKm = Math.max(((cell.ellipse_major_km ?? 0) / 2) * 1.3, 5);
+      if (distanceKm > reachKm * 2 || (best !== null && distanceKm / reachKm >= best.distanceKm / best.reachKm)) continue;
+      best = { hail: cell.hail_flag, heavyRain: cell.heavy_rain_flag > 0, gustKmh: cell.gust_kmh ?? 0, distanceKm, reachKm };
+    }
+    return best;
+  }
+
   stormTiles(): StormTileInfo[] {
     // Storms only: a fill tile is the weak rain between them.
     return this.clouds.filter((cloud) => !cloud.fill).map((cloud) => ({
@@ -3647,6 +3670,23 @@ export default class Cells3DCapability extends Capability {
     this.gl?.setPixelRatio(Math.max(Math.min(full, 0.5), full * Math.min(1, Math.sqrt(next / 0.45))));
     this.applyCloudDetail();
     if (this.gl) this.flightSupport?.water.quality(this.gl, next);
+  }
+
+  /**
+   * What the flight's drawing may spend (flight/fidelity.ts), handed to the
+   * clouds, their scenic sky and the water to keep. The switch decides which
+   * sky is compiled (`cloudscape`), so flipping it mid-flight sets the sky
+   * again; sharpness only changes how much of it is spent, and sets nothing.
+   * Outside a flight it is always `STANDARD`.
+   */
+  setFlightFidelity(fidelity: Fidelity): void {
+    const wasHigh = this.flightFidelity.high;
+    this.flightFidelity = this.flight ? fidelity : STANDARD;
+    this.cloudsLayer?.setFidelity(this.flightFidelity);
+    if (this.flightSupport && this.flightFidelity.high !== wasHigh) {
+      this.cloudsLayer?.setScenic(this.flightSupport.cloudscape(this.cloudBaseKm, this.flightFidelity.high), this.flightSupport.makeScenicPass);
+    }
+    if (this.gl) this.flightSupport?.water.fidelity(this.gl, this.flightFidelity);
   }
 
   /**

@@ -33,7 +33,8 @@ function stationAir(): Promise<StationAir[]> {
   const air = fetchStationObservations(["temperature_c", "dew_point_c"], at, 90).then(({ features }) => (
     features.flatMap(({ geometry, properties }): StationAir[] => {
       const { temperature_c: temperature, dew_point_c: dewPoint, elevation_m: elevation } = properties;
-      if (typeof temperature !== "number" || typeof dewPoint !== "number") return [];
+      // Most stations send no height at all, whatever the schema says: without one there is no base to work out from it.
+      if (typeof temperature !== "number" || typeof dewPoint !== "number" || !Number.isFinite(elevation)) return [];
       return [{ lon: geometry.coordinates[0], lat: geometry.coordinates[1], elevation, temperature, dewPoint }];
     })
   ), () => []);

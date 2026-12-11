@@ -10,6 +10,8 @@
 import type { Cutaway } from "../lib/cellCutaway";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
+import { STANDARD } from "../lib/studio/flight/fidelity";
+import type { Fidelity } from "../lib/studio/flight/fidelity";
 import { apply, compile, depthRangeSet, invert, screenRect, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 
 /*
@@ -218,11 +220,23 @@ export const SUN_DIRECTION: [number, number, number] = [-0.8, -0.25, 0.55];
 
 function link(context: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
   const program = context.createProgram()!;
-  context.attachShader(program, compile(context, context.VERTEX_SHADER, vertex));
-  context.attachShader(program, compile(context, context.FRAGMENT_SHADER, fragment));
-  context.linkProgram(program);
-  if (!context.getProgramParameter(program, context.LINK_STATUS)) {
-    throw new Error(context.getProgramInfoLog(program) ?? "scenic pass would not link");
+  const shaders: WebGLShader[] = [];
+  try {
+    for (const [type, source] of [[context.VERTEX_SHADER, vertex], [context.FRAGMENT_SHADER, fragment]] as const) {
+      const shader = compile(context, type, source);
+      shaders.push(shader);
+      context.attachShader(program, shader);
+    }
+    context.linkProgram(program);
+    if (!context.getProgramParameter(program, context.LINK_STATUS)) {
+      throw new Error(context.getProgramInfoLog(program) ?? "scenic pass would not link");
+    }
+  } catch (error) {
+    context.deleteProgram(program);
+    throw error;
+  } finally {
+    // Flagged for deletion, a shader lives on for as long as the program it is attached to does.
+    for (const shader of shaders) context.deleteShader(shader);
   }
   return program;
 }
@@ -428,7 +442,14 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   };
   layLate = layWaiting;
 
+  /** What the flight's drawing may spend (lib/studio/flight/fidelity.ts): `spend.fidelity` is for the passes here to read. */
+  const spend: { fidelity: Fidelity } = { fidelity: STANDARD };
+
   return {
+    setFidelity(next) {
+      spend.fidelity = next;
+    },
+
     drawSun(main: Mat4) {
       const back = invert(main);
       if (!back) return;

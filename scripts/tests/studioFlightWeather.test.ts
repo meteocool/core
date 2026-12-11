@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { airAt, roughAir, temperatureAt } from "../../src/lib/studio/flight/weather.ts";
-import { boltPaths, FLASH_S, flicker, glare, thunderDelay } from "../../src/lib/studio/flight/lightning.ts";
-import { boltStrips } from "../../src/layers/weatherPass.ts";
+import {
+  boltBrightness, boltPaths, boltThickness, buriedOf, CLOUD_BURIED, EYE_ANGLE, EYE_LEVELS, FLASH_S, flicker, glare, LEADER_S, LEADER_STEPS,
+  leaderReach, nearEye, thunderDelay,
+} from "../../src/lib/studio/flight/lightning.ts";
+import { BOLT_FLOATS, boltStrips, boltVeil } from "../../src/layers/weatherPass.ts";
+import { DRY } from "../../src/lib/studio/flight/precipitation.ts";
 
 const near = (a: number, b: number, tolerance: number) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b} ± ${tolerance}`);
 
@@ -124,27 +128,123 @@ test("a core's gusts are the rough air's and more: larger, sharper, and a wing t
   assert.ok(extreme.lean > rough.lean * 2.5 && extreme.lean > 30, `${rough.lean} against ${extreme.lean} degrees`);
 });
 
-test("a flash flickers: brightest at once, dark between strokes, over within its time", () => {
-  near(flicker(0), 1, 1e-9);
-  assert.ok(flicker(0.06) < 0.3);
-  assert.ok(flicker(0.151) > 0.7);
+test("a flash flickers: a faint leader, then brightest at the return stroke, dark between strokes, over within its time", () => {
+  assert.ok(flicker(0) > 0 && flicker(0) < 0.1);
+  assert.ok(flicker(LEADER_S * 0.99) < 0.2);
+  near(flicker(LEADER_S), 1, 1e-9);
+  assert.ok(flicker(LEADER_S + 0.06) < 0.3);
+  assert.ok(flicker(LEADER_S + 0.151) > 0.7);
   assert.equal(flicker(FLASH_S + 0.01), 0);
   assert.equal(flicker(-0.1), 0);
+});
+
+test("the leader comes down in steps, a little further each, and is all the way down by the return stroke", () => {
+  assert.equal(leaderReach(-0.01), 0);
+  const reaches = [0, 0.03, 0.06, 0.09, 0.12, 0.139].map(leaderReach);
+  for (let i = 1; i < reaches.length; i += 1) assert.ok(reaches[i] >= reaches[i - 1]);
+  assert.ok(new Set(reaches).size >= 4 && new Set(reaches).size <= LEADER_STEPS);
+  assert.ok(reaches[reaches.length - 1] < 1);
+  assert.equal(leaderReach(LEADER_S), 1);
 });
 
 test("a bolt comes down from its top to the strike, the same every time, with branches that stop in the air", () => {
   const paths = boltPaths(4242, 2800);
   assert.deepEqual(paths, boltPaths(4242, 2800));
   assert.notDeepEqual(paths, boltPaths(4243, 2800));
-  const [channel, ...branches] = paths;
+  const [{ points: channel, along }, ...branches] = paths;
   near(channel[0][2], 2800, 1e-9);
   assert.deepEqual(channel[channel.length - 1], [0, 0, 0]);
   for (let i = 1; i < channel.length; i += 1) assert.ok(channel[i][2] < channel[i - 1][2]);
-  assert.ok(branches.length >= 1 && branches.length <= 3);
-  for (const branch of branches) assert.ok(branch[branch.length - 1][2] > 0);
-  // A strip of six corners for every stretch of every path, eight numbers each.
-  const stretches = paths.reduce((sum, path) => sum + path.length - 1, 0);
-  assert.equal(boltStrips(paths.map((points) => ({ points, brightness: 1 }))).length, stretches * 6 * 8);
+  // Fractal: the channel is broken in half six times, so sixty-five points.
+  assert.equal(channel.length, 65);
+  assert.ok(branches.length >= 4 && branches.length <= 16);
+  assert.ok(branches.some((branch) => branch.generation === 1));
+  for (const branch of branches) {
+    assert.ok(branch.points[branch.points.length - 1][2] > 0);
+    assert.equal(branch.along.length, branch.points.length);
+    // Thinner than the channel, and thinning to the tip.
+    assert.equal(branch.taper.length, branch.points.length);
+    assert.ok(branch.taper[0] < 1 && branch.taper[branch.taper.length - 1] < branch.taper[0]);
+  }
+  assert.ok(paths[0].taper.every((width) => width === 1));
+  // How far down it is, counted from the cloud, from nothing to all of it.
+  assert.equal(along[0], 0);
+  near(along[along.length - 1], 1, 1e-9);
+  for (let i = 1; i < along.length; i += 1) assert.ok(along[i] > along[i - 1]);
+  // A strip of six corners for every stretch of every path, `BOLT_FLOATS` numbers each.
+  const stretches = paths.reduce((sum, path) => sum + path.points.length - 1, 0);
+  const bolts = paths.map(({ points, along: down, generation, taper }) => ({ points, along: down, generation, taper, brightness: 1 }));
+  assert.equal(boltStrips(bolts).length, stretches * 6 * BOLT_FLOATS);
+});
+
+test("a flash in the cloud runs level and never reaches the ground; one through the aircraft goes in at the nose and out at the wing", () => {
+  const [inside, ...forks] = boltPaths(77, 6000, "cloud");
+  assert.ok(forks.length >= 3);
+  for (const { points } of [inside, ...forks]) for (const point of points) assert.ok(point[2] > 3000);
+  const sideways = Math.hypot(...inside.points[0].slice(0, 2)) + Math.hypot(...inside.points[inside.points.length - 1].slice(0, 2));
+  assert.ok(sideways > 4000, `${sideways} metres across`);
+  const through = { nose: [10, 0, 3000] as [number, number, number], exit: [-2, 17, 2996] as [number, number, number] };
+  const [upper, lower] = boltPaths(78, 5000, "through", through);
+  assert.deepEqual(upper.points[upper.points.length - 1], through.nose);
+  assert.deepEqual(lower.points[0], through.exit);
+  assert.deepEqual(lower.points[lower.points.length - 1], [0, 0, 0]);
+  assert.ok(lower.along[0] > upper.along[upper.along.length - 1]);
+});
+
+test("a bolt through the aircraft is broken finer beside the eye, and left as it was far from it", () => {
+  const through = { nose: [10, 0, 3000] as [number, number, number], exit: [-2, 17, 2996] as [number, number, number] };
+  const [upper] = boltPaths(78, 5000, "through", through);
+  // The stretch into the nose, from the cockpit a few metres behind it.
+  const eye: [number, number, number] = [0, 0, 3000];
+  const near = nearEye(upper, eye, 78);
+  assert.ok(near.points.length > upper.points.length);
+  assert.deepEqual(near.points[0], upper.points[0]);
+  assert.deepEqual(near.points[near.points.length - 1], through.nose);
+  // Every point of the original line is still on it, in order.
+  let found = 0;
+  for (const point of near.points) if (found < upper.points.length && point === upper.points[found]) found += 1;
+  assert.equal(found, upper.points.length);
+  const stretch = (i: number) => Math.hypot(...[0, 1, 2].map((k) => near.points[i + 1][k] - near.points[i][k]));
+  const last = near.points.length - 2;
+  // The stretch into the nose, once some 70 m, is down to a few metres; no break deeper than EYE_LEVELS.
+  const before = Math.hypot(...[0, 1, 2].map((k) => upper.points[upper.points.length - 1][k] - upper.points[upper.points.length - 2][k]));
+  assert.ok(stretch(last) < before / 8, `${stretch(last)} of ${before} m`);
+  assert.ok(near.points.length <= (upper.points.length - 1) * 2 ** EYE_LEVELS + 1);
+  // along and taper go between the ends' values, and along still only grows.
+  assert.equal(near.along.length, near.points.length);
+  assert.equal(near.taper.length, near.points.length);
+  for (let i = 1; i < near.along.length; i += 1) assert.ok(near.along[i] >= near.along[i - 1]);
+  assert.equal(near.along[near.along.length - 1], upper.along[upper.along.length - 1]);
+  assert.deepEqual(nearEye(upper, eye, 78), near);
+});
+
+test("a bolt seen from far off is not broken further", () => {
+  const [channel] = boltPaths(4242, 4700);
+  const far = nearEye(channel, [30_000, 0, 3000], 4242);
+  assert.deepEqual(far, channel);
+  // Each of its stretches already looks shorter than EYE_ANGLE from there.
+  for (let i = 1; i < channel.points.length; i += 1) {
+    assert.ok(Math.hypot(...[0, 1, 2].map((k) => channel.points[i][k] - channel.points[i - 1][k])) < EYE_ANGLE * 25_000);
+  }
+});
+
+test("a bolt is hidden in the cloud from its base up, and a flash that stays in the cloud is mostly hidden everywhere", () => {
+  assert.deepEqual(buriedOf([0, 1500, 1800, 2100, 5000], 1500), [0, 0, 0.5, 1, 1]);
+  assert.deepEqual(buriedOf([0, 5000], 1500, "cloud"), [CLOUD_BURIED, 1]);
+});
+
+test("the vertices of a bolt carry how wide and how buried it is at each end of every stretch", () => {
+  const strips = boltStrips([{ points: [[0, 0, 0], [0, 0, 10]], brightness: 1, taper: [0.7, 0.2], buried: [0, 0.5] }]);
+  assert.deepEqual([...strips.slice(14, 18)].map((value) => Math.round(value * 10) / 10), [0.7, 0.2, 0, 0.5]);
+  const plain = boltStrips([{ points: [[0, 0, 0], [0, 0, 10]], brightness: 1 }]);
+  assert.deepEqual([...plain.slice(14, 18)], [1, 1, 0, 0]);
+});
+
+test("a bolt is brighter and thicker the nearer it is, and a flash in the cloud is dimmer than one to the ground", () => {
+  assert.ok(boltBrightness(1000) > boltBrightness(20_000));
+  assert.ok(boltBrightness(5000, "cloud") < boltBrightness(5000));
+  assert.ok(boltThickness(500) > 2 * boltThickness(15_000));
+  near(boltBrightness(0), 1, 1e-9);
 });
 
 test("a flash overhead lights the glass, one a dozen kilometres off does not; thunder takes three seconds a kilometre", () => {
@@ -184,4 +284,13 @@ test("the briefing says where it freezes, and minds a level in the ice", async (
   assert.match(line(4000).text, /FL131 IS IN IT/);
   assert.equal(line(4000).caution, true);
   assert.match(line(7300, { km: 1.2, stations: 5, warmer: 6.5 }).text, /^FL109 · ICE IN CLD TO FL209$/);
+});
+
+
+test("rain round the eye hides a far bolt as a thin cloud would, and never more than the thickest rain can", () => {
+  assert.equal(boltVeil(0, DRY), 0);
+  assert.equal(boltVeil(0.8, DRY), 0.8);
+  assert.ok(Math.abs(boltVeil(0, { ...DRY, rain: 1 }) - 0.35) < 1e-9);
+  assert.equal(boltVeil(0, { ...DRY, rain: 1, hail: 1, graupel: 1 }), 0.6);
+  assert.equal(boltVeil(0.9, { ...DRY, rain: 1 }), 0.9);
 });

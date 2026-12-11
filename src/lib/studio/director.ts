@@ -19,7 +19,9 @@ import type { Moment, Scene, SceneState, StudioCamera } from "./scene";
 import { viewCamera } from "./camera";
 import type { ViewName } from "./camera";
 import type { AircraftScreen, AircraftView, TrafficPass, WeatherView } from "../../layers/aircraftLayer";
+import type { Fidelity } from "./flight/fidelity";
 import type { StormMark } from "./flight/marks";
+import type { CellFlags } from "./flight/precipitation";
 import logoUrl from "../../assets/logo.svg";
 import { download, loadImage, RECORD_FPS, startRecording } from "./record";
 import type { Recording } from "./record";
@@ -96,8 +98,11 @@ export interface FlightSupport {
   aircraftFiles: string;
   destination: typeof import("./flight/geo").destination;
   distanceM: typeof import("./flight/geo").distanceM;
-  /** The sky of a flight with its clouds beginning so high, km, for the storm layer to draw the white cloud from; see flight/cloudscape.ts. */
-  cloudscape: (baseKm: number) => string;
+  /**
+   * The sky of a flight with its clouds beginning so high, km, for the storm layer to draw the white cloud from, and with
+   * the dearer light of the reader's high fidelity setting where that is on; see flight/cloudscape.ts.
+   */
+  cloudscape: (baseKm: number, high: boolean) => string;
   /** What that sky draws besides its clouds: its sun, and the picture the clouds are drawn in. */
   makeScenicPass: typeof import("../../layers/scenicPass").makeScenicPass;
   /** The mountain peaks charted on the ground while flying; see flight/peaks.ts. */
@@ -163,6 +168,12 @@ export interface Stage {
    * quarter: fewer pixels and coarser clouds, for a machine that cannot keep up.
    */
   setFlightQuality(share: number): void;
+  /**
+   * What the flight's drawing may spend (flight/fidelity.ts): kept by the
+   * clouds, the scenic sky and the water for their passes to read, and
+   * `STANDARD` again once the flight is left.
+   */
+  setFlightFidelity(fidelity: Fidelity): void;
   /** Have the clouds of a flight begin this high, kilometres above the sea (flight/cloudBase.ts). */
   setCloudBase(km: number): void;
   /** Paint the radar's picture on the ground under the storms, or leave the ground as the basemap has it. */
@@ -190,6 +201,8 @@ export interface Stage {
   sectionAhead(from: { lon: number; lat: number; track: number; altitude: number }): RouteSection | null;
   /** The storm cells the radar network tracks, as marks for the view (flight/marks.ts); none where it tracks none. */
   trackedCells(): StormMark[];
+  /** The tracked storm cell whose weather the place is most in, with its flags (hail, heavy rain, gusts); null where none reaches it. */
+  cellFlagsNear(lon: number, lat: number): CellFlags | null;
   /** Draw the aircraft as this camera sees it, or not at all for null (layers/aircraftLayer.ts). */
   setAircraft(view: AircraftView | null, screens?: AircraftScreen[]): void;
   /** The ground's height at a point, true metres; null where the map has none loaded there. */

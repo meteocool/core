@@ -128,6 +128,10 @@ import { HULL_TINT, SHELL_STEP, SHELL_TOP, STYLE_FIELD } from "../lib/cloudStyle
 import type { CloudStyle } from "../lib/cloudStyle";
 import { peelLow, peelShare } from "../lib/peel";
 import { carryPlane, MAX_PLANES } from "../lib/studio/planes";
+import { sameFidelity, STANDARD } from "../lib/studio/flight/fidelity";
+import type { Fidelity } from "../lib/studio/flight/fidelity";
+import { cloudBudget, skyStepKm } from "../lib/studio/flight/cloudBudget";
+import { cloudNoise, NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
 import type { ClipPlane } from "../lib/studio/planes";
 import {
   motionTakenOut, radarInBox, REFLECTIVITY, repaints, showsVelocity, VELOCITY_GLSL, velocityRampTexture,
@@ -248,6 +252,8 @@ const CLIP_PLANES = MAX_PLANES * 2;
  */
 const VELOCITY_UNIT = 3;
 const VELOCITY_RAMP_UNIT = 4;
+/** The unit of the cube of noise the scenic sky reads (cloudNoise.ts); the five before it are taken. */
+const NOISE_UNIT = 5;
 
 const VERTEX = `#version 300 es
 void main() {
@@ -350,6 +356,10 @@ uniform vec3 uBoxMax;
 uniform sampler2D uColumn; // the strongest echo in each column, for tinted; see columnMax
 uniform vec4 uWorld;       // the cube's corner and size on the ground, in km of one frame for every tile
 uniform vec4 uGlow;        // a light inside the clouds: where, in that frame and km up, and how bright; see setGlow
+uniform sampler3D uNoise;  // a tileable cube of noise, made once; see cloudNoise.ts. Only the scenic sky reads it
+uniform vec4 uBudget;      // what the high fidelity sky spends: sun looks, sky looks, scatterings, erosion; see cloudBudget.ts
+uniform float uFrame;      // a different number each frame in high fidelity, so the steps' offsets do not hold still; 0 otherwise
+uniform float uStepKm;     // a ray's step beside the eye, km, for a sky with a march of its own (SKY_MARCH); see cloudBudget.ts
 
 out vec4 fragColour;
 
@@ -737,8 +747,10 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       float t = clamp((dbz - ${HULL_TINT.from}.0) / ${HULL_TINT.full - HULL_TINT.from}.0, 0.0, 1.0);
       colour *= mix(vec3(1.0), paint(dbz), ${HULL_TINT.strength} * t * t * (3.0 - 2.0 * t));
     }
-    // Exposed as film is: a sunlit top just short of white, a shadow grey.
+#ifndef SKY_TONED
+    // Exposed as film is: a sunlit top just short of white, a shadow grey. (A sky that tones its own light, as the flight's does, skips this.)
     colour = 1.0 - exp(-2.4 * colour);
+#endif
     // Weighted here only: its shadows (skyLight) are the whole cloud's.
     lay(colour, 1.0 - exp(-density * uWeight * stepKm * ${SKY_OPACITY_PER_KM}));
     if (accumulated.a > uOpaque) break;
@@ -776,8 +788,12 @@ void main() {
   // Where in its first step each ray starts, so the steps do not band: interleaved gradient noise, not a hash's white
   // noise. Its neighbours differ evenly, so what is left of the steps is a fine, even weave that the picture's
   // stretch over the map (scenicPass.ts) smooths away, not grain in clumps.
-  float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034);
   if (uStyle == 2) marchShells(origin, direction, near, far, dither);
+#ifdef SKY_MARCH
+  // A sky that brings its own march (the flight's): steps in kilometres, not in the radar's voxels. A cut's face is still the map's.
+  else if (uStyle >= 3 && !cutFace) skyMarch(origin, direction, near, far, dither);
+#endif
   else if (uStyle >= 3) marchSky(origin, direction, near, far, cutFace, dither);
   else marchMedium(origin, direction, near, far, cutFace, dither);
 
@@ -860,7 +876,9 @@ export function compile(gl: WebGL2RenderingContext, type: number, source: string
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    throw new Error(gl.getShaderInfoLog(shader) ?? "volume shader would not compile");
+    const log = gl.getShaderInfoLog(shader);
+    gl.deleteShader(shader);
+    throw new Error(log ?? "volume shader would not compile");
   }
   return shader;
 }
@@ -1314,6 +1332,8 @@ export interface ScenicPass {
     cores: readonly StormCore[], low: number, reachKm: number, ramp: WebGLTexture,
     mapWidth: number, mapHeight: number, scale: number,
   ): void;
+  /** What this frame's drawing may spend (lib/studio/flight/fidelity.ts): stored for the passes to read. */
+  setFidelity(fidelity: Fidelity): void;
   dispose(): void;
 }
 
@@ -1403,6 +1423,9 @@ export interface CloudsLayer extends CustomLayerInterface {
    * map's own again for null. Studio's flight has one, of clouds to fly
    * among rather than to read a storm from, and brings it with it: it is
    * not part of the map. With it comes what else such a sky draws (`pass`).
+   * A sky that defines `SKY_MARCH` brings its own march as well,
+   * `skyMarch(origin, direction, near, far, dither)`, drawn in place of the
+   * map's wherever no cut is opened, with `uStepKm` its step beside the eye.
    */
   setScenic(sky: string | null, pass?: ((context: WebGL2RenderingContext, map: GlMap | null) => ScenicPass) | null): void;
   /**
@@ -1417,6 +1440,12 @@ export interface CloudsLayer extends CustomLayerInterface {
    * picture this share of the map's each way (`scale`).
    */
   setDetail(share: number, scale?: number): void;
+  /**
+   * What the flight's drawing may spend (lib/studio/flight/fidelity.ts):
+   * kept, and handed on to the scenic sky's passes. `STANDARD` outside a
+   * flight.
+   */
+  setFidelity(fidelity: Fidelity): void;
   /**
    * Thin every storm to this peel, 0 whole to 1 down to its core (lib/peel.ts).
    * `own` says the reader set it themself: then it is drawn wherever the
@@ -1482,6 +1511,13 @@ export function makeCloudsLayer(
   let scenicPass: ScenicPass | null = null;
   let makeScenicPass: ((context: WebGL2RenderingContext, map: GlMap | null) => ScenicPass) | null = null;
   let scenicScale = 0.5;
+  /** What the flight's drawing may spend; see `setFidelity`. */
+  let fidelity: Fidelity = STANDARD;
+  /** The cube of noise the scenic sky reads, made when first drawn and kept; see `noiseTexture`. */
+  let noise: WebGLTexture | null = null;
+  /** Frames drawn in high fidelity, for the offsets of the steps to move by; held to 64 so a float keeps its fraction. */
+  let frame = 0;
+  const stillMotion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   let scenicSky: string | null = null;
   let rampTexture: WebGLTexture | null = null;
   const clouds = new Map<string, Cloud>();
@@ -1664,11 +1700,23 @@ export function makeCloudsLayer(
   /** A program from these two shaders, linked, its sources kept for its velocity twin (`twinOf`). */
   function linked(context: WebGL2RenderingContext, vertex: string, fragmentSource: string): WebGLProgram {
     const made = context.createProgram()!;
-    context.attachShader(made, compile(context, context.VERTEX_SHADER, vertex));
-    context.attachShader(made, compile(context, context.FRAGMENT_SHADER, fragmentSource));
-    context.linkProgram(made);
-    if (!context.getProgramParameter(made, context.LINK_STATUS)) {
-      throw new Error(context.getProgramInfoLog(made) ?? "volume shader would not link");
+    const shaders: WebGLShader[] = [];
+    try {
+      for (const [type, source] of [[context.VERTEX_SHADER, vertex], [context.FRAGMENT_SHADER, fragmentSource]] as const) {
+        const shader = compile(context, type, source);
+        shaders.push(shader);
+        context.attachShader(made, shader);
+      }
+      context.linkProgram(made);
+      if (!context.getProgramParameter(made, context.LINK_STATUS)) {
+        throw new Error(context.getProgramInfoLog(made) ?? "volume shader would not link");
+      }
+    } catch (error) {
+      context.deleteProgram(made);
+      throw error;
+    } finally {
+      // Flagged for deletion, a shader lives on for as long as the program it is attached to does.
+      for (const shader of shaders) context.deleteShader(shader);
     }
     sources.set(made, { vertex, fragment: fragmentSource });
     return made;
@@ -1734,6 +1782,28 @@ export function makeCloudsLayer(
   }
 
   /**
+   * The cube of noise the scenic sky reads (cloudNoise.ts), made on first use:
+   * 128 kilobytes, four values at each point, wrapping on all three sides so
+   * the sky can lay it end to end. Plain 8-bit RGBA, which every WebGL2 card
+   * filters, so nothing here needs an extension.
+   */
+  function noiseTexture(context: WebGL2RenderingContext): WebGLTexture | null {
+    if (noise) return noise;
+    noise = context.createTexture();
+    context.activeTexture(context.TEXTURE0 + NOISE_UNIT);
+    context.bindTexture(context.TEXTURE_3D, noise);
+    context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
+    context.texImage3D(context.TEXTURE_3D, 0, context.RGBA8, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, 0,
+      context.RGBA, context.UNSIGNED_BYTE, cloudNoise(NOISE_SIZE));
+    for (const axis of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T, context.TEXTURE_WRAP_R]) {
+      context.texParameteri(context.TEXTURE_3D, axis, context.REPEAT);
+    }
+    context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MIN_FILTER, context.LINEAR);
+    context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MAG_FILTER, context.LINEAR);
+    return noise;
+  }
+
+  /**
    * What a velocity program reads that does not change from one cloud to the
    * next: the palette, the units the planes are bound to, and the motion
    * storm-relative velocity takes out. Units of their own, past the column's,
@@ -1775,6 +1845,7 @@ export function makeCloudsLayer(
     if (scenicProgram && makeScenicPass) {
       try {
         scenicPass = makeScenicPass(context, map);
+        scenicPass.setFidelity(fidelity);
       } catch (error) {
         // The clouds are drawn all the same: straight onto the map, and without a sun.
         console.warn("The scenic sky's own passes would not compile", error);
@@ -1916,6 +1987,13 @@ export function makeCloudsLayer(
       if (map?.getContainer().isConnected) map.triggerRepaint();
     },
 
+    setFidelity(next) {
+      if (sameFidelity(next, fidelity)) return;
+      fidelity = next;
+      scenicPass?.setFidelity(next);
+      if (map?.getContainer().isConnected) map.triggerRepaint();
+    },
+
     setInspection(next) {
       if (next?.key === inspection?.key && next?.style === inspection?.style && next?.peel === inspection?.peel
         && next?.at?.[0] === inspection?.at?.[0] && next?.at?.[1] === inspection?.at?.[1]) return;
@@ -2019,6 +2097,18 @@ export function makeCloudsLayer(
       // A unit of its own whether or not the style reads it: two samplers of
       // different kinds on one unit fail the draw.
       context.uniform1i(at("uColumn"), 2);
+      context.uniform1i(at("uNoise"), NOISE_UNIT);
+      if (scenicProgram !== null) {
+        context.activeTexture(context.TEXTURE0 + NOISE_UNIT);
+        context.bindTexture(context.TEXTURE_3D, noiseTexture(context));
+      }
+      const budget = cloudBudget(fidelity);
+      context.uniform4f(at("uBudget"), budget.sunTaps, budget.skyTaps, budget.octaves, budget.erosion);
+      context.uniform1f(at("uStepKm"), skyStepKm(detail, budget));
+      // Another offset to the steps every frame, so that what is left of their weave averages out as the eye follows it;
+      // not for a reader who asked for less movement, and not in standard fidelity, which has always held still.
+      frame = fidelity.high && !stillMotion?.matches ? (frame + 1) % 64 : 0;
+      context.uniform1f(at("uFrame"), frame);
       context.uniform2f(at("uViewport"), width, height);
       // Whatever MapLibre has set for this layer; see "Depth" above.
       const [depthNear, depthFar] = depthRangeSet(map, context);
@@ -2169,7 +2259,9 @@ export function makeCloudsLayer(
         context.uniform3f(at("uBoxMin"), ...box.min);
         context.uniform3f(at("uBoxMax"), ...box.max);
         // A scenic sky's cloud is soft at every scale: three steps in four do for it.
-        context.uniform1f(at("uSteps"), Math.max(8, Math.round(cloud.steps * detail * (apart ? 0.75 : 1))));
+        // The flight's high fidelity takes more steps still, as its budget says.
+        const share = apart ? 0.75 * budget.stepShare : 1;
+        context.uniform1f(at("uSteps"), Math.max(8, Math.round(cloud.steps * detail * share)));
         context.uniform1f(at("uDbzFloor"), header.dbz_floor);
         context.uniform1f(at("uDbzScale"), header.dbz_scale);
         context.uniform1i(at("uStyle"), STYLE_INDEX[drawnAs]);
@@ -2221,6 +2313,8 @@ export function makeCloudsLayer(
       }
       releaseVelocity(context);
       if (rampTexture) context.deleteTexture(rampTexture);
+      if (noise) context.deleteTexture(noise);
+      noise = null;
       dropProgram(context, plainProgram);
       dropProgram(context, pointsProgram);
       pointsProgram = null;

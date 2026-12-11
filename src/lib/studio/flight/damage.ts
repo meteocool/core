@@ -35,6 +35,7 @@
  */
 import type { AircraftEffects, AircraftPiece } from "../../../layers/aircraftRenderer";
 import type { LostSurface } from "../store";
+import { restingBend } from "./airframe";
 import { BREAKS } from "./model";
 import { dynamicPressure, FLAP_LIMIT_MS, G, GEAR_LIMIT_MS, turned, VMO_MS, WEIGHT_N, WING_M2 } from "./physics";
 import type { AircraftState, Lost } from "./physics";
@@ -178,6 +179,17 @@ const PIECES: Record<AircraftPiece, { centre: Vec3; root: Vec3; terminal: number
 };
 const ALL: AircraftPiece[] = ["leftWing", "rightWing", "tail"];
 
+/**
+ * A wing that fails in the air folds about its root before it lets go: up,
+ * or down under a load the other way. It starts from the angle the load's
+ * bend held its tip at, `WING_REACH_M` out, folds `FOLD_RAD` radians further
+ * over `FOLD_S` seconds, faster and faster, and leaves turning as fast as it
+ * was by then. Until it lets go it goes where the hull does.
+ */
+const FOLD_S = 0.4;
+const FOLD_RAD = 0.5;
+const WING_REACH_M = 14.5;
+
 /** How long a piece is followed, seconds, and how far, metres. */
 const DEBRIS_S = 30;
 const DEBRIS_M = 4000;
@@ -229,6 +241,19 @@ export interface Debris {
   /** When it came off, on the damage's clock; and whether it has come to rest on the ground. */
   born: number;
   resting: boolean;
+  /** A wing still folding about its root, before it lets go. */
+  fold?: Fold;
+}
+
+/**
+ * A wing folding: which side it is (-1 the left), which way (1 up), from
+ * what angle, radians; and the push it leaves with, m/s in the hull's frame.
+ */
+export interface Fold {
+  side: -1 | 1;
+  way: -1 | 1;
+  from: number;
+  push: Vec3;
 }
 
 /** A surface that has fluttered off, on its own way: as a piece is, for the few seconds it is in sight. */
@@ -305,6 +330,12 @@ export interface Damage {
   /** How hard it came down, once it has, 0 to 1; and what its wreck still has coming. */
   violence: number | null;
   coming: Coming[];
+  /**
+   * Where and when it came down, once it has: the ground there (the world's frame, metres from the hull's middle, and left
+   * behind as the hull slides on), the way it was going over it, how far under the hull's middle the ground is now, and
+   * whether it was water.
+   */
+  touched?: { born: number; under: Vec3; heading: Vec3; below: number; water: boolean };
 }
 
 /** What happened in a step, for whoever makes the noise of it: how much of the aircraft went, or how large a blast, 0 to 1. */
@@ -323,6 +354,8 @@ export interface Flight {
   gear: number;
   /** How far under the hull's middle the ground is, metres as the aircraft is drawn over it; null where it is not known. */
   over: number | null;
+  /** Whether the ground under it is water. */
+  water?: boolean;
 }
 
 /** An aircraft with nothing wrong with it. */
@@ -499,23 +532,66 @@ function tear(damage: Damage, piece: AircraftPiece, state: AircraftState, cause:
   const hull = rotation(state);
   const { centre, root, kick } = PIECES[piece];
   const jitter = () => (chance(damage) - 0.5) * 2;
-  const push = apply(hull, [kick[0] * thrown + jitter() * 2, kick[1] * thrown + jitter() * 2, kick[2] * thrown + jitter() * 2]);
+  const shove: Vec3 = [kick[0] * thrown + jitter() * 2, kick[1] * thrown + jitter() * 2, kick[2] * thrown + jitter() * 2];
+  const push = apply(hull, shove);
   // What the hull is doing now, and `onward`, m/s: what a hull the ground has just stopped was doing, which its pieces still are.
   const going = velocityOf(state);
   const speed: Vec3 = [going[0] + onward * Math.cos(state.track * RADIANS), going[1] + onward * Math.sin(state.track * RADIANS), going[2]];
   // A wing tumbles mostly about its own length, the tail about the wings' line.
   const about: Vec3 = piece === "tail" ? [jitter(), 2 + chance(damage) * 2, jitter()] : [jitter(), (2.5 + chance(damage) * 2.5) * (jitter() < 0 ? -1 : 1), jitter() * 1.5];
-  damage.debris = [...damage.debris, {
-    piece, at: apply(hull, centre), velocity: [speed[0] + push[0], speed[1] + push[1], speed[2] + push[2]],
-    turn: hull, spin: apply(hull, about), born: damage.clock, resting: false,
-  }];
-  if (piece !== "tail") {
+  const spin = apply(hull, about);
+  if (piece !== "tail" && (cause === "load" || cause === "flutter")) {
+    // Failed in the air: it folds about its root first, from as far as the load had bent it.
+    const fold: Fold = {
+      side: piece === "leftWing" ? -1 : 1,
+      way: state.loadFactor < 0 ? -1 : 1,
+      from: Math.abs(restingBend(state.loadFactor, false)) / WING_REACH_M,
+      // The fold throws it up or down already; the push only takes it back and out.
+      push: [shove[0], shove[1], 0],
+    };
+    const { at, velocity, turn } = folded(fold, 0, piece, state);
+    damage.debris = [...damage.debris, { piece, at, velocity, turn, spin, born: damage.clock, resting: false, fold }];
+  } else {
+    damage.debris = [...damage.debris, {
+      piece, at: apply(hull, centre), velocity: [speed[0] + push[0], speed[1] + push[1], speed[2] + push[2]],
+      turn: hull, spin, born: damage.clock, resting: false,
+    }];
+  }
+  // A wing's fuel takes light where it tears, unless it tears in the water.
+  if (piece !== "tail" && !damage.touched?.water) {
     damage.fires = [
       ...damage.fires,
       { on: "hull", at: root, size: FIRE_M.stump, strength: 0.85, born: damage.clock },
       { on: piece, at: root, size: FIRE_M.wing, strength: 0.6, born: damage.clock },
     ];
   }
+}
+
+/**
+ * A folding wing `age` seconds after it began to go, carried by the hull:
+ * where its middle is and how fast it moves (the world's frame, from the
+ * hull's middle), its attitude, and how fast it turns about the hull's
+ * forward axis, radians a second.
+ */
+function folded(fold: Fold, age: number, piece: AircraftPiece, state: AircraftState): { at: Vec3; velocity: Vec3; turn: Mat3; rate: number } {
+  const t = clamp(age / FOLD_S, 0, 1);
+  // About the hull's forward axis, z down: a left wing folds up turning the right-handed way, a right one the other.
+  const angle = -fold.side * fold.way * (fold.from + FOLD_RAD * t * t);
+  const rate = (-fold.side * fold.way * 2 * FOLD_RAD * t) / FOLD_S;
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const bent: Mat3 = [[1, 0, 0], [0, c, -s], [0, s, c]];
+  const { centre, root } = PIECES[piece];
+  const arm = apply(bent, [centre[0] - root[0], centre[1] - root[1], centre[2] - root[2]]);
+  const hull = rotation(state);
+  const going = velocityOf(state);
+  // Its middle swings about the root: the turn across the arm.
+  const swing = apply(hull, [0, -rate * arm[2], rate * arm[1]]);
+  return {
+    at: apply(hull, [root[0] + arm[0], root[1] + arm[1], root[2] + arm[2]]),
+    velocity: [going[0] + swing[0], going[1] + swing[1], going[2] + swing[2]],
+    turn: multiply(hull, bent),
+    rate,
+  };
 }
 
 /** The structure in the air, a step on: what load, speed and the ground do to it. */
@@ -602,6 +678,16 @@ function strain(damage: Damage, state: AircraftState, flight: Flight, dt: number
   }
 }
 
+/** The way the aircraft is going over the ground, a unit vector in the world's frame: along its nose where it is all but still. */
+function headingOf(state: AircraftState): Vec3 {
+  const [north, east] = velocityOf(state);
+  const speed = Math.hypot(north, east);
+  if (speed > 1) return [north / speed, east / speed, 0];
+  const nose = apply(rotation(state), [1, 0, 0]);
+  const flat = Math.hypot(nose[0], nose[1]) || 1;
+  return [nose[0] / flat, nose[1] / flat, 0];
+}
+
 /** The aircraft has just met the ground for good: what happens there. */
 function impact(damage: Damage, state: AircraftState, flight: Flight, events: DamageEvent[]): void {
   const violence = violenceOf(state);
@@ -616,24 +702,31 @@ function impact(damage: Damage, state: AircraftState, flight: Flight, events: Da
     }
   }
   const under: Vec3 = [0, 0, Math.max(0, (flight.over ?? 2) - 1)];
+  const water = flight.water === true;
+  damage.touched = { born: damage.clock, under: [0, 0, flight.over ?? 2], heading: headingOf(state), below: flight.over ?? 2, water };
+  // The sea puts out what burned on the hull; what comes off in it is not set alight (see `tear`).
+  if (water) damage.fires = damage.fires.filter((fire) => fire.on !== "hull");
   if (violence >= BLAST_FROM) {
-    // Hard: it goes up where it hits, and what was still on it is thrown clear.
+    // Hard: it goes up where it hits, or on water throws up a column of it (see `shown`), and what was still on it is thrown clear.
     const size = BLAST_M[0] + ((BLAST_M[1] - BLAST_M[0]) * (violence - BLAST_FROM)) / (1 - BLAST_FROM);
-    damage.blasts = [...damage.blasts, { at: under, size, born: damage.clock }];
+    if (!water) damage.blasts = [...damage.blasts, { at: under, size, born: damage.clock }];
     const carried = Math.min(THROWN_ON_MS, (came?.tas ?? 0) * THROWN_ON) * (0.6 + 0.8 * chance(damage));
     for (const piece of ALL) tear(damage, piece, state, null, 1.5 + 2 * violence, carried);
-    damage.fires = [
-      ...damage.fires.filter((fire) => fire.on !== "hull"),
-      { on: "hull", at: [1, 0, 0.6], size: FIRE_M.wreck, strength: 1, born: damage.clock },
-      { on: "hull", at: [-9, 0, 0.4], size: FIRE_M.aft, strength: 0.8, born: damage.clock },
-    ];
+    if (!water) {
+      damage.fires = [
+        ...damage.fires.filter((fire) => fire.on !== "hull"),
+        { on: "hull", at: [1, 0, 0.6], size: FIRE_M.wreck, strength: 1, born: damage.clock },
+        { on: "hull", at: [-9, 0, 0.4], size: FIRE_M.aft, strength: 0.8, born: damage.clock },
+      ];
+    }
+    // On water too: the noise of it is as loud.
     events.push({ kind: "blast", strength: violence });
     return;
   }
   // More gently, it slides: the engines drag along the ground and burn; hard enough, a wing tears off on the way, the
-  // one it came down on first; harder still the tail goes too, and the fuel goes up once it has stopped.
+  // one it came down on first; harder still the tail goes too, and the fuel goes up once it has stopped. On water nothing burns.
   for (const side of [-1, 1]) {
-    if (damage.lost[side < 0 ? "leftWing" : "rightWing"]) continue;
+    if (water || damage.lost[side < 0 ? "leftWing" : "rightWing"]) continue;
     damage.fires = [...damage.fires, { on: "hull", at: [ENGINE[0] - 2, ENGINE[1] * side, ENGINE[2] - 0.8], size: FIRE_M.engine, strength: 0.3 + violence, born: damage.clock }];
   }
   const lean = came?.roll ?? 0;
@@ -642,7 +735,7 @@ function impact(damage: Damage, state: AircraftState, flight: Flight, events: Da
   if (sheds && !damage.lost[low]) damage.coming = [...damage.coming, { at: damage.clock + 0.35 + 0.4 * chance(damage), piece: low }];
   if (violence > SLIDE_BURNS) {
     if (!damage.lost.tail) damage.coming = [...damage.coming, { at: damage.clock + 0.8 + 0.5 * chance(damage), piece: "tail" }];
-    damage.coming = [...damage.coming, { at: damage.clock + 2.4 + chance(damage), blast: AFTER_BLAST_M }];
+    if (!water) damage.coming = [...damage.coming, { at: damage.clock + 2.4 + chance(damage), blast: AFTER_BLAST_M }];
   }
 }
 
@@ -670,8 +763,24 @@ function unfold(damage: Damage, state: AircraftState, events: DamageEvent[]): vo
 function fall(damage: Damage, state: AircraftState, flight: Flight, dt: number): void {
   const hull = velocityOf(state);
   const floor = flight.over === null ? Infinity : flight.over - LYING_M;
-  damage.debris = damage.debris.flatMap((piece) => {
-    if (damage.clock - piece.born > DEBRIS_S || Math.hypot(...piece.at) > DEBRIS_M) return [];
+  damage.debris = damage.debris.flatMap((each) => {
+    if (damage.clock - each.born > DEBRIS_S || Math.hypot(...each.at) > DEBRIS_M) return [];
+    let piece = each;
+    if (piece.fold) {
+      const { fold, ...free } = piece;
+      const age = damage.clock - piece.born;
+      const { at, velocity, turn, rate } = folded(fold, age, piece.piece, state);
+      // Still folding, it goes where the hull does; folded as far as it goes, it lets go, turning as it was and pushed clear.
+      if (age < FOLD_S) return [{ ...piece, at, velocity, turn }];
+      const frame = rotation(state);
+      const push = apply(frame, fold.push);
+      const turning = apply(frame, [rate, 0, 0]);
+      piece = {
+        ...free, at, turn,
+        velocity: [velocity[0] + push[0], velocity[1] + push[1], velocity[2] + push[2]],
+        spin: [piece.spin[0] + turning[0], piece.spin[1] + turning[1], piece.spin[2] + turning[2]],
+      };
+    }
     if (piece.resting) {
       // Lying where it stopped, as the hull slides on.
       return [{ ...piece, at: [piece.at[0] - hull[0] * dt, piece.at[1] - hull[1] * dt, floor] as Vec3 }];
@@ -724,6 +833,16 @@ function fall(damage: Damage, state: AircraftState, flight: Flight, dt: number):
   damage.blasts = damage.blasts
     .filter((blast) => damage.clock - blast.born < BLAST_S)
     .map((blast) => (blast.aloft ? blast : { ...blast, at: [blast.at[0] - hull[0] * dt, blast.at[1] - hull[1] * dt, blast.at[2] - hull[2] * dt] as Vec3 }));
+  // So does where it came down: the start of the track it slides.
+  const touched = damage.touched;
+  if (touched) {
+    const { under } = touched;
+    damage.touched = {
+      ...touched,
+      under: [under[0] - hull[0] * dt, under[1] - hull[1] * dt, under[2] - hull[2] * dt],
+      below: flight.over ?? touched.below,
+    };
+  }
   // A fire on a piece that is no longer followed is out of sight; a puff of smoke has thinned away.
   damage.fires = damage.fires.filter((fire) => (fire.on === "hull" || damage.debris.some((piece) => piece.piece === fire.on))
     && !(fire.fades !== undefined && damage.clock - fire.born >= fire.fades));
@@ -770,17 +889,30 @@ function placed(inward: Mat3, piece: Pick<Debris, "at" | "turn">, centre: Vec3):
   };
 }
 
+/** What the aircraft came down on, and how much of high fidelity's extra work there is room for. */
+export interface Site {
+  /** Whether the ground it came down on is water. */
+  water?: boolean;
+  extra?: number;
+}
+
+/** How long fuel streams from a wing's stump before it takes light or is gone, seconds. */
+const LEAK_S = 2.5;
+/** How long a piece that has come off is drawn with its trail, seconds. */
+const TRAIL_S = 8;
+
 /**
  * The damage as the aircraft's renderer draws it (`AircraftView.pieces`,
  * `lost` and `effects`), for a hull in `state`; null for an aircraft that
  * is whole and has nothing burning.
  */
 export function shown(
-  damage: Damage, state: AircraftState,
+  damage: Damage, state: AircraftState, site: Site = {},
 ): {
   pieces: Partial<Record<AircraftPiece, number[] | null>>; lost: Record<string, number[] | null>; effects: AircraftEffects;
 } | null {
-  if (!harmed(damage) && !damage.fires.length && !damage.blasts.length) return null;
+  // Whole and come down with nothing burning, as from a ditching, it still throws up what it came down on.
+  if (!harmed(damage) && !damage.fires.length && !damage.blasts.length && !damage.touched) return null;
   const inward = transpose(rotation(state));
   const places = new Map(damage.debris.map((piece) => [piece.piece, placed(inward, piece, PIECES[piece.piece].centre)]));
   const pieces: Partial<Record<AircraftPiece, number[] | null>> = {};
@@ -796,15 +928,40 @@ export function shown(
     return { at: moved, size, strength: strength * left, born };
   });
   const speed = velocityOf(state);
-  return {
-    pieces,
-    lost,
-    effects: {
-      time: damage.clock,
-      fires,
-      blasts: damage.blasts.map(({ at, size, born, aloft }) => ({ at: aloft ? at : apply(inward, at), size, born })),
-      air: apply(inward, [-speed[0], -speed[1], -speed[2]]),
-      up: apply(inward, [0, 0, -1]),
-    },
+  const effects: AircraftEffects = {
+    time: damage.clock,
+    fires,
+    blasts: damage.blasts.map(({ at, size, born, aloft }) => ({ at: aloft ? at : apply(inward, at), size, born })),
+    air: apply(inward, [-speed[0], -speed[1], -speed[2]]),
+    up: apply(inward, [0, 0, -1]),
+    extra: site.extra ?? 0,
   };
+  // What streams from a wing's stump, and what falls burning or smoking: a piece that is not at rest, for as long as it is seen.
+  const leaks: NonNullable<AircraftEffects["leaks"]> = [];
+  const falling: NonNullable<AircraftEffects["debris"]> = [];
+  for (const piece of damage.debris) {
+    const age = damage.clock - piece.born;
+    if (piece.resting || age > TRAIL_S) continue;
+    const burning = damage.fires.some((fire) => fire.on === piece.piece);
+    falling.push({ at: apply(inward, piece.at), size: piece.piece === "tail" ? 1.1 : 0.9, born: piece.born, burning });
+    if (piece.piece !== "tail" && age < LEAK_S) leaks.push({ at: [-1, (piece.piece === "leftWing" ? -1 : 1) * BREAKS.wingRoot, 0.4], size: 1.4, born: piece.born });
+  }
+  for (const piece of damage.shed) {
+    if (damage.clock - piece.born < TRAIL_S / 2) falling.push({ at: apply(inward, piece.at), size: 0.5, born: piece.born, burning: false });
+  }
+  if (leaks.length) effects.leaks = leaks;
+  if (falling.length) effects.debris = falling;
+  const touched = damage.touched;
+  if (touched) {
+    const at = apply(inward, touched.under);
+    const to = apply(inward, [0, 0, touched.below]);
+    const heading = apply(inward, touched.heading);
+    const violence = damage.violence ?? 0;
+    const water = site.water || touched.water;
+    const kind = water ? "splash" : state.crash === "gear" ? "sparks" : "dust";
+    effects.impacts = [{ kind, at, to, size: 6 + 10 * violence, born: touched.born, heading }];
+    // Where it burns on, smoke stands over the wreck.
+    if (!water && violence > SLIDE_BURNS) effects.columns = [{ at: to, size: 2.2 + 2.5 * violence, born: touched.born + 0.8 }];
+  }
+  return { pieces, lost, effects };
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chargeOf, daylightOf, wetted, windowPanes } from "../../src/lib/studio/flight/glass.ts";
+import { chargeOf, daylightOf, glassWeather, glazed, wetted, windowPanes } from "../../src/lib/studio/flight/glass.ts";
+import { DRY } from "../../src/lib/studio/flight/precipitation.ts";
 import { skyLighting } from "../../src/layers/aircraftRenderer.ts";
 
 const fly = (seconds: number, from: number, air: Parameters<typeof wetted>[1]) => {
@@ -87,4 +88,32 @@ test("a point of a pane is deepest in its middle and at none of its edges", () =
   assert.ok(Math.abs(inFrom([2, 0, 0]) - 0.5) < 1e-6);
   assert.ok(Math.abs(inFrom([2, 0.5, 0.2])) < 1e-6);
   assert.ok(Math.abs(inFrom([2, 0.3, -0.5])) < 1e-6);
+});
+
+test("freezing rain builds clear ice on the glass over half a minute or so, and it goes far more slowly after", () => {
+  let glaze = 0;
+  for (let t = 0; t < 10; t += 0.1) glaze = glazed(glaze, 1, 1, 0.1);
+  assert.ok(glaze > 0.25 && glaze < 0.4, String(glaze));
+  for (let t = 10; t < 90; t += 0.1) glaze = glazed(glaze, 1, 1, 0.1);
+  assert.ok(glaze > 0.95, String(glaze));
+  let thawed = glaze;
+  for (let t = 0; t < 10; t += 0.1) thawed = glazed(thawed, 0, 0, 0.1);
+  assert.ok(thawed > 0.85 && thawed < glaze, String(thawed));
+  // Light rain freezing builds less of it; no time, no change.
+  let light = 0;
+  for (let t = 0; t < 200; t += 0.1) light = glazed(light, 1, 0, 0.1);
+  assert.ok(Math.abs(light - 0.4) < 0.01, String(light));
+  assert.equal(glazed(0.5, 1, 1, 0), 0.5);
+});
+
+test("the glass shows the glaze built up so far, not all of what is freezing now", () => {
+  const freezing = { ...DRY, rain: 1, glaze: 1 };
+  assert.equal(glassWeather(freezing, 0.2).glaze, 0.2);
+  assert.equal(glassWeather(freezing).glaze, 1);
+});
+
+test("sleet and graupel hardly stick to the glass; snow does", () => {
+  assert.ok(glassWeather({ ...DRY, sleet: 1 }).snow <= 0.2);
+  assert.ok(glassWeather({ ...DRY, graupel: 1 }).snow <= 0.15);
+  assert.equal(glassWeather({ ...DRY, snow: 1 }).snow, 1);
 });
