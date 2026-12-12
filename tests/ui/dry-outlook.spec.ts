@@ -7,7 +7,8 @@ import { fixtureFile, readRecording, type RecordedResponse } from "./offline";
 /**
  * The dry-day outlook: what the weather models say for the reader's own
  * position, in the player's strip, when the radar has nothing there. Closed,
- * it stays away for a day, reloads included.
+ * it stays away for a day, reloads included. A screen too short for it keeps
+ * its map instead.
  */
 
 /** Central Germany, inside the radar's reach. */
@@ -82,4 +83,26 @@ test("a day after it was closed, the outlook is back", async ({ page }) => {
   }, DAY_MS);
   await openRadar(page, page.url());
   await expect(outlook(page)).toBeVisible({ timeout: 20_000 });
+});
+
+test("on a screen too short for it, the outlook leaves the map visible", async ({ page }) => {
+  // Where there is room for it, whichever browser this is.
+  const tall = { width: 393, height: 800 };
+  await page.setViewportSize(tall);
+  await openDry(page);
+  await expect(outlook(page)).toBeVisible({ timeout: 20_000 });
+
+  // A small phone in its browser, then a phone on its side.
+  for (const short of [{ width: 375, height: 553 }, { width: 734, height: 343 }]) {
+    await page.setViewportSize(short);
+    await expect(outlook(page)).toBeHidden();
+    await page.setViewportSize(tall);
+    await expect(outlook(page)).toBeVisible();
+  }
+
+  // Loaded short, it never comes up.
+  await page.setViewportSize({ width: 375, height: 553 });
+  await openRadar(page, page.url());
+  await page.waitForTimeout(3_000);
+  await expect(outlook(page)).toBeHidden();
 });

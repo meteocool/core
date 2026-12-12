@@ -463,10 +463,18 @@ $: chartShowable = (hasPrecipitation || $inspectLatLon !== null)
  * fetch takes it down until the page next wakes (the network back, the page
  * looked at again), at most once a minute. Taken down for the session, one
  * dropped request on a train would lose the strip until a reload.
+ *
+ * Nor on a screen too short for it: over the player on a small phone, or one
+ * on its side, it would cover most of the map it stands on. It comes back
+ * once there is room, as when the phone is turned upright.
  */
 const covers = (point: [number, number] | null, extents: [number, number, number, number][]): boolean => point !== null
   && extents.some(([minLon, minLat, maxLon, maxLat]) => (
     point[1] >= minLon && point[1] <= maxLon && point[0] >= minLat && point[0] <= maxLat));
+/** The least map, in px, left between the top row of buttons and the strip: about as tall as a phone is wide. */
+const OUTLOOK_MIN_MAP_PX = 320;
+/** The map there would be with the strip up, whether or not it is (`.outlook-room`). */
+let outlookRoom = 0;
 let outlookDismissed = outlookSnoozed();
 let outlookUnavailable = false;
 let outlookFailedAt = 0;
@@ -489,6 +497,7 @@ $: outlookShowable = $dryAtUser
   && !chartShowable
   && !$radarStale
   && !outlookUnavailable
+  && outlookRoom >= OUTLOOK_MIN_MAP_PX
   // The drawer it opens covers it, and the strip would only restate it.
   && !$modelCompareAt
   // Nor while the player is off the live frame: the reader is stepping through
@@ -1352,6 +1361,24 @@ onDestroy(() => {
     overflow: hidden;
   }
 
+  /* The map a strip would leave: from under the top row of buttons down to
+     the strip's top edge (.strip-dock in DismissableStrip). Laid out rather
+     than worked out in script, so it follows the window, the safe areas and
+     the tray's own height. Never seen. */
+  .outlook-room {
+    position: absolute;
+    top: calc(var(--mc-top-stack) + var(--mc-control-lg));
+    bottom: calc(
+      var(--mc-tray-bottom) + var(--mc-player-h) + var(--mc-tray-gap) + var(--mc-site-float-h) + var(--mc-strip-h)
+    );
+    width: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .outlook-room.collapsed {
+    bottom: calc(var(--mc-collapsed-bottom) + var(--mc-bar-h) + var(--mc-tray-gap) + var(--mc-strip-h));
+  }
+
   /* No forecast at the point being asked about. Sits over the ruler rather
      than replacing it, so the strip keeps its height and the needle still has
      a track, and over the forecast half only. */
@@ -1450,6 +1477,8 @@ onDestroy(() => {
 {#if $archivePickerOpen}
   <ArchivePicker on:close={() => archivePickerOpen.set(false)} />
 {/if}
+
+<div class="outlook-room" class:collapsed={$bottomToolbarMode !== "player"} bind:clientHeight={outlookRoom}></div>
 
 <!-- One notice at a time, the queue's (lib/noticeQueue.ts); keyed, so one
      replacing another leaves and comes in as a strip of its own. -->
