@@ -4,7 +4,8 @@ import { fromLonLat, toLonLat } from "ol/proj";
 import { boundingExtent } from "ol/extent";
 import type { Map as OlMap } from "ol";
 import {
-  NO_SECTION, archiveWindow, capLatestObservation, capTimeIndicator, sectionLine, sectionPlacing, sectionTooFar, sectionView,
+  NO_SECTION, archiveWindow, capLatestObservation, capTimeIndicator, playbackRunning, sectionLead, sectionLine, sectionPlacing,
+  sectionSync, sectionTooFar, sectionView, smallScreen,
 } from "../stores";
 import type { SectionEnds } from "../stores";
 import { dataUrl } from "../urls";
@@ -50,6 +51,12 @@ import { HANDLE_HIT_PX, type SectionLine } from "../layers/sectionLine";
  * and not the map, and the map's player leaves the section where it is. Its
  * steps are observed ones only. In a past window they are the window's, as
  * far as the radars' sweeps are kept (`SECTION_PAST_S`).
+ *
+ * Beside the map rather than over it, the reader can tie the two together
+ * (`sectionSync`). Whichever is moved or played, the other goes along. Played
+ * from the panel the section leads: the map shows each step as the section
+ * does, so it stays in the past. Played from the map it runs as ever, and
+ * the section stays on its newest step while the map is in the forecast.
  */
 
 /** The answer for a moment whose sweeps are no longer kept. */
@@ -93,8 +100,13 @@ export default class SectionManager {
   private map: OlMap | null = null;
   private readonly reel = new SectionReel<Section>(
     (step, signal) => this.load(step, signal),
-    (state) => sectionView.set({ ...state, unfit: false }),
+    (state) => {
+      sectionView.set({ ...state, unfit: false });
+      this.lead(state);
+    },
   );
+  /** Whether the panel is playing and the map goes along with it. */
+  private leading = false;
   /** The ring around the first end while placing, or around the other end while a handle is pulled past it. */
   private ring: [number, number][] | null = null;
 
@@ -120,6 +132,17 @@ export default class SectionManager {
       if (this.reel.at) this.reel.extend(sectionSteps(null, newest, Date.now()));
       else this.schedule();
     });
+    capTimeIndicator.subscribe(() => this.followMap());
+    playbackRunning.subscribe(() => this.followMap());
+    let tied = this.tied;
+    const tie = () => {
+      if (this.tied === tied) return;
+      tied = this.tied;
+      if (tied) this.join();
+      else this.part();
+    };
+    sectionSync.subscribe(tie);
+    smallScreen.subscribe(tie);
     // Into a past window or out of it: other steps, from where the map opens.
     archiveWindow.subscribe(() => {
       if (!get(sectionLine)) return;
@@ -184,15 +207,65 @@ export default class SectionManager {
     this.reel.retry();
   }
 
-  /** The panel's play button. */
+  /** The panel's play button: while the map plays and the section goes along, it stops the map. */
   playPause(): void {
+    if (this.tied && !this.leading && get(playbackRunning)) {
+      sectionLead.set({ step: null, playing: false });
+      return;
+    }
     if (get(sectionView).playing) this.reel.pause();
-    else this.reel.play();
+    else {
+      this.leading = this.tied;
+      this.reel.play();
+    }
   }
 
   /** The panel's scrubber. */
   seek(step: number): void {
+    this.leading = false;
     this.reel.seek(step);
+    if (this.tied) sectionLead.set({ step, playing: false });
+  }
+
+  /** Whether the map's player and the panel's go together: asked for, and the panel beside the map rather than over it. */
+  private get tied(): boolean {
+    return get(sectionSync) && !get(smallScreen);
+  }
+
+  /** Tied together: the section goes along with a map that plays, else the map comes to the section. */
+  private join(): void {
+    if (!this.reel.at) return;
+    const { playing, step } = get(sectionView);
+    if (playing) {
+      this.leading = true;
+      sectionLead.set({ step, playing: true });
+    } else if (get(playbackRunning)) this.followMap();
+    else sectionLead.set({ step, playing: false });
+  }
+
+  /** Each on its own again, both standing still if the two were playing as one. */
+  private part(): void {
+    if (this.leading) this.reel.pause();
+    else if (get(playbackRunning)) this.reel.follow(this.reel.at, false);
+  }
+
+  /** The reel moved: the map with it, while the panel is what plays. */
+  private lead(state: { step: number; playing: boolean }): void {
+    if (!this.leading) return;
+    this.leading = state.playing;
+    sectionLead.set({ step: state.step || null, playing: state.playing });
+  }
+
+  /** The map's player moved, started or stopped. */
+  private followMap(): void {
+    if (!this.tied || !this.reel.at) return;
+    const running = get(playbackRunning);
+    if (this.leading) {
+      // Its own steps coming back; stopped over there, it stops here.
+      if (running) return;
+      this.leading = false;
+    }
+    this.reel.follow(get(capTimeIndicator), running);
   }
 
   /**

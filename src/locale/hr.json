@@ -1218,6 +1218,7 @@
     "play": "Reproduciraj presjek",
     "pause": "Pauza",
     "time": "Vrijeme presjeka",
+    "sync": "Sinkroniziraj s kartom",
     "failed": "Presjek se nije mogao učitati.",
     "gone": "Presjeci sežu jedan dan unatrag: sweepovi radara za ovaj trenutak više se ne čuvaju.",
     "unfit": "Presjek je dug od {min} do {max} km: pomaknite A ili B.",

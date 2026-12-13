@@ -50,7 +50,7 @@ import {
   lightningLayerVisible, logoStyle,
   mapBaseLayer, mapExtent4326, modelCompareAt, networkStatus, playbackRunning, browsingFrames, precacheForecast, radarColormap, radarCrossfade,
   radarColorScheme, selectedStorm, sharedActiveCap, smallScreen, snowLayerVisible, terrain3dVisible,
-  toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, radarExplainerOpen, radarInfoOpen, meetYouCoolOpen,
+  toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoOpen, meetYouCoolOpen,
   shareDialog,
   siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
   motionLayerVisible,
@@ -365,6 +365,14 @@ window.settings = new Settings({
     default: false,
     cb: (value) => {
       playbackFromStart.set(Boolean(value));
+    },
+  },
+  // The cross-section's player and the map's tied together (SectionManager).
+  sectionSync: {
+    type: "boolean",
+    default: false,
+    cb: (value) => {
+      sectionSync.set(Boolean(value));
     },
   },
   layer3dFullResolution: {

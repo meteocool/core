@@ -1288,6 +1288,7 @@
     "play": "Přehrát řez",
     "pause": "Pozastavit",
     "time": "Čas řezu",
+    "sync": "Synchronizovat s mapou",
     "failed": "Řez se nepodařilo načíst.",
     "gone": "Řezy sahají jeden den zpět: sweepy radarů pro tento okamžik už nejsou uloženy.",
     "unfit": "Řez je dlouhý {min} až {max} km: posuňte A nebo B.",

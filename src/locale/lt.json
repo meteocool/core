@@ -1218,6 +1218,7 @@
     "play": "Leisti pjūvį",
     "pause": "Pauzė",
     "time": "Pjūvio laikas",
+    "sync": "Sinchronizuoti su žemėlapiu",
     "failed": "Pjūvio nepavyko įkelti.",
     "gone": "Pjūviai siekia vieną dieną atgal: radarų skenavimai šiam momentui nebesaugomi.",
     "unfit": "Pjūvio ilgis – nuo {min} iki {max} km: perkelkite A arba B.",

@@ -1218,6 +1218,7 @@
     "play": "Toista poikkileikkaus",
     "pause": "Tauko",
     "time": "Poikkileikkauksen ajankohta",
+    "sync": "Synkronoi kartan kanssa",
     "failed": "Poikkileikkausta ei voitu ladata.",
     "gone": "Poikkileikkaukset ulottuvat päivän taaksepäin: tutkien pyyhkäisyjä tältä hetkeltä ei enää säilytetä.",
     "unfit": "Poikkileikkaus on {min}–{max} km pitkä: siirrä A:ta tai B:tä.",

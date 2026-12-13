@@ -283,3 +283,77 @@ test("in a past window the panel has the window's steps, from where the sweeps a
   for (const url of asked) expect(askedAt(url)).toBeGreaterThanOrEqual(RECORDED_STEP - 24 * HOUR_S);
   await expect(panel(page)).toContainText("From Plabennec");
 });
+
+const syncSwitch = (page: Page) => panel(page).getByRole("switch", { name: "Sync with the map" });
+const mapStep = async (page: Page) => Number(await timeline(page).getAttribute("aria-valuenow"));
+const mapPlay = (page: Page) => page.locator(".timeslider button.play");
+
+test("beside the map, the two players can be tied together", async ({ page }) => {
+  await openRadar(page);
+  await drawLine(page);
+  await expect(plot(page)).toBeVisible();
+  // Over the map on a phone: nothing to see moving behind it.
+  if (test.info().project.name === "iphone") {
+    await expect(syncSwitch(page)).toHaveCount(0);
+    return;
+  }
+  const newest = await mapStep(page);
+  await syncSwitch(page).click();
+  await expect(syncSwitch(page)).toBeChecked();
+
+  // Scrubbed here, the map is there; scrubbed there, the section is.
+  await scrubber(page).focus();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowLeft");
+  await expect(scrubber(page)).toHaveValue("21");
+  await expect.poll(() => mapStep(page)).not.toBe(newest);
+  const back = await mapStep(page);
+  await timeline(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(scrubber(page)).toHaveValue("20");
+  await page.keyboard.press("ArrowRight");
+  await expect(scrubber(page)).toHaveValue("21");
+  expect(await mapStep(page)).toBe(back);
+
+  // Played from here the map plays too, round the past and never past now.
+  await playSection(page).click();
+  await expect(pauseSection(page)).toBeVisible();
+  await expect(mapPlay(page)).toHaveClass(/playing/);
+  const seen = new Set<number>();
+  const start = Date.now();
+  while (Date.now() - start < 14_000) {
+    seen.add(await mapStep(page));
+    await page.waitForTimeout(100);
+  }
+  expect(seen.size).toBeGreaterThan(8);
+  expect(Math.max(...seen)).toBeLessThanOrEqual(newest);
+
+  // Stopped on the map, both stand still at one step.
+  await mapPlay(page).click();
+  await expect(playSection(page)).toBeVisible();
+  await expect(mapPlay(page)).not.toHaveClass(/playing/);
+  const stopped = [await scrubber(page).inputValue(), await mapStep(page)];
+  await page.waitForTimeout(1500);
+  expect([await scrubber(page).inputValue(), await mapStep(page)]).toEqual(stopped);
+});
+
+test("played from the map, it runs into the forecast as ever and the section waits at now", async ({ page }) => {
+  test.skip(test.info().project.name === "iphone", "no sync over the map");
+  await openRadar(page);
+  await drawLine(page);
+  await expect(plot(page)).toBeVisible();
+  const newest = await mapStep(page);
+  await syncSwitch(page).click();
+  await mapPlay(page).click();
+  await expect(pauseSection(page)).toBeVisible();
+  await expect.poll(() => mapStep(page), { timeout: 15_000 }).toBeGreaterThan(newest);
+  await expect(scrubber(page)).toHaveValue("24");
+  // The panel's button stops the one that plays.
+  await pauseSection(page).click();
+  await expect(mapPlay(page)).not.toHaveClass(/playing/);
+  // Untied, the map goes its own way again.
+  await syncSwitch(page).click();
+  await timeline(page).focus();
+  for (let i = 0; i < 12; i += 1) await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(400);
+  await expect(scrubber(page)).toHaveValue("24");
+});

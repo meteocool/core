@@ -4,7 +4,8 @@
  * The map's player shows the rain from above and goes on into the forecast;
  * a section is only of what the radars saw, and on a phone its sheet covers
  * the map's player. So the panel has its own steps, its own play button and
- * its own place in time, and neither player moves the other.
+ * its own place in time, and neither player moves the other, unless the reader
+ * ties the two together: then the reel goes along with the map (`follow`).
  *
  * A step is one request, and one nobody asked for before takes a second or
  * more. Standing still only the step on screen is asked for. Playing, they
@@ -81,6 +82,8 @@ export default class SectionReel<T> {
   private due = false;
   /** The steps that failed since the last that came. */
   private failures = 0;
+  /** Going along with another player that is playing. */
+  private riding = false;
 
   private readonly load: (step: number, signal: AbortSignal) => Promise<T>;
   private readonly publish: (state: ReelState<T>) => void;
@@ -140,6 +143,29 @@ export default class SectionReel<T> {
     this.tell();
   }
 
+  /**
+   * Go where another player is: to its step, or the nearest there is. While
+   * that one is `running` the rest is asked for ahead of it, as when playing;
+   * a step it passes before its picture is here keeps the one before it.
+   */
+  follow(to: number, running: boolean): void {
+    if (!this.steps.length) return;
+    const step = this.steps.filter((one) => one <= to).at(-1) ?? this.steps[0];
+    if (step === this.step && running === this.riding && !this.playing) return;
+    if (!running) {
+      this.seek(step);
+      return;
+    }
+    if (!this.riding) {
+      this.pardon();
+      this.stop();
+      this.riding = true;
+    }
+    if (step !== this.step) this.move(step);
+    this.fill();
+    this.tell();
+  }
+
   play(): void {
     if (this.playing || this.steps.length < 2) return;
     // Pressed again after a run that lost some: they are worth another try.
@@ -177,6 +203,7 @@ export default class SectionReel<T> {
 
   private stop(): void {
     this.playing = false;
+    this.riding = false;
     this.due = false;
     this.failures = 0;
     if (this.timer !== undefined) clearTimeout(this.timer);
@@ -244,8 +271,11 @@ export default class SectionReel<T> {
   /** Ask for what is missing: the step on screen, and while playing the others, coarse to fine. */
   private fill(): void {
     if (!this.steps.length) return;
-    if (!this.playing) this.drop();
-    const wanted = this.playing ? [this.step, ...PASSES.flatMap((pass) => this.ahead(this.finest * pass))] : [this.step];
+    const moving = this.playing || this.riding;
+    if (!moving) this.drop();
+    // Another's play is not this one's to stop: it goes on, and nothing more is asked for.
+    if (this.riding && this.failures >= FAILURES) return;
+    const wanted = moving ? [this.step, ...PASSES.flatMap((pass) => this.ahead(this.finest * pass))] : [this.step];
     for (const step of wanted) {
       if (this.coming.size >= (this.due ? 1 : AT_ONCE)) return;
       if (!this.held.has(step) && !this.lost.has(step) && !this.coming.has(step)) void this.ask(step);
@@ -299,7 +329,7 @@ export default class SectionReel<T> {
     this.publish({
       steps: this.steps,
       step: this.step,
-      playing: this.playing,
+      playing: this.playing || this.riding,
       loaded: new Set(this.held.keys()),
       frame: this.frame,
       waiting: this.steps.length > 0 && !trouble && (this.due || !this.held.has(this.step)),

@@ -1288,6 +1288,7 @@
     "play": "Lire la coupe",
     "pause": "Pause",
     "time": "Heure de la coupe",
+    "sync": "Synchroniser avec la carte",
     "failed": "La coupe n'a pas pu être chargée.",
     "gone": "Les coupes remontent à un jour : les balayages des radars pour ce moment ne sont plus conservés.",
     "unfit": "Une coupe mesure entre {min} et {max} km : déplacez A ou B.",

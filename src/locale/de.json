@@ -1305,6 +1305,7 @@
     "play": "Querschnitt abspielen",
     "pause": "Pause",
     "time": "Zeitpunkt des Querschnitts",
+    "sync": "Mit der Karte synchronisieren",
     "failed": "Der Querschnitt konnte nicht geladen werden.",
     "gone": "Querschnitte reichen einen Tag zurück: Die Sweeps der Radare für diesen Zeitpunkt sind nicht mehr vorhanden.",
     "unfit": "Ein Querschnitt ist zwischen {min} und {max} km lang: Verschiebe A oder B.",

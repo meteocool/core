@@ -1218,6 +1218,7 @@
     "play": "Spela upp tvärsnittet",
     "pause": "Pausa",
     "time": "Tvärsnittets tidpunkt",
+    "sync": "Synkronisera med kartan",
     "failed": "Tvärsnittet kunde inte läsas in.",
     "gone": "Tvärsnitt går en dag tillbaka: radarernas svep för den här tidpunkten sparas inte längre.",
     "unfit": "Ett tvärsnitt är mellan {min} och {max} km långt: flytta A eller B.",

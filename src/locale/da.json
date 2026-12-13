@@ -1218,6 +1218,7 @@
     "play": "Afspil tværsnittet",
     "pause": "Pause",
     "time": "Tværsnittets tidspunkt",
+    "sync": "Synkroniser med kortet",
     "failed": "Tværsnittet kunne ikke indlæses.",
     "gone": "Tværsnit rækker en dag tilbage: radarernes sweeps for dette tidspunkt gemmes ikke længere.",
     "unfit": "Et tværsnit er mellem {min} og {max} km langt: flyt A eller B.",

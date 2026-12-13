@@ -724,3 +724,17 @@ export const NO_SECTION: SectionView = {
   steps: [], step: 0, playing: false, loaded: new Set(), frame: null, waiting: false, trouble: null, unfit: false,
 };
 export const sectionView = writable<SectionView>(NO_SECTION);
+/** Whether the section's player and the map's go together, where both are on screen. The `sectionSync` setting. */
+export const sectionSync = writable(false);
+/**
+ * Where the section's player has the map's go while the two are tied
+ * together: to a step (null leaves it where it is), and playing along or
+ * standing still. Playing along the map keeps to the steps it is given, so
+ * never into the forecast, which has no sections. Written by
+ * `lib/SectionManager.ts`, taken by NowcastPlayback.
+ */
+export interface SectionLead {
+  step: number | null;
+  playing: boolean;
+}
+export const sectionLead = writable<SectionLead | null>(null);

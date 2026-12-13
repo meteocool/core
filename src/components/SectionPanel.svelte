@@ -2,7 +2,8 @@
 /**
  * The cross-section the reader drew: reflectivity against height along the
  * line, from every radar in reach, and a player of its own: the last two
- * hours of it, whatever the map behind shows.
+ * hours of it, whatever the map behind shows. In the drawer, beside the map,
+ * a switch ties the two players together.
  *
  * A flat picture, drawn by hand into a 2D canvas: the section is at most
  * 1,600 by 64 cells and is drawn once per answer, so there is nothing for
@@ -24,7 +25,7 @@ import { faPause } from "@fortawesome/free-solid-svg-icons/faPause";
 import { format } from "date-fns";
 import Icon from "./Icon.svelte";
 import StormPanel from "./StormPanel.svelte";
-import { colorSchemeDark, radarColormap, sectionLine, sectionView } from "../stores";
+import { colorSchemeDark, radarColormap, sectionLine, sectionSync, sectionView, smallScreen } from "../stores";
 import { rvp6Table } from "../lib/rvp6";
 import { SECTION_MAX_M, SECTION_MIN_M, axisTicks, lengthKm, paintSection, sweepAges, tickSpacingKm } from "../lib/section";
 import type { Section } from "../lib/section";
@@ -202,6 +203,13 @@ onDestroy(() => {
           on:input={(event) => onSeek(steps[Number(event.currentTarget.value)])} />
         <time datetime={new Date($sectionView.step * 1000).toISOString()}>{clock}</time>
       </div>
+      {#if !$smallScreen}
+        <label class="sync">
+          <span>{$_("section.sync")}</span>
+          <input type="checkbox" role="switch" class="switch" checked={$sectionSync}
+            on:change={(event) => window.settings.set("sectionSync", event.currentTarget.checked)} />
+        </label>
+      {/if}
     {/if}
     <figcaption style:min-height={`${captionRoom}px`}><div class="lines" bind:clientHeight={captionHeight}>
       {#if $sectionView.trouble === "gone"}
@@ -289,7 +297,7 @@ onDestroy(() => {
   }
 
   /* A native range, so keyboard, focus and touch come with it; only drawn. */
-  input {
+  .player input {
     flex: 1 1 auto;
     min-width: 0;
     height: 32px;
@@ -300,17 +308,17 @@ onDestroy(() => {
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
-  input::-webkit-slider-runnable-track {
+  .player input::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 2px;
     background: var(--track);
   }
-  input::-moz-range-track {
+  .player input::-moz-range-track {
     height: 4px;
     border-radius: 2px;
     background: var(--track);
   }
-  input::-webkit-slider-thumb {
+  .player input::-webkit-slider-thumb {
     -webkit-appearance: none;
     width: 22px;
     height: 22px;
@@ -319,7 +327,7 @@ onDestroy(() => {
     background: #fff;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(0, 0, 0, 0.1);
   }
-  input::-moz-range-thumb {
+  .player input::-moz-range-thumb {
     width: 22px;
     height: 22px;
     border: 0;
@@ -327,10 +335,50 @@ onDestroy(() => {
     background: #fff;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(0, 0, 0, 0.1);
   }
-  input:focus-visible {
+  .player input:focus-visible {
     outline: 2px solid var(--mc-accent);
     outline-offset: 2px;
     border-radius: 4px;
   }
+  .sync {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 32px;
+    margin-bottom: 4px;
+    color: var(--mc-text);
+    font: 500 13px/1.2 var(--mc-font);
+    cursor: pointer;
+  }
+  .switch {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    flex: none;
+    align-self: center;
+    width: 38px;
+    height: 23px;
+    margin: 0;
+    border-radius: 12px;
+    background: var(--mc-hairline);
+    cursor: pointer;
+    transition: background-color var(--mc-motion-fast);
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: transform var(--mc-motion-fast) var(--mc-ease);
+  }
+  .switch:checked { background: var(--mc-accent); }
+  .switch:checked::after { transform: translateX(15px); }
+  .switch:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: 2px; }
   .failed { color: var(--mc-text); }
 </style>

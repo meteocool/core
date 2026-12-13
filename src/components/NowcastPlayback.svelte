@@ -19,7 +19,7 @@ import {
   latLon,
   bottomToolbarMode, precacheForecast,
   dryAtUser, inspectLatLon, mapExtent4326, modelCompareAt, radarStale, onForecastStep,
-  frameRequest, playbackRunning, browsingFrames, live, openStripCount, openHintCount, playbackFromStart,
+  frameRequest, playbackRunning, browsingFrames, live, openStripCount, openHintCount, playbackFromStart, sectionLead,
   nowcastCoverage, framesPreloaded, networkStatus, siteMode, siteSweepView, stationLayerVisible, stationsOffered, stationSteps,
   drawnEncoding, archiveWindow, archivePickerOpen, stalledNetworks, unitedStatesServed,
 } from "../stores";
@@ -77,6 +77,7 @@ import { holdsForTiles, playOrder, shouldAdvance, waitLeft } from "../lib/playba
 import { uploadAheadSteps } from "../lib/gpuBudget";
 import { drawnByAny } from "../layers/networkAt";
 import type { CountryNetwork } from "../api/events";
+import type { SectionLead } from "../stores";
 import { canPlay, nearestStep, nextFrame } from "../lib/playbackLoop";
 import { listedFor, stepsWithSweep, tiltNear } from "../lib/siteSweeps";
 import Polygon from "ol/geom/Polygon";
@@ -179,6 +180,8 @@ function cancelPark() {
  * a playback tick advances. Zero until the player has been opened.
  */
 let shown = 0;
+/** The cross-section's player has the map play along (`sectionLead`): its steps, not the loop's. */
+let led = false;
 /** Where playback was started from: where a loop over the past goes back to. */
 let loopFrom = 0;
 
@@ -412,8 +415,8 @@ function stepAfter(from: number, grid: GridConfig): number {
     loopFrom,
     fromStart: $playbackFromStart,
     noForecast,
-    pastOnly: stationsPlayed,
-    only: sweepSteps,
+    pastOnly: stationsPlayed || led,
+    only: led ? null : sweepSteps,
   });
 }
 /**
@@ -436,7 +439,7 @@ function preload(..._changed: unknown[]): void {
   planPreload(currentPreloadMode(), shown);
 }
 $: preload(shown, steps, $mapExtent4326, $precacheForecast, $sharedActiveCap, outOfCoverage,
-  $browsingFrames, $playbackRunning, $networkStatus.isSlow, stationsPlayed);
+  $browsingFrames, $playbackRunning, $networkStatus.isSlow, stationsPlayed, led);
 /* A hidden page fetches nothing more; back on it, the rest. */
 subscriptions.push(onWake(() => preload()));
 
@@ -746,10 +749,11 @@ const fsm = new StateMachine({
       // throws, leaving the machine mid-transition for good. A resume after a
       // drag waits a frame's length first, so the frame let go on is seen.
       loopFrom = shown;
-      playTimeout = window.setTimeout(playTick, firstDelayMs);
+      if (!led) playTimeout = window.setTimeout(playTick, firstDelayMs);
       playPauseButton = faPause;
     },
     onPressPause: () => {
+      led = false;
       if (playTimeout !== 0) window.clearTimeout(playTimeout);
       playTimeout = 0;
       stopWaiting();
@@ -761,7 +765,10 @@ const fsm = new StateMachine({
       playbackRunning.set(true);
       browsingFrames.set(true);
     },
-    onLeavePlaying: () => playbackRunning.set(false),
+    onLeavePlaying: () => {
+      led = false;
+      playbackRunning.set(false);
+    },
     onHideScrollbar: (transition) => {
       // Set unconditionally, before the early return. A hide() that arrives
       // while the machine is already in followLatest (the idle-refocus
@@ -897,6 +904,46 @@ subscriptions.push(archiveWindow.subscribe((next) => {
 
 subscriptions.push(frameRequest.subscribe(() => takeFrameRequest()));
 
+/**
+ * The cross-section's player moved, and the map goes with it
+ * (lib/SectionManager.ts): to its step, and while it plays, along with it.
+ * A step whose tiles are still coming is held back for no longer than a
+ * frame, so the two stay together.
+ */
+function goAlong(lead: SectionLead | null) {
+  if (!lead || !gridConfig) return;
+  const { step, playing } = lead;
+  if (!playing && fsm.state === "playing") fsm.pressPause();
+  if (fsm.state === "followLatest") show();
+  if (playing && !led) {
+    if (fsm.state === "playing") fsm.pressPause();
+    if (fsm.state !== "manualScrolling") return;
+    led = true;
+    fsm.pressPlay();
+  }
+  if (step === null || step === shown || !gridConfig.grid[step]?.url) return;
+  resumeOnRelease = false;
+  cancelPark();
+  const move = () => {
+    shown = step;
+    sliderChangedHandler(step);
+  };
+  readyWait?.abort();
+  readyWait = null;
+  if (!playing || !holdsForTiles(currentPreloadMode(), cap.mapMoving) || cap.stepReady(step)) {
+    move();
+    return;
+  }
+  const wait = new AbortController();
+  readyWait = wait;
+  cap.whenStepReady(step, FRAME_MS * 0.8, wait.signal).then(() => {
+    if (wait.signal.aborted) return;
+    readyWait = null;
+    move();
+  });
+}
+subscriptions.push(sectionLead.subscribe(goAlong));
+
 function hide() {
   resumeOnRelease = false;
   scrubbing = false;
@@ -1022,7 +1069,8 @@ function grabbed() {
   browsingFrames.set(true);
   if (fsm.state === "playing") {
     console.log("Holding playback for a grab on the timeline");
-    resumeOnRelease = true;
+    // The section's play stops for good: let go, this would be the map's own, forecast and all.
+    resumeOnRelease = !led;
     fsm.pressPause();
   }
 }

@@ -183,3 +183,23 @@ test("at the newest step it goes along with the next one; anywhere else it stays
   assert.equal(last().step, 4, "its own step has gone off the start");
   made.clear();
 });
+
+test("going along with another player, it is at that one's step and asks ahead while that one runs", async () => {
+  const { made, asked, last } = reel();
+  made.show(STEPS, 5);
+  await until(() => last().frame === "#5", "arrived");
+  made.follow(2, true);
+  assert.deepEqual([last().step, last().playing], [2, true]);
+  await until(() => last().loaded.size === 5, "all here");
+  assert.deepEqual([...asked].sort(), STEPS);
+  // Past its newest step, as in a forecast, it stays there.
+  made.follow(9, true);
+  assert.deepEqual([last().step, last().frame], [5, "#5"]);
+  made.follow(1, true);
+  assert.equal(last().frame, "#1");
+  await new Promise((resolve) => { setTimeout(resolve, 30); });
+  assert.equal(last().step, 1, "it moves only when told");
+  made.follow(1, false);
+  assert.equal(last().playing, false);
+  made.clear();
+});

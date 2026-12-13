@@ -1914,6 +1914,7 @@
     "play": "Play the cross-section",
     "pause": "Pause",
     "time": "Time of the cross-section",
+    "sync": "Sync with the map",
     "failed": "The section could not be loaded.",
     "gone": "Cross-sections reach back a day: the radars' sweeps for this step are no longer kept.",
     "unfit": "A cross-section is between {min} and {max} km long: move A or B.",

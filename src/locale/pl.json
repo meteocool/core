@@ -1288,6 +1288,7 @@
     "play": "Odtwórz przekrój",
     "pause": "Pauza",
     "time": "Czas przekroju",
+    "sync": "Synchronizuj z mapą",
     "failed": "Nie udało się wczytać przekroju.",
     "gone": "Przekroje sięgają jeden dzień wstecz: skany radarów dla tej chwili nie są już przechowywane.",
     "unfit": "Przekrój ma od {min} do {max} km długości: przesuń A lub B.",

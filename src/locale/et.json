@@ -1218,6 +1218,7 @@
     "play": "Esita ristlõige",
     "pause": "Paus",
     "time": "Ristlõike aeg",
+    "sync": "Sünkrooni kaardiga",
     "failed": "Ristlõiget ei õnnestunud laadida.",
     "gone": "Läbilõiked ulatuvad ühe päeva taha: radarite sweepe selle hetke kohta enam ei hoita.",
     "unfit": "Ristlõige on {min}–{max} km pikk: nihuta A-d või B-d.",
