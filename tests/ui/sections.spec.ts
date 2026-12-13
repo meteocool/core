@@ -100,6 +100,10 @@ test("a line drawn from the point menu opens its section, of the step on screen"
   await expect(panel(page)).toBeVisible();
   await expect(plot(page)).toBeVisible();
   await expect(panel(page)).toContainText("From Plabennec, Treillières.");
+  await expect(panel(page)).toContainText(/Latest scan \d\d:\d\d\./);
+  // The scrubber between the first step's time and the one it is at.
+  const times = await panel(page).locator(".player time").evaluateAll((all) => all.map((time) => Date.parse((time as HTMLTimeElement).dateTime)));
+  expect(times[1] - times[0]).toBe(2 * HOUR_S * 1000);
   // Asked for the line as drawn, at the newest step: a moment of the recording's.
   const line = asked.at(-1)!;
   expect(point(line.searchParams.get("from"))[0]).toBeCloseTo(A[0], 1);

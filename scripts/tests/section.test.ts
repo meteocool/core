@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   SECTION_MAX_M, SECTION_PAST_S, axisTicks, decodeSection, distanceM, lengthKm, openingStep, paintSection, reachRing,
-  reachTowards, sectionFits, sectionKept, sectionQuery, sectionSteps, sweepAges, tickSpacingKm, windowHasSections, withinReach,
+  reachTowards, sectionFits, sectionKept, sectionQuery, sectionSteps, tickSpacingKm, windowHasSections, withinReach,
 } from "../../src/lib/section.ts";
 import type { SectionHeader } from "../../src/lib/section.ts";
 import type { Rgba } from "../../src/colormaps.ts";
@@ -122,11 +122,9 @@ test("the axes tick at round kilometres", () => {
   assert.equal(tickSpacingKm(400_000), 100);
 });
 
-test("the caption's numbers come off the header", () => {
+test("the line's length comes off the header", () => {
   const { header } = decodeSection(encode({}, CELLS));
   assert.equal(lengthKm(header), 74);
-  assert.deepEqual(sweepAges(header), { newest: 2, oldest: 10 });
-  assert.equal(sweepAges({ ...header, scanned_at: null }), null);
 });
 
 test("a past step is asked for while its sweeps are kept, and not after", () => {

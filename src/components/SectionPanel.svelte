@@ -12,7 +12,7 @@
  * colours are the map's own palette; a cell the beams barely reached fades,
  * and one no beam reached is hatched, so the cone of silence over a radar
  * and the air past the last radar's range read as unseen, never as clear.
- * The caption says which radars it came from and how old their sweeps are,
+ * The caption says which radars it came from and when the latest of them scanned,
  * because a reader who cannot tell this from the composite will over-read it.
  *
  * In the storms' frame (StormPanel), as a sheet on a phone and the corner
@@ -27,7 +27,7 @@ import Icon from "./Icon.svelte";
 import StormPanel from "./StormPanel.svelte";
 import { colorSchemeDark, radarColormap, sectionLine, sectionSync, sectionView, smallScreen } from "../stores";
 import { rvp6Table } from "../lib/rvp6";
-import { SECTION_MAX_M, SECTION_MIN_M, axisTicks, lengthKm, paintSection, sweepAges, tickSpacingKm } from "../lib/section";
+import { SECTION_MAX_M, SECTION_MIN_M, axisTicks, lengthKm, paintSection, tickSpacingKm } from "../lib/section";
 import type { Section } from "../lib/section";
 import { radarSite } from "../lib/radarSites";
 
@@ -49,6 +49,8 @@ const LEFT = 30;
 const BOTTOM = 22;
 const TOP = 16;
 const RIGHT = 10;
+
+const hourMinute = (ms: number) => format(new Date(ms), "HH:mm");
 
 let canvas: HTMLCanvasElement;
 let width = 320;
@@ -139,18 +141,19 @@ function draw(section: Section | null, palette: string, dark: boolean, w: number
 $: section = $sectionView.frame;
 $: draw(section, $radarColormap, $colorSchemeDark, width);
 
-/* The caption: how long the line is, which radars, how old their sweeps. */
+/* The caption: how long the line is, which radars, when the latest scan was. */
 $: km = section ? lengthKm(section.header) : null;
 $: names = section
   ? section.header.sites.map((code) => radarSite(code)?.name ?? code.toUpperCase())
   : [];
-$: ages = section ? sweepAges(section.header) : null;
+$: scanned = section?.header.scanned_at ? hourMinute(Date.parse(section.header.scanned_at)) : null;
 $: place = km !== null ? $_("section.place", { values: { km } }) : null;
 
 /* The player: a step a notch, the track filled up to the thumb. */
 $: steps = $sectionView.steps;
 $: index = Math.max(steps.indexOf($sectionView.step), 0);
-$: clock = steps.length ? format(new Date($sectionView.step * 1000), "HH:mm") : "";
+$: clock = steps.length ? hourMinute($sectionView.step * 1000) : "";
+$: earliest = steps.length ? hourMinute(steps[0] * 1000) : "";
 $: filled = steps.length > 1 ? index / (steps.length - 1) : 0;
 
 /* The caption's lines come and go with the radars in each step; it keeps the
@@ -190,6 +193,7 @@ onDestroy(() => {
           aria-label={$_($sectionView.playing ? "section.pause" : "section.play")}>
           <Icon icon={$sectionView.playing ? faPause : faPlay} />
         </button>
+        <time class="earliest" datetime={new Date(steps[0] * 1000).toISOString()}>{earliest}</time>
         <input type="range" min="0" max={steps.length - 1} step="1" value={index} style:--filled={filled}
           aria-label={$_("section.time")} aria-valuetext={clock}
           on:input={(event) => onSeek(steps[Number(event.currentTarget.value)])} />
@@ -217,8 +221,8 @@ onDestroy(() => {
       {:else if section}
         {#if names.length}
           {$_("section.caption", { values: { radars: names.join(", "), count: names.length } })}
-          {#if ages}
-            <span>{$_(ages.newest === ages.oldest ? "section.age_one" : "section.age", { values: { newest: ages.newest, oldest: ages.oldest } })}</span>
+          {#if scanned}
+            <span>{$_("section.latest_scan", { values: { time: scanned } })}</span>
           {/if}
         {:else}
           {$_("section.no_radar")}
@@ -287,6 +291,7 @@ onDestroy(() => {
     font: 600 13px/1 var(--mc-font);
     font-variant-numeric: tabular-nums;
   }
+  .player .earliest { color: var(--mc-text-2); font-weight: 500; }
 
   /* A native range, so keyboard, focus and touch come with it; only drawn. */
   .player input {

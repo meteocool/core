@@ -268,11 +268,3 @@ export function tickSpacingKm(lengthM: number): number {
 export function lengthKm(header: SectionHeader): number {
   return Math.round(header.length_m / 1000);
 }
-
-/** How old the section's newest and oldest sweeps are against its moment, in whole minutes, or null without sweeps. */
-export function sweepAges(header: SectionHeader): { newest: number; oldest: number } | null {
-  if (!header.scanned_at || !header.oldest_scan_at) return null;
-  const at = Date.parse(header.at);
-  const minutes = (iso: string) => Math.max(0, Math.round((at - Date.parse(iso)) / 60_000));
-  return { newest: minutes(header.scanned_at), oldest: minutes(header.oldest_scan_at) };
-}
