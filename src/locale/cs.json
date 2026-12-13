@@ -1289,9 +1289,12 @@
     "loading": "Vzorkování skenů radarů podél čáry…",
     "failed": "Řez se nepodařilo načíst.",
     "gone": "Řezy sahají jeden den zpět: sweepy radarů pro tento okamžik už nejsou uloženy.",
+    "unfit": "Řez je dlouhý {min} až {max} km: posuňte A nebo B.",
     "placing": {
       "title": "Klepněte tam, kde má řez končit",
       "sub": "A je umístěno; další klepnutí umístí B",
+      "too_far": "Příliš daleko od A",
+      "too_far_sub": "Řez může být dlouhý nejvýše {max} km",
       "cancel": "Zrušit řez"
     }
   }

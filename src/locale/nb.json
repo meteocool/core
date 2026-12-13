@@ -1219,9 +1219,12 @@
     "loading": "Radarenes sveip langs linjen samples…",
     "failed": "Tverrsnittet kunne ikke lastes.",
     "gone": "Tverrsnitt går én dag tilbake: radarenes sveip for dette tidspunktet er ikke lenger lagret.",
+    "unfit": "Et tverrsnitt er mellom {min} og {max} km langt: flytt A eller B.",
     "placing": {
       "title": "Trykk der tverrsnittet skal slutte",
       "sub": "A er satt; neste trykk setter B",
+      "too_far": "For langt fra A",
+      "too_far_sub": "Et tverrsnitt kan være høyst {max} km langt",
       "cancel": "Avbryt tverrsnittet"
     }
   }

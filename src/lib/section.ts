@@ -35,6 +35,16 @@ type SectionParams = NonNullable<DataPaths["/sections"]["get"]["parameters"]["qu
  */
 export const SECTION_PAST_S = 24 * 60 * 60;
 
+/** The longest and the shortest line a section is drawn along, in metres. */
+export const SECTION_MAX_M = 400_000;
+export const SECTION_MIN_M = 1_000;
+/**
+ * How far short of the longest line the app stops: more than what rounding
+ * the ends to five decimals and `distanceM` can be out by together, so a line
+ * held at the limit is never a metre over it.
+ */
+const SLACK_M = 100;
+
 const MAGIC = 0x5358434d; // "MCXS", little-endian
 
 /** What the header says of the section. */
@@ -86,6 +96,74 @@ export function sectionQuery(from: [number, number], to: [number, number], at: D
   const point = ([lon, lat]: [number, number]) => `${lon.toFixed(5)},${lat.toFixed(5)}`;
   const params: SectionParams = { from: point(from), to: point(to), at: at.toISOString() };
   return Object.entries(params).map(([key, value]) => `${key}=${encodeURIComponent(value as string)}`).join("&");
+}
+
+const RADIANS = Math.PI / 180;
+/** WGS84: the equatorial radius in metres, and the flattening. */
+const EQUATOR_M = 6_378_137;
+const FLATTENING = 1 / 298.257223563;
+
+/**
+ * Metres along the ground between two `[lon, lat]`s, on the ellipsoid
+ * (Lambert's formula): within some metres over a section's lengths, where
+ * the sphere is out by up to two kilometres in four hundred.
+ */
+export function distanceM(a: [number, number], b: [number, number]): number {
+  const reduced = (lat: number) => Math.atan((1 - FLATTENING) * Math.tan(lat * RADIANS));
+  const [beta1, beta2] = [reduced(a[1]), reduced(b[1])];
+  const half = Math.sin((beta2 - beta1) / 2) ** 2
+    + Math.cos(beta1) * Math.cos(beta2) * Math.sin(((b[0] - a[0]) * RADIANS) / 2) ** 2;
+  const angle = 2 * Math.asin(Math.min(1, Math.sqrt(half)));
+  if (angle === 0) return 0;
+  const mean = (beta1 + beta2) / 2;
+  const apart = (beta2 - beta1) / 2;
+  const x = (angle - Math.sin(angle)) * (Math.sin(mean) * Math.cos(apart) / Math.cos(angle / 2)) ** 2;
+  const y = (angle + Math.sin(angle)) * (Math.cos(mean) * Math.sin(apart) / Math.sin(angle / 2)) ** 2;
+  return EQUATOR_M * (angle - (FLATTENING / 2) * (x + y));
+}
+
+/** Whether a line from `from` may end at `to`: no longer than a section goes. */
+export function withinReach(from: [number, number], to: [number, number]): boolean {
+  return distanceM(from, to) <= SECTION_MAX_M - SLACK_M;
+}
+
+/** Whether a section can be drawn along the line at all: neither too long nor too short. */
+export function sectionFits(from: [number, number], to: [number, number]): boolean {
+  return withinReach(from, to) && distanceM(from, to) >= SECTION_MIN_M;
+}
+
+/** A latitude's height on the Mercator map and back, in the map's own radians. */
+const mercator = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * RADIANS) / 2));
+const latitude = (y: number) => (2 * Math.atan(Math.exp(y)) - Math.PI / 2) / RADIANS;
+
+/**
+ * The furthest a line from `from` gets towards `to`: `to` itself within
+ * reach, else the point on the straight line the map draws between them
+ * where the longest section ends, so a handle pulled past the limit stays in
+ * the direction it is pulled.
+ */
+export function reachTowards(from: [number, number], to: [number, number]): [number, number] {
+  if (withinReach(from, to)) return to;
+  const [y0, y1] = [mercator(from[1]), mercator(to[1])];
+  const along = (t: number): [number, number] => [from[0] + (to[0] - from[0]) * t, latitude(y0 + (y1 - y0) * t)];
+  let [inside, outside] = [0, 1];
+  for (let i = 0; i < 32; i += 1) {
+    const middle = (inside + outside) / 2;
+    if (withinReach(from, along(middle))) inside = middle;
+    else outside = middle;
+  }
+  return along(inside);
+}
+
+/** The ring a line from `from` can end within, closed, `[lon, lat]` each. */
+export function reachRing(from: [number, number], points = 96): [number, number][] {
+  const y0 = mercator(from[1]);
+  // Well past the limit on the map, whose scale grows with the latitude.
+  const far = (2 * SECTION_MAX_M) / EQUATOR_M / Math.cos(from[1] * RADIANS);
+  return Array.from({ length: points + 1 }, (_, i) => {
+    const bearing = (2 * Math.PI * (i % points)) / points;
+    return reachTowards(from, [from[0] + (far * Math.sin(bearing)) / RADIANS, latitude(y0 + far * Math.cos(bearing))]);
+  });
 }
 
 /** Whether the radars' sweeps for `at` are still kept, `nowMs` being now. */

@@ -20,7 +20,9 @@ import { isDarkBasemap, watchBasemap } from "./casing";
  * a line in the section's accent, cased so it reads on radar and basemap
  * alike, and two discs labelled A and B that a finger can take hold of
  * (lib/SectionManager.ts moves them). While only the first point is placed,
- * one disc and no line: the next tap is the other end.
+ * one disc and no line: the next tap is the other end, anywhere within the
+ * dashed ring around it, which is as far as a section goes. A handle pulled
+ * past that shows the ring too.
  */
 
 /** Pixels from a handle's centre a press still takes hold of it: a thumb. */
@@ -31,15 +33,19 @@ interface Palette {
   casing: string;
   fill: string;
   ink: string;
+  /** The ring, when what was asked for lies outside it. */
+  refused: string;
 }
 
-const LIGHT: Palette = { line: "#2a6fdb", casing: "rgba(255, 255, 255, 0.9)", fill: "#2a6fdb", ink: "#ffffff" };
-const DARK: Palette = { line: "#5b9bff", casing: "rgba(17, 20, 26, 0.85)", fill: "#5b9bff", ink: "#ffffff" };
+const LIGHT: Palette = { line: "#2a6fdb", casing: "rgba(255, 255, 255, 0.9)", fill: "#2a6fdb", ink: "#ffffff", refused: "#d1373f" };
+const DARK: Palette = { line: "#5b9bff", casing: "rgba(17, 20, 26, 0.85)", fill: "#5b9bff", ink: "#ffffff", refused: "#ff6b6b" };
 
 export interface SectionLine {
   layer: VectorLayer<VectorSource>;
   /** Show a line between two `[lon, lat]`s, or one end alone, or nothing. */
   set(from: [number, number] | null, to: [number, number] | null): void;
+  /** Show the ring a line can end within, `[lon, lat]`s, or none; `refused` when a point outside it was asked for. */
+  setReach(ring: [number, number][] | null, refused: boolean): void;
   /** Which handle, if any, is under a pixel of the map. */
   handleAt(map: OlMap, pixel: [number, number]): "from" | "to" | null;
 }
@@ -48,6 +54,8 @@ export default function makeSectionLine(): SectionLine {
   const source: VectorSource = new VectorSource({ features: [] });
   let palette = LIGHT;
   let ends: { from: [number, number] | null; to: [number, number] | null } = { from: null, to: null };
+  let reach: [number, number][] | null = null;
+  let refused = false;
 
   const lineStyle = (): Style[] => [
     new Style({ stroke: new Stroke({ color: palette.casing, width: 6, lineCap: "round" }) }),
@@ -63,7 +71,15 @@ export default function makeSectionLine(): SectionLine {
     zIndex: 1,
   });
 
+  const reachStyle = (): Style[] => [
+    new Style({ stroke: new Stroke({ color: palette.casing, width: 4.5 }) }),
+    new Style({
+      stroke: new Stroke({ color: refused ? palette.refused : palette.line, width: refused ? 2.5 : 1.5, lineDash: [7, 6] }),
+    }),
+  ];
+
   const style = (feature: FeatureLike): Style | Style[] => {
+    if (feature.get("reach")) return reachStyle();
     const handle = feature.get("handle") as "from" | "to" | undefined;
     return handle ? handleStyle(handle === "from" ? "A" : "B") : lineStyle();
   };
@@ -71,6 +87,9 @@ export default function makeSectionLine(): SectionLine {
   const fill = () => {
     source.clear(true);
     const features: Feature[] = [];
+    if (reach) {
+      features.push(new Feature({ geometry: new LineString(reach.map((point) => fromLonLat(point))), reach: true }));
+    }
     if (ends.from && ends.to) {
       features.push(new Feature({ geometry: new LineString([fromLonLat(ends.from), fromLonLat(ends.to)]) }));
     }
@@ -99,6 +118,12 @@ export default function makeSectionLine(): SectionLine {
     layer,
     set(from, to) {
       ends = { from, to };
+      fill();
+    },
+    setReach(ring, outside) {
+      if (ring === reach && outside === refused) return;
+      reach = ring;
+      refused = outside;
       fill();
     },
     handleAt(map, pixel) {

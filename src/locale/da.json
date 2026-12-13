@@ -1219,9 +1219,12 @@
     "loading": "Radarernes scanninger langs linjen aftastes…",
     "failed": "Tværsnittet kunne ikke indlæses.",
     "gone": "Tværsnit rækker en dag tilbage: radarernes sweeps for dette tidspunkt gemmes ikke længere.",
+    "unfit": "Et tværsnit er mellem {min} og {max} km langt: flyt A eller B.",
     "placing": {
       "title": "Tryk hvor tværsnittet skal slutte",
       "sub": "A er sat; næste tryk sætter B",
+      "too_far": "For langt fra A",
+      "too_far_sub": "Et tværsnit kan højst være {max} km langt",
       "cancel": "Annuller tværsnittet"
     }
   }

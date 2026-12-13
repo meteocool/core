@@ -708,12 +708,15 @@ export interface SectionEnds {
 export const sectionLine = writable<SectionEnds | null>(null);
 /** The first end, placed from the point menu and waiting for the tap that places the other; null when not placing. */
 export const sectionPlacing = writable<[number, number] | null>(null);
+/** While placing: the last tap, or the mouse now, is further from the first end than a section goes. */
+export const sectionTooFar = writable(false);
 /**
  * What the section panel shows: the section fetched for the line and the
  * timeline's step, whether it is on its way, and why there is none. `observed`
  * is false on a forecast step, where the section is of the newest observation.
  * `gone` is a past window's step older than the radars' sweeps are kept, which
- * has no section to fetch. Written by `lib/SectionManager.ts` only.
+ * has no section to fetch; `unfit` a line no section is drawn along, its
+ * length being what is wrong. Written by `lib/SectionManager.ts` only.
  */
 export interface SectionView {
   section: Section | null;
@@ -721,6 +724,9 @@ export interface SectionView {
   failed: string | null;
   observed: boolean;
   gone: boolean;
+  unfit: boolean;
 }
-export const NO_SECTION: SectionView = { section: null, loading: false, failed: null, observed: true, gone: false };
+export const NO_SECTION: SectionView = {
+  section: null, loading: false, failed: null, observed: true, gone: false, unfit: false,
+};
 export const sectionView = writable<SectionView>(NO_SECTION);

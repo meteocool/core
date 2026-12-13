@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { SECTION_MAX_M, distanceM } from "../../src/lib/section";
 import { expect, test } from "./test";
 import { RADAR_VIEW, flatPixel, noGeocoder, openRadar, overlaps, settled, timeline } from "./app";
 import { RECORDED_STEP, linkTime, serveArchive } from "./archive";
@@ -6,7 +7,8 @@ import { RECORDED_STEP, linkTime, serveArchive } from "./archive";
 /**
  * The cross-section (lib/SectionManager.ts): "Cross-section" in the point
  * menu places A where the map was held, the next tap places B, and the
- * section along the line opens in a panel; a handle dragged asks again. In a
+ * section along the line opens in a panel; a handle dragged asks again, and
+ * neither gets the line past the longest section. In a
  * past window the backend keeps the radars' sweeps a day, so an older window
  * offers none and an older step says so.
  *
@@ -16,6 +18,8 @@ import { RECORDED_STEP, linkTime, serveArchive } from "./archive";
 /* Clear of the strikes a past window draws (archive.ts), whose marks would take a tap. */
 const A: [number, number] = [8.8, 50.2];
 const B: [number, number] = [10.4, 50.9];
+/** Some 450 km north of A, over open map on a phone and a desktop: further than a section goes. */
+const TOO_FAR: [number, number] = [8.8, 54.2];
 const HOUR_S = 3600;
 /** OpenLayers' double-click window, and a little more: a second click inside it is a zoom, not a tap. */
 const DOUBLE_CLICK_MS = 300;
@@ -142,6 +146,56 @@ test("a handle dragged asks for the section along the new line", async ({ page }
   // A as it was: the drag took the handle, not the map.
   expect(point(asked.at(-1)!.searchParams.get("from"))[0]).toBeCloseTo(A[0], 1);
   await expect(panel(page)).toBeVisible();
+});
+
+test("a second point too far from the first is refused, and says why", async ({ page }) => {
+  const asked = sectionRequests(page);
+  await openRadar(page);
+  await hold(page, A);
+  await menuItem(page).click();
+  await expect(placingHint(page)).toBeVisible();
+  await page.waitForTimeout(DOUBLE_CLICK_MS);
+
+  const far = await flatPixel(page, ...TOO_FAR);
+  await page.mouse.click(far.x, far.y);
+  const refused = page.getByRole("status").filter({ hasText: "Too far from A" });
+  await expect(refused).toBeVisible();
+  await expect(refused).toContainText("up to 400 km long");
+  await expect(panel(page)).toBeHidden();
+
+  // Still placing: the next tap within reach ends the line.
+  await page.waitForTimeout(DOUBLE_CLICK_MS);
+  const end = await flatPixel(page, ...B);
+  await page.mouse.click(end.x, end.y);
+  await expect(refused).toBeHidden();
+  await expect(panel(page)).toBeVisible();
+  await expect(plot(page)).toBeVisible();
+  for (const url of asked) expect(point(url.searchParams.get("to"))[1]).toBeLessThan(51);
+});
+
+test("a handle pulled past the longest section stops there", async ({ page }) => {
+  const asked = sectionRequests(page);
+  await openRadar(page);
+  await drawLine(page);
+  await expect(plot(page)).toBeVisible();
+  // The map has come to rest beside the panel: both places are measured on it.
+  await page.waitForTimeout(400);
+  const before = asked.length;
+
+  const from = await flatPixel(page, ...B);
+  const far = await flatPixel(page, ...TOO_FAR);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(far.x, far.y, { steps: 12 });
+  await page.mouse.up();
+
+  await expect.poll(() => asked.length).toBeGreaterThan(before);
+  await expect(plot(page)).toBeVisible();
+  // Pulled 450 km from A, and held at the longest a section goes, the way it was pulled.
+  const ends = ["from", "to"].map((end) => point(asked.at(-1)!.searchParams.get(end)) as [number, number]);
+  expect(distanceM(ends[0], ends[1])).toBeLessThanOrEqual(SECTION_MAX_M);
+  expect(distanceM(ends[0], ends[1])).toBeGreaterThan(SECTION_MAX_M - 1000);
+  expect(Math.abs(ends[1][0] - A[0])).toBeLessThan(0.1);
 });
 
 test("a past window older than a day offers no cross-section", async ({ page }) => {

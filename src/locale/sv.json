@@ -1219,9 +1219,12 @@
     "loading": "Radarnas svep längs linjen samplas…",
     "failed": "Tvärsnittet kunde inte läsas in.",
     "gone": "Tvärsnitt går en dag tillbaka: radarernas svep för den här tidpunkten sparas inte längre.",
+    "unfit": "Ett tvärsnitt är mellan {min} och {max} km långt: flytta A eller B.",
     "placing": {
       "title": "Tryck där tvärsnittet ska sluta",
       "sub": "A är satt; nästa tryck sätter B",
+      "too_far": "För långt från A",
+      "too_far_sub": "Ett tvärsnitt kan vara högst {max} km långt",
       "cancel": "Avbryt tvärsnittet"
     }
   }

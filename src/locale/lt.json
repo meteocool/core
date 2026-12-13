@@ -1219,9 +1219,12 @@
     "loading": "Imami radarų skenavimai išilgai linijos…",
     "failed": "Pjūvio nepavyko įkelti.",
     "gone": "Pjūviai siekia vieną dieną atgal: radarų skenavimai šiam momentui nebesaugomi.",
+    "unfit": "Pjūvio ilgis – nuo {min} iki {max} km: perkelkite A arba B.",
     "placing": {
       "title": "Bakstelėkite, kur pjūvis turi baigtis",
       "sub": "A padėtas; kitas bakstelėjimas padės B",
+      "too_far": "Per toli nuo A",
+      "too_far_sub": "Pjūvis gali būti ne ilgesnis kaip {max} km",
       "cancel": "Atšaukti pjūvį"
     }
   }

@@ -21,7 +21,7 @@ import { _ } from "svelte-i18n";
 import StormPanel from "./StormPanel.svelte";
 import { colorSchemeDark, radarColormap, sectionLine, sectionView } from "../stores";
 import { rvp6Table } from "../lib/rvp6";
-import { axisTicks, lengthKm, paintSection, sweepAges, tickSpacingKm } from "../lib/section";
+import { SECTION_MAX_M, SECTION_MIN_M, axisTicks, lengthKm, paintSection, sweepAges, tickSpacingKm } from "../lib/section";
 import type { Section } from "../lib/section";
 import { radarSite } from "../lib/radarSites";
 
@@ -164,6 +164,9 @@ onDestroy(() => {
         <!-- A past window's step older than the radars' sweeps are kept:
              nothing went wrong, so nothing to retry. -->
         <span class="failed">{$_("section.gone")}</span>
+      {:else if $sectionView.unfit}
+        <!-- Asking again would not help: the line has to change. -->
+        <span class="failed">{$_("section.unfit", { values: { min: SECTION_MIN_M / 1000, max: SECTION_MAX_M / 1000 } })}</span>
       {:else if $sectionView.failed}
         <span class="failed">{$_("section.failed")}</span>
         <button type="button" class="mc-retry small" on:click={onRetry}>{$_("retry")}</button>

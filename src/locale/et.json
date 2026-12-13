@@ -1219,9 +1219,12 @@
     "loading": "Radarite skaneeringuid diskreeditakse piki joont…",
     "failed": "Ristlõiget ei õnnestunud laadida.",
     "gone": "Läbilõiked ulatuvad ühe päeva taha: radarite sweepe selle hetke kohta enam ei hoita.",
+    "unfit": "Ristlõige on {min}–{max} km pikk: nihuta A-d või B-d.",
     "placing": {
       "title": "Puuduta, kus ristlõige peab lõppema",
       "sub": "A on paigas; järgmine puudutus paneb B",
+      "too_far": "A-st liiga kaugel",
+      "too_far_sub": "Ristlõige võib olla kuni {max} km pikk",
       "cancel": "Loobu ristlõikest"
     }
   }

@@ -1306,9 +1306,12 @@
     "loading": "Die Sweeps der Radare entlang der Linie werden abgetastet…",
     "failed": "Der Querschnitt konnte nicht geladen werden.",
     "gone": "Querschnitte reichen einen Tag zurück: Die Sweeps der Radare für diesen Zeitpunkt sind nicht mehr vorhanden.",
+    "unfit": "Ein Querschnitt ist zwischen {min} und {max} km lang: Verschiebe A oder B.",
     "placing": {
       "title": "Tippe, wo der Querschnitt enden soll",
       "sub": "A ist gesetzt; der nächste Tipp setzt B",
+      "too_far": "Zu weit von A entfernt",
+      "too_far_sub": "Ein Querschnitt kann höchstens {max} km lang sein",
       "cancel": "Querschnitt abbrechen"
     }
   }

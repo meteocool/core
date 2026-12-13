@@ -1289,9 +1289,12 @@
     "loading": "Échantillonnage des balayages radar le long de la ligne…",
     "failed": "La coupe n'a pas pu être chargée.",
     "gone": "Les coupes remontent à un jour : les balayages des radars pour ce moment ne sont plus conservés.",
+    "unfit": "Une coupe mesure entre {min} et {max} km : déplacez A ou B.",
     "placing": {
       "title": "Touchez là où la coupe doit finir",
       "sub": "A est placé ; le prochain toucher place B",
+      "too_far": "Trop loin de A",
+      "too_far_sub": "Une coupe peut mesurer au plus {max} km",
       "cancel": "Annuler la coupe"
     }
   }

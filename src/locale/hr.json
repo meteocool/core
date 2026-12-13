@@ -1219,9 +1219,12 @@
     "loading": "Uzorkovanje radarskih skenova duž linije…",
     "failed": "Presjek se nije mogao učitati.",
     "gone": "Presjeci sežu jedan dan unatrag: sweepovi radara za ovaj trenutak više se ne čuvaju.",
+    "unfit": "Presjek je dug od {min} do {max} km: pomaknite A ili B.",
     "placing": {
       "title": "Dodirnite gdje presjek treba završiti",
       "sub": "A je postavljen; sljedeći dodir postavlja B",
+      "too_far": "Predaleko od A",
+      "too_far_sub": "Presjek može biti dug najviše {max} km",
       "cancel": "Odustani od presjeka"
     }
   }

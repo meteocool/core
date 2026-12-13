@@ -1289,9 +1289,12 @@
     "loading": "Próbkowanie skanów radarów wzdłuż linii…",
     "failed": "Nie udało się wczytać przekroju.",
     "gone": "Przekroje sięgają jeden dzień wstecz: skany radarów dla tej chwili nie są już przechowywane.",
+    "unfit": "Przekrój ma od {min} do {max} km długości: przesuń A lub B.",
     "placing": {
       "title": "Stuknij, gdzie przekrój ma się kończyć",
       "sub": "A ustawione; następne stuknięcie ustawi B",
+      "too_far": "Za daleko od A",
+      "too_far_sub": "Przekrój może mieć najwyżej {max} km długości",
       "cancel": "Anuluj przekrój"
     }
   }

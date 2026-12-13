@@ -4,11 +4,13 @@ import { fromLonLat, toLonLat } from "ol/proj";
 import { boundingExtent } from "ol/extent";
 import type { Map as OlMap } from "ol";
 import {
-  NO_SECTION, capLatestObservation, capTimeIndicator, sectionLine, sectionPlacing, sectionView,
+  NO_SECTION, capLatestObservation, capTimeIndicator, sectionLine, sectionPlacing, sectionTooFar, sectionView,
 } from "../stores";
 import type { SectionEnds } from "../stores";
 import { dataUrl } from "../urls";
-import { decodeSection, momentFor, sectionKept, sectionQuery } from "./section";
+import {
+  decodeSection, momentFor, reachRing, reachTowards, sectionFits, sectionKept, sectionQuery, withinReach,
+} from "./section";
 import { isAbort, timedFetch } from "./timedFetch";
 import { haptic } from "./haptics";
 import { HANDLE_HIT_PX, type SectionLine } from "../layers/sectionLine";
@@ -30,6 +32,13 @@ import { HANDLE_HIT_PX, type SectionLine } from "../layers/sectionLine";
  * of those sweeps to do the same. A section is one small object, tens of
  * kilobytes, and a line redrawn or a step scrubbed is another request, the
  * one before it abandoned.
+ *
+ * ## How long a line gets
+ *
+ * A section has a longest line (`SECTION_MAX_M`), and the map never draws a
+ * longer one: the ring around the first end shows how far it reaches, a tap
+ * outside it places nothing and the bar says why, and a handle pulled further
+ * stops there.
  *
  * ## In a past window
  *
@@ -79,6 +88,8 @@ export default class SectionManager {
   private map: OlMap | null = null;
   /** The line the last answer was for, so a step change over the same line still asks. */
   private asked = "";
+  /** The ring around the first end while placing, or around the other end while a handle is pulled past it. */
+  private ring: [number, number][] | null = null;
 
   constructor(private readonly line: SectionLine) {
     sectionLine.subscribe((ends) => {
@@ -87,6 +98,12 @@ export default class SectionManager {
     });
     sectionPlacing.subscribe((first) => {
       if (first) this.line.set(first, null);
+      this.ring = first && reachRing(first);
+      sectionTooFar.set(false);
+      this.line.setReach(this.ring, false);
+    });
+    sectionTooFar.subscribe((tooFar) => {
+      if (this.placing) this.line.setReach(this.ring, tooFar);
     });
     capTimeIndicator.subscribe(() => this.schedule());
     capLatestObservation.subscribe(() => this.schedule());
@@ -109,10 +126,26 @@ export default class SectionManager {
     void this.warm([lon, lat]);
   }
 
-  /** A tap on the map while placing: the other end. False when nothing was being placed. */
+  /** The mouse over the map while placing: whether the line could end there, for the cursor, the bar and the ring. */
+  pointAt(lon: number, lat: number): boolean {
+    const from = get(sectionPlacing);
+    const reached = !from || withinReach(from, [lon, lat]);
+    sectionTooFar.set(!reached);
+    return reached;
+  }
+
+  /**
+   * A tap on the map while placing: the other end. One too far from the
+   * first places nothing: the bar says so, and waits for another. False when
+   * nothing was being placed.
+   */
   endAt(lon: number, lat: number): boolean {
     const from = get(sectionPlacing);
     if (!from) return false;
+    if (!this.pointAt(lon, lat)) {
+      haptic("bump");
+      return true;
+    }
     sectionPlacing.set(null);
     haptic("tick");
     sectionLine.set({ from, to: [lon, lat] });
@@ -138,6 +171,8 @@ export default class SectionManager {
   /**
    * Let the handles be dragged on this map. A press on one takes hold of it
    * instead of panning the map, and the section is asked for once it rests.
+   * The line grows no longer than a section goes: a handle pulled further
+   * stays on the ring around the other end, shown while it is.
    */
   attach(map: OlMap): () => void {
     this.map = map;
@@ -160,13 +195,22 @@ export default class SectionManager {
       const [lon, lat] = toLonLat(map.getEventCoordinate(event));
       const ends = get(sectionLine);
       if (!ends) return;
-      sectionLine.set({ ...ends, [this.dragging]: [lon, lat] } as SectionEnds);
+      const other = this.dragging === "from" ? ends.to : ends.from;
+      const held = !withinReach(other, [lon, lat]);
+      if (held && !this.ring) {
+        this.ring = reachRing(other);
+        haptic("detent");
+      } else if (!held) this.ring = null;
+      this.line.setReach(this.ring, held);
+      sectionLine.set({ ...ends, [this.dragging]: reachTowards(other, [lon, lat]) } as SectionEnds);
       event.preventDefault();
       event.stopPropagation();
     };
     const onUp = (event: PointerEvent) => {
       if (!this.dragging) return;
       this.dragging = null;
+      this.ring = null;
+      this.line.setReach(null, false);
       pan?.setActive(true);
       viewport.releasePointerCapture?.(event.pointerId);
       event.stopPropagation();
@@ -237,6 +281,11 @@ export default class SectionManager {
     if (query === this.asked) return;
     this.asked = query;
     this.controller?.abort();
+    if (!sectionFits(ends.from, ends.to)) {
+      this.controller = null;
+      sectionView.set({ ...NO_SECTION, observed: moment.observed, unfit: true });
+      return;
+    }
     if (!sectionKept(moment.at, Date.now())) {
       this.controller = null;
       sectionView.set({ ...NO_SECTION, observed: moment.observed, gone: true });
@@ -244,7 +293,7 @@ export default class SectionManager {
     }
     const controller = new AbortController();
     this.controller = controller;
-    sectionView.update((view) => ({ ...view, loading: true, failed: null, observed: moment.observed, gone: false }));
+    sectionView.update((view) => ({ ...view, loading: true, failed: null, observed: moment.observed, gone: false, unfit: false }));
     try {
       const response = await timedFetch(`${dataUrl}/sections?${query}`, { signal: controller.signal });
       if (response.status === GONE) {
@@ -257,13 +306,14 @@ export default class SectionManager {
       }
       const section = decodeSection(await response.arrayBuffer());
       if (controller.signal.aborted) return;
-      sectionView.set({ section, loading: false, failed: null, observed: moment.observed, gone: false });
+      sectionView.set({ ...NO_SECTION, section, observed: moment.observed });
     } catch (error) {
       if (isAbort(error) || controller.signal.aborted) return;
       this.asked = "";
-      sectionView.update((view) => ({
-        ...view, loading: false, failed: error instanceof Error ? error.message : String(error),
-      }));
+      // Not the picture before it: that was another line's, or another step's.
+      sectionView.set({
+        ...NO_SECTION, observed: moment.observed, failed: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 

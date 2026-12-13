@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  SECTION_PAST_S, axisTicks, decodeSection, lengthKm, momentFor, paintSection, sectionKept, sectionQuery, sweepAges,
-  tickSpacingKm, windowHasSections,
+  SECTION_MAX_M, SECTION_PAST_S, axisTicks, decodeSection, distanceM, lengthKm, momentFor, paintSection, reachRing,
+  reachTowards, sectionFits, sectionKept, sectionQuery, sweepAges, tickSpacingKm, windowHasSections, withinReach,
 } from "../../src/lib/section.ts";
 import type { SectionHeader } from "../../src/lib/section.ts";
 import type { Rgba } from "../../src/colormaps.ts";
@@ -130,4 +130,55 @@ test("a past window is offered a cross-section only if it reaches into the kept 
   assert.equal(windowHasSections({ start: hours(30), end: hours(23) }, now), true);
   // Two days ago: none of it.
   assert.equal(windowHasSections({ start: hours(51), end: hours(48) }, now), false);
+});
+
+const MUNICH: [number, number] = [11.58, 48.14];
+const HAMBURG: [number, number] = [9.99, 53.55];
+const GEODESICS: [[number, number], [number, number], number][] = [
+  [[11.58, 48.14], [11.08, 49.45], 150239],
+  [[11.58, 48.14], [16.5, 48.14], 366100],
+  [[11.58, 48.14], [11.58, 51.7], 395970],
+  [[25, 69], [33, 67.5], 370471],
+  [[-80, 26], [-77, 28.5], 406178],
+];
+
+test("a distance is the ellipsoid's, not the sphere's", () => {
+  // Against PROJ's geodesic on WGS84.
+  for (const [a, b, metres] of GEODESICS) {
+    assert.ok(Math.abs(distanceM(a, b) - metres) < 20, `${a} to ${b}: ${distanceM(a, b)} against ${metres}`);
+  }
+  assert.equal(distanceM(MUNICH, MUNICH), 0);
+});
+
+test("a line ends where it is asked to within reach, and at the limit on the way there past it", () => {
+  assert.deepEqual(reachTowards(MUNICH, [11.08, 49.45]), [11.08, 49.45]);
+  assert.equal(withinReach(MUNICH, HAMBURG), false);
+  const held = reachTowards(MUNICH, HAMBURG);
+  const length = distanceM(MUNICH, held);
+  assert.ok(length <= SECTION_MAX_M && length > SECTION_MAX_M - 200, `${length}`);
+  // On the straight line the map draws from the one to the other.
+  const y = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+  const along = (held[0] - MUNICH[0]) / (HAMBURG[0] - MUNICH[0]);
+  assert.ok(Math.abs((y(held[1]) - y(MUNICH[1])) / (y(HAMBURG[1]) - y(MUNICH[1])) - along) < 1e-9);
+  // Still within it once the query has rounded the ends.
+  const [from, to] = [MUNICH, held].map(([lon, lat]) => [Number(lon.toFixed(5)), Number(lat.toFixed(5))] as [number, number]);
+  assert.ok(distanceM(from, to) < SECTION_MAX_M);
+});
+
+test("the ring is the limit all the way round, and closed", () => {
+  for (const centre of [MUNICH, [25, 69] as [number, number], [-80, 26] as [number, number]]) {
+    const ring = reachRing(centre);
+    assert.deepEqual(ring[0], ring.at(-1));
+    for (const point of ring) {
+      const length = distanceM(centre, point);
+      assert.ok(length <= SECTION_MAX_M && length > SECTION_MAX_M - 200, `${centre} to ${point}: ${length}`);
+    }
+  }
+});
+
+test("a line too short or too long has no section", () => {
+  assert.equal(sectionFits(MUNICH, [11.581, 48.14]), false);
+  assert.equal(sectionFits(MUNICH, [11.6, 48.14]), true);
+  assert.equal(sectionFits(MUNICH, HAMBURG), false);
+  assert.equal(sectionFits(MUNICH, reachTowards(MUNICH, HAMBURG)), true);
 });

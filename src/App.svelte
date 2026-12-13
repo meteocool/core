@@ -1471,9 +1471,18 @@ lm.forEachMap((map) => {
    * radar's mark, a cell, a cloud's tag, a weather station. Written on
    * the map's own viewport rather than on the shared `#map` target, so a
    * capability switch cannot leave another one wearing this one's cursor.
+   *
+   * While a cross-section waits for its second end, a click places that and
+   * nothing else, so the cursor says only whether it can go here.
    */
-  let hovering = false;
+  let cursor = "";
   const viewport = map.getViewport();
+  const wear = (next: string) => {
+    if (next === cursor) return;
+    cursor = next;
+    viewport.style.cursor = next;
+  };
+  if (map.get("capability") === "radar") onDestroy(sectionPlacing.subscribe(() => wear("")));
   const hits = (pixel: number[], layer: unknown, hitTolerance: number) => map.hasFeatureAtPixel(pixel, {
     layerFilter: (candidate) => candidate === layer,
     hitTolerance,
@@ -1482,6 +1491,11 @@ lm.forEachMap((map) => {
     // Nothing to say mid-drag: the cursor belongs to the pan for its duration,
     // and hit-testing every frame of one buys a style nobody is looking at.
     if (!finePointer?.matches || event.dragging) return;
+    if (sections.placing) {
+      const [lon, lat] = toLonLat(event.coordinate);
+      wear(sections.pointAt(lon, lat) ? "crosshair" : "not-allowed");
+      return;
+    }
     const over = (siteMarks.layer.getVisible() && hits(event.pixel, siteMarks.layer, 4))
       || map.hasFeatureAtPixel(event.pixel, {
         layerFilter: (layer) => (layer === cellLayer && get(cellLayerVisible))
@@ -1492,16 +1506,10 @@ lm.forEachMap((map) => {
       || (flightTrackLayer.layer.getVisible() && hits(event.pixel, flightTrackLayer.layer, 8))
       || (get(cellLayerVisible) && mesocycloneStorm(event.pixel) !== undefined)
       || signatureAt(event.pixel) !== undefined;
-    if (over === hovering) return;
-    hovering = over;
-    viewport.style.cursor = over ? "pointer" : "";
+    wear(over ? "pointer" : "");
   });
   /* A pointer that leaves over a cell never reports leaving it. */
-  viewport.addEventListener("pointerleave", () => {
-    if (!hovering) return;
-    hovering = false;
-    viewport.style.cursor = "";
-  });
+  viewport.addEventListener("pointerleave", () => wear(""));
 });
 
 window.settings.setCb("mapRotation", (value) => {

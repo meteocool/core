@@ -1915,9 +1915,12 @@
     "loading": "Sampling the radars' sweeps along the line…",
     "failed": "The section could not be loaded.",
     "gone": "Cross-sections reach back a day: the radars' sweeps for this step are no longer kept.",
+    "unfit": "A cross-section is between {min} and {max} km long: move A or B.",
     "placing": {
       "title": "Tap where the cross-section should end",
       "sub": "A is placed; the next tap sets B",
+      "too_far": "Too far from A",
+      "too_far_sub": "A cross-section can be up to {max} km long",
       "cancel": "Cancel the cross-section"
     }
   }

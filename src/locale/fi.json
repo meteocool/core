@@ -1219,9 +1219,12 @@
     "loading": "Tutkien pyyhkäisyjä näytteistetään viivaa pitkin…",
     "failed": "Poikkileikkausta ei voitu ladata.",
     "gone": "Poikkileikkaukset ulottuvat päivän taaksepäin: tutkien pyyhkäisyjä tältä hetkeltä ei enää säilytetä.",
+    "unfit": "Poikkileikkaus on {min}–{max} km pitkä: siirrä A:ta tai B:tä.",
     "placing": {
       "title": "Napauta, mihin poikkileikkauksen pitää päättyä",
       "sub": "A on asetettu; seuraava napautus asettaa B:n",
+      "too_far": "Liian kaukana A:sta",
+      "too_far_sub": "Poikkileikkaus voi olla enintään {max} km pitkä",
       "cancel": "Peruuta poikkileikkaus"
     }
   }

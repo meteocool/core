@@ -6,14 +6,16 @@
  * A map with one disc on it does not say what the next tap will do, so this
  * does, in the dock above the tray where the storm hint and the strips go,
  * and offers the way out of it. The bar is the affordance: closing it
- * forgets the first end.
+ * forgets the first end. A tap, or the mouse, further from the first end
+ * than a section goes turns it into the reason nothing is placed there.
  */
 import { onDestroy } from "svelte";
 import { fly, fade } from "svelte/transition";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { _ } from "svelte-i18n";
 import Icon from "./Icon.svelte";
-import { openHintCount } from "../stores";
+import { openHintCount, sectionTooFar } from "../stores";
+import { SECTION_MAX_M } from "../lib/section";
 
 export let onCancel: () => void;
 
@@ -22,11 +24,15 @@ onDestroy(() => openHintCount.update((n) => n - 1));
 </script>
 
 <div class="hint-dock" in:fly={{ y: 12, duration: 220 }} out:fade={{ duration: 160 }}>
-  <div class="hint glass" role="status">
+  <div class="hint glass" class:refused={$sectionTooFar} role="status">
     <span class="disc" aria-hidden="true">A</span>
     <span class="what">
-      <b>{$_("section.placing.title")}</b>
-      <span class="sub">{$_("section.placing.sub")}</span>
+      <b>{$_($sectionTooFar ? "section.placing.too_far" : "section.placing.title")}</b>
+      <span class="sub">
+        {$sectionTooFar
+          ? $_("section.placing.too_far_sub", { values: { max: SECTION_MAX_M / 1000 } })
+          : $_("section.placing.sub")}
+      </span>
     </span>
     <button type="button" class="close" aria-label={$_("section.placing.cancel")} on:click={onCancel}>
       <Icon icon={faXmark} />
@@ -67,7 +73,9 @@ onDestroy(() => openHintCount.update((n) => n - 1));
     color: #fff;
     font: 600 11px/20px var(--mc-font);
     text-align: center;
+    transition: background-color 120ms;
   }
+  .refused .disc { background: #d1373f; }
   .what {
     flex: 1 1 auto;
     min-width: 0;
