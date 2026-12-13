@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  SECTION_MAX_M, SECTION_PAST_S, axisTicks, decodeSection, distanceM, lengthKm, momentFor, paintSection, reachRing,
-  reachTowards, sectionFits, sectionKept, sectionQuery, sweepAges, tickSpacingKm, windowHasSections, withinReach,
+  SECTION_MAX_M, SECTION_PAST_S, axisTicks, decodeSection, distanceM, lengthKm, openingStep, paintSection, reachRing,
+  reachTowards, sectionFits, sectionKept, sectionQuery, sectionSteps, sweepAges, tickSpacingKm, windowHasSections, withinReach,
 } from "../../src/lib/section.ts";
 import type { SectionHeader } from "../../src/lib/section.ts";
 import type { Rgba } from "../../src/colormaps.ts";
@@ -89,12 +89,28 @@ test("the query names both ends and the moment", () => {
   );
 });
 
-test("a forecast step asks for the newest observation and says so", () => {
-  const observed = momentFor(1_762_353_000, 1_762_353_600);
-  assert.deepEqual(observed, { at: new Date(1_762_353_000 * 1000), observed: true });
-  const forecast = momentFor(1_762_354_200, 1_762_353_600);
-  assert.deepEqual(forecast, { at: new Date(1_762_353_600 * 1000), observed: false });
-  assert.equal(momentFor(0, 1), null);
+test("the panel's steps are the observed ones: two hours live, a window's own as far as sweeps are kept", () => {
+  const now = Date.parse("2026-11-19T12:02:00Z");
+  const newest = Date.parse("2026-11-19T12:00:00Z") / 1000;
+  const live = sectionSteps(null, newest, now);
+  assert.equal(live.length, 25);
+  assert.deepEqual([live[0], live.at(-1)], [newest - 7200, newest]);
+  assert.deepEqual(sectionSteps(null, 0, now), []);
+
+  const hour = 3600;
+  assert.equal(sectionSteps({ start: newest - 3 * hour, end: newest - 2 * hour }, newest, now).length, 13);
+  const across = sectionSteps({ start: newest - 25 * hour, end: newest - 23 * hour }, newest, now);
+  assert.deepEqual([across[0], across.at(-1)], [newest - 24 * hour + 300, newest - 23 * hour]);
+  assert.deepEqual(sectionSteps({ start: newest - 50 * hour, end: newest - 48 * hour }, newest, now), []);
+});
+
+test("a section opens at the map's step, and never in the forecast", () => {
+  const steps = [300, 600, 900];
+  assert.equal(openingStep(steps, 600), 600);
+  assert.equal(openingStep(steps, 1500), 900);
+  assert.equal(openingStep(steps, 100), 300);
+  assert.equal(openingStep(steps, 0), 900);
+  assert.equal(openingStep([], 600), 0);
 });
 
 test("the axes tick at round kilometres", () => {

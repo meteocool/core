@@ -10,7 +10,10 @@ import { RECORDED_STEP, linkTime, serveArchive } from "./archive";
  * section along the line opens in a panel; a handle dragged asks again, and
  * neither gets the line past the longest section. In a
  * past window the backend keeps the radars' sweeps a day, so an older window
- * offers none and an older step says so.
+ * offers none and the panel's player starts where they do.
+ *
+ * The panel plays by itself: its own button and scrubber, over the observed
+ * steps, with the map's player left where it is.
  *
  * `/sections` is answered from fixtures/api/GET_sections.json, a real
  * section of two French radars, whatever line is drawn.
@@ -97,8 +100,6 @@ test("a line drawn from the point menu opens its section, of the step on screen"
   await expect(panel(page)).toBeVisible();
   await expect(plot(page)).toBeVisible();
   await expect(panel(page)).toContainText("From Plabennec, Treillières.");
-  await expect(panel(page)).toContainText("Hatched: no beam reached it");
-
   // Asked for the line as drawn, at the newest step: a moment of the recording's.
   const line = asked.at(-1)!;
   expect(point(line.searchParams.get("from"))[0]).toBeCloseTo(A[0], 1);
@@ -207,7 +208,66 @@ test("a past window older than a day offers no cross-section", async ({ page }) 
   await expect(menuItem(page)).toHaveCount(0);
 });
 
-test("in a past window, a step within the day has its section and an older one says it is not kept", async ({ page }) => {
+const playSection = (page: Page) => panel(page).getByRole("button", { name: "Play the cross-section" });
+const pauseSection = (page: Page) => panel(page).getByRole("button", { name: "Pause" });
+const scrubber = (page: Page) => panel(page).getByRole("slider", { name: "Time of the cross-section" });
+const askedAt = (url: URL) => Date.parse(url.searchParams.get("at")!) / 1000;
+
+test("the panel plays its own two hours, and the map stays where it is", async ({ page }) => {
+  const asked = sectionRequests(page);
+  await openRadar(page);
+  const step = await timeline(page).getAttribute("aria-valuenow");
+  await drawLine(page);
+  await expect(plot(page)).toBeVisible();
+  const before = asked.length;
+  await expect(scrubber(page)).toHaveValue("24");
+
+  // Within reach on a phone too, where the sheet covers the map's player.
+  await playSection(page).click();
+  await expect(pauseSection(page)).toBeVisible();
+  await expect.poll(() => new Set(asked.slice(before).map(askedAt)).size, { timeout: 20_000 }).toBe(24);
+  const times = asked.slice(before).map(askedAt);
+  const newest = askedAt(asked[before - 1]);
+  expect(Math.min(...times)).toBe(newest - 2 * HOUR_S);
+  expect(Math.max(...times), "no forecast step").toBeLessThan(newest);
+  await expect.poll(async () => Number(await scrubber(page).inputValue()), { timeout: 20_000 }).toBeGreaterThan(3);
+
+  await pauseSection(page).click();
+  const at = await scrubber(page).inputValue();
+  await page.waitForTimeout(1500);
+  await expect(scrubber(page)).toHaveValue(at);
+  // All of it is here: played again, nothing is asked for twice.
+  const count = asked.length;
+  await playSection(page).click();
+  await page.waitForTimeout(1500);
+  expect(asked.length).toBe(count);
+  await closeButton(page).click();
+  await expect(timeline(page)).toHaveAttribute("aria-valuenow", step!);
+});
+
+test("the panel's scrubber asks for its step, and the map's player leaves the section alone", async ({ page }) => {
+  const asked = sectionRequests(page);
+  await openRadar(page);
+  await drawLine(page);
+  await expect(plot(page)).toBeVisible();
+  const newest = askedAt(asked.at(-1)!);
+  await scrubber(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => askedAt(asked.at(-1)!)).toBe(newest - 600);
+  await expect(scrubber(page)).toHaveValue("22");
+
+  // On a phone the sheet covers the map's player: there is nothing to move.
+  if (test.info().project.name === "iphone") return;
+  const count = asked.length;
+  await timeline(page).focus();
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(600);
+  expect(asked.length).toBe(count);
+  await expect(scrubber(page)).toHaveValue("22");
+});
+
+test("in a past window the panel has the window's steps, from where the sweeps are kept", async ({ page }) => {
   const asked = sectionRequests(page);
   await serveArchive(page);
   // Two hours, from 25 to 23 before the recording: the day the sweeps are kept starts inside it.
@@ -216,19 +276,10 @@ test("in a past window, a step within the day has its section and an older one s
   await drawLine(page);
   await expect(plot(page)).toBeVisible();
   await expect(panel(page)).toContainText("From Plabennec");
-  expect(Date.parse(asked.at(-1)!.searchParams.get("at")!) / 1000).toBe(end);
-  await closeButton(page).click();
-  await expect(panel(page)).toBeHidden();
-
-  // To the window's first step, 25 hours back, and a line drawn there.
-  const count = asked.length;
-  await timeline(page).focus();
-  for (let i = 0; i < 24; i += 1) await page.keyboard.press("ArrowLeft");
-  await expect(timeline(page)).toHaveAttribute("aria-valuenow", "0");
-  await drawLine(page);
-  await expect(panel(page)).toContainText("Cross-sections reach back a day");
-  await expect(panel(page).getByRole("button", { name: "Retry" })).toHaveCount(0);
-  // Not asked for: the backend would only say it is gone.
-  const older = asked.slice(count).filter((url) => Date.parse(url.searchParams.get("at")!) / 1000 < RECORDED_STEP - 24 * HOUR_S);
-  expect(older).toEqual([]);
+  expect(askedAt(asked.at(-1)!)).toBe(end);
+  await scrubber(page).focus();
+  await page.keyboard.press("Home");
+  await expect.poll(() => askedAt(asked.at(-1)!)).toBeLessThan(end - 50 * 60);
+  for (const url of asked) expect(askedAt(url)).toBeGreaterThanOrEqual(RECORDED_STEP - 24 * HOUR_S);
+  await expect(panel(page)).toContainText("From Plabennec");
 });

@@ -16,6 +16,7 @@ import { DEFAULT_STATION_CHOICE, type ObservedProperties, type StationChoice } f
 import { derived, readable, writable } from "svelte/store";
 import type { CellTrackProperties, Storm, StormGroup } from "./api";
 import type { Section } from "./lib/section";
+import type { ReelState } from "./lib/sectionReel";
 import type { CountryNetwork } from "./api/events";
 import { srvMotionOf, withCell, type StormSelection } from "./lib/stormSelection";
 import { windowStep } from "./lib/archive";
@@ -711,22 +712,15 @@ export const sectionPlacing = writable<[number, number] | null>(null);
 /** While placing: the last tap, or the mouse now, is further from the first end than a section goes. */
 export const sectionTooFar = writable(false);
 /**
- * What the section panel shows: the section fetched for the line and the
- * timeline's step, whether it is on its way, and why there is none. `observed`
- * is false on a forecast step, where the section is of the newest observation.
- * `gone` is a past window's step older than the radars' sweeps are kept, which
- * has no section to fetch; `unfit` a line no section is drawn along, its
- * length being what is wrong. Written by `lib/SectionManager.ts` only.
+ * What the section panel shows: the line's reel (lib/sectionReel.ts), which
+ * is at its own step in time whatever the map shows, and whether the line is
+ * one no section is drawn along, its length being what is wrong. Written by
+ * `lib/SectionManager.ts` only.
  */
-export interface SectionView {
-  section: Section | null;
-  loading: boolean;
-  failed: string | null;
-  observed: boolean;
-  gone: boolean;
+export interface SectionView extends ReelState<Section> {
   unfit: boolean;
 }
 export const NO_SECTION: SectionView = {
-  section: null, loading: false, failed: null, observed: true, gone: false, unfit: false,
+  steps: [], step: 0, playing: false, loaded: new Set(), frame: null, waiting: false, trouble: null, unfit: false,
 };
 export const sectionView = writable<SectionView>(NO_SECTION);

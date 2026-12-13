@@ -22,6 +22,7 @@
  * Pure: no fetch and nothing of Vite's, so the unit tests can run it.
  */
 import type { Rgba } from "../colormaps";
+import { windowSteps } from "./archive";
 import type { ArchiveWindow } from "./archive";
 import type { paths as DataPaths } from "../api/generated/data";
 
@@ -181,15 +182,25 @@ export function windowHasSections(window: ArchiveWindow | null, nowMs: number): 
   return window === null || window.end * 1000 >= nowMs - SECTION_PAST_S * 1000;
 }
 
+/** How far back the panel's own player goes live, in seconds: as far as the map's. */
+const REEL_SPAN_S = 2 * 60 * 60;
+
 /**
- * The moment a timeline step asks the section for: the step itself, or for a
- * forecast step the newest observation, since a section is of what the
- * radars saw. Both in seconds since the epoch; null without a step.
+ * The steps the panel's player has, oldest first: live, the two hours up to
+ * the newest observation, and in a past window its own steps, as far as their
+ * sweeps are kept. Never a forecast step: a section is of what the radars
+ * saw. `newestS` and the steps are in seconds since the epoch.
  */
-export function momentFor(shownS: number, newestS: number): { at: Date; observed: boolean } | null {
-  if (!Number.isFinite(shownS) || shownS <= 0) return null;
-  const forecast = Number.isFinite(newestS) && newestS > 0 && shownS > newestS;
-  return { at: new Date((forecast ? newestS : shownS) * 1000), observed: !forecast };
+export function sectionSteps(window: ArchiveWindow | null, newestS: number, nowMs: number): number[] {
+  if (!window && !(newestS > 0)) return [];
+  return windowSteps(window ?? { start: newestS - REEL_SPAN_S, end: newestS })
+    .filter((step) => sectionKept(new Date(step * 1000), nowMs));
+}
+
+/** The step a new line's section opens at: the map's, or the nearest there is. 0 without steps. */
+export function openingStep(steps: number[], shownS: number): number {
+  if (!steps.length) return 0;
+  return steps.filter((step) => step <= shownS).at(-1) ?? (shownS > 0 ? steps[0] : steps[steps.length - 1]);
 }
 
 /** The ink the unseen cells are hatched in: light on a dark panel, dark on a light one. */

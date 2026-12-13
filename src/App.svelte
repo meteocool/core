@@ -2023,6 +2023,7 @@ if (postInitCb) postInitCb(lm);
     <Lazy load={loadCellSheet} floating let:module>
       <svelte:component this={module.default} onClose={closeSection} expandable={false}>
         <SectionPanel onClose={closeSection} onRetry={() => sections.retry()}
+          onPlayPause={() => sections.playPause()} onSeek={(step) => sections.seek(step)}
           onShown={(covering) => sections.keepInSight(covering, true)} />
       </svelte:component>
     </Lazy>
@@ -2030,6 +2031,7 @@ if (postInitCb) postInitCb(lm);
     <div class="cell-details-panel mc-drawer">
       <div class="scroll">
         <SectionPanel onClose={closeSection} onRetry={() => sections.retry()}
+          onPlayPause={() => sections.playPause()} onSeek={(step) => sections.seek(step)}
           onShown={(covering) => sections.keepInSight(covering, false)} />
       </div>
     </div>

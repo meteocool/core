@@ -1,7 +1,8 @@
 <script lang="ts">
 /**
  * The cross-section the reader drew: reflectivity against height along the
- * line, from every radar in reach, for the timeline's step.
+ * line, from every radar in reach, and a player of its own: the last two
+ * hours of it, whatever the map behind shows.
  *
  * A flat picture, drawn by hand into a 2D canvas: the section is at most
  * 1,600 by 64 cells and is drawn once per answer, so there is nothing for
@@ -18,6 +19,10 @@
  */
 import { onDestroy, onMount } from "svelte";
 import { _ } from "svelte-i18n";
+import { faPlay } from "@fortawesome/free-solid-svg-icons/faPlay";
+import { faPause } from "@fortawesome/free-solid-svg-icons/faPause";
+import { format } from "date-fns";
+import Icon from "./Icon.svelte";
 import StormPanel from "./StormPanel.svelte";
 import { colorSchemeDark, radarColormap, sectionLine, sectionView } from "../stores";
 import { rvp6Table } from "../lib/rvp6";
@@ -27,6 +32,9 @@ import { radarSite } from "../lib/radarSites";
 
 export let onClose: () => void;
 export let onRetry: () => void;
+export let onPlayPause: () => void;
+/** The scrubber moved to a step, unix seconds. */
+export let onSeek: (step: number) => void;
 /** Told where the panel is once it has come to rest, so the map can keep the line clear of it. */
 export let onShown: ((covering: DOMRect) => void) | null = null;
 
@@ -105,14 +113,16 @@ function draw(section: Section | null, palette: string, dark: boolean, w: number
   context.textAlign = "center";
   context.textBaseline = "top";
   const lengthM = section?.header.length_m ?? 0;
-  for (const tick of axisTicks(lengthM, tickSpacingKm(lengthM))) {
+  // Not under A's or B's own label; the unit with the last, where the axis is read off.
+  const ticks = axisTicks(lengthM, tickSpacingKm(lengthM));
+  const labelled = ticks.filter((tick) => tick.at > 0.06 && tick.at < 0.9);
+  for (const tick of ticks) {
     const x = LEFT + tick.at * plotW;
     context.beginPath();
     context.moveTo(x, TOP + plotH);
     context.lineTo(x, TOP + plotH + 3);
     context.stroke();
-    // Not under A's or B's own label.
-    if (tick.at > 0.06 && tick.at < 0.93) context.fillText(`${tick.km}`, x, TOP + plotH + 5);
+    if (labelled.includes(tick)) context.fillText(tick === labelled.at(-1) ? `${tick.km} km` : `${tick.km}`, x, TOP + plotH + 5);
   }
   context.font = "700 11px system-ui, sans-serif";
   context.textAlign = "left";
@@ -125,7 +135,7 @@ function draw(section: Section | null, palette: string, dark: boolean, w: number
   context.fillText("km", LEFT - 28, 1);
 }
 
-$: section = $sectionView.section;
+$: section = $sectionView.frame;
 $: draw(section, $radarColormap, $colorSchemeDark, width);
 
 /* The caption: how long the line is, which radars, how old their sweeps. */
@@ -135,6 +145,28 @@ $: names = section
   : [];
 $: ages = section ? sweepAges(section.header) : null;
 $: place = km !== null ? $_("section.place", { values: { km } }) : null;
+
+/* The player: a step a notch, the ones already here filled in along the track. */
+$: steps = $sectionView.steps;
+$: index = Math.max(steps.indexOf($sectionView.step), 0);
+$: clock = steps.length ? format(new Date($sectionView.step * 1000), "HH:mm") : "";
+$: track = trackOf(steps, $sectionView.loaded);
+
+function trackOf(all: number[], loaded: ReadonlySet<number>): string {
+  const ink = (step: number) => (loaded.has(step) ? "var(--mc-accent)" : "var(--mc-tint-hover)");
+  const last = all.length - 1;
+  if (last < 1) return "var(--mc-tint-hover)";
+  const stops = all.map((step, i) => `${ink(step)} ${Math.max((i - 0.5) / last, 0) * 100}% ${Math.min((i + 0.5) / last, 1) * 100}%`);
+  return `linear-gradient(to right, ${stops.join(", ")})`;
+}
+
+/* The caption's lines come and go with the radars in each step; it keeps the
+   tallest it has been for this line, or the panel would jump as it plays. */
+let captionHeight = 0;
+let captionRoom = 0;
+const startOver = (..._for: unknown[]) => { captionRoom = 0; };
+$: startOver($sectionLine, width);
+$: captionRoom = Math.max(captionRoom, captionHeight);
 
 let figure: HTMLElement;
 onMount(() => {
@@ -155,19 +187,31 @@ onDestroy(() => {
   <figure class="section" bind:clientWidth={width} bind:this={figure}>
     <div class="plot" style="height: {PLOT_H}px;">
       <canvas bind:this={canvas} style="width: {width}px; height: {PLOT_H}px;" aria-label={$_("section.aria")}></canvas>
-      {#if $sectionView.loading}
+      {#if $sectionView.waiting}
         <div class="waiting" class:over={section !== null}><sl-spinner></sl-spinner></div>
       {/if}
     </div>
-    <figcaption>
-      {#if $sectionView.gone}
-        <!-- A past window's step older than the radars' sweeps are kept:
-             nothing went wrong, so nothing to retry. -->
+    {#if steps.length > 1}
+      <div class="player">
+        <button type="button" class="play" on:click={onPlayPause}
+          aria-label={$_($sectionView.playing ? "section.pause" : "section.play")}>
+          <Icon icon={$sectionView.playing ? faPause : faPlay} />
+        </button>
+        <input type="range" min="0" max={steps.length - 1} step="1" value={index} style:--track={track}
+          aria-label={$_("section.time")} aria-valuetext={clock}
+          on:input={(event) => onSeek(steps[Number(event.currentTarget.value)])} />
+        <time datetime={new Date($sectionView.step * 1000).toISOString()}>{clock}</time>
+      </div>
+    {/if}
+    <figcaption style:min-height={`${captionRoom}px`}><div class="lines" bind:clientHeight={captionHeight}>
+      {#if $sectionView.trouble === "gone"}
+        <!-- A step older than the radars' sweeps are kept: nothing went
+             wrong, so nothing to retry. -->
         <span class="failed">{$_("section.gone")}</span>
       {:else if $sectionView.unfit}
         <!-- Asking again would not help: the line has to change. -->
         <span class="failed">{$_("section.unfit", { values: { min: SECTION_MIN_M / 1000, max: SECTION_MAX_M / 1000 } })}</span>
-      {:else if $sectionView.failed}
+      {:else if $sectionView.trouble === "failed"}
         <span class="failed">{$_("section.failed")}</span>
         <button type="button" class="mc-retry small" on:click={onRetry}>{$_("retry")}</button>
       {:else if section}
@@ -179,14 +223,10 @@ onDestroy(() => {
         {:else}
           {$_("section.no_radar")}
         {/if}
-        {#if !$sectionView.observed}
-          <span class="note">{$_("section.forecast_step")}</span>
-        {/if}
-        <span class="note">{$_("section.unseen")}</span>
       {:else if $sectionLine}
         {$_("section.loading")}
       {/if}
-    </figcaption>
+    </div></figcaption>
   </figure>
 </StormPanel>
 
@@ -200,7 +240,10 @@ onDestroy(() => {
     inset: 0;
     display: grid;
     place-items: center;
+    /* Not for a step that comes at once, or the picture blinks as it plays. */
+    animation: waiting 150ms 350ms both;
   }
+  @keyframes waiting { from { opacity: 0; } }
   .waiting.over { background: color-mix(in srgb, var(--mc-glass-bg, #000) 30%, transparent); }
   .waiting sl-spinner { font-size: 22px; --track-width: 2.5px; }
   figcaption {
@@ -208,11 +251,86 @@ onDestroy(() => {
     font-size: 0.72rem;
     line-height: 1.35;
     color: var(--mc-text-2);
+  }
+  .lines {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 8px;
     align-items: center;
   }
-  .note { display: block; width: 100%; opacity: 0.85; }
+  .player {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 12px;
+    margin: 4px 0 6px;
+  }
+  .play {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--mc-control);
+    height: var(--mc-control);
+    border: 0;
+    border-radius: 50%;
+    background: var(--mc-accent);
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    transition: transform var(--mc-motion-fast) var(--mc-ease);
+  }
+  .play:active { transform: scale(var(--mc-press)); }
+  .play:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: 2px; }
+  .player time {
+    flex: none;
+    color: var(--mc-text);
+    font: 600 13px/1 var(--mc-font);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A native range, so keyboard, focus and touch come with it; only drawn. */
+  input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 32px;
+    margin: 0;
+    background: transparent;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  input::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  input::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -9px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+  }
+  input::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+  }
+  input:focus-visible {
+    outline: 2px solid var(--mc-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
   .failed { color: var(--mc-text); }
 </style>

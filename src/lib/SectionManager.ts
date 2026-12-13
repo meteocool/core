@@ -4,24 +4,27 @@ import { fromLonLat, toLonLat } from "ol/proj";
 import { boundingExtent } from "ol/extent";
 import type { Map as OlMap } from "ol";
 import {
-  NO_SECTION, capLatestObservation, capTimeIndicator, sectionLine, sectionPlacing, sectionTooFar, sectionView,
+  NO_SECTION, archiveWindow, capLatestObservation, capTimeIndicator, sectionLine, sectionPlacing, sectionTooFar, sectionView,
 } from "../stores";
 import type { SectionEnds } from "../stores";
 import { dataUrl } from "../urls";
+import { windowStep } from "./archive";
 import {
-  decodeSection, momentFor, reachRing, reachTowards, sectionFits, sectionKept, sectionQuery, withinReach,
+  decodeSection, openingStep, reachRing, reachTowards, sectionFits, sectionQuery, sectionSteps, withinReach,
 } from "./section";
-import { isAbort, timedFetch } from "./timedFetch";
+import type { Section } from "./section";
+import SectionReel, { StepGone } from "./sectionReel";
+import { timedFetch } from "./timedFetch";
 import { haptic } from "./haptics";
 import { HANDLE_HIT_PX, type SectionLine } from "../layers/sectionLine";
 
 /**
  * The cross-section, end to end: the line on the map, the handles that move
- * it, and the section fetched for it at the timeline's step.
+ * it, and the sections fetched for it, which the panel plays.
  *
  * What it decides is in `section.ts`, pure; this is the plumbing between the
  * point menu (which places the first end), the map's tap (the second), the
- * handles, the timeline and the panel. Its state is the stores: `sectionLine`
+ * handles and the panel. Its state is the stores: `sectionLine`
  * the line, `sectionPlacing` a first end waiting for its second, and
  * `sectionView` what the panel shows.
  *
@@ -40,12 +43,13 @@ import { HANDLE_HIT_PX, type SectionLine } from "../layers/sectionLine";
  * outside it places nothing and the bar says why, and a handle pulled further
  * stops there.
  *
- * ## In a past window
+ * ## Its own time
  *
- * The step on screen is the moment, as it is live. The backend keeps the
- * radars' sweeps a day (`SECTION_PAST_S`), so a step older than that is not
- * asked for: the panel says the sweeps are no longer kept, and a step within
- * the day is drawn as the radars saw it then.
+ * A line opens at the step the map is on, and from there the panel keeps its
+ * own time (`sectionReel.ts`): its play button and scrubber move the section
+ * and not the map, and the map's player leaves the section where it is. Its
+ * steps are observed ones only. In a past window they are the window's, as
+ * far as the radars' sweeps are kept (`SECTION_PAST_S`).
  */
 
 /** The answer for a moment whose sweeps are no longer kept. */
@@ -81,20 +85,24 @@ export function startSectionAt(lat: number, lon: number): void {
 }
 
 export default class SectionManager {
-  private controller: AbortController | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private dragging: "from" | "to" | null = null;
   /** The flat map the handles were attached to, for `keepInSight`. */
   private map: OlMap | null = null;
-  /** The line the last answer was for, so a step change over the same line still asks. */
-  private asked = "";
+  private readonly reel = new SectionReel<Section>(
+    (step, signal) => this.load(step, signal),
+    (state) => sectionView.set({ ...state, unfit: false }),
+  );
   /** The ring around the first end while placing, or around the other end while a handle is pulled past it. */
   private ring: [number, number][] | null = null;
 
   constructor(private readonly line: SectionLine) {
     sectionLine.subscribe((ends) => {
       this.line.set(ends?.from ?? get(sectionPlacing), ends?.to ?? null);
-      if (ends) this.schedule();
+      if (ends) {
+        this.reel.pause();
+        this.schedule();
+      }
     });
     sectionPlacing.subscribe((first) => {
       if (first) this.line.set(first, null);
@@ -105,8 +113,17 @@ export default class SectionManager {
     sectionTooFar.subscribe((tooFar) => {
       if (this.placing) this.line.setReach(this.ring, tooFar);
     });
-    capTimeIndicator.subscribe(() => this.schedule());
-    capLatestObservation.subscribe(() => this.schedule());
+    capLatestObservation.subscribe((newest) => {
+      if (!get(sectionLine) || get(archiveWindow)) return;
+      if (this.reel.at) this.reel.extend(sectionSteps(null, newest, Date.now()));
+      else this.schedule();
+    });
+    // Into a past window or out of it: other steps, from where the map opens.
+    archiveWindow.subscribe(() => {
+      if (!get(sectionLine)) return;
+      this.reel.clear();
+      this.schedule();
+    });
   }
 
   /** Whether the next tap on the map ends a line. */
@@ -116,9 +133,8 @@ export default class SectionManager {
 
   /** The point menu's choice: the line starts here, and the next tap ends it. */
   startAt(lon: number, lat: number): void {
-    this.controller?.abort();
+    this.reel.clear();
     sectionLine.set(null);
-    sectionView.set(NO_SECTION);
     sectionPlacing.set([lon, lat]);
     // The radars around the first end read now, so the line's near half is
     // warm by the time its other end is placed: a one-kilometre section
@@ -153,19 +169,28 @@ export default class SectionManager {
   }
 
   close(): void {
-    this.controller?.abort();
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
     sectionPlacing.set(null);
     sectionLine.set(null);
     this.line.set(null, null);
-    sectionView.set(NO_SECTION);
+    this.reel.clear();
   }
 
   /** Ask again for what is on screen: the panel's retry. */
   retry(): void {
-    this.asked = "";
-    this.schedule();
+    this.reel.retry();
+  }
+
+  /** The panel's play button. */
+  playPause(): void {
+    if (get(sectionView).playing) this.reel.pause();
+    else this.reel.play();
+  }
+
+  /** The panel's scrubber. */
+  seek(step: number): void {
+    this.reel.seek(step);
   }
 
   /**
@@ -269,59 +294,51 @@ export default class SectionManager {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = undefined;
-      void this.fetch();
+      this.show();
     }, SETTLE_MS);
   }
 
-  private async fetch(): Promise<void> {
+  /** The line as it now lies, at the step the panel was on, or the map's for a new one. */
+  private show(): void {
     const ends = get(sectionLine);
-    const moment = momentFor(get(capTimeIndicator), get(capLatestObservation));
-    if (!ends || !moment) return;
-    const query = sectionQuery(ends.from, ends.to, moment.at);
-    if (query === this.asked) return;
-    this.asked = query;
-    this.controller?.abort();
+    if (!ends) return;
     if (!sectionFits(ends.from, ends.to)) {
-      this.controller = null;
-      sectionView.set({ ...NO_SECTION, observed: moment.observed, unfit: true });
+      this.reel.clear();
+      sectionView.set({ ...NO_SECTION, unfit: true });
       return;
     }
-    if (!sectionKept(moment.at, Date.now())) {
-      this.controller = null;
-      sectionView.set({ ...NO_SECTION, observed: moment.observed, gone: true });
+    const past = get(archiveWindow);
+    const steps = sectionSteps(past, get(capLatestObservation), Date.now());
+    if (past && !steps.length) {
+      this.reel.clear();
+      sectionView.set({ ...NO_SECTION, trouble: "gone" });
       return;
     }
-    const controller = new AbortController();
-    this.controller = controller;
-    sectionView.update((view) => ({ ...view, loading: true, failed: null, observed: moment.observed, gone: false, unfit: false }));
-    try {
-      const response = await timedFetch(`${dataUrl}/sections?${query}`, { signal: controller.signal });
-      if (response.status === GONE) {
-        if (!controller.signal.aborted) sectionView.set({ ...NO_SECTION, observed: moment.observed, gone: true });
-        return;
-      }
-      if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw new Error(detail.slice(0, 200) || `${response.status}`);
-      }
-      const section = decodeSection(await response.arrayBuffer());
-      if (controller.signal.aborted) return;
-      sectionView.set({ ...NO_SECTION, section, observed: moment.observed });
-    } catch (error) {
-      if (isAbort(error) || controller.signal.aborted) return;
-      this.asked = "";
-      // Not the picture before it: that was another line's, or another step's.
-      sectionView.set({
-        ...NO_SECTION, observed: moment.observed, failed: error instanceof Error ? error.message : String(error),
-      });
-    }
+    this.reel.show(steps, openingStep(steps, this.reel.at || this.mapStep()));
+  }
+
+  /** The step on the map, or the one a past window opens at while the player is still on its way there. */
+  private mapStep(): number {
+    const past = get(archiveWindow);
+    return past ? windowStep(past, get(capTimeIndicator)) : get(capTimeIndicator);
+  }
+
+  private async load(step: number, signal: AbortSignal): Promise<Section> {
+    const ends = get(sectionLine);
+    if (!ends) throw new Error("no line");
+    const response = await timedFetch(
+      `${dataUrl}/sections?${sectionQuery(ends.from, ends.to, new Date(step * 1000))}`, { signal },
+    );
+    if (response.status === GONE) throw new StepGone();
+    if (!response.ok) throw new Error(`${response.status}`);
+    return decodeSection(await response.arrayBuffer());
   }
 
   private async warm(point: [number, number]): Promise<void> {
-    const moment = momentFor(get(capTimeIndicator), get(capLatestObservation));
-    if (!moment || !sectionKept(moment.at, Date.now())) return;
+    const steps = sectionSteps(get(archiveWindow), get(capLatestObservation), Date.now());
+    if (!steps.length) return;
     const east = WARM_KM / (111.32 * Math.cos((point[1] * Math.PI) / 180));
-    const query = sectionQuery(point, [point[0] + east, point[1]], moment.at);
+    const query = sectionQuery(point, [point[0] + east, point[1]], new Date(openingStep(steps, this.mapStep()) * 1000));
     try {
       // Read to the end, or the browser drops the answer half-way and logs it.
       await (await timedFetch(`${dataUrl}/sections?${query}`)).arrayBuffer();
