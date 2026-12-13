@@ -12,8 +12,11 @@
  * motion within seconds rather than after all of them, then the ones between.
  * Each stays on screen for as long as the gap to the next one is, so the rain
  * moves at one pace while the gaps fill. What has come is kept for as long as
- * the line stays where it is, and the second time round plays from memory. A
- * step that could not be had is passed over.
+ * the line stays where it is, and the second time round plays from memory.
+ *
+ * A step that could not be had is passed over, and two in a row stop it: it
+ * is not the steps then. An answer of "not just now" is neither: it is asked
+ * for again, less and less often, for over a minute.
  *
  * Knows nothing of sections, stores or fetch, so the unit tests can run it.
  */
@@ -38,12 +41,15 @@ export interface ReelState<T> {
 /** What a loader throws for a step that is no longer kept: nothing to try again for. */
 export class StepGone extends Error {}
 
+/** What a loader throws for an answer of "not just now": worth a longer wait than any other failure. */
+export class StepBusy extends Error {}
+
 export interface ReelTiming {
   /** How long a step stays on screen while playing, all of them here. */
   frameMs: number;
   /** How long the last one does before the reel starts over. */
   lastMs: number;
-  /** How long before a step that failed is tried once more. */
+  /** How long before a step that failed is tried again; doubled each time, up to four times it. */
   retryMs: number;
   /** How long the scrubber rests on a step before it is asked for: a scrub passes many. */
   settleMs: number;
@@ -53,6 +59,9 @@ const TIMING: ReelTiming = { frameMs: 450, lastMs: 1200, retryMs: 2000, settleMs
 /** How many steps are asked for at once while playing; the one being waited for is asked for alone, so it comes soonest. */
 const AT_ONCE = 2;
 const TRIES = 2;
+const BUSY_TRIES = 10;
+/** How many steps in a row may fail before it stops. */
+const FAILURES = 2;
 /** How coarse the reel starts, in steps of what it ends at, halved each time round. */
 const PASSES = [4, 2, 1];
 /** The most it plays: a past window of a day is played at half hours, and scrubbed at every step. */
@@ -65,12 +74,13 @@ export default class SectionReel<T> {
   private frame: T | null = null;
   private readonly held = new Map<number, T>();
   private readonly lost = new Map<number, "gone" | "failed">();
-  private readonly tries = new Map<number, number>();
   private readonly coming = new Map<number, AbortController>();
   /** To the next step while playing; to asking for the one scrubbed to while not. */
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the step on screen has had its time, and the next is all that is missing. */
   private due = false;
+  /** The steps that failed since the last that came. */
+  private failures = 0;
 
   private readonly load: (step: number, signal: AbortSignal) => Promise<T>;
   private readonly publish: (state: ReelState<T>) => void;
@@ -155,7 +165,6 @@ export default class SectionReel<T> {
 
   private pardon(): void {
     for (const [step, why] of this.lost) if (why === "failed") this.lost.delete(step);
-    this.tries.clear();
   }
 
   private forget(): void {
@@ -164,12 +173,12 @@ export default class SectionReel<T> {
     this.coming.clear();
     this.held.clear();
     this.lost.clear();
-    this.tries.clear();
   }
 
   private stop(): void {
     this.playing = false;
     this.due = false;
+    this.failures = 0;
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
   }
@@ -250,12 +259,19 @@ export default class SectionReel<T> {
       const frame = await this.attempt(step, controller.signal);
       if (controller.signal.aborted) return;
       this.held.set(step, frame);
+      this.failures = 0;
       if (step === this.step) this.frame = frame;
     } catch (error) {
       if (controller.signal.aborted) return;
-      this.lost.set(step, error instanceof StepGone ? "gone" : "failed");
+      const gone = error instanceof StepGone;
+      this.lost.set(step, gone ? "gone" : "failed");
       // Not the picture before it: that was another line's, or another step's.
       if (step === this.step) this.frame = null;
+      if (!gone) this.failures += 1;
+      if (this.playing && this.failures >= FAILURES) {
+        this.stop();
+        this.move(step);
+      }
     }
     this.coming.delete(step);
     if (this.playing && this.due) this.advance();
@@ -266,14 +282,13 @@ export default class SectionReel<T> {
   }
 
   private async attempt(step: number, signal: AbortSignal): Promise<T> {
-    for (;;) {
+    for (let tries = 1; ; tries += 1) {
       try {
         return await this.load(step, signal);
       } catch (error) {
-        const tries = (this.tries.get(step) ?? 0) + 1;
-        this.tries.set(step, tries);
-        if (signal.aborted || error instanceof StepGone || tries >= TRIES) throw error;
-        await new Promise((resolve) => { setTimeout(resolve, this.timing.retryMs); });
+        const most = error instanceof StepBusy ? BUSY_TRIES : TRIES;
+        if (signal.aborted || error instanceof StepGone || tries >= most) throw error;
+        await new Promise((resolve) => { setTimeout(resolve, this.timing.retryMs * Math.min(2 ** (tries - 1), 4)); });
         if (signal.aborted) throw error;
       }
     }

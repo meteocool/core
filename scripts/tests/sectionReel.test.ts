@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import SectionReel, { StepGone } from "../../src/lib/sectionReel.ts";
+import SectionReel, { StepBusy, StepGone } from "../../src/lib/sectionReel.ts";
 import type { ReelState } from "../../src/lib/sectionReel.ts";
 
 const TIMING = { frameMs: 5, lastMs: 10, retryMs: 5, settleMs: 3 };
@@ -106,6 +106,28 @@ test("a step that failed is tried once more, and passed over if it fails again",
   assert.equal(asked.filter((step) => step === 2).length, 2);
   assert.equal(said.some((state) => state.step === 2), false);
   assert.equal(said.some((state) => state.frame === "#3"), true);
+  made.clear();
+});
+
+test("an answer of not just now is waited out, and playing goes on", async () => {
+  const { made, asked, said, last } = reel((step, tries) => (step === 1 && tries < 6 ? new StepBusy("503") : null));
+  made.show(STEPS, 5);
+  made.play();
+  await until(() => asked.filter((step) => step === 1).length === 3, "asked again");
+  assert.deepEqual([last().playing, last().waiting, last().trouble], [true, true, null]);
+  await until(() => said.some((state) => state.step === 1 && state.frame === "#1"), "went on");
+  assert.equal(last().playing, true);
+  made.clear();
+});
+
+test("two steps in a row that fail stop it, and say so", async () => {
+  const { made, asked, last } = reel((step) => (step === 5 ? null : new Error("500")));
+  made.show(STEPS, 5);
+  await until(() => last().frame === "#5", "arrived");
+  made.play();
+  await until(() => !last().playing, "stopped");
+  assert.equal(last().trouble, "failed");
+  assert.equal(new Set(asked).size, 3, "the others are not asked for");
   made.clear();
 });
 

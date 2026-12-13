@@ -13,7 +13,7 @@ import {
   decodeSection, openingStep, reachRing, reachTowards, sectionFits, sectionQuery, sectionSteps, withinReach,
 } from "./section";
 import type { Section } from "./section";
-import SectionReel, { StepGone } from "./sectionReel";
+import SectionReel, { StepBusy, StepGone } from "./sectionReel";
 import { timedFetch } from "./timedFetch";
 import { haptic } from "./haptics";
 import { HANDLE_HIT_PX, type SectionLine } from "../layers/sectionLine";
@@ -54,6 +54,8 @@ import { HANDLE_HIT_PX, type SectionLine } from "../layers/sectionLine";
 
 /** The answer for a moment whose sweeps are no longer kept. */
 const GONE = 410;
+/** The answers that say "not just now": too many at once, or nobody there for the moment. */
+const BUSY = [429, 502, 503, 504];
 /** Room kept clear of the map's buttons along the top and the side, in CSS pixels. */
 const TOP_CLEAR_PX = 80;
 const SIDE_CLEAR_PX = 64;
@@ -330,6 +332,7 @@ export default class SectionManager {
       `${dataUrl}/sections?${sectionQuery(ends.from, ends.to, new Date(step * 1000))}`, { signal },
     );
     if (response.status === GONE) throw new StepGone();
+    if (BUSY.includes(response.status)) throw new StepBusy(`${response.status}`);
     if (!response.ok) throw new Error(`${response.status}`);
     return decodeSection(await response.arrayBuffer());
   }
