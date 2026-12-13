@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">Datakilder og lisenser</a>"
   },
   "close": "Lukk",
+  "back": "Tilbake",
   "published": "Publisert",
   "acquired": "Målt",
   "trackingMostRecent": "Alltid nyeste",
@@ -1208,7 +1209,7 @@
   },
   "section": {
     "title": "Tverrsnitt",
-    "place": "{from} til {to}, {km} km",
+    "place": "{from} til {to}, {km} km",
     "aria": "Reflektivitet mot høyde langs linjen",
     "radars": "Radarer:",
     "latest_scan": "Siste sveip {time}.",
@@ -1221,6 +1222,18 @@
     "failed": "Tverrsnittet kunne ikke lastes.",
     "gone": "Tverrsnitt går én dag tilbake: radarenes sveip for dette tidspunktet er ikke lenger lagret.",
     "unfit": "Et tverrsnitt er mellom {min} og {max} km langt: flytt A eller B.",
+    "about": {
+      "title": "Om tverrsnitt",
+      "intro": "Et snitt gjennom luften langs linjen din. Avstanden fra A til B står nederst, høyden over havet på siden.",
+      "colours": "Farger",
+      "colours_text": "De samme som på kartet: jo sterkere ekko, desto kraftigere regn, snø eller hagl i den høyden. Blekere farger betyr at radarene bare så en del av det.",
+      "unseen": "Skraverte områder",
+      "unseen_text": "Dit når ingen radarstråle, så det kan være regn som ingen radar ser. Det gjelder mest nær bakken langt fra en radar, og høyt oppe rett over en.",
+      "radars": "Radarer",
+      "radars_text": "Bildet kombinerer alle radarene som når linjen. En radar skanner himmelen én vinkel om gangen, så deler av bildet kan være opptil omtrent ti minutter eldre enn siste sveip.",
+      "limits": "Begrensninger",
+      "limits_text": "Du kan spille av de siste to timene, men det finnes ingen prognose. En linje kan være opptil {max} km lang. Tverrsnitt går én dag tilbake og er ikke tilgjengelig i USA."
+    },
     "placing": {
       "title": "Trykk der tverrsnittet skal slutte",
       "sub": "A er satt; neste trykk setter B",

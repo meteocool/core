@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">gegevensbronnen en licenties</a>"
   },
   "close": "Sluiten",
+  "back": "Terug",
   "published": "Gepubliceerd",
   "acquired": "Vastgelegd",
   "trackingMostRecent": "Altijd actueel",
@@ -1278,7 +1279,7 @@
   },
   "section": {
     "title": "Dwarsdoorsnede",
-    "place": "{from} tot {to}, {km} km",
+    "place": "{from} tot {to}, {km} km",
     "aria": "Reflectiviteit tegen hoogte langs de lijn",
     "radars": "Radars:",
     "latest_scan": "Laatste scan {time}.",
@@ -1291,6 +1292,18 @@
     "failed": "De doorsnede kon niet worden geladen.",
     "gone": "Doorsneden reiken een dag terug: de sweeps van de radars voor dit moment worden niet meer bewaard.",
     "unfit": "Een doorsnede is tussen {min} en {max} km lang: verplaats A of B.",
+    "about": {
+      "title": "Over dwarsdoorsneden",
+      "intro": "Een doorsnede van de lucht langs je lijn. Onderaan staat de afstand van A naar B, aan de zijkant de hoogte boven zeeniveau.",
+      "colours": "Kleuren",
+      "colours_text": "Dezelfde als op de kaart: hoe sterker de echo, hoe zwaarder de regen, sneeuw of hagel op die hoogte. Blekere kleuren betekenen dat de radars het maar gedeeltelijk zagen.",
+      "unseen": "Gearceerde gebieden",
+      "unseen_text": "Daar komt geen radarstraal, dus er kan regen zijn die geen radar ziet. Dat is vooral dicht bij de grond ver van een radar, en hoog in de lucht recht boven een radar.",
+      "radars": "Radars",
+      "radars_text": "Het beeld combineert alle radars die de lijn bereiken. Een radar scant de lucht hoek na hoek, dus delen ervan kunnen tot ongeveer tien minuten ouder zijn dan de laatste scan.",
+      "limits": "Beperkingen",
+      "limits_text": "Je kunt de afgelopen twee uur afspelen, maar er is geen verwachting. Een lijn kan tot {max} km lang zijn. Dwarsdoorsneden gaan één dag terug en zijn niet beschikbaar in de VS."
+    },
     "placing": {
       "title": "Tik waar de doorsnede moet eindigen",
       "sub": "A staat; de volgende tik zet B",

@@ -38,7 +38,7 @@ let failed = false;
 let slow = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-function start(loader: () => Promise<T>, _attempt: number): Promise<T> {
+function start(loader: () => Promise<T>): Promise<T> {
   failed = false;
   slow = false;
   if (timer !== null) clearTimeout(timer);
@@ -57,8 +57,17 @@ function start(loader: () => Promise<T>, _attempt: number): Promise<T> {
   });
 }
 
-/* A new loader is a new load; `attempt` is an argument only so a retry runs it again. */
-$: loading = start(load, attempt);
+/*
+ * A new loader is a new load, and a retry runs the same one again. Compared
+ * here: the parent drawing again hands over the same function, which Svelte
+ * counts as a change, and what is on screen would be taken down and loaded anew.
+ */
+let loading: Promise<T>;
+let started: { load: () => Promise<T>; attempt: number } | null = null;
+$: if (started?.load !== load || started.attempt !== attempt) {
+  started = { load, attempt };
+  loading = start(load);
+}
 
 const retry = () => { attempt += 1; };
 

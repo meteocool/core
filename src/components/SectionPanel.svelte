@@ -17,6 +17,9 @@
  * each radar's name opens its own page. Under the title, the places the line
  * runs between; on the map its ends are only A and B.
  *
+ * What a section is (SectionAbout, behind the "i") and a radar it names are
+ * pages of this panel, slid in over it (PanelPages).
+ *
  * In the storms' frame (StormPanel), as a sheet on a phone and the corner
  * drawer on a desktop, like a station's.
  */
@@ -26,8 +29,11 @@ import { faPlay } from "@fortawesome/free-solid-svg-icons/faPlay";
 import { faPause } from "@fortawesome/free-solid-svg-icons/faPause";
 import { format } from "date-fns";
 import Icon from "./Icon.svelte";
+import Lazy from "./Lazy.svelte";
+import PanelPages from "./PanelPages.svelte";
+import SectionAbout from "./SectionAbout.svelte";
 import StormPanel from "./StormPanel.svelte";
-import { colorSchemeDark, radarColormap, radarInfoSite, sectionLine, sectionSync, sectionView, smallScreen } from "../stores";
+import { colorSchemeDark, radarColormap, radarExplainerOpen, sectionLine, sectionSync, sectionView, smallScreen } from "../stores";
 import { rvp6Table } from "../lib/rvp6";
 import { SECTION_MAX_M, SECTION_MIN_M, axisTicks, endLabel, lengthKm, paintSection, tickSpacingKm } from "../lib/section";
 import type { Section } from "../lib/section";
@@ -54,6 +60,23 @@ const TOP = 16;
 const RIGHT = 10;
 
 const hourMinute = (ms: number) => format(new Date(ms), "HH:mm");
+
+/** What is opened from the panel: what a section is, or one of its radars. */
+interface Page { key: string; title: string; radar?: { code: string; load: ReturnType<typeof loadRadar> } }
+let pages: Page[] = [];
+const open = (page: Page) => { pages = [...pages, page]; };
+const back = () => { pages = pages.slice(0, -1); };
+
+// A radar's page and its country's texts, chunks of their own, as App.svelte loads them for its panel.
+// One loader a page, made as it opens: another would load it again (Lazy).
+const loadRadar = (code: string, language: string | null | undefined) => () => Promise.all([
+  import("./RadarInfoBody.svelte"),
+  import("../lib/radarInfoLoad").then(({ loadRadarInfo }) => loadRadarInfo(code, language)),
+]);
+
+const openRadar = (code: string, name: string) => open({
+  key: code, title: $_("site.title", { values: { name } }), radar: { code, load: loadRadar(code, $locale) },
+});
 
 let canvas: HTMLCanvasElement;
 let width = 320;
@@ -207,7 +230,9 @@ onDestroy(() => {
 });
 </script>
 
-<StormPanel label={$_("section.title")} {place} {onClose}>
+<PanelPages {pages} onBack={back} {onClose}>
+<StormPanel label={$_("section.title")} {place} {onClose}
+  infoLabel={$_("section.about.title")} onInfo={() => open({ key: "about", title: $_("section.about.title") })}>
   <svelte:fragment slot="header">{$_("section.title")}</svelte:fragment>
   <figure class="section" bind:clientWidth={width} bind:this={figure}>
     <div class="plot" style="height: {PLOT_H}px;">
@@ -251,7 +276,7 @@ onDestroy(() => {
         {#if radars.length}
           <span>{$_("section.radars")}
             {#each radars as { code, name }, at (code)}{at ? ", " : ""}{#if name}<button type="button" class="radar"
-              on:click={() => radarInfoSite.set(code)}>{name}</button>{:else}{code.toUpperCase()}{/if}{/each}</span>
+              on:click={() => openRadar(code, name)}>{name}</button>{:else}{code.toUpperCase()}{/if}{/each}</span>
           {#if scanned}
             <span>{$_("section.latest_scan", { values: { time: scanned } })}</span>
           {/if}
@@ -264,6 +289,16 @@ onDestroy(() => {
     </div></figcaption>
   </figure>
 </StormPanel>
+<svelte:fragment slot="page" let:page>
+  {#if page.radar}
+    <Lazy load={page.radar.load} let:module={[{ default: RadarInfoBody }, info]}>
+      <svelte:component this={RadarInfoBody} code={page.radar.code} {info} on:explain={() => radarExplainerOpen.set(true)} />
+    </Lazy>
+  {:else}
+    <SectionAbout />
+  {/if}
+</svelte:fragment>
+</PanelPages>
 
 <style>
   /* Stacked: the frame lays a figure out as a row. */

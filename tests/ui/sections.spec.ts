@@ -146,16 +146,65 @@ test("without a place the ends are their letters", async ({ page }) => {
   await expect(panel(page)).toContainText("A to B, 41 km");
 });
 
-test("a radar the panel names opens its own page, and closing it leaves the section", async ({ page }) => {
+test("the i slides a page in over the panel, and back or Escape slides it out again", async ({ page }) => {
+  await openRadar(page);
+  await drawLine(page);
+  await expect(plot(page)).toBeVisible();
+  const opener = panel(page).getByRole("button", { name: "About cross-sections" });
+  const about = page.getByRole("region", { name: "About cross-sections" });
+  const back = about.getByRole("button", { name: "Back" });
+  await opener.click();
+  await expect(about).toBeVisible();
+  await expect(about).toContainText("A line can be up to 400 km long.");
+  await expect(back).toBeFocused();
+  // In the panel's place, not over it; and all of it on the screen.
+  await expect(plot(page)).toBeHidden();
+  await settled(about);
+  const box = (await about.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+
+  await back.click();
+  await expect(about).toBeHidden();
+  await expect(plot(page)).toBeVisible();
+  // Safari gives a tapped button no focus to come back to.
+  if (test.info().project.name !== "iphone") await expect(opener).toBeFocused();
+
+  // Escape goes back first, and closes the panel only from its own page.
+  await opener.click();
+  await expect(about).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(about).toBeHidden();
+  await expect(plot(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeHidden();
+});
+
+test("a radar the panel names opens its page inside the panel", async ({ page }) => {
   await openRadar(page);
   await drawLine(page);
   await panel(page).getByRole("button", { name: "Treillières" }).click();
-  const about = page.getByRole("dialog", { name: "Treillières" });
-  await expect(about).toBeVisible();
-  await about.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(about).toBeHidden();
-  await expect(panel(page)).toBeVisible();
+  const radar = page.getByRole("region", { name: "Treillières radar" });
+  await expect(radar).toBeVisible();
+  await expect(radar.getByText("Antenna")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Longer than its room on a phone: it scrolls to its last row, with the sheet where it was.
+  const last = radar.getByRole("button", { name: /How the radar works/ });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await expect(radar.getByRole("button", { name: "Back" })).toBeInViewport();
+  await radar.getByRole("button", { name: "Back" }).click();
+  await expect(radar).toBeHidden();
   await expect(plot(page)).toBeVisible();
+  // The way out closes all of it from a page too.
+  await panel(page).getByRole("button", { name: "Treillières" }).click();
+  await settled(radar);
+  await closeButton(page).click();
+  await expect(panel(page)).toHaveCount(0);
+  await expect(radar).toHaveCount(0);
 });
 
 test("the menu's entries are all within reach, held in the middle of the map", async ({ page }) => {

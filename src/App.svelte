@@ -50,7 +50,7 @@ import {
   lightningLayerVisible, logoStyle,
   mapBaseLayer, mapExtent4326, modelCompareAt, networkStatus, playbackRunning, browsingFrames, precacheForecast, radarColormap, radarCrossfade,
   radarColorScheme, selectedStorm, sharedActiveCap, smallScreen, snowLayerVisible, terrain3dVisible,
-  toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoSite, meetYouCoolOpen,
+  toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoOpen, meetYouCoolOpen,
   shareDialog,
   siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
   motionLayerVisible,
@@ -121,7 +121,7 @@ const loadRadarInfo = (code: string, language: string | null | undefined) => () 
   import("./lib/radarInfoLoad").then(({ loadRadarInfo: load }) => load(code, language)),
 ]);
 /* Closed with the radar, so the next one opened does not open on its page. */
-$: if (!$siteMode) radarInfoSite.set(null);
+$: if (!$siteMode) radarInfoOpen.set(false);
 // "meet you cool", the radars' dating screen: its component and every
 // country's texts, all chunks of their own, loaded when it is opened. It
 // opens only from a link with `#meetyoucool`, nothing in the app leading to
@@ -1912,13 +1912,13 @@ if (postInitCb) postInitCb(lm);
   <FlightTrackCard layerManager={lm} />
 {/if}
 
-<!-- A radar's own page: the open radar's, which closing the radar closes, or one a cross-section names. -->
-{#if $radarInfoSite}
-  {#key `${$radarInfoSite}:${$locale}`}
-    <Lazy load={loadRadarInfo($radarInfoSite, $locale)} floating let:module={[{ default: RadarInfo }, info]}>
-      <svelte:component this={RadarInfo} code={$radarInfoSite} {info}
-        on:close={() => radarInfoSite.set(null)}
-        on:explain={() => { radarInfoSite.set(null); radarExplainerOpen.set(true); }} />
+<!-- The open radar's own page goes with the radar: closing the radar closes it. -->
+{#if $radarInfoOpen && $siteMode}
+  {#key `${$siteMode.site}:${$locale}`}
+    <Lazy load={loadRadarInfo($siteMode.site, $locale)} floating let:module={[{ default: RadarInfo }, info]}>
+      <svelte:component this={RadarInfo} code={$siteMode.site} {info}
+        on:close={() => radarInfoOpen.set(false)}
+        on:explain={() => { radarInfoOpen.set(false); radarExplainerOpen.set(true); }} />
     </Lazy>
   {/key}
 {/if}

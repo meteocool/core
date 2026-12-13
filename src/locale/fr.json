@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">sources des données et licences</a>"
   },
   "close": "Fermer",
+  "back": "Retour",
   "published": "Publié",
   "acquired": "Acquis",
   "trackingMostRecent": "Suivi de la plus récente",
@@ -1278,7 +1279,7 @@
   },
   "section": {
     "title": "Coupe verticale",
-    "place": "{from} – {to}, {km} km",
+    "place": "{from} – {to}, {km} km",
     "aria": "Réflectivité selon la hauteur le long de la ligne",
     "radars": "Radars :",
     "latest_scan": "Dernier balayage : {time}.",
@@ -1291,6 +1292,18 @@
     "failed": "La coupe n'a pas pu être chargée.",
     "gone": "Les coupes remontent à un jour : les balayages des radars pour ce moment ne sont plus conservés.",
     "unfit": "Une coupe mesure entre {min} et {max} km : déplacez A ou B.",
+    "about": {
+      "title": "À propos des coupes",
+      "intro": "Une tranche d'air le long de votre ligne. La distance de A à B se lit en bas, l'altitude au-dessus du niveau de la mer sur le côté.",
+      "colours": "Couleurs",
+      "colours_text": "Les mêmes que sur la carte : plus l'écho est fort, plus la pluie, la neige ou la grêle est intense à cette altitude. Des couleurs plus pâles signifient que les radars n'en ont vu qu'une partie.",
+      "unseen": "Zones hachurées",
+      "unseen_text": "Aucun faisceau radar n'y passe : il peut donc y avoir de la pluie qu'aucun radar ne voit. C'est surtout le cas près du sol loin d'un radar, et très haut juste au-dessus d'un radar.",
+      "radars": "Radars",
+      "radars_text": "L'image combine tous les radars qui atteignent la ligne. Un radar balaie le ciel un angle après l'autre : certaines parties peuvent donc avoir jusqu'à dix minutes environ de plus que le dernier balayage.",
+      "limits": "Limites",
+      "limits_text": "Vous pouvez lire les deux dernières heures, mais il n'y a pas de prévision. Une ligne peut mesurer jusqu'à {max} km. Les coupes remontent à un jour et ne sont pas disponibles aux États-Unis."
+    },
     "placing": {
       "title": "Touchez là où la coupe doit finir",
       "sub": "A est placé ; le prochain toucher place B",

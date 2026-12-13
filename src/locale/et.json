@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">andmeallikad ja litsentsid</a>"
   },
   "close": "Sulge",
+  "back": "Tagasi",
   "published": "Avaldatud",
   "acquired": "Mõõdetud",
   "trackingMostRecent": "Alati värskeim",
@@ -1208,7 +1209,7 @@
   },
   "section": {
     "title": "Ristlõige",
-    "place": "{from} – {to}, {km} km",
+    "place": "{from} – {to}, {km} km",
     "aria": "Peegelduvus kõrguse järgi piki joont",
     "radars": "Radarid:",
     "latest_scan": "Viimane skaneering {time}.",
@@ -1221,6 +1222,18 @@
     "failed": "Ristlõiget ei õnnestunud laadida.",
     "gone": "Läbilõiked ulatuvad ühe päeva taha: radarite sweepe selle hetke kohta enam ei hoita.",
     "unfit": "Ristlõige on {min}–{max} km pikk: nihuta A-d või B-d.",
+    "about": {
+      "title": "Ristlõigetest",
+      "intro": "Läbilõige õhust sinu joone kohal. All on kaugus A-st B-ni, küljel kõrgus merepinnast.",
+      "colours": "Värvid",
+      "colours_text": "Samad mis kaardil: mida tugevam kaja, seda tugevam vihm, lumi või rahe sellel kõrgusel. Kahvatumad värvid tähendavad, et radarid nägid seda ainult osaliselt.",
+      "unseen": "Viirutatud alad",
+      "unseen_text": "Sinna ei ulatu ükski radarikiir, seega võib seal olla vihma, mida ükski radar ei näe. Enamasti on see maapinna lähedal radarist kaugel ja kõrgel otse radari kohal.",
+      "radars": "Radarid",
+      "radars_text": "Pilt ühendab kõik radarid, mis jooneni ulatuvad. Radar skaneerib taevast nurk nurga järel, seega võivad osad pildist olla kuni umbes kümme minutit vanemad kui viimane skaneering.",
+      "limits": "Piirangud",
+      "limits_text": "Saad esitada viimased kaks tundi, kuid prognoosi ei ole. Joon võib olla kuni {max} km pikk. Ristlõiked ulatuvad ühe päeva taha ega ole USA-s saadaval."
+    },
     "placing": {
       "title": "Puuduta, kus ristlõige peab lõppema",
       "sub": "A on paigas; järgmine puudutus paneb B",

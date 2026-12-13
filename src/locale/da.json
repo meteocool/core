@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">datakilder og licenser</a>"
   },
   "close": "Luk",
+  "back": "Tilbage",
   "published": "Udgivet",
   "acquired": "Målt",
   "trackingMostRecent": "Følger det nyeste",
@@ -1208,7 +1209,7 @@
   },
   "section": {
     "title": "Tværsnit",
-    "place": "{from} til {to}, {km} km",
+    "place": "{from} til {to}, {km} km",
     "aria": "Reflektivitet mod højde langs linjen",
     "radars": "Radarer:",
     "latest_scan": "Seneste scanning {time}.",
@@ -1221,6 +1222,18 @@
     "failed": "Tværsnittet kunne ikke indlæses.",
     "gone": "Tværsnit rækker en dag tilbage: radarernes sweeps for dette tidspunkt gemmes ikke længere.",
     "unfit": "Et tværsnit er mellem {min} og {max} km langt: flyt A eller B.",
+    "about": {
+      "title": "Om tværsnit",
+      "intro": "Et snit gennem luften langs din linje. Afstanden fra A til B står nederst, højden over havet i siden.",
+      "colours": "Farver",
+      "colours_text": "De samme som på kortet: jo stærkere ekko, jo kraftigere regn, sne eller hagl i den højde. Blegere farver betyder, at radarerne kun så en del af det.",
+      "unseen": "Skraverede områder",
+      "unseen_text": "Der når ingen radarstråle hen, så der kan være regn, som ingen radar ser. Det er mest tæt ved jorden langt fra en radar og højt oppe lige over en.",
+      "radars": "Radarer",
+      "radars_text": "Billedet samler alle radarer, der når linjen. En radar scanner himlen en vinkel ad gangen, så dele af billedet kan være op til omkring ti minutter ældre end den seneste scanning.",
+      "limits": "Begrænsninger",
+      "limits_text": "Du kan afspille de seneste to timer, men der er ingen prognose. En linje kan være op til {max} km lang. Tværsnit går én dag tilbage og findes ikke i USA."
+    },
     "placing": {
       "title": "Tryk hvor tværsnittet skal slutte",
       "sub": "A er sat; næste tryk sætter B",

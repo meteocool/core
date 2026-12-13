@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">Datenquellen und Lizenzen</a>"
   },
   "close": "Schließen",
+  "back": "Zurück",
   "published": "Veröffentlicht",
   "acquired": "Aufgenommen",
   "trackingMostRecent": "Immer aktuell",
@@ -1295,7 +1296,7 @@
   },
   "section": {
     "title": "Querschnitt",
-    "place": "{from} bis {to}, {km} km",
+    "place": "{from} bis {to}, {km} km",
     "aria": "Reflektivität gegen Höhe entlang der Linie",
     "radars": "Radare:",
     "latest_scan": "Letzter Scan {time}.",
@@ -1308,6 +1309,18 @@
     "failed": "Der Querschnitt konnte nicht geladen werden.",
     "gone": "Querschnitte reichen einen Tag zurück: Die Sweeps der Radare für diesen Zeitpunkt sind nicht mehr vorhanden.",
     "unfit": "Ein Querschnitt ist zwischen {min} und {max} km lang: Verschiebe A oder B.",
+    "about": {
+      "title": "Über Querschnitte",
+      "intro": "Ein Schnitt durch die Luft entlang deiner Linie. Unten steht die Entfernung von A nach B, an der Seite die Höhe über dem Meeresspiegel.",
+      "colours": "Farben",
+      "colours_text": "Wie auf der Karte: Je stärker das Echo, desto kräftiger Regen, Schnee oder Hagel in dieser Höhe. Blassere Farben heißen, dass die Radare dort nur einen Teil gesehen haben.",
+      "unseen": "Schraffierte Bereiche",
+      "unseen_text": "Dort kommt kein Radarstrahl hin, es könnte also Regen geben, den kein Radar sieht. Das ist meist in Bodennähe weit weg von einem Radar so und in großer Höhe direkt darüber.",
+      "radars": "Radare",
+      "radars_text": "Das Bild verbindet alle Radare, die die Linie erreichen. Ein Radar tastet den Himmel Winkel für Winkel ab, deshalb können Teile bis zu etwa zehn Minuten älter sein als der letzte Scan.",
+      "limits": "Grenzen",
+      "limits_text": "Du kannst die letzten zwei Stunden abspielen, eine Vorhersage gibt es nicht. Eine Linie kann bis zu {max} km lang sein. Querschnitte reichen einen Tag zurück und sind in den USA nicht verfügbar."
+    },
     "placing": {
       "title": "Tippe, wo der Querschnitt enden soll",
       "sub": "A ist gesetzt; der nächste Tipp setzt B",

@@ -21,7 +21,9 @@
  */
 import { onDestroy, onMount } from "svelte";
 import { get } from "svelte/store";
+import { faInfo } from "@fortawesome/free-solid-svg-icons/faInfo";
 import CloseDisc from "./CloseDisc.svelte";
+import Disc from "./Disc.svelte";
 import ShareDisc from "./ShareDisc.svelte";
 import { holdNativeChrome } from "../lib/nativeBridge";
 import { shareAvailable } from "../lib/share";
@@ -44,6 +46,13 @@ export let onClose: () => void;
  * link to. Offered only where a share can go anywhere (lib/share.ts).
  */
 export let onShare: SheetShare | null = null;
+/**
+ * Opens what there is to know about the panel, from an "i" beside the close
+ * disc: `infoLabel` says what. A page of the panel (PanelPages), so the disc
+ * is the header's in a sheet too, and slides away with it.
+ */
+export let onInfo: (() => void) | null = null;
+export let infoLabel = "";
 
 /** In the phone's sheet, which draws the close disc itself, where it does not scroll. */
 const sheetCloses = inSheet();
@@ -94,10 +103,9 @@ onMount(holdNativeChrome);
       <h2 class="title"><slot name="header" /></h2>
       {#if place}<p class="place">{place}</p>{/if}
     </div>
-    {#if !sheetCloses}
-      {#if share}<ShareDisc onShare={share} />{/if}
-      <CloseDisc on:click={onClose} />
-    {/if}
+    {#if !sheetCloses && share}<ShareDisc onShare={share} />{/if}
+    {#if onInfo}<Disc icon={faInfo} label={infoLabel} on:click={onInfo} />{/if}
+    {#if !sheetCloses}<CloseDisc on:click={onClose} />{/if}
   </header>
   <slot />
 </section>

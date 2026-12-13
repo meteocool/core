@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">datakällor och licenser</a>"
   },
   "close": "Stäng",
+  "back": "Tillbaka",
   "published": "Publicerad",
   "acquired": "Uppmätt",
   "trackingMostRecent": "Följer senaste",
@@ -1208,7 +1209,7 @@
   },
   "section": {
     "title": "Tvärsnitt",
-    "place": "{from} till {to}, {km} km",
+    "place": "{from} till {to}, {km} km",
     "aria": "Reflektivitet mot höjd längs linjen",
     "radars": "Radarer:",
     "latest_scan": "Senaste svep {time}.",
@@ -1221,6 +1222,18 @@
     "failed": "Tvärsnittet kunde inte läsas in.",
     "gone": "Tvärsnitt går en dag tillbaka: radarernas svep för den här tidpunkten sparas inte längre.",
     "unfit": "Ett tvärsnitt är mellan {min} och {max} km långt: flytta A eller B.",
+    "about": {
+      "title": "Om tvärsnitt",
+      "intro": "Ett snitt genom luften längs din linje. Avståndet från A till B visas nedtill, höjden över havet på sidan.",
+      "colours": "Färger",
+      "colours_text": "Samma som på kartan: ju starkare eko, desto kraftigare regn, snö eller hagel på den höjden. Blekare färger betyder att radarerna bara såg en del av det.",
+      "unseen": "Streckade områden",
+      "unseen_text": "Dit når ingen radarstråle, så det kan finnas regn som ingen radar ser. Det gäller mest nära marken långt från en radar och högt upp rakt ovanför en.",
+      "radars": "Radarer",
+      "radars_text": "Bilden kombinerar alla radarer som når linjen. En radar sveper över himlen en vinkel i taget, så delar av bilden kan vara upp till ungefär tio minuter äldre än det senaste svepet.",
+      "limits": "Begränsningar",
+      "limits_text": "Du kan spela upp de senaste två timmarna, men det finns ingen prognos. En linje kan vara upp till {max} km lång. Tvärsnitt går en dag tillbaka och är inte tillgängliga i USA."
+    },
     "placing": {
       "title": "Tryck där tvärsnittet ska sluta",
       "sub": "A är satt; nästa tryck sätter B",

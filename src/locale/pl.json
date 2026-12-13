@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">źródła danych i licencje</a>"
   },
   "close": "Zamknij",
+  "back": "Wstecz",
   "published": "Opublikowano",
   "acquired": "Pozyskano",
   "trackingMostRecent": "Zawsze najnowsze",
@@ -1278,7 +1279,7 @@
   },
   "section": {
     "title": "Przekrój pionowy",
-    "place": "{from} – {to}, {km} km",
+    "place": "{from} – {to}, {km} km",
     "aria": "Odbiciowość względem wysokości wzdłuż linii",
     "radars": "Radary:",
     "latest_scan": "Ostatni skan {time}.",
@@ -1291,6 +1292,18 @@
     "failed": "Nie udało się wczytać przekroju.",
     "gone": "Przekroje sięgają jeden dzień wstecz: skany radarów dla tej chwili nie są już przechowywane.",
     "unfit": "Przekrój ma od {min} do {max} km długości: przesuń A lub B.",
+    "about": {
+      "title": "O przekrojach",
+      "intro": "Przekrój powietrza wzdłuż twojej linii. Na dole jest odległość od A do B, z boku wysokość nad poziomem morza.",
+      "colours": "Kolory",
+      "colours_text": "Takie same jak na mapie: im silniejsze echo, tym mocniejszy deszcz, śnieg lub grad na tej wysokości. Bledsze kolory oznaczają, że radary widziały tylko część.",
+      "unseen": "Obszary zakreskowane",
+      "unseen_text": "Nie dociera tam żadna wiązka radaru, więc może tam padać, choć żaden radar tego nie widzi. Najczęściej jest tak blisko ziemi, daleko od radaru, oraz wysoko tuż nad nim.",
+      "radars": "Radary",
+      "radars_text": "Obraz łączy wszystkie radary, które sięgają linii. Radar skanuje niebo kąt po kącie, więc niektóre części mogą być nawet o około dziesięć minut starsze niż ostatni skan.",
+      "limits": "Ograniczenia",
+      "limits_text": "Możesz odtworzyć ostatnie dwie godziny, ale nie ma prognozy. Linia może mieć do {max} km. Przekroje sięgają jednego dnia wstecz i nie są dostępne w USA."
+    },
     "placing": {
       "title": "Stuknij, gdzie przekrój ma się kończyć",
       "sub": "A ustawione; następne stuknięcie ustawi B",

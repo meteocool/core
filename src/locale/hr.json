@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">izvori podataka i licence</a>"
   },
   "close": "Zatvori",
+  "back": "Natrag",
   "published": "Objavljeno",
   "acquired": "Snimljeno",
   "trackingMostRecent": "Prati najnovije",
@@ -1208,7 +1209,7 @@
   },
   "section": {
     "title": "Vertikalni presjek",
-    "place": "{from} – {to}, {km} km",
+    "place": "{from} – {to}, {km} km",
     "aria": "Refleksivnost prema visini duž linije",
     "radars": "Radari:",
     "latest_scan": "Posljednji sken {time}.",
@@ -1221,6 +1222,18 @@
     "failed": "Presjek se nije mogao učitati.",
     "gone": "Presjeci sežu jedan dan unatrag: sweepovi radara za ovaj trenutak više se ne čuvaju.",
     "unfit": "Presjek je dug od {min} do {max} km: pomaknite A ili B.",
+    "about": {
+      "title": "O presjecima",
+      "intro": "Presjek zraka duž vaše linije. Na dnu je udaljenost od A do B, sa strane visina iznad razine mora.",
+      "colours": "Boje",
+      "colours_text": "Iste kao na karti: što je odjek jači, to je jača kiša, snijeg ili tuča na toj visini. Bljeđe boje znače da su radari vidjeli samo dio.",
+      "unseen": "Šrafirana područja",
+      "unseen_text": "Onamo ne dopire nijedna radarska zraka, pa može padati kiša koju nijedan radar ne vidi. To je najčešće blizu tla daleko od radara i visoko točno iznad njega.",
+      "radars": "Radari",
+      "radars_text": "Slika spaja sve radare koji dosežu liniju. Radar skenira nebo kut po kut, pa dijelovi mogu biti i do desetak minuta stariji od posljednjeg skena.",
+      "limits": "Ograničenja",
+      "limits_text": "Možete reproducirati posljednja dva sata, ali prognoze nema. Linija može biti duga do {max} km. Presjeci sežu jedan dan unatrag i nisu dostupni u SAD-u."
+    },
     "placing": {
       "title": "Dodirnite gdje presjek treba završiti",
       "sub": "A je postavljen; sljedeći dodir postavlja B",

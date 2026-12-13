@@ -298,11 +298,11 @@ export const shareDialog = writable<{
   note?: string;
 } | null>(null);
 /**
- * The radar whose own page (RadarInfo) is open, by its code: from the "i" in
- * the open radar's tray, or from the radars a cross-section names. Held up
- * here with the explainer, which it links to: the tray can go while it is open.
+ * The open radar's own page (RadarInfo) is open, from the "i" in its tray.
+ * Held up here with the explainer, which it links to: the tray can go while
+ * it is open.
  */
-export const radarInfoSite = writable<string | null>(null);
+export const radarInfoOpen = writable<boolean>(false);
 /**
  * "meet you cool", the radars' dating screen, is open: only from
  * `#meetyoucool` in the address (App.svelte), with no way into it in the app.

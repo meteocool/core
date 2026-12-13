@@ -361,6 +361,9 @@ function bodyDown(event: PointerEvent) {
   if (event.pointerType === "mouse") return;
   // The models own their drags, the CAPPI's height included; see above.
   if ((event.target as HTMLElement).closest(".model, .cappi")) return;
+  // A page of the panel scrolls by itself, where it is longer than its room (PanelPages).
+  const page = (event.target as HTMLElement).closest("[data-scrolls]");
+  if (page && page.scrollHeight > page.clientHeight + 1) return;
   const el = event.currentTarget as HTMLElement;
   bodyEligible = el.scrollHeight <= el.clientHeight + 1;
   if (!bodyEligible) return;
@@ -547,6 +550,7 @@ function bodyUp(event: PointerEvent) {
     /* 8px in on the right, past the sheet's own 12: what is written here
        ends 20px from the sheet's edge. */
     padding: 10px 8px 0 0;
+    --mc-page-right: calc(var(--mc-drawer-pad) + 8px);
     /* How far a panel's header keeps in from the right for the sheet's own
        close disc in the corner (.corner): the disc's 44px and its 12px from
        the edge, plus the 10px a header leaves before it, less the 20px this
@@ -570,6 +574,9 @@ function bodyUp(event: PointerEvent) {
     touch-action: none;
     overflow: visible;
     padding-top: 3px;
+    /* A page of the panel (PanelPages) has what the sheet may grow to, less
+       its border, the grip and what is kept clear at the bottom. */
+    --mc-page-max: calc(70vh - var(--mc-safe-top) - 22px - 12px - var(--mc-safe-bottom));
   }
 
   .body::-webkit-scrollbar {

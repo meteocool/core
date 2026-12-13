@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">tietolähteet ja lisenssit</a>"
   },
   "close": "Sulje",
+  "back": "Takaisin",
   "published": "Julkaistu",
   "acquired": "Mitattu",
   "trackingMostRecent": "Aina uusin",
@@ -1208,7 +1209,7 @@
   },
   "section": {
     "title": "Poikkileikkaus",
-    "place": "{from} – {to}, {km} km",
+    "place": "{from} – {to}, {km} km",
     "aria": "Heijastavuus korkeuden mukaan viivaa pitkin",
     "radars": "Tutkat:",
     "latest_scan": "Viimeisin pyyhkäisy {time}.",
@@ -1221,6 +1222,18 @@
     "failed": "Poikkileikkausta ei voitu ladata.",
     "gone": "Poikkileikkaukset ulottuvat päivän taaksepäin: tutkien pyyhkäisyjä tältä hetkeltä ei enää säilytetä.",
     "unfit": "Poikkileikkaus on {min}–{max} km pitkä: siirrä A:ta tai B:tä.",
+    "about": {
+      "title": "Tietoa poikkileikkauksista",
+      "intro": "Viipale ilmaa viivasi varrelta. Alareunassa on etäisyys A:sta B:hen, sivulla korkeus merenpinnasta.",
+      "colours": "Värit",
+      "colours_text": "Samat kuin kartalla: mitä voimakkaampi kaiku, sitä rankempaa sadetta, lunta tai rakeita sillä korkeudella. Vaaleammat värit tarkoittavat, että tutkat näkivät siitä vain osan.",
+      "unseen": "Viivoitetut alueet",
+      "unseen_text": "Sinne ei yllä yksikään tutkan keila, joten siellä voi olla sadetta, jota mikään tutka ei näe. Näin on useimmiten lähellä maanpintaa kaukana tutkasta ja korkealla suoraan tutkan yläpuolella.",
+      "radars": "Tutkat",
+      "radars_text": "Kuva yhdistää kaikki tutkat, jotka yltävät viivalle. Tutka pyyhkii taivaan kulma kerrallaan, joten osa kuvasta voi olla noin kymmenen minuuttia viimeisintä pyyhkäisyä vanhempi.",
+      "limits": "Rajoitukset",
+      "limits_text": "Voit toistaa viimeiset kaksi tuntia, mutta ennustetta ei ole. Viiva voi olla enintään {max} km pitkä. Poikkileikkaukset ulottuvat päivän taaksepäin, eikä niitä ole saatavilla Yhdysvalloissa."
+    },
     "placing": {
       "title": "Napauta, mihin poikkileikkauksen pitää päättyä",
       "sub": "A on asetettu; seuraava napautus asettaa B:n",

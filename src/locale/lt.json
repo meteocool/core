@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">duomenų šaltiniai ir licencijos</a>"
   },
   "close": "Uždaryti",
+  "back": "Atgal",
   "published": "Paskelbta",
   "acquired": "Išmatuota",
   "trackingMostRecent": "Visada naujausi",
@@ -1208,7 +1209,7 @@
   },
   "section": {
     "title": "Vertikalus pjūvis",
-    "place": "{from} – {to}, {km} km",
+    "place": "{from} – {to}, {km} km",
     "aria": "Atspindys pagal aukštį išilgai linijos",
     "radars": "Radarai:",
     "latest_scan": "Naujausias skenavimas {time}.",
@@ -1221,6 +1222,18 @@
     "failed": "Pjūvio nepavyko įkelti.",
     "gone": "Pjūviai siekia vieną dieną atgal: radarų skenavimai šiam momentui nebesaugomi.",
     "unfit": "Pjūvio ilgis – nuo {min} iki {max} km: perkelkite A arba B.",
+    "about": {
+      "title": "Apie vertikalius pjūvius",
+      "intro": "Oro pjūvis išilgai jūsų linijos. Apačioje – atstumas nuo A iki B, šone – aukštis virš jūros lygio.",
+      "colours": "Spalvos",
+      "colours_text": "Tokios pat kaip žemėlapyje: kuo stipresnis aidas, tuo smarkesnis lietus, sniegas ar kruša tame aukštyje. Blyškesnės spalvos reiškia, kad radarai matė tik dalį.",
+      "unseen": "Užbrūkšniuotos sritys",
+      "unseen_text": "Ten nepasiekia joks radaro spindulys, todėl gali lyti, nors joks radaras to nemato. Dažniausiai taip būna arti žemės toli nuo radaro ir aukštai tiesiai virš jo.",
+      "radars": "Radarai",
+      "radars_text": "Vaizdas sujungia visus liniją pasiekiančius radarus. Radaras skenuoja dangų kampas po kampo, todėl kai kurios dalys gali būti iki maždaug dešimties minučių senesnės už naujausią skenavimą.",
+      "limits": "Apribojimai",
+      "limits_text": "Galite atkurti pastarąsias dvi valandas, bet prognozės nėra. Linija gali būti iki {max} km ilgio. Vertikalūs pjūviai siekia vieną dieną atgal ir JAV neteikiami."
+    },
     "placing": {
       "title": "Bakstelėkite, kur pjūvis turi baigtis",
       "sub": "A padėtas; kitas bakstelėjimas padės B",

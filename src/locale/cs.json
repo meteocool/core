@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">zdroje dat a licence</a>"
   },
   "close": "Zavřít",
+  "back": "Zpět",
   "published": "Zveřejněno",
   "acquired": "Pořízeno",
   "trackingMostRecent": "Vždy aktuální",
@@ -1278,7 +1279,7 @@
   },
   "section": {
     "title": "Vertikální řez",
-    "place": "{from} – {to}, {km} km",
+    "place": "{from} – {to}, {km} km",
     "aria": "Odrazivost podle výšky podél čáry",
     "radars": "Radary:",
     "latest_scan": "Poslední sken {time}.",
@@ -1291,6 +1292,18 @@
     "failed": "Řez se nepodařilo načíst.",
     "gone": "Řezy sahají jeden den zpět: sweepy radarů pro tento okamžik už nejsou uloženy.",
     "unfit": "Řez je dlouhý {min} až {max} km: posuňte A nebo B.",
+    "about": {
+      "title": "O řezech",
+      "intro": "Řez vzduchem podél vaší čáry. Dole je vzdálenost od A do B, na straně výška nad mořem.",
+      "colours": "Barvy",
+      "colours_text": "Stejné jako na mapě: čím silnější odraz, tím silnější déšť, sníh nebo kroupy v dané výšce. Bledší barvy znamenají, že radary viděly jen část.",
+      "unseen": "Šrafované oblasti",
+      "unseen_text": "Nedosáhne tam žádný radarový paprsek, takže tam může pršet, aniž by to některý radar viděl. Většinou je to blízko země daleko od radaru a vysoko přímo nad ním.",
+      "radars": "Radary",
+      "radars_text": "Obraz spojuje všechny radary, které na čáru dosáhnou. Radar snímá oblohu úhel po úhlu, takže některé části mohou být až o deset minut starší než poslední sken.",
+      "limits": "Omezení",
+      "limits_text": "Můžete přehrát poslední dvě hodiny, předpověď ale není. Čára může být dlouhá až {max} km. Řezy sahají jeden den zpět a v USA nejsou k dispozici."
+    },
     "placing": {
       "title": "Klepněte tam, kde má řez končit",
       "sub": "A je umístěno; další klepnutí umístí B",

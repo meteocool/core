@@ -29,6 +29,7 @@
     "list3": "<a href=\"/imprint.html#data\">data sources and licences</a>"
   },
   "close": "Close",
+  "back": "Back",
   "published": "Published",
   "acquired": "Acquired",
   "trackingMostRecent": "Tracking Most Recent",
@@ -1904,7 +1905,7 @@
   },
   "section": {
     "title": "Cross-section",
-    "place": "{from} to {to}, {km} km",
+    "place": "{from} to {to}, {km} km",
     "aria": "Reflectivity against height along the line",
     "radars": "Radars:",
     "latest_scan": "Latest scan {time}.",
@@ -1917,6 +1918,18 @@
     "failed": "The section could not be loaded.",
     "gone": "Cross-sections reach back a day: the radars' sweeps for this step are no longer kept.",
     "unfit": "A cross-section is between {min} and {max} km long: move A or B.",
+    "about": {
+      "title": "About cross-sections",
+      "intro": "A slice through the air along your line. Distance from A to B runs along the bottom, height above sea level up the side.",
+      "colours": "Colours",
+      "colours_text": "The same as on the map: the stronger the echo, the heavier the rain, snow or hail at that height. Paler colours mean the radars saw it only in part.",
+      "unseen": "Hatched areas",
+      "unseen_text": "No radar beam passes there, so there could be rain that no radar sees. That's mostly close to the ground far from a radar, and high up right above one.",
+      "radars": "Radars",
+      "radars_text": "The picture combines every radar that reaches the line. A radar scans the sky one angle after another, so parts of it can be up to about ten minutes older than the latest scan.",
+      "limits": "Limits",
+      "limits_text": "You can play the past two hours, but there's no forecast. A line can be up to {max} km long. Cross-sections go back one day and aren't available in the US."
+    },
     "placing": {
       "title": "Tap where the cross-section should end",
       "sub": "A is placed; the next tap sets B",
