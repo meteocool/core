@@ -8,12 +8,13 @@
  * ties the two together: then the reel goes along with the map (`follow`).
  *
  * A step is one request, and one nobody asked for before takes a second or
- * more. Standing still only the step on screen is asked for. Playing, they
+ * more. Until it is first played only the step on screen is asked for. Then they
  * come coarse to fine, a few at a time: every fourth step first, so there is
  * motion within seconds rather than after all of them, then the ones between.
  * Each stays on screen for as long as the gap to the next one is, so the rain
  * moves at one pace while the gaps fill. What has come is kept for as long as
  * the line stays where it is, and the second time round plays from memory.
+ * Paused or scrubbed it goes on loading, one at a time, until all are here.
  *
  * A step that could not be had is passed over, and two in a row stop it: it
  * is not the steps then. An answer of "not just now" is neither: it is asked
@@ -84,6 +85,8 @@ export default class SectionReel<T> {
   private failures = 0;
   /** Going along with another player that is playing. */
   private riding = false;
+  /** Played since the line was drawn: the rest is worth having, playing or not. */
+  private started = false;
 
   private readonly load: (step: number, signal: AbortSignal) => Promise<T>;
   private readonly publish: (state: ReelState<T>) => void;
@@ -138,7 +141,8 @@ export default class SectionReel<T> {
   seek(step: number): void {
     this.stop();
     if (step !== this.step) this.move(step);
-    this.drop();
+    // What is on its way makes room for this one, if this one is missing.
+    if (!this.started || !this.held.has(step)) this.drop();
     this.timer = setTimeout(() => this.fill(), this.timing.settleMs);
     this.tell();
   }
@@ -160,6 +164,7 @@ export default class SectionReel<T> {
       this.pardon();
       this.stop();
       this.riding = true;
+      this.started = true;
     }
     if (step !== this.step) this.move(step);
     this.fill();
@@ -172,6 +177,7 @@ export default class SectionReel<T> {
     this.pardon();
     this.stop();
     this.playing = true;
+    this.started = true;
     this.advance();
   }
 
@@ -185,6 +191,7 @@ export default class SectionReel<T> {
   /** The panel's retry. */
   retry(): void {
     this.pardon();
+    this.failures = 0;
     this.fill();
     this.tell();
   }
@@ -195,6 +202,7 @@ export default class SectionReel<T> {
 
   private forget(): void {
     this.stop();
+    this.started = false;
     for (const controller of this.coming.values()) controller.abort();
     this.coming.clear();
     this.held.clear();
@@ -268,16 +276,16 @@ export default class SectionReel<T> {
     }
   }
 
-  /** Ask for what is missing: the step on screen, and while playing the others, coarse to fine. */
+  /** Ask for what is missing: the step on screen, and once played the others, coarse to fine. */
   private fill(): void {
     if (!this.steps.length) return;
     const moving = this.playing || this.riding;
-    if (!moving) this.drop();
-    // Another's play is not this one's to stop: it goes on, and nothing more is asked for.
-    if (this.riding && this.failures >= FAILURES) return;
-    const wanted = moving ? [this.step, ...PASSES.flatMap((pass) => this.ahead(this.finest * pass))] : [this.step];
+    if (!this.started) this.drop();
+    // Not playing, it has nothing to stop when they fail: it only asks for no more.
+    const rest = this.started && (this.playing || this.failures < FAILURES);
+    const wanted = rest ? [this.step, ...PASSES.flatMap((pass) => this.ahead(this.finest * pass))] : [this.step];
     for (const step of wanted) {
-      if (this.coming.size >= (this.due ? 1 : AT_ONCE)) return;
+      if (this.coming.size >= (moving && !this.due ? AT_ONCE : 1)) return;
       if (!this.held.has(step) && !this.lost.has(step) && !this.coming.has(step)) void this.ask(step);
     }
   }
@@ -300,6 +308,7 @@ export default class SectionReel<T> {
       if (!gone) this.failures += 1;
       if (this.playing && this.failures >= FAILURES) {
         this.stop();
+        this.started = false;
         this.move(step);
       }
     }

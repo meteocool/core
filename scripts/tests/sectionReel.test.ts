@@ -162,6 +162,43 @@ test("scrubbing stops it, and drops the steps scrubbed past", async () => {
   made.clear();
 });
 
+test("once played, it loads the rest paused or scrubbed, one at a time", async () => {
+  const { made, asked, arrive, last } = reel(undefined, false);
+  made.show(STEPS, 5);
+  arrive(5);
+  await until(() => last().frame === "#5", "arrived");
+  await new Promise((resolve) => { setTimeout(resolve, 10); });
+  assert.deepEqual(asked, [5], "nothing more before it is played");
+  made.play();
+  arrive(1);
+  await until(() => asked.length === 4, "two at once");
+  made.pause();
+  arrive(asked[2]);
+  await until(() => last().loaded.size === 3, "one more");
+  assert.equal(asked.length, 4, "no other beside the one on its way");
+  // To a step that is here: what is on its way keeps coming.
+  made.seek(1);
+  arrive(asked[3]);
+  await until(() => asked.length === 5, "the last");
+  arrive(asked[4]);
+  await until(() => last().loaded.size === 5, "all here");
+  assert.deepEqual([...asked].sort(), STEPS);
+  assert.deepEqual([last().step, last().playing], [1, false]);
+  made.clear();
+});
+
+test("paused in an outage, it stops asking", async () => {
+  const { made, asked, last } = reel((step) => (step === 5 || step === 1 ? null : new Error("500")));
+  made.show(STEPS, 5);
+  made.play();
+  await until(() => last().step === 1, "started");
+  made.pause();
+  await new Promise((resolve) => { setTimeout(resolve, 80); });
+  assert.ok(new Set(asked).size <= 4, `${asked}`);
+  assert.equal(last().trouble, null);
+  made.clear();
+});
+
 test("with nothing left to play it stops", async () => {
   const { made, last } = reel((step) => (step === 1 ? null : new StepGone()));
   made.show(STEPS, 1);

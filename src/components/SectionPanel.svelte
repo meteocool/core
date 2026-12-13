@@ -147,19 +147,11 @@ $: names = section
 $: ages = section ? sweepAges(section.header) : null;
 $: place = km !== null ? $_("section.place", { values: { km } }) : null;
 
-/* The player: a step a notch, the ones already here filled in along the track. */
+/* The player: a step a notch, the track filled up to the thumb. */
 $: steps = $sectionView.steps;
 $: index = Math.max(steps.indexOf($sectionView.step), 0);
 $: clock = steps.length ? format(new Date($sectionView.step * 1000), "HH:mm") : "";
-$: track = trackOf(steps, $sectionView.loaded);
-
-function trackOf(all: number[], loaded: ReadonlySet<number>): string {
-  const ink = (step: number) => (loaded.has(step) ? "var(--mc-accent)" : "var(--mc-tint-hover)");
-  const last = all.length - 1;
-  if (last < 1) return "var(--mc-tint-hover)";
-  const stops = all.map((step, i) => `${ink(step)} ${Math.max((i - 0.5) / last, 0) * 100}% ${Math.min((i + 0.5) / last, 1) * 100}%`);
-  return `linear-gradient(to right, ${stops.join(", ")})`;
-}
+$: filled = steps.length > 1 ? index / (steps.length - 1) : 0;
 
 /* The caption's lines come and go with the radars in each step; it keeps the
    tallest it has been for this line, or the panel would jump as it plays. */
@@ -198,7 +190,7 @@ onDestroy(() => {
           aria-label={$_($sectionView.playing ? "section.pause" : "section.play")}>
           <Icon icon={$sectionView.playing ? faPause : faPlay} />
         </button>
-        <input type="range" min="0" max={steps.length - 1} step="1" value={index} style:--track={track}
+        <input type="range" min="0" max={steps.length - 1} step="1" value={index} style:--filled={filled}
           aria-label={$_("section.time")} aria-valuetext={clock}
           on:input={(event) => onSeek(steps[Number(event.currentTarget.value)])} />
         <time datetime={new Date($sectionView.step * 1000).toISOString()}>{clock}</time>
@@ -298,6 +290,9 @@ onDestroy(() => {
 
   /* A native range, so keyboard, focus and touch come with it; only drawn. */
   .player input {
+    /* To the middle of the thumb, whose ends stay inside the track. */
+    --to: calc(11px + (100% - 22px) * var(--filled));
+    --track: linear-gradient(to right, var(--mc-accent) var(--to), var(--mc-tint-hover) var(--to));
     flex: 1 1 auto;
     min-width: 0;
     height: 32px;
