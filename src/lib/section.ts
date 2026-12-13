@@ -268,3 +268,8 @@ export function tickSpacingKm(lengthM: number): number {
 export function lengthKm(header: SectionHeader): number {
   return Math.round(header.length_m / 1000);
 }
+
+/** One end of the line in the panel: "Kassel (A)", or the letter alone where no place is known. */
+export function endLabel(name: string | null, letter: "A" | "B"): string {
+  return name ? `${name} (${letter})` : letter;
+}

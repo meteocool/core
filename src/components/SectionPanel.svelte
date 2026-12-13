@@ -13,23 +13,26 @@
  * and one no beam reached is hatched, so the cone of silence over a radar
  * and the air past the last radar's range read as unseen, never as clear.
  * The caption says which radars it came from and when the latest of them scanned,
- * because a reader who cannot tell this from the composite will over-read it.
+ * because a reader who cannot tell this from the composite will over-read it;
+ * each radar's name opens its own page. Under the title, the places the line
+ * runs between; on the map its ends are only A and B.
  *
  * In the storms' frame (StormPanel), as a sheet on a phone and the corner
  * drawer on a desktop, like a station's.
  */
 import { onDestroy, onMount } from "svelte";
-import { _ } from "svelte-i18n";
+import { _, locale } from "svelte-i18n";
 import { faPlay } from "@fortawesome/free-solid-svg-icons/faPlay";
 import { faPause } from "@fortawesome/free-solid-svg-icons/faPause";
 import { format } from "date-fns";
 import Icon from "./Icon.svelte";
 import StormPanel from "./StormPanel.svelte";
-import { colorSchemeDark, radarColormap, sectionLine, sectionSync, sectionView, smallScreen } from "../stores";
+import { colorSchemeDark, radarColormap, radarInfoSite, sectionLine, sectionSync, sectionView, smallScreen } from "../stores";
 import { rvp6Table } from "../lib/rvp6";
-import { SECTION_MAX_M, SECTION_MIN_M, axisTicks, lengthKm, paintSection, tickSpacingKm } from "../lib/section";
+import { SECTION_MAX_M, SECTION_MIN_M, axisTicks, endLabel, lengthKm, paintSection, tickSpacingKm } from "../lib/section";
 import type { Section } from "../lib/section";
 import { radarSite } from "../lib/radarSites";
+import { reverseGeocode } from "../lib/reverseGeocode";
 
 export let onClose: () => void;
 export let onRetry: () => void;
@@ -143,11 +146,35 @@ $: draw(section, $radarColormap, $colorSchemeDark, width);
 
 /* The caption: how long the line is, which radars, when the latest scan was. */
 $: km = section ? lengthKm(section.header) : null;
-$: names = section
-  ? section.header.sites.map((code) => radarSite(code)?.name ?? code.toUpperCase())
-  : [];
+$: radars = section ? section.header.sites.map((code) => ({ code, name: radarSite(code)?.name ?? null })) : [];
 $: scanned = section?.header.scanned_at ? hourMinute(Date.parse(section.header.scanned_at)) : null;
-$: place = km !== null ? $_("section.place", { values: { km } }) : null;
+$: place = km !== null
+  ? $_("section.place", { values: { from: endLabel(fromName, "A"), to: endLabel(toName, "B"), km } })
+  : null;
+
+/* What is at either end, once looked up: no name while an end is dragged, at sea or offline. */
+const NAME_REST_MS = 300;
+let fromName: string | null = null;
+let toName: string | null = null;
+/** The end and language a name was last wanted for: an answer for another is for nowhere shown. */
+const wanted: Record<"from" | "to", string> = { from: "", to: "" };
+const waiting: Partial<Record<"from" | "to", ReturnType<typeof setTimeout>>> = {};
+
+function nameEnd(end: "from" | "to", point: [number, number] | undefined, language: string): void {
+  const key = point ? `${point.join(",")},${language}` : "";
+  if (wanted[end] === key) return;
+  wanted[end] = key;
+  clearTimeout(waiting[end]);
+  const set = (name: string | null) => { if (end === "from") fromName = name; else toName = name; };
+  set(null);
+  if (!point) return;
+  waiting[end] = setTimeout(async () => {
+    const name = await reverseGeocode(point[1], point[0], language, "local", `section-${end}`);
+    if (wanted[end] === key) set(name);
+  }, NAME_REST_MS);
+}
+$: nameEnd("from", $sectionLine?.from, $locale ?? "en");
+$: nameEnd("to", $sectionLine?.to, $locale ?? "en");
 
 /* The player: a step a notch, the track filled up to the thumb. */
 $: steps = $sectionView.steps;
@@ -175,6 +202,8 @@ onMount(() => {
 
 onDestroy(() => {
   image = null;
+  nameEnd("from", undefined, "");
+  nameEnd("to", undefined, "");
 });
 </script>
 
@@ -219,8 +248,10 @@ onDestroy(() => {
         <span class="failed">{$_("section.failed")}</span>
         <button type="button" class="mc-retry small" on:click={onRetry}>{$_("retry")}</button>
       {:else if section}
-        {#if names.length}
-          {$_("section.caption", { values: { radars: names.join(", "), count: names.length } })}
+        {#if radars.length}
+          <span>{$_("section.radars")}
+            {#each radars as { code, name }, at (code)}{at ? ", " : ""}{#if name}<button type="button" class="radar"
+              on:click={() => radarInfoSite.set(code)}>{name}</button>{:else}{code.toUpperCase()}{/if}{/each}</span>
           {#if scanned}
             <span>{$_("section.latest_scan", { values: { time: scanned } })}</span>
           {/if}
@@ -381,4 +412,14 @@ onDestroy(() => {
   .switch:checked::after { transform: translateX(15px); }
   .switch:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: 2px; }
   .failed { color: var(--mc-text); }
+  .radar {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--mc-accent-strong);
+    font: inherit;
+    cursor: pointer;
+  }
+  .radar:hover { text-decoration: underline; }
+  .radar:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: 2px; border-radius: 2px; }
 </style>

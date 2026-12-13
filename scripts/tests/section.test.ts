@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  SECTION_MAX_M, SECTION_PAST_S, axisTicks, decodeSection, distanceM, lengthKm, openingStep, paintSection, reachRing,
+  SECTION_MAX_M, SECTION_PAST_S, axisTicks, decodeSection, distanceM, endLabel, lengthKm, openingStep, paintSection, reachRing,
   reachTowards, sectionFits, sectionKept, sectionQuery, sectionSteps, tickSpacingKm, windowHasSections, withinReach,
 } from "../../src/lib/section.ts";
 import type { SectionHeader } from "../../src/lib/section.ts";
@@ -195,4 +195,9 @@ test("a line too short or too long has no section", () => {
   assert.equal(sectionFits(MUNICH, [11.6, 48.14]), true);
   assert.equal(sectionFits(MUNICH, HAMBURG), false);
   assert.equal(sectionFits(MUNICH, reachTowards(MUNICH, HAMBURG)), true);
+});
+
+test("an end is named by its place and letter, or by the letter alone", () => {
+  assert.equal(endLabel("Kassel", "A"), "Kassel (A)");
+  assert.equal(endLabel(null, "B"), "B");
 });

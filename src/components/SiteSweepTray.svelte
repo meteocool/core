@@ -39,7 +39,7 @@ import { faCircleInfo } from "@fortawesome/free-solid-svg-icons/faCircleInfo";
 import Icon from "./Icon.svelte";
 import Segmented from "./Segmented.svelte";
 import StormMotion from "./StormMotion.svelte";
-import { pointMenuAt, radarInfoOpen, selectedStorm, siteMode, siteSweepView, stormDetails } from "../stores";
+import { pointMenuAt, radarInfoSite, selectedStorm, siteMode, siteSweepView, stormDetails } from "../stores";
 import { radarSite } from "../lib/radarSites";
 import { lowestOnly, tiltAngle, tiltBeam, tiltLabel, withQuantity, withTilt } from "../lib/siteSweeps";
 import type { Quantity, SiteSweepView } from "../lib/siteSweeps";
@@ -71,7 +71,7 @@ function close() {
 }
 
 function about() {
-  radarInfoOpen.set(true);
+  if ($siteMode) radarInfoSite.set($siteMode.site);
 }
 
 /*

@@ -99,7 +99,7 @@ test("a line drawn from the point menu opens its section, of the step on screen"
   await expect(placingHint(page)).toBeHidden();
   await expect(panel(page)).toBeVisible();
   await expect(plot(page)).toBeVisible();
-  await expect(panel(page)).toContainText("From Plabennec, Treillières.");
+  await expect(panel(page)).toContainText("Radars: Plabennec, Treillières");
   await expect(panel(page)).toContainText(/Latest scan \d\d:\d\d\./);
   // The scrubber between the first step's time and the one it is at.
   const times = await panel(page).locator(".player time").evaluateAll((all) => all.map((time) => Date.parse((time as HTMLTimeElement).dateTime)));
@@ -119,6 +119,43 @@ test("a line drawn from the point menu opens its section, of the step on screen"
 
   await closeButton(page).click();
   await expect(panel(page)).toBeHidden();
+});
+
+test("the panel names the places the line runs between, and follows a handle", async ({ page }) => {
+  // South of 50.5 is Hanau, the rest Eisenach.
+  await page.route("**/geocoding/reverse**", (route) => {
+    const lat = Number(new URL(route.request().url()).searchParams.get("lat"));
+    return route.fulfill({ json: { address: { town: lat < 50.5 ? "Hanau" : "Eisenach" } } });
+  });
+  await openRadar(page);
+  await drawLine(page);
+  // The length is the recorded section's, whatever line is drawn.
+  await expect(panel(page)).toContainText("Hanau (A) to Eisenach (B), 41 km");
+  const from = await flatPixel(page, ...B);
+  const south = await flatPixel(page, B[0] - 0.4, 50.3);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(south.x, south.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(panel(page)).toContainText("Hanau (A) to Hanau (B)");
+});
+
+test("without a place the ends are their letters", async ({ page }) => {
+  await openRadar(page);
+  await drawLine(page);
+  await expect(panel(page)).toContainText("A to B, 41 km");
+});
+
+test("a radar the panel names opens its own page, and closing it leaves the section", async ({ page }) => {
+  await openRadar(page);
+  await drawLine(page);
+  await panel(page).getByRole("button", { name: "Treillières" }).click();
+  const about = page.getByRole("dialog", { name: "Treillières" });
+  await expect(about).toBeVisible();
+  await about.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(about).toBeHidden();
+  await expect(panel(page)).toBeVisible();
+  await expect(plot(page)).toBeVisible();
 });
 
 test("the menu's entries are all within reach, held in the middle of the map", async ({ page }) => {
@@ -279,16 +316,16 @@ test("in a past window the panel has the window's steps, from where the sweeps a
   await openRadar(page, `${RADAR_VIEW}&from=${linkTime(end - 2 * HOUR_S)}&to=${linkTime(end)}`);
   await drawLine(page);
   await expect(plot(page)).toBeVisible();
-  await expect(panel(page)).toContainText("From Plabennec");
+  await expect(panel(page)).toContainText("Radars: Plabennec");
   expect(askedAt(asked.at(-1)!)).toBe(end);
   await scrubber(page).focus();
   await page.keyboard.press("Home");
   await expect.poll(() => askedAt(asked.at(-1)!)).toBeLessThan(end - 50 * 60);
   for (const url of asked) expect(askedAt(url)).toBeGreaterThanOrEqual(RECORDED_STEP - 24 * HOUR_S);
-  await expect(panel(page)).toContainText("From Plabennec");
+  await expect(panel(page)).toContainText("Radars: Plabennec");
 });
 
-const syncSwitch = (page: Page) => panel(page).getByRole("switch", { name: "Sync with the map" });
+const syncSwitch = (page: Page) => panel(page).getByRole("switch", { name: "Sync playback with map" });
 const mapStep = async (page: Page) => Number(await timeline(page).getAttribute("aria-valuenow"));
 const mapPlay = (page: Page) => page.locator(".timeslider button.play");
 
