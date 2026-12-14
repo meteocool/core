@@ -162,15 +162,20 @@ const INSPECT_OPACITY = 0.55;
 /** A list of products as one string, to tell two requests' apart. */
 const productsKey = (products: readonly TimeseriesProduct[]): string => products.join(",");
 
-function setPattern(style) {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
+/**
+ * Fill the snowfields with snowflakes, once the picture of them has loaded.
+ * Until then they are clear, not the black a fill with no colour is drawn in.
+ * OpenLayers does not notice a style changed in place, so the layer is told:
+ * tiles drawn before the picture came kept the black until the map moved.
+ */
+function setPattern(fill: Fill, layer: VectorTileLayer) {
+  const context = document.createElement("canvas").getContext("2d");
   const photo = new Image();
-  photo.onload = function () {
-    canvas.width = photo.width;
-    canvas.height = photo.height;
+  photo.onload = () => {
     const pattern = context?.createPattern(photo, "repeat");
-    if (pattern) style.getFill().setColor(pattern);
+    if (!pattern) return;
+    fill.setColor(pattern);
+    layer.changed();
   };
   photo.src = snow;
 }
@@ -1727,8 +1732,7 @@ export default class RadarCapability extends Capability {
       }
     } else if (obj.active) {
       console.log("Initializing snow overlay");
-      const style = new Style({ fill: new Fill() });
-      setPattern(style);
+      const fill = new Fill({ color: "rgba(0, 0, 0, 0)" });
       this.snowOverlay = new VectorTileLayer({
         zIndex: 90,
         source: new VectorTileSource({
@@ -1737,9 +1741,10 @@ export default class RadarCapability extends Capability {
           maxZoom: 5,
           minZoom: 0,
         }),
-        style,
+        style: new Style({ fill }),
         opacity: get(zoomlevel) > DECREASE_SNOW_TRANSPARENCY_ZOOMLEVEL ? 0.5 : 1,
       });
+      setPattern(fill, this.snowOverlay);
       this.map.addLayer(this.snowOverlay);
     }
   }
