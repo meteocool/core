@@ -268,15 +268,18 @@ test("a piece that comes off is where the model has it at first, then falls behi
   const over = { ...cruise, loadFactor: 5, roll: 20, pitch: 4 };
   let { damage } = first({ ...over, loadFactor: 3.8 }, flightOf(over), intact(2));
   const piece = damage.lost.leftWing ? "leftWing" : "rightWing";
-  // The step it came off in, it has hardly moved: its matrix is next to none.
+  // The step it came off in, it has hardly moved: only turned up about the hull's forward axis, as far as the load had bent it.
   const fresh = held({ ...over, loadFactor: 3.8 }, 0.02, flightOf(over), { ...intact(2), stress: 0.999 });
   const matrix = shown(fresh.damage, over)!.pieces[piece]!;
-  [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0].forEach((value, i) => near(matrix[i], value, 0.12));
+  [1, 0, 0, 0, 0, 0, 0, 0].forEach((value, i) => near(matrix[[0, 1, 2, 3, 4, 7, 8, 11][i]], value, 1e-9));
+  const bend = Math.atan2(matrix[6], matrix[5]) * (piece === "leftWing" ? 1 : -1);
+  assert.ok(bend > 0.1 && bend < 0.2, `turned ${bend} rad up`);
   assert.ok(Math.hypot(matrix[12], matrix[13], matrix[14]) < 3);
   assert.equal(shown(fresh.damage, over)!.pieces[piece === "leftWing" ? "rightWing" : "leftWing"], undefined, "the other wing is still on");
 
   const flying = { ...cruise, loadFactor: 1 };
-  damage = held(flying, 2.6, flightOf(flying), damage).damage;
+  // Its first moments it folds on the hull, which throws it up; then it is on its own, and comes down.
+  damage = held(flying, 5, flightOf(flying), damage).damage;
   const seen = shown(damage, flying)!;
   const [forward, , below] = [seen.pieces[piece]![12], seen.pieces[piece]![13], seen.pieces[piece]![14]];
   assert.ok(forward < -150, `${forward} m ahead`);
@@ -300,6 +303,31 @@ test("a piece that comes off is where the model has it at first, then falls behi
   assert.equal(gone.effects.fires.length, 1);
 });
 
+test("a wing that fails in the air folds about its root, up under load and down under a push, before it flies free", () => {
+  /** Where a point of the model is, from the hull's middle in its own frame, as the renderer's matrix puts it. */
+  const where = (m: number[], p: number[]) => [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
+  for (const load of [3.8, -2.5]) {
+    const over = { ...cruise, loadFactor: load };
+    const after = (seconds: number) => held(over, seconds, flightOf(over), { ...intact(2), stress: 0.999 }).damage;
+    const begun = after(0.02);
+    const piece = begun.lost.leftWing ? "leftWing" : "rightWing";
+    assert.ok(begun.lost[piece], `a wing has gone at ${load} g`);
+    const side = piece === "leftWing" ? -1 : 1;
+    const root = [-0.5, side * 2.15, 0.9];
+    const tip = [-3, side * 16, 0.9];
+    const early = shown(begun, over)!.pieces[piece]!;
+    const folding = shown(after(0.3), over)!.pieces[piece]!;
+    // The root stays where it was on the hull; the tip swings up (z down) or down, further than it began.
+    where(folding, root).forEach((value, i) => near(value, root[i], 1e-6));
+    const rose = where(early, tip)[2] - where(folding, tip)[2];
+    assert.ok(load > 0 ? rose > 2 : rose < -2, `the tip went ${rose} m up at ${load} g`);
+    // Folded as far as it goes it lets go, and is on its own way.
+    const free = after(0.6);
+    assert.equal(free.debris[0].fold, undefined);
+    assert.ok(Math.hypot(...where(shown(free, over)!.pieces[piece]!, root).map((value, i) => value - root[i])) > 0.5);
+  }
+});
+
 test("what the renderer is given is in the hull's own frame: up is up as the hull has it, and the air comes from ahead", () => {
   assert.equal(shown(intact(), cruise), null);
   const banked = { ...cruise, roll: 90, pitch: 0, heading: 0, track: 0, flightPath: 0, verticalSpeed: 0, loadFactor: 5 };
@@ -318,6 +346,68 @@ test("what the renderer is given is in the hull's own frame: up is up as the hul
   const blown = held(wreck, 1, flightOf(wreck, 2.3));
   near(shown(blown.damage, wreck)!.effects.blasts[0].at[0], -20, 0.5);
   near(apply(rotation(wreck), shown(blown.damage, wreck)!.effects.up)[2], -1, 1e-9);
+});
+
+test("an aircraft that has come down throws up what it came down on: dust on land, spray on water, sparks from a belly, and smoke over a hard one", () => {
+  const banked = { ...cruise, roll: 0, pitch: 0, heading: 0, track: 0, flightPath: 0, verticalSpeed: 0, loadFactor: 1 };
+  assert.equal(shown(held(banked, 0.2).damage, banked)?.effects.impacts, undefined);
+  const wreck = { ...banked, crash: "hard" as const, onGround: true, tas: 20, touchdown: { sink: 30, tas: 100, pitch: 0, roll: 0, load: 13 } };
+  const blown = held(wreck, 1, flightOf(wreck, 2.3)).damage;
+  const land = shown(blown, wreck)!.effects;
+  assert.equal(land.impacts?.length, 1);
+  assert.equal(land.impacts![0].kind, "dust");
+  assert.ok(land.impacts![0].size > 6);
+  assert.equal(land.columns?.length, 1);
+  assert.ok(land.impacts![0].born <= land.time && land.columns![0].born >= land.impacts![0].born);
+  const sea = shown(blown, wreck, { water: true, extra: 0.5 })!.effects;
+  assert.equal(sea.impacts![0].kind, "splash");
+  assert.equal(sea.columns, undefined);
+  assert.equal(sea.extra, 0.5);
+  const slid = { ...wreck, crash: "gear" as const, touchdown: { sink: 2, tas: 70, pitch: 0, roll: 0, load: 1.6 } };
+  const belly = shown(held(slid, 1, flightOf(slid, 2.3)).damage, slid)!.effects;
+  assert.equal(belly.impacts![0].kind, "sparks");
+});
+
+test("where it came down stays where it was as the hull slides on, so what it throws up is left along the way", () => {
+  const level = { ...cruise, roll: 0, pitch: 0, heading: 0, track: 0, flightPath: 0, verticalSpeed: 0, loadFactor: 1 };
+  const sliding = { ...level, crash: "gear" as const, onGround: true, tas: 20, touchdown: { sink: 2, tas: 70, pitch: 0, roll: 0, load: 1.6 } };
+  const soon = shown(held(sliding, 1, flightOf(sliding, 2.3)).damage, sliding)!.effects.impacts![0];
+  const later = shown(held(sliding, 3, flightOf(sliding, 2.3)).damage, sliding)!.effects.impacts![0];
+  near(later.at[0] - soon.at[0], -40, 2);
+  assert.deepEqual(later.to, soon.to, "the hull is where it is");
+  near(later.to![2], 2.3, 1e-6);
+});
+
+test("at sea nothing goes up and nothing burns: a hard entry tears it apart, a slide puts no fire on the engines", () => {
+  const level = { ...cruise, roll: 0, pitch: 0, heading: 0, track: 0, flightPath: 0, verticalSpeed: 0, loadFactor: 1 };
+  const steep = { ...level, crash: "hard" as const, onGround: true, tas: 20, touchdown: { sink: 30, tas: 100, pitch: 0, roll: 0, load: 13 } };
+  const sea = (state: AircraftState): Flight => ({ ...flightOf(state, 2.3), water: true });
+  const entry = held(steep, 1, sea(steep));
+  assert.equal(entry.damage.blasts.length, 0);
+  assert.equal(entry.damage.fires.length, 0);
+  assert.ok(entry.damage.lost.leftWing && entry.damage.lost.rightWing && entry.damage.lost.tail);
+  assert.equal(shown(entry.damage, steep)!.effects.impacts![0].kind, "splash", "known to be water from how it came down");
+  // A hard landing, hard enough that on land its fuel goes up once it has stopped.
+  const ditched = { ...steep, tas: 0, touchdown: { sink: 9, tas: 75, pitch: 0, roll: -5, load: 4 } };
+  const ashore = held(ditched, 20, flightOf(ditched, 2.3));
+  assert.ok(ashore.damage.fires.length > 0 && ashore.events.some((event) => event.kind === "blast"), "on land it burns");
+  const afloat = held(ditched, 20, sea(ditched));
+  assert.equal(afloat.damage.fires.length, 0);
+  assert.equal(afloat.damage.blasts.length, 0);
+  assert.ok(!afloat.events.some((event) => event.kind === "blast"));
+  // Ditched gently, whole and with nothing burning: the spray it throws up is still drawn.
+  const gentle = { ...steep, crash: "gear" as const, touchdown: { sink: 2, tas: 65, pitch: 6, roll: 0, load: 1.4 } };
+  const whole = held(gentle, 1, sea(gentle)).damage;
+  assert.equal(whole.fires.length + whole.blasts.length + whole.debris.length, 0);
+  assert.equal(shown(whole, gentle)?.effects.impacts?.[0]?.kind, "splash");
+});
+
+test("a piece that has come off in the air is handed to the renderer to trail smoke as it falls", () => {
+  const torn = held(cruise, 4, { ias: BREAKUP_MS + 2, mach: 0.6, gear: 0, over: null }).damage;
+  assert.ok(broken(torn), "it breaks up");
+  const effects = shown(torn, cruise)!.effects;
+  assert.ok(effects.debris!.length >= 1);
+  assert.ok(effects.debris!.every((piece) => piece.born <= effects.time && piece.size > 0));
 });
 
 /* ---- what is left flies as it would ---- */

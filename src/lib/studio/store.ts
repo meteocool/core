@@ -116,7 +116,7 @@ export type FlightWarning = "terrain" | "stall" | "overspeed" | "ice" | "gear" |
  * load than the airframe bears, shaken apart by more speed, or a wing in
  * the ground; or that it did not touch down at all, but flew into it.
  */
-export type FlightCrash = "terrain" | "gear" | "hard" | "attitude" | "fast" | "breakup" | "flutter" | "wing" | "impact";
+export type FlightCrash = "terrain" | "gear" | "hard" | "attitude" | "fast" | "breakup" | "flutter" | "wing" | "impact" | "sea";
 
 /**
  * A surface that can flutter off the airframe well past its fastest speed

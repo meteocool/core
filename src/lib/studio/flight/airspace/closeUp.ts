@@ -10,6 +10,7 @@
  * on a frame. The card itself is card.ts's.
  */
 import type { AircraftEffects, AircraftPiece, AircraftView } from "../../../../layers/aircraftRenderer";
+import { STANDARD } from "../fidelity";
 import { FAN_EXPOSURE_S, FAN_SHOWN_DEG_S, fanSpeed } from "../model";
 import { FIRE_PLACES } from "./look";
 import type { OtherAircraft } from "./traffic";
@@ -169,6 +170,7 @@ export class CloseUpLook {
     this.view = {
       modelView: new Float32Array(16), fov: CLOSE_UP_FOV, light: [0, 0, -1], inside: false, veil: 0, flash: 0,
       sunlight: 1, daylight: 1, lightning: 0, fog: 0, gear: 1, flaps: 0, spoilers: 0, fans: { angle: 0, sweep: 0 },
+      fidelity: STANDARD,
     };
     this.fires = FIRE_PLACES.map((place) => ({ at: [place.at[0], place.at[1], place.at[2]] as Vec3, size: place.size, strength: 0, born: 0 }));
     this.burningFires = Array.from({ length: 1 << FIRE_PLACES.length }, (_, bits) => this.fires.filter((_fire, i) => bits & (1 << i)));

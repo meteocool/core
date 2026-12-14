@@ -49,7 +49,9 @@ export const condensationLevel = (station: Pick<StationAir, "elevation" | "tempe
  * summit does not set it. Null with too few to say.
  */
 export function cloudBase(stations: readonly StationAir[], lon: number, lat: number): CloudBase | null {
-  const near = stations.filter((station) => distanceM(lon, lat, station.lon, station.lat) <= BASE_REACH_KM * 1000);
+  const near = stations
+    .filter(reports)
+    .filter((station) => distanceM(lon, lat, station.lon, station.lat) <= BASE_REACH_KM * 1000);
   const levels = near
     .filter((station) => station.temperature - station.dewPoint >= SATURATED_DEGREES)
     .map(condensationLevel)
@@ -59,6 +61,15 @@ export function cloudBase(stations: readonly StationAir[], lon: number, lat: num
   const warmer = middle(near.map((station) => station.temperature - (15 - (6.5 * station.elevation) / 1000)).sort((a, b) => a - b));
   return { km: Math.min(Math.max(middle(levels) / 1000, BASE_RANGE_KM[0]), BASE_RANGE_KM[1]), stations: levels.length, warmer };
 }
+
+/**
+ * Whether a station's report is all numbers. One that is not (a missing
+ * height, say) would turn the middle of the levels into NaN, and a NaN base
+ * is written into the sky's shader and into the weather the aircraft flies in.
+ */
+const reports = (station: StationAir): boolean => (
+  [station.lon, station.lat, station.elevation, station.temperature, station.dewPoint].every(Number.isFinite)
+);
 
 /** The middle one of a sorted list, or between the middle two. */
 const middle = (sorted: number[]): number => (

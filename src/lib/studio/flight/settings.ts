@@ -10,6 +10,8 @@
 import { writable } from "svelte/store";
 
 export interface FlightSettings {
+  /** More detail in the clouds, the lightning, the rain and the aircraft, for a fast graphics card (fidelity.ts). */
+  highFidelity: boolean;
   /** Beams from the radars that saw a storm to its mark while it is looked into (radarRays.ts). */
   radarBeams: boolean;
   /** How loud the music plays, the menus' and the flight's, 0 to 1 of as loud as it is mixed (soundtrack.ts). */
@@ -19,7 +21,7 @@ export interface FlightSettings {
 }
 
 /** As a first flight has them. */
-export const DEFAULT_SETTINGS: FlightSettings = { radarBeams: false, musicVolume: 1, soundVolume: 1 };
+export const DEFAULT_SETTINGS: FlightSettings = { highFidelity: false, radarBeams: false, musicVolume: 1, soundVolume: 1 };
 
 /** What the settings are kept under. */
 export const SETTINGS_KEY = "meteoairSettings";
