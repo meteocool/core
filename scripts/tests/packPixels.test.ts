@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { drawsNothing, magnifyValues, packValues } from "../../src/lib/packPixels.ts";
+import { drawsNothing, magnifyValues, packValues, unpackValues } from "../../src/lib/packPixels.ts";
 
 test("an uncut tile packs to its values, one byte a pixel", () => {
   assert.deepEqual(packValues(new Uint8Array([12, 200, 0]), null), new Uint8Array([12, 200, 0]));
@@ -16,6 +16,20 @@ test("a tile with partial coverage keeps it, as a second byte a pixel", () => {
     packValues(new Uint8Array([90, 37, 5]), new Uint8Array([255, 128, 0])),
     new Uint8Array([90, 255, 37, 128, 5, 0]),
   );
+});
+
+test("a packed tile unpacks to the values and the coverage it was packed from", () => {
+  const values = new Uint8Array([90, 37, 5, 12]);
+  const coverage = new Uint8Array([255, 128, 0, 1]);
+  assert.deepEqual(unpackValues(packValues(values, coverage), 4), { values, coverage });
+});
+
+test("a tile packed as its values alone unpacks as uncut", () => {
+  const values = new Uint8Array([12, 200, 0]);
+  assert.deepEqual(unpackValues(packValues(values, null), 3), { values, coverage: null });
+  // Cut whole pixels at a time: the cut is in the values, as 0.
+  const cut = packValues(new Uint8Array([90, 37]), new Uint8Array([255, 0]));
+  assert.deepEqual(unpackValues(cut, 2), { values: new Uint8Array([90, 0]), coverage: null });
 });
 
 test("a tile past the frame's depth is its part of the ancestor, each pixel a square of its own value", () => {

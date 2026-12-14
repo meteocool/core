@@ -56,7 +56,8 @@ function aContextIsLost(): boolean {
  * up, and the throw takes the whole frame with it: the basemap goes undrawn
  * too, and the map stays blank. So such a layer is out of view at every
  * resolution, is never rendered and never asks; the rest of the map draws
- * without it.
+ * without it. The radar's layers are drawn without WebGL instead
+ * (layers/paintedTiles.ts).
  */
 export default class TileLayer extends WebGLTileLayer {
   private contextRetry: ReturnType<typeof setTimeout> | null = null;

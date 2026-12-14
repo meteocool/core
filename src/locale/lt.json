@@ -822,9 +822,6 @@
       "no_sample": "nėra imties"
     }
   },
-  "notice": {
-    "no_webgl": "Lietaus radaro parodyti nepavyksta: ši naršyklė nepalaiko WebGL. iPhone ar iPad įrenginyje jį išjungia užrakinimo režimas (Lockdown Mode)."
-  },
   "share": {
     "share": "Bendrinti",
     "title": "meteocool orų radaras",

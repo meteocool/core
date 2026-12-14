@@ -1427,9 +1427,6 @@
       "no_sample": "no sample"
     }
   },
-  "notice": {
-    "no_webgl": "Can't show the rain radar: this browser has no WebGL. On iPhone or iPad, Lockdown Mode turns WebGL off."
-  },
   "share": {
     "share": "Share",
     "title": "meteocool weather radar",

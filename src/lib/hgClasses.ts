@@ -25,6 +25,11 @@ export const HG_CLASS_COLOURS: Rgba[] = [
   [255, 0, 0, 255], // 7 hail
 ];
 
+/** The 256 colours a class tile's bytes are drawn in: nothing for a byte past the last class. */
+export function hgClassTable(): Rgba[] {
+  return Array.from({ length: RVP6_ENTRIES }, (_, i) => HG_CLASS_COLOURS[i] ?? [0, 0, 0, 0]);
+}
+
 /**
  * The WebGLTile style that draws a class tile.
  *
@@ -34,9 +39,6 @@ export const HG_CLASS_COLOURS: Rgba[] = [
  * not drawn as another.
  */
 export function hgClassStyle() {
-  const colours = Array.from({ length: RVP6_ENTRIES }, (_, i) => {
-    const [r, g, b, a] = HG_CLASS_COLOURS[i] ?? [0, 0, 0, 0];
-    return [r, g, b, a / 255];
-  });
+  const colours = hgClassTable().map(([r, g, b, a]) => [r, g, b, a / 255]);
   return { color: ["palette", ["*", ["band", 1], 255], colours] };
 }

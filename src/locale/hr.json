@@ -822,9 +822,6 @@
       "no_sample": "nema uzorka"
     }
   },
-  "notice": {
-    "no_webgl": "Radar kiše ne može se prikazati: ovaj preglednik ne nudi WebGL. Na iPhoneu ili iPadu isključuje ga način rada Zaključavanje."
-  },
   "share": {
     "share": "Podijeli",
     "title": "meteocool vremenski radar",

@@ -822,9 +822,6 @@
       "no_sample": "inget mätvärde"
     }
   },
-  "notice": {
-    "no_webgl": "Regnradarn kan inte visas: den här webbläsaren har inte stöd för WebGL. På iPhone och iPad stänger Låst läge av det."
-  },
   "share": {
     "share": "Dela",
     "title": "meteocool väderradar",

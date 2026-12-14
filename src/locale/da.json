@@ -822,9 +822,6 @@
       "no_sample": "ingen prøve"
     }
   },
-  "notice": {
-    "no_webgl": "Regnradaren kan ikke vises: denne browser understøtter ikke WebGL. På iPhone og iPad slår Låst tilstand det fra."
-  },
   "share": {
     "share": "Del",
     "title": "meteocool-vejrradar",
