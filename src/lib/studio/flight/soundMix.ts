@@ -315,13 +315,13 @@ const HEIGHT_JUMP_M = 50;
 /**
  * "Retard": from twenty feet down with the gear down, for as long as the
  * thrust levers are above idle, this often (start to start, seconds: the
- * words themselves take most of it), until the aircraft has been on the
+ * word takes a little over half of it, and a height is called in the rest), until the aircraft has been on the
  * ground this long. Back above thirty feet, or with the levers at climb power or
  * more, it is not a landing any more.
  */
 export const RETARD_M = 6.1;
 export const RETARD_OVER_M = 9.1;
-export const RETARD_AGAIN_S = 1.5;
+export const RETARD_AGAIN_S = 1.05;
 export const RETARD_GROUND_S = 3;
 export const IDLE_LEVER = 0.05;
 /** Going up this fast, m/s, the aircraft is not landing: nothing is said of the levers. */
@@ -626,7 +626,7 @@ const fires = (rate: number, dt: number, random: () => number) => rate > 0 && ra
  * hold and are taken back, and whether a pair of whoops starts.
  *
  * - The heights, on passing each on the way down with the gear down.
- * - "Retard, retard" from twenty feet with the levers above idle, again and
+ * - "Retard" from twenty feet with the levers above idle, again and
  *   again until they are at idle; never on the way up.
  * - "Bank angle, bank angle" at once as the bank warning starts, and again
  *   every few seconds while it lasts.
@@ -686,7 +686,7 @@ function voice(memory: VoiceMemory, input: SoundInput, status: SoundStatus, dt: 
   const retarding = free && landing && lever > IDLE_LEVER && !climbing;
   let retardIn = Math.max(0, memory.retardIn - dt);
   if (retarding && retardIn === 0) {
-    callouts.push(callout("retard", "Retard, retard"));
+    callouts.push(callout("retard", "Retard"));
     retardIn = RETARD_AGAIN_S;
   }
   if (!retarding && memory.retarding) quiet.push("retard");

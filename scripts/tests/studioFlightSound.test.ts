@@ -330,14 +330,14 @@ test("a height not flown through is not called: a new start on the ground, the g
   assert.deepEqual(listen(TOUCHDOWN_S, (t) => ({ input: { ...approach(() => 0.4)(t).input, fade: 1 }, status: { warnings: ["bank"] } })).said, []);
 });
 
-test("\"retard, retard\" from twenty feet with the levers above idle, again and again until they are at idle", () => {
+test("\"retard\" from twenty feet with the levers above idle, again and again until they are at idle", () => {
   const idleAt = passes(RETARD_M) + 4;
   const { said, quiet } = listen(TOUCHDOWN_S + 10, approach((t) => (t < idleAt ? 0.3 : 0)));
-  const times = words(said, "Retard, retard");
+  const times = words(said, "Retard");
   // With "twenty", and after it.
   near(times[0], passes(RETARD_M), 2 * FRAME);
   const twenty = said.findIndex(([, one]) => one === "Twenty");
-  assert.equal(said[twenty + 1][1], "Retard, retard");
+  assert.equal(said[twenty + 1][1], "Retard");
   assert.equal(times.length, Math.ceil(4 / RETARD_AGAIN_S));
   times.slice(1).forEach((time, i) => near(time - times[i], RETARD_AGAIN_S, 2 * FRAME));
   assert.ok(times.every((time) => time < idleAt));
@@ -349,14 +349,14 @@ test("\"retard, retard\" from twenty feet with the levers above idle, again and 
 });
 
 test("\"retard\" is not said with the levers at idle, and stops a few seconds after touching down with them still up", () => {
-  assert.deepEqual(words(listen(TOUCHDOWN_S + 10, approach(() => 0)).said, "Retard, retard"), []);
-  assert.deepEqual(words(listen(TOUCHDOWN_S + 10, approach(() => IDLE_LEVER)).said, "Retard, retard"), []);
-  const kept = words(listen(TOUCHDOWN_S + 30, approach(() => 0.3)).said, "Retard, retard");
+  assert.deepEqual(words(listen(TOUCHDOWN_S + 10, approach(() => 0)).said, "Retard"), []);
+  assert.deepEqual(words(listen(TOUCHDOWN_S + 10, approach(() => IDLE_LEVER)).said, "Retard"), []);
+  const kept = words(listen(TOUCHDOWN_S + 30, approach(() => 0.3)).said, "Retard");
   assert.ok(kept.length > 2);
   near(kept[kept.length - 1], TOUCHDOWN_S + RETARD_GROUND_S, RETARD_AGAIN_S);
   assert.ok(kept[kept.length - 1] <= TOUCHDOWN_S + RETARD_GROUND_S + 2 * FRAME);
   // Brought back to idle and pushed up again on the way down: said again.
-  const again = words(listen(TOUCHDOWN_S, approach((t, height) => (height < 2 || height > 4 ? 0.3 : 0))).said, "Retard, retard");
+  const again = words(listen(TOUCHDOWN_S, approach((t, height) => (height < 2 || height > 4 ? 0.3 : 0))).said, "Retard");
   assert.ok(again.some((time) => time > passes(2)), `${again.join(", ")}`);
 });
 
@@ -374,18 +374,18 @@ test("\"retard\" is not said on a take-off or a go-around", () => {
     const lever = t < down ? 0 : 1;
     return { input: { gear: 1, height, sink: t < down ? 3 : -5, lever, throttle: lever } };
   });
-  assert.deepEqual(words(goAround.said, "Retard, retard"), []);
+  assert.deepEqual(words(goAround.said, "Retard"), []);
   // The levers only on their way up, and the aircraft climbing already: still nothing.
   const slow = listen(down + 30, (t) => {
     const height = t < down ? 200 - 3 * t : 3 + 2 * (t - down);
     const lever = t < down ? 0 : Math.min(1, 0.35 * (t - down));
     return { input: { gear: 1, height, sink: t < down ? 3 : -2, lever, throttle: lever } };
   });
-  assert.deepEqual(words(slow.said, "Retard, retard"), []);
+  assert.deepEqual(words(slow.said, "Retard"), []);
   // Sinking on with the levers coming up but not yet at climb power: it is said, and no more once they are there.
   const late = listen(passes(RETARD_M) + 6, approach((t) => Math.min(1, Math.max(0.2, 0.35 * (t - passes(RETARD_M))))));
-  const times = words(late.said, "Retard, retard");
-  assert.ok(times.length >= 1 && times.length <= 2, `${times.length}`);
+  const times = words(late.said, "Retard");
+  assert.ok(times.length >= 1 && times.length <= Math.ceil(DETENTS[1] / 0.35 / RETARD_AGAIN_S), `${times.length}`);
   assert.ok(times.every((time) => time < passes(RETARD_M) + DETENTS[1] / 0.35));
 });
 
@@ -448,7 +448,7 @@ test("sinking too fast is \"sink rate\" first, and \"pull up\" once the height l
 /* ---- whose turn it is to be said ---- */
 
 const HEIGHT: Callout = { kind: "height", words: "Fifty", rank: 0, keep: 0.5 };
-const RETARD: Callout = { kind: "retard", words: "Retard, retard", rank: 0, keep: 0.8 };
+const RETARD: Callout = { kind: "retard", words: "Retard", rank: 0, keep: 0.8 };
 const BANK: Callout = { kind: "bank", words: "Bank angle, bank angle", rank: 1, keep: 1 };
 const PULL_UP: Callout = { kind: "pullUp", words: "Pull up, pull up", rank: 3, keep: 0.4 };
 
@@ -672,7 +672,7 @@ test("every callout the mix can say has its recording, at the file its words nam
   ]);
   assert.ok(said.size >= 11, `only ${said.size} callouts found in soundMix.ts`);
   assert.deepEqual([...said].sort(), [...CALLOUT_WORDS].sort());
-  assert.equal(calloutFile("Bank angle, bank angle"), "callout-bank-angle-bank-angle.mp3");
+  assert.equal(calloutFile("Bank angle, bank angle"), "callout-2-bank-angle-bank-angle.mp3");
   for (const words of CALLOUT_WORDS) {
     const file = new URL(`../../public/audio/${calloutFile(words)}`, import.meta.url);
     assert.ok(existsSync(file), `no recording for "${words}": run scripts/callouts.py`);
