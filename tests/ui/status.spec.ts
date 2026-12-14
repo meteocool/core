@@ -77,6 +77,43 @@ test("Poland's radar down says nothing over Bavaria", async ({ page }) => {
   await expect(statusSheet(page).getByRole("list", { name: "Late on this map" })).toHaveCount(0);
 });
 
+/**
+ * Estonia in the middle of the map above the tray: close in, and with most of
+ * Europe around it, where half a tray is a degree and a half of latitude.
+ */
+const ESTONIA_VIEW = "/?layer=radar&latLonZ=58.70000,25.50000,9.00";
+const EUROPE_VIEW = "/?layer=radar&latLonZ=57.00000,25.50000,5.00";
+
+/** Estonia with its radar down, or its forecast alone. */
+function estoniaDown(kind: "radar" | "forecast"): Status {
+  if (kind === "radar") return radarDown("ee");
+  const status = recorded();
+  status.components = [
+    ...status.components.filter((component) => !(component.kind === "forecast" && component.domain === "ee")),
+    { kind: "forecast", domain: "ee", state: "down", newest: null },
+  ];
+  return status;
+}
+
+for (const [kind, title] of [["radar", "Radar data not coming in"], ["forecast", "Forecast not coming in"]] as const) {
+  test(`Estonia's ${kind} down is told over Estonia`, async ({ page }) => {
+    await serveStatus(page, estoniaDown(kind));
+    await openRadar(page, ESTONIA_VIEW);
+    await expect(page.getByText(title)).toBeVisible();
+  });
+
+  test(`Estonia's ${kind} down puts no notice over a map of Europe, on now or in the forecast`, async ({ page }) => {
+    await serveStatus(page, estoniaDown(kind));
+    await openRadar(page, EUROPE_VIEW);
+    // The pill has the status by now, so the notice would be up too.
+    await expect(statusPill(page)).toHaveText(/Out of date|Delayed/);
+    await expect(page.getByText(title)).toBeHidden();
+    await timeline(page).focus();
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowRight");
+    await expect(page.getByText(title)).toBeHidden();
+  });
+}
+
 /** The outage of 2026-11-12, as next reported it: every network's radar and forecast down, DWD's fine. */
 function eumetnetDown(): Status {
   const status = recorded();

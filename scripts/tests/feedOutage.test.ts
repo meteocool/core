@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { STALLED_BEHIND_S, saysFeedStopped, stalledNetworks } from "../../src/lib/feedOutage.ts";
+import { uncoveredShare } from "../../src/lib/forecastCoverage.ts";
+import { viewCentre, type Extent4326 } from "../../src/lib/status.ts";
+import { drawnByDomains } from "../../src/layers/statusCoverage.ts";
 
 /**
  * Which countries' radar has stopped arriving, measured against DWD's, and
@@ -38,10 +41,24 @@ test("in place of 'no forecast' wherever a stalled network is on screen", () => 
   assert.equal(saysFeedStopped(0.1, true, false), true);
 });
 
-test("otherwise only when a stalled network draws the middle of the screen", () => {
-  assert.equal(saysFeedStopped(0.1, false, true), true);
+test("otherwise only when stalled networks draw most of the screen, its middle included", () => {
+  assert.equal(saysFeedStopped(0.6, false, true), true);
+  // One silent country in the middle of a wider map: nothing said.
+  assert.equal(saysFeedStopped(0.5, false, true), false);
+  assert.equal(saysFeedStopped(0.1, false, true), false);
   // A wide map of Germany with silent neighbours all round: nothing said.
   assert.equal(saysFeedStopped(0.7, false, false), false);
+});
+
+test("Estonia's radar down is told over Estonia, not over a map of Europe around it", () => {
+  // 2026-12-14: Estonia's radar was down, and a map of Europe said so from its middle.
+  const said = (view: Extent4326): boolean => {
+    const stalled = (lon: number, lat: number) => drawnByDomains(["ee"], lon, lat);
+    assert.ok(stalled(...viewCentre(view)), `Estonia in the middle of ${view}`);
+    return saysFeedStopped(1 - uncoveredShare(view, stalled), false, true);
+  };
+  assert.equal(said([24.5, 58.2, 26.5, 59.2]), true);
+  assert.equal(said([5, 45, 46, 67.5]), false);
 });
 
 test("never without a stalled network on screen", () => {

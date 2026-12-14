@@ -47,19 +47,25 @@ export function stalledNetworks(feeds: readonly NetworkFeed[], reference: number
     .map((feed) => feed.code);
 }
 
+/** How much of the screen has to be a stalled network's ground before the player says so unasked. */
+const MOSTLY = 0.5;
+
 /**
  * Whether the player says the data is not arriving, given the share of the
  * screen that stalled networks draw on, whether it would otherwise say
  * there is no forecast, and whether a stalled network draws the middle of
  * the screen.
  *
- * In place of "No forecast here" wherever a stalled network is on screen at
- * all: the forecast is missing there because its radar is. On any other step
- * only when one draws where the reader is looking, the middle: a map of
- * Germany, whose radar and forecast are live, says nothing of its silent
- * neighbours, however much of a wide screen they take.
+ * In place of "No forecast here", which is about the whole screen, wherever
+ * a stalled network is on it at all: the forecast is missing there because
+ * its radar is. On any other step only when stalled networks draw most of
+ * the screen, the middle included. A map of Europe with one small country
+ * silent in the middle of it has its radar and forecast nearly everywhere,
+ * and a notice over it reads as if it had neither; a map of Germany, live
+ * where the reader is looking, says nothing of its silent neighbours,
+ * however much of a wide screen they take.
  */
 export function saysFeedStopped(stalledShare: number, noForecast: boolean, atCentre: boolean): boolean {
   if (stalledShare <= 0) return false;
-  return noForecast || atCentre;
+  return noForecast || (atCentre && stalledShare > MOSTLY);
 }
