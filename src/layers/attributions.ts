@@ -52,6 +52,15 @@ export const metNorwayAttribution = `© ${link("https://www.met.no/en/free-meteo
  * imprint says what meteocool does to the data.
  */
 export const noaaAttribution = `${link("https://www.weather.gov/disclaimer", "NOAA/NWS")}, ${link("https://www.nssl.noaa.gov/projects/mrms/", "NOAA/NSSL MRMS")}. Canadian radar data was provided courtesy of ${link("https://www.canada.ca/en/environment-climate-change.html", "Environment Canada")}`;
+/**
+ * A satellite's cloud cover, in the words its source's licence asks for,
+ * which come with the data (EUMETSAT's for Meteosat: the data named, that
+ * it was modified, who processed it and the year, and CC BY 4.0). Shown
+ * only while the cover is drawn; the imprint links the licence.
+ */
+export const satelliteAttribution = (credit: string): string => (
+  credit.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+);
 /** Blitzortung's lightning data is CC BY-SA 4.0: the corner names the source and the licence, as it asks. */
 export const blitzortungAttribution = `© ${link("https://www.blitzortung.org/", "Blitzortung.org")} (${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")})`;
 export const mapterhornAttribution = `© ${link("https://mapterhorn.com/attribution", "Mapterhorn")}`;

@@ -24,3 +24,10 @@ test("a setting kept as something other than on or off is read as a first flight
 test("a setting no longer offered is forgotten", () => {
   assert.deepEqual(Object.keys(readSettings(JSON.stringify({ radarBeams: true, gone: true }))), Object.keys(DEFAULT_SETTINGS));
 });
+
+test("a first flight has the satellite's clouds off, and they are kept once switched on", () => {
+  assert.equal(DEFAULT_SETTINGS.satelliteClouds, false);
+  assert.equal(readSettings(JSON.stringify({ radarBeams: true })).satelliteClouds, false);
+  assert.equal(readSettings(JSON.stringify({ satelliteClouds: true })).satelliteClouds, true);
+  assert.equal(readSettings(JSON.stringify({ satelliteClouds: 1 })).satelliteClouds, false);
+});

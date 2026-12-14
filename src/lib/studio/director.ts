@@ -20,6 +20,7 @@ import { viewCamera } from "./camera";
 import type { ViewName } from "./camera";
 import type { AircraftScreen, AircraftView, TrafficPass, WeatherView } from "../../layers/aircraftLayer";
 import type { StormMark } from "./flight/marks";
+import type { CloudDeck } from "../cloudDeck";
 import logoUrl from "../../assets/logo.svg";
 import { download, loadImage, RECORD_FPS, startRecording } from "./record";
 import type { Recording } from "./record";
@@ -165,6 +166,12 @@ export interface Stage {
   setFlightQuality(share: number): void;
   /** Have the clouds of a flight begin this high, kilometres above the sea (flight/cloudBase.ts). */
   setCloudBase(km: number): void;
+  /**
+   * The satellite's cloud deck round a flight, drawn under its clouds with
+   * its credit shown while it is (flight/cloudCover.ts); none for null. Gone
+   * with the landing.
+   */
+  setCloudDeck(deck: CloudDeck | null): void;
   /** Paint the radar's picture on the ground under the storms, or leave the ground as the basemap has it. */
   setRadarOnGround(on: boolean): void;
   /**

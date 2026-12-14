@@ -305,7 +305,9 @@
         "musicVolume": "Music volume",
         "soundVolume": "Aircraft sound volume",
         "radarBeams": "Radar beams",
-        "radarBeams_hint": "While you look into a storm, a beam from each radar that saw it, brighter the lower that radar saw into it."
+        "radarBeams_hint": "While you look into a storm, a beam from each radar that saw it, brighter the lower that radar saw into it.",
+        "satelliteClouds": "Satellite clouds",
+        "satelliteClouds_hint": "Cloud the radar cannot see, as a weather satellite measured it: a white layer up to its tops, a few minutes behind the sky. Experimental."
       },
       "ray": {
         "detail": "{distance} NM from it · beam {level}"

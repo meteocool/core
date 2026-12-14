@@ -31,6 +31,9 @@ export type LightningLayerMetadata = Schemas["LightningLayerMetadata"];
 export type LightningCollection = Schemas["LightningCollection"];
 export type LightningStats = Schemas["LightningStats"];
 export type MotionLayer = Schemas["MotionLayer"];
+/** A satellite's picture of the cloud at one time: its cloud tops and how cloudy each place is, as tile sets, and its credit. */
+export type CloudCoverFrame = Schemas["CloudCoverFrame"];
+export type CloudCover = Schemas["CloudCover"];
 export type Strike = DataSchemas["schemas"]["Strike"];
 export type Mesocyclone = DataSchemas["schemas"]["Mesocyclone"];
 export type CellTrack = DataSchemas["schemas"]["TrackFeature"];
@@ -652,6 +655,22 @@ export function fetchCappi(km: keyof typeof CAPPI_ROUTES, nanobar?: Progress) {
     nanobar,
     route,
     () => apiClient.GET(route, {}),
+    { optional: true },
+  );
+}
+
+/**
+ * The satellites' newest cloud cover, a frame per satellite, or with `at`
+ * (unix seconds) the one seen at or before it: where there is cloud, its
+ * top's height (`height-64m-u8`), and the words its licence asks to be shown
+ * with it. `optional`: 404 on a backend that does not make it, and before
+ * it began.
+ */
+export function fetchCloudCover(nanobar?: Progress, at?: number) {
+  return request(
+    nanobar,
+    "/v3/radar/cloudcover",
+    () => apiClient.GET("/v3/radar/cloudcover", at === undefined ? {} : { params: { query: { at } } }),
     { optional: true },
   );
 }

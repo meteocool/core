@@ -123,6 +123,7 @@ import type { BoxPart } from "../lib/volumeBox";
 import { cameraOf, farToNear } from "../lib/drawOrder";
 import { stormsOf, tileEdges, type TileEdges } from "../lib/tileStorms";
 import type { Cutaway, CutawayHeader } from "../lib/cellCutaway";
+import type { CloudDeck } from "../lib/cloudDeck";
 import { dbzColour } from "../lib/cellVolume";
 import { HULL_TINT, SHELL_STEP, SHELL_TOP, STYLE_FIELD } from "../lib/cloudStyle";
 import type { CloudStyle } from "../lib/cloudStyle";
@@ -1314,6 +1315,14 @@ export interface ScenicPass {
     cores: readonly StormCore[], low: number, reachKm: number, ramp: WebGLTexture,
     mapWidth: number, mapHeight: number, scale: number,
   ): void;
+  /**
+   * The satellite's cloud deck (`CloudsLayer.setDeck`), opaque, into
+   * whatever the clouds are about to be drawn into, `width` by `height`: its
+   * bases worked out from `stationM`, metres above the sea, and its rays
+   * stepped `share` as finely as at full detail. Before the clouds, which
+   * are drawn over it.
+   */
+  drawDeck(deck: CloudDeck, stationM: number, main: Mat4, width: number, height: number, share: number): void;
   dispose(): void;
 }
 
@@ -1411,6 +1420,14 @@ export interface CloudsLayer extends CustomLayerInterface {
    */
   setGlow(glow: { lon: number; lat: number; km: number; brightness: number } | null): void;
   /**
+   * The satellite's cloud deck, drawn under the storms wherever it measured
+   * a cloud top, from a base worked out from `stationM`, where the stations
+   * put the clouds' base, metres above the sea (lib/cloudDeck.ts); none for
+   * null. Drawn by a scenic sky's pass alone (`ScenicPass.drawDeck`), so only
+   * in a flight, and even with no storm to draw.
+   */
+  setDeck(deck: CloudDeck | null, stationM: number): void;
+  /**
    * March the clouds in this share of their usual steps, 1 down to a half
    * or so: coarser, and that much cheaper, for a view that has to keep
    * moving. At 0 they are not drawn at all. And a scenic sky's clouds in a
@@ -1490,6 +1507,9 @@ export function makeCloudsLayer(
   let cutAt: readonly [number, number] | null = null;
   let inspection: { key: string; style: CloudStyle | null; peel: number; at?: readonly [number, number] } | null = null;
   let glow: [number, number, number, number] = [0, 0, 0, 0];
+  /** The satellite's cloud deck, and the stations' base its own bases are worked out from; see `setDeck`. */
+  let deck: CloudDeck | null = null;
+  let deckStationM = 0;
   let detail = 1;
   let colormap = initialColormap;
   let style = initialStyle;
@@ -1906,6 +1926,13 @@ export function makeCloudsLayer(
       if (map?.getContainer().isConnected) map.triggerRepaint();
     },
 
+    setDeck(next, stationM) {
+      if (next === deck && stationM === deckStationM) return;
+      deck = next;
+      deckStationM = stationM;
+      if (map?.getContainer().isConnected) map.triggerRepaint();
+    },
+
     setDetail(share, scale = 0.5) {
       // Nothing, for a view that cloud round the eye hides altogether.
       const next = share <= 0 ? 0 : Math.min(Math.max(share, 0.4), 1);
@@ -1958,7 +1985,9 @@ export function makeCloudsLayer(
       if (scenicProgram && scenicPass && detail > 0) scenicPass.drawSun(options.defaultProjectionData.mainMatrix);
       // Not drawn, the clouds are hidden by cloud round the eye; a storm seen through is to be seen through that too.
       const hidden = detail <= 0;
-      if (!clouds.size || (hidden && !(scenicPass && inspection?.style === null))) return;
+      // The satellite's deck is drawn on a day with no storm at all, which is when it is most of the sky.
+      const decked = deck !== null && scenicPass !== null && !hidden;
+      if ((!clouds.size && !decked) || (hidden && !(scenicPass && inspection?.style === null))) return;
       // `mainMatrix`, the one documented to take spherical mercator; see the
       // model matrix above for the space the boxes are built in.
       const main = options.defaultProjectionData.mainMatrix;
@@ -1972,6 +2001,8 @@ export function makeCloudsLayer(
         ? scenicPass.begin(mapWidth, mapHeight, scenicScale) : null;
       const width = apart ? apart.width : mapWidth;
       const height = apart ? apart.height : mapHeight;
+      // Under the clouds, which are drawn over it.
+      if (decked) scenicPass!.drawDeck(deck!, deckStationM, main, width, height, detail);
 
       // Far to near, down the tiles' quadtree from where the camera stands,
       // and by where each box's middle lands in clip space where it cannot

@@ -1,16 +1,18 @@
 /**
  * What a scenic sky draws besides its clouds' shape (cellVolumeLayer's
  * `ScenicPass`): its sun, the smaller picture its clouds are drawn in
- * before they are laid over the map, and the core of a storm seen through,
- * over its cloud.
+ * before they are laid over the map, the core of a storm seen through,
+ * over its cloud, and the satellite's cloud deck under them all.
  *
  * Studio's flight has such a sky and brings this with it: the storm layer
  * is the map's, loaded by everyone who opens it, and none of this is.
  */
 import type { Cutaway } from "../lib/cellCutaway";
+import { DECK_BASE_GLSL, DECK_CEILING_M, type CloudDeck } from "../lib/cloudDeck";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
-import { apply, compile, depthRangeSet, invert, screenRect, type Mat4, type ScenicPass } from "./cellVolumeLayer";
+import { apply, compile, depthRangeSet, invert, multiply, screenRect, type Mat4, type ScenicPass } from "./cellVolumeLayer";
+import { VERTICAL_SCALE } from "./terrain";
 
 /*
  * The sun: a disc and its glare, in the open sky only.
@@ -216,6 +218,121 @@ void main() {
 /** Where the sun of the white cloud stands (the cloud shader's `SUN`), and of the glitter on the flight's water: east, north and up. */
 export const SUN_DIRECTION: [number, number, number] = [-0.8, -0.25, 0.55];
 
+/*
+ * The satellite's cloud deck (lib/cloudDeck.ts): an opaque white slab over
+ * every place it measured a cloud top, from the base made up for it to that
+ * top.
+ *
+ * Drawn first, into whatever the clouds are drawn into, and the radar's
+ * clouds over it: where the radar has echo its cloud is drawn as it always
+ * was. Neither writes depth, so from above the deck a shower under it still
+ * shows through.
+ *
+ * One pass over the whole picture. Each ray is stepped through the box the
+ * deck is in, finely near the eye and coarsely further on, and stops at the
+ * first step whose heights overlap the slab under it: a thin sheet seen
+ * steeply is crossed within one step, and is found all the same. One
+ * lookup a step, the top and whether there is cloud; the base is worked
+ * out from the top (`deckBase`), as the flight's own clouds' is from the
+ * stations.
+ *
+ * The box is the block of tiles the deck covers, from the sea up, in the
+ * map's Mercator units. A Mercator unit upwards is more metres the nearer
+ * the equator, which over a block a thousand kilometres from north to
+ * south differs by a fifth: each step's height is worked out at its own
+ * latitude.
+ */
+/** How the deck is drawn: steps along a ray at most, and how bright its top (by how it faces the sun) and its underside are. */
+const DECK = { steps: 24, top: "0.8", sunlit: "0.36", under: "0.74" } as const;
+
+/** MapLibre's Earth, round which a Mercator unit is so many metres. */
+const EARTH_CIRCUMFERENCE_M = 2 * Math.PI * 6371008.8;
+
+const DECK_FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D uDeck;
+uniform mat4 uInverse;
+uniform mat4 uForward;
+uniform vec2 uViewport;
+uniform vec2 uDepthRange;
+// The block's north edge and how far it reaches south, in Mercator; and its highest top, in its box.
+uniform vec3 uBlock;
+// Metres up the box's height is at the north edge, over that latitude's cosine.
+uniform float uCeiling;
+uniform float uStation;
+uniform float uSteps;
+uniform float uTexelM;
+uniform vec3 uSun;
+out vec4 colour;
+${DECK_BASE_GLSL}
+
+vec3 unproject(vec2 ndc, float z) {
+  vec4 p = uInverse * vec4(ndc, z, 1.0);
+  return p.xyz / p.w;
+}
+
+// How high a point of the box is, metres above the sea: its latitude's cosine is one over the cosh of its Mercator y.
+float metres(vec3 p) {
+  return p.z * uCeiling / cosh(3.14159265 * (1.0 - 2.0 * (uBlock.x + p.y * uBlock.y)));
+}
+
+void main() {
+  vec2 ndc = (gl_FragCoord.xy / uViewport) * 2.0 - 1.0;
+  vec3 origin = unproject(ndc, -1.0);
+  vec3 ray = unproject(ndc, 1.0) - origin;
+  vec3 a = -origin / ray;
+  vec3 b = (vec3(1.0, 1.0, uBlock.z) - origin) / ray;
+  vec3 low = min(a, b), high = max(a, b);
+  float near = max(max(max(low.x, low.y), low.z), 0.0);
+  float far = min(min(min(high.x, high.y), high.z), 1.0);
+  if (far <= near) discard;
+
+  float was = near;
+  vec3 from = origin + ray * near;
+  float fromM = metres(from);
+  for (float i = 1.0; i <= ${DECK.steps}.0; i += 1.0) {
+    if (i > uSteps) break;
+    float share = i / uSteps;
+    float t = near + (far - near) * share * share;
+    vec3 to = origin + ray * t;
+    float toM = metres(to);
+    vec2 cell = texture(uDeck, 0.5 * (from.xy + to.xy)).rg;
+    float top = cell.r * ${DECK_CEILING_M}.0;
+    float base = deckBase(top, uStation);
+    if (cell.g > 0.5 && max(fromM, toM) >= base && min(fromM, toM) <= top) {
+      /* In through its top from above or through its base from below, at
+         where the ray crosses it. A step that began level with the slab
+         came in through its side, or passed over a lower top a step ago
+         and is under this one's now, which far off, where the steps are
+         long, is most of a deck seen from above: lit as its top to a ray
+         going down and as its underside to one going up, so the deck is
+         one white and not striped by where the steps fell. */
+      float at = was;
+      if (fromM > top) at = mix(was, t, (fromM - top) / (fromM - toM));
+      else if (fromM < base) at = mix(was, t, (base - fromM) / (toM - fromM));
+      float shade = ${DECK.under};
+      if (fromM > top || (fromM >= base && toM <= fromM)) {
+        vec3 hit = origin + ray * at;
+        // Its slope from the tops either side, east and south, a texel apart.
+        vec2 apart = 1.0 / vec2(textureSize(uDeck, 0));
+        float east = (texture(uDeck, hit.xy + vec2(apart.x, 0.0)).r - texture(uDeck, hit.xy - vec2(apart.x, 0.0)).r) * ${DECK_CEILING_M}.0;
+        float south = (texture(uDeck, hit.xy + vec2(0.0, apart.y)).r - texture(uDeck, hit.xy - vec2(0.0, apart.y)).r) * ${DECK_CEILING_M}.0;
+        vec3 normal = normalize(vec3(-east, south, 2.0 * uTexelM));
+        shade = min(${DECK.top} + ${DECK.sunlit} * max(dot(normal, uSun), 0.0), 1.0);
+      }
+      // The ground hides it, as it does the clouds.
+      vec4 clip = uForward * vec4(origin + ray * at, 1.0);
+      gl_FragDepth = mix(uDepthRange.x, uDepthRange.y, clamp(0.5 + 0.5 * clip.z / clip.w, 0.0, 1.0));
+      colour = vec4(vec3(shade), 1.0);
+      return;
+    }
+    was = t;
+    from = to;
+    fromM = toM;
+  }
+  discard;
+}`;
+
 function link(context: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
   const program = context.createProgram()!;
   context.attachShader(program, compile(context, context.VERTEX_SHADER, vertex));
@@ -301,6 +418,14 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   let over: { framebuffer: WebGLFramebuffer; picture: WebGLTexture } | false | null = null;
   /** The map's size, while a frame's cores wait in that picture to be laid over it; see `layCoresLate`. */
   let waiting: { width: number; height: number } | null = null;
+  /**
+   * The deck's shader, made the first time there is a deck to draw, `false`
+   * once a machine would not build it; its picture, and the deck that is up in it.
+   */
+  let deckProgram: WebGLProgram | false | null = null;
+  const deckUniforms = new Map<string, WebGLUniformLocation | null>();
+  let deckTexture: WebGLTexture | null = null;
+  let deckUp: CloudDeck | null = null;
 
   function drop(): void {
     if (over) {
@@ -549,12 +674,83 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (!asked) layWaiting();
     },
 
+    drawDeck(deck, stationM, main, width, height, share) {
+      if (deckProgram === null) {
+        try {
+          deckProgram = link(context, LAY_VERTEX, DECK_FRAGMENT);
+        } catch (error) {
+          // The radar's clouds are drawn all the same, without it.
+          console.warn("The satellite's cloud deck would not compile", error);
+          deckProgram = false;
+        }
+      }
+      if (!deckProgram) return;
+      const program = deckProgram;
+      const at = (name: string) => {
+        if (!deckUniforms.has(name)) deckUniforms.set(name, context.getUniformLocation(program, name));
+        return deckUniforms.get(name) ?? null;
+      };
+      // The box: the block, from the sea up to the most a tile can say, as tall as the map draws the world.
+      const [west, north, east, south] = deck.bounds;
+      const cosine = (y: number) => 1 / Math.cosh(Math.PI * (1 - 2 * y));
+      const tall = (DECK_CEILING_M * VERTICAL_SCALE) / (EARTH_CIRCUMFERENCE_M * cosine(north));
+      const forward = multiply(main, [
+        east - west, 0, 0, 0,
+        0, south - north, 0, 0,
+        0, 0, tall, 0,
+        west, north, 0, 1,
+      ]);
+      const inverse = invert(forward);
+      if (!inverse) return;
+      context.activeTexture(context.TEXTURE0);
+      if (deckUp !== deck) {
+        deckTexture ??= context.createTexture()!;
+        context.bindTexture(context.TEXTURE_2D, deckTexture);
+        context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
+        context.texImage2D(context.TEXTURE_2D, 0, context.RG8, deck.size, deck.size, 0, context.RG, context.UNSIGNED_BYTE, deck.texels);
+        // Smoothed: where cloud ends is where its second byte is halfway, between texels, not along their edges.
+        context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.LINEAR);
+        context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, context.LINEAR);
+        context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_S, context.CLAMP_TO_EDGE);
+        context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_T, context.CLAMP_TO_EDGE);
+        deckUp = deck;
+      }
+      context.useProgram(program);
+      context.bindTexture(context.TEXTURE_2D, deckTexture);
+      context.uniform1i(at("uDeck"), 0);
+      context.uniformMatrix4fv(at("uForward"), false, new Float32Array(forward));
+      context.uniformMatrix4fv(at("uInverse"), false, new Float32Array(inverse));
+      context.uniform2f(at("uViewport"), width, height);
+      const [depthNear, depthFar] = depthRangeSet(map, context);
+      context.uniform2f(at("uDepthRange"), depthNear, depthFar);
+      context.uniform3f(at("uBlock"), north, south - north, deck.highestM / DECK_CEILING_M);
+      context.uniform1f(at("uCeiling"), DECK_CEILING_M / cosine(north));
+      context.uniform1f(at("uStation"), stationM);
+      context.uniform1f(at("uSteps"), Math.max(12, Math.round(DECK.steps * share)));
+      context.uniform1f(at("uTexelM"), ((east - west) / deck.size) * EARTH_CIRCUMFERENCE_M * cosine((north + south) / 2));
+      const [sunEast, sunNorth, sunUp] = SUN_DIRECTION;
+      const length = Math.hypot(sunEast, sunNorth, sunUp);
+      context.uniform3f(at("uSun"), sunEast / length, sunNorth / length, sunUp / length);
+      // Opaque, over the ground's depths and writing none, as the clouds are drawn after it.
+      context.disable(context.BLEND);
+      context.disable(context.SCISSOR_TEST);
+      context.disable(context.CULL_FACE);
+      context.enable(context.DEPTH_TEST);
+      context.depthFunc(context.LESS);
+      context.depthMask(false);
+      context.drawArrays(context.TRIANGLES, 0, 3);
+      context.bindTexture(context.TEXTURE_2D, null);
+    },
+
     dispose() {
       if (layLate === layWaiting) layLate = null;
       drop();
       context.deleteProgram(sunProgram);
       context.deleteProgram(layProgram);
       if (coreProgram) context.deleteProgram(coreProgram);
+      if (deckProgram) context.deleteProgram(deckProgram);
+      if (deckTexture) context.deleteTexture(deckTexture);
+      deckUp = null;
     },
   };
 }

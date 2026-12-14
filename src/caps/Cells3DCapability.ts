@@ -16,7 +16,9 @@ import { placeNameKeys } from "../layers/placeName";
 import { chooseLocale } from "../locale/choose";
 import { t } from "../locale/t";
 import { locale } from "svelte-i18n";
-import { blitzortungAttribution, dwdAttribution, imprintAttribution, versatilesAttribution } from "../layers/attributions";
+import {
+  blitzortungAttribution, dwdAttribution, imprintAttribution, satelliteAttribution, versatilesAttribution,
+} from "../layers/attributions";
 import {
   installSatelliteProtocol, SATELLITE_MAX_ZOOM, SATELLITE_PROTOCOL_TILES, satelliteTheme3d,
 } from "../layers/satellite";
@@ -49,6 +51,7 @@ import { framingCamera } from "../lib/stormFrame";
 import { DIM_UNOPENABLE, isFaint, makeCloudsLayer } from "../layers/cellVolumeLayer";
 import type { CloudsLayer } from "../layers/cellVolumeLayer";
 import type { Cutaway } from "../lib/cellCutaway";
+import type { CloudDeck } from "../lib/cloudDeck";
 import { isSuccessor } from "../lib/cloudSuccession";
 import { dbzStops, RING_ALPHAS } from "../lib/cellVolume";
 import { fetchCellTrack, fetchCurrentCells, fetchCurrentVolumes, quietly } from "../api";
@@ -430,6 +433,10 @@ const placed = (path: string, at: { network?: string | null; tile?: readonly num
 
 /** Every storm core with a volume: its box's outline, and the box to tap it by. */
 const CLOUD_SOURCE = "clouds";
+
+/** Nothing to draw: the satellite's cloud deck's credit, with a layer so the map's corner names it; see `applyDeckCredit`. */
+const DECK_CREDIT_SOURCE = "cloud-deck-credit";
+const DECK_CREDIT_LAYER = "cloud-deck-credit";
 
 /** The outline of the box a storm's cutaway raymarches, on the ground. */
 const CLOUD_BOX = "cloud-box";
@@ -1098,6 +1105,10 @@ export default class Cells3DCapability extends Capability {
   /** Where a flight's clouds begin, kilometres above the sea; see `setCloudBase`. */
   private cloudBaseKm = 1.5;
 
+  /** The satellite's cloud deck under a flight's clouds, and the credit the map's corner has for it; see `setCloudDeck`. */
+  private cloudDeck: CloudDeck | null = null;
+  private deckCredit: string | null = null;
+
   /** Whether a flight has taken the radar's picture off the ground; see `setRadarOnGround`. */
   private radarOffGround = false;
   /**
@@ -1455,6 +1466,8 @@ export default class Cells3DCapability extends Capability {
         // The sky is the style's, and a new style has none; nor the aircraft, a layer of the old one.
         if (gl.getLayer(AIRCRAFT_LAYER)) gl.removeLayer(AIRCRAFT_LAYER);
         this.aircraftLayer = null;
+        // The deck's credit went with the style's sources.
+        this.applyDeckCredit(gl);
         if (this.flight) {
           gl.setSky(FLIGHT_SKY);
           this.ensureAircraft(gl);
@@ -2751,6 +2764,7 @@ export default class Cells3DCapability extends Capability {
     layer.setPeel(get(peelLevel), get(peelManual));
     // A flight under way has its own sky, and a layer made anew in it (a style change) is to have it too.
     layer.setScenic(this.flightSupport?.cloudscape(this.cloudBaseKm) ?? null, this.flightSupport?.makeScenicPass);
+    layer.setDeck(this.cloudDeck, this.cloudBaseKm * 1000);
     layer.setPaint(this.paint);
     gl.addLayer(layer);
     this.cloudsLayer = layer;
@@ -3380,6 +3394,7 @@ export default class Cells3DCapability extends Capability {
     this.flight = null;
     this.flightSupport = null;
     this.cloudsLayer?.setScenic(null);
+    this.setCloudDeck(null);
     this.flightPose = null;
     this.flightLooking = null;
     this.aircraftView = null;
@@ -3512,6 +3527,33 @@ export default class Cells3DCapability extends Capability {
     if (Math.abs(km - this.cloudBaseKm) < 0.05) return;
     this.cloudBaseKm = km;
     if (this.flightSupport) this.cloudsLayer?.setScenic(this.flightSupport.cloudscape(km), this.flightSupport.makeScenicPass);
+    this.cloudsLayer?.setDeck(this.cloudDeck, km * 1000);
+  }
+
+  /** The satellite's cloud deck under a flight's clouds, its bases from where the stations put theirs; none for null, and none outside a flight. */
+  setCloudDeck(deck: CloudDeck | null): void {
+    const next = this.flight ? deck : null;
+    if (next === this.cloudDeck) return;
+    this.cloudDeck = next;
+    this.cloudsLayer?.setDeck(next, this.cloudBaseKm * 1000);
+    if (this.gl && this.styleReady) this.applyDeckCredit(this.gl);
+  }
+
+  /**
+   * The deck's credit in the map's corner while it is drawn, which a flight
+   * reads onto its own card of credits. The corner names a source only while
+   * a layer of it is on the map: the credit's has one that draws nothing.
+   */
+  private applyDeckCredit(gl: GlMap): void {
+    const credit = this.cloudDeck ? satelliteAttribution(this.cloudDeck.credit) : null;
+    const there = gl.getSource(DECK_CREDIT_SOURCE) !== undefined;
+    if (there === (credit !== null) && credit === this.deckCredit) return;
+    if (gl.getLayer(DECK_CREDIT_LAYER)) gl.removeLayer(DECK_CREDIT_LAYER);
+    if (there) gl.removeSource(DECK_CREDIT_SOURCE);
+    this.deckCredit = credit;
+    if (credit === null) return;
+    gl.addSource(DECK_CREDIT_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: credit });
+    gl.addLayer({ id: DECK_CREDIT_LAYER, type: "fill", source: DECK_CREDIT_SOURCE, paint: { "fill-opacity": 0 } });
   }
 
   /**

@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { crc32, deflateSync } from "node:zlib";
+import {
+  DECK_BASE_GLSL, DECK_CEILING_M, DECK_STEP_M, deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
+  deckTiles, deckZoom,
+} from "../../src/lib/cloudDeck.ts";
+import { decodeValuePng } from "../../src/lib/valuePng.ts";
+
+/**
+ * The satellite's cloud deck as a flight draws it (lib/cloudDeck.ts): the
+ * tiles round the aircraft, put together into one picture, and the base
+ * each top is drawn down to.
+ *
+ * Munich on 2026-12-11 at 13:00Z is the day it is for: a deck over nearly
+ * all of Bavaria with its top about 2.6 km up, and rain under a fifth of it.
+ */
+
+/** A greyscale PNG of `values`, `width` wide, as the backend writes a value tile: one unfiltered row after another. */
+function png(values: Uint8Array, width: number): ArrayBuffer {
+  const chunk = (type: string, body: Uint8Array) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length);
+    head.write(type, 4, "latin1");
+    const tail = Buffer.alloc(4);
+    tail.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), body])));
+    return Buffer.concat([head, body, tail]);
+  };
+  const height = values.length / width;
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 0, 0, 0, 0], 8);
+  const rows = Buffer.alloc(height * (width + 1));
+  for (let y = 0; y < height; y += 1) rows.set(values.subarray(y * width, (y + 1) * width), y * (width + 1) + 1);
+  const file = Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", new Uint8Array(0)),
+  ]);
+  return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
+}
+
+/** Munich's deck: its top 2.6 km up, the nearest 64 m step to it. */
+const MUNICH_TOP = Math.round(2600 / DECK_STEP_M);
+
+test("a tile's bytes are a cloud top in 64 m steps above the sea, 0 for none", async () => {
+  // A 4x4 tile: Munich's deck on its left half, a 9 km anvil top in one corner, clear on the right.
+  const values = new Uint8Array([
+    MUNICH_TOP, MUNICH_TOP, 0, 0,
+    MUNICH_TOP, MUNICH_TOP, 0, 0,
+    MUNICH_TOP, MUNICH_TOP, 0, 0,
+    MUNICH_TOP, MUNICH_TOP, 0, 141,
+  ]);
+  const decoded = await decodeValuePng(png(values, 4));
+  assert.equal(decoded.width, 4);
+  const { texels, size, highestM } = deckMosaic([decoded.values, null, null, null], 4);
+  assert.equal(size, 8);
+  assert.equal(highestM, 141 * DECK_STEP_M);
+  assert.equal(texels[0] * DECK_STEP_M, 2624);
+  // Cloud where the tile has a top, none where it has not, and none in the tiles not there.
+  const cloudy = (x: number, y: number) => texels[(y * size + x) * 2 + 1] === 255;
+  assert.deepEqual([0, 1, 2, 3].map((x) => cloudy(x, 0)), [true, true, false, false]);
+  assert.equal(cloudy(3, 3), true);
+  assert.equal(cloudy(4, 0), false);
+  assert.equal(cloudy(0, 4), false);
+});
+
+test("a clear texel beside cloud carries its top, so a smoothed edge is level and not a slope to the ground", () => {
+  const tile = new Uint8Array(16);
+  tile[5] = 40;
+  tile[6] = 44;
+  const { texels, size } = deckMosaic([tile, null, null, null], 4);
+  const at = (x: number, y: number) => (y * size + x) * 2;
+  // Beside both: the mean of the two.
+  assert.equal(texels[at(1, 0)], 42);
+  assert.equal(texels[at(1, 0) + 1], 0);
+  // Beside the first alone.
+  assert.equal(texels[at(0, 0)], 40);
+  // Two away from either: nothing.
+  assert.equal(texels[at(0, 3)], 0);
+  // The cloud's own are its own.
+  assert.equal(texels[at(1, 1)], 40);
+  assert.equal(texels[at(2, 1)], 44);
+});
+
+test("the four tiles are put together from the north-west, row by row", () => {
+  const filled = (step: number) => new Uint8Array(4).fill(step);
+  const { texels, size } = deckMosaic([filled(10), filled(20), filled(30), filled(40)], 2);
+  const top = (x: number, y: number) => texels[(y * size + x) * 2];
+  assert.deepEqual([top(0, 0), top(3, 0), top(0, 3), top(3, 3)], [10, 20, 30, 40]);
+});
+
+test("nowhere cloudy, the deck reaches nowhere up", () => {
+  assert.equal(deckMosaic([new Uint8Array(4), null, null, null], 2).highestM, 0);
+});
+
+test("a deck is the two by two tiles whose middle is nearest the aircraft", () => {
+  // Munich, at zoom 5 in tile 17, 11: the block from 16, 10, whose middle is a tenth of a tile away.
+  assert.deepEqual(deckBlock(11.7, 48.0, 5), { z: 5, x: 16, y: 10 });
+  const [west, north, east, south] = deckBounds(deckBlock(11.7, 48.0, 5));
+  const x = (11.7 + 180) / 360;
+  const phi = (48 * Math.PI) / 180;
+  const y = (1 - Math.log(Math.tan(phi) + 1 / Math.cos(phi)) / Math.PI) / 2;
+  // Never within half a tile (a 64th of the world at zoom 5) of an edge.
+  for (const room of [x - west, east - x, y - north, south - y]) assert.ok(room >= 1 / 64, `${room}`);
+  // Kept to the world's tiles at its edge.
+  assert.deepEqual(deckBlock(-179.9, 0.1, 5), { z: 5, x: 0, y: 15 });
+  assert.deepEqual(deckBlock(179.9, 0.1, 5), { z: 5, x: 30, y: 15 });
+});
+
+test("a tile the frame's index says it has not is clear, and not asked for", () => {
+  // Rows 21 and 20 by the URL's TMS numbering are rows 10 and 11; two of the four tiles exist, one in each.
+  const index = { "5": { x: 16, y: 20, w: 2, h: 2, bits: "kA==" } };
+  assert.deepEqual(deckTiles({ z: 5, x: 16, y: 10 }, index), [
+    null, { z: 5, x: 17, y: 10, tmsY: 21 },
+    { z: 5, x: 16, y: 11, tmsY: 20 }, null,
+  ]);
+  // Without an index every tile may exist.
+  assert.equal(deckTiles({ z: 5, x: 16, y: 10 }, null).filter(Boolean).length, 4);
+});
+
+test("the deck is made at the deepest zoom its frame has, from the frame that has tiles round the aircraft", () => {
+  const munich = { "5": { x: 16, y: 20, w: 2, h: 2, bits: "8A==" }, "4": { x: 8, y: 10, w: 1, h: 1, bits: "gA==" } };
+  const elsewhere = { "5": { x: 0, y: 0, w: 1, h: 1, bits: "gA==" } };
+  assert.equal(deckZoom(munich), 5);
+  assert.equal(deckZoom(null), 5);
+  const frame = (tiles: object, encoding = "height-64m-u8") => ({ top: { tiles, values: { encoding } } });
+  const [far, near, other] = [frame(elsewhere), frame(munich), frame(munich, "fraction-u8")];
+  assert.equal(deckFrame([far, near], 11.7, 48.0), near);
+  // Only the encoding it reads.
+  assert.equal(deckFrame([other], 11.7, 48.0), null);
+  assert.equal(deckFrame([far], 11.7, 48.0), null);
+});
+
+test("a deck deep enough to reach the stations' base begins there, as the radar's clouds do", () => {
+  // Munich's 2.6 km top, a middle cloud a kilometre deep, under a base the stations put at 1.8 km.
+  assert.equal(deckBaseM(2600, 1800), 1800);
+  // A low cloud, 600 m deep, its top at 1.9 km over a 1.5 km base.
+  assert.equal(deckBaseM(1900, 1500), 1500);
+});
+
+test("a deck too thin to reach it is a sheet under its top, its depth by how high it is", () => {
+  assert.equal(deckBaseM(2600, 1200), 1600);
+  assert.equal(deckBaseM(9000, 1500), 7500);
+  assert.deepEqual([1999, 2000, 5999, 6000].map(deckDepthM), [600, 1000, 1000, 1500]);
+});
+
+test("a top under the stations' base is trusted, a sheet 200 m thick under it", () => {
+  // Fog or stratus at 1.2 km with the stations' cumulus base at 1.5 km.
+  assert.equal(deckBaseM(1200, 1500), 1000);
+  assert.equal(deckBaseM(300, 1500), 100);
+});
+
+test("the shader works the base out from the same numbers", () => {
+  for (const number of ["2000.0", "600.0", "6000.0", "1000.0", "1500.0", "200.0"]) {
+    assert.ok(DECK_BASE_GLSL.includes(number), number);
+  }
+  assert.equal(DECK_CEILING_M, 255 * 64);
+});

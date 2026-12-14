@@ -12,6 +12,8 @@ import { writable } from "svelte/store";
 export interface FlightSettings {
   /** Beams from the radars that saw a storm to its mark while it is looked into (radarRays.ts). */
   radarBeams: boolean;
+  /** The cloud a satellite measured where the radar saw none, as a deck under the radar's clouds (cloudCover.ts). */
+  satelliteClouds: boolean;
   /** How loud the music plays, the menus' and the flight's, 0 to 1 of as loud as it is mixed (soundtrack.ts). */
   musicVolume: number;
   /** How loud the aircraft and the weather sound, the cockpit's alerts and calls with them, 0 to 1 (sound.ts). */
@@ -19,7 +21,7 @@ export interface FlightSettings {
 }
 
 /** As a first flight has them. */
-export const DEFAULT_SETTINGS: FlightSettings = { radarBeams: false, musicVolume: 1, soundVolume: 1 };
+export const DEFAULT_SETTINGS: FlightSettings = { radarBeams: false, satelliteClouds: false, musicVolume: 1, soundVolume: 1 };
 
 /** What the settings are kept under. */
 export const SETTINGS_KEY = "meteoairSettings";

@@ -37,6 +37,7 @@ import { chooseApproach, towards } from "./spawn";
 import type { Approach } from "./spawn";
 import { USUAL_BASE_KM } from "./cloudBase";
 import { cloudBaseAt } from "./stationAir";
+import { CloudCover } from "./cloudCover";
 import { EXHAUSTS, SEAT, SUN, throughWindows, WHEELS_BELOW_M } from "./cockpit";
 import { FLIGHT_SUPPORT } from "./support";
 import { coresOf, echoTop, flatOffset, MARK_APART_KM, MARK_REACH_KM, markAltitude, marksNear, MARKS_SHOWN } from "./marks";
@@ -510,6 +511,8 @@ export class Pilot {
   private sharpness = new Sharpness(1);
   /** When the cloud base was last asked for, seconds flown; see `findBase`. */
   private baseAt = 0;
+  /** The satellite's cloud cover round the aircraft, drawn as a deck under the radar's clouds. */
+  private readonly cloudCover = new CloudCover((deck) => this.stage.setCloudDeck(deck));
   private terrain = false;
   /** Where a fade is: seconds into it, and whether the aircraft has been put back yet. */
   private fading: { at: number; moved: boolean } | null = null;
@@ -551,6 +554,8 @@ export class Pilot {
   private raysSince = 0;
   /** Whether the reader has the beams drawn at all (settings.ts), and letting go of the settings at landing. */
   private radarBeams = false;
+  /** Whether the satellite's cloud deck is asked for and drawn (settings.ts). */
+  private satelliteClouds = false;
   private unsubscribeSettings: (() => void) | null = null;
   /** Where the cut through it stands, once it has been cut open; see cut.ts. */
   private cutSetting: CutSetting = UNSET_CUT;
@@ -626,6 +631,9 @@ export class Pilot {
       // Turned on with a storm already looked into, its beams grow out from it as if it had just been picked.
       if (settings.radarBeams && !this.radarBeams) this.raysSince = this.telemetry.time;
       this.radarBeams = settings.radarBeams;
+      this.satelliteClouds = settings.satelliteClouds;
+      // Switched off, its deck goes at once; switched on, it is asked for with the next slow look round.
+      if (!settings.satelliteClouds) this.cloudCover.rest();
     });
     document.addEventListener("visibilitychange", this.hidden);
     window.addEventListener("pagehide", this.away);
@@ -660,6 +668,7 @@ export class Pilot {
     for (const timer of this.thunder) clearTimeout(timer);
     this.thunder = [];
     this.stage.setFlightWeather(null);
+    this.cloudCover.stop();
     this.stage.setFlying(false);
     studioFlying.set(false);
     flightStatus.set(INITIAL_FLIGHT_STATUS);
@@ -1844,6 +1853,7 @@ export class Pilot {
     const telemetry = this.telemetry;
     this.slowAt = telemetry.time;
     if (telemetry.time - this.baseAt >= BASE_S) this.findBase();
+    if (this.satelliteClouds) this.cloudCover.near(telemetry.state.lon, telemetry.state.lat, telemetry.time);
     const warp = get(flightStatus).warp ? WARP : 1;
     this.terrain = terrainAhead(telemetry.state, (lon, lat) => this.stage.groundElevation(lon, lat), warp);
     telemetry.storms = this.stage.stormTiles();

@@ -5,7 +5,7 @@ import {
   ATTRIBUTION_ORDER, blitzortungAttribution, chmiAttribution, dhmzAttribution, dmiAttribution, dwdAttribution,
   fmiAttribution, imgwAttribution, imprintAttribution, kaurAttribution, knmiAttribution, lhmtAttribution,
   meteoSwissAttribution, metEireannAttribution, metNorwayAttribution, orderAttributions, osmAttribution,
-  protomapsAttribution, rmiVmmAttribution, shmuAttribution, smhiAttribution,
+  protomapsAttribution, rmiVmmAttribution, satelliteAttribution, shmuAttribution, smhiAttribution,
 } from "../../src/layers/attributions.ts";
 
 /**
@@ -120,4 +120,22 @@ test("Ireland's entry makes Met Éireann's five statements", () => {
   assert.match(ireland, /Creative Commons Attribution 4\.0 International licence/);
   assert.match(ireland, /has been modified/);
   assert.match(ireland, /does not accept any liability whatsoever/);
+});
+
+/**
+ * The satellite's cloud cover comes with its credit, in its licence's words,
+ * which the corner shows as they are, as text; the imprint names who made it
+ * and links the licence.
+ */
+test("the satellite's credit is shown as its words say, and the imprint links its licence", () => {
+  const credit = "Contains modified EUMETSAT Meteosat data 2026, processed by KNMI (MTG-CPP), CC BY 4.0";
+  assert.equal(satelliteAttribution(credit), credit);
+  assert.equal(satelliteAttribution("<b>A&B</b>"), "&lt;b&gt;A&amp;B&lt;/b&gt;");
+  const imprint = readFileSync(new URL("../../imprint.html", import.meta.url), "utf8");
+  const data = imprint.slice(imprint.indexOf("id=\"data\""), imprint.indexOf("id=\"software\""));
+  const satellite = (data.split("<li>").find((li) => li.trim().startsWith("Satellite clouds")) ?? "").replace(/\s+/g, " ");
+  for (const href of ["https://www.eumetsat.int/", "https://dataplatform.knmi.nl/", "https://creativecommons.org/licenses/by/4.0/"]) {
+    assert.ok(satellite.includes(`href="${href}"`), `imprint.html's satellite entry does not link ${href}`);
+  }
+  assert.match(satellite, /contains modified/);
 });
