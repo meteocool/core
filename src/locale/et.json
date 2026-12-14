@@ -831,9 +831,6 @@
       "no_sample": "näidis puudub"
     }
   },
-  "notice": {
-    "no_webgl": "Vihmaradarit ei saa kuvada: see brauser ei toeta WebGL-i. iPhone'is või iPadis lülitab Lockdown Mode selle välja."
-  },
   "share": {
     "share": "Jaga",
     "title": "meteocooli ilmaradar",

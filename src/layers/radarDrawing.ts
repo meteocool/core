@@ -1,10 +1,12 @@
 import type Map from "ol/Map";
 import type { Extent } from "ol/extent";
-import TileLayer from "./webglTile";
+import type BaseLayer from "ol/layer/Base";
+import TileLayer, { webglSupported } from "./webglTile";
+import { paintedLayer } from "./paintedTiles";
 import type ValueTileSource from "./valueTiles";
 import { staleOnlyWhileLoading } from "./valueTiles";
 import { radarFrames } from "./radarFrames";
-import { valueStyle } from "../lib/rvp6";
+import { valueStyle, valueTable } from "../lib/rvp6";
 import type { Ink } from "../lib/rvp6";
 import { radarTileCache } from "../lib/gpuBudget";
 
@@ -16,8 +18,9 @@ import { radarTileCache } from "../lib/gpuBudget";
  * frame layer (layers/radarFrames.ts), which switches each to its next frame
  * whole and keeps the loop's tiles on the GPU. Elsewhere, or with the
  * `radarRenderer` setting at "tiles", each is an OpenLayers WebGL tile layer
- * of its own, as before the frame layer (`TileDrawing`). The source behind
- * either is the same `ValueTileSource`, and the tiles the same jobs.
+ * of its own, as before the frame layer (`TileDrawing`), and without any
+ * WebGL a 2D one, its tiles painted here (layers/paintedTiles.ts). The source
+ * behind each is the same `ValueTileSource`, and the tiles the same jobs.
  */
 export interface RadarDrawing {
   /** How strongly it is drawn, 0 to 1. */
@@ -53,9 +56,38 @@ export interface DrawingOptions extends Look {
   cacheSize?: number;
 }
 
-/** A source drawn by an OpenLayers WebGL tile layer of its own. */
+/** An OpenLayers layer drawing a source, and how it is given another look. */
+interface Drawn {
+  layer: BaseLayer;
+  setLook(look: Look): void;
+}
+
+/** A source's layer on the GPU, its style a lookup of each byte's colour. */
+function styledLayer(source: ValueTileSource, options: DrawingOptions): Drawn {
+  const layer = staleOnlyWhileLoading(new TileLayer({
+    source,
+    style: valueStyle(options.encoding, options.palette, options.ink),
+    zIndex: options.order,
+    opacity: options.opacity,
+    cacheSize: radarTileCache(options.cacheSize),
+    extent: options.extent,
+  }));
+  return { layer, setLook: ({ encoding, palette, ink }) => layer.setStyle(valueStyle(encoding, palette, ink)) };
+}
+
+/** A source's layer with no WebGL, each tile painted in its colours. */
+function painted(source: ValueTileSource, options: DrawingOptions): Drawn {
+  const { layer, source: pictures } = paintedLayer(source, valueTable(options.encoding, options.palette, options.ink), {
+    zIndex: options.order, opacity: options.opacity, extent: options.extent,
+  });
+  return { layer, setLook: ({ encoding, palette, ink }) => pictures.setTable(valueTable(encoding, palette, ink)) };
+}
+
+/** A source drawn by an OpenLayers tile layer of its own. */
 class TileDrawing implements RadarDrawing {
-  private readonly layer: TileLayer;
+  private readonly drawn: Drawn;
+
+  private readonly layer: BaseLayer;
 
   private readonly map: Map;
 
@@ -66,14 +98,8 @@ class TileDrawing implements RadarDrawing {
   constructor(map: Map, source: ValueTileSource, options: DrawingOptions) {
     this.map = map;
     this.look = { encoding: options.encoding, palette: options.palette, ink: options.ink };
-    this.layer = staleOnlyWhileLoading(new TileLayer({
-      source,
-      style: valueStyle(options.encoding, options.palette, options.ink),
-      zIndex: options.order,
-      opacity: options.opacity,
-      cacheSize: radarTileCache(options.cacheSize),
-      extent: options.extent,
-    }));
+    this.drawn = webglSupported() ? styledLayer(source, options) : painted(source, options);
+    this.layer = this.drawn.layer;
     map.addLayer(this.layer);
   }
 
@@ -91,7 +117,7 @@ class TileDrawing implements RadarDrawing {
 
   setLook(encoding: string, palette: string, ink: Ink | null) {
     this.look = { encoding, palette, ink };
-    this.layer.setStyle(valueStyle(encoding, palette, ink));
+    this.drawn.setLook(this.look);
   }
 
   getLook(): Look {

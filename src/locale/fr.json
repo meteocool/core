@@ -832,9 +832,6 @@
       "no_sample": "aucun échantillon"
     }
   },
-  "notice": {
-    "no_webgl": "Le radar de pluie ne peut pas s'afficher : ce navigateur ne propose pas WebGL. Sur iPhone et iPad, le mode Isolement le désactive."
-  },
   "share": {
     "share": "Partager",
     "title": "Radar météo meteocool",

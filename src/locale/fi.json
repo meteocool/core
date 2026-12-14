@@ -831,9 +831,6 @@
       "no_sample": "ei näytettä"
     }
   },
-  "notice": {
-    "no_webgl": "Sadetutkaa ei voi näyttää: tämä selain ei tue WebGL:ää. iPhonessa ja iPadissa Lukittu tila poistaa sen käytöstä."
-  },
   "share": {
     "share": "Jaa",
     "title": "meteocool-säätutka",

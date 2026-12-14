@@ -5,7 +5,8 @@ import LinearRing from "ol/geom/LinearRing";
 import Polygon from "ol/geom/Polygon";
 import { buffer, containsExtent } from "ol/extent";
 import { derived } from "svelte/store";
-import TileLayer from "./webglTile";
+import TileLayer, { webglSupported } from "./webglTile";
+import { paintedLayer } from "./paintedTiles";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import ValueTileSource, { staleOnlyWhileLoading } from "./valueTiles";
@@ -27,7 +28,7 @@ import { trackTileLoads } from "../lib/tileStatus";
 import { RVP6_ENCODING, drawnTileId } from "../lib/rvp6";
 import type { Ink } from "../lib/rvp6";
 import type { ValueTiles } from "../lib/rvp6";
-import { hgClassStyle } from "../lib/hgClasses";
+import { hgClassStyle, hgClassTable } from "../lib/hgClasses";
 import type { ClassTiles } from "../api";
 import { NOWCAST_OPACITY } from "./ui";
 import { radarTileCache } from "../lib/gpuBudget";
@@ -318,7 +319,7 @@ export const radolanOverlay = ({ networks = false } = {}) => {
 
 /**
  * The precipitation-type layer for its newest frame: a byte per HG class
- * (lib/hgClasses.ts), coloured on the GPU.
+ * (lib/hgClasses.ts), coloured on the GPU, or here where there is no WebGL.
  */
 export const dwdPrecipTypes = (frame: { tile_id: string; values?: ClassTiles | null }, bucket = "meteoradar") => {
   const source = trackTileLoads(new ValueTileSource({
@@ -331,5 +332,7 @@ export const dwdPrecipTypes = (frame: { tile_id: string; values?: ClassTiles | n
     // Classes, not intensities: blending snow into hail past zoom 8 draws a colour no class has.
     interpolate: false,
   }));
-  return staleOnlyWhileLoading(new TileLayer({ source, style: hgClassStyle(), zIndex: 3, opacity: NOWCAST_OPACITY, cacheSize: radarTileCache(256) }));
+  const options = { zIndex: 3, opacity: NOWCAST_OPACITY };
+  if (!webglSupported()) return paintedLayer(source, hgClassTable(), options).layer;
+  return staleOnlyWhileLoading(new TileLayer({ ...options, source, style: hgClassStyle(), cacheSize: radarTileCache(256) }));
 };

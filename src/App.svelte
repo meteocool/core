@@ -157,8 +157,6 @@ import { labelsOnly } from "./layers/vector";
 import PrecipitationTypesCapability from "./caps/PrecipitationTypesCapability";
 import Cells3DCapability from "./caps/Cells3DCapability";
 import { radolanOverlay } from "./layers/dwd";
-import { webglSupported } from "./layers/webglTile";
-import { reportNotice } from "./lib/Toast";
 import { dropEarlierFrames, forgetEarlierFrames } from "./layers/valueTiles";
 import { stopPacking } from "./layers/packTiles";
 import { releaseMap } from "./lib/hiddenMaps";
@@ -1609,10 +1607,6 @@ archiveWindow.subscribe((past) => {
 
 const lightningLoaded = reloadLightning();
 const cyclonesLoaded = reloadCyclones();
-
-/* No WebGL, no radar: layers/webglTile.ts keeps those layers off the map so
-   the rest of it still draws, and this says why the rain is missing. */
-if (!screenshot && !webglSupported()) reportNotice($_("notice.no_webgl"));
 
 /* The frame a link names, on a page without the player to take it: a
    screenshot's, or an embed's without the toolbar. Fixed for the page load,

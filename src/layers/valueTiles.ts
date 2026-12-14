@@ -16,6 +16,7 @@ import { PREVIEW_BLOCK, PreviewStore, cropBytes, cropExtent, cropFor, cropName, 
 import type { Crop } from "../lib/previewTiles";
 import { getCacheKey } from "ol/renderer/webgl/TileLayerBase";
 import type WebGLTileLayer from "ol/layer/WebGLTile";
+import type CanvasTileLayer from "ol/layer/Tile";
 
 /**
  * Radar frames as value tiles, drawn by the GPU in the reader's palette.
@@ -330,8 +331,9 @@ export default class ValueTileSource extends DataTileSource {
   holder: (sourceKey: string) => TileHolder = (sourceKey) => onScreenIn(this, sourceKey);
 
   /**
-   * Told of every frame put on (`setUrl`), when the frame layer draws this
-   * source rather than an OpenLayers layer: that is how it learns of a step.
+   * Told of every frame put on (`setUrl`), when something other than an
+   * OpenLayers layer of this very source draws it: the frame layer, or the
+   * painted tiles (layers/paintedTiles.ts). That is how it learns of a step.
    */
   onFrame: ((frame: ValueFrame) => void) | null = null;
 
@@ -541,10 +543,13 @@ export function onFramesForgotten(listener: (now: boolean) => void): () => void 
   return () => forgetters.delete(listener);
 }
 
+/** An OpenLayers layer drawing value tiles: on the GPU, or painted (layers/paintedTiles.ts). */
+type TiledLayer = WebGLTileLayer | CanvasTileLayer<DataTileSource>;
+
 /**
  * Every value layer, for `dropEarlierFrames`.
  */
-const valueLayers = new Set<WebGLTileLayer>();
+const valueLayers = new Set<TiledLayer>();
 
 /**
  * Drop the tiles of every frame but the one each value layer shows, now.
@@ -568,7 +573,7 @@ export function dropEarlierFrames(): void {
 }
 
 /** Dispose of every tile a layer holds that is not of the frame it shows. */
-function dropFramesBut(layer: WebGLTileLayer): void {
+function dropFramesBut(layer: TiledLayer): void {
   const renderer = layer.getRenderer() as unknown as FrameCache | null;
   const cache = renderer?.tileRepresentationCache;
   const shown = layer.getSource()?.getKey();
@@ -593,7 +598,7 @@ interface FrameCache {
 }
 
 /** Each value layer, by its source: whose renderer holds the source's tiles. */
-const layerOf = new WeakMap<object, WebGLTileLayer>();
+const layerOf = new WeakMap<object, TiledLayer>();
 
 /**
  * Let an older frame stand in only while the frame on screen loads.
@@ -614,7 +619,7 @@ const layerOf = new WeakMap<object, WebGLTileLayer>();
  * wrong time. That is also when the earlier frames' tiles themselves go,
  * if `forgetEarlierFrames` has asked since the last time.
  */
-export function staleOnlyWhileLoading<L extends WebGLTileLayer>(layer: L): L {
+export function staleOnlyWhileLoading<L extends TiledLayer>(layer: L): L {
   let forgot = forgetting;
   valueLayers.add(layer);
   const source = layer.getSource();

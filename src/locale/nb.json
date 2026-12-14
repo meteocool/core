@@ -831,9 +831,6 @@
       "no_sample": "ingen måling"
     }
   },
-  "notice": {
-    "no_webgl": "Nedbørradaren kan ikke vises: denne nettleseren støtter ikke WebGL. På iPhone og iPad slår låsemodus det av."
-  },
   "share": {
     "share": "Del",
     "title": "meteocool værradar",

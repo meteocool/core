@@ -88,8 +88,8 @@ export function readRecording(): Recording {
   return JSON.parse(readFileSync(RECORDING, "utf8")) as Recording;
 }
 
-/** A PNG of `size` square, `colour` type and `channels` bytes a pixel, every byte 0. */
-const zeroPng = (size: number, colour: number, channels: number) => {
+/** A PNG of `size` square, `colour` type and `channels` bytes a pixel, every byte `value`. */
+const flatPng = (size: number, colour: number, channels: number, value = 0) => {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
     const length = Buffer.alloc(4);
@@ -103,8 +103,9 @@ const zeroPng = (size: number, colour: number, channels: number) => {
   header.writeUInt32BE(size, 4);
   header[8] = 8; // bit depth
   header[9] = colour;
-  // One filter byte and a row of zero pixels, per row.
-  const pixels = Buffer.alloc(size * (1 + size * channels));
+  // One filter byte, 0 for none, and a row of pixels, per row.
+  const pixels = Buffer.alloc(size * (1 + size * channels), value);
+  for (let row = 0; row < size; row++) pixels[row * (1 + size * channels)] = 0;
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", header),
@@ -114,7 +115,7 @@ const zeroPng = (size: number, colour: number, channels: number) => {
 };
 
 /** A 256-pixel transparent PNG, what every raster tile but a radar value tile is answered with. */
-export const EMPTY_PNG = zeroPng(256, 6, 4);
+export const EMPTY_PNG = flatPng(256, 6, 4);
 
 /**
  * A radar value tile with nothing in it: 512 pixels of greyscale 0, which
@@ -122,7 +123,10 @@ export const EMPTY_PNG = zeroPng(256, 6, 4);
  * (lib/valuePng.ts), so a frame's tiles come out ready rather than failed,
  * which is what the player waits on and the timeline fills by.
  */
-export const EMPTY_VALUE_PNG = zeroPng(512, 0, 1);
+export const EMPTY_VALUE_PNG = flatPng(512, 0, 1);
+
+/** A radar value tile with the one echo everywhere: `value` is its byte (lib/rvp6.ts). */
+export const echoPng = (value: number): Buffer => flatPng(512, 0, 1, value);
 
 /** The radar's value tiles, by path: DWD's and the networks' frames, and the nowcast's. */
 const VALUE_TILE = /^\/tiles\/(meteoradar|meteonowcast)\/[^/]+\/\d+\/\d+\/\d+\.png$/;

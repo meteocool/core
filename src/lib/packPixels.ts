@@ -30,6 +30,18 @@ export function packValues(values: Uint8Array, coverage: Uint8Array | null): Uin
   return pairs;
 }
 
+/** A packed tile of `pixels` pixels as the values and the coverage it was packed from (`packValues`). */
+export function unpackValues(packed: Uint8Array, pixels: number): { values: Uint8Array; coverage: Uint8Array | null } {
+  if (packed.length !== pixels * 2) return { values: packed, coverage: null };
+  const values = new Uint8Array(pixels);
+  const coverage = new Uint8Array(pixels);
+  for (let pixel = 0; pixel < pixels; pixel++) {
+    values[pixel] = packed[pixel * 2];
+    coverage[pixel] = packed[pixel * 2 + 1];
+  }
+  return { values, coverage };
+}
+
 /**
  * One part of a square tile's values, at the tile's full size.
  *
