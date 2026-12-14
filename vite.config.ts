@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, transformWithEsbuild } from "vite";
 import type { Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { VitePWA } from "vite-plugin-pwa";
+import { cloudflare } from "@cloudflare/vite-plugin";
 
 const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
@@ -56,11 +58,12 @@ function proxyTargets(mode: string) {
  * newer slips into it.
  */
 function browserCheck(): Plugin {
-  const pages = /^\/(index|3d|ios|android|meteoair)\.html$/;
+  const pages = new Set(["index.html", "3d.html", "ios.html", "android.html", "meteoair.html"]);
   return {
     name: "meteocool:browser-check",
     async transformIndexHtml(_html, ctx) {
-      if (!pages.test(ctx.path)) return undefined;
+      const name = path.basename(ctx.path);
+      if (!pages.has(name) || (ctx.path !== `/${name}` && ctx.path !== here(name))) return undefined;
       const source = readFileSync(here("src/browserCheck.js"), "utf8");
       const { code } = await transformWithEsbuild(source, "browserCheck.js", { minify: true, target: "es5" });
       return [{ tag: "script", children: code.trim(), injectTo: "body-prepend" as const }];
@@ -85,6 +88,41 @@ if (process.env.CF_PAGES && !process.env.MC_ALLOW_PAGES_BUILD) {
     "Refusing to build under Cloudflare Pages: app.ng.meteocool.com serves "
     + "the legacy store apps. See vite.config.ts.",
   );
+}
+
+/**
+ * `@cloudflare/vite-plugin` attaches an `upgrade` listener that forwards every
+ * non-Vite WebSocket straight into Miniflare, even for paths handled by Vite's
+ * `server.proxy` (`/socket.io`, `/v3/air`), which then crashes Miniflare on
+ * `env.ASSETS.fetch` and conflicts with Vite's own WS proxy. Skip the Worker
+ * upgrade handler for those proxied paths so Vite proxies them normally.
+ */
+function cloudflareWithWsProxy(): Plugin[] {
+  let beforeUpgrade: Set<(...args: any[]) => void> | undefined;
+  return [
+    {
+      name: "meteocool:ws-proxy-guard-before",
+      configureServer(server) {
+        if (server.httpServer) beforeUpgrade = new Set(server.httpServer.listeners("upgrade"));
+      },
+    },
+    ...cloudflare({ viteEnvironment: { name: "worker" } }),
+    {
+      name: "meteocool:ws-proxy-guard-after",
+      configureServer(server) {
+        const httpServer = server.httpServer;
+        if (!httpServer || !beforeUpgrade) return;
+        for (const listener of httpServer.listeners("upgrade")) {
+          if (beforeUpgrade.has(listener)) continue;
+          httpServer.off("upgrade", listener);
+          httpServer.on("upgrade", (req, socket, head) => {
+            if (req.url && (req.url.startsWith("/socket.io") || req.url.startsWith("/v3/air"))) return;
+            (listener as (...args: unknown[]) => void)(req, socket, head);
+          });
+        }
+      },
+    },
+  ];
 }
 
 /**
@@ -176,37 +214,43 @@ export default defineConfig(({ mode }) => {
           ],
         },
       }),
+      cloudflareWithWsProxy(),
     ],
     publicDir: "public",
     build: {
-      outDir: "dist",
       sourcemap: true,
-      rollupOptions: {
-        output: {
-          // The libraries in chunks of their own, so a deploy that touches
-          // only the app leaves them cached: they are most of the bytes and
-          // change least often.
-          manualChunks(id) {
-            // Vite's helper for every dynamic import. Left to Rollup it went
-            // into the ol chunk, so a page with no map (archive.html) loaded
-            // all of OpenLayers to import its first chunk.
-            if (id.includes("vite/preload-helper")) return "preload";
-            if (!id.includes("node_modules")) return undefined;
-            if (id.includes("/node_modules/ol/")) return "ol";
-            if (id.includes("@shoelace-style") || id.includes("/node_modules/lit") || id.includes("@lit/")) return "shoelace";
-            if (id.includes("/node_modules/chart.js/") || id.includes("@kurkle/")) return "chartjs";
-            return undefined;
+    },
+    environments: {
+      client: {
+        build: {
+          rollupOptions: {
+            output: {
+              // The libraries in chunks of their own, so a deploy that touches
+              // only the app leaves them cached: they are most of the bytes and
+              // change least often.
+              manualChunks(id) {
+                // Vite's helper for every dynamic import. Left to Rollup it went
+                // into the ol chunk, so a page with no map (archive.html) loaded
+                // all of OpenLayers to import its first chunk.
+                if (id.includes("vite/preload-helper")) return "preload";
+                if (!id.includes("node_modules")) return undefined;
+                if (id.includes("/node_modules/ol/")) return "ol";
+                if (id.includes("@shoelace-style") || id.includes("/node_modules/lit") || id.includes("@lit/")) return "shoelace";
+                if (id.includes("/node_modules/chart.js/") || id.includes("@kurkle/")) return "chartjs";
+                return undefined;
+              },
+            },
+            input: {
+              index: here("index.html"),
+              "3d": here("3d.html"),
+              ios: here("ios.html"),
+              android: here("android.html"),
+              meteoair: here("meteoair.html"),
+              archive: here("archive.html"),
+              imprint: here("imprint.html"),
+              privacy: here("privacy.html"),
+            },
           },
-        },
-        input: {
-          index: here("index.html"),
-          "3d": here("3d.html"),
-          ios: here("ios.html"),
-          android: here("android.html"),
-          meteoair: here("meteoair.html"),
-          archive: here("archive.html"),
-          imprint: here("imprint.html"),
-          privacy: here("privacy.html"),
         },
       },
     },

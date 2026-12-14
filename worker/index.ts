@@ -45,12 +45,10 @@ import { PREVIEW_HEIGHT, PREVIEW_WIDTH, previewPathOf } from "../src/lib/sharePr
 interface Env {
   ASSETS: Fetcher;
   /**
-   * Origin serving `/v3/preview/og.png`, set per environment in
-   * wrangler.jsonc. The Worker is bundled by wrangler rather than Vite, so
-   * `--mode` does not reach it and a hardcoded default would have next
-   * advertising another environment's preview image in its OpenGraph tags.
-   * Falls back to production so a deploy that forgets the var behaves as it
-   * always did.
+   * Origin serving `/v3/preview/og.png`, set per mode in cloudflare.config.ts.
+   * A hardcoded default would have next advertising another environment's
+   * preview image in its OpenGraph tags. Falls back to production so a deploy
+   * that forgets the var behaves as it always did.
    */
   PREVIEW_ORIGIN?: string;
   /**
@@ -59,8 +57,8 @@ interface Env {
    */
   PREVIEW?: Fetcher;
   /**
-   * Origin of the API this environment's build talks to, set per environment
-   * in wrangler.jsonc. The apps' API calls are forwarded there (api.ts).
+   * Origin of the API this environment's build talks to, set per mode
+   * in cloudflare.config.ts. The apps' API calls are forwarded there (api.ts).
    * Unset, nothing is forwarded and those paths 404, so a missing var shows up
    * as failed registrations rather than registrations on the wrong backend.
    */
@@ -402,7 +400,7 @@ export default {
       return forSearch(await env.ASSETS.fetch(request), url, env);
     }
 
-    // `html_handling: "none"` in wrangler.jsonc keeps /ios.html and
+    // `htmlHandling: "none"` in cloudflare.config.ts keeps /ios.html and
     // /android.html resolving as themselves, which the native wrappers need
     // (the default would 307 them to /ios and /android). The cost is that "/" no
     // longer maps to index.html on its own, so do it here.

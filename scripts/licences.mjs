@@ -2,8 +2,8 @@
 /**
  * The third-party notices for what the site ships.
  *
- *   node scripts/licences.mjs              # builds into a temporary directory first
- *   node scripts/licences.mjs --dist dist  # reads an existing build (needs its source maps)
+ *   node scripts/licences.mjs                                               # builds first
+ *   node scripts/licences.mjs --dist .cloudflare/output/v1/workers/default/assets  # reads an existing build (needs its source maps)
  *
  * Which packages ship is read from the production build's source maps, not
  * from package.json: a dependency that is tree-shaken away owes no notice,
@@ -31,8 +31,7 @@
  * Code and artwork that do not come from npm are listed in EXTRAS.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -93,12 +92,13 @@ const EXTRAS = [
   },
 ];
 
+const BUILT_ASSETS = path.join(root, ".cloudflare/output/v1/workers/default/assets");
+
 function build() {
-  const out = mkdtempSync(path.join(tmpdir(), "meteocool-licences-"));
   const vite = path.join(root, "node_modules/.bin/vite");
-  const run = spawnSync(vite, ["build", "--outDir", out, "--emptyOutDir", "--logLevel", "warn"], { cwd: root, stdio: "inherit" });
+  const run = spawnSync(vite, ["build", "--mode", "production", "--logLevel", "warn"], { cwd: root, stdio: "inherit" });
   if (run.status !== 0) throw new Error("vite build failed");
-  return out;
+  return BUILT_ASSETS;
 }
 
 function* files(dir, suffix) {
@@ -336,7 +336,7 @@ function main() {
     writeFileSync(IMPRINT, imprint.slice(0, from) + html(groups) + imprint.slice(to + END.length));
     console.log(`${unique.size} packages and ${extras.length} others in ${groups.length} licence texts`);
   } finally {
-    if (given < 0) rmSync(dist, { recursive: true, force: true });
+    if (given < 0) rmSync(path.join(root, ".cloudflare/output"), { recursive: true, force: true });
   }
 }
 

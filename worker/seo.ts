@@ -3,7 +3,7 @@
  * and where the list of them is.
  *
  * Only the environment that names a canonical origin (production's
- * meteocool.com, wrangler.jsonc) is indexed. Every other host's pages answer
+ * meteocool.com, cloudflare.config.ts) is indexed. Every other host's pages answer
  * with a noindex header, so next never competes with the live site;
  * robots.txt still lets them be crawled, since a crawler that may not fetch a
  * page never sees that header and can keep the bare URL indexed.

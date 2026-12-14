@@ -10,11 +10,12 @@
     "moduleResolution": "bundler",
     "lib": ["ES2022"],
     "types": ["@cloudflare/workers-types"],
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true,
     "strict": true
   },
-  "include": ["worker/**/*.ts"]
+  "include": ["worker/**/*.ts", "cloudflare.config.ts"]
 }

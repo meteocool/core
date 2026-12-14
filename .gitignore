@@ -120,8 +120,8 @@ dist
 .DS_Store
 *.swp
 
-# Cloudflare Wrangler state and build output
-.wrangler/
+# Cloudflare state, generated types, and build output
+.cloudflare/
 
 # Playwright UI tests (playwright.config.ts)
 /test-results/

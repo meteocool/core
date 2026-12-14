@@ -54,8 +54,8 @@ export default ts.config(
     },
   },
   {
-    // Generated from the backend's OpenAPI schemas; not ours to lint.
-    ignores: ["dist/", "src/api/generated/", "functions/", "public/"],
+    // Generated from the backend's OpenAPI schemas and Cloudflare build output; not ours to lint.
+    ignores: [".cloudflare/", "dist/", "src/api/generated/", "functions/", "public/"],
   },
   {
     // What a failed UI run leaves behind: Playwright's report and traces.

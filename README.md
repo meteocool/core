@@ -47,12 +47,12 @@ Non-existent, but here's a few pointers:
 
 ## Deployment
 
-Two Worker environments in `wrangler.jsonc`, each with its own Vite mode:
+Two Worker modes in `cloudflare.config.ts`, each with its own Vite mode:
 
 | Environment | Hostnames | Deployed from | Build |
 |---|---|---|---|
-| `production` | meteocool.com, app.meteocool.com | `main` | `vite build` |
-| `next` | next.meteocool.com | `develop` | `vite build --mode next` |
+| `production` | meteocool.com, app.meteocool.com | `main` | `npm run build:production` (`cf build --mode production`) |
+| `next` | next.meteocool.com | `develop` | `npm run build:next` (`cf build --mode next`) |
 
 CI deploys on every push to those branches. `npm run deploy:production`
 and `deploy:next` do the same by hand.

@@ -1,6 +1,6 @@
 # Deploys the frontend to next on every push to `develop`, the default branch
-# that feature branches merge into. It is a Cloudflare Worker (wrangler.jsonc,
-# env `next`). meteocool.com and the apps are deployed from `main`
+# that feature branches merge into. It is a Cloudflare Worker (cloudflare.config.ts,
+# mode `next`). meteocool.com and the apps are deployed from `main`
 # (deploy-production.yml).
 #
 # This repository is public, and this and deploy-production.yml are the only
@@ -16,7 +16,7 @@
 # - The job that holds it installs nothing from package-lock.json. The app's
 #   dependency tree (a thousand packages, some with install scripts) is
 #   installed and built in `build`, which has no secrets, and the Worker imports
-#   nothing, so `deploy` needs only the built `dist/` and a pinned wrangler.
+#   nothing, so `deploy` needs only the built `.cloudflare/output/v1` and a pinned cf.
 # - GitHub-hosted runners only. A public repository must never be given a
 #   self-hosted runner.
 # - Actions are pinned by commit, not by tag, and GITHUB_TOKEN is read-only.
@@ -70,11 +70,11 @@ jobs:
           cache: npm
       - run: npm ci
       - name: build
-        run: npx vite build --mode next
+        run: npm run build:next
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: dist-next
-          path: dist
+          name: build-next
+          path: .cloudflare/output/v1
           retention-days: 3
           if-no-files-found: error
 
@@ -93,12 +93,12 @@ jobs:
           node-version-file: .node-version
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: dist-next
-          path: dist
-      # The same wrangler package.json pins, fetched on its own rather than with
+          name: build-next
+          path: .cloudflare/output/v1
+      # The same cf version package.json pins, fetched on its own rather than with
       # the app's dependencies. Keep the two versions in step.
       - name: publish
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4.131.1 deploy --env next
+        run: npx --yes cf@1.0.0 deploy --prebuilt --mode next --no-provision
