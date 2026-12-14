@@ -50,12 +50,14 @@ void main() {
  * A picture drawn somewhere else, laid over this one: the clouds, which are
  * drawn smaller and stretched.
  *
- * Smoothed as it is stretched, by its edges: each point is the average of
- * the picture's points round it, each weighed by how like the middle one it
- * is. The steps a cloud is marched in leave a fine weave in it, a few
- * hundredths either way, which this averages out; the edge of a cloud
- * against the sky, or of a core against its cloud, differs by far more, and
- * is left as sharp as it was drawn.
+ * Smoothed as it is stretched: each point is the plain average of the nine
+ * of the picture's points round it. A thin cloud, or the edge of a thick
+ * one, lies between two of a ray's steps: one ray meets it and the next
+ * misses it, and the picture has it as dots. Where each ray's steps start
+ * (the cloud shader's `dither`) is spread evenly over any three by three
+ * points, so nine together meet it as often as it is thick. All nine count
+ * the same, however unlike: leaving out those unlike the middle one, to keep
+ * edges sharp, kept the dots, which differ as much as an edge does.
  */
 const LAY_VERTEX = `#version 300 es
 out vec2 vAt;
@@ -70,25 +72,13 @@ precision highp float;
 in vec2 vAt;
 uniform sampler2D uPicture;
 out vec4 colour;
-// How unlike the middle a neighbour may be and still count: the weave's few hundredths, not an edge's tenths.
-const float LIKE = 32.0;
 void main() {
   vec2 texel = 1.0 / vec2(textureSize(uPicture, 0));
-  vec4 middle = texture(uPicture, vAt);
-  vec4 sum = middle;
-  float weight = 1.0;
+  vec4 sum = vec4(0.0);
   for (int y = -1; y <= 1; y += 1) {
-    for (int x = -1; x <= 1; x += 1) {
-      if (x == 0 && y == 0) continue;
-      vec4 near = texture(uPicture, vAt + vec2(x, y) * texel);
-      vec4 apart = near - middle;
-      // The corners count for less than the sides: a round blur, not a square one.
-      float w = exp(-dot(apart, apart) * LIKE) * (x == 0 || y == 0 ? 1.0 : 0.6);
-      sum += near * w;
-      weight += w;
-    }
+    for (int x = -1; x <= 1; x += 1) sum += texture(uPicture, vAt + vec2(x, y) * texel);
   }
-  colour = sum / weight;
+  colour = sum / 9.0;
 }`;
 
 /*

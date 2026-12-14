@@ -694,7 +694,10 @@ float columnMax(vec3 p) {
  * the cloud, where the cloud's runs on through kilometres of it.
  */
 void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, float dither) {
-  float count = clamp(ceil((far - near) * uSteps), 4.0, uSteps);
+  // Not a whole number of steps: rounded, the step changes length from one
+  // ray to the next where the rounding does, and a thin cloud has a line
+  // of dots along there. The last step is what is left of one.
+  float count = clamp((far - near) * uSteps, 4.0, uSteps);
   float dt = (far - near) / count;
   float stepKm = dt * length(direction * uExtentKm);
   float towardSun = dot(normalize(direction * uExtentKm), normalize(SUN));
@@ -708,7 +711,9 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
 
   for (float i = 0.0; i < uSteps; i += 1.0) {
     if (i >= count) break;
-    vec3 p = origin + direction * (near + dt * (i + dither));
+    float part = min(count - i, 1.0);
+    float t = near + dt * (i + dither * part);
+    vec3 p = origin + direction * t;
     vec2 field = sampleField(p);
     if (cutFace && i < 1.0) {
       // The face of a cut is the radar's, as in every style: it is what a cut is for.
@@ -724,7 +729,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       lay(colourAt(p, field.x) * 1.12, alpha);
       continue;
     }
-    rayKm = (near + dt * (i + dither)) * stepKm / dt;
+    rayKm = t * stepKm / dt;
     float density = skyDensity(p, field);
     if (density <= 0.002) continue;
     if (!wrote) {
@@ -735,13 +740,13 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     if (tinted) {
       // One more lookup a step, of a small 2D texture; see hullTint.
       float dbz = columnMax(p);
-      float t = clamp((dbz - ${HULL_TINT.from}.0) / ${HULL_TINT.full - HULL_TINT.from}.0, 0.0, 1.0);
-      colour *= mix(vec3(1.0), paint(dbz), ${HULL_TINT.strength} * t * t * (3.0 - 2.0 * t));
+      float tint = clamp((dbz - ${HULL_TINT.from}.0) / ${HULL_TINT.full - HULL_TINT.from}.0, 0.0, 1.0);
+      colour *= mix(vec3(1.0), paint(dbz), ${HULL_TINT.strength} * tint * tint * (3.0 - 2.0 * tint));
     }
     // Exposed as film is: a sunlit top just short of white, a shadow grey.
     colour = 1.0 - exp(-2.4 * colour);
     // Weighted here only: its shadows (skyLight) are the whole cloud's.
-    lay(colour, 1.0 - exp(-density * uWeight * stepKm * ${SKY_OPACITY_PER_KM}));
+    lay(colour, 1.0 - exp(-density * uWeight * stepKm * part * ${SKY_OPACITY_PER_KM}));
     if (accumulated.a > uOpaque) break;
   }
 }
