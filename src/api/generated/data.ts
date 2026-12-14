@@ -159,8 +159,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every DWD weather station that currently publishes ten-minute observations.
-         * @description The stations, where they are and which series each publishes.
+         * Every weather station that currently publishes observations: DWD's in Germany, and EUMETNET's members' elsewhere in Europe.
+         * @description The stations, where they are, who publishes them, how often and what.
          */
         get: operations["stations_stations_get"];
         put?: never;
@@ -1042,6 +1042,11 @@ export interface components {
              */
             ground_temperature_min_c?: number | null;
             /**
+             * Gust 1H M S
+             * @description Strongest wind in the hour, m/s. From stations that report gusts only hourly, as most outside Germany do
+             */
+            gust_1h_m_s?: number | null;
+            /**
              * Gust Direction Deg
              * @description Direction the strongest wind blew from, degrees from north
              */
@@ -1068,6 +1073,11 @@ export interface components {
              */
             observed_at: string;
             /**
+             * Precipitation 1H Mm
+             * @description Precipitation in the hour, mm. From stations that report it only hourly, as most outside Germany do
+             */
+            precipitation_1h_mm?: number | null;
+            /**
              * Precipitation Indicator
              * @description DWD's precipitation indicator: whether it fell, and how the sensor was running
              */
@@ -1089,7 +1099,7 @@ export interface components {
             pressure_hpa?: number | null;
             /**
              * Pressure Msl Hpa
-             * @description Air pressure reduced to sea level from the station's pressure, temperature, humidity and height, hPa. Computed, not measured; absent where any of them is
+             * @description Air pressure reduced to sea level, hPa: as the station reported it, or, where it reported none, computed from its pressure, temperature, humidity and height, and absent where any of them is
              */
             pressure_msl_hpa?: number | null;
             /**
@@ -1099,7 +1109,7 @@ export interface components {
             sunshine_minutes?: number | null;
             /**
              * Temperature C
-             * @description Air temperature 2 m above ground, °C
+             * @description Air temperature at screen height, 1.2 to 2 m above ground, °C
              */
             temperature_c?: number | null;
             /**
@@ -1149,7 +1159,7 @@ export interface components {
             /**
              * Since
              * Format: date-time
-             * @description The oldest a value may be, UTC
+             * @description The oldest any value may be, UTC. Without `max_age_minutes`, each station's own window ends here or later
              */
             since: string;
             /**
@@ -1167,7 +1177,7 @@ export interface components {
             geometry: components["schemas"]["StationPoint"];
             /**
              * Id
-             * @description DWD's station id
+             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe
              */
             id: string;
             properties: components["schemas"]["ObservedProperties"];
@@ -1184,8 +1194,13 @@ export interface components {
          */
         ObservedProperties: {
             /**
+             * Country
+             * @description The country it is in, ISO 3166-1 alpha-2; absent where its id does not say
+             */
+            country?: string | null;
+            /**
              * Datasets
-             * @description The ten-minute series it publishes: air_temperature, extreme_temperature, wind, extreme_wind, precipitation, solar
+             * @description What it reports. For `dwd`, the ten-minute series it publishes: air_temperature, extreme_temperature, wind, extreme_wind, precipitation, solar. For `esoh`, the CF standard names its values came from, such as air_temperature, wind_speed or precipitation_amount
              */
             datasets: string[];
             /**
@@ -1200,9 +1215,9 @@ export interface components {
             diffuse_radiation_j_cm2?: number | null;
             /**
              * Elevation M
-             * @description Height of the station above sea level, m
+             * @description Height of the station above sea level, m; absent where its service does not give one
              */
-            elevation_m: number;
+            elevation_m?: number | null;
             /**
              * Global Radiation J Cm2
              * @description Global radiation summed over the ten minutes, J/cm²
@@ -1224,6 +1239,11 @@ export interface components {
              */
             ground_temperature_min_c?: number | null;
             /**
+             * Gust 1H M S
+             * @description Strongest wind in the hour, m/s. From stations that report gusts only hourly, as most outside Germany do
+             */
+            gust_1h_m_s?: number | null;
+            /**
              * Gust Direction Deg
              * @description Direction the strongest wind blew from, degrees from north
              */
@@ -1239,6 +1259,11 @@ export interface components {
              */
             humidity_pct?: number | null;
             /**
+             * Interval Minutes
+             * @description How often it reports, 10 or 60 minutes. An hourly station's values fill one ten-minute interval in six
+             */
+            interval_minutes: number;
+            /**
              * Longwave Radiation J Cm2
              * @description Long-wave radiation summed over the ten minutes, J/cm²
              */
@@ -1248,9 +1273,14 @@ export interface components {
             /**
              * Observed At
              * Format: date-time
-             * @description End of the newest ten minutes any of the values is from, UTC. Each series is published on its own schedule, so a station's values can be up to the window apart
+             * @description End of the newest ten minutes any of the values is from, UTC. Each series is published on its own schedule, so a station's values can be up to its window apart
              */
             observed_at: string;
+            /**
+             * Precipitation 1H Mm
+             * @description Precipitation in the hour, mm. From stations that report it only hourly, as most outside Germany do
+             */
+            precipitation_1h_mm?: number | null;
             /**
              * Precipitation Indicator
              * @description DWD's precipitation indicator: whether it fell, and how the sensor was running
@@ -1273,17 +1303,23 @@ export interface components {
             pressure_hpa?: number | null;
             /**
              * Pressure Msl Hpa
-             * @description Air pressure reduced to sea level from the station's pressure, temperature, humidity and height, hPa. Computed, not measured; absent where any of them is
+             * @description Air pressure reduced to sea level, hPa: as the station reported it, or, where it reported none, computed from its pressure, temperature, humidity and height, and absent where any of them is
              */
             pressure_msl_hpa?: number | null;
             /**
-             * State
-             * @description The German state it is in
+             * Source
+             * @description Who publishes its values: `dwd`, Germany's weather service, for a German station; `esoh`, the observations hub of EUMETNET, the European national weather services, for one elsewhere in Europe. Values from `esoh` are EUMETNET's, under CC BY 4.0
+             * @enum {string}
              */
-            state: string;
+            source: "dwd" | "esoh";
+            /**
+             * State
+             * @description The German state it is in; for `dwd` stations only
+             */
+            state?: string | null;
             /**
              * Station
-             * @description DWD's station id, five digits
+             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe
              */
             station: string;
             /**
@@ -1293,7 +1329,7 @@ export interface components {
             sunshine_minutes?: number | null;
             /**
              * Temperature C
-             * @description Air temperature 2 m above ground, °C
+             * @description Air temperature at screen height, 1.2 to 2 m above ground, °C
              */
             temperature_c?: number | null;
             /**
@@ -1636,7 +1672,7 @@ export interface components {
         };
         /**
          * StationCollection
-         * @description Every station that currently publishes ten-minute observations.
+         * @description Every station that currently publishes observations.
          */
         StationCollection: {
             /** Features */
@@ -1656,7 +1692,7 @@ export interface components {
             geometry: components["schemas"]["StationPoint"];
             /**
              * Id
-             * @description DWD's station id
+             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe
              */
             id: string;
             properties: components["schemas"]["StationInfo"];
@@ -1673,25 +1709,41 @@ export interface components {
          */
         StationInfo: {
             /**
+             * Country
+             * @description The country it is in, ISO 3166-1 alpha-2; absent where its id does not say
+             */
+            country?: string | null;
+            /**
              * Datasets
-             * @description The ten-minute series it publishes: air_temperature, extreme_temperature, wind, extreme_wind, precipitation, solar
+             * @description What it reports. For `dwd`, the ten-minute series it publishes: air_temperature, extreme_temperature, wind, extreme_wind, precipitation, solar. For `esoh`, the CF standard names its values came from, such as air_temperature, wind_speed or precipitation_amount
              */
             datasets: string[];
             /**
              * Elevation M
-             * @description Height of the station above sea level, m
+             * @description Height of the station above sea level, m; absent where its service does not give one
              */
-            elevation_m: number;
+            elevation_m?: number | null;
+            /**
+             * Interval Minutes
+             * @description How often it reports, 10 or 60 minutes. An hourly station's values fill one ten-minute interval in six
+             */
+            interval_minutes: number;
             /** Name */
             name: string;
             /**
-             * State
-             * @description The German state it is in
+             * Source
+             * @description Who publishes its values: `dwd`, Germany's weather service, for a German station; `esoh`, the observations hub of EUMETNET, the European national weather services, for one elsewhere in Europe. Values from `esoh` are EUMETNET's, under CC BY 4.0
+             * @enum {string}
              */
-            state: string;
+            source: "dwd" | "esoh";
+            /**
+             * State
+             * @description The German state it is in; for `dwd` stations only
+             */
+            state?: string | null;
             /**
              * Station
-             * @description DWD's station id, five digits
+             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe
              */
             station: string;
         };
@@ -2568,7 +2620,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description The section could not be sampled just now. */
+            /** @description The section could not be sampled just now: too many are being cut at once, where the answer carries `Retry-After` in seconds, or the service is not available. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2614,8 +2666,8 @@ export interface operations {
             query?: {
                 /** @description The time to show, UTC; defaults to now. Values are never from after it */
                 at?: string | null;
-                /** @description How old a value may be and still be shown. DWD publishes ten-minute values with about half an hour's delay, and each series on its own schedule */
-                max_age_minutes?: number;
+                /** @description How old a value may be and still be shown, the same for every station. By default each station's own: twice its interval, never less than an hour, so an hourly station's value is still shown when its next report is late. DWD publishes ten-minute values with about half an hour's delay, and each series on its own schedule */
+                max_age_minutes?: number | null;
                 /** @description Only these parameters, and only the stations that report one of them; repeat for several. Defaults to all */
                 parameter?: string[] | null;
                 /** @description Viewport as `west,south,east,north` in WGS84 degrees */
