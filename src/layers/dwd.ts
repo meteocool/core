@@ -251,8 +251,6 @@ function nowcastWashGeometry(networks: readonly CountryNetwork[]): { geometry: P
  * well (`cutWash`). One module-level subscription, as for the colour above.
  */
 const forecastWashes = new Set<Feature>();
-/** The washes that never follow the player: the observed one, whatever step it is on. */
-const observedWashes = new Set<Feature>();
 
 /**
  * The observed wash with the United States washed too: every hole of
@@ -271,8 +269,7 @@ const radarCoverageInvWithoutUs = (() => {
   return geometry;
 })();
 
-let observedGeometry: Polygon = radarCoverageInvWithoutUs;
-let washGeometry: Polygon = observedGeometry;
+let washGeometry: Polygon = radarCoverageInvWithoutUs;
 let washStyle: Style | undefined;
 /** How many of the cut wash's rings, after the world's, `cutWash` erases together, ground by ground. */
 let washGroups: number[] = [];
@@ -281,35 +278,33 @@ derived(
   [onForecastStep, nowcastCoverage, unitedStatesServed],
   ([forecast, nowcast, served]) => ({ forecast, runs: nowcast?.shown ?? [], served }),
 ).subscribe(({ forecast, runs, served }) => {
-  observedGeometry = served ? radarCoverageInv : radarCoverageInvWithoutUs;
+  const observed = served ? radarCoverageInv : radarCoverageInvWithoutUs;
   const cut = forecast && runs.length > 0 ? nowcastWashGeometry(runs) : null;
-  washGeometry = !forecast ? observedGeometry : cut ? cut.geometry : dwdCoverageInv;
+  washGeometry = !forecast ? observed : cut ? cut.geometry : dwdCoverageInv;
   washGroups = cut?.groups ?? [];
   washStyle = cut ? cutWash : undefined;
   forecastWashes.forEach((feature) => {
     feature.setGeometry(washGeometry);
     feature.setStyle(washStyle);
   });
-  observedWashes.forEach((feature) => feature.setGeometry(observedGeometry));
 });
 
 /**
- * The dark wash over everywhere no network reaches.
+ * The dark wash over everywhere a map has no radar for.
  *
- * `followsForecast` for the radar map's, the one map with a forecast: there
- * it shrinks to DWD's reach on a forecast step. A map without one keeps the
- * whole coverage whatever the radar player was last left on.
+ * `networks` for the radar map's, which draws every network: clear over all
+ * of them, and on a forecast step over what has a forecast. Without it only
+ * DWD's reach is clear, for a map of DWD's data alone: the precipitation
+ * types are its HG product, and no other network's ground has any.
  */
-export const radolanOverlay = ({ followsForecast = false } = {}) => {
+export const radolanOverlay = ({ networks = false } = {}) => {
   const feature = new Feature({
-    geometry: followsForecast ? washGeometry : observedGeometry,
+    geometry: networks ? washGeometry : dwdCoverageInv,
     name: "DarkOverlay",
   });
-  if (followsForecast) {
+  if (networks) {
     feature.setStyle(washStyle);
     forecastWashes.add(feature);
-  } else {
-    observedWashes.add(feature);
   }
   const layer = new VectorLayer({
     zIndex: 1000,

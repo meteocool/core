@@ -1023,7 +1023,7 @@ const lm = new LayerManager({
       additionalLayers: [
         stormGroupLayer, pulseLayer, cellLayer, cloudHintLayer, mesocycloneLayer, lightningLayer, motionArrows.layer, flightTrackLayer.layer, stationLayer.layer,
         labelsOnly(),
-        radolanOverlay({ followsForecast: true }),
+        radolanOverlay({ networks: true }),
         siteSweep.layer, beamRings.layer, siteMarks.layer, sectionLineLayer.layer,
       ],
       options: {
