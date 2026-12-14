@@ -21,10 +21,12 @@
   // Driven by the capability registry rather than fixed markup, so a
   // capability withdrawn in src/caps/enabled.ts takes its tile with it and the
   // rest close the gap.
+  // Each emoji that is not drawn as one by default carries U+FE0F, without
+  // which Firefox on a Mac draws a box of hex digits (scripts/tests/emoji.test.ts).
   $: tiles = [
-    { layer: "radar", label: `🌧 ${$_("rain_and_thunderstorms")}` },
+    { layer: "radar", label: `🌧️ ${$_("rain_and_thunderstorms")}` },
     // The only tile whose map is not the layer it stands for: see MiniMap.
-    { layer: "cells3d", label: `⛰ ${$_("storm_cells_3d")}`, preview: true },
+    { layer: "cells3d", label: `⛰️ ${$_("storm_cells_3d")}`, preview: true },
     // Not a map: the flight through the 3D map's storms, on a page of its own (lib/studio/flightPage.ts).
     { layer: "meteoair", label: `✈️ meteoair`, needs: "cells3d", page: true },
     { layer: "precipTypes", label: `💧 ${$_("precipitation_types")}` },
