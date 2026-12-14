@@ -49,7 +49,11 @@ export const condensationLevel = (station: Pick<StationAir, "elevation" | "tempe
  * summit does not set it. Null with too few to say.
  */
 export function cloudBase(stations: readonly StationAir[], lon: number, lat: number): CloudBase | null {
-  const near = stations.filter((station) => distanceM(lon, lat, station.lon, station.lat) <= BASE_REACH_KM * 1000);
+  // A station that does not say how high it stands says nothing of heights above the sea: left out, as one number that is none would make every answer none.
+  const near = stations.filter((station) => (
+    Number.isFinite(station.elevation) && Number.isFinite(station.temperature) && Number.isFinite(station.dewPoint)
+    && distanceM(lon, lat, station.lon, station.lat) <= BASE_REACH_KM * 1000
+  ));
   const levels = near
     .filter((station) => station.temperature - station.dewPoint >= SATURATED_DEGREES)
     .map(condensationLevel)

@@ -33,7 +33,8 @@ function stationAir(): Promise<StationAir[]> {
   const air = fetchStationObservations(["temperature_c", "dew_point_c"], at, 90).then(({ features }) => (
     features.flatMap(({ geometry, properties }): StationAir[] => {
       const { temperature_c: temperature, dew_point_c: dewPoint, elevation_m: elevation } = properties;
-      if (typeof temperature !== "number" || typeof dewPoint !== "number") return [];
+      // Not every network says how high its stations stand.
+      if (typeof temperature !== "number" || typeof dewPoint !== "number" || typeof elevation !== "number") return [];
       return [{ lon: geometry.coordinates[0], lat: geometry.coordinates[1], elevation, temperature, dewPoint }];
     })
   ), () => []);

@@ -173,6 +173,23 @@ test("the freezing level is where a standard atmosphere, warmer or colder as the
   near(cloudBase([station(8), station(10), station(12)], 10, 50)!.warmer, 20 - (15 - 2.6), 1e-9);
 });
 
+test("stations that do not say how high they stand are left out of the cloud base", async () => {
+  const { cloudBase } = await import("../../src/lib/studio/flight/cloudBase.ts");
+  const station = (spread: number) => ({ lon: 10, lat: 50, elevation: 400, temperature: 20, dewPoint: 20 - spread });
+  // As a network that gives no heights answers: the field is not there at all.
+  const unplaced = (spread: number) => ({ ...station(spread), elevation: undefined as unknown as number });
+  const said = cloudBase([station(8), station(10), station(12)], 10, 50)!;
+  // Whichever way they are mixed in, the answer is that of the stations that do say.
+  for (const mixed of [
+    [unplaced(4), station(8), unplaced(4), station(10), station(12), unplaced(4)],
+    [station(12), unplaced(4), station(10), unplaced(4), unplaced(4), station(8), unplaced(4)],
+  ]) {
+    assert.deepEqual(cloudBase(mixed, 10, 50), said);
+  }
+  // With too few that say, there is no answer, and never one that is not a number.
+  assert.equal(cloudBase([unplaced(8), unplaced(10), unplaced(12), station(8)], 10, 50), null);
+});
+
 test("the briefing says where it freezes, and minds a level in the ice", async () => {
   const { briefing, planFrom } = await import("../../src/lib/studio/flight/plan.ts");
   const plan = planFrom({ lon: 10, lat: 50, heading: 90, altitude: 7300, target: null }, "sky");
