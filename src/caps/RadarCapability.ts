@@ -59,6 +59,7 @@ import {
   stalledNetworks as stalledNetworksStore,
   serverStatus,
   framesPreloaded,
+  archiveStep,
   archiveWindow,
   playbackRunning,
   radarCrossfade,
@@ -196,6 +197,13 @@ export interface GridStep {
   tiles?: TileIndex | null;
   /** Where the frame's value tiles are, and what they hold; see lib/rvp6.ts. */
   values?: ValueTiles | null;
+}
+
+/** The radar of one observed moment: DWD's frame, by its tiles' template, and each network's composite for it. */
+export interface ObservedRadar {
+  url: string;
+  tiles?: TileIndex | null;
+  networks: Partial<Record<NetworkCode, RadarFrame>>;
 }
 
 /**
@@ -1246,7 +1254,7 @@ export default class RadarCapability extends Capability {
    * scan. Null for a step the grid has no observation for, which is any
    * older than its two hours.
    */
-  observedAt(step: number): { url: string; tiles?: TileIndex | null; networks: Partial<Record<NetworkCode, RadarFrame>> } | null {
+  observedAt(step: number): ObservedRadar | null {
     const frame = this.clientGrid?.[step];
     if (!frame?.url || frame.source !== "observation") return null;
     const networks: Partial<Record<NetworkCode, RadarFrame>> = {};
@@ -1255,6 +1263,21 @@ export default class RadarCapability extends Capability {
       if (found) networks[code] = found;
     }
     return { url: frame.url, tiles: frame.tiles, networks };
+  }
+
+  /**
+   * The radar a map beside the radar map shows (layers/chartRadar.ts): the
+   * newest, DWD's frame and each network's own; in a past window, the step
+   * on screen's, not `live`. Null where there is none.
+   */
+  observedNow(): (ObservedRadar & { live: boolean }) | null {
+    const at = get(archiveStep);
+    if (at !== null) {
+      const observed = this.observedAt(at);
+      return observed && { ...observed, live: false };
+    }
+    const frame = this.clientGrid?.[this.getMostRecentObservation()];
+    return frame?.url ? { url: frame.url, tiles: frame.tiles, networks: this.liveNetworkFrames(), live: true } : null;
   }
 
   /**

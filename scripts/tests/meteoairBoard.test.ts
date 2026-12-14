@@ -27,9 +27,13 @@ test("each site flies on its own board's widget, a dev server on the test key, a
 });
 
 test("a flight through a past moment starts no board flight", () => {
-  assert.equal(boardFlight({ sitekey: "key", pastWindow: false }), true);
-  assert.equal(boardFlight({ sitekey: "key", pastWindow: true }), false);
-  assert.equal(boardFlight({ sitekey: null, pastWindow: false }), false);
+  assert.equal(boardFlight({ sitekey: "key", pastWindow: false, multiplayer: true }), true);
+  assert.equal(boardFlight({ sitekey: "key", pastWindow: true, multiplayer: true }), false);
+  assert.equal(boardFlight({ sitekey: null, pastWindow: false, multiplayer: true }), false);
+});
+
+test("a flight flown alone starts no board flight", () => {
+  assert.equal(boardFlight({ sitekey: "key", pastWindow: false, multiplayer: false }), false);
 });
 
 /* The track. */

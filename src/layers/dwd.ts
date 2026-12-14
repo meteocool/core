@@ -85,8 +85,14 @@ const valueLayers = new Set<RadarDrawing>();
 export function dwdValueLayer(map: OlMap, frame: TileFrame): [RadarDrawing, ValueTileSource, string] {
   const tileId = drawnTileId(frame);
   const url = tileSourceUrl(frame.bucket ?? "meteoradar", tileId);
-  const source = trackTileLoads(new ValueTileSource({ ...commonDWDParameters, url, holed: true }));
+  const [layer, source] = dwdLayerAt(map, url);
   source.set("tile_id", tileId);
+  return [layer, source, url];
+}
+
+/** DWD's frames on `map`, built on the one whose tiles are at `url`. */
+export function dwdLayerAt(map: OlMap, url: string): [RadarDrawing, ValueTileSource] {
+  const source = trackTileLoads(new ValueTileSource({ ...commonDWDParameters, url, holed: true }));
   const layer = radarDrawing(map, source, {
     encoding: RVP6_ENCODING,
     palette,
@@ -96,7 +102,13 @@ export function dwdValueLayer(map: OlMap, frame: TileFrame): [RadarDrawing, Valu
     extent: dwdRadarExtent,
   });
   valueLayers.add(layer);
-  return [layer, source, url];
+  return [layer, source];
+}
+
+/** A value layer off its map for good, and no longer restyled with the others. */
+export function releaseDwdLayer(layer: RadarDrawing): void {
+  valueLayers.delete(layer);
+  layer.destroy();
 }
 
 /** Draw DWD in a palette from now on; in grey with an ink, under an open radar's sweep. */
@@ -252,6 +264,8 @@ function nowcastWashGeometry(networks: readonly CountryNetwork[]): { geometry: P
  * well (`cutWash`). One module-level subscription, as for the colour above.
  */
 const forecastWashes = new Set<Feature>();
+/** The washes over every network that never follow the player: a map of the newest radar, whatever step it is on. */
+const observedWashes = new Set<Feature>();
 
 /**
  * The observed wash with the United States washed too: every hole of
@@ -270,7 +284,8 @@ const radarCoverageInvWithoutUs = (() => {
   return geometry;
 })();
 
-let washGeometry: Polygon = radarCoverageInvWithoutUs;
+let observedGeometry: Polygon = radarCoverageInvWithoutUs;
+let washGeometry: Polygon = observedGeometry;
 let washStyle: Style | undefined;
 /** How many of the cut wash's rings, after the world's, `cutWash` erases together, ground by ground. */
 let washGroups: number[] = [];
@@ -279,15 +294,16 @@ derived(
   [onForecastStep, nowcastCoverage, unitedStatesServed],
   ([forecast, nowcast, served]) => ({ forecast, runs: nowcast?.shown ?? [], served }),
 ).subscribe(({ forecast, runs, served }) => {
-  const observed = served ? radarCoverageInv : radarCoverageInvWithoutUs;
+  observedGeometry = served ? radarCoverageInv : radarCoverageInvWithoutUs;
   const cut = forecast && runs.length > 0 ? nowcastWashGeometry(runs) : null;
-  washGeometry = !forecast ? observed : cut ? cut.geometry : dwdCoverageInv;
+  washGeometry = !forecast ? observedGeometry : cut ? cut.geometry : dwdCoverageInv;
   washGroups = cut?.groups ?? [];
   washStyle = cut ? cutWash : undefined;
   forecastWashes.forEach((feature) => {
     feature.setGeometry(washGeometry);
     feature.setStyle(washStyle);
   });
+  observedWashes.forEach((feature) => feature.setGeometry(observedGeometry));
 });
 
 /**
@@ -297,15 +313,21 @@ derived(
  * of them, and on a forecast step over what has a forecast. Without it only
  * DWD's reach is clear, for a map of DWD's data alone: the precipitation
  * types are its HG product, and no other network's ground has any.
+ *
+ * `forecast: false` for a map of every network that has no forecast of its
+ * own, the flight plan's chart: clear over all of them, whatever step the
+ * radar map was left on.
  */
-export const radolanOverlay = ({ networks = false } = {}) => {
+export const radolanOverlay = ({ networks = false, forecast = true } = {}) => {
   const feature = new Feature({
-    geometry: networks ? washGeometry : dwdCoverageInv,
+    geometry: !networks ? dwdCoverageInv : forecast ? washGeometry : observedGeometry,
     name: "DarkOverlay",
   });
-  if (networks) {
+  if (networks && forecast) {
     feature.setStyle(washStyle);
     forecastWashes.add(feature);
+  } else if (networks) {
+    observedWashes.add(feature);
   }
   const layer = new VectorLayer({
     zIndex: 1000,
@@ -316,6 +338,16 @@ export const radolanOverlay = ({ networks = false } = {}) => {
   washLayers.add(layer);
   return layer;
 };
+
+/** A wash whose map is going away: followed no more, or it would be held, and its map with it, for as long as the page is open. */
+export function releaseOverlay(layer: VectorLayer): void {
+  washLayers.delete(layer);
+  layer.getSource()?.getFeatures().forEach((feature) => {
+    forecastWashes.delete(feature);
+    observedWashes.delete(feature);
+  });
+  layer.dispose();
+}
 
 /**
  * The precipitation-type layer for its newest frame: a byte per HG class

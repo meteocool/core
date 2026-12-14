@@ -4,9 +4,12 @@
  * take off from.
  *
  * A chart with the start and the way to the storm drawn on it, which a click
- * moves, and the heavy cells and the lightning of the last minutes marked on
- * it, which is what the storms on offer are ranked by; the aircraft, turning; where and how the flight begins; and a
- * briefing that reads all of it back as a crew would be handed it.
+ * moves, over the radar map's own radar, the ground no radar reaches darkened
+ * as there, and the heavy cells and the lightning of the last minutes marked
+ * on it, which is what the storms on offer are ranked by; the aircraft, turning; where and
+ * how the flight begins; and a briefing that reads all of it back as a crew would be handed it. At its
+ * foot, whatever the screen, everything on it that is owed a credit: what
+ * the chart draws, as its layers say, and the aircraft.
  *
  * The whole screen, as a simulator's menu is: a storm turning slowly behind
  * it, lightning in its anvil (a loop the flight's own sky was recorded in,
@@ -30,23 +33,28 @@ import { get } from "svelte/store";
 import OlMap from "ol/Map";
 import View from "ol/View";
 import Feature from "ol/Feature";
-import { LineString, Point, Polygon } from "ol/geom";
+import { LineString, Point } from "ol/geom";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import { boundingExtent } from "ol/extent";
 import { fromLonLat, toLonLat } from "ol/proj";
+import { EXTENT as WEB_MERCATOR_EXTENT } from "ol/proj/epsg3857";
 import { Circle as CircleStyle, Fill, RegularShape, Stroke, Style, Text } from "ol/style";
 import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDeparture";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons/faArrowLeft";
+import { faBolt } from "@fortawesome/free-solid-svg-icons/faBolt";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
 import CloseDisc from "../../CloseDisc.svelte";
 import Icon from "../../Icon.svelte";
 import AircraftPreview from "./AircraftPreview.svelte";
 import ModelCredit from "./ModelCredit.svelte";
 import SoundSwitch from "./SoundSwitch.svelte";
-import { radarColour } from "./instruments";
-import { labelsOnly } from "../../../layers/vector";
-import { tileBounds } from "../../../lib/volumeBox";
+import { blitzortungAttribution, dwdAttribution, imprintAttribution, orderAttributions } from "../../../layers/attributions";
+import { ChartRadar } from "../../../layers/chartRadar";
+import { radolanOverlay, releaseOverlay } from "../../../layers/dwd";
+import { NETWORKS } from "../../../layers/network";
+import { labelsOnly, releaseLabels } from "../../../layers/vector";
+import type RadarCapability from "../../../caps/RadarCapability";
 import type { Stage } from "../../../lib/studio/director";
 import { indicatedFromTrue, machOf } from "../../../lib/studio/flight/atmosphere";
 import { cloudBaseAt } from "../../../lib/studio/flight/stationAir";
@@ -58,7 +66,7 @@ import {
 } from "../../../lib/studio/flight/plan";
 import type { FlightPlan } from "../../../lib/studio/flight/plan";
 import {
-  approachTo, clearSkyStart, HEAVY_DBZ, isHeavy, rankSystems, stormSystems, withStrikes,
+  approachTo, clearSkyStart, isHeavy, rankSystems, stormSystems, withStrikes,
 } from "../../../lib/studio/flight/spawn";
 import type { StormSystem } from "../../../lib/studio/flight/spawn";
 import { FLIGHT_BASEMAP } from "../../../lib/studio/store";
@@ -80,6 +88,7 @@ import { loadCoverage } from "../../../lib/archiveCoverage";
 import { DEFAULT_MINUTE, flyWhen, momentOn, whenOf } from "../../../lib/studio/flight/when";
 import type { FlightWhen } from "../../../lib/studio/flight/when";
 import { findHistoryStorm, historyStorm, historyStormBuild } from "../../../lib/studio/flight/stormOfHistory";
+import { chooseMultiplayer, multiplayerChosen } from "../../../lib/studio/flight/board/multiplayer";
 
 /** The 3D map: where the reader was looking, and the storms on the radar. */
 export let stage: Stage;
@@ -87,6 +96,8 @@ export let ontakeoff: (plan: FlightPlan) => void;
 export let oncancel: () => void;
 /** Off the flight's plan altogether, back to meteocool's map; where given, in place of the plan's Cancel. */
 export let onback: (() => void) | null = null;
+/** Whether this build's live flights can be flown with others (lib/studio/flight/board/config.ts). */
+export let multiplayerOffered = false;
 
 const FEET = 3.28084;
 const KNOTS = 1.943844;
@@ -262,34 +273,47 @@ if (whenOffered) {
   if (historyStormBuild) void findHistoryStorm();
 }
 $: when = whenOf($archiveWindow, $archiveStep, $historyStorm);
-$: whenDay = when.kind === "past" ? dayOf(when.at * 1000) : null;
-$: whenValue = whenDay === null ? when.kind : String(whenDay);
+/** The moment it is flown at, the recorded storm's too: unix seconds; null for now. */
+$: whenAt = when.kind === "now" ? null : $archiveStep;
+$: whenDay = whenAt === null ? null : dayOf(whenAt * 1000);
+$: whenValue = whenDay === null ? "now" : String(whenDay);
 $: dayOptions = whenDay !== null && !days.includes(whenDay) ? [whenDay, ...days] : days;
-$: whenClock = when.kind === "past" ? format(when.at * 1000, "HH:mm") : "";
+$: whenClock = whenAt === null ? "" : format(whenAt * 1000, "HH:mm");
 $: [firstMinute, lastMinute] = whenDay !== null && coverage ? startMinutes(whenDay, coverage, minuteOf, dayOf) : [0, 1435];
 const hhmm = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 const dayName = (day: number) => format(day, "EEE d MMM", { locale: getDfnLocale() });
+
+/** Where the reader was looking when the plan came up: what the storms are ranked from, but for the history's. */
+const looked = { lon: look.lon, lat: look.lat };
 
 /** Flown at another time: a new sky, which the plan is made for again, unless the reader changes it after. */
 function flyAt(next: FlightWhen): void {
   touched = false;
   viewed = false;
   void flyWhen(next).then((storm) => {
-    // The history's storm is the one to fly at: the storms are ranked from where it stands.
-    if (!storm) return;
-    look.lon = storm.lon;
-    look.lat = storm.lat;
+    // The history's storm is the one to fly at: the storms are ranked from where it stands; any other sky's, from where the reader looked.
+    const from = storm ?? looked;
+    look.lon = from.lon;
+    look.lat = from.lat;
   });
 }
 
+/** To the recorded storm, or from it back to the radar's now. */
+const toggleStorm = () => flyAt({ kind: when.kind === "storm" ? "now" : "storm" });
+
+/* Flown with others, or alone (lib/studio/flight/board/multiplayer.ts): only
+   the radar's now is shared, so in a past window, whoever opened it, it is
+   off and says why; back on the live radar it is as the reader had it. */
+$: multiplayerOpen = $archiveWindow === null;
+
 function setDay(event: Event): void {
   const value = (event.currentTarget as HTMLSelectElement).value;
-  if (value === "now" || value === "storm") {
-    flyAt({ kind: value });
+  if (value === "now") {
+    flyAt({ kind: "now" });
     return;
   }
   // The clock already chosen, on another day; the afternoon, on the first.
-  const at = momentOn(Number(value), when.kind === "past" ? minuteOf(when.at * 1000) : DEFAULT_MINUTE, coverage, clock);
+  const at = momentOn(Number(value), whenAt === null ? DEFAULT_MINUTE : minuteOf(whenAt * 1000), coverage, clock);
   if (at !== null) flyAt({ kind: "past", at });
 }
 
@@ -297,7 +321,7 @@ function setClock(event: Event): void {
   const [hours, minutes] = (event.currentTarget as HTMLInputElement).value.split(":").map(Number);
   if (whenDay === null || !Number.isFinite(hours) || !Number.isFinite(minutes)) return;
   const at = momentOn(whenDay, hours * 60 + minutes, coverage, clock);
-  if (at !== null && at !== (when.kind === "past" ? when.at : null)) flyAt({ kind: "past", at });
+  if (at !== null && at !== whenAt) flyAt({ kind: "past", at });
 }
 
 /* The chart. */
@@ -335,11 +359,15 @@ $: if (!phone && full) void closeChart();
 /** Whether the reader has moved or zoomed the chart: the plan's own framing leaves it where they put it from then on. */
 let viewed = false;
 let chart: OlMap | null = null;
-const stormSource = new VectorSource();
-/** The heavy tiles (`HEAVY_DBZ` and over), drawn solid over the rest, edged. */
-const heavySource = new VectorSource();
+/** What the chart's layers credit, the 3D map's own line being under the plan; the imprint's link is the foot's own. */
+let chartCredits: string[] = [];
+const IMPRINT_DATA = `${import.meta.env?.BASE_URL ?? "/"}imprint.html#data`;
+/** Any network's radar may come onto the chart as it is moved: every one is credited. */
+const RADAR_CREDITS = [dwdAttribution, ...NETWORKS.map((network) => network.attribution)];
+/** The radar map's radar on the chart. */
+let radar: ChartRadar | null = null;
 /** The lightning of the last minutes, a spark each; and the heavy systems on offer, ringed and labelled. */
-const strikeSource = new VectorSource();
+const strikeSource = new VectorSource({ attributions: blitzortungAttribution });
 const heavyMarks = new VectorSource();
 const route = new Feature<LineString>();
 const nose = new Feature<LineString>();
@@ -348,8 +376,16 @@ const goal = new Feature<Point>();
 const MAGENTA = "#ff4fd8";
 const YELLOW = "#ffd60a";
 
-route.setStyle(new Style({ stroke: new Stroke({ color: MAGENTA, width: 2, lineDash: [8, 6] }) }));
-nose.setStyle(new Style({ stroke: new Stroke({ color: YELLOW, width: 2.5 }) }));
+/** Edged in black, a line reads over any of the radar's colours. */
+const CASING = "rgba(0, 0, 0, 0.75)";
+route.setStyle([
+  new Style({ stroke: new Stroke({ color: CASING, width: 5 }) }),
+  new Style({ stroke: new Stroke({ color: MAGENTA, width: 2, lineDash: [8, 6] }) }),
+]);
+nose.setStyle([
+  new Style({ stroke: new Stroke({ color: CASING, width: 5.5 }) }),
+  new Style({ stroke: new Stroke({ color: YELLOW, width: 2.5 }) }),
+]);
 goal.setStyle(new Style({
   image: new RegularShape({ points: 4, radius: 9, stroke: new Stroke({ color: MAGENTA, width: 2.5 }) }),
 }));
@@ -389,7 +425,6 @@ function frame(): void {
   view.fit(boundingExtent(points), { padding: full ? [80, 50, 150, 50] : [70, 70, 70, 70], maxZoom: 9 });
 }
 
-const HEAVY_EDGE = new Stroke({ color: "rgba(255, 255, 255, 0.9)", width: 1.25 });
 const SPARK = new Style({
   image: new CircleStyle({ radius: 2.6, fill: new Fill({ color: YELLOW }), stroke: new Stroke({ color: "rgba(20, 20, 20, 0.85)", width: 1 }) }),
 });
@@ -405,24 +440,11 @@ const heavyMark = (system: StormSystem) => new Style({
 });
 
 /**
- * The storms on the chart: the finer tiles where the list has them, as the
- * weather radar in the cockpit paints them, the heavy ones solid and edged
- * over the rest; the lightning of the last minutes over them; and each heavy
- * system of those on offer ringed, with what makes it heavy written by it.
+ * The storms marked on the chart, over the radar: the lightning of the last
+ * minutes; and each heavy system of those on offer ringed, with what makes
+ * it heavy written by it.
  */
 function drawStorms(): void {
-  const fine = tiles.filter((tile) => !tile.coarse && tile.tile);
-  stormSource.clear();
-  heavySource.clear();
-  for (const tile of fine.length ? fine : tiles.filter((each) => each.tile)) {
-    const colour = radarColour(tile.peakDbz ?? 0);
-    if (!colour || !tile.tile) continue;
-    const [west, south, east, north] = tileBounds(tile.tile[0], tile.tile[1], tile.tile[2]);
-    const feature = new Feature(new Polygon([[[west, south], [east, south], [east, north], [west, north], [west, south]].map((at) => fromLonLat(at))]));
-    const heavy = (tile.peakDbz ?? 0) >= HEAVY_DBZ;
-    feature.setStyle(new Style({ fill: new Fill({ color: colour }), stroke: heavy ? HEAVY_EDGE : undefined }));
-    (heavy ? heavySource : stormSource).addFeature(feature);
-  }
   strikeSource.clear();
   strikeSource.addFeatures(strikes.map((strike) => {
     const feature = new Feature(new Point(fromLonLat([strike.lon, strike.lat])));
@@ -439,23 +461,36 @@ function drawStorms(): void {
 
 onDestroy(claimMenuMusic());
 
+/* The chart's two layers that are kept up to date from outside it, let go of with it. */
+const labels = labelsOnly();
+const wash = radolanOverlay({ networks: true, forecast: false });
+// Over the basemap, the radar and the lines raised over it, and under the place names.
+wash.setZIndex(89);
+
 onMount(() => {
   drawStorms();
   chart = new OlMap({
     target: chartElement ?? undefined,
     layers: [
       window.lm.baseLayerFactory(FLIGHT_BASEMAP),
-      // Over the basemap, whose imagery is raised over a plain one's ground; the storms under the place names, the plan over them.
-      new VectorLayer({ source: stormSource, opacity: 0.45, zIndex: 90 }),
-      new VectorLayer({ source: heavySource, opacity: 0.9, zIndex: 91 }),
-      labelsOnly(),
+      wash,
+      labels,
       new VectorLayer({ source: strikeSource, zIndex: 110 }),
       new VectorLayer({ source: heavyMarks, zIndex: 115, declutter: true }),
       new VectorLayer({ source: new VectorSource({ features: [route, nose, goal, start] }), zIndex: 120 }),
     ],
     controls: [],
-    view: new View({ center: fromLonLat([plan.lon, plan.lat]), zoom: 7, enableRotation: false }),
+    view: new View({
+      center: fromLonLat([plan.lon, plan.lat]), zoom: 7, enableRotation: false,
+      // One world, and nothing past its edges, not for a moment either: nothing is drawn there.
+      extent: WEB_MERCATOR_EXTENT, smoothExtentConstraint: false,
+    }),
   });
+  const view = chart.getView();
+  chartCredits = orderAttributions([...new Set([...RADAR_CREDITS, ...chart.getAllLayers().flatMap((layer) => layer.getAttributions(view))])])
+    .filter((credit) => credit !== imprintAttribution);
+  const shown = window.lm.getCapability("radar") as RadarCapability | undefined;
+  if (shown) radar = new ChartRadar(chart, shown);
   // Read in the picture as drawn, on its side in the apps (lib/sideways.ts).
   followSideways(chart);
   // A click is where the flight starts, nose on the storm most nearly ahead; the plan the reader's from then on.
@@ -472,6 +507,12 @@ onMount(() => {
 onDestroy(() => {
   clearInterval(listTimer);
   chart?.setTarget(undefined);
+  radar?.destroy();
+  radar = null;
+  chart?.removeLayer(wash);
+  chart?.removeLayer(labels);
+  releaseOverlay(wash);
+  releaseLabels(labels);
   chart = null;
 });
 
@@ -523,17 +564,32 @@ function keydown(event: KeyboardEvent): void {
           <div class="when-pick">
             <select id="preflight-when" value={whenValue} on:change={setDay}>
               <option value="now">{$_("studio.flight.plan.when_now")}</option>
-              {#if $historyStorm}
-                <option value="storm">{$_("studio.flight.plan.when_storm")}</option>
-              {/if}
               {#each dayOptions as day (day)}
                 <option value={String(day)}>{dayName(day)}</option>
               {/each}
             </select>
-            {#if when.kind === "past"}
+            {#if whenAt !== null}
               <input type="time" step="300" min={hhmm(firstMinute)} max={hhmm(lastMinute)} value={whenClock}
                 aria-label={$_("studio.flight.plan.when_time")} on:change={setClock} />
             {/if}
+            {#if $historyStorm}
+              <!-- The history's strongest, one press away rather than among the days; pressed again, the radar's now. -->
+              <button type="button" class="chip storm-pick" aria-pressed={when.kind === "storm"} on:click={toggleStorm}>
+                <Icon icon={faBolt} /> {$_("studio.flight.plan.when_storm")}
+              </button>
+            {/if}
+          </div>
+        </div>
+      {/if}
+      {#if multiplayerOffered}
+        <div class="field multiplayer glass glass-tray">
+          <label for="preflight-multiplayer">{$_("studio.flight.plan.multiplayer")}</label>
+          <div class="check">
+            <input id="preflight-multiplayer" type="checkbox" checked={multiplayerOpen && $multiplayerChosen} disabled={!multiplayerOpen}
+              aria-describedby="preflight-multiplayer-note" on:change={(event) => chooseMultiplayer(event.currentTarget.checked)} />
+            <p id="preflight-multiplayer-note" class:off={!multiplayerOpen} role="status">
+              {$_(multiplayerOpen ? "studio.flight.plan.multiplayer_note" : "studio.flight.plan.multiplayer_past")}
+            </p>
           </div>
         </div>
       {/if}
@@ -603,8 +659,15 @@ function keydown(event: KeyboardEvent): void {
           </div>
         {/each}
       </dl>
-      <p class="credit"><ModelCredit /></p>
     </div>
+
+    <!-- Owed on every screen, so not in the briefing, which a small one leaves out. Every link opens beside the plan. -->
+    <section class="credits" aria-label={$_("studio.flight.licences")}>
+      <p>
+        {$_("studio.flight.licences_map")} {@html chartCredits.join(" · ")} · <ModelCredit /> ·
+        <a href={IMPRINT_DATA} target="_blank" rel="noopener">{$_("studio.flight.licences_data")}</a>
+      </p>
+    </section>
   </div>
 
   {#snippet stormField(id: string)}
@@ -804,12 +867,13 @@ function keydown(event: KeyboardEvent): void {
     /* The chart's column, its storm under it, beside the aircraft and the
        fields and as tall as what is left of the screen; the briefing the
        whole width under them, or, where it would not fit, not at all: the
-       plan is not scrolled on a desktop. */
-    grid-template-rows: auto minmax(auto, 1fr) auto;
+       plan is not scrolled on a desktop. The credits last. */
+    grid-template-rows: auto minmax(auto, 1fr) auto auto;
     grid-template-areas:
       "chart aircraft"
       "chart fields"
-      "brief brief";
+      "brief brief"
+      "credits credits";
     gap: var(--gap);
     min-height: 0;
     overflow-x: hidden;
@@ -954,8 +1018,11 @@ function keydown(event: KeyboardEvent): void {
     color: var(--mc-text);
     font: 600 12px/1 var(--mc-font);
   }
-  .when-pick { display: flex; gap: 8px; min-width: 0; }
-  .when-pick select { flex: 1 1 auto; }
+  .when-pick { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .when-pick select { flex: 1 1 120px; }
+  .storm-pick { flex: none; }
+  .storm-pick[aria-pressed="true"],
+  .storm-pick[aria-pressed="true"]:hover { background: var(--mc-orange); color: #1a1205; }
   .when-pick input {
     flex: none;
     height: var(--mc-pill-h);
@@ -968,6 +1035,12 @@ function keydown(event: KeyboardEvent): void {
     font: 600 12px/1 var(--mc-font);
     font-variant-numeric: tabular-nums;
   }
+  .check { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--mc-orange); cursor: pointer; }
+  .check input:disabled { cursor: default; }
+  .check p { margin: 0; color: var(--mc-text-2, inherit); font-size: 12px; line-height: 1.35; }
+  /* Off because of when it is flown: said in the briefing's colour for a caution. */
+  .check p.off { color: #ffb340; }
   .slider {
     display: flex;
     align-items: center;
@@ -1014,7 +1087,18 @@ function keydown(event: KeyboardEvent): void {
   .briefing dt { color: #7fd4e4; }
   .briefing dd { margin: 0; }
   .briefing dd.caution { color: #ffb340; }
-  .credit { margin: 10px 0 0; font-size: 11px; color: #8a939d; }
+  /* The credits: small print on the sky, as a map's are on the map. */
+  .credits {
+    grid-area: credits;
+    min-width: 0;
+    padding: 0 6px;
+    color: rgba(235, 235, 245, 0.78);
+    font: 500 10.5px/1.4 var(--mc-font);
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.85), 0 1px 2px rgba(0, 0, 0, 0.7);
+  }
+  .credits p { margin: 0; }
+  .credits :global(a) { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .credits :global(a:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
 
   footer {
     display: flex;
@@ -1121,10 +1205,10 @@ function keydown(event: KeyboardEvent): void {
     .briefing dl { columns: 2; }
   }
   /* Too short for the briefing under the rest without scrolling: none. */
-  @container mc-frame (min-width: 901px) and (max-width: 1199px) and (max-height: 790px) {
+  @container mc-frame (min-width: 901px) and (max-width: 1199px) and (max-height: 860px) {
     .briefing { display: none; }
   }
-  @container mc-frame (min-width: 1200px) and (max-height: 690px) {
+  @container mc-frame (min-width: 1200px) and (max-height: 750px) {
     .briefing { display: none; }
   }
   /* Narrower: one column, scrolled, the way off always at its foot. */
@@ -1132,7 +1216,7 @@ function keydown(event: KeyboardEvent): void {
     .panes {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto;
-      grid-template-areas: "chart" "aircraft" "fields" "brief";
+      grid-template-areas: "chart" "aircraft" "fields" "brief" "credits";
     }
     .chart { min-height: 260px; }
   }
@@ -1150,14 +1234,16 @@ function keydown(event: KeyboardEvent): void {
       /* Measured, for the chart to be as tall as what is seen of it. */
       container: plan-panes / size;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-      grid-template-rows: auto auto;
-      grid-template-areas: "chart aircraft" "chart fields";
+      grid-template-rows: auto auto auto;
+      grid-template-areas: "chart aircraft" "chart fields" "chart credits";
     }
     .chart-col { position: sticky; top: 0; align-self: start; height: calc(100cqh - 12px); }
     .chart { min-height: 120px; }
     .aircraft { padding: 8px; gap: 10px; }
     .preview { height: 72px; }
     .field { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; min-height: 44px; padding: 6px 10px 6px 12px; }
+    /* A longer name than the others' column is wide. */
+    .field.multiplayer { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
     .slider { gap: 8px; }
     .slider input { min-width: 40px; }
     .slider output { min-width: 0; }

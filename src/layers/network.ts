@@ -384,13 +384,15 @@ export default class NetworkRadarLayer {
   /** Faded further by the map it is drawn on, as the radar map fades it under an open storm (`setFade`). */
   private fade = 1;
 
+  private readonly unsubscribe: () => void;
+
   constructor(map: Map, network: Network, onLiveFrame?: () => void, opacity = NOWCAST_OPACITY) {
     this.map = map;
     this.network = network;
     this.latest = new LatestFrame(network.fetch);
     this.onLiveFrame = onLiveFrame;
     this.opacity = opacity;
-    compositeDim.subscribe((value) => {
+    this.unsubscribe = compositeDim.subscribe((value) => {
       this.dim = value;
       this.layer?.setOpacity(this.strength());
     });
@@ -553,6 +555,7 @@ export default class NetworkRadarLayer {
   }
 
   destroy() {
+    this.unsubscribe();
     this.layer?.destroy();
     this.layer = null;
     this.source = null;

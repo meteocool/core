@@ -47,11 +47,35 @@ test("the button opens the flight's plan, and the plan put away is meteocool's r
   await expect(landing(page)).toHaveCount(0);
   // Studio's own tools are not this page's.
   await expect(page.getByRole("button", { name: "Take off" })).toBeVisible();
+  // The radar map's radar is on its chart: the frame layer's canvas, there once it has a radar in view to draw.
+  await expect.poll(() => plan.locator(".ol-viewport canvas").evaluateAll((all) => (
+    all.filter((canvas) => (canvas as HTMLCanvasElement).getContext("webgl2") !== null).length
+  )), { timeout: 30_000 }).toBe(1);
   // Escape, the ✕, Back to meteocool: off the flight's page altogether, to the map's rain and thunderstorms.
   await page.keyboard.press("Escape");
   await page.waitForURL((url) => !url.pathname.endsWith("meteoair.html"), { timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => (window as any).lm?.currentCap), { timeout: 30_000 }).toBe("radar");
   await expect(landing(page)).toHaveCount(0);
+});
+
+test("the plan credits its chart, its weather and its aircraft in one place, on a window too short for the briefing too", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
+  test.setTimeout(240_000);
+  await noGeocoder(page);
+  await emptyAircraft(page);
+  await page.setViewportSize({ width: 1280, height: 660 });
+  await page.goto(`/meteoair.html?${VIEW}`);
+  await board(page).click();
+  const plan = page.getByRole("region", { name: "Flight plan" });
+  await expect(plan).toBeVisible({ timeout: 120_000 });
+  const credits = plan.getByRole("region", { name: "Licences" });
+  for (const owed of ["OpenStreetMap", "Protomaps", "VersaTiles", "DWD", "Météo-France", "NOAA/NWS", "Blitzortung.org", "by izcyk, CC BY 4.0"]) {
+    await expect(credits).toContainText(owed);
+  }
+  await expect(credits).toBeInViewport({ ratio: 1 });
+  await expect(plan.getByText("by izcyk")).toHaveCount(1);
+  // Read beside the plan, never in its place.
+  for (const link of await credits.getByRole("link").all()) await expect(link).toHaveAttribute("target", "_blank");
 });
 
 test("a flight's link takes off at once from where it says, and once it is over the page is its own again", async ({ page }, testInfo) => {

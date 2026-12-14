@@ -1182,3 +1182,12 @@ export function radarFrames(map: Map): RadarFrameLayer | null {
   }
   return layer;
 }
+
+/** The frame layer off a map that is going away, and its context with it; nothing where it has none. */
+export function releaseRadarFrames(map: Map): void {
+  const layer = frameLayers.get(map);
+  if (!layer) return;
+  frameLayers.delete(map);
+  map.removeLayer(layer);
+  layer.dispose();
+}

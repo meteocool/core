@@ -130,6 +130,12 @@ function trackLabels(layer: VectorTileLayer, followsBasemapVisibility = false): 
   return layer;
 }
 
+/** Labels whose map is going away: tracked no more, or they would be held, and their map with them, for as long as the page is open. */
+export function releaseLabels(layer: VectorTileLayer): void {
+  labelLayers.delete(layer);
+  layer.dispose();
+}
+
 /** Which label tier a place gets; see `tierOfPlace`. */
 function styleForPlace(feature: FeatureLike): Style {
   return tierStyles[tierOfPlace(feature.get("kind"), feature.get("kind_detail"))];

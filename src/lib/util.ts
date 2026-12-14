@@ -8,8 +8,12 @@ export type ObserverCallback = (subject: string, body: unknown) => void;
 export class Observable {
   private observers: ObserverCallback[] = [];
 
-  addObserver(cb: ObserverCallback) {
+  /** Tell `cb` from now on; the function returned has it told no more. */
+  addObserver(cb: ObserverCallback): () => void {
     this.observers.push(cb);
+    return () => {
+      this.observers = this.observers.filter((other) => other !== cb);
+    };
   }
 
   notify(subject: string, body: unknown) {

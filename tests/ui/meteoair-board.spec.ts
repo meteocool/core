@@ -319,6 +319,39 @@ test.describe("in flight, on a desktop", () => {
     expect(airspaceHeard(page).urls.length).toBeLessThanOrEqual(2);
   });
 
+  test("with multiplayer off in the plan, a live flight loads nothing of the board or of Turnstile", async ({ page }) => {
+    const urls = watchRequests(page);
+    await page.goto(`/meteoair.html?${VIEW}`);
+    await page.getByRole("button", { name: "Plan a flight" }).click();
+    const plan = page.getByRole("region", { name: "Flight plan" });
+    await expect(plan).toBeVisible({ timeout: 120_000 });
+    await curtainUp(page);
+    const multiplayer = plan.getByRole("checkbox", { name: "Multiplayer" });
+    await expect(multiplayer).toBeChecked();
+
+    // Another day: off, and said; back on the live radar, as it was.
+    const when = plan.getByRole("combobox", { name: "When" });
+    await when.selectOption({ index: 3 });
+    await expect(multiplayer).not.toBeChecked();
+    await expect(multiplayer).toBeDisabled();
+    await expect(plan.getByRole("status").filter({ hasText: "only live weather is multiplayer" })).toBeVisible();
+    await when.selectOption("now");
+    await expect(multiplayer).toBeChecked();
+    await expect(multiplayer).toBeEnabled();
+
+    // Turned off by the reader, and flown: remembered, and nothing asked of the board.
+    await multiplayer.uncheck();
+    await plan.getByRole("button", { name: "Take off" }).click();
+    await expect(deck(page)).toBeVisible({ timeout: 150_000 });
+    await curtainUp(page);
+    await page.waitForTimeout(5000);
+    expect(boardAsked(page)).toEqual([]);
+    // Studio and its deck ask these three whether there is a board and others at all: none of them is the board's own code.
+    expect(urls.filter((url) => boardish(url) && !/\/flight\/(board\/(config|multiplayer)|airspace\/shared)\./.test(url))).toEqual([]);
+    await expect(boardReadout(page)).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("meteoair.alone"))).toBe("1");
+  });
+
   test("a flight through a past moment starts no board flight", async ({ page }) => {
     await page.goto(`${FLIGHT}&at=${new Date((RECORDED_STEP - 3600) * 1000).toISOString().slice(0, 16)}Z`);
     await expect(deck(page)).toBeVisible({ timeout: 150_000 });

@@ -62,6 +62,7 @@ import { curtainDown, lower, throughBlack } from "../../lib/curtain";
 import { reportNotice } from "../../lib/Toast";
 import { archiveWindow } from "../../stores";
 import { boardFlight, boardSitekey } from "../../lib/studio/flight/board/config";
+import { multiplayerChosen } from "../../lib/studio/flight/board/multiplayer";
 import type { BoardDeck } from "./flight/board/meteoairBoard";
 import { holdUpdates } from "../../lib/updateHold";
 
@@ -164,15 +165,16 @@ function takeOff(flightPlan: FlightPlan): void {
 }
 
 /**
- * The flight on meteoair's board, where it goes on one: a flight in this
- * site's own weather as it is now, never one through a past moment. Its
- * code, and Turnstile's, are loaded only now (flight/board/meteoairBoard.ts).
+ * The flight on meteoair's board, where it goes on one: a multiplayer flight
+ * in this site's own weather as it is now, never one through a past moment.
+ * Its code, and Turnstile's, are loaded only now (flight/board/meteoairBoard.ts),
+ * and for a flight alone not at all.
  */
 let scoreboard: BoardDeck | null = null;
 const boardKey = boardSitekey({ mode: import.meta.env.MODE, dev: import.meta.env.DEV });
 
 function joinBoard(flying: Pilot): void {
-  if (!boardFlight({ sitekey: boardKey, pastWindow: get(archiveWindow) !== null })) return;
+  if (!boardFlight({ sitekey: boardKey, pastWindow: get(archiveWindow) !== null, multiplayer: get(multiplayerChosen) })) return;
   import("./flight/board/meteoairBoard").then(({ joinBoard: join }) => {
     // Landed while it loaded: no board for a flight that is over.
     if (pilot !== flying || !boardKey) return;
@@ -408,7 +410,7 @@ function keydown(event: KeyboardEvent) {
     </p>
   {:else if planning}
     <!-- On the flight's own page its plan is that page's way in: put away, it is meteocool's map, not the page's words again. -->
-    <Preflight {stage} ontakeoff={(flightPlan) => cut(() => flyPlanned(flightPlan), TAKEOFF_HOLD_MS)}
+    <Preflight {stage} multiplayerOffered={boardKey !== null} ontakeoff={(flightPlan) => cut(() => flyPlanned(flightPlan), TAKEOFF_HOLD_MS)}
       oncancel={$studioFlightOnly ? backToMap : () => cut(cancel)} onback={flightAlone ? backToMap : null} />
   {:else if !flightAlone}
   {#if frame && width && height}

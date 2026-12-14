@@ -7,7 +7,8 @@
  *
  * A past moment, the storm's too, opens a past window ending on it, which
  * the 3D map, its radar and its strikes then answer for; the page says so
- * only in the plan. Nothing is loaded again for it.
+ * only in the plan. Nothing is loaded again for it. Such a flight is the
+ * pilot's alone, and the plan's multiplayer is off for it (board/config.ts).
  */
 import { get } from "svelte/store";
 import { archiveWindow } from "../../../stores";

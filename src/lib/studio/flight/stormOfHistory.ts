@@ -1,7 +1,7 @@
 /**
  * The strongest storm of the history: a past moment of the radar's own
  * weather to fly at, where the live sky has none, or where the reader asks
- * for it in the plan (when.ts, "Recorded storm").
+ * for it in the plan (when.ts; the "Recorded storm" button by its days).
  *
  * The backend keeps a continuous history (`/v3/archive`), so the storm is
  * just a past window on the page's own weather: nothing is loaded again to
