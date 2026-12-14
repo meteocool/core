@@ -28,6 +28,8 @@ async function heightFrames(page: Page): Promise<void> {
 
 const group = (page: Page) => productMenu(page).getByRole("group", { name: "Reflectivity at a Height" });
 const heights = (page: Page) => productMenu(page).getByRole("radiogroup", { name: "Height above sea level" });
+/** What the control says with the menu open: on a phone it is hidden under its twin, drawn over the blur. */
+const openControl = (page: Page) => productControl(page).or(page.locator("button.twin"));
 /** Reflectivity's strip, the one legend that switches between pictograms and dBZ. */
 const dbzLegend = (page: Page) => page.locator(".legend button.scale");
 
@@ -77,16 +79,16 @@ test("a height changes the drawn tile set and the timeseries, and the row stays 
   await heights(page).getByRole("radio", { name: "5 km" }).click();
   await past;
   await tiles;
-  await expect(productControl(page)).toContainText(/Reflectivity at 5 km|CAPPI 5 km/);
+  await expect(openControl(page)).toContainText(/Reflectivity at 5 km|CAPPI 5 km/);
 
   // Still open: the heights are gone through one after another.
   await expect(productMenu(page)).toBeVisible();
   const eight = page.waitForRequest(tileOf(8));
   await heights(page).getByRole("radio", { name: "8 km" }).click();
   await eight;
-  await expect(productControl(page)).toContainText(/Reflectivity at 8 km|CAPPI 8 km/);
+  await expect(openControl(page)).toContainText(/Reflectivity at 8 km|CAPPI 8 km/);
   await heights(page).getByRole("radio", { name: "5 km" }).click();
-  await expect(productControl(page)).toContainText(/Reflectivity at 5 km|CAPPI 5 km/);
+  await expect(openControl(page)).toContainText(/Reflectivity at 5 km|CAPPI 5 km/);
   await expect(productMenu(page)).toBeVisible();
   await expect(group(page).getByRole("menuitemradio")).toHaveAttribute("aria-checked", "true");
   await expect(heights(page).getByRole("radio", { name: "5 km" })).toHaveAttribute("aria-checked", "true");

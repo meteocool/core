@@ -340,15 +340,18 @@ test.describe("on a desktop", () => {
     await page.keyboard.press("Control+ArrowUp");
     await page.waitForTimeout(8000);
     await expect(help(page)).toBeVisible();
+    // The first key that flies puts it away; H brings it back, and then it stays while flying.
+    await page.keyboard.press("ArrowUp");
+    await expect(help(page)).toBeHidden();
+    await page.keyboard.press("h");
+    await expect(help(page)).toBeVisible();
+    await page.keyboard.press("ArrowUp");
+    await page.waitForTimeout(1000);
+    await expect(help(page)).toBeVisible();
     // Its close button puts it away, and the corner's button brings it back.
     await help(page).getByRole("button", { name: "Close help" }).click();
     await expect(help(page)).toBeHidden();
     await deck(page).getByRole("button", { name: "Controls" }).click();
-    await expect(help(page)).toBeVisible();
-    // The first key that flies puts it away; H brings it back.
-    await page.keyboard.press("ArrowUp");
-    await expect(help(page)).toBeHidden();
-    await page.keyboard.press("h");
     await expect(help(page)).toBeVisible();
   });
 
