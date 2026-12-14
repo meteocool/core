@@ -1214,16 +1214,20 @@
       "wind": "Wind",
       "wind_direction": "Windrichtung",
       "gusts": "Böen",
+      "gusts_1h": "Böen, 1 h",
       "gust_direction": "Böenrichtung",
       "temperature": "Temperatur",
       "precipitation": "Niederschlag, 10 min",
+      "precipitation_1h": "Niederschlag, 1 h",
       "humidity": "Luftfeuchte",
       "pressure": "Luftdruck auf Meereshöhe"
     },
     "sheet": {
       "place": "{state} · {height} m · gemessen {time}",
+      "measured": "gemessen {time}",
       "latest": "Neueste Werte",
-      "source": "Daten: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Daten: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Daten: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Verlauf",

@@ -1197,16 +1197,20 @@
       "wind": "Wiatr",
       "wind_direction": "Kierunek wiatru",
       "gusts": "Porywy",
+      "gusts_1h": "Porywy, 1 h",
       "gust_direction": "Kierunek porywów",
       "temperature": "Temperatura",
       "precipitation": "Opad, 10 min",
+      "precipitation_1h": "Opad, 1 h",
       "humidity": "Wilgotność",
       "pressure": "Ciśnienie na poziomie morza"
     },
     "sheet": {
       "place": "{state} · {height} m · pomiar {time}",
+      "measured": "pomiar {time}",
       "latest": "Najnowsze wartości",
-      "source": "Dane: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Dane: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Dane: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Przebieg",

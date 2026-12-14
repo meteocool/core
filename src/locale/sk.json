@@ -1197,16 +1197,20 @@
       "wind": "Vietor",
       "wind_direction": "Smer vetra",
       "gusts": "Nárazy",
+      "gusts_1h": "Nárazy, 1 h",
       "gust_direction": "Smer nárazov",
       "temperature": "Teplota",
       "precipitation": "Zrážky, 10 min",
+      "precipitation_1h": "Zrážky, 1 h",
       "humidity": "Vlhkosť",
       "pressure": "Tlak prepočítaný na hladinu mora"
     },
     "sheet": {
       "place": "{state} · {height} m · merané {time}",
+      "measured": "merané {time}",
       "latest": "Najnovšie hodnoty",
-      "source": "Údaje: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Údaje: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Údaje: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Priebeh",

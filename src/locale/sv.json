@@ -1101,16 +1101,20 @@
       "wind": "Vind",
       "wind_direction": "Vindriktning",
       "gusts": "Byar",
+      "gusts_1h": "Byar, 1 h",
       "gust_direction": "Byarnas riktning",
       "temperature": "Temperatur",
       "precipitation": "Nederbörd, 10 min",
+      "precipitation_1h": "Nederbörd, 1 h",
       "humidity": "Luftfuktighet",
       "pressure": "Lufttryck vid havsytan"
     },
     "sheet": {
       "place": "{state} · {height} m · uppmätt {time}",
+      "measured": "uppmätt {time}",
       "latest": "Senaste värden",
-      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Data: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Historik",

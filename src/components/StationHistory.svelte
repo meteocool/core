@@ -23,7 +23,7 @@ import { archiveStep } from "../stores";
 import { fetchStationHistory, quietly } from "../api";
 import { fixedScale, niceTicks, path, verticalScale, type Scale } from "../lib/chartScale";
 import {
-  askSince, DIRECTION_TICKS, HISTORY_WINDOWS, historyPanels, historyTicks, MAX_GAP_MS, windowStart,
+  askSince, DIRECTION_TICKS, HISTORY_WINDOWS, historyPanels, historyTicks, windowStart,
   type HistoryPanel, type HistoryWindow, type ObservationRow, type Series, type Stat,
 } from "../lib/stationHistory";
 import { currentLocale } from "../locale/t";
@@ -47,7 +47,7 @@ const TICK_PX = 10;
 const TICK_GAP = 6;
 /** Until the first layout says otherwise: the desktop drawer's width. */
 const FALLBACK_WIDTH = 340;
-/** A row is ten minutes; a bar is that wide. */
+/** A bar is as wide as its amount fell in: ten minutes where the series does not say. */
 const ROW_MS = 10 * 60_000;
 
 let period: HistoryWindow = "day";
@@ -181,13 +181,14 @@ $: ticks = span ? historyTicks(span.from, span.to, currentLocale()).map((tick) =
 $: drawn = panels.map((panel, i) => ({
   grid: grids[i] ?? [],
   lines: panel.series.filter((one) => one.style === "main" || one.style === "context")
-    .map((one) => ({ key: one.key, style: one.style, d: path(one.points, atX, panel.scale, MAX_GAP_MS) })),
+    // Only the readings: a series measured by the hour in rows ten minutes apart is joined across the rows it has nothing in.
+    .map((one) => ({ key: one.key, style: one.style, d: path(one.points.filter((point) => point.v !== null), atX, panel.scale, one.maxGapMs) })),
   bars: panel.series.filter((one) => one.style === "bars").flatMap((one) => one.points.flatMap((point) => (
     point.v !== null && point.v > 0
       ? [{
         t: point.t,
-        x: atX(point.t - ROW_MS),
-        width: Math.max(atX(point.t) - atX(point.t - ROW_MS) - 0.3, 0.8),
+        x: atX(point.t - (one.spanMs ?? ROW_MS)),
+        width: Math.max(atX(point.t) - atX(point.t - (one.spanMs ?? ROW_MS)) - 0.3, 0.8),
         y: panel.scale.at(point.v),
         h: panel.scale.at(0) - panel.scale.at(point.v),
       }]

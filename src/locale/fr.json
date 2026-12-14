@@ -1197,16 +1197,20 @@
       "wind": "Vent",
       "wind_direction": "Direction du vent",
       "gusts": "Rafales",
+      "gusts_1h": "Rafales, 1 h",
       "gust_direction": "Direction des rafales",
       "temperature": "Température",
       "precipitation": "Précipitations, 10 min",
+      "precipitation_1h": "Précipitations, 1 h",
       "humidity": "Humidité",
       "pressure": "Pression au niveau de la mer"
     },
     "sheet": {
       "place": "{state} · {height} m · mesuré à {time}",
+      "measured": "mesuré à {time}",
       "latest": "Dernières valeurs",
-      "source": "Données : Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Données : Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Données : EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Historique",

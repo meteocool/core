@@ -366,6 +366,13 @@ test("a station's id has to be safe as a path segment", () => {
   assert.equal(parseLink("?station=../../admin").station, undefined);
   assert.equal(parseLink("?station=a%2Fb").station, undefined);
   assert.equal(parseLink("?station=").station, undefined);
+  // A WIGOS id, as stations outside Germany have, is one too; hyphens only between its parts.
+  assert.equal(parseLink("?station=0-20000-0-11053").station, "0-20000-0-11053");
+  assert.equal(parseLink("?station=0-348-1-ABQ12V7").station, "0-348-1-ABQ12V7");
+  assert.equal(parseLink("?station=-02290").station, undefined);
+  assert.equal(parseLink("?station=0--11053").station, undefined);
+  assert.equal(parseLink("?station=0-1-2-3-4").station, undefined);
+  assert.equal(parseLink(`?station=${"1".repeat(41)}`).station, undefined);
 });
 
 test("a storm beside a station's sheet or the model comparison is the one opened", () => {

@@ -1101,16 +1101,20 @@
       "wind": "Tuuli",
       "wind_direction": "Tuulen suunta",
       "gusts": "Puuskat",
+      "gusts_1h": "Puuskat, 1 h",
       "gust_direction": "Puuskien suunta",
       "temperature": "Lämpötila",
       "precipitation": "Sademäärä, 10 min",
+      "precipitation_1h": "Sademäärä, 1 h",
       "humidity": "Kosteus",
       "pressure": "Ilmanpaine merenpinnan tasolla"
     },
     "sheet": {
       "place": "{state} · {height} m · mitattu {time}",
+      "measured": "mitattu {time}",
       "latest": "Uusimmat arvot",
-      "source": "Tiedot: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Tiedot: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Tiedot: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Historia",

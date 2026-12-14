@@ -351,8 +351,13 @@ function parseMotion(text: string | null): ManualMotion | null {
   return { headingDeg: snapHeading(heading), speedKmh: clampSpeed(speed) };
 }
 
-/** A weather station's id, DWD's `02290`: a plain word, safe as a path segment of `/stations/{id}/observations`. */
-const STATION = /^[A-Za-z0-9]{1,16}$/;
+/**
+ * A weather station's id, DWD's `02290` or a WIGOS id as the rest of
+ * Europe's have, `0-20000-0-11053`: letters, digits and hyphens between
+ * them, safe as a path segment of `/stations/{id}/observations`.
+ */
+const STATION = /^[A-Za-z0-9]+(-[A-Za-z0-9]+){0,3}$/;
+const STATION_LENGTH_MAX = 40;
 
 function parseFlag(text: string | null): boolean | undefined {
   if (text === null) return undefined;
@@ -432,7 +437,7 @@ export function parseLink(search: string | URLSearchParams): LinkState {
 
   const selection = Boolean(state.storm || state.cell || state.cloud);
   const station = params.get("station");
-  if (station && STATION.test(station) && !selection) state.station = station;
+  if (station && station.length <= STATION_LENGTH_MAX && STATION.test(station) && !selection) state.station = station;
 
   const parameter = params.get("stationParameter") as StationChoice | null;
   if (parameter && STATION_CHOICES.includes(parameter) && (state.overlays?.stations || state.station)) {

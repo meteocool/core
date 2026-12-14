@@ -1101,16 +1101,20 @@
       "wind": "Vėjas",
       "wind_direction": "Vėjo kryptis",
       "gusts": "Gūsiai",
+      "gusts_1h": "Gūsiai, 1 h",
       "gust_direction": "Gūsių kryptis",
       "temperature": "Temperatūra",
       "precipitation": "Krituliai, 10 min",
+      "precipitation_1h": "Krituliai, 1 h",
       "humidity": "Drėgmė",
       "pressure": "Slėgis jūros lygyje"
     },
     "sheet": {
       "place": "{state} · {height} m · išmatuota {time}",
+      "measured": "išmatuota {time}",
       "latest": "Naujausios reikšmės",
-      "source": "Duomenys: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Duomenys: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Duomenys: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Istorija",

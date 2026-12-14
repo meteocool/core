@@ -43,11 +43,16 @@ export const STATIONS_MAX_AGE_MINUTES = 90;
 /** How long the timeline has to rest on a frame before the stations for it are asked for. */
 export const STATIONS_SCRUB_DEBOUNCE_MS = 400;
 
+/*
+ * A station that reports by the hour has its gusts and its rain over the
+ * hour, and no direction for a gust: those are asked for too, and stand in
+ * where a station has no ten minutes' (`windOf`, `rainOf`).
+ */
 const PARAMETERS: Record<StationChoice, readonly StationParameter[]> = {
   wind: ["wind_speed_m_s", "wind_direction_deg"],
-  gusts: ["gust_m_s", "gust_direction_deg"],
+  gusts: ["gust_m_s", "gust_direction_deg", "gust_1h_m_s", "wind_direction_deg"],
   temperature: ["temperature_c"],
-  precipitation: ["precipitation_mm"],
+  precipitation: ["precipitation_mm", "precipitation_1h_mm"],
   humidity: ["humidity_pct"],
   pressure: ["pressure_msl_hpa"],
 };
@@ -121,17 +126,69 @@ export function stationsAt(shown: number, newest: number, past = false): Date | 
   return new Date(shown * 1000);
 }
 
-/** A station's wind for a barb, in knots, or null when it reported none. */
+/**
+ * A station's wind for a barb, in knots, or null when it reported none.
+ *
+ * A gust is the ten minutes' where the station has one, else the hour's;
+ * and where no direction came with it, it is drawn from where the wind
+ * blows, which is where its gusts come from near enough.
+ */
 export function windOf(choice: StationChoice, station: ObservedProperties): { knots: number; fromDeg: number } | null {
-  const speed = choice === "gusts" ? station.gust_m_s : station.wind_speed_m_s;
-  const from = choice === "gusts" ? station.gust_direction_deg : station.wind_direction_deg;
+  const speed = choice === "gusts" ? station.gust_m_s ?? station.gust_1h_m_s : station.wind_speed_m_s;
+  const from = choice === "gusts" ? station.gust_direction_deg ?? station.wind_direction_deg : station.wind_direction_deg;
   if (typeof speed !== "number" || typeof from !== "number") return null;
   return { knots: toKnots(speed), fromDeg: from };
 }
 
+/**
+ * The rain a station measured and over how long: the ten minutes' where it
+ * has one, else the hour's, as a station that reports by the hour does.
+ * Null when it reported none.
+ */
+export function rainOf(station: ObservedProperties): { millimetres: number; minutes: number } | null {
+  if (typeof station.precipitation_mm === "number") return { millimetres: station.precipitation_mm, minutes: 10 };
+  if (typeof station.precipitation_1h_mm === "number") return { millimetres: station.precipitation_1h_mm, minutes: 60 };
+  return null;
+}
+
+/** As much of a station as places and credits it. Not every network gives its stations a state or a height. */
+export interface StationPlace {
+  state?: string | null;
+  /** ISO 3166-1 alpha-2. */
+  country?: string | null;
+  elevation_m?: number | null;
+  /** Who publishes its values. */
+  source?: string | null;
+}
+
+/**
+ * Where a station is and how high, as far as it says: its state, else its
+ * country as the reader's language names it, and its height in whole metres.
+ */
+export function placeOf(station: StationPlace, lang = "en"): { where: string | null; height: number | null } {
+  const height = typeof station.elevation_m === "number" && Number.isFinite(station.elevation_m) ? Math.round(station.elevation_m) : null;
+  return { where: station.state || countryName(station.country, lang), height };
+}
+
+/** A country's name in a language, its code where the language has none, null without one. */
+function countryName(code: string | null | undefined, lang: string): string | null {
+  if (!code) return null;
+  try {
+    return new Intl.DisplayNames([lang], { type: "region" }).of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** The text that credits a station's values: Germany's weather service for its own, Europe's services together for the rest. */
+export const creditOf = (station: StationPlace): string => (
+  station.source === "esoh" ? "stations.sheet.sourceEumetnet" : "stations.sheet.source"
+);
+
 /** The number a station shows for a choice drawn as one, or null when it reported none. */
 export function valueOf(choice: StationChoice, station: ObservedProperties): number | null {
   if (isWind(choice)) return null;
+  if (choice === "precipitation") return rainOf(station)?.millimetres ?? null;
   const value = station[PARAMETERS[choice][0]];
   return typeof value === "number" ? value : null;
 }
@@ -167,14 +224,15 @@ export function temperatureColour(celsius: number): string {
 }
 
 /**
- * The reflectivity ten minutes' rain would show on the radar, so a gauge is
- * coloured in the palette the radar is: the rate in mm/h, through
- * Marshall-Palmer (Z = 200 R^1.6). Null for none, and for a trace that
- * would be written 0.0: drawn as a dry gauge rather than a number saying nothing.
+ * The reflectivity a gauge's rain would show on the radar, so it is
+ * coloured in the palette the radar is: the rate in mm/h over the `minutes`
+ * it fell in, through Marshall-Palmer (Z = 200 R^1.6). Null for none, and
+ * for a trace that would be written 0.0: drawn as a dry gauge rather than a
+ * number saying nothing.
  */
-export function precipitationDbz(millimetres: number): number | null {
+export function precipitationDbz(millimetres: number, minutes = 10): number | null {
   if (!(millimetres >= 0.05)) return null;
-  const rate = millimetres * 6;
+  const rate = (millimetres * 60) / minutes;
   return 10 * Math.log10(200 * rate ** 1.6);
 }
 

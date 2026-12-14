@@ -1197,16 +1197,20 @@
       "wind": "Wind",
       "wind_direction": "Windrichting",
       "gusts": "Windstoten",
+      "gusts_1h": "Windstoten, 1 h",
       "gust_direction": "Richting windstoten",
       "temperature": "Temperatuur",
       "precipitation": "Neerslag, 10 min",
+      "precipitation_1h": "Neerslag, 1 h",
       "humidity": "Luchtvochtigheid",
       "pressure": "Luchtdruk op zeeniveau"
     },
     "sheet": {
       "place": "{state} · {height} m · gemeten {time}",
+      "measured": "gemeten {time}",
       "latest": "Nieuwste waarden",
-      "source": "Gegevens: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Gegevens: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Gegevens: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Verloop",

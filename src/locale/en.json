@@ -1823,16 +1823,20 @@
       "wind": "Wind",
       "wind_direction": "Wind direction",
       "gusts": "Gusts",
+      "gusts_1h": "Gusts, 1 h",
       "gust_direction": "Gust direction",
       "temperature": "Temperature",
       "precipitation": "Precipitation, 10 min",
+      "precipitation_1h": "Precipitation, 1 h",
       "humidity": "Humidity",
       "pressure": "Pressure at sea level"
     },
     "sheet": {
       "place": "{state} · {height} m · measured {time}",
+      "measured": "measured {time}",
       "latest": "Latest values",
-      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Data: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "History",

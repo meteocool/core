@@ -1101,16 +1101,20 @@
       "wind": "Vjetar",
       "wind_direction": "Smjer vjetra",
       "gusts": "Udari",
+      "gusts_1h": "Udari, 1 h",
       "gust_direction": "Smjer udara",
       "temperature": "Temperatura",
       "precipitation": "Oborina, 10 min",
+      "precipitation_1h": "Oborina, 1 h",
       "humidity": "Vlaga",
       "pressure": "Tlak na razini mora"
     },
     "sheet": {
       "place": "{state} · {height} m · izmjereno {time}",
+      "measured": "izmjereno {time}",
       "latest": "Najnovije vrijednosti",
-      "source": "Podaci: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Podaci: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Podaci: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Povijest",

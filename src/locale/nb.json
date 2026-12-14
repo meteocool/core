@@ -1101,16 +1101,20 @@
       "wind": "Vind",
       "wind_direction": "Vindretning",
       "gusts": "Vindkast",
+      "gusts_1h": "Vindkast, 1 h",
       "gust_direction": "Vindkastretning",
       "temperature": "Temperatur",
       "precipitation": "Nedbør, 10 min",
+      "precipitation_1h": "Nedbør, 1 h",
       "humidity": "Luftfuktighet",
       "pressure": "Lufttrykk ved havnivå"
     },
     "sheet": {
       "place": "{state} · {height} m · målt {time}",
+      "measured": "målt {time}",
       "latest": "Siste verdier",
-      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Data: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Historikk",

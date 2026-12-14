@@ -1101,16 +1101,20 @@
       "wind": "Tuul",
       "wind_direction": "Tuule suund",
       "gusts": "Puhangud",
+      "gusts_1h": "Puhangud, 1 h",
       "gust_direction": "Puhangute suund",
       "temperature": "Temperatuur",
       "precipitation": "Sademed, 10 min",
+      "precipitation_1h": "Sademed, 1 h",
       "humidity": "Niiskus",
       "pressure": "Õhurõhk merepinnal"
     },
     "sheet": {
       "place": "{state} · {height} m · mõõdetud {time}",
+      "measured": "mõõdetud {time}",
       "latest": "Viimased väärtused",
-      "source": "Andmed: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Andmed: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Andmed: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Ajalugu",

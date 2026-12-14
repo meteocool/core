@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { askSince, historyPanels, historyTicks, windowStart } from "../../src/lib/stationHistory.ts";
+import { askSince, cadenceOf, historyPanels, historyTicks, maxGapOf, windowStart } from "../../src/lib/stationHistory.ts";
 import type { ObservationRow } from "../../src/lib/stationHistory.ts";
 import { fixedScale, path } from "../../src/lib/chartScale.ts";
 
@@ -107,4 +107,73 @@ test("a week's rows are asked for from inside the seven days the service holds",
   assert.ok(now - askSince("week", now) < week);
   // Not so far in that the axis would start before the first row by more than one.
   assert.ok(askSince("week", now) - windowStart("week", now) < 10 * 60_000);
+});
+
+const MINUTE = 60_000;
+const seriesOf = (rows: ObservationRow[], key: string, which: string) => panel(rows, key)!.series.find((one) => one.key === which)!;
+
+test("a series is joined at its own pace: ten minutes' across forty, an hour's across four", () => {
+  const tenMinutes = [10, 20, 30, 40].map((minutes) => row(minutes, { temperature_c: 5 }));
+  assert.equal(seriesOf(tenMinutes, "temperature", "temperature").maxGapMs, 40 * MINUTE);
+  const byTheHour = [60, 120, 180, 240].map((minutes) => row(minutes, { temperature_c: 5 }));
+  assert.equal(seriesOf(byTheHour, "temperature", "temperature").maxGapMs, 240 * MINUTE);
+  // Drawn, an hourly station's readings are one line, and a ten-minute station's quiet hour is still a gap.
+  const scale = fixedScale(0, 10, 0, 10)!;
+  const at = (t: number) => (t - Date.UTC(2026, 9, 27)) / MINUTE;
+  const hourly = seriesOf(byTheHour, "temperature", "temperature");
+  assert.equal(path(hourly.points, at, scale, hourly.maxGapMs).match(/M/g)!.length, 1);
+  const quiet = [10, 20, 30, 90, 100].map((minutes) => row(minutes, { temperature_c: 5 }));
+  const broken = seriesOf(quiet, "temperature", "temperature");
+  assert.equal(path(broken.points, at, scale, broken.maxGapMs).match(/M/g)!.length, 2);
+});
+
+test("a pace is the middle step between readings, never under ten minutes nor over an hour", () => {
+  const at = (minutes: number[], v: number | null = 1) => minutes.map((minute) => ({ t: minute * MINUTE, v }));
+  assert.equal(cadenceOf(at([0, 10, 20, 80, 90])), 10 * MINUTE);
+  assert.equal(cadenceOf(at([0, 60, 120, 300])), 60 * MINUTE);
+  assert.equal(cadenceOf(at([0, 180, 360])), 60 * MINUTE);
+  assert.equal(cadenceOf(at([0, 1, 2])), 10 * MINUTE);
+  // One reading, or none, is ten minutes'.
+  assert.equal(cadenceOf(at([0])), 10 * MINUTE);
+  assert.equal(maxGapOf(at([0, 10, 20], null)), 40 * MINUTE);
+  // Rows it has nothing in do not count: an hourly temperature in ten-minute rows is hourly.
+  const mixed = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120].map((minute) => ({ t: minute * MINUTE, v: minute % 60 ? null : 4 }));
+  assert.equal(cadenceOf(mixed), 60 * MINUTE);
+});
+
+test("a station that reports by the hour has its hour's rain, in bars an hour wide, and its sum", () => {
+  const rows = [60, 120, 180].map((minutes, i) => row(minutes, { temperature_c: 5, precipitation_1h_mm: [0.4, 1.1, 0][i] }));
+  const rain = seriesOf(rows, "precipitation", "precipitation");
+  assert.equal(rain.spanMs, 60 * MINUTE);
+  assert.deepEqual(rain.points.map((point) => point.v), [0.4, 1.1, 0]);
+  assert.ok(Math.abs(stat(rows, "precipitation", "total")! - 1.5) < 1e-9);
+  // Ten minutes' amounts read once an hour are a sixth of the rain: the hour's are taken over them.
+  const both = [60, 120, 180].map((minutes, i) => row(minutes, { precipitation_mm: 0.1, precipitation_1h_mm: [0.4, 1.1, 0][i] }));
+  assert.ok(Math.abs(stat(both, "precipitation", "total")! - 1.5) < 1e-9);
+});
+
+test("a ten-minute station keeps its ten minutes' rain, though it has the hour's too", () => {
+  const rows = [10, 20, 30, 40, 50, 60].map((minutes) => row(minutes, { precipitation_mm: 0.2, precipitation_1h_mm: 1.2 }));
+  const rain = seriesOf(rows, "precipitation", "precipitation");
+  assert.equal(rain.spanMs, 10 * MINUTE);
+  assert.ok(Math.abs(stat(rows, "precipitation", "total")! - 1.2) < 1e-9);
+});
+
+test("an hour's rain reported every ten minutes is counted at the hours only", () => {
+  const rows = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120].map((minutes) => row(minutes, { precipitation_1h_mm: 0.6 }));
+  assert.ok(Math.abs(stat(rows, "precipitation", "total")! - 1.2) < 1e-9);
+  assert.equal(seriesOf(rows, "precipitation", "precipitation").points.filter((point) => point.v !== null).length, 2);
+});
+
+test("the gusts over an hourly station's wind are its hour's, and the peak gust theirs", () => {
+  const rows = [60, 120, 180].map((minutes, i) => row(minutes, { wind_speed_m_s: 4, gust_m_s: [6, 7, 6][i], gust_1h_m_s: [9, 14, 8][i] }));
+  assert.deepEqual(seriesOf(rows, "wind", "gusts").points.map((point) => point.v), [9, 14, 8]);
+  assert.equal(stat(rows, "wind", "gust"), 14);
+  // A ten-minute station keeps its ten minutes' gusts.
+  const tenMinutes = [10, 20, 30].map((minutes, i) => row(minutes, { wind_speed_m_s: 4, gust_m_s: [6, 7, 6][i], gust_1h_m_s: 14 }));
+  assert.deepEqual(seriesOf(tenMinutes, "wind", "gusts").points.map((point) => point.v), [6, 7, 6]);
+  // With the hour's alone, those.
+  const only = [10, 20].map((minutes) => row(minutes, { gust_1h_m_s: 11 }));
+  assert.deepEqual(historyPanels(only).map((one) => one.key), ["wind"]);
+  assert.equal(stat(only, "wind", "gust"), 11);
 });

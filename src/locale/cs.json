@@ -1197,16 +1197,20 @@
       "wind": "Vítr",
       "wind_direction": "Směr větru",
       "gusts": "Nárazy",
+      "gusts_1h": "Nárazy, 1 h",
       "gust_direction": "Směr nárazů",
       "temperature": "Teplota",
       "precipitation": "Srážky, 10 min",
+      "precipitation_1h": "Srážky, 1 h",
       "humidity": "Vlhkost",
       "pressure": "Tlak přepočtený na hladinu moře"
     },
     "sheet": {
       "place": "{state} · {height} m · měřeno {time}",
+      "measured": "měřeno {time}",
       "latest": "Nejnovější hodnoty",
-      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)"
+      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Data: EUMETNET (CC BY 4.0)"
     },
     "history": {
       "title": "Průběh",

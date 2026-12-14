@@ -15,7 +15,7 @@ import { DARK_CASING, DARK_INK, LIGHT_CASING, LIGHT_INK, isDarkBasemap, watchBas
 import { windBarb } from "../lib/windBarb";
 import type { BarbShape } from "../lib/windBarb";
 import {
-  formatValue, isWind, precipitationDbz, resolutionAt, temperatureColour, thinningCell, thinToGrid, valueOf, windOf,
+  formatValue, isWind, precipitationDbz, rainOf, resolutionAt, temperatureColour, thinningCell, thinToGrid, valueOf, windOf,
 } from "../lib/stations";
 import type { ObservedProperties, PlacedStation, StationChoice } from "../lib/stations";
 import { dbz2color } from "../lib/cmap_utils";
@@ -186,7 +186,7 @@ export default function makeStationLayer(): StationLayer {
     let colour: string | null = null;
     if (choice === "temperature") colour = temperatureColour(value);
     if (choice === "precipitation") {
-      const dbz = precipitationDbz(value);
+      const dbz = precipitationDbz(value, rainOf(station)?.minutes);
       if (dbz === null) return dryStyle();
       const [r, g, b] = dbz2color(dbz, radarPalette);
       colour = `rgb(${r}, ${g}, ${b})`;
@@ -231,7 +231,9 @@ export default function makeStationLayer(): StationLayer {
       // would otherwise leave a gap where its neighbour could have been.
       const drawn = isWind(choice) ? windOf(choice, station) !== null : valueOf(choice, station) !== null;
       if (!drawn) continue;
-      const rank = choice === "precipitation" ? (valueOf(choice, station) ?? 0) : 0;
+      // By how hard it rained, so an hour's amount does not outrank ten minutes' of a heavier shower.
+      const rain = choice === "precipitation" ? rainOf(station) : null;
+      const rank = rain ? rain.millimetres / rain.minutes : 0;
       placed.push({ id: String(feature.getId()), x: x / resolution, y: -y / resolution, rank });
     }
     const kept = thinToGrid(placed, cell);

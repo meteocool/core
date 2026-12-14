@@ -44,12 +44,28 @@ export function askSince(window: HistoryWindow, now: number): number {
   return windowStart(window, now) + ASK_SLACK_MS;
 }
 
+const TEN_MINUTES = 600_000;
+
 /**
- * A row further from the one before than this has a gap before it: DWD's
- * rows are ten minutes apart, and a line across a quiet station would draw
- * values nobody measured. Three missed rows, so one late file is no gap.
+ * How often a series is measured: the middle one of the steps between its
+ * readings, ten minutes at least and an hour at most. A station reports
+ * every ten minutes or by the hour, and one may report its gusts the one
+ * way and its temperature the other.
  */
-export const MAX_GAP_MS = 40 * 60_000;
+export function cadenceOf(points: Point[]): number {
+  const times = points.flatMap((point) => (point.v === null ? [] : [point.t]));
+  const steps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
+  if (!steps.length) return TEN_MINUTES;
+  return Math.min(Math.max(steps[Math.floor(steps.length / 2)], TEN_MINUTES), HOUR);
+}
+
+/**
+ * A reading further from the one before than this has a gap before it: a
+ * line across a quiet station would draw values nobody measured. Three
+ * missed readings at the series' own pace, so one late file is no gap, and
+ * a station that reports by the hour has a line and not a row of dots.
+ */
+export const maxGapOf = (points: Point[]): number => 4 * cadenceOf(points);
 
 /** One reading of a series: its time, epoch milliseconds, and its value. */
 export interface Point {
@@ -60,7 +76,7 @@ export interface Point {
 /**
  * How a series is drawn: `main` the panel's own line in its colour,
  * `context` a second quantity in plain ink (the dew point under the
- * temperature, the gusts over the mean wind), `bars` ten minutes' amounts,
+ * temperature, the gusts over the mean wind), `bars` amounts over a while,
  * and `dots` a direction, which has no line between two readings.
  */
 export type SeriesStyle = "main" | "context" | "bars" | "dots";
@@ -69,6 +85,10 @@ export interface Series {
   key: string;
   style: SeriesStyle;
   points: Point[];
+  /** The furthest apart two readings may be and still be joined (`maxGapOf`). */
+  maxGapMs: number;
+  /** For `bars`: how long each amount fell in, which is how wide its bar is. Ten minutes unless said. */
+  spanMs?: number;
 }
 
 /** A summary beside the caption: which (a key under `stations.history.stat`) and its value, in the panel's unit. */
@@ -121,6 +141,23 @@ const extreme = (pick: (values: number[]) => number, ...series: number[][]) => {
 
 const stat = (key: Stat["key"], value: number | null): Stat[] => (value === null ? [] : [{ key, value }]);
 
+/** A series as the panels hold it, joined at its own pace. */
+const series = (key: string, style: SeriesStyle, points: Point[], spanMs?: number): Series => ({
+  key, style, points, maxGapMs: maxGapOf(points), ...(spanMs === undefined ? {} : { spanMs }),
+});
+
+/**
+ * Whether a quantity is read from its hour's values rather than its ten
+ * minutes': where the station reports it by the hour, or only so. A gust or
+ * an amount of ten minutes read once an hour would leave out the other fifty.
+ */
+const hourly = (ten: Point[], hour: Point[]): boolean => (
+  valuesOf(hour).length > 0 && (!valuesOf(ten).length || cadenceOf(ten) > 2 * TEN_MINUTES)
+);
+
+/** An hour's values at the hours only: read every ten minutes they overlap, and their sum is six times the rain. */
+const onTheHour = (points: Point[]): Point[] => points.map((point) => (point.t % HOUR ? { t: point.t, v: null } : point));
+
 /** The panels a station's rows fill, in the order they are stacked; none for no rows. */
 export function historyPanels(rows: ObservationRow[]): HistoryPanel[] {
   if (!rows.length) return [];
@@ -134,8 +171,8 @@ export function historyPanels(rows: ObservationRow[]): HistoryPanel[] {
       unit: "°C",
       digits: 1,
       series: [
-        { key: "dew_point", style: "context", points: pointsOf(rows, "dew_point_c") },
-        { key: "temperature", style: "main", points: temperature },
+        series("dew_point", "context", pointsOf(rows, "dew_point_c")),
+        series("temperature", "main", temperature),
       ],
       stats: [
         ...stat("max", extreme((values) => Math.max(...values), valuesOf(pointsOf(rows, "temperature_max_c")), temperatures)),
@@ -145,15 +182,19 @@ export function historyPanels(rows: ObservationRow[]): HistoryPanel[] {
     });
   }
 
-  const rain = pointsOf(rows, "precipitation_mm");
+  const rainTen = pointsOf(rows, "precipitation_mm");
+  const rainHour = onTheHour(pointsOf(rows, "precipitation_1h_mm"));
+  const rainByHour = hourly(rainTen, rainHour);
+  const rain = rainByHour ? rainHour : rainTen;
   if (valuesOf(rain).length) {
     panels.push({
       key: "precipitation",
       unit: "mm",
       digits: 1,
-      series: [{ key: "precipitation", style: "bars", points: rain }],
+      series: [series("precipitation", "bars", rain, rainByHour ? HOUR : TEN_MINUTES)],
       stats: stat("total", sum(valuesOf(rain))),
-      floor: 0.5,
+      // An hour holds six times what ten minutes do before it is a flood.
+      floor: rainByHour ? 3 : 0.5,
     });
   }
 
@@ -163,7 +204,7 @@ export function historyPanels(rows: ObservationRow[]): HistoryPanel[] {
       key: "sunshine",
       unit: "min",
       digits: 0,
-      series: [{ key: "sunshine", style: "bars", points: sunshine }],
+      series: [series("sunshine", "bars", sunshine, TEN_MINUTES)],
       // Hours, as sunshine is told; the bars are minutes of each ten.
       stats: stat("total", sum(valuesOf(sunshine)) / 60),
       fixed: { min: 0, max: 10, ticks: [0, 5, 10] },
@@ -177,7 +218,7 @@ export function historyPanels(rows: ObservationRow[]): HistoryPanel[] {
       key: "humidity",
       unit: "%",
       digits: 0,
-      series: [{ key: "humidity", style: "main", points: humidity }],
+      series: [series("humidity", "main", humidity)],
       stats: [...stat("max", Math.max(...humidities)), ...stat("min", Math.min(...humidities))],
       fixed: { min: 0, max: 100, ticks: [0, 50, 100] },
     });
@@ -190,7 +231,7 @@ export function historyPanels(rows: ObservationRow[]): HistoryPanel[] {
       key: "pressure",
       unit: "hPa",
       digits: 1,
-      series: [{ key: "pressure", style: "main", points: pressure }],
+      series: [series("pressure", "main", pressure)],
       stats: [
         ...stat("max", Math.max(...pressures)),
         ...stat("min", Math.min(...pressures)),
@@ -201,15 +242,17 @@ export function historyPanels(rows: ObservationRow[]): HistoryPanel[] {
   }
 
   const wind = pointsOf(rows, "wind_speed_m_s");
-  const gusts = pointsOf(rows, "gust_m_s");
+  const gustsTen = pointsOf(rows, "gust_m_s");
+  const gustsHour = pointsOf(rows, "gust_1h_m_s");
+  const gusts = hourly(gustsTen, gustsHour) ? gustsHour : gustsTen;
   if (valuesOf(wind).length || valuesOf(gusts).length) {
     panels.push({
       key: "wind",
       unit: "m/s",
       digits: 1,
       series: [
-        { key: "gusts", style: "context", points: gusts },
-        { key: "wind", style: "main", points: wind },
+        series("gusts", "context", gusts),
+        series("wind", "main", wind),
       ],
       stats: [
         ...stat("gust", extreme((values) => Math.max(...values), valuesOf(gusts))),
@@ -225,7 +268,7 @@ export function historyPanels(rows: ObservationRow[]): HistoryPanel[] {
       key: "direction",
       unit: "°",
       digits: 0,
-      series: [{ key: "direction", style: "dots", points: direction }],
+      series: [series("direction", "dots", direction)],
       stats: [],
       fixed: { min: 0, max: 360, ticks: [0, 90, 180, 270, 360] },
     });

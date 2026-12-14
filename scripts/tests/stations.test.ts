@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  DEFAULT_STATION_CHOICE, formatValue, parametersFor, parseStationChoice, precipitationDbz, resolutionAt,
+  creditOf, DEFAULT_STATION_CHOICE, formatValue, parametersFor, placeOf, parseStationChoice, precipitationDbz, rainOf, resolutionAt,
   DRY_SHARE, STATION_CHOICES, stationsAt, stationsByDefault, stationsShown, stationsStale, temperatureColour, thinningCell, thinToGrid, valueOf, WET_SHARE, windOf,
 } from "../../src/lib/stations.ts";
 import type { ObservedProperties } from "../../src/lib/stations.ts";
@@ -33,13 +33,13 @@ test("wind asks for its speed and direction, and nothing else", () => {
   assert.deepEqual(parametersFor("wind"), ["wind_speed_m_s", "wind_direction_deg"]);
 });
 
-test("gusts ask for the gust and its direction", () => {
-  assert.deepEqual(parametersFor("gusts"), ["gust_m_s", "gust_direction_deg"]);
+test("gusts ask for the gust and its direction, and for what stands in for them at a station that reports by the hour", () => {
+  assert.deepEqual(parametersFor("gusts"), ["gust_m_s", "gust_direction_deg", "gust_1h_m_s", "wind_direction_deg"]);
 });
 
 test("each value choice asks for its one parameter", () => {
   assert.deepEqual(parametersFor("temperature"), ["temperature_c"]);
-  assert.deepEqual(parametersFor("precipitation"), ["precipitation_mm"]);
+  assert.deepEqual(parametersFor("precipitation"), ["precipitation_mm", "precipitation_1h_mm"]);
   assert.deepEqual(parametersFor("humidity"), ["humidity_pct"]);
   assert.deepEqual(parametersFor("pressure"), ["pressure_msl_hpa"]);
 });
@@ -201,4 +201,60 @@ test("thinning keeps the higher ranked station of a cell, wherever it is in it",
 test("with no cell, thinning keeps every station", () => {
   const stations = [{ id: "a", x: 1, y: 1, rank: 0 }, { id: "b", x: 2, y: 2, rank: 0 }];
   assert.equal(thinToGrid(stations, 0).size, 2);
+});
+
+test("a station's place is its state and its height in whole metres", () => {
+  assert.deepEqual(placeOf(station({ elevation_m: 976.6 }), "en"), { where: "Bayern", height: 977 });
+});
+
+test("a station with no state is placed by its country, as the reader's language names it", () => {
+  // As a network that gives neither a state nor a height answers: the fields are not there at all.
+  const abroad = { country: "NO" };
+  assert.deepEqual(placeOf(abroad, "en"), { where: "Norway", height: null });
+  assert.deepEqual(placeOf(abroad, "de"), { where: "Norwegen", height: null });
+  assert.deepEqual(placeOf({ country: "no", elevation_m: null }, "en"), { where: "Norway", height: null });
+});
+
+test("a station that says nothing of where it is has no place, and never a height that is not a number", () => {
+  assert.deepEqual(placeOf({}, "en"), { where: null, height: null });
+  assert.deepEqual(placeOf({ country: null, state: null, elevation_m: Number.NaN }, "en"), { where: null, height: null });
+  // A code no country has is shown as it came.
+  assert.equal(placeOf({ country: "not a code" }, "en").where, "not a code");
+});
+
+test("a station's values are credited to who publishes them", () => {
+  assert.equal(creditOf(station({})), "stations.sheet.source");
+  assert.equal(creditOf({ source: "dwd" }), "stations.sheet.source");
+  assert.equal(creditOf({ source: "esoh" }), "stations.sheet.sourceEumetnet");
+});
+
+test("a station that reports by the hour has its hour's gust for a barb, from where its wind blows", () => {
+  const byTheHour = station({ gust_1h_m_s: 12, wind_direction_deg: 250 });
+  const gust = windOf("gusts", byTheHour)!;
+  assert.ok(Math.abs(gust.knots - 23.326) < 1e-3);
+  assert.equal(gust.fromDeg, 250);
+  // The ten minutes' gust and its own direction where it has them.
+  const both = station({ gust_m_s: 8, gust_1h_m_s: 12, gust_direction_deg: 230, wind_direction_deg: 250 });
+  assert.ok(Math.abs(windOf("gusts", both)!.knots - 15.551) < 1e-3);
+  assert.equal(windOf("gusts", both)!.fromDeg, 230);
+  // An hour's gust with no direction at all has no barb, and it is never the wind's barb.
+  assert.equal(windOf("gusts", station({ gust_1h_m_s: 12 })), null);
+  assert.equal(windOf("wind", byTheHour), null);
+});
+
+test("a station's rain is its ten minutes', else its hour's, and says which", () => {
+  assert.deepEqual(rainOf(station({ precipitation_mm: 0.3, precipitation_1h_mm: 1.8 })), { millimetres: 0.3, minutes: 10 });
+  assert.deepEqual(rainOf(station({ precipitation_1h_mm: 1.8 })), { millimetres: 1.8, minutes: 60 });
+  assert.deepEqual(rainOf(station({ precipitation_mm: null, precipitation_1h_mm: 0 })), { millimetres: 0, minutes: 60 });
+  assert.equal(rainOf(station({ temperature_c: 4 })), null);
+  assert.equal(valueOf("precipitation", station({ precipitation_1h_mm: 1.8 })), 1.8);
+  assert.equal(valueOf("precipitation", station({ precipitation_mm: 0.3, precipitation_1h_mm: 1.8 })), 0.3);
+  assert.equal(valueOf("precipitation", station({})), null);
+});
+
+test("an hour's rain is coloured at its own rate, a sixth of the same amount's in ten minutes", () => {
+  // 0.6 mm in an hour is the 0.6 mm/h that 0.1 mm in ten minutes is.
+  assert.ok(Math.abs(precipitationDbz(0.6, 60)! - precipitationDbz(0.1)!) < 1e-9);
+  assert.ok(precipitationDbz(2, 60)! < precipitationDbz(2)!);
+  assert.equal(precipitationDbz(0.04, 60), null);
 });
