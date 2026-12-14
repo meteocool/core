@@ -218,13 +218,22 @@ test("a failed volume is asked for again later each time, then let go of", () =>
   retries.failed("a", 0);
   assert.ok(!retries.ready("a", RETRY_MS - 1));
   assert.ok(retries.ready("a", RETRY_MS));
-  assert.equal(retries.next(), RETRY_MS);
+  assert.equal(retries.next(["a"]), RETRY_MS);
   retries.failed("a", 10_000);
-  assert.equal(retries.next(), 10_000 + 2 * RETRY_MS);
+  assert.equal(retries.next(["a"]), 10_000 + 2 * RETRY_MS);
   for (let i = 2; i < FETCH_TRIES; i += 1) retries.failed("a", 20_000);
   assert.ok(retries.givenUp("a"));
   assert.ok(!retries.ready("a", Infinity));
-  assert.equal(retries.next(), null);
+  assert.equal(retries.next(["a"]), null);
+});
+
+test("a failed volume gone out of view is not waited for: its time would stay past, and the wait for it never end", () => {
+  const retries = new FetchRetries();
+  retries.failed("behind", 0);
+  retries.failed("ahead", 1000);
+  assert.equal(retries.next(["ahead", "never-failed"]), 1000 + RETRY_MS);
+  assert.equal(retries.next(["never-failed"]), null);
+  assert.equal(retries.next(["ahead", "behind"]), RETRY_MS);
 });
 
 test("a volume that is not there is let go of at once, and a new list forgets the old paths", () => {

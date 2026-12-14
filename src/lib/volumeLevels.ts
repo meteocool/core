@@ -59,10 +59,19 @@ export function atLevel(
   ));
   const covered = new Set(parents.map((cloud) => coarseKey(cloud.tile!)));
   const drawnWhole = new Set(parents);
+  // The tiles in each coarse one, found once: a list is a thousand and more, asked several times for every move of a flight.
+  const inCoarse = new Map<string, Array<readonly number[]>>();
+  for (const cloud of weak ? fine : []) {
+    const key = cloud.tile ? coarseKey(cloud.tile) : null;
+    if (key === null || !weak!.covers(cloud)) continue;
+    const tiles = inCoarse.get(key);
+    if (tiles) tiles.push(cloud.tile!);
+    else inCoarse.set(key, [cloud.tile!]);
+  }
   // Drawn as their tiles, and over what of their ground those leave.
   const partly = weak ? clouds.filter((cloud) => (
     cloud.coarse && cloud.tile && !drawnWhole.has(cloud)
-    && weakParts(cloud.tile, coveringTiles(cloud, fine.filter((tile) => weak.covers(tile)))).length > 0
+    && weakParts(cloud.tile, inCoarse.get(coarseKey(cloud.tile) ?? "") ?? []).length > 0
   )) : [];
   return [
     ...parents,

@@ -34,11 +34,17 @@ export class FetchRetries {
     return !failure || (failure.count < FETCH_TRIES && failure.at <= now);
   }
 
-  /** When the soonest volume still worth trying again can be; null for none. */
-  next(): number | null {
+  /**
+   * When the soonest of `wanted` still worth trying again can be; null for
+   * none. Only of those: one that failed and has gone out of view since is
+   * not asked for when its time comes, so that time stays past, and waiting
+   * for it was a load with nothing to do, over and over with no pause.
+   */
+  next(wanted: Iterable<string>): number | null {
     let soonest: number | null = null;
-    for (const { count, at } of this.failures.values()) {
-      if (count < FETCH_TRIES && (soonest === null || at < soonest)) soonest = at;
+    for (const path of wanted) {
+      const failure = this.failures.get(path);
+      if (failure && failure.count < FETCH_TRIES && (soonest === null || failure.at < soonest)) soonest = failure.at;
     }
     return soonest;
   }

@@ -45,6 +45,7 @@ import { SUN_DIRECTION } from "../../../layers/scenicPass";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
 import { cameraOf } from "../../drawOrder";
 import { drapeAnchor, isHandheld } from "../../gpuBudget";
+import { groundAt, groundTileAt, groundUnder, sameGround, type GroundTile } from "./waterGround";
 import { heightsOf, piecesOf, surfaceHeights, type Piece, type WaterFeature } from "./waterMesh";
 
 export const FLIGHT_WATER = "flight-water";
@@ -90,8 +91,11 @@ const BUILD_MS = 4;
 /** How long a tile's water is kept once the map stops drawing it, in case it comes back, ms. */
 const KEEP_MS = 8000;
 
-/** How often the surfaces are measured again for terrain loaded since, at most, ms. */
-const MEASURE_MS = 1000;
+/** How often the ground under the surfaces is looked at again for having changed, at most, ms. */
+const CHECK_MS = 1000;
+
+/** How long a frame may spend measuring the ground under them, ms: what does not fit waits for the next. */
+const MEASURE_MS = 3;
 
 /**
  * The pattern the ripples and gusts repeat in, metres. Tiles are drawn each
@@ -286,13 +290,24 @@ function bodyOf(look: WaterLook): [number, number, number, number] {
   return look.dark ? [0.02, 0.04, 0.06, 0.1] : [0.1, 0.17, 0.22, 0.14];
 }
 
+/** A piece's ground, as measured (`heightsOf`). */
+type Measured = ReturnType<typeof heightsOf>;
+
 /** One tile's water, on the GPU and as it was cut up. */
 interface TileWater {
   id: OverscaledTileID;
   extent: number;
   pieces: Piece[];
+  /** Where each piece's corners begin among the tile's. */
+  starts: number[];
+  /** Which of its pieces are of each lake (`Piece.lake`). */
+  lakes: Map<string, number[]>;
   /** Each piece's heights as last measured, and its own one height where it is level. */
-  measured: Array<{ heights: Float32Array; level: number | null }> | null;
+  measured: Measured[] | null;
+  /** The ground it was measured on (`groundUnder`). */
+  ground: GroundTile[];
+  /** The ground it is to be measured on, and its pieces measured so far; null where what it has will do. */
+  next: { ground: GroundTile[]; measured: Measured[] } | null;
   /** The zoom of the terrain it was measured on: the finer, the truer. */
   terrainZoom: number;
   /** The corners as uploaded: x, y, height. */
@@ -352,11 +367,6 @@ export function drawnGround(index: CoverageIndex, exaggeration: number, wrap: nu
   return found.sampler(Math.min(found.x, 0.99999), Math.min(found.y, 0.99999), 1) * exaggeration;
 }
 
-/** The zoom of the terrain tile the ground at a point is drawn from, or null where none is. */
-function drawnZoom(index: CoverageIndex, wrap: number, x: number, y: number): number | null {
-  return drawnTile(index, wrap, x, y)?.z ?? null;
-}
-
 function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
   let map: GlMap | null = null;
   let context: WebGL2RenderingContext | null = null;
@@ -365,9 +375,12 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
   let drawn: TileWater[] = [];
   let queue: Array<{ key: string; id: OverscaledTileID; source: FeatureSource }> = [];
   let scannedAt = -Infinity;
-  let measuredAt = -Infinity;
-  /** The map's index of the ground it draws, as last measured against: a new one is new ground. */
-  let measuredOn: unknown = null;
+  /** The tiles with a piece of each lake, and the level it is drawn at. */
+  const lakes = new Map<string, { tiles: Set<TileWater>; level: number | null }>();
+  /** The ground the map draws, and the map's own index of it that was made from: a new one is new ground. */
+  let ground: { of: unknown; tiles: GroundTile[] } = { of: null, tiles: [] };
+  let checkedAt = -Infinity;
+  let checkedOn: unknown = null;
   let waves = wavesFor(quality, isHandheld());
   const body = bodyOf(look);
   const started = performance.now();
@@ -401,6 +414,11 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
     gl.deleteBuffer(tile.buffer);
     gl.deleteBuffer(tile.indices);
     gl.deleteVertexArray(tile.vertexArray);
+    for (const name of tile.lakes.keys()) {
+      const lake = lakes.get(name);
+      lake?.tiles.delete(tile);
+      if (!lake?.tiles.size) lakes.delete(name);
+    }
   }
 
   /**
@@ -446,10 +464,9 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
   }
 
   /** Cut queued tiles' water into triangles, as long as the frame can spare. */
-  function build(now: number): TileWater[] {
+  function build(now: number) {
     const gl = context!;
     const until = performance.now() + BUILD_MS;
-    const built: TileWater[] = [];
     while (queue.length && performance.now() < until) {
       const { key, id, source } = queue.shift()!;
       const layer = source.loadVTLayers()[SOURCE_LAYER];
@@ -460,9 +477,13 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       const cornerCount = pieces.reduce((sum, piece) => sum + piece.points.length / 2, 0);
       const corners = new Float32Array(cornerCount * 3);
       const indices = new Uint32Array(pieces.reduce((sum, piece) => sum + piece.triangles.length, 0));
+      const starts: number[] = [];
+      const ofLake = new Map<string, number[]>();
       let corner = 0;
       let index = 0;
-      for (const piece of pieces) {
+      for (const [at, piece] of pieces.entries()) {
+        starts.push(corner);
+        if (piece.lake !== null) ofLake.set(piece.lake, [...ofLake.get(piece.lake) ?? [], at]);
         for (const triangle of piece.triangles) indices[index++] = corner + triangle;
         for (let point = 0; point < piece.points.length; point += 2) {
           corners[corner * 3] = piece.points[point];
@@ -482,86 +503,170 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
       const tile: TileWater = {
-        id, extent, pieces, measured: null, terrainZoom: 0, corners, buffer, indices: indexBuffer, vertexArray, count: indices.length, seen: now,
+        id, extent, pieces, starts, lakes: ofLake, measured: null, ground: [], next: null, terrainZoom: 0,
+        corners, buffer, indices: indexBuffer, vertexArray, count: indices.length, seen: now,
       };
       tiles.set(key, tile);
-      if (pieces.length) {
-        drawn.push(tile);
-        built.push(tile);
+      for (const name of ofLake.keys()) {
+        const lake = lakes.get(name);
+        if (lake) lake.tiles.add(tile);
+        else lakes.set(name, { tiles: new Set([tile]), level: null });
       }
+      if (!pieces.length) continue;
+      tile.next = { ground: underTile(tile), measured: [] };
+      drawn.push(tile);
     }
-    return built;
+  }
+
+  /** The terrain tiles the map draws now, each with what its heights are read from. */
+  function groundNow(gl: GlMap): GroundTile[] {
+    const terrain = gl.terrain;
+    const index = terrain?.getCoverageIndex() ?? null;
+    if (index === ground.of) return ground.tiles;
+    const found: GroundTile[] = [];
+    for (const tile of (index && terrain?.tileManager.getRenderableTiles()) || []) {
+      if (!tile) continue;
+      const { wrap, canonical: { z, x, y } } = tile.tileID;
+      found.push({
+        wrap, z, x, y,
+        heights: terrain!.tileManager.getSourceTile(tile.tileID, true)?.dem ?? null,
+        sampler: index!.samplerPerTile.get(`${wrap}/${z}/${x}/${y}`) ?? null,
+      });
+    }
+    ground = { of: index, tiles: found };
+    return found;
+  }
+
+  /** The ground under a tile's water now. */
+  function underTile(tile: TileWater): GroundTile[] {
+    const { wrap, canonical: { z, x, y } } = tile.id;
+    return groundUnder(groundNow(map!), { wrap, z, x, y }, SEAM / tile.extent);
   }
 
   /**
-   * Measure the ground under each tile's water and put its surfaces at their
-   * heights (waterMesh.ts), the pieces of one lake at the lowest any of them
-   * found. The ground as the map draws it, which is not always the finest it
-   * has: far off it draws it from coarser heights (see `drawnGround`). A tile
-   * with no terrain loaded under it yet is left unmeasured, and undrawn:
-   * drawn at sea level it would be under the ground. Only `fresh` tiles are
-   * measured; every tile is put at the heights found.
+   * Have the water measured again whose ground is drawn from other heights
+   * than it was measured on. Water with no ground drawn under it is out of
+   * view, and left as it is: it is often back with the same ground under it.
    */
-  function measure(gl: GlMap, fresh: TileWater[]) {
-    const terrain = gl.terrain;
-    const index = terrain?.getCoverageIndex() ?? null;
-    for (const tile of fresh) {
-      if (!tile.pieces.length) continue;
-      const under = terrain?.tileManager.getSourceTile(tile.id, true);
-      if (terrain && !under?.dem) {
-        tile.measured = null;
-        continue;
-      }
-      const { z, x, y } = tile.id.canonical;
-      const span = 1 / 2 ** z;
-      const originX = x * span;
-      const originY = y * span;
-      const unit = span / tile.extent;
-      tile.terrainZoom = (index && drawnZoom(index, tile.id.wrap, originX + span / 2, originY + span / 2)) ?? under?.tileID.overscaledZ ?? 0;
-      const top = tile.extent - 1;
-      const ground = (px: number, py: number) => {
-        if (!terrain) return 0;
-        const drawn = index && drawnGround(index, terrain.exaggeration, tile.id.wrap, originX + px * unit, originY + py * unit);
-        if (drawn !== null && drawn !== undefined) return drawn;
-        return terrain.getElevation(tile.id, Math.min(Math.max(px, 0), top), Math.min(Math.max(py, 0), top), tile.extent);
-      };
-      tile.measured = tile.pieces.map((piece) => heightsOf(piece, ground));
-    }
-    // A lake's level from its pieces measured on the finest ground, and of
-    // those the lowest. Coarse ground is the fine one averaged, a lake's own
-    // with its shores, and a lake put at a height measured on it was tens of
-    // metres over its own surface where the ground is drawn from finer
-    // heights. Where the ground drawn is higher than that level, the water is
-    // drawn at the ground (`surfaceHeights`).
-    const lakes = new Map<string, { zoom: number; level: number }>();
+  function check() {
     for (const tile of tiles.values()) {
-      tile.pieces.forEach((piece, index) => {
-        const level = tile.measured?.[index].level;
-        if (piece.lake === null || level === null || level === undefined) return;
-        const known = lakes.get(piece.lake);
-        if (!known || tile.terrainZoom > known.zoom) lakes.set(piece.lake, { zoom: tile.terrainZoom, level });
-        else if (tile.terrainZoom === known.zoom) known.level = Math.min(known.level, level);
-      });
+      if (!tile.pieces.length) continue;
+      const under = underTile(tile);
+      if (tile.measured && (!under.length || sameGround(under, tile.ground))) tile.next = null;
+      else if (!tile.next || !sameGround(under, tile.next.ground)) tile.next = { ground: under, measured: [] };
+    }
+  }
+
+  /**
+   * Measure the ground under one tile's water until `until`, as many of its
+   * pieces as that allows and at least one; whether that was all of it. The
+   * ground as the map draws it, which is not always the finest it has: far
+   * off it draws it from coarser heights (see `drawnGround`). A tile with no
+   * terrain loaded under it yet is left unmeasured, and undrawn: drawn at
+   * sea level it would be under the ground.
+   */
+  function measure(gl: GlMap, tile: TileWater, next: NonNullable<TileWater["next"]>, until: number): boolean {
+    const terrain = gl.terrain;
+    const under = terrain?.tileManager.getSourceTile(tile.id, true);
+    if (terrain && !under?.dem) {
+      // Until the next look at the ground (`check`).
+      tile.next = null;
+      return false;
+    }
+    const { z, x, y } = tile.id.canonical;
+    const span = 1 / 2 ** z;
+    const originX = x * span;
+    const originY = y * span;
+    const unit = span / tile.extent;
+    const top = tile.extent - 1;
+    const height = (px: number, py: number) => {
+      if (!terrain) return 0;
+      const at = groundAt(next.ground, originX + px * unit, originY + py * unit);
+      if (at !== null) return at * terrain.exaggeration;
+      return terrain.getElevation(tile.id, Math.min(Math.max(px, 0), top), Math.min(Math.max(py, 0), top), tile.extent);
+    };
+    do {
+      next.measured.push(heightsOf(tile.pieces[next.measured.length], height));
+    } while (next.measured.length < tile.pieces.length && performance.now() < until);
+    if (next.measured.length < tile.pieces.length) return false;
+    tile.terrainZoom = groundTileAt(next.ground, originX + span / 2, originY + span / 2)?.z ?? under?.tileID.overscaledZ ?? 0;
+    tile.measured = next.measured;
+    tile.ground = next.ground;
+    tile.next = null;
+    return true;
+  }
+
+  /**
+   * A lake's level from its pieces measured on the finest ground, and of
+   * those the lowest. Coarse ground is the fine one averaged, a lake's own
+   * with its shores, and a lake put at a height measured on it was tens of
+   * metres over its own surface where the ground is drawn from finer
+   * heights. Where the ground drawn is higher than that level, the water is
+   * drawn at the ground (`surfaceHeights`).
+   */
+  function levelOf(name: string, among: Iterable<TileWater>): number | null {
+    let zoom = -1;
+    let lowest: number | null = null;
+    for (const tile of among) {
+      for (const at of (tile.measured && tile.lakes.get(name)) || []) {
+        const level = tile.measured![at].level;
+        if (level === null || tile.terrainZoom < zoom) continue;
+        lowest = tile.terrainZoom > zoom || lowest === null ? level : Math.min(lowest, level);
+        zoom = tile.terrainZoom;
+      }
+    }
+    return lowest;
+  }
+
+  /** Put one piece of a measured tile at its height, a lake's at its lake's; whether that moved it by enough to see. */
+  function place(tile: TileWater, at: number): boolean {
+    const { heights, level } = tile.measured![at];
+    const { lake } = tile.pieces[at];
+    const whole = lake !== null && level !== null ? lakes.get(lake)?.level ?? undefined : undefined;
+    let corner = tile.starts[at];
+    let changed = false;
+    for (const surface of surfaceHeights(heights, level, whole)) {
+      const height = surface + LIFT_M;
+      if (Math.abs(tile.corners[corner * 3 + 2] - height) > 0.25) changed = true;
+      tile.corners[corner * 3 + 2] = height;
+      corner += 1;
+    }
+    return changed;
+  }
+
+  /**
+   * Measure what waits to be, as long as the frame can spare, and put its
+   * surfaces at their heights (waterMesh.ts), the pieces of one lake in every
+   * tile at one. Water in view only, and what is not drawn yet for want of
+   * a height first. Whether any is still waiting.
+   */
+  function settle(gl: GlMap): boolean {
+    const waiting = drawn.filter((tile) => tile.next).sort((a, b) => Number(a.measured !== null) - Number(b.measured !== null));
+    if (!waiting.length) return false;
+    const until = performance.now() + MEASURE_MS;
+    const moved = new Set<TileWater>();
+    for (const tile of waiting) {
+      if (measure(gl, tile, tile.next!, until)) {
+        for (const name of tile.lakes.keys()) {
+          const lake = lakes.get(name)!;
+          const level = levelOf(name, lake.tiles);
+          if (level === lake.level) continue;
+          lake.level = level;
+          for (const other of lake.tiles) {
+            if (other === tile || !other.measured) continue;
+            for (const at of other.lakes.get(name)!) if (place(other, at)) moved.add(other);
+          }
+        }
+        for (let at = 0; at < tile.pieces.length; at += 1) if (place(tile, at)) moved.add(tile);
+      }
+      if (performance.now() >= until) break;
     }
     const webgl = context!;
-    for (const tile of tiles.values()) {
-      if (!tile.measured) continue;
-      let corner = 0;
-      let changed = false;
-      tile.pieces.forEach((piece, index) => {
-        const { heights, level } = tile.measured![index];
-        const lake = piece.lake !== null && level !== null ? lakes.get(piece.lake)?.level : undefined;
-        for (const surface of surfaceHeights(heights, level, lake)) {
-          const height = surface + LIFT_M;
-          if (Math.abs(tile.corners[corner * 3 + 2] - height) > 0.25) changed = true;
-          tile.corners[corner * 3 + 2] = height;
-          corner += 1;
-        }
-      });
-      if (!changed) continue;
+    for (const tile of moved) {
       webgl.bindBuffer(webgl.ARRAY_BUFFER, tile.buffer);
       webgl.bufferSubData(webgl.ARRAY_BUFFER, 0, tile.corners);
     }
+    return waiting.some((tile) => tile.next);
   }
 
   return {
@@ -581,6 +686,7 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
     onRemove(_removed: GlMap, gl: WebGL2RenderingContext) {
       for (const tile of tiles.values()) drop(tile);
       tiles.clear();
+      lakes.clear();
       drawn = [];
       queue = [];
       for (const { program } of programs.values()) gl.deleteProgram(program);
@@ -596,15 +702,15 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
         scannedAt = now;
         scan(map, now);
       }
-      const built = build(now);
-      const ground = map.terrain?.getCoverageIndex() ?? null;
-      if (ground !== measuredOn && now - measuredAt > MEASURE_MS) {
-        measuredOn = ground;
-        measuredAt = now;
-        measure(map, [...tiles.values()]);
-      } else if (built.length) {
-        measure(map, built);
+      build(now);
+      const coverage = map.terrain?.getCoverageIndex() ?? null;
+      if (coverage !== checkedOn && now - checkedAt > CHECK_MS) {
+        checkedOn = coverage;
+        checkedAt = now;
+        check();
       }
+      // Tiles still to cut or to measure: another frame for them, whether or not the camera moves.
+      if (settle(map) || queue.length) map.triggerRepaint();
       if (!drawn.length) return;
 
       const main = options.defaultProjectionData.mainMatrix;
@@ -687,8 +793,6 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       gl.depthMask(true);
       map.painter.currentStencilSource = undefined as unknown as string;
       map.painter.nextStencilID = 1;
-      // Tiles still to cut: another frame for them, whether or not the camera moves.
-      if (queue.length) map.triggerRepaint();
     },
   };
 }

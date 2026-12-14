@@ -2375,11 +2375,11 @@ export default class Cells3DCapability extends Capability {
     return this.clouds.filter((cloud) => this.retries.givenUp(cloud.path)).length;
   }
 
-  /** Ask again for the volumes that failed, once the soonest of them is due. */
+  /** Ask again for the volumes that failed and are still wanted, once the soonest of them is due. */
   private retryLater(): void {
     if (this.retryTimer !== null) clearTimeout(this.retryTimer);
     this.retryTimer = null;
-    const next = this.retries.next();
+    const next = this.retries.next(this.wanted().map((cloud) => cloud.path).filter((path) => !this.cutaways.has(path)));
     if (next === null || !this.shown) return;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
