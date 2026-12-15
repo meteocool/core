@@ -3,6 +3,7 @@ import test from "node:test";
 import { crc32, deflateSync } from "node:zlib";
 import {
   cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_CIRRUS, DECK_STEP_M, deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
+  deckRanges, DECK_RANGE_SPREAD,
   deckTiles, deckZoom,
 } from "../../src/lib/cloudDeck.ts";
 import { decodeValuePng } from "../../src/lib/valuePng.ts";
@@ -188,4 +189,30 @@ test("a deck's cirrus sheet is first looked for at the middle of its veils, on a
   const { cirrusM } = deckMosaic([new Uint8Array([nine, eleven, MUNICH_TOP, 0]), null, null, null], 2);
   assert.equal(cirrusM, ((nine + eleven) * DECK_STEP_M) / 2 - 750);
   assert.equal(deckMosaic([new Uint8Array([MUNICH_TOP, 0, 0, 0]), null, null, null], 2).cirrusM, 0);
+});
+
+test("a deck's ranges hold every top a texel stands for and those round it, at every level", () => {
+  // A 16-texel block, clear but for one cloud with its top at step 40 and one at step 9 far from it.
+  const size = 16;
+  const texels = new Uint8Array(size * size * 2);
+  const cloud = (row: number, column: number, step: number) => {
+    texels[(row * size + column) * 2] = step;
+    texels[(row * size + column) * 2 + 1] = 255;
+  };
+  cloud(3, 3, 40);
+  cloud(12, 12, 9);
+  const levels = deckRanges(texels, size);
+  assert.deepEqual(levels.map((level) => Math.sqrt(level.length / 2)), [16, 8, 4, 2, 1]);
+  const at = (level: number, row: number, column: number) => {
+    const width = size >> level;
+    return [levels[level][(row * width + column) * 2], levels[level][(row * width + column) * 2 + 1]];
+  };
+  // Its own texel, and those as far round it as the spread, have it; one further has none.
+  assert.deepEqual(at(0, 3, 3), [40, 40]);
+  assert.deepEqual(at(0, 3 + DECK_RANGE_SPREAD, 3 - DECK_RANGE_SPREAD), [40, 40]);
+  assert.deepEqual(at(0, 3 + DECK_RANGE_SPREAD + 1, 3), [0, 255]);
+  // Coarser, a texel that stands for both has the higher top and the lower.
+  assert.deepEqual(at(4, 0, 0), [40, 9]);
+  assert.deepEqual(at(2, 0, 0), [40, 40]);
+  assert.deepEqual(at(2, 3, 3), [9, 9]);
 });

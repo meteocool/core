@@ -246,3 +246,71 @@ export function deckMosaic(
   });
   return { texels, size: width, highestM: highest * DECK_STEP_M, cirrusM: veils ? veil / veils : 0 };
 }
+
+/** How many texels round each, at every level of `deckRanges`, its range takes in. */
+export const DECK_RANGE_SPREAD = 2;
+
+/**
+ * Where a ray may meet the deck: for each of the deck's mipmap levels, from
+ * its own size down to a texel, two bytes a texel, the highest top's step
+ * and the lowest's of all the cloud the texel stands for and of the
+ * `DECK_RANGE_SPREAD` texels round it; 0 and 255 where there is none. A
+ * stretch of a ray shorter than a texel of a level, looked up there where
+ * it is, goes through no cloud whose slab is not between the deck's base
+ * under the lowest top and the highest top: each piece of the deck, looked
+ * up smoothed or averaged, has its top between them. Averaged, as the
+ * mipmaps are, a far top among lower ones was lost, and a ray looked for
+ * the deck where it was not.
+ */
+export function deckRanges(texels: Uint8Array, size: number): Uint8Array[] {
+  let width = size;
+  let own = new Uint8Array(width * width * 2);
+  for (let at = 0; at < width * width; at += 1) {
+    const cloudy = texels[at * 2 + 1] > 0;
+    own[at * 2] = cloudy ? texels[at * 2] : 0;
+    own[at * 2 + 1] = cloudy ? texels[at * 2] : 255;
+  }
+  const levels = [spread(own, width)];
+  while (width > 1) {
+    const half = Math.max(1, width >> 1);
+    const next = new Uint8Array(half * half * 2);
+    for (let row = 0; row < half; row += 1) {
+      for (let column = 0; column < half; column += 1) {
+        let [highest, lowest] = [0, 255];
+        for (const [down, across] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+          const from = (Math.min(row * 2 + down, width - 1) * width + Math.min(column * 2 + across, width - 1)) * 2;
+          highest = Math.max(highest, own[from]);
+          lowest = Math.min(lowest, own[from + 1]);
+        }
+        next[(row * half + column) * 2] = highest;
+        next[(row * half + column) * 2 + 1] = lowest;
+      }
+    }
+    own = next;
+    width = half;
+    levels.push(spread(own, width));
+  }
+  return levels;
+}
+
+/** Each texel's highest and lowest over the `DECK_RANGE_SPREAD` texels round it: across, then down. */
+function spread(level: Uint8Array, width: number): Uint8Array {
+  const pass = (from: Uint8Array, down: boolean) => {
+    const to = new Uint8Array(from.length);
+    for (let row = 0; row < width; row += 1) {
+      for (let column = 0; column < width; column += 1) {
+        let [highest, lowest] = [0, 255];
+        for (let off = -DECK_RANGE_SPREAD; off <= DECK_RANGE_SPREAD; off += 1) {
+          const [r, c] = down ? [row + off, column] : [row, column + off];
+          if (r < 0 || r >= width || c < 0 || c >= width) continue;
+          highest = Math.max(highest, from[(r * width + c) * 2]);
+          lowest = Math.min(lowest, from[(r * width + c) * 2 + 1]);
+        }
+        to[(row * width + column) * 2] = highest;
+        to[(row * width + column) * 2 + 1] = lowest;
+      }
+    }
+    return to;
+  };
+  return pass(pass(level, false), true);
+}
