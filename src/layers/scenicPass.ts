@@ -221,8 +221,8 @@ export const SUN_DIRECTION: [number, number, number] = [-0.8, -0.25, 0.55];
 /*
  * The satellite's cloud deck (lib/cloudDeck.ts): an opaque white slab over
  * every place it measured a cloud top, from the base made up for it to that
- * top; where the top is high, a streaked veil of cirrus the sky shows
- * through.
+ * top, rounded at its edges; where the top is high, a streaked veil of
+ * cirrus the sky shows through.
  *
  * Drawn first, into whatever the clouds are drawn into, and the radar's
  * clouds over it: where the radar has echo its cloud is drawn as it always
@@ -230,18 +230,22 @@ export const SUN_DIRECTION: [number, number, number] = [-0.8, -0.25, 0.55];
  * shows through.
  *
  * One pass over the whole picture. Each ray is stepped through the box the
- * deck is in, finely near the eye and coarsely further on, and stops at the
- * first step whose heights overlap a solid slab under it: a thin sheet seen
- * steeply is crossed within one step, and is found all the same. One
- * lookup a step, the top and whether there is cloud; the base is worked
- * out from the top (`deckBase`), as the flight's own clouds' is from the
- * stations.
+ * deck is in, finely near the eye and coarsely further on. Near, it stops
+ * at the first step whose heights overlap a solid slab: a thin sheet seen
+ * steeply is crossed within one step, and is found all the same. The base
+ * is worked out from the top (`deckBase`), as the flight's own clouds' is
+ * from the stations, and base and top close in towards a slab's edge
+ * (`slabSpan`). Far off, where a pixel spans many texels, the deck is cloud
+ * the ray goes through rather than a slab it stops at, looked up over all
+ * the texels a step goes over (the deck's mipmaps). All of it fades into
+ * the flight's haze with distance.
  *
- * Cirrus is not stepped to: stepped, its veil was cut into bands and blocks
- * by where the steps fell, which a solid white slab hides and a veil does
- * not. It is a sheet in the middle of where the veil would be, where each
- * ray meets it worked out (`sheet`), laid in front of or behind the solid
- * deck by which is nearer.
+ * Cirrus near is not stepped to: stepped, its veil was cut into bands and
+ * blocks by where the steps fell, which a solid white slab hides and a
+ * veil does not. It is a sheet in the middle of where the veil would be,
+ * where each ray meets it worked out (`sheet`), laid in front of or behind
+ * the solid deck by which is nearer. Far off it is cloud gone through, as
+ * the solid deck is.
  *
  * The box is the block of tiles the deck covers, from the sea up, in the
  * map's Mercator units. A Mercator unit upwards is more metres the nearer
@@ -251,10 +255,19 @@ export const SUN_DIRECTION: [number, number, number] = [-0.8, -0.25, 0.55];
  */
 /**
  * How the deck is drawn: steps along a ray at most; how bright its top (by
- * how it faces the sun) and its underside are; and how bright cirrus is,
- * from over it or under it alike.
+ * how it faces the sun) and its underside are; how bright cirrus is, from
+ * over it or under it alike, and how smooth its sheet; how thick cloud is
+ * far off; and the haze what is far off fades into.
  */
-const DECK = { steps: 24, top: "0.8", sunlit: "0.36", under: "0.74", veil: "0.97" } as const;
+const DECK = {
+  steps: 24, top: "0.8", sunlit: "0.36", under: "0.74", veil: "0.97",
+  // How far down the deck's mipmaps the cirrus sheet's height is looked up: over 8 by 8 texels.
+  sheetLod: 3,
+  // How many metres through it, far off, cloud hides about two thirds of what is behind it; over how many its top and base fade.
+  thickM: 3000, softM: 150,
+  // The flight's sky at its horizon (Cells3DCapability's FLIGHT_SKY), how far off two thirds of the way into it, and at the most.
+  haze: "0.843, 0.902, 0.957", hazeM: 70000, hazeMost: "0.92",
+} as const;
 
 /**
  * Cirrus's streaks, as how much of `CIRRUS_OPACITY` a place of it has, about
@@ -310,53 +323,60 @@ vec3 unproject(vec2 ndc, float z) {
   return p.xyz / p.w;
 }
 
-// How high a point of the box is, metres above the sea: its latitude's cosine is one over the cosh of its Mercator y.
+// How many metres a box unit upwards is at a point of it: its latitude's cosine is one over the cosh of its Mercator y.
+float upward(vec3 p) {
+  return uCeiling / cosh(3.14159265 * (1.0 - 2.0 * (uBlock.x + p.y * uBlock.y)));
+}
+
+// How high a point of the box is, metres above the sea.
 float metres(vec3 p) {
-  return p.z * uCeiling / cosh(3.14159265 * (1.0 - 2.0 * (uBlock.x + p.y * uBlock.y)));
+  return p.z * upward(p);
+}
+
+// A way through the box at a point of it, in metres: across, and up.
+vec3 inMetres(vec3 way, vec3 at) {
+  return vec3(way.xy * vec2(textureSize(uDeck, 0)) * uTexelM, way.z * upward(at));
 }
 
 /*
- * How far above the cirrus sheet a point of the box is, metres; and what
- * the deck says under it (cell). The sheet is the middle of the veil under
- * each high top, half its depth down, and at the deck's usual cirrus height
- * (uCirrus) where there is none: the tops and the coverage smoothed between
- * texels, so the sheet is one smooth surface over the whole block.
+ * How far above the cirrus sheet a point of the box is, metres. The sheet
+ * is the middle of the veil under each high top, half its depth down, and
+ * at the deck's usual cirrus height (uCirrus) where there is none; from the
+ * tops and the coverage averaged over a few texels (the deck's mipmaps), so
+ * it is one gently rolling surface over the whole block. From the texels
+ * alone, a top kilometres from the next, seen edgewise from under it far
+ * off, was a step, and the veil's far edge a staircase.
  */
-float aboveSheet(vec3 p, out vec2 cell) {
-  cell = textureLod(uDeck, p.xy, 0.0).rg;
-  float top = cell.r * ${DECK_CEILING_M}.0;
-  return metres(p) - mix(uCirrus, top - ${(DECK_DEPTHS[DECK_DEPTHS.length - 1].depthM / 2).toFixed(1)}, cell.g);
+float aboveSheet(vec3 p) {
+  vec2 cell = textureLod(uDeck, p.xy, ${DECK.sheetLod}.0).rg;
+  return metres(p) - mix(uCirrus, deckTop(cell) - ${(DECK_DEPTHS[DECK_DEPTHS.length - 1].depthM / 2).toFixed(1)}, cell.g);
 }
 
 /*
  * Where a ray first meets the cirrus sheet, as how far along it, or -1 for
- * nowhere in the box; and what the deck says there. Stepped as the deck is,
- * to where the ray goes from one side of the sheet to the other, and halved
- * down to the crossing from there: being smooth, the sheet is crossed
- * smoothly from one pixel to the next, which a crossing looked for by
- * guessing a height and correcting it was not, edgewise far off.
+ * nowhere in the box. Stepped as the deck is, to where the ray goes from
+ * one side of the sheet to the other, and halved down to the crossing from
+ * there: being smooth, the sheet is crossed smoothly from one pixel to the
+ * next, which a crossing looked for by guessing a height and correcting it
+ * was not, edgewise far off.
  */
-float sheet(vec3 origin, vec3 ray, float near, float far, out vec2 cell) {
-  cell = vec2(0.0);
+float sheet(vec3 origin, vec3 ray, float near, float far) {
   if (uCirrus <= 0.0) return -1.0;
   float was = near;
-  float side = aboveSheet(origin + ray * near, cell);
+  float side = aboveSheet(origin + ray * near);
   for (float i = 1.0; i <= ${DECK.steps}.0; i += 1.0) {
     if (i > uSteps) break;
     float share = i / uSteps;
     float t = near + (far - near) * share * share;
-    vec2 there;
-    float now = aboveSheet(origin + ray * t, there);
+    float now = aboveSheet(origin + ray * t);
     if ((side > 0.0) != (now > 0.0)) {
       float low = was, high = t;
       for (int k = 0; k < 8; k += 1) {
         float middle = 0.5 * (low + high);
-        if ((aboveSheet(origin + ray * middle, there) > 0.0) == (side > 0.0)) low = middle;
+        if ((aboveSheet(origin + ray * middle) > 0.0) == (side > 0.0)) low = middle;
         else high = middle;
       }
-      float at = 0.5 * (low + high);
-      aboveSheet(origin + ray * at, cell);
-      return at;
+      return 0.5 * (low + high);
     }
     was = t;
     side = now;
@@ -364,12 +384,54 @@ float sheet(vec3 origin, vec3 ray, float near, float far, out vec2 cell) {
   return -1.0;
 }
 
-// Whether a point of the box is in the solid deck's slab.
-bool inSlab(vec3 p) {
-  vec2 cell = textureLod(uDeck, p.xy, 0.0).rg;
-  float top = cell.r * ${DECK_CEILING_M}.0;
+/*
+ * The deck's picture at a place (uv), looked up as far down its mipmaps as
+ * lod; near, where that is its own texels, smoothed as a cubic B-spline
+ * over the four by four of them round the place, from four bilinear
+ * lookups. A cloud's edge, where its cover is halfway, then curves as a
+ * cloud's does: smoothed bilinearly alone, from texels kilometres across,
+ * it ran in steps a texel long, seen from close under it.
+ */
+vec2 deckAt(vec2 uv, float lod) {
+  vec2 coarse = textureLod(uDeck, uv, lod).rg;
+  if (lod >= 1.5) return coarse;
+  vec2 size = vec2(textureSize(uDeck, 0));
+  vec2 at = uv * size - 0.5;
+  vec2 i = floor(at), f = at - i;
+  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+  vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+  vec2 w3 = f * f * f / 6.0;
+  vec2 w2 = 1.0 - w0 - w1 - w3;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 p0 = (i - 0.5 + w1 / g0) / size, p1 = (i + 1.5 + w3 / g1) / size;
+  vec2 smoothed = g0.y * (g0.x * textureLod(uDeck, p0, 0.0).rg + g1.x * textureLod(uDeck, vec2(p1.x, p0.y), 0.0).rg)
+    + g1.y * (g0.x * textureLod(uDeck, vec2(p0.x, p1.y), 0.0).rg + g1.x * textureLod(uDeck, p1, 0.0).rg);
+  return mix(smoothed, coarse, smoothstep(0.5, 1.5, lod));
+}
+
+/*
+ * How high the solid deck's slab reaches at a place, its base and its top,
+ * from the deck's picture there (cell) looked up at lod: from base to top
+ * where it is all cloud, and closing in to halfway between them towards
+ * its edge, where the cover is halfway, rounded as a cloud's edge is. With
+ * straight sides, a slab seen level with it from the side was a box. Far
+ * off, where the cover is a share of many texels, it closes in only where
+ * that share is small.
+ */
+vec2 slabSpan(vec2 cell, float lod) {
+  float top = deckTop(cell);
+  float base = deckBase(top, uStation);
+  float edge = mix(0.5, 0.0, clamp(lod / 3.0, 0.0, 1.0));
+  float reach = 0.5 * (top - base) * sqrt(smoothstep(edge, edge + 0.4, cell.g));
+  return vec2(0.5 * (base + top) - reach, 0.5 * (base + top) + reach);
+}
+
+// Whether a point of the box is in the solid deck's slab, the deck looked up as far down its mipmaps as lod.
+bool inSlab(vec3 p, float lod) {
+  vec2 cell = deckAt(p.xy, lod);
+  vec2 span = slabSpan(cell, lod);
   float up = metres(p);
-  return cell.g > 0.5 && cirrusShare(top) < 0.6 && up >= deckBase(top, uStation) && up <= top;
+  return cell.g > 0.5 && cirrusShare(deckTop(cell)) < 0.6 && up >= span.x && up <= span.y;
 }
 
 /*
@@ -378,15 +440,15 @@ bool inSlab(vec3 p) {
  * are apart): looked at evenly through the step, and halved down to the
  * edge from the first one in.
  */
-float enterSlab(vec3 origin, vec3 ray, float from, float to) {
+float enterSlab(vec3 origin, vec3 ray, float from, float to, float lod) {
   float outside = from;
   for (float k = 1.0; k <= 8.0; k += 1.0) {
     float t = mix(from, to, k / 8.0);
-    if (inSlab(origin + ray * t)) {
+    if (inSlab(origin + ray * t, lod)) {
       float low = outside, high = t;
       for (int j = 0; j < 6; j += 1) {
         float middle = 0.5 * (low + high);
-        if (inSlab(origin + ray * middle)) high = middle;
+        if (inSlab(origin + ray * middle, lod)) high = middle;
         else low = middle;
       }
       return high;
@@ -396,15 +458,25 @@ float enterSlab(vec3 origin, vec3 ray, float from, float to) {
   return -1.0;
 }
 
-// Laid behind what the ray has gathered so far, front to back; the first thing it meets is where its depth is.
-void lay(inout vec3 paint, inout float alpha, float opacity, float shade, vec3 hit) {
+/*
+ * What is far off is seen through the air between, and fades into the haze
+ * of the flight's sky at its horizon, as the ground does into its fog.
+ * Unfaded, the underside of a deck on the horizon was a band of flat grey
+ * against a pale sky.
+ */
+vec3 hazed(float shade, float far) {
+  return mix(vec3(shade), vec3(${DECK.haze}), min(1.0 - exp(-far / ${DECK.hazeM}.0), ${DECK.hazeMost}));
+}
+
+// Laid behind what the ray has gathered so far, front to back, seen from far metres off; the first thing it meets is where its depth is.
+void lay(inout vec3 paint, inout float alpha, float opacity, float shade, vec3 hit, float far) {
   if (opacity <= 0.0) return;
   if (alpha == 0.0) {
     // The ground hides it, as it does the clouds.
     vec4 clip = uForward * vec4(hit, 1.0);
     gl_FragDepth = mix(uDepthRange.x, uDepthRange.y, clamp(0.5 + 0.5 * clip.z / clip.w, 0.0, 1.0));
   }
-  paint += (1.0 - alpha) * opacity * vec3(shade);
+  paint += (1.0 - alpha) * opacity * hazed(shade, far);
   alpha += (1.0 - alpha) * opacity;
 }
 
@@ -418,30 +490,37 @@ void main() {
   float near = max(max(max(low.x, low.y), low.z), 0.0);
   float far = min(min(min(high.x, high.y), high.z), 1.0);
   if (far <= near) discard;
+  // How far apart the rays of two pixels are, radians, near enough.
+  vec2 nextRow = ndc + vec2(0.0, 2.0 / uViewport.y);
+  vec3 besideRay = unproject(nextRow, 1.0) - unproject(nextRow, -1.0);
+  float pixel = length(normalize(inMetres(besideRay, origin)) - normalize(inMetres(ray, origin)));
 
   /* The cirrus sheet first: where the ray meets it, worked out and not
      stepped to, so its edges and streaks are as smooth as the tops it is
      made from and do not band where the steps fall. */
-  vec2 veilCell;
-  float veilAt = sheet(origin, ray, near, far, veilCell);
-  // Where on the sheet, and how much of it a pixel spans: worked out for every pixel alike, as derivatives must be.
-  vec2 veilXY = (origin + ray * max(veilAt, 0.0)).xy;
-  vec2 acrossX = dFdx(veilXY), acrossY = dFdy(veilXY);
-  vec2 blockM = vec2(textureSize(uDeck, 0)) * uTexelM;
-  float footprint = max(length(acrossX * blockM), length(acrossY * blockM));
-  // Whether there is cloud, over as many texels as the pixel spans: far off, one texel a pixel picks would sparkle.
-  float covered = textureGrad(uDeck, veilXY, acrossX, acrossY).g;
+  float veilAt = sheet(origin, ray, near, far);
   float veilOpacity = 0.0;
+  float veilFar = 0.0;
   if (veilAt > 0.0) {
     vec3 hit = origin + ray * veilAt;
-    float top = veilCell.r * ${DECK_CEILING_M}.0;
+    vec3 metresAlong = inMetres(ray, hit);
+    float upright = abs(metresAlong.z) / length(metresAlong);
+    veilFar = veilAt * length(metresAlong);
+    /* How many metres of the sheet a pixel spans, longer the more edgewise
+       it is seen; worked out, not taken from how the sheet's place changes
+       from one pixel to the next, which jumps where the sheet is grazed and
+       made blocks of four pixels along its far edge. */
+    float footprint = veilFar * pixel / max(upright, 0.02);
+    // The top and whether there is cloud, over as many texels as the pixel spans: far off, one texel a pixel picks would sparkle.
+    vec2 cell = textureLod(uDeck, hit.xy, log2(max(footprint / uTexelM, 1.0))).rg;
+    float top = deckTop(cell), covered = cell.g;
     // How much is cloud there, the coverage smoothed between texels, and streaked.
-    float thin = CIRRUS_OPACITY * fibres(veilXY * blockM, footprint);
+    float thin = CIRRUS_OPACITY * fibres(hit.xy * vec2(textureSize(uDeck, 0)) * uTexelM, footprint);
     float amount = cirrusShare(top) * smoothstep(0.05, 0.95, covered) * min(thin, 0.9);
     // Seen edgewise, far off, the ray goes through more of it: a thin veil overhead, nearly white at the horizon.
-    vec3 metresAlong = vec3(ray.xy * blockM, ray.z * metres(hit) / max(hit.z, 1e-9));
-    float upright = abs(metresAlong.z) / length(metresAlong);
     veilOpacity = 1.0 - pow(1.0 - amount, clamp(1.0 / max(upright, 1e-3), 1.0, 5.0));
+    // Far off it is cloud the ray goes through, as the solid deck is (in the march below), and not a sheet.
+    veilOpacity *= 1.0 - smoothstep(1.0, 3.0, log2(max(footprint / uTexelM, 1.0)));
   }
 
   float was = near;
@@ -452,22 +531,77 @@ void main() {
   float alpha = 0.0;
   bool veilLaid = veilOpacity <= 0.001;
   bool inside = false;
+  // The deck far off, as its tops are lit on the whole from over it, and as its underside from under it.
+  float distantShade = ray.z < 0.0 ? min(${DECK.top} + ${DECK.sunlit} * max(uSun.z, 0.0), 1.0) : ${DECK.under};
   for (float i = 1.0; i <= ${DECK.steps}.0; i += 1.0) {
     if (i > uSteps) break;
     float share = i / uSteps;
     float t = near + (far - near) * share * share;
     vec3 to = origin + ray * t;
     float toM = metres(to);
-    vec2 cell = textureLod(uDeck, 0.5 * (from.xy + to.xy), 0.0).rg;
-    float top = cell.r * ${DECK_CEILING_M}.0;
-    float base = deckBase(top, uStation);
+    vec3 middle = 0.5 * (from + to);
+    vec3 alongM = inMetres(ray, middle);
+    float perT = length(alongM);
+    float away = 0.5 * (was + t) * perT;
+    /* How many metres of the deck the step goes over, and one pixel spans
+       of a level deck there, longer the more edgewise it is seen. The step
+       is looked up over all it goes over, so no cloud between where the
+       steps fall is missed; where the ray goes in, over what a pixel spans.
+       Far off and edgewise, a row of pixels meets the deck kilometres
+       beyond the last, and looked up a texel a row the deck was striped
+       across by which texel each row landed on. */
+    float stepAcross = (t - was) * length(alongM.xy);
+    float spans = away * pixel / max(abs(alongM.z) / perT, 0.02);
+    float lodStep = log2(max(max(stepAcross, spans) / uTexelM, 1.0));
+    float lodHit = log2(max(max(stepAcross / 8.0, spans) / uTexelM, 1.0));
+    vec2 cell = deckAt(middle.xy, lodStep);
+    float top = deckTop(cell);
+    // How high the slab reaches here, from its base to its roof.
+    vec2 span = slabSpan(cell, lodStep);
+    float base = span.x, roof = span.y;
     /* Solid up to halfway into cirrus, and not at all past it, which the
        sheet draws: a slab seen through is cut into bands by where the steps
        fall, which one seen as solid white hides. Between, a narrow fade. */
     float solid = 1.0 - smoothstep(0.4, 0.6, cirrusShare(top));
-    bool overlaps = cell.g > 0.5 && solid > 0.02 && max(fromM, toM) >= base && min(fromM, toM) <= top;
+    bool overlaps = cell.g > 0.01 && solid > 0.02 && max(fromM, toM) >= base && min(fromM, toM) <= roof;
+    // Within a few hundred metres of it, for the cloud far off, which thins out over them.
+    bool nearby = cell.g > 0.01 && solid > 0.02 && max(fromM, toM) >= base - ${DECK.softM}.0 && min(fromM, toM) <= roof + ${DECK.softM}.0;
+    /* Far off, where a pixel spans texels, the deck is not a surface the
+       ray stops at but cloud it goes through: as much as the step goes
+       through between the slabs' base and top, as cloudy as what it goes
+       over is on the whole. Both change smoothly from one row of pixels to
+       the next, so the deck thins out evenly towards the horizon where a
+       surface stepped to was cut into bands. Nearer, a surface. */
+    float distant = smoothstep(1.0, 3.0, lodHit);
+    if (nearby && distant > 0.0) {
+      /* How much of the step is between the base and the top, each softened
+         over softM: nearly level, far off, a step's heights are a few
+         hundred metres apart, and counted as in or out a row of pixels
+         went from none of it to a third. */
+      float lowM = min(fromM, toM) - ${DECK.softM}.0, highM = max(fromM, toM) + ${DECK.softM}.0;
+      float through = clamp((min(highM, roof) - max(lowM, base)) / (highM - lowM), 0.0, 1.0);
+      float opacity = distant * solid * cell.g * (1.0 - exp(-through * (t - was) * perT / ${DECK.thickM}.0));
+      if (!veilLaid && veilAt < 0.5 * (was + t)) {
+        lay(paint, alpha, veilOpacity, ${DECK.veil}, origin + ray * veilAt, veilFar);
+        veilLaid = true;
+      }
+      lay(paint, alpha, opacity, distantShade, middle, away);
+    }
+    /* Cirrus far off, as cloud the ray goes through as well: as much of the
+       step as is within its veil, the sheet's depth round it. Met as a
+       sheet, a ray grazing it far off met it in front of a rise in it or
+       behind it, and the veil there was cut into blocks by which. */
+    if (distant > 0.0 && uCirrus > 0.0) {
+      float sheetM = metres(middle) - aboveSheet(middle);
+      float lowM = min(fromM, toM) - ${DECK.softM}.0, highM = max(fromM, toM) + ${DECK.softM}.0;
+      float veilHalf = ${(DECK_DEPTHS[DECK_DEPTHS.length - 1].depthM / 2).toFixed(1)};
+      float within = clamp((min(highM, sheetM + veilHalf) - max(lowM, sheetM - veilHalf)) / (highM - lowM), 0.0, 1.0);
+      float amount = cirrusShare(top) * smoothstep(0.05, 0.95, cell.g) * CIRRUS_OPACITY;
+      float veil = 1.0 - pow(1.0 - amount, min(within * (t - was) * perT / (2.0 * veilHalf), 5.0));
+      lay(paint, alpha, distant * veil, ${DECK.veil}, middle, away);
+    }
     // Counted once, where the ray goes in: the steps after, still in the same slab, are not a second layer.
-    if (overlaps && !inside) {
+    if (overlaps && !inside && distant < 1.0) {
       /* In through its top from above or through its base from below, at
          where the ray crosses it. A step that began level with the slab
          came in through its side, or passed over a lower top a step ago
@@ -476,35 +610,35 @@ void main() {
          going down and as its underside to one going up, so the deck is
          one white and not striped by where the steps fell. */
       float at = was;
-      if (fromM > top) at = mix(was, t, (fromM - top) / (fromM - toM));
+      if (fromM > roof) at = mix(was, t, (fromM - roof) / (fromM - toM));
       else if (fromM < base) at = mix(was, t, (base - fromM) / (toM - fromM));
-      // Far off a step is kilometres long: where in it the ray goes in is found more closely, or the deck's edges band.
-      float entered = enterSlab(origin, ray, was, t);
+      // A step is kilometres long further off: where in it the ray goes in is found more closely, or the deck's edges band.
+      float entered = enterSlab(origin, ray, was, t, lodHit);
       if (entered >= 0.0) at = entered;
       vec3 hit = origin + ray * at;
       float shade = ${DECK.under};
-      if (fromM > top || (fromM >= base && toM <= fromM)) {
-        // Its slope from the tops either side, east and south, a texel apart.
-        vec2 apart = 1.0 / vec2(textureSize(uDeck, 0));
-        float east = (textureLod(uDeck, hit.xy + vec2(apart.x, 0.0), 0.0).r - textureLod(uDeck, hit.xy - vec2(apart.x, 0.0), 0.0).r) * ${DECK_CEILING_M}.0;
-        float south = (textureLod(uDeck, hit.xy + vec2(0.0, apart.y), 0.0).r - textureLod(uDeck, hit.xy - vec2(0.0, apart.y), 0.0).r) * ${DECK_CEILING_M}.0;
-        vec3 normal = normalize(vec3(-east, south, 2.0 * uTexelM));
+      if (fromM > roof || (fromM >= base && toM <= fromM)) {
+        // Its slope from its roof either side, east and south, as far apart as the texels it is looked up over.
+        vec2 apart = exp2(lodHit) / vec2(textureSize(uDeck, 0));
+        float east = slabSpan(textureLod(uDeck, hit.xy + vec2(apart.x, 0.0), lodHit).rg, lodHit).y - slabSpan(textureLod(uDeck, hit.xy - vec2(apart.x, 0.0), lodHit).rg, lodHit).y;
+        float south = slabSpan(textureLod(uDeck, hit.xy + vec2(0.0, apart.y), lodHit).rg, lodHit).y - slabSpan(textureLod(uDeck, hit.xy - vec2(0.0, apart.y), lodHit).rg, lodHit).y;
+        vec3 normal = normalize(vec3(-east, south, 2.0 * uTexelM * exp2(lodHit)));
         shade = min(${DECK.top} + ${DECK.sunlit} * max(dot(normal, uSun), 0.0), 1.0);
       }
       // The veil, where it is nearer than this.
       if (!veilLaid && veilAt < at) {
-        lay(paint, alpha, veilOpacity, ${DECK.veil}, origin + ray * veilAt);
+        lay(paint, alpha, veilOpacity, ${DECK.veil}, origin + ray * veilAt, veilFar);
         veilLaid = true;
       }
-      lay(paint, alpha, solid, shade, hit);
-      if (alpha > 0.98) break;
+      lay(paint, alpha, (1.0 - distant) * solid, shade, hit, at * perT);
     }
+    if (alpha > 0.98) break;
     inside = overlaps;
     was = t;
     from = to;
     fromM = toM;
   }
-  if (!veilLaid && alpha <= 0.98) lay(paint, alpha, veilOpacity, ${DECK.veil}, origin + ray * veilAt);
+  if (!veilLaid && alpha <= 0.98) lay(paint, alpha, veilOpacity, ${DECK.veil}, origin + ray * veilAt, veilFar);
   if (alpha <= 0.0) discard;
   colour = vec4(paint, alpha);
 }`;
@@ -885,7 +1019,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
         context.texImage2D(context.TEXTURE_2D, 0, context.RG8, deck.size, deck.size, 0, context.RG, context.UNSIGNED_BYTE, deck.texels);
         // Smoothed: where cloud ends is where its second byte is halfway, between texels, not along their edges.
-        // Mipmapped for the cirrus's coverage far off; the solid deck reads its own texels alone.
+        // Mipmapped: far off, where a pixel or a step spans many texels, they are looked up all at once.
         context.generateMipmap(context.TEXTURE_2D);
         context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.LINEAR_MIPMAP_LINEAR);
         context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, context.LINEAR);

@@ -30,19 +30,33 @@ export const DECK_TILES = 2;
 
 /**
  * How deep a deck is under its top, by how high that is: a low cloud's
- * (its top under 2 km), a middle one's (under 6 km) and a high one's.
+ * (its top under 2 km), a middle one's (under 6 km) and a high one's; eased
+ * from one to the next over `DECK_DEPTH_EASE_M` round where they meet.
  */
 export const DECK_DEPTHS: ReadonlyArray<{ below: number; depthM: number }> = [
   { below: 2000, depthM: 600 },
   { below: 6000, depthM: 1000 },
   { below: Infinity, depthM: 1500 },
 ];
+/**
+ * Over how many metres of its top a deck's depth eases from one of
+ * `DECK_DEPTHS` to the next. Changed at once, a deck whose top went from
+ * under 6 km to over it had its underside step down 500 m there, a cliff
+ * under it near and a hard band edgewise far off.
+ */
+export const DECK_DEPTH_EASE_M = 1000;
 /** The thinnest a deck is drawn, metres: one whose top is under where the stations put the clouds' base is this thin. */
 export const DECK_THINNEST_M = 200;
 
-/** How deep a deck with its top this high is, metres. */
+/** How deep a deck with its top this high is, metres; eased between depths as GLSL's `smoothstep` is. */
 export function deckDepthM(topM: number): number {
-  return DECK_DEPTHS.find(({ below }) => topM < below)!.depthM;
+  let depth = DECK_DEPTHS[0].depthM;
+  for (let next = 1; next < DECK_DEPTHS.length; next += 1) {
+    const at = DECK_DEPTHS[next - 1].below;
+    const t = Math.min(Math.max((topM - (at - DECK_DEPTH_EASE_M / 2)) / DECK_DEPTH_EASE_M, 0), 1);
+    depth += (DECK_DEPTHS[next].depthM - DECK_DEPTHS[next - 1].depthM) * t * t * (3 - 2 * t);
+  }
+  return depth;
 }
 
 /**
@@ -77,13 +91,23 @@ export function cirrusShare(topM: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** `deckDepthM`, `deckBaseM` and `cirrusShare` in GLSL, for the pass that draws the deck, from the same numbers. */
+/**
+ * `deckDepthM`, `deckBaseM` and `cirrusShare` in GLSL, for the pass that draws the deck, from the same
+ * numbers; and `deckTop`, the top of the cloud at a place of the deck's picture, from its two bytes there.
+ */
 export const DECK_BASE_GLSL = `
 float deckDepth(float top) {
-  return ${DECK_DEPTHS.slice(0, -1).map(({ below, depthM }) => `top < ${below.toFixed(1)} ? ${depthM.toFixed(1)} : `).join("")}${DECK_DEPTHS[DECK_DEPTHS.length - 1].depthM.toFixed(1)};
+  return ${DECK_DEPTHS[0].depthM.toFixed(1)}${DECK_DEPTHS.slice(1).map(({ depthM }, at) => {
+    const { below, depthM: was } = DECK_DEPTHS[at];
+    const half = (DECK_DEPTH_EASE_M / 2).toFixed(1);
+    return ` + ${(depthM - was).toFixed(1)} * smoothstep(${below.toFixed(1)} - ${half}, ${below.toFixed(1)} + ${half}, top)`;
+  }).join("")};
 }
 float deckBase(float top, float station) {
   return min(max(station, top - deckDepth(top)), top - ${DECK_THINNEST_M.toFixed(1)});
+}
+float deckTop(vec2 cell) {
+  return cell.g > 0.0 ? min(cell.r / cell.g, 1.0) * ${DECK_CEILING_M.toFixed(1)} : 0.0;
 }
 float cirrusShare(float top) {
   return smoothstep(${DECK_CIRRUS.fromM.toFixed(1)}, ${DECK_CIRRUS.fullM.toFixed(1)}, top);
@@ -187,11 +211,12 @@ export interface CloudDeck {
  * A block's tiles as one picture: `tiles` row by row from the north-west,
  * each a byte a pixel, `size` square, or null for a tile not there.
  *
- * Two bytes a texel: the top's step, and 255 where there is cloud. A tile
- * not there is clear, and so is a place the satellite did not see. Drawn
- * smoothed, a cloud's top would slope down to nothing over the texel at its
- * edge; so a clear texel beside cloud carries the mean of its cloudy
- * neighbours' tops, and the edge is where the second byte is halfway.
+ * Two bytes a texel: the top's step where there is cloud, and 255 there;
+ * both 0 where it is clear. A tile not there is clear, and so is a place the
+ * satellite did not see. Drawn smoothed, or averaged over many texels far
+ * off, the first byte over the second is the mean top of the cloud there
+ * alone (`deckTop` in `DECK_BASE_GLSL`), not sloping down to nothing at its
+ * edge, and the edge is where the second byte is halfway.
  */
 export function deckMosaic(
   tiles: ReadonlyArray<Uint8Array | null>, size: number,
@@ -219,26 +244,5 @@ export function deckMosaic(
       }
     }
   });
-  // The clear texels at a cloud's edge, from the cloudy ones round them: read from a copy, so one filled does not feed the next.
-  const cloudy = texels.slice();
-  for (let row = 0; row < width; row += 1) {
-    for (let column = 0; column < width; column += 1) {
-      const at = (row * width + column) * 2;
-      if (cloudy[at + 1]) continue;
-      let sum = 0;
-      let count = 0;
-      for (let dy = -1; dy <= 1; dy += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) {
-          const [y, x] = [row + dy, column + dx];
-          if (y < 0 || x < 0 || y >= width || x >= width) continue;
-          const near = (y * width + x) * 2;
-          if (!cloudy[near + 1]) continue;
-          sum += cloudy[near];
-          count += 1;
-        }
-      }
-      if (count) texels[at] = Math.round(sum / count);
-    }
-  }
   return { texels, size: width, highestM: highest * DECK_STEP_M, cirrusM: veils ? veil / veils : 0 };
 }

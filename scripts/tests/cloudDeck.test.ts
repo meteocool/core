@@ -67,22 +67,18 @@ test("a tile's bytes are a cloud top in 64 m steps above the sea, 0 for none", a
   assert.equal(cloudy(0, 4), false);
 });
 
-test("a clear texel beside cloud carries its top, so a smoothed edge is level and not a slope to the ground", () => {
+test("a clear texel carries no top: smoothed, the deck's edge stays level and does not slope to the ground", () => {
   const tile = new Uint8Array(16);
   tile[5] = 40;
   tile[6] = 44;
   const { texels, size } = deckMosaic([tile, null, null, null], 4);
   const at = (x: number, y: number) => (y * size + x) * 2;
-  // Beside both: the mean of the two.
-  assert.equal(texels[at(1, 0)], 42);
-  assert.equal(texels[at(1, 0) + 1], 0);
-  // Beside the first alone.
-  assert.equal(texels[at(0, 0)], 40);
-  // Two away from either: nothing.
-  assert.equal(texels[at(0, 3)], 0);
-  // The cloud's own are its own.
-  assert.equal(texels[at(1, 1)], 40);
-  assert.equal(texels[at(2, 1)], 44);
+  assert.deepEqual([texels[at(1, 0)], texels[at(1, 0) + 1]], [0, 0]);
+  assert.deepEqual([texels[at(1, 1)], texels[at(2, 1)]], [40, 44]);
+  // Smoothed halfway to the clear texel over the first, or averaged with it far off, the top is still the cloud's own.
+  const [top, cover] = [(texels[at(1, 1)] + texels[at(1, 0)]) / 2, (texels[at(1, 1) + 1] + texels[at(1, 0) + 1]) / 2];
+  assert.equal((top / cover) * 255, 40);
+  assert.ok(DECK_BASE_GLSL.includes("cell.r / cell.g"));
 });
 
 test("the four tiles are put together from the north-west, row by row", () => {
@@ -144,7 +140,15 @@ test("a deck deep enough to reach the stations' base begins there, as the radar'
 test("a deck too thin to reach it is a sheet under its top, its depth by how high it is", () => {
   assert.equal(deckBaseM(2600, 1200), 1600);
   assert.equal(deckBaseM(9000, 1500), 7500);
-  assert.deepEqual([1999, 2000, 5999, 6000].map(deckDepthM), [600, 1000, 1000, 1500]);
+  assert.deepEqual([1500, 2500, 5500, 6500].map(deckDepthM), [600, 1000, 1000, 1500]);
+});
+
+test("a deck's depth eases from one to the next, so its underside has no cliff where its top crosses 2 or 6 km", () => {
+  assert.deepEqual([2000, 6000].map(deckDepthM), [800, 1250]);
+  for (let top = 1000; top < 8000; top += 10) {
+    assert.ok(Math.abs(deckDepthM(top + 10) - deckDepthM(top)) < 10, `${top}`);
+  }
+  assert.ok(DECK_BASE_GLSL.includes("400.0 * smoothstep(2000.0 - 500.0, 2000.0 + 500.0, top)"));
 });
 
 test("a top under the stations' base is trusted, a sheet 200 m thick under it", () => {
@@ -154,7 +158,8 @@ test("a top under the stations' base is trusted, a sheet 200 m thick under it", 
 });
 
 test("the shader works the base out from the same numbers", () => {
-  for (const number of ["2000.0", "600.0", "6000.0", "1000.0", "1500.0", "200.0"]) {
+  // The thresholds, the first depth and each step up from it (to 1000 m and to 1500 m), and the thinnest.
+  for (const number of ["2000.0", "6000.0", "600.0", "400.0", "500.0", "200.0"]) {
     assert.ok(DECK_BASE_GLSL.includes(number), number);
   }
   assert.equal(DECK_CEILING_M, 255 * 64);
