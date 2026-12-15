@@ -3542,7 +3542,10 @@ export default class Cells3DCapability extends Capability {
   /**
    * The deck's credit in the map's corner while it is drawn, which a flight
    * reads onto its own card of credits. The corner names a source only while
-   * a layer of it is on the map: the credit's has one that draws nothing.
+   * a layer of it is on the map: the credit's has one that draws nothing. A
+   * circle layer, not a fill: a fill over the 3D layers is draped on the
+   * relief, which is drawn again over them for it, and its haze, empty as
+   * the fill is, laid a band of the horizon's colour over the clouds there.
    */
   private applyDeckCredit(gl: GlMap): void {
     const credit = this.cloudDeck ? satelliteAttribution(this.cloudDeck.credit) : null;
@@ -3553,7 +3556,7 @@ export default class Cells3DCapability extends Capability {
     this.deckCredit = credit;
     if (credit === null) return;
     gl.addSource(DECK_CREDIT_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: credit });
-    gl.addLayer({ id: DECK_CREDIT_LAYER, type: "fill", source: DECK_CREDIT_SOURCE, paint: { "fill-opacity": 0 } });
+    gl.addLayer({ id: DECK_CREDIT_LAYER, type: "circle", source: DECK_CREDIT_SOURCE, paint: { "circle-opacity": 0, "circle-stroke-opacity": 0 } });
   }
 
   /**
