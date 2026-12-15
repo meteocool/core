@@ -78,6 +78,14 @@ export function pathAt(listed: string, scan: Scan, network: string, code: string
   return match ? `${match[1]}${scanStamp(scan)}/${network}-${code}.mcvx` : null;
 }
 
+/** What a volume's path says of it, filed as `pathAt` has it: its scan, its network and its tile's code. Null for any other path. */
+export function filedAs(path: string): { scan: Scan; network: string; code: string } | null {
+  const match = /\/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})\/([^/-]+)-([^/]+)\.mcvx$/.exec(path);
+  if (!match) return null;
+  const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number);
+  return { scan: Date.UTC(year, month - 1, day, hour, minute, second) / 1000, network: match[7], code: match[8] };
+}
+
 /** The reflectivity a run seeds its storms at (`volume_seed_dbz`): a quarter without it has no tile. */
 const SEED_DBZ = 25;
 

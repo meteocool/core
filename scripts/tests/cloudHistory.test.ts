@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  around, askScan, coarseOf, FALLBACK_TEMPLATE, coarseTilesIn, earlierScans, HISTORY_SCANS, limited, listOf, noFinds, pathAt, peakDbz,
+  around, askScan, coarseOf, FALLBACK_TEMPLATE, coarseTilesIn, earlierScans, filedAs, HISTORY_SCANS, limited, listOf, noFinds, pathAt, peakDbz,
   placeKey, placesToAsk, quarters, scanOnClock, scanStamp, SCAN_SECONDS, tilesToAsk, volumeOf,
 } from "../../src/lib/cloudHistory.ts";
 import type { Place } from "../../src/lib/cloudHistory.ts";
@@ -19,6 +19,12 @@ test("an older scan's tile is filed beside the listed one, under its own scan", 
   );
   assert.equal(pathAt("meteoradar/volumes/1234.mcvx", SCAN, "de", "T1"), null);
   assert.equal(pathAt(FALLBACK_TEMPLATE, SCAN, "fr", "T1"), "meteoradar/volumes/20261005T221000/fr-T1.mcvx");
+});
+
+test("a filed volume's path says its scan, its network and its tile", () => {
+  assert.deepEqual(filedAs(LISTED), { scan: SCAN, network: "de", code: "T110108100714" });
+  assert.deepEqual(filedAs(pathAt(LISTED, SCAN - 300, "fr", "T0900270000186")!), { scan: SCAN - 300, network: "fr", code: "T0900270000186" });
+  assert.equal(filedAs("meteoradar/volumes/1234.mcvx"), null);
 });
 
 test("the picker offers two hours of scans, newest first", () => {

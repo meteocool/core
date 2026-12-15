@@ -49,7 +49,7 @@ import {
 import type { Bounds, FineCandidate } from "../lib/volumeLevels";
 import { framingCamera } from "../lib/stormFrame";
 import { DIM_UNOPENABLE, isFaint, makeCloudsLayer } from "../layers/cellVolumeLayer";
-import type { CloudsLayer } from "../layers/cellVolumeLayer";
+import type { CloudsLayer, SkyWind } from "../layers/cellVolumeLayer";
 import type { Cutaway } from "../lib/cellCutaway";
 import type { CloudDeck } from "../lib/cloudDeck";
 import { isSuccessor } from "../lib/cloudSuccession";
@@ -81,14 +81,14 @@ import { greyedOut, STALE_GREY } from "../lib/staleTint";
 import type { Rgb } from "../lib/staleTint";
 import type { Scan } from "../lib/scans";
 import {
-  askScan, coarseOf, coarseTilesIn, FALLBACK_TEMPLATE, limited, listOf, noFinds, placeKey, placesToAsk, scanOnClock,
-  volumeOf,
+  askScan, coarseOf, coarseTilesIn, FALLBACK_TEMPLATE, filedAs, limited, listOf, noFinds, pathAt, placeKey, placesToAsk,
+  scanOnClock, SCAN_SECONDS, volumeOf,
 } from "../lib/cloudHistory";
 import type { Place, Quarter, ScanFinds } from "../lib/cloudHistory";
 import { networkAt } from "../layers/networkAt";
 import { defaultPeel } from "../lib/peel";
 import { handOver, ScanListing } from "../lib/volumeHandover";
-import { cloudMotion, columnDepth } from "../lib/cloudMotion";
+import { cloudMotion, columnDepth, driftKm } from "../lib/cloudMotion";
 import type { Motion } from "../lib/cloudMotion";
 import type { Placed } from "../lib/volumeHandover";
 import { FetchRetries } from "../lib/fetchRetries";
@@ -649,6 +649,9 @@ const PAST_VIEW_PLACES = 8;
 /** How far an earlier scan is looked over from the coarse tile the middle of the screen is in, in coarse tiles. */
 const PAST_REACH = 4;
 
+/** How many coarse tiles, those nearest the aircraft, a flight reads its storms' motion from; see `askSkyWind`. */
+const SKY_WIND_TILES = 12;
+
 /** Volumes asked for at once while an earlier scan is looked for: most are misses, or small. */
 const PAST_FETCHES = 12;
 
@@ -1118,6 +1121,17 @@ export default class Cells3DCapability extends Capability {
    * flight's own map reads.
    */
   private offGround = new Set<string>();
+
+  /**
+   * The way a flight's anvils are blown, as the layer was last told; the
+   * newer of each pair of coarse tiles it was read from; the tiles fetched
+   * for it; and the newest reading, so a slower earlier one cannot win. See
+   * `askSkyWind`.
+   */
+  private skyWind: SkyWind | null = null;
+  private skyWindOf = new Set<string>();
+  private skyWindTiles = new Map<string, Cutaway | null>();
+  private skyWindToken: symbol | null = null;
 
   /** Where the aircraft was last put; what the storms are chosen from while flying. */
   private flightPose: FlightPose | null = null;
@@ -2723,6 +2737,7 @@ export default class Cells3DCapability extends Capability {
       };
     });
     this.keepDrawn(drawn);
+    this.askSkyWind(drawn);
     const blended = this.blended();
     this.blending = blended !== null;
     const handed = blended ?? drawn;
@@ -2764,6 +2779,7 @@ export default class Cells3DCapability extends Capability {
     layer.setPeel(get(peelLevel), get(peelManual));
     // A flight under way has its own sky, and a layer made anew in it (a style change) is to have it too.
     layer.setScenic(this.flightSupport?.cloudscape(this.cloudBaseKm) ?? null, this.flightSupport?.makeScenicPass);
+    layer.setSkyWind(this.skyWind);
     layer.setDeck(this.cloudDeck, this.cloudBaseKm * 1000);
     layer.setPaint(this.paint);
     gl.addLayer(layer);
@@ -3172,6 +3188,68 @@ export default class Cells3DCapability extends Capability {
     ];
   }
 
+  /**
+   * Read which way a flight's storms go, for a sky that blows its anvils
+   * that way (`FlightSupport.skyWind`): from the coarse tiles nearest the
+   * aircraft and the same tiles a scan earlier, matched as two scans
+   * blended are (lib/cloudMotion.ts). Coarse ones both, fetched where they
+   * are not held (near the aircraft fine tiles are drawn in their place),
+   * so that the two are alike.
+   *
+   * Again for another scan, and once the aircraft has left most of the
+   * tiles it was read from; not for every tile it passes.
+   */
+  private askSkyWind(drawn: readonly StudioCloud[]): void {
+    const support = this.flightSupport;
+    const pose = this.flightPose;
+    if (!this.flight || !support || !pose || !support.blowsAnvils()) return;
+    // Each coarse tile with anything drawn in it, at the newest scan drawn there.
+    const places = new Map<string, { scan: Scan; later: string; earlier: string; m: number }>();
+    for (const { key, cutaway } of drawn) {
+      const { tile } = cutaway.header;
+      const filed = filedAs(key);
+      if (!filed || !tile || tile[0] < COARSE_ZOOM) continue;
+      const [x, y] = coarseOf(tile);
+      const place = placeKey({ network: filed.network, x, y });
+      if ((places.get(place)?.scan ?? -Infinity) >= filed.scan) continue;
+      const code = tileCode(COARSE_ZOOM, x, y);
+      const [later, earlier] = [pathAt(key, filed.scan, filed.network, code), pathAt(key, filed.scan - SCAN_SECONDS, filed.network, code)];
+      if (!later || !earlier) continue;
+      const [lon, lat] = tileCentre(COARSE_ZOOM, x, y);
+      places.set(place, { scan: filed.scan, later, earlier, m: support.distanceM(pose.lon, pose.lat, lon, lat) });
+    }
+    const pairs = [...places.values()].sort((a, b) => a.m - b.m).slice(0, SKY_WIND_TILES);
+    if (!pairs.length || pairs.filter(({ later }) => this.skyWindOf.has(later)).length * 2 >= pairs.length) return;
+    this.skyWindOf = new Set(pairs.map(({ later }) => later));
+    const token = Symbol("wind");
+    this.skyWindToken = token;
+    const tile = async (path: string): Promise<Cutaway | null> => {
+      const held = this.cutaways.get(path)?.cutaway ?? this.skyWindTiles.get(path);
+      if (held !== undefined) return held;
+      // One that fails is asked again with the next reading; one that is not there is not.
+      const fetched = await this.fetchPast(path).catch(() => undefined);
+      if (fetched !== undefined && this.flight) this.skyWindTiles.set(path, fetched);
+      return fetched ?? null;
+    };
+    void Promise.all(pairs.map(async ({ later, earlier }) => ({
+      later, earlier, tiles: await Promise.all([tile(later), tile(earlier)]),
+    }))).then((read) => {
+      if (this.skyWindToken !== token || !this.flight || this.flightSupport !== support) return;
+      this.skyWindToken = null;
+      const wanted = new Set(pairs.flatMap(({ later, earlier }) => [later, earlier]));
+      for (const path of this.skyWindTiles.keys()) if (!wanted.has(path)) this.skyWindTiles.delete(path);
+      // Only where both scans have the tile: a storm in one alone has nothing to be matched with.
+      const both = read.flatMap(({ later, earlier, tiles: [now, before] }) => (now && before ? [
+        { key: earlier, side: 0 as const, cutaway: before }, { key: later, side: 1 as const, cutaway: now },
+      ] : []));
+      const all = both.length ? cloudMotion(both).all : null;
+      const wind = support.skyWind(all ? driftKm(all, pose.lat) : null, this.skyWind);
+      if (wind === this.skyWind) return;
+      this.skyWind = wind;
+      this.cloudsLayer?.setSkyWind(wind);
+    });
+  }
+
   /** What a scan drew when last on the map in Studio; see `studioDrawn`. The newest's own for anything newer. */
   private keptDrawn(scan: Scan): StudioCloud[] | undefined {
     const latest = this.latestScan();
@@ -3394,6 +3472,11 @@ export default class Cells3DCapability extends Capability {
     this.flight = null;
     this.flightSupport = null;
     this.cloudsLayer?.setScenic(null);
+    this.skyWind = null;
+    this.skyWindOf.clear();
+    this.skyWindTiles.clear();
+    this.skyWindToken = null;
+    this.cloudsLayer?.setSkyWind(null);
     this.setCloudDeck(null);
     this.flightPose = null;
     this.flightLooking = null;

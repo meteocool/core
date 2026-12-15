@@ -128,6 +128,7 @@ import { dbzColour } from "../lib/cellVolume";
 import { HULL_TINT, SHELL_STEP, SHELL_TOP, STYLE_FIELD } from "../lib/cloudStyle";
 import type { CloudStyle } from "../lib/cloudStyle";
 import { peelLow, peelShare } from "../lib/peel";
+import { COARSE_ZOOM } from "../lib/volumeLevels";
 import { carryPlane, MAX_PLANES } from "../lib/studio/planes";
 import type { ClipPlane } from "../lib/studio/planes";
 import {
@@ -153,6 +154,36 @@ const DBZ_HIGH = DBZ_LOW + STYLE_FIELD.cloud.band;
  * marched in is that much larger.
  */
 const SCENIC_REACH = { km: [6.5, 6.5, 3], dbz: 10 } as const;
+/**
+ * A scenic sky whose cloud stands out further than that says so in a line
+ * of its own, `#define SKY_REACH_KM vec4(west, east, south, north)`: read
+ * here, not by the shader.
+ */
+const SKY_REACH = /^#define SKY_REACH_KM vec4\(([^)]*)\)/m;
+/** And from how high up it stands out that far, km, in another: `#define SKY_REACH_FROM_KM 9.5`. From the sea for a sky that says nothing. */
+const SKY_REACH_FROM = /^#define SKY_REACH_FROM_KM ([0-9.]+)/m;
+/**
+ * A sky whose cloud is blown one way reads that way as `uSkyWind`, a unit
+ * east and north, and says its own in a third line, `#define SKY_WIND
+ * vec2(east, north)`: what it is given until it is told another
+ * (`CloudsLayer.setSkyWind`).
+ */
+const SKY_WIND = /^#define SKY_WIND vec2\(([^)]*)\)/m;
+function windOf(sky: string | null): [number, number] {
+  const said = sky?.match(SKY_WIND)?.[1].split(",").map(Number);
+  return said?.length === 2 && said.every(Number.isFinite) ? [said[0], said[1]] : [0, 1];
+}
+/** Another way for such a sky's cloud to be blown, and how far it then stands out past its echo, km west, east, south and north. */
+export interface SkyWind {
+  toward: readonly [number, number];
+  reachKm: readonly [number, number, number, number];
+}
+/** How far a sky's cloud stands out sideways, km west, east, south and north: what it says, or `SCENIC_REACH`. */
+function reachOf(sky: string | null): [number, number, number, number] {
+  const said = sky?.match(SKY_REACH)?.[1].split(",").map(Number);
+  const [x, y] = SCENIC_REACH.km;
+  return said?.length === 4 && said.every((km) => Number.isFinite(km) && km >= 0) ? [said[0], said[1], said[2], said[3]] : [x, x, y, y];
+}
 /** The styles, as the raymarcher numbers them; `points` is not one of its own, see cloudPoints.ts. */
 const STYLE_INDEX: Record<CloudStyle, number> = { cloud: 0, glow: 1, shells: 2, sky: 3, tinted: 4, points: 0 };
 /**
@@ -199,6 +230,116 @@ const GLOW_LIGHT: [number, number] = [0.8, 2.6];
  */
 const SKY_OPACITY_PER_KM = "4.5";
 const SKY_SHADOW_PER_KM = "1.4";
+/**
+ * A scenic sky's finer march (the shader's SKY_FINE): the shortest step it
+ * takes through a cloud's edge, km; the most of them to one of the usual
+ * steps; how many a ray has before it goes on in the usual ones; and how
+ * far apart the texels of the sky's detail are, km, which is what says how
+ * blurred to read it from far off.
+ */
+const SKY_FINE = { stepKm: "0.07", most: 8, budget: 32, texelKm: "0.05" } as const;
+/** Where the sun is, in kilometres: from the west, a little south of it, about 33 degrees up. */
+const SUN = [-0.8, -0.25, 0.55] as const;
+const SUN_GLSL = `vec3(${SUN.map((part) => part.toFixed(2)).join(", ")})`;
+
+/**
+ * A scenic sky's light, worked out once for each cloud and kept in a texture
+ * (the shader's `skyLit`, of a sky that reads it): how much cloud lies
+ * between each point and the sun, and how open the sky is above it. The sun
+ * does not move and a cloud does not change, so a ray's samples read what
+ * they would otherwise each work out, and a shadow can be as long as the
+ * cloud is tall.
+ *
+ * - `shrink`: how many of the cloud's voxels to one of the light's, each way.
+ * - `steps`, `firstKm`, `growth`: the way to the sun, in steps that begin at
+ *   `firstKm` and each grow by `growth`: some sixty kilometres in all.
+ * - `fromKm`: where it starts. A point's own edge of the cloud is not in
+ *   its own light.
+ * - `pastKm`: how far past its tile's side a cloud's edge is taken to go on
+ *   as it is there, where no tile's light is there to read; see "A tile's
+ *   side" above the shaders (`lightFragment`).
+ * - `perKm`: how the kilometres of cloud are kept in a byte, as exp(-perKm * km).
+ * - `aboveKm`, `aboveSteps`: how far overhead the sky is looked for.
+ * - `skyPerKm`: how much less open the sky is for each kilometre of cloud overhead.
+ */
+const LIGHT = {
+  shrink: [4, 4, 2], steps: 40, firstKm: 0.3, growth: 1.07, fromKm: 0.25, pastKm: 3, perKm: 0.35,
+  aboveKm: 6, aboveSteps: 10, skyPerKm: 0.45,
+} as const;
+
+/**
+ * Where the anvils lie (`ANVIL_MAP`), as a sky reads it at a place in a
+ * cloud's cube: none where the cloud has no place in the map.
+ */
+const ANVIL_READ = `
+uniform highp sampler3D uAnvilMap;
+uniform vec4 uMapGrid;     // where in the map a place in the cube is: a scale and an offset, east and north
+uniform vec3 uMapHeight;   // and a height: the map's floor, km, how many km it is high, and 1 if the cloud is in it at all
+float skyAnvilAt(vec3 p) {
+  if (uMapHeight.z < 0.5) return 0.0;
+  return textureLod(uAnvilMap, vec3(p.xy * uMapGrid.xy + uMapGrid.zw, (p.z * uExtentKm.z - uMapHeight.x) / uMapHeight.y), 0.0).r;
+}
+`;
+
+/** The texture unit a scenic sky's noise is read from (`ScenicPass.noise`): past velocity's. */
+const NOISE_UNIT = 5;
+/** And the one a sky reads a cloud's volume from with its smaller copies (`uVolumeSoft`), for a field less fine than a voxel. */
+const SOFT_UNIT = 6;
+/** The texture unit a cloud's light is read from; see `LIGHT`. */
+const LIGHT_UNIT = 7;
+/** And the one the anvil map is read from. */
+const ANVIL_UNIT = 8;
+/** The first of the units a cloud's neighbours' lights are read from while its own is worked out: one each. */
+const NEAR_UNIT = 9;
+/**
+ * How many clouds' lights are worked out again in one frame because the
+ * anvil map or a neighbour's light changed (a tile came in, or a new scan):
+ * those are drawn by the light they have meanwhile. One with none yet that
+ * is drawn this frame is not counted, and not put off.
+ */
+const LIGHT_REBAKES = 12;
+
+/**
+ * The anvil map: where the anvils of all the clouds held lie, in one
+ * texture over all their tiles, for a sky that draws anvils
+ * (`lightFragment`). An anvil is blown tens of kilometres from its storm,
+ * across the sides of its tile and of the next, and tiles come coarse and
+ * fine side by side: worked out tile by tile it ended at every side.
+ *
+ * `texels` across a coarse tile (about two kilometres each), `margin` of
+ * them empty all round, `layers` a kilometre apart from `underKm` under
+ * where the sky's anvils begin. No more than `tiles` coarse tiles each
+ * way: clouds further out have no anvil. Made again when the clouds held
+ * change, but not more often than `everyMs`.
+ */
+const ANVIL_MAP = { texels: 32, margin: 4, layers: 6, underKm: 1, tiles: 24, everyMs: 700 } as const;
+
+interface AnvilMap {
+  /** What each place's echo counts for, with smaller copies; and in its second channel, where a cloud is drawn. */
+  echo: WebGLTexture;
+  /** Where the anvils lie. */
+  anvil: WebGLTexture;
+  size: [number, number];
+  /** Its west and south sides, in coarse tiles (`tilePlace`), bar the margin. */
+  x: number;
+  y: number;
+  texelKm: number;
+  /** What it was made from, when, and a number no other map or light has had. */
+  from: string;
+  at: number;
+  stamp: number;
+}
+
+/**
+ * Where a cloud's tile lies among the coarse tiles: its west and south
+ * sides counted in them, north being up, and its size. Null for a volume
+ * with no tile, or one coarser than those.
+ */
+function tilePlace({ tile }: CutawayHeader): { x: number; y: number; size: number } | null {
+  if (!tile || tile[0] < COARSE_ZOOM) return null;
+  const size = 1 / 2 ** (tile[0] - COARSE_ZOOM);
+  return { x: tile[1] * size, y: -(tile[2] + 1) * size, size };
+}
 /**
  * Kilometres to a unit of Mercator, for the ground the sky's noise is laid
  * on: about the scale at mid-latitudes. What matters is that every tile
@@ -323,6 +464,129 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
 
 `;
 
+/**
+ * The shaders a sky's light is worked out with, one layer of a texture at
+ * a draw. A sky that reads its light brings the functions they ask it for,
+ * which it compiles only under SKY_BAKE (and SKY_BLOW):
+ *
+ * - `echo`: what a cloud's echo counts for towards an anvil
+ *   (`skyAnvilEcho`), drawn into the anvil map over the cloud's tile.
+ * - `blow`: where the anvils lie by all that echo (`skyAnvilBlown`), the
+ *   whole map at once; see `ANVIL_MAP`.
+ * - `sun`: a cloud's own light (`LIGHT`): its cloud, anvil and all
+ *   (`skyCover`), followed towards the sun and upwards from each texel.
+ *
+ * A tile's side: a cloud's volume is its own tile's and no other's. Its
+ * anvil is read from the map, which has no tiles. A ray to the sun that
+ * leaves the tile reads the rest of its way from the light of the tile it
+ * enters, which was worked out before this one's and holds just that.
+ * Where there is no such tile, or none of this tile's size, the cloud's
+ * edge is taken to go on as it is at the side for `pastKm`, as a shadow
+ * sample's does, and beyond that there is taken to be none.
+ */
+const lightFragment = (sky: string, step: "echo" | "blow" | "sun") => `#version 300 es
+precision highp float;
+precision highp sampler3D;
+#define SKY_BAKE 1
+${step === "blow" ? "#define SKY_BLOW 1" : ""}
+
+uniform float uDbzFloor;
+uniform float uDbzScale;
+uniform float uLow;
+uniform float uHigh;
+uniform vec3 uExtentKm;
+uniform vec3 uBoxMin;
+uniform vec3 uBoxMax;
+uniform vec2 uLightSize;   // the texture drawn into, in texels
+uniform float uSlice;      // and how high the layer drawn is in it, 0 to 1
+uniform vec2 uTileMin;     // the tile itself in the cube: all of it, bar its apron
+uniform vec2 uTileMax;
+const vec3 SUN = ${SUN_GLSL};
+
+${step === "sun" ? ANVIL_READ : `float skyAnvilAt(vec3 p) { return 0.0; }`}
+${step === "blow" ? `
+uniform highp sampler3D uEcho;   // the map's echo, and in its second channel where there is a cloud to draw
+uniform float uTexelKm;
+float skyEchoBy(vec2 km) { return textureLod(uEcho, vec3((gl_FragCoord.xy + km / uTexelKm) / uLightSize, uSlice), 0.0).r; }
+` : ""}
+${sky}
+
+out vec4 light;
+${step === "echo" ? `
+uniform vec4 uRect;        // the tile in the map, texels: its corner and its size
+uniform float uHeightKm;
+uniform float uEchoLod;    // the copy of the volume a quarter of a texel is read from
+
+void main() {
+  vec2 across = (gl_FragCoord.xy - uRect.xy) / uRect.zw;
+  float height = uHeightKm / uExtentKm.z;
+  float echo = 0.0;
+  // The most of four places in the texel: a tower narrower than one is not to fall between two.
+  for (int i = 0; i < 4; i += 1) {
+    vec2 place = across + vec2(i % 2 == 0 ? -0.25 : 0.25, i < 2 ? -0.25 : 0.25) / uRect.zw;
+    if (height < 1.0) echo = max(echo, skyAnvilEcho(vec3(mix(uTileMin, uTileMax, place), height), uEchoLod));
+  }
+  light = vec4(echo, 1.0, 0.0, 1.0);
+}` : step === "blow" ? `
+void main() {
+  // How much of the ground round here has a cloud, from a copy of the map four texels coarse.
+  float covered = textureLod(uEcho, vec3(gl_FragCoord.xy / uLightSize, uSlice), 2.0).g;
+  light = vec4(skyAnvilBlown(covered), 0.0, 0.0, 1.0);
+}` : `
+uniform vec4 uLightGrid;   // where in a light a place in the cube is kept, a neighbour's as this one's
+uniform highp sampler3D uSunX;    // the light of the tile next to this one towards the sun, east or west,
+uniform highp sampler3D uSunY;    // north or south,
+uniform highp sampler3D uSunXY;   // and both
+uniform vec3 uSunHas;         // which of the three there are
+uniform vec2 uSunWay;         // and which way they lie, east and north
+
+vec3 lightGrid(vec3 p) { return vec3(p.xy * uLightGrid.xy + uLightGrid.zw, p.z); }
+
+void main() {
+  // The place in the cube this texel is for.
+  vec3 p = vec3((gl_FragCoord.xy / uLightSize - uLightGrid.zw) / uLightGrid.xy, uSlice);
+  vec3 sun = normalize(SUN) / uExtentKm;
+  float through = 0.0;
+  float at = ${LIGHT.fromKm};
+  float stride = ${LIGHT.firstKm};
+  float past = 0.0;
+  for (int k = 0; k < ${LIGHT.steps}; k += 1) {
+    vec3 q = p + sun * (at + 0.5 * stride);
+    if (q.z > 1.0) break;
+    // Out of the tile, into the next one towards the sun: the rest of the way is what that one's light holds, from where this stretch began.
+    vec2 gone = step(uTileMax, q.xy) - step(q.xy, uTileMin);
+    if (gone != vec2(0.0)) {
+      float kept = -1.0;
+      vec3 began = p + sun * (at - ${LIGHT.fromKm});
+      vec3 there = lightGrid(vec3(began.xy - gone * (uTileMax - uTileMin), began.z));
+      if (gone == uSunWay) { if (uSunHas.z > 0.5) kept = textureLod(uSunXY, there, 0.0).r; }
+      else if (gone == vec2(uSunWay.x, 0.0)) { if (uSunHas.x > 0.5) kept = textureLod(uSunX, there, 0.0).r; }
+      else if (gone == vec2(0.0, uSunWay.y)) { if (uSunHas.y > 0.5) kept = textureLod(uSunY, there, 0.0).r; }
+      if (kept >= 0.0) {
+        through += -log(max(kept, 0.004)) / ${LIGHT.perKm};
+        break;
+      }
+    }
+    if (any(lessThan(q.xy, vec2(0.0))) || any(greaterThan(q.xy, vec2(1.0)))) {
+      past += stride;
+      if (past > ${LIGHT.pastKm}.0) break;
+    }
+    through += skyCover(q) * stride;
+    // Nothing a byte can tell from darker still.
+    if (through * ${LIGHT.perKm} > 5.6) break;
+    at += stride;
+    stride *= ${LIGHT.growth};
+  }
+  float above = 0.0;
+  float rise = ${(LIGHT.aboveKm / LIGHT.aboveSteps).toFixed(3)};
+  for (int k = 0; k < ${LIGHT.aboveSteps}; k += 1) {
+    vec3 q = p + vec3(0.0, 0.0, (${LIGHT.fromKm} + (float(k) + 0.5) * rise) / uExtentKm.z);
+    if (q.z > 1.0) break;
+    above += skyCover(q) * rise;
+  }
+  light = vec4(exp(-${LIGHT.perKm} * through), exp(-${LIGHT.skyPerKm} * above), 0.0, 1.0);
+}`}`;
+
 const fragment = (sky: string) => `#version 300 es
 precision highp float;
 precision highp sampler3D;
@@ -445,6 +709,8 @@ vec4 accumulated = vec4(0.0);
 bool wrote = false;
 // How far along its ray the sample being lit is, km: for a sky that fades with distance.
 float rayKm = 0.0;
+// The angle between this pixel's ray and its neighbour's: what a pixel covers, a kilometre away, in km.
+float pixelRad = 0.0;
 
 /**
  * A surface's opacity, for a cloud at uWeight: the share of it that lets
@@ -652,7 +918,7 @@ void marchShells(vec3 origin, vec3 direction, float near, float far, float dithe
  */
 
 /** Where the sun is, in kilometres: from the west, a little south of it, about 33 degrees up. */
-const vec3 SUN = vec3(-0.8, -0.25, 0.55);
+const vec3 SUN = ${SUN_GLSL};
 const vec3 SUNLIGHT = vec3(1.0, 0.97, 0.92);
 const vec3 SKYLIGHT = vec3(0.58, 0.65, 0.76);
 
@@ -678,6 +944,21 @@ vec3 worldKm(vec3 p) {
   return vec3(uWorld.xy + p.xy * uWorld.zw, p.z * uExtentKm.z);
 }
 
+/**
+ * A cloud's light as it was worked out for it (\`LIGHT\`), for a sky that
+ * reads it: the kilometres of cloud between a point and the sun, and how
+ * open the sky is above it, 0 to 1.
+ */
+uniform highp sampler3D uLight;
+uniform vec4 uLightGrid;      // where in it a place in the cube is kept: a scale and an offset; see \`lightGrid\` in the layer
+vec3 lightGrid(vec3 p) { return vec3(p.xy * uLightGrid.xy + uLightGrid.zw, p.z); }
+vec2 skyLit(vec3 p) {
+  vec2 kept = textureLod(uLight, lightGrid(p), 0.0).rg;
+  return vec2(-log(max(kept.r, 0.004)) / ${LIGHT.perKm}, kept.g);
+}
+/** And where the anvils lie, as its sky worked that out for all the clouds (the sky's \`skyAnvilBlown\`), 0 to 1. */
+${ANVIL_READ}
+
 ${sky}
 /** The strongest echo in the column over this point of the ground, in dBZ. */
 float columnMax(vec3 p) {
@@ -693,6 +974,124 @@ float columnMax(vec3 p) {
  * it stops sooner: nearly opaque, a ray is done a few hundred metres into
  * the cloud, where the cloud's runs on through kilometres of it.
  */
+#ifdef SKY_FINE
+/*
+ * The same cloud from a sky that has finer detail than a ray's steps can
+ * show (it defines SKY_FINE): marched in two kinds of step.
+ *
+ * A cloud is opaque a few hundred metres in, so all that is seen of it is
+ * its edge, and at one length of step the edge gets two or three samples
+ * while the clear air in front gets the rest. Here the usual long steps
+ * only look for cloud (skyFinePhase false: the sky answers with its detail
+ * blurred over the step, all but the tips of what is there). Where one
+ * finds some, the ray goes back to the step before and on in short ones,
+ * lit and laid, until it is opaque or has been through a long step's worth
+ * of clear air, where the long steps take over again.
+ *
+ * A short step is no shorter than a pixel is wide where the cloud is
+ * (pixelRad): far off they are the long ones, and nothing is spent on what
+ * could not be seen. And a ray has only so many of them: past that it goes
+ * on in long steps, lit as it goes, so it always reaches the far side.
+ */
+void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, float dither) {
+  float count = clamp((far - near) * uSteps, 4.0, uSteps);
+  float dt = (far - near) / count;
+  float kmPerT = length(direction * uExtentKm);
+  float stepKm = dt * kmPerT;
+  float towardSun = dot(direction * uExtentKm / kmPerT, normalize(SUN));
+#ifdef VELOCITY
+  bool tinted = false;
+#else
+  bool tinted = uStyle == 4;
+#endif
+
+  float t = near + dt * dither;
+  if (cutFace) {
+    // The face of a cut is the radar's, as in every style: it is what a cut is for.
+    vec3 p = origin + direction * t;
+    vec2 field = sampleField(p);
+    vec2 behind = sampleField(p + direction * dt * 0.5);
+    float here = smoothstep(uLow, uHigh, field.x) * field.y;
+    float there = smoothstep(uLow, uHigh, behind.x) * behind.y;
+    float alpha = weighed(clamp((here + there) * 1.05, 0.0, 1.0));
+    if (alpha > 0.002) {
+      gl_FragDepth = depthOf(p);
+      wrote = true;
+      lay(colourAt(p, field.x) * 1.12, alpha);
+    }
+    t += dt;
+  }
+
+  // How many short steps to a long one: none shorter than ${SKY_FINE.stepKm} km, or than a pixel is wide where the ray comes in.
+  float pixelKm = pixelRad * near * kmPerT;
+  float ratio = clamp(stepKm / max(${SKY_FINE.stepKm}, 1.25 * pixelKm), 1.0, ${SKY_FINE.most}.0);
+  bool refines = ratio >= 1.5;
+  float fineDt = refines ? dt / ratio : dt;
+  // Every sample is lit where there are no short steps to go back for.
+  bool fine = !refines;
+  // A long step looks for cloud with its detail blurred over the step.
+  float seekLod = log2(max(stepKm / ${SKY_FINE.texelKm}, 1.0));
+  // Nothing before this is marched a second time.
+  float done = near;
+  float clear = 0.0;
+  float spent = 0.0;
+
+  // Every long step, every short one, and a turn spent each time the ray goes back.
+  for (float i = 0.0; i < uSteps + ${SKY_FINE.budget * 2}.0; i += 1.0) {
+    if (t >= far) break;
+    vec3 p = origin + direction * t;
+    vec2 field = sampleField(p);
+    rayKm = t * kmPerT;
+    if (!fine) {
+      skyFinePhase = false;
+      skyLod = seekLod;
+      if (skyDensity(p, field) <= 0.002) {
+        t += dt;
+        continue;
+      }
+      fine = true;
+      clear = 0.0;
+      t = max(t - dt, done) + fineDt * dither;
+      continue;
+    }
+    skyFinePhase = true;
+    skyStepKm = fineDt * kmPerT;
+    // Detail no finer than shows: a pixel's width, twice over for the picture's
+    // smoothing as it is laid on the map, or what two steps tell apart.
+    skyLod = log2(max(max(2.0 * pixelRad * rayKm, 0.5 * fineDt * kmPerT) / ${SKY_FINE.texelKm}, 1.0));
+    float density = skyDensity(p, field);
+    float part = min(fineDt, far - t);
+    done = t + part;
+    t = done;
+    if (refines) {
+      spent += 1.0;
+      if (spent > ${SKY_FINE.budget}.0) {
+        refines = false;
+        fineDt = dt;
+      }
+    }
+    if (density <= 0.002) {
+      clear += 1.0;
+      if (refines && clear > ratio) fine = false;
+      continue;
+    }
+    clear = 0.0;
+    if (!wrote) {
+      gl_FragDepth = depthOf(p);
+      wrote = true;
+    }
+    vec3 colour = skyLight(p, p.z * uExtentKm.z, towardSun);
+    if (tinted) {
+      float dbz = columnMax(p);
+      float tint = clamp((dbz - ${HULL_TINT.from}.0) / ${HULL_TINT.full - HULL_TINT.from}.0, 0.0, 1.0);
+      colour *= mix(vec3(1.0), paint(dbz), ${HULL_TINT.strength} * tint * tint * (3.0 - 2.0 * tint));
+    }
+    colour = 1.0 - exp(-2.4 * colour);
+    lay(colour, 1.0 - exp(-density * uWeight * part * kmPerT * ${SKY_OPACITY_PER_KM}));
+    if (accumulated.a > uOpaque) break;
+  }
+}
+#else
 void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, float dither) {
   // Not a whole number of steps: rounded, the step changes length from one
   // ray to the next where the rounding does, and a thin cloud has a line
@@ -750,11 +1149,18 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     if (accumulated.a > uOpaque) break;
   }
 }
+#endif
 
 void main() {
   vec2 ndc = (gl_FragCoord.xy / uViewport) * 2.0 - 1.0;
   vec3 origin = unproject(ndc, -1.0);
   vec3 direction = normalize(unproject(ndc, 1.0) - origin);
+#ifdef SKY_FINE
+  // The next pixel's ray, in kilometres as this one's: the angle between the two.
+  vec2 beside = ndc + vec2(2.0 / uViewport.x, 0.0);
+  vec3 other = normalize((unproject(beside, 1.0) - unproject(beside, -1.0)) * uExtentKm);
+  pixelRad = length(other - normalize(direction * uExtentKm));
+#endif
 
   float near, far;
   if (!hitBox(origin, direction, near, far)) discard;
@@ -1174,6 +1580,18 @@ export function drawnPieces(
 }
 
 /** One storm on the map: its field, where its box stands, and its texture once uploaded. */
+/**
+ * A storm's box for one floor: the part of its cube that is marched, its
+ * corners, and for a scenic sky how far its cloud stands out, its tile's
+ * sides or no (`spill`: past 0 and 1 where it leaves the cube), which is
+ * what the tiles round it are marched for as well.
+ */
+interface Fitted {
+  box: BoxPart;
+  corners: Array<[number, number, number]>;
+  spill: BoxPart | null;
+}
+
 interface Cloud {
   cutaway: Cutaway;
   model: Float64Array;
@@ -1185,7 +1603,7 @@ interface Cloud {
    */
   box: BoxPart;
   corners: Array<[number, number, number]>;
-  boxes: Map<number, { box: BoxPart; corners: Array<[number, number, number]> }>;
+  boxes: Map<number, Fitted>;
   /** Samples along a ray through it; see `STEPS`. */
   steps: number;
   /** Where its own peel would stop: the reflectivity only its core reaches. */
@@ -1218,6 +1636,18 @@ interface Cloud {
   /** The parts of its tile it is drawn over, null for all of it; see `setClouds`. */
   within: ReadonlyArray<readonly number[]> | null;
   texture: WebGLTexture | null;
+  /** Whether its texture has its smaller copies yet, made the first time a sky reads them (`SOFT_UNIT`). */
+  mipped: boolean;
+  /** Its light (`LIGHT`), made the first time a sky reads it, and the band of echo it was made for. */
+  light: WebGLTexture | null;
+  lightFor: number;
+  /**
+   * What its light was made from besides itself (the anvil map and its
+   * neighbours as they were then; see `light`), and a number no other
+   * light or map has had, for its own neighbours to tell it by.
+   */
+  lightFrom: string;
+  lightStamp: number;
   /** The strongest echo in each of its columns, for `tinted`; made the first time that style draws it. */
   column: WebGLTexture | null;
   /**
@@ -1241,7 +1671,7 @@ interface Cloud {
 interface Measured {
   edges: TileEdges | null;
   coreDbz: number | null;
-  boxes: Map<number, { box: BoxPart; corners: Array<[number, number, number]> }>;
+  boxes: Map<number, Fitted>;
 }
 const measured = new WeakMap<Cutaway, Measured>();
 
@@ -1328,6 +1758,12 @@ export interface ScenicPass {
    * are drawn over it.
    */
   drawDeck(deck: CloudDeck, stationM: number, main: Mat4, width: number, height: number, share: number): void;
+  /**
+   * The noise a sky reads as `uNoise`, a 3D texture that repeats, made the
+   * first time it is asked for: only of a sky that declares it, and only
+   * while a frame is drawn.
+   */
+  noise?(): WebGLTexture | null;
   dispose(): void;
 }
 
@@ -1419,6 +1855,12 @@ export interface CloudsLayer extends CustomLayerInterface {
    * not part of the map. With it comes what else such a sky draws (`pass`).
    */
   setScenic(sky: string | null, pass?: ((context: WebGL2RenderingContext, map: GlMap | null) => ScenicPass) | null): void;
+  /**
+   * Blow a scenic sky's cloud another way than its own (`SKY_WIND`), or its
+   * own again for null. Every cloud's box, light and anvil is worked out
+   * again for it, so not something to do every frame.
+   */
+  setSkyWind(wind: SkyWind | null): void;
   /**
    * A light inside the clouds, for a scenic sky to shine with (lightning):
    * where it is, how many kilometres up, and how bright, 0 to 1. None for null.
@@ -1515,6 +1957,33 @@ export function makeCloudsLayer(
   /** The satellite's cloud deck, and the stations' base its own bases are worked out from; see `setDeck`. */
   let deck: CloudDeck | null = null;
   let deckStationM = 0;
+  /** How a sky that asks reads a cloud's volume with its smaller copies; see `SOFT_UNIT`. */
+  let softSampler: WebGLSampler | null = null;
+  /**
+   * What the clouds' light is worked out with, for the sky there now, and
+   * drawn into; see `LIGHT`. Three programs, a step each (`lightFragment`).
+   * Null until a sky reads it; false for a sky they would not build for.
+   */
+  let lightProgram: { echo: WebGLProgram; blow: WebGLProgram; sun: WebGLProgram } | false | null = null;
+  /** The last number given to a light or an anvil map; see `Cloud.lightStamp`. */
+  let lightStamps = 0;
+  /** The anvil maps (`ANVIL_MAP`): one for the clouds of each scan drawn. */
+  const anvilMaps = new Map<Cloud["side"], AnvilMap>();
+  /** A number for each volume a map was made from, to tell a set of them by. */
+  const mapped = new WeakMap<Cutaway, number>();
+  let mappedLast = 0;
+  /** How far the sky there now stands out past its echo, km west, east, south and north (`reachOf`), and a number for it that no other has had. */
+  let reach = reachOf(null);
+  let reachId = 0;
+  /** The way the sky there now is blown: its own (`windOf`), or another it was told (`setSkyWind`). */
+  let ownWind = windOf(null);
+  let skyWind: SkyWind | null = null;
+  const blowing = (): readonly [number, number] => skyWind?.toward ?? ownWind;
+  /** How far the sky there now stands out: as the wind it was told has it, for a sky that is blown at all. */
+  const reachNow = () => (skyWind && scenicSky !== null && SKY_WIND.test(scenicSky) ? skyWind.reachKm : reachOf(scenicSky));
+  /** And from how high up it stands out further than `SCENIC_REACH` does, km (`SKY_REACH_FROM`). */
+  let reachFromKm = 0;
+  let lightFrame: WebGLFramebuffer | null = null;
   let detail = 1;
   let colormap = initialColormap;
   let style = initialStyle;
@@ -1569,30 +2038,38 @@ export function makeCloudsLayer(
    * draws: marched only where there is echo, not the air above the storm's
    * top, nor the empty part of a tile at the storm's edge.
    */
-  function boxFor(cutaway: Cutaway, floor: number, scenic = false): { box: BoxPart; corners: Array<[number, number, number]> } {
+  function boxFor(cutaway: Cutaway, floor: number, scenic = false): Fitted {
     const tile = drawnPart(cutaway.header);
     let echo = echoPart(cutaway, floor - (scenic ? SCENIC_REACH.dbz : 0));
+    let spill: BoxPart | null = null;
     if (echo && scenic) {
       // A scenic cloud stands out past its echo, sideways and upwards: room for that, or it is cut off flat at the box.
-      const pad = [0, 1, 2].map((axis) => (SCENIC_REACH.km[axis] * 1000) / cutaway.extentM[axis]);
+      const [west, east, south, north] = reach.map((km, side) => (km * 1000) / cutaway.extentM[side < 2 ? 0 : 1]);
+      const up = (SCENIC_REACH.km[2] * 1000) / cutaway.extentM[2];
+      spill = {
+        min: [echo.min[0] - west, echo.min[1] - south, echo.min[2]],
+        max: [echo.max[0] + east, echo.max[1] + north, Math.min(echo.max[2] + up, 1)],
+      };
       echo = {
-        min: [Math.max(echo.min[0] - pad[0], 0), Math.max(echo.min[1] - pad[1], 0), echo.min[2]],
-        max: [Math.min(echo.max[0] + pad[0], 1), Math.min(echo.max[1] + pad[1], 1), Math.min(echo.max[2] + pad[2], 1)],
+        min: [Math.max(spill.min[0], 0), Math.max(spill.min[1], 0), spill.min[2]],
+        max: [Math.min(spill.max[0], 1), Math.min(spill.max[1], 1), spill.max[2]],
       };
     }
     const box = echo ? overlap(tile, echo) : tile;
-    return { box, corners: cornersOf(box) };
+    return { box, corners: cornersOf(box), spill };
   }
 
   /** A storm's box at the floor of the style on the map, worked out once a floor. */
-  function fittedOf(boxes: Cloud["boxes"], cutaway: Cutaway): { box: BoxPart; corners: Array<[number, number, number]> } {
+  function fittedOf(boxes: Cloud["boxes"], cutaway: Cutaway): Fitted {
     const { floor } = STYLE_FIELD[style];
     const scenic = scenicSky !== null && (style === "sky" || style === "tinted");
-    // A scenic sky's boxes are kept apart from the map's own for the same floor.
-    const key = scenic ? floor - 1000 : floor;
+    // A scenic sky's boxes are kept apart from the map's own for the same floor, and from those of a sky that reaches otherwise.
+    const key = scenic ? floor - 1000 * (1 + reachId) : floor;
     let fitted = boxes.get(key);
     if (!fitted) {
       fitted = boxFor(cutaway, floor, scenic);
+      // Those of a sky that reached otherwise are not asked for again.
+      if (scenic) for (const other of boxes.keys()) if (other < -500) boxes.delete(other);
       boxes.set(key, fitted);
     }
     return fitted;
@@ -1603,6 +2080,8 @@ export function makeCloudsLayer(
     const fitted = fittedOf(cloud.boxes, cloud.cutaway);
     cloud.box = fitted.box;
     cloud.corners = fitted.corners;
+    // Its light is worked out for its box, and widens it for what its neighbours blow in (`light`): again, then.
+    cloud.lightFrom = "";
   }
 
   function upload(context: WebGL2RenderingContext, cutaway: Cutaway): WebGLTexture {
@@ -1684,6 +2163,452 @@ export function makeCloudsLayer(
     if (velocityNone) context.deleteTexture(velocityNone);
     velocityRamp = null;
     velocityNone = null;
+  }
+
+  /** A cloud's light is this many texels each way. */
+  function lightSize({ header }: Cutaway): number[] {
+    return [header.nx, header.ny, header.nz].map((voxels, axis) => Math.max(2, Math.ceil(voxels / LIGHT.shrink[axis])));
+  }
+
+  /**
+   * Where in a cloud's light a place in its cube is kept, east and north:
+   * times the first two, plus the last two. Its outermost texels are for
+   * places on the sides of its tile, and not half a texel in from the
+   * cube's: so are those of the tile next to it, the same places, and the
+   * two lights meet at the side at one value and not at two.
+   */
+  function lightGrid(cutaway: Cutaway): [number, number, number, number] {
+    const tile = drawnPart(cutaway.header);
+    const size = lightSize(cutaway);
+    const scale = [0, 1].map((axis) => (size[axis] - 1) / size[axis] / (tile.max[axis] - tile.min[axis]));
+    return [scale[0], scale[1], 0.5 / size[0] - tile.min[0] * scale[0], 0.5 / size[1] - tile.min[1] * scale[1]];
+  }
+
+  /** Let go of a cloud's light; see `LIGHT`. */
+  function dropLight(context: WebGL2RenderingContext | null, cloud: Cloud | undefined): void {
+    if (!cloud) return;
+    if (context && cloud.light) context.deleteTexture(cloud.light);
+    cloud.light = null;
+    cloud.lightFor = 0;
+    cloud.lightFrom = "";
+  }
+
+  /** And of what the lights are made with. */
+  function dropLighting(context: WebGL2RenderingContext): void {
+    if (lightProgram) {
+      for (const program of [lightProgram.echo, lightProgram.blow, lightProgram.sun]) {
+        uniforms.delete(program);
+        context.deleteProgram(program);
+      }
+    }
+    lightProgram = null;
+    if (lightFrame) context.deleteFramebuffer(lightFrame);
+    lightFrame = null;
+    for (const map of anvilMaps.values()) {
+      context.deleteTexture(map.echo);
+      context.deleteTexture(map.anvil);
+    }
+    anvilMaps.clear();
+  }
+
+  /**
+   * Where in an anvil map a place in a cloud's cube is, east and north:
+   * times the first two, plus the last two; and the cloud's tile in the
+   * map, texels (its corner, its size). Null for a cloud not in the map.
+   */
+  function mapGrid(map: AnvilMap, cutaway: Cutaway): { grid: [number, number, number, number]; rect: [number, number, number, number] } | null {
+    const place = tilePlace(cutaway.header);
+    if (!place) return null;
+    const { texels, margin } = ANVIL_MAP;
+    const across = place.size * texels;
+    const rect: [number, number, number, number] = [(place.x - map.x) * texels + margin, (place.y - map.y) * texels + margin, across, across];
+    if (rect[0] < margin || rect[1] < margin || rect[0] + across > map.size[0] - margin || rect[1] + across > map.size[1] - margin) return null;
+    const tile = drawnPart(cutaway.header);
+    const scale = [0, 1].map((axis) => across / (tile.max[axis] - tile.min[axis]) / map.size[axis]);
+    return { grid: [scale[0], scale[1], rect[0] / map.size[0] - tile.min[0] * scale[0], rect[1] / map.size[1] - tile.min[1] * scale[1]], rect };
+  }
+
+  /** Give a program that reads the anvil map (`ANVIL_READ`) the map for a cloud, on its unit. */
+  function readAnvils(context: WebGL2RenderingContext, at: (name: string) => WebGLUniformLocation | null, cloud: Cloud): void {
+    const map = anvilMaps.get(cloud.side);
+    const placed = map ? mapGrid(map, cloud.cutaway) : null;
+    context.activeTexture(context.TEXTURE0 + ANVIL_UNIT);
+    context.bindTexture(context.TEXTURE_3D, placed ? map!.anvil : null);
+    context.uniform1i(at("uAnvilMap"), ANVIL_UNIT);
+    context.uniform4f(at("uMapGrid"), ...(placed?.grid ?? [0, 0, 0, 0]));
+    // A layer is a kilometre, the lowest of them `underKm` under where the sky's anvils begin: the texture's floor is half a layer lower.
+    context.uniform3f(at("uMapHeight"), reachFromKm - ANVIL_MAP.underKm - 0.5, ANVIL_MAP.layers, placed ? 1 : 0);
+  }
+
+  /**
+   * Work out what a sky that reads its light is lit by (`lightFragment`):
+   * the anvil map of the clouds held, where they have changed, and the
+   * light of each cloud that has none for this band of echo, or whose map
+   * or neighbours have changed since. All of it is drawn into textures a
+   * layer at a time, reading a cloud's volume as the sky does (`SOFT_UNIT`,
+   * bound here and left so), and whatever was being drawn into is drawn
+   * into again after.
+   *
+   * A cloud's light reads the light of the three tiles next to its own
+   * towards the sun, of its scan and its size, so the clouds are gone
+   * through from the sun's side on, and each finds those done. Every light
+   * and map has a number, and a cloud's light keeps those it was made from
+   * (`lightFrom`): when one of them comes in, goes or is made again, it no
+   * longer matches, and the light is made again too, a few a frame
+   * (`LIGHT_REBAKES`), and on down the row. A cloud is marched as far as
+   * the other clouds' anvils reach into its tile, which is worked out with
+   * its light.
+   *
+   * `wanting` are the clouds this frame draws: one of them with no light
+   * at all gets it now.
+   */
+  function light(context: WebGL2RenderingContext, wanting: ReadonlySet<Cloud>, low: number, high: number): void {
+    if (scenicSky === null || lightProgram === false) return;
+    const band = low * 1000 + high;
+    const now = performance.now();
+    const held = [...clouds.values()].filter((cloud) => cloud.texture);
+    let more = false;
+
+    // The anvil maps to make, a scan's clouds each: those whose clouds are no longer the ones it was made from.
+    const scans = new Map<Cloud["side"], Cloud[]>();
+    for (const cloud of held) {
+      if (!tilePlace(cloud.cutaway.header)) continue;
+      const scan = scans.get(cloud.side);
+      if (scan) scan.push(cloud);
+      else scans.set(cloud.side, [cloud]);
+    }
+    for (const [side, map] of anvilMaps) {
+      if (scans.has(side)) continue;
+      context.deleteTexture(map.echo);
+      context.deleteTexture(map.anvil);
+      anvilMaps.delete(side);
+    }
+    const making: Array<{ side: Cloud["side"]; scan: Cloud[]; from: string }> = [];
+    for (const [side, scan] of scans) {
+      const ids = scan.map(({ cutaway }) => {
+        if (!mapped.has(cutaway)) mapped.set(cutaway, mappedLast += 1);
+        return mapped.get(cutaway)!;
+      }).sort((a, b) => a - b);
+      const from = `${band}|${reachId}|${ids.join(",")}`;
+      const map = anvilMaps.get(side);
+      if (map?.from === from) continue;
+      // Tiles come in one after another: not a map for each.
+      if (map && now - map.at < ANVIL_MAP.everyMs) more = true;
+      else making.push({ side, scan, from });
+    }
+
+    // Where each cloud's tile lies among those of its scan and size, and which cloud is at each place.
+    const places = new Map<Cloud, { grid: string; x: number; y: number }>();
+    const grid = new Map<string, Cloud>();
+    for (const cloud of held) {
+      const { header } = cloud.cutaway;
+      if (!header.tile) continue;
+      const [z, x, y] = header.tile;
+      const place = { grid: `${cloud.side}|${header.nx},${header.ny},${header.nz}|${header.apron ?? ""}|${header.step_m[2]}|${z}`, x, y };
+      places.set(cloud, place);
+      grid.set(`${place.grid}/${x}/${y}`, cloud);
+    }
+    /** The cloud so many tiles east and north of this one's, if it is held. */
+    const near = (cloud: Cloud, east: number, north: number): Cloud | null => {
+      const place = places.get(cloud);
+      return (place && grid.get(`${place.grid}/${place.x + east}/${place.y - north}`)) ?? null;
+    };
+    const sunWay = [Math.sign(SUN[0]), Math.sign(SUN[1])];
+    /** The three towards the sun: east or west, north or south, and both. */
+    const sunward = (cloud: Cloud): Array<Cloud | null> => [
+      sunWay[0] ? near(cloud, sunWay[0], 0) : null,
+      sunWay[1] ? near(cloud, 0, sunWay[1]) : null,
+      sunWay[0] && sunWay[1] ? near(cloud, sunWay[0], sunWay[1]) : null,
+    ];
+    const made = (cloud: Cloud | null) => (cloud?.light && cloud.lightFor === band ? cloud : null);
+    /** What a cloud's light is made from besides itself, as `lightFrom` keeps it. */
+    const from = (cloud: Cloud): string => {
+      let all = `${band}|${reachId}|${anvilMaps.get(cloud.side)?.stamp ?? 0}`;
+      for (const beside of sunward(cloud)) all += `,${made(beside)?.lightStamp ?? 0}`;
+      return all;
+    };
+    const stale = (cloud: Cloud) => !made(cloud) || cloud.lightFrom !== from(cloud);
+    if (!making.length && !held.some(stale)) {
+      if (more && map?.getContainer().isConnected) map.triggerRepaint();
+      return;
+    }
+    // From the sun's side on: a tile's number east and north, along the sun's way.
+    held.sort((a, b) => {
+      const [at, bt] = [places.get(a), places.get(b)];
+      return (bt ? bt.x * SUN[0] - bt.y * SUN[1] : 0) - (at ? at.x * SUN[0] - at.y * SUN[1] : 0);
+    });
+
+    if (!lightProgram) {
+      const built: WebGLProgram[] = [];
+      try {
+        for (const step of ["echo", "blow", "sun"] as const) {
+          const program = context.createProgram()!;
+          built.push(program);
+          context.attachShader(program, compile(context, context.VERTEX_SHADER, VERTEX));
+          context.attachShader(program, compile(context, context.FRAGMENT_SHADER, lightFragment(scenicSky, step)));
+          context.linkProgram(program);
+          if (!context.getProgramParameter(program, context.LINK_STATUS)) throw new Error(context.getProgramInfoLog(program) ?? "would not link");
+        }
+        lightProgram = { echo: built[0], blow: built[1], sun: built[2] };
+      } catch (error) {
+        // The sky is drawn all the same, by whatever light an empty texture reads as.
+        console.warn("The scenic sky's light would not compile", error);
+        for (const program of built) context.deleteProgram(program);
+        lightProgram = false;
+        return;
+      }
+    }
+    const programs = lightProgram;
+    const frame = context.getParameter(context.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const viewport = context.getParameter(context.VIEWPORT) as Int32Array;
+    const mask = context.getParameter(context.COLOR_WRITEMASK) as boolean[];
+    lightFrame ??= context.createFramebuffer()!;
+    context.bindFramebuffer(context.FRAMEBUFFER, lightFrame);
+    context.disable(context.BLEND);
+    context.disable(context.DEPTH_TEST);
+    context.disable(context.SCISSOR_TEST);
+    context.disable(context.CULL_FACE);
+    context.depthMask(false);
+    context.colorMask(true, true, true, true);
+    context.clearColor(0, 0, 0, 0);
+
+    /** A texture this size, smooth and held at its edges, with this many smaller copies; no unit is left with it. */
+    const textureOf = (format: number, size: readonly number[], levels = 1): WebGLTexture => {
+      context.activeTexture(context.TEXTURE0 + ANVIL_UNIT);
+      const texture = context.createTexture()!;
+      context.bindTexture(context.TEXTURE_3D, texture);
+      context.texStorage3D(context.TEXTURE_3D, levels, format, size[0], size[1], size[2]);
+      for (const axis of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T, context.TEXTURE_WRAP_R]) {
+        context.texParameteri(context.TEXTURE_3D, axis, context.CLAMP_TO_EDGE);
+      }
+      context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MIN_FILTER, levels > 1 ? context.LINEAR_MIPMAP_LINEAR : context.LINEAR);
+      context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MAG_FILTER, context.LINEAR);
+      context.bindTexture(context.TEXTURE_3D, null);
+      return texture;
+    };
+    const bind = (unit: number, texture: WebGLTexture | null) => {
+      context.activeTexture(context.TEXTURE0 + unit);
+      context.bindTexture(context.TEXTURE_3D, texture);
+    };
+    /** Give a program a cloud's volume, as a sky reads it. */
+    const volumeOf = (at: (name: string) => WebGLUniformLocation | null, cloud: Cloud) => {
+      const { header, extentM } = cloud.cutaway;
+      const tile = drawnPart(header);
+      bind(SOFT_UNIT, cloud.texture);
+      if (!cloud.mipped) {
+        context.generateMipmap(context.TEXTURE_3D);
+        cloud.mipped = true;
+      }
+      context.uniform1i(at("uVolumeSoft"), SOFT_UNIT);
+      context.uniform1f(at("uLow"), low);
+      context.uniform1f(at("uHigh"), high);
+      context.uniform3f(at("uExtentKm"), extentM[0] / 1000, extentM[1] / 1000, extentM[2] / 1000);
+      context.uniform2f(at("uSkyWind"), ...blowing());
+      context.uniform3f(at("uBoxMin"), ...cloud.box.min);
+      context.uniform3f(at("uBoxMax"), ...cloud.box.max);
+      context.uniform2f(at("uTileMin"), tile.min[0], tile.min[1]);
+      context.uniform2f(at("uTileMax"), tile.max[0], tile.max[1]);
+      context.uniform1f(at("uDbzFloor"), header.dbz_floor);
+      context.uniform1f(at("uDbzScale"), header.dbz_scale);
+    };
+    /** Draw every layer of a texture with the program in use, `before` each. */
+    const layers = (into: WebGLTexture, count: number, before?: (layer: number) => void) => {
+      for (let layer = 0; layer < count; layer += 1) {
+        context.framebufferTextureLayer(context.FRAMEBUFFER, context.COLOR_ATTACHMENT0, into, 0, layer);
+        before?.(layer);
+        context.drawArrays(context.TRIANGLES, 0, 3);
+      }
+      context.framebufferTextureLayer(context.FRAMEBUFFER, context.COLOR_ATTACHMENT0, null, 0, 0);
+    };
+
+    for (const { side, scan, from: madeFrom } of making) {
+      const { texels, margin, layers: deep, tiles } = ANVIL_MAP;
+      // Over every coarse tile one of these clouds lies in; about the middle of them if they are too many.
+      const lying = scan.map((cloud) => tilePlace(cloud.cutaway.header)!);
+      const span = [0, 1].map((axis) => {
+        const at = lying.map((place) => Math.floor((axis ? place.y : place.x) + place.size / 2));
+        const [least, most] = [Math.min(...at), Math.max(...at)];
+        const count = Math.min(most - least + 1, tiles);
+        return { from: Math.floor((least + most + 1 - count) / 2), count };
+      });
+      const size: [number, number] = [span[0].count * texels + 2 * margin, span[1].count * texels + 2 * margin];
+      let anvils = anvilMaps.get(side);
+      if (anvils && (anvils.size[0] !== size[0] || anvils.size[1] !== size[1])) {
+        context.deleteTexture(anvils.echo);
+        context.deleteTexture(anvils.anvil);
+        anvils = undefined;
+      }
+      // Three sizes of the echo: the coarsest four texels to one, which is what the map's edge is felt in.
+      anvils ??= { echo: textureOf(context.RG8, [...size, deep], 3), anvil: textureOf(context.R8, [...size, deep]), size, x: 0, y: 0, texelKm: 1, from: "", at: 0, stamp: 0 };
+      anvils.x = span[0].from;
+      anvils.y = span[1].from;
+      anvilMaps.set(side, anvils);
+      const drawn = anvils;
+
+      // Each cloud's echo over its own tile, the most of them where two lie over one ground.
+      context.viewport(0, 0, size[0], size[1]);
+      for (let layer = 0; layer < deep; layer += 1) {
+        context.framebufferTextureLayer(context.FRAMEBUFFER, context.COLOR_ATTACHMENT0, drawn.echo, 0, layer);
+        context.clear(context.COLOR_BUFFER_BIT);
+      }
+      context.enable(context.BLEND);
+      context.blendEquation(context.MAX);
+      context.useProgram(programs.echo);
+      const echoAt = (name: string) => uniformOf(context, programs.echo, name);
+      const blown: number[][] = [];
+      let texelKm = 0;
+      let counted = 0;
+      for (const cloud of scan) {
+        const placed = mapGrid(drawn, cloud.cutaway);
+        if (!placed) continue;
+        const { header, extentM } = cloud.cutaway;
+        const tile = drawnPart(header);
+        const { rect } = placed;
+        const across = [tile.max[0] - tile.min[0], tile.max[1] - tile.min[1]];
+        texelKm += (extentM[0] * across[0]) / 1000 / rect[2];
+        counted += 1;
+        volumeOf(echoAt, cloud);
+        context.uniform4f(echoAt("uRect"), ...rect);
+        // A quarter of a texel is this many voxels: the copy of the volume that coarse.
+        context.uniform1f(echoAt("uEchoLod"), Math.max(0, Math.log2((header.nx * across[0]) / rect[2] / 2)));
+        context.viewport(...rect);
+        layers(drawn.echo, deep, (layer) => context.uniform1f(echoAt("uHeightKm"), reachFromKm - ANVIL_MAP.underKm + layer));
+        // Where its anvil can lie: as far as its cloud stands out, if it stands that high at all.
+        const { spill } = fittedOf(cloud.boxes, cloud.cutaway);
+        if (!spill || (spill.max[2] * extentM[2]) / 1000 < reachFromKm - ANVIL_MAP.underKm) continue;
+        blown.push([0, 1].flatMap((axis) => [
+          Math.max(Math.floor(rect[axis] + ((spill.min[axis] - tile.min[axis]) / across[axis]) * rect[2]), 0),
+          Math.min(Math.ceil(rect[axis] + ((spill.max[axis] - tile.min[axis]) / across[axis]) * rect[2]), size[axis]),
+        ]));
+      }
+      context.disable(context.BLEND);
+      context.blendEquation(context.FUNC_ADD);
+      drawn.texelKm = counted ? texelKm / counted : 1;
+      bind(ANVIL_UNIT, drawn.echo);
+      context.generateMipmap(context.TEXTURE_3D);
+
+      // And the anvils that echo is blown into, only where any can lie: those places, joined where they overlap.
+      for (let joined = true; joined;) {
+        joined = false;
+        for (let a = 0; a < blown.length && !joined; a += 1) {
+          for (let b = a + 1; b < blown.length && !joined; b += 1) {
+            const [one, other] = [blown[a], blown[b]];
+            if (one[0] >= other[1] || other[0] >= one[1] || one[2] >= other[3] || other[2] >= one[3]) continue;
+            blown[a] = [Math.min(one[0], other[0]), Math.max(one[1], other[1]), Math.min(one[2], other[2]), Math.max(one[3], other[3])];
+            blown.splice(b, 1);
+            joined = true;
+          }
+        }
+      }
+      context.viewport(0, 0, size[0], size[1]);
+      for (let layer = 0; layer < deep; layer += 1) {
+        context.framebufferTextureLayer(context.FRAMEBUFFER, context.COLOR_ATTACHMENT0, drawn.anvil, 0, layer);
+        context.clear(context.COLOR_BUFFER_BIT);
+      }
+      context.useProgram(programs.blow);
+      const blowAt = (name: string) => uniformOf(context, programs.blow, name);
+      context.uniform1i(blowAt("uEcho"), ANVIL_UNIT);
+      context.uniform2f(blowAt("uLightSize"), size[0], size[1]);
+      context.uniform1f(blowAt("uTexelKm"), drawn.texelKm);
+      context.uniform2f(blowAt("uSkyWind"), ...blowing());
+      context.enable(context.SCISSOR_TEST);
+      for (const [west, east, south, north] of blown) {
+        if (east <= west || north <= south) continue;
+        context.scissor(west, south, east - west, north - south);
+        layers(drawn.anvil, deep, (layer) => context.uniform1f(blowAt("uSlice"), (layer + 0.5) / deep));
+      }
+      context.disable(context.SCISSOR_TEST);
+      bind(ANVIL_UNIT, null);
+      drawn.from = madeFrom;
+      drawn.at = now;
+      drawn.stamp = lightStamps += 1;
+    }
+
+    /**
+     * A cloud's box with what the other clouds' stand out into its tile,
+     * above where a sky's cloud stands out that far: their anvils.
+     */
+    const widened = (cloud: Cloud): BoxPart => {
+      let { box } = fittedOf(cloud.boxes, cloud.cutaway);
+      const place = tilePlace(cloud.cutaway.header);
+      if (!place) return box;
+      const tile = drawnPart(cloud.cutaway.header);
+      const across = [tile.max[0] - tile.min[0], tile.max[1] - tile.min[1]];
+      // A little under it: the anvil's underside is not level.
+      const floor = Math.min((Math.max(reachFromKm - 1.5, 0) * 1000) / cloud.cutaway.extentM[2], 1);
+      for (const other of held) {
+        const lying = other === cloud || other.side !== cloud.side ? null : tilePlace(other.cutaway.header);
+        const spill = lying && fittedOf(other.boxes, other.cutaway).spill;
+        if (!lying || !spill) continue;
+        const theirs = drawnPart(other.cutaway.header);
+        // From the other's cube to the coarse tiles, and from those to this one's.
+        const here = (axis: number, at: number) => {
+          const coarse = (axis ? lying.y : lying.x) + ((at - theirs.min[axis]) / (theirs.max[axis] - theirs.min[axis])) * lying.size;
+          return tile.min[axis] + ((coarse - (axis ? place.y : place.x)) / place.size) * across[axis];
+        };
+        const part = overlap(tile, {
+          min: [here(0, spill.min[0]), here(1, spill.min[1]), Math.max(spill.min[2], floor)],
+          max: [here(0, spill.max[0]), here(1, spill.max[1]), spill.max[2]],
+        });
+        if (part.min.some((least, axis) => least >= part.max[axis])) continue;
+        box = {
+          min: [0, 1, 2].map((axis) => Math.min(box.min[axis], part.min[axis])) as [number, number, number],
+          max: [0, 1, 2].map((axis) => Math.max(box.max[axis], part.max[axis])) as [number, number, number],
+        };
+      }
+      return box;
+    };
+
+    context.useProgram(programs.sun);
+    const sunAt = (name: string) => uniformOf(context, programs.sun, name);
+    let again = 0;
+    for (const cloud of held) {
+      if (!stale(cloud)) continue;
+      // One this frame draws with no light at all has it now; the rest a few a frame.
+      if (!(wanting.has(cloud) && !made(cloud))) {
+        if (again >= LIGHT_REBAKES) {
+          more = true;
+          continue;
+        }
+        again += 1;
+      }
+      const box = widened(cloud);
+      if (box.min.some((least, axis) => least !== cloud.box.min[axis]) || box.max.some((most, axis) => most !== cloud.box.max[axis])) {
+        cloud.box = box;
+        cloud.corners = cornersOf(box);
+        more = true;
+      }
+      const size = lightSize(cloud.cutaway);
+      if (!made(cloud)) {
+        if (cloud.light) context.deleteTexture(cloud.light);
+        cloud.light = textureOf(context.RG8, size);
+      }
+      // Its cloud and the anvils in the sun's way, with the rest of the way from the tiles towards the sun.
+      const lit = sunward(cloud).map(made);
+      volumeOf(sunAt, cloud);
+      readAnvils(context, sunAt, cloud);
+      lit.forEach((other, index) => {
+        bind(NEAR_UNIT + index, other?.light ?? null);
+        context.uniform1i(sunAt(["uSunX", "uSunY", "uSunXY"][index]), NEAR_UNIT + index);
+      });
+      context.uniform3f(sunAt("uSunHas"), lit[0] ? 1 : 0, lit[1] ? 1 : 0, lit[2] ? 1 : 0);
+      context.uniform2f(sunAt("uSunWay"), sunWay[0], sunWay[1]);
+      context.uniform2f(sunAt("uLightSize"), size[0], size[1]);
+      context.uniform4f(sunAt("uLightGrid"), ...lightGrid(cloud.cutaway));
+      context.viewport(0, 0, size[0], size[1]);
+      layers(cloud.light!, size[2], (layer) => context.uniform1f(sunAt("uSlice"), (layer + 0.5) / size[2]));
+      cloud.lightFor = band;
+      cloud.lightStamp = lightStamps += 1;
+      cloud.lightFrom = from(cloud);
+    }
+    for (let index = 0; index < 3; index += 1) bind(NEAR_UNIT + index, null);
+    bind(ANVIL_UNIT, null);
+    context.bindFramebuffer(context.FRAMEBUFFER, frame);
+    context.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    context.colorMask(mask[0], mask[1], mask[2], mask[3]);
+    context.activeTexture(context.TEXTURE0);
+    // Lights or a map still to be made again, or a box that grew after this frame chose what to draw: another frame.
+    if (more && map?.getContainer().isConnected) map.triggerRepaint();
   }
 
   /** A program from these two shaders, linked, its sources kept for its velocity twin (`twinOf`). */
@@ -1788,6 +2713,9 @@ export function makeCloudsLayer(
   function useSky(context: WebGL2RenderingContext): void {
     dropProgram(context, scenicProgram);
     scenicProgram = null;
+    // Another sky has another shape, and its light is another.
+    dropLighting(context);
+    for (const cloud of clouds.values()) dropLight(context, cloud);
     if (scenicSky !== null) {
       try {
         scenicProgram = link(context, scenicSky);
@@ -1819,6 +2747,7 @@ export function makeCloudsLayer(
         if (wanted.has(key)) continue;
         if (gl && cloud.texture) gl.deleteTexture(cloud.texture);
         dropColumn(gl, cloud);
+        dropLight(gl, cloud);
         dropVelocity(gl, cloud);
         clouds.delete(key);
       }
@@ -1836,6 +2765,7 @@ export function makeCloudsLayer(
         }
         if (kept?.texture && gl) gl.deleteTexture(kept.texture);
         dropColumn(gl, kept);
+        dropLight(gl, kept);
         dropVelocity(gl, kept);
         // Steps are counted on the tile, so a step is the same length in every box.
         const tile = drawnPart(cutaway.header);
@@ -1863,6 +2793,11 @@ export function makeCloudsLayer(
           within,
           texture: gl ? upload(gl, cutaway) : null,
           column: null,
+          mipped: false,
+          light: null,
+          lightFor: 0,
+          lightFrom: "",
+          lightStamp: 0,
           // Up with the next frame drawn in velocity; see `uploadVelocity`.
           velocity: null,
           velocityFrom: null,
@@ -1914,9 +2849,28 @@ export function makeCloudsLayer(
     setScenic(sky, pass = null) {
       if (sky === scenicSky) return;
       scenicSky = sky;
+      ownWind = windOf(sky);
+      const reaching = reachNow();
+      if (reaching.some((km, side) => km !== reach[side])) {
+        reach = [reaching[0], reaching[1], reaching[2], reaching[3]];
+        reachId += 1;
+      }
+      reachFromKm = Number(sky?.match(SKY_REACH_FROM)?.[1] ?? 0) || 0;
       makeScenicPass = sky === null ? null : pass;
       for (const cloud of clouds.values()) fit(cloud);
       if (gl) useSky(gl);
+      if (map?.getContainer().isConnected) map.triggerRepaint();
+    },
+
+    setSkyWind(next) {
+      const same = (a: readonly number[], b: readonly number[]) => a.every((part, i) => part === b[i]);
+      if (next === skyWind || (next && skyWind && same(next.toward, skyWind.toward) && same(next.reachKm, skyWind.reachKm))) return;
+      skyWind = next;
+      const reaching = reachNow();
+      reach = [reaching[0], reaching[1], reaching[2], reaching[3]];
+      // A new number even where it stands out as far: the anvils and the light are told by it, and lie another way now.
+      reachId += 1;
+      for (const cloud of clouds.values()) fit(cloud);
       if (map?.getContainer().isConnected) map.triggerRepaint();
     },
 
@@ -2061,7 +3015,36 @@ export function makeCloudsLayer(
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
       context.uniform1i(at("uStyle"), STYLE_INDEX[style]);
       context.uniform4f(at("uGlow"), glow[0], glow[1], glow[2], glow[3]);
+      // A scenic sky's noise, where it reads one.
+      const noiseAt = at("uNoise");
+      if (noiseAt !== null) {
+        context.activeTexture(context.TEXTURE0 + NOISE_UNIT);
+        context.bindTexture(context.TEXTURE_3D, scenicPass?.noise?.() ?? null);
+        context.uniform1i(noiseAt, NOISE_UNIT);
+      }
+      // And each cloud's volume a second time, read with its smaller copies:
+      // a sampler of that unit's own, so every other read of it is as it was.
+      const soft = at("uVolumeSoft") !== null;
+      if (soft) {
+        if (!softSampler) {
+          softSampler = context.createSampler()!;
+          for (const axis of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T, context.TEXTURE_WRAP_R]) {
+            context.samplerParameteri(softSampler, axis, context.CLAMP_TO_EDGE);
+          }
+          context.samplerParameteri(softSampler, context.TEXTURE_MIN_FILTER, context.LINEAR_MIPMAP_LINEAR);
+          context.samplerParameteri(softSampler, context.TEXTURE_MAG_FILTER, context.LINEAR);
+        }
+        context.bindSampler(SOFT_UNIT, softSampler);
+        context.uniform1i(at("uVolumeSoft"), SOFT_UNIT);
+      }
       const field = STYLE_FIELD[style];
+      // And each cloud's light, for a sky that reads it: worked out here for those that have none yet.
+      const lit = soft && at("uLight") !== null;
+      if (lit) {
+        light(context, new Set(ordered.map(({ cloud }) => cloud)), field.floor, field.floor + field.band);
+        context.useProgram(drawing);
+        context.uniform1i(at("uLight"), LIGHT_UNIT);
+      }
 
       context.enable(context.BLEND);
       context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
@@ -2199,6 +3182,22 @@ export function makeCloudsLayer(
 
         context.activeTexture(context.TEXTURE0);
         context.bindTexture(context.TEXTURE_3D, cloud.texture);
+        if (soft) {
+          if (!cloud.mipped) {
+            context.generateMipmap(context.TEXTURE_3D);
+            cloud.mipped = true;
+          }
+          context.activeTexture(context.TEXTURE0 + SOFT_UNIT);
+          context.bindTexture(context.TEXTURE_3D, cloud.texture);
+          if (lit) {
+            context.activeTexture(context.TEXTURE0 + LIGHT_UNIT);
+            context.bindTexture(context.TEXTURE_3D, cloud.light);
+            context.uniform4f(at("uLightGrid"), ...lightGrid(cloud.cutaway));
+            context.uniform2f(at("uSkyWind"), ...blowing());
+            readAnvils(context, at, cloud);
+          }
+          context.activeTexture(context.TEXTURE0);
+        }
         context.uniformMatrix4fv(at("uForward"), false, new Float32Array(forward));
         context.uniformMatrix4fv(at("uInverse"), false, new Float32Array(inverse));
         context.uniform3f(at("uExtentKm"), extentM[0] / 1000, extentM[1] / 1000, extentM[2] / 1000);
@@ -2245,6 +3244,7 @@ export function makeCloudsLayer(
         scenicPass?.drawCores(cores, low, CUT_REACH_KM, rampTexture!, mapWidth, mapHeight, scenicScale);
       }
       context.disable(context.SCISSOR_TEST);
+      if (soft) context.bindSampler(SOFT_UNIT, null);
       if (apart) scenicPass?.end(mapWidth, mapHeight);
       context.depthMask(true);
     },
@@ -2253,8 +3253,13 @@ export function makeCloudsLayer(
       for (const cloud of clouds.values()) {
         if (cloud.texture) context.deleteTexture(cloud.texture);
         cloud.texture = null;
+        cloud.mipped = false;
         dropColumn(context, cloud);
+        dropLight(context, cloud);
       }
+      if (softSampler) context.deleteSampler(softSampler);
+      softSampler = null;
+      dropLighting(context);
       releaseVelocity(context);
       if (rampTexture) context.deleteTexture(rampTexture);
       dropProgram(context, plainProgram);

@@ -18,10 +18,15 @@ export interface FlightSettings {
   musicVolume: number;
   /** How loud the aircraft and the weather sound, the cockpit's alerts and calls with them, 0 to 1 (sound.ts). */
   soundVolume: number;
+  /**
+   * The clouds drawn finer: their edges marched in short steps and eaten by
+   * fine billows (cloudscape.ts). A trial, with no switch of its own yet.
+   */
+  fineClouds: boolean;
 }
 
 /** As a first flight has them. */
-export const DEFAULT_SETTINGS: FlightSettings = { radarBeams: false, satelliteClouds: false, musicVolume: 1, soundVolume: 1 };
+export const DEFAULT_SETTINGS: FlightSettings = { radarBeams: false, satelliteClouds: false, musicVolume: 1, soundVolume: 1, fineClouds: false };
 
 /** What the settings are kept under. */
 export const SETTINGS_KEY = "meteoairSettings";

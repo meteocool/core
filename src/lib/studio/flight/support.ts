@@ -11,7 +11,7 @@ import { makeAircraftLayer } from "../../../layers/aircraftLayer";
 import { makeScenicPass } from "../../../layers/scenicPass";
 import type { FlightSupport } from "../director";
 import { airports } from "./airportLayer";
-import { cloudscape } from "./cloudscape";
+import { blowsAnvils, cloudscape, skyWind } from "./cloudscape";
 import { AIRCRAFT_FILES } from "./cockpit";
 import { destination, distanceM } from "./geo";
 import { peaks } from "./peaks";
@@ -22,7 +22,7 @@ import { reflectivityAt } from "./weather";
 
 export const FLIGHT_SUPPORT: FlightSupport = {
   flightWanted, flightFine, nearEnoughForFine, withinHold, reflectivityAt, makeAircraftLayer, aircraftFiles: AIRCRAFT_FILES,
-  destination, distanceM, cloudscape, makeScenicPass, trackSection,
+  destination, distanceM, cloudscape, blowsAnvils, skyWind, makeScenicPass, trackSection,
   peaks,
   water,
   airports,

@@ -1,0 +1,113 @@
+/**
+ * How a cloud's shape follows from the radar's echo: the few lengths both
+ * skies (cloudscape.ts and cloudscapeFine.ts) build on, in one place so that
+ * the two cannot drift apart and another set can be tried by changing this
+ * alone. `CLOUD_SHAPE` is the sky's as it is flown; `CLOUD_SHAPE_FINE` is
+ * the finer trial's, where it has been set against simulated storms.
+ */
+export const CLOUD_SHAPE = {
+  /** How far a puff pushes the cloud's top up, and a crease lets it down, km. */
+  swellKm: 1.7,
+  /** Where a tall storm's top stops rising and spreads, km. */
+  anvilKm: 8.5,
+  /** How far out an anvil spreads from its echo, km: the same every way. */
+  anvilSpreadKm: 4.5,
+  /** Where the sky puts a lid on a storm's top, km. */
+  lidKm: 12.6,
+  /** How far slow noise pushes the cloud to the side of its echo, km at most either way. */
+  driftKm: 3.4,
+} as const;
+
+/** A sky's lengths: either set. */
+export type CloudShape = Readonly<Record<keyof typeof CLOUD_SHAPE, number>>;
+
+/**
+ * The finer sky's: the same, with an anvil that begins higher and is blown
+ * out one way instead of spreading the same all round.
+ */
+export const CLOUD_SHAPE_FINE = {
+  ...CLOUD_SHAPE,
+  anvilKm: 9.5,
+  /**
+   * How far an anvil stands out from the weakest echo that is drawn, km:
+   * the way the wind up there blows, against it, and to either side.
+   */
+  anvil: { downwindKm: 20, upwindKm: 3, crosswindKm: 8 },
+  /**
+   * Where that wind blows to, degrees clockwise from north: the usual way
+   * over central Europe, for as long as the storms have not been seen to
+   * move (`anvilWindFrom`).
+   */
+  anvilTowardDeg: 70,
+} as const;
+
+/** A way the finer sky's anvils are blown: a unit east and north. */
+export type AnvilWind = readonly [number, number];
+
+/** The way they are blown before anything is known of the storms' motion. */
+export function anvilWind(): [number, number] {
+  const toward = (CLOUD_SHAPE_FINE.anvilTowardDeg * Math.PI) / 180;
+  return [Math.sin(toward), Math.cos(toward)];
+}
+
+/**
+ * How the storms' motion over a scan is read as that wind: not at all
+ * under `leastKm` of it (a direction read from less is noise), half from
+ * what it was read as before, and left as it was where it has turned less
+ * than `leastDeg`, since every cloud's anvil and light is worked out again
+ * for a new one.
+ */
+const WIND_READ = { leastKm: 1, keep: 0.5, leastDeg: 5 } as const;
+
+/**
+ * The way the finer sky's anvils are blown, from how far the storms went
+ * in a scan, km east and north: the way they go, all of them together. The
+ * wind at an anvil's height is what blows it, and there is none to read;
+ * the storms are carried by the wind lower down, which over Europe mostly
+ * blows much the same way and slower, so an anvil runs ahead of its storm.
+ * One way for every storm, so a storm that turns off from the rest keeps
+ * the others' anvil.
+ *
+ * `was` is what it was read as last, null before any; the same is handed
+ * back where nothing is to change, and null for no wind read yet.
+ */
+export function anvilWindFrom(driftKm: readonly [number, number] | null, was: AnvilWind | null): AnvilWind | null {
+  const far = driftKm ? Math.hypot(driftKm[0], driftKm[1]) : 0;
+  if (!driftKm || !(far >= WIND_READ.leastKm)) return was;
+  let now: [number, number] = [driftKm[0] / far, driftKm[1] / far];
+  if (was) {
+    const mixed = [was[0] * WIND_READ.keep + now[0] * (1 - WIND_READ.keep), was[1] * WIND_READ.keep + now[1] * (1 - WIND_READ.keep)];
+    const length = Math.hypot(mixed[0], mixed[1]);
+    // Turned right round, there is no way between the two: the new one.
+    if (length > 0.2) now = [mixed[0] / length, mixed[1] / length];
+    if (was[0] * now[0] + was[1] * now[1] > Math.cos((WIND_READ.leastDeg * Math.PI) / 180)) return was;
+  }
+  return now;
+}
+
+/**
+ * How far the finer sky's cloud stands out past its echo, km to the west,
+ * east, south and north: its anvil the way it is blown, and as far as the
+ * rest of the cloud does (`least`) every other way.
+ */
+export function anvilReachKm(least: number, wind: AnvilWind = anvilWind()): [number, number, number, number] {
+  const [east, north] = wind;
+  const { downwindKm, upwindKm, crosswindKm } = CLOUD_SHAPE_FINE.anvil;
+  const out = (along: number, across: number) =>
+    Math.max(least, Math.hypot((along > 0 ? downwindKm : upwindKm) * along, crosswindKm * across));
+  return [out(-east, north), out(east, north), out(-north, east), out(north, east)];
+}
+
+/** The same lengths as a sky's shader has them, with its cloud base. */
+export const cloudShapeGlsl = (baseKm: number, shape: CloudShape = CLOUD_SHAPE): string => `
+/** Where cloud begins, kilometres above the sea: below it is rain. */
+const float BASE_KM = ${baseKm.toFixed(2)};
+/** How far a puff pushes the cloud's top up, and a crease lets it down, km. */
+const float SWELL_KM = ${shape.swellKm.toFixed(2)};
+/** Where a tall storm's top stops rising and spreads, km, how far out it spreads, and where the sky puts a lid on it. */
+const float ANVIL_KM = ${shape.anvilKm.toFixed(2)};
+const float ANVIL_SPREAD_KM = ${shape.anvilSpreadKm.toFixed(2)};
+const float LID_KM = ${shape.lidKm.toFixed(2)};
+/** How far slow noise pushes the cloud to the side of its echo, km at most either way. */
+const float DRIFT_KM = ${shape.driftKm.toFixed(2)};
+`;

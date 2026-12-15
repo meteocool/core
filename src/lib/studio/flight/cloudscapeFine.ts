@@ -1,0 +1,387 @@
+/**
+ * The sky of a flight drawn finer: the same clouds as cloudscape.ts makes
+ * of the radar's field, the same assumptions of what is cloud and what is
+ * rain, with an edge that is a surface and billows on it down to a couple
+ * of hundred metres. A trial beside that one (settings.ts `fineClouds`),
+ * and a copy of it where the two do not differ: read that file first.
+ *
+ * What is different, and why it costs about the same:
+ *
+ * - It defines SKY_FINE, and the storm layer marches it in two kinds of
+ *   step (cellVolumeLayer.ts `marchSky`): long ones that only look for
+ *   cloud, and short ones through its edge, which is all of a cloud that is
+ *   seen. The long ones ask with `skyFinePhase` false and get the cloud
+ *   without the tips of its billows; the short ones get all of it.
+ * - Its noise is read from a texture (cloudNoise.ts) where that file works
+ *   it out, a read where there were eight hashes, and two noises to a read
+ *   where they will do. That pays for the short steps.
+ * - The field a shape is made from is read half as fine (`skyField`): with
+ *   a hard edge, the radar's own columns, a voxel wide, stood on the cloud
+ *   as curtains and spires.
+ * - What changes over kilometres (the shade of the cloud towards the sun,
+ *   and how open the sky is above it) is read from what the storm layer
+ *   worked out once for the whole cloud (its `skyLit`), and reaches as far
+ *   as the cloud does.
+ * - A cloud's outline is read coarser than its echo (`skyShape`), it is
+ *   knobbly in some stretches and smooth in others (`lastRough`), and its
+ *   puffs are shaded more than its billows: without the three it was a
+ *   slab with a pattern on it.
+ * - Its anvil begins higher and is blown out one way (cloudShape.ts
+ *   `CLOUD_SHAPE_FINE`): far downwind, a little upwind, some to the sides.
+ *   Which way is the storm layer's to say (`uSkyWind`): the way the storms
+ *   go, once that is known (`anvilWindFrom`).
+ *   Where the anvils lie is worked out for all the clouds at once
+ *   (`skyAnvilEcho` and `skyAnvilBlown`, kept by the storm layer and read
+ *   as `skyAnvilAt`), so one crosses from tile to tile, and shades what is
+ *   under it.
+ */
+import { DETAIL_CELLS, SCATTER_CELLS, VALUE_CELLS } from "./cloudNoise";
+import type { SkyWind } from "../../../layers/cellVolumeLayer";
+import { anvilReachKm, anvilWind, CLOUD_SHAPE_FINE, cloudShapeGlsl, type AnvilWind } from "./cloudShape";
+
+/**
+ * How far a cloud stands out past its echo every way, km, before its anvil
+ * is counted: its puffs and its drift (the storm layer's own allowance).
+ */
+const REACH_KM = 6.5;
+
+/** How an anvil is looked for (\`skyAnvilBlown\`): at this many places along the wind and across it. */
+const ANVIL_BAKE = { along: 29, across: 9 } as const;
+
+/** How opaque the cloud is to its own shadows, per kilometre: as in cloudscape.ts. */
+const SHADOW_PER_KM = "1.15";
+
+/**
+ * How far across the fine billows repeat, km (cloudNoise.ts): the largest
+ * of them a quarter of that, the smallest a sixteenth. The storm layer
+ * reads them blurred from far off by what a texel of them is
+ * (`SKY_FINE.texelKm` there: this over the texture's size).
+ */
+const DETAIL_KM = 3.2;
+
+/** Which smaller copy of the radar's field a cloud's outline is read from: each is half as fine as the one before, and 1.5 is between two. */
+const SHAPE_LOD = "1.5";
+
+/**
+ * How much cloud towards the sun a point at the cloud's lit edge is read as
+ * having, km: its light is kept coarser than the edge is drawn, so a point
+ * on a lit face reads some of what is just behind it, and would be dimmed
+ * by its own cloud.
+ */
+const LIGHT_SKIN_KM = "0.25";
+
+const VALUE = (1 / VALUE_CELLS).toFixed(5);
+const SCATTER = (1 / SCATTER_CELLS).toFixed(5);
+const DETAIL = (1 / DETAIL_KM).toFixed(5);
+
+/** What the storm layer is told for this sky's anvils to be blown another way than its own. */
+export const fineSkyWind = (toward: AnvilWind): SkyWind => ({ toward, reachKm: anvilReachKm(REACH_KM, toward) });
+
+export const fineCloudscape = (baseKm: number): string => `
+#define SKY_FINE 1
+// How far this cloud stands out past its echo, km west, east, south and north: read by the storm layer, which marches that much more.
+#define SKY_REACH_KM vec4(${anvilReachKm(REACH_KM).map((km) => km.toFixed(1)).join(", ")})
+// And from how high up it stands out that far, km: lower it keeps to the storm layer's own allowance. A neighbouring tile is marched for it only above this.
+#define SKY_REACH_FROM_KM ${CLOUD_SHAPE_FINE.anvilKm.toFixed(1)}
+
+${cloudShapeGlsl(baseKm, CLOUD_SHAPE_FINE)}
+// The way its anvils are blown before the storm layer is told another, a unit east and north: read by the storm layer too.
+#define SKY_WIND vec2(${anvilWind().map((part) => part.toFixed(4)).join(", ")})
+/** The way an anvil is blown, a unit east and north (the storm layer's to say), and how far it stands out from its echo: downwind, upwind and to either side, km. */
+uniform vec2 uSkyWind;
+#define ANVIL_WIND uSkyWind
+const vec3 ANVIL_OUT_KM = vec3(${CLOUD_SHAPE_FINE.anvil.downwindKm.toFixed(1)}, ${CLOUD_SHAPE_FINE.anvil.upwindKm.toFixed(1)}, ${CLOUD_SHAPE_FINE.anvil.crosswindKm.toFixed(1)});
+/** The sky's noise (cloudNoise.ts), and the radar's field with smaller copies of itself: the layer gives both to a sky that asks. */
+uniform highp sampler3D uNoise;
+uniform highp sampler3D uVolumeSoft;
+
+/**
+ * Set by the march: whether this sample is one that is drawn, or only asks
+ * whether there is cloud about for the short steps to go back for; how
+ * blurred the fine billows are to be read (a texture's level): as a pixel
+ * shows them for one drawn, over a long step for one that asks; and how
+ * long the step it is laid over, km.
+ */
+bool skyFinePhase = false;
+float skyLod = 0.0;
+float skyStepKm = 0.5;
+
+/**
+ * The field a cloud's shape is made from, read from a copy half as fine.
+ * Not at a tile's side: a tile holds one voxel of its neighbour, which is
+ * what the field itself meets it across and less than a coarser copy needs,
+ * so within a few voxels of the side it is read as it is, and the two
+ * tiles agree there.
+ */
+vec2 skyFieldAt(vec3 p, float most) {
+  vec2 inside = min(p.xy - uBoxMin.xy, uBoxMax.xy - p.xy) * vec2(textureSize(uVolumeSoft, 0).xy);
+  vec2 raw = textureLod(uVolumeSoft, p, clamp(min(inside.x, inside.y) * 0.25, 0.0, most)).rg;
+  return vec2(raw.r * 255.0 / uDbzScale + uDbzFloor, raw.g);
+}
+vec2 skyField(vec3 p) { return skyFieldAt(p, 1.0); }
+/**
+ * The same read coarser still, for the cloud's outline. An echo ends within
+ * a voxel, and an outline that follows it is a wall: the puffs and billows
+ * can only dent what falls from all to nothing in a few hundred metres. Read
+ * this coarse it falls away over a kilometre or so, and they cut into it as
+ * deep as they are wide: lobes with sides, not a pattern on a slab.
+ */
+vec2 skyShape(vec3 p) { return skyFieldAt(p, ${SHAPE_LOD}); }
+
+/** How much of an anvil a height is: none below where a storm's top spreads, all of one a kilometre and a half above. */
+float skySheet(float heightKm) { return smoothstep(ANVIL_KM, ANVIL_KM + 1.5, heightKm); }
+
+#ifdef SKY_BAKE
+/**
+ * What a place's echo counts for towards an anvil, 0 to 1 for twenty
+ * decibels from fifteen under the weakest echo drawn, and never more than
+ * that weakest echo does: an anvil is as long from a strong core as from
+ * its edge. The storm layer draws every cloud's into one map of them all
+ * (its \`ANVIL_MAP\`), which is why an anvil knows nothing of tiles.
+ */
+float skyAnvilEcho(vec3 p, float lod) {
+  return clamp((min(skyFieldAt(p, lod).x, uLow + 1.0) - (uLow - 15.0)) / 20.0, 0.0, 1.0);
+}
+#endif
+
+#ifdef SKY_BLOW
+/**
+ * Where the anvils lie, at one place of that map: the echo at its height
+ * that the anvil's wind could have blown here, the strongest there is after
+ * taking off what the way costs. The storm layer has \`skyEchoBy\`, the
+ * map's echo so many kilometres east and north of the place. Half of the
+ * scale (ten decibels) over the whole of each reach, so that the anvil of
+ * the weakest echo drawn ends where those reaches do: an egg, long downwind
+ * and blunt upwind.
+ *
+ * \`covered\` is how much of the ground round the place has a cloud to
+ * draw it in, 0 to 1 over a few kilometres. Short of all of it, nothing is
+ * drawn a little further on: the anvil is let down to the echo there is
+ * here, and ends in a slope and not in a wall.
+ */
+float skyAnvilBlown(float covered) {
+  vec2 along = ANVIL_WIND;
+  vec2 across = vec2(-ANVIL_WIND.y, ANVIL_WIND.x);
+  float blown = 0.0;
+  for (int i = 0; i < ${ANVIL_BAKE.along}; i += 1) {
+    // From its upwind reach behind the place to its downwind reach ahead, closer together near it.
+    float way = float(i) / ${(ANVIL_BAKE.along - 1).toFixed(1)} * 2.0 - 1.0;
+    float back = way > 0.0 ? way * sqrt(way) * ANVIL_OUT_KM.x : way * ANVIL_OUT_KM.y;
+    float lengthways = back > 0.0 ? back / ANVIL_OUT_KM.x : -back / ANVIL_OUT_KM.y;
+    for (int j = 0; j < ${ANVIL_BAKE.across}; j += 1) {
+      float side = float(j) / ${(ANVIL_BAKE.across - 1).toFixed(1)} * 2.0 - 1.0;
+      float cost = length(vec2(lengthways, side));
+      if (cost > 1.0) continue;
+      // Past the last of the reach it is let fall away, or a strong echo's anvil would end there in a wall.
+      blown = max(blown, skyEchoBy(across * side * ANVIL_OUT_KM.z - along * back) - 0.5 * cost - 0.6 * smoothstep(0.8, 1.0, cost));
+    }
+  }
+  return max(blown - 0.7 * (1.0 - smoothstep(0.5, 1.0, covered)), skyEchoBy(vec2(0.0)));
+}
+#endif
+
+/**
+ * How much anvil there is at a point, 0 to 1, from where it was worked out
+ * to lie. Thinner the further out it is blown: its underside rises to its
+ * tip, a wedge and not a slab. \`ragged\` is how much more or less of it
+ * there is here than where it was worked out, which is a kilometre coarse:
+ * its edge is drawn by whoever asks.
+ */
+float skyAnvil(vec3 p, float heightKm, float ragged) {
+  if (heightKm <= ANVIL_KM) return 0.0;
+  float blown = smoothstep(0.1, 0.6, skyAnvilAt(p) + ragged);
+  float under = ANVIL_KM + 1.6 * (1.0 - blown);
+  return blown * smoothstep(under, under + 1.5, heightKm);
+}
+
+/**
+ * The cloud a point is before its puffs, and none below the base: all of it
+ * from a little outside the weakest echo that is drawn, since a cloud is as
+ * opaque to the sun where its rain is light as where it is heavy. For its
+ * light, which needs no more, and is worked out from this alone: the storm
+ * layer keeps it for each cloud (its \`skyLit\`) and asks for the sky with
+ * SKY_BAKE set to make it, which leaves out all that follows.
+ */
+float skyBody(vec3 p) {
+  vec2 field = skyField(p);
+  return smoothstep(uLow - 4.0, uLow + 6.0, field.x) * field.y * smoothstep(BASE_KM - 0.2, BASE_KM + 0.5, p.z * uExtentKm.z);
+}
+
+/**
+ * The same with the cloud's anvil, which is thinner: what stands between a
+ * point and the sun, and between it and the sky overhead.
+ */
+float skyCover(vec3 p) {
+  float heightKm = p.z * uExtentKm.z;
+  return max(skyBody(p), 0.45 * skyAnvil(p, heightKm, 0.0) * (1.0 - smoothstep(LID_KM - 0.9, LID_KM, heightKm)));
+}
+
+#ifndef SKY_BAKE
+
+/** Two smooth noises at once, each 0 to 1, a cell a unit across. */
+vec2 skyNoises(vec3 p) { return textureLod(uNoise, p * ${VALUE}, 0.0).ra; }
+
+/** How far to the nearest of a scatter of points, one to a cell: 0 on one, towards 1 between them. */
+float scatter(vec3 p) { return textureLod(uNoise, p * ${SCATTER}, 0.0).g; }
+
+/** Puffs: 1 in the middle of one, 0 in the creases between. Three kilometres across, with ones of half that on them. */
+float puffs(vec3 w) {
+  float large = 1.0 - scatter(w * vec3(0.32, 0.32, 0.42));
+  float small = 1.0 - scatter(w * vec3(0.62, 0.62, 0.8) + 11.0);
+  return 0.64 * large + 0.36 * small;
+}
+
+/** Fine billows, 0 in a crease to 1 in the middle of one: ${((DETAIL_KM / DETAIL_CELLS) * 1000).toFixed(0)} m across, with ones of a half and a quarter of that on them. */
+float skyDetail(vec3 w) {
+  return textureLod(uNoise, w * vec3(1.0, 1.0, 1.25) * ${DETAIL}, skyLod).b;
+}
+
+/** How deep in a puff the point last asked of skyDensity was, 0 in a crease to 1, and the same of the fine billows: its light is asked next. */
+float lastPuff = 1.0;
+float lastDetail = 1.0;
+/** And how knobbly the cloud is there, 0 where it is worn smooth to 1. */
+float lastRough = 0.5;
+/** And how heavy the rain there, 0 to 1, where it was under the base: a heavier shaft is darker. */
+float lastShaft = 0.0;
+
+/** Rain under the base: a shaft as heavy as its echo is strong, in streaks that run down it. */
+float rainShaft(vec3 w, vec2 field, float above) {
+  float heavy = smoothstep(uLow - 4.0, uHigh + 12.0, field.x) * field.y;
+  lastShaft = heavy;
+  float streak = 0.5 + 0.5 * skyNoises(vec3(w.xy * 1.7, w.z * 0.12)).x;
+  return heavy * sqrt(heavy) * streak * (1.0 - above) * 0.3;
+}
+
+float skyDensity(vec3 p, vec2 field) {
+  vec3 w = worldKm(p);
+  // Where the cloud stands, pushed a kilometre or two this way and that by
+  // slow noise, differently at each height: a wall of echo becomes bulges.
+  vec2 drift = skyNoises(w * vec3(0.17, 0.17, 0.3) + 3.1) - 0.5;
+  vec3 from = p - vec3(drift * DRIFT_KM, 0.0) / uExtentKm;
+  // How much of an anvil this height is, and how much anvil lies here: blown out from the echo, and worked out before.
+  float sheet = skySheet(w.z);
+  vec3 swell = vec3(0.0, 0.0, SWELL_KM / uExtentKm.z) * (1.0 - 0.8 * sheet);
+  // Its fibres, long the way it is blown (the world's frame runs south, the wind's north): they fray its edge,
+  // and with the slow noise they lift and let down its underside and its top, which are level only from far off.
+  float fibre = 0.5;
+  float anvil = 0.0;
+  if (w.z > ANVIL_KM - 0.85) {
+    vec2 lay = vec2(dot(w.xy, vec2(ANVIL_WIND.x, -ANVIL_WIND.y)), dot(w.xy, ANVIL_WIND.yx));
+    fibre = skyNoises(vec3(lay.x * 0.22, lay.y * 0.9, 4.0)).x;
+    anvil = skyAnvil(from, w.z + 1.1 * drift.y + 0.5 * (fibre - 0.5), 0.16 * (fibre - 0.5));
+  }
+  // The base, level and a little uneven, and with it (one read) where the tops stand higher: asked only this low, or once there is cloud.
+  bool low = w.z < BASE_KM + 0.65;
+  vec2 lie = vec2(0.5);
+  float above = 1.0;
+  vec2 falling = field;
+  if (low) {
+    lie = skyNoises(vec3(w.xy * 0.2, 1.7));
+    float base = BASE_KM + 0.3 * (lie.x - 0.5);
+    above = smoothstep(base - 0.1, base + 0.45, w.z);
+    if (above < 1.0) {
+      // Under the base, what falls out of the cloud above it: the echo just inside the base, a little weaker for the way down.
+      vec2 inside = skyField(vec3(p.xy, (BASE_KM + 0.6) / uExtentKm.z));
+      if (inside.x - 4.0 > falling.x) falling = vec2(inside.x - 4.0, inside.y);
+    }
+  }
+  // Nothing there, and nothing under it for a puff to lift up to here: no
+  // cloud, and no more worked out. Asked only by a long step: a short one
+  // is where a long one found some.
+  if (!skyFinePhase) {
+    float reach = max(max(max(field.x, skyShape(from).x), skyShape(from - 0.9 * swell).x), falling.x);
+    if (reach <= uLow - 10.0 && anvil <= 0.0) return 0.0;
+  }
+
+  // Under the base it is rain, where it falls: the echo as it is, not pushed about as the cloud is.
+  float rain = above < 1.0 ? rainShaft(w, falling, above) : 0.0;
+  if (above <= 0.0) return rain;
+
+  float puff = puffs(w);
+  lastPuff = puff;
+  if (!low) lie = skyNoises(vec3(w.xy * 0.2, 1.7));
+  // Turrets: stretches a few kilometres across where the top stands higher, and lower between.
+  float turret = (lie.y - 0.5) * (1.0 - sheet);
+  // The field read where the puff pushes it from: tops and sides stand out where a puff is, and sink in the creases.
+  vec3 lifted = from - (puff - 0.44 + 0.9 * turret) * swell;
+  vec2 pushed = skyShape(lifted);
+  // And the echo as it is there: read coarse, a cell a kilometre across is
+  // thinned to nothing. So a cloud is its echo with the coarse outline for
+  // a skirt round it, which is where the puffs and billows cut deep.
+  float core = skyField(lifted).x;
+  float body = max(smoothstep(uLow - 10.0, uHigh - 2.0, max(pushed.x, core)) * max(pushed.y, sheet), anvil);
+  if (body <= 0.0) return rain;
+  // Its edge eaten by the creases; its inside left whole.
+  float eaten = 0.56 * (1.0 - puff);
+  // An anvil is drawn out, not heaped up: its fibres in place of puffs, and an edge that thins away.
+  if (sheet > 0.0) eaten = mix(eaten, 0.34 * (1.0 - fibre) + 0.16 * (1.0 - puff), sheet);
+  // And eaten again by the fine billows; less in an anvil, which is smooth.
+  // A sample that only asks reads them blurred over its long step, and
+  // takes them for a little fuller than that: the cloud it finds is then
+  // all but the tips of what the short steps draw, and not the whole of
+  // the edge before it was eaten, which they would cross for nothing.
+  lastDetail = skyDetail(w);
+  // Not the same all over: a cloud has stretches that are knobbly, where it
+  // is growing, and stretches worn smooth, a few kilometres of each.
+  lastRough = smoothstep(-0.22, 0.22, drift.x - drift.y + 0.5 * (lie.x - 0.5));
+  eaten += mix(0.16, 0.6, lastRough) * (1.0 - 0.55 * sheet) * (1.0 - eaten) * (1.0 - min(lastDetail + (skyFinePhase ? 0.0 : 0.2), 1.0));
+  // Weak echo is the thin part of a storm: a sheet of cloud, not a tower of it.
+  // Told by the echo as it is there, not as the outline reads it: that one
+  // is weak at the edge of every cloud, the strongest tower's too.
+  float thick = mix(0.3, 1.0, smoothstep(uLow - 4.0, uLow + 14.0, max(pushed.x, core)));
+  // Thin, and flat on top, where the air above will not let it higher.
+  // An anvil is thin at its edge and as good as solid where it leaves the storm.
+  thick = mix(thick, mix(0.3, 0.75, anvil * anvil), sheet) * (1.0 - smoothstep(LID_KM - 0.9, LID_KM, w.z));
+  // With an edge, as hard as the step lets it be drawn: at the shortest it
+  // is a surface, the billows standing out of it, where over a long step
+  // one that hard would be grain. And thick behind it, where the cloud is
+  // thick at all: a tower is solid a few hundred metres in, a veil stays one.
+  float edge = clamp(0.7 * skyStepKm, 0.03, 0.4);
+  return max(smoothstep(0.0, edge, (body - eaten) / (1.0 - eaten)) * thick * mix(0.5, 2.5, smoothstep(0.3, 1.0, thick)) * above, rain);
+}
+
+vec3 skyLight(vec3 p, float heightKm, float towardSun) {
+  vec3 sun = normalize(SUN);
+  // How much cloud towards the sun, and how open the sky above: kept for each cloud, as far as it reaches.
+  vec2 lit = skyLit(p);
+  float depth = max(lit.x - ${LIGHT_SKIN_KM}, 0.0) * ${SHADOW_PER_KM};
+  float direct = exp(-depth);
+  // Light scattered many times goes deeper than the first bounce: a shadowed side is blue-grey, not black.
+  float sunlit = 0.74 * direct + 0.26 * exp(-0.17 * depth);
+  // The sky's light, from above: less under the cloud's own top, and less of it low down.
+  float open = lit.y;
+  float lift = clamp((heightKm - BASE_KM) / 5.0, 0.0, 1.0);
+  vec3 ambient = mix(vec3(0.33, 0.38, 0.47), SKYLIGHT, 0.3 + 0.7 * lift) * (0.28 + 0.72 * open);
+  // Looking into the sun, the thin edge it shines through is the brightest thing in the sky.
+  float rim = pow(max(towardSun, 0.0), 10.0) * direct;
+  // A crease between two puffs is shaded by both, whichever way the sun
+  // stands; and a puff has a side towards the sun and one away from it, told
+  // by whether there is more of it that way: the relief of a cumulus.
+  vec3 w = worldKm(p);
+  // The puffs first, and strongly: it is the large shapes that say a cloud
+  // is round, and a billow's shading on a face evenly lit is a pattern on it.
+  float away = puffs(w + sun * 0.8) - lastPuff;
+  float nook = mix(0.34, 1.0, smoothstep(0.2, 0.8, lastPuff));
+  float crease = nook * clamp(1.0 - away * 2.6, 0.26, 1.2);
+  // The same of the fine billows, each with its lit side: fainter, and
+  // fainter still where the cloud is worn smooth.
+  float towards = skyDetail(w + sun * 0.12) - lastDetail;
+  float fine = mix(0.35, 1.0, lastRough);
+  crease *= mix(1.0 - 0.3 * fine, 1.0, smoothstep(0.1, 0.6, lastDetail)) * clamp(1.03 - towards * 2.0 * fine, 0.55, 1.25);
+  // Less light than cloudscape.ts gives a face, so that a lit one stops
+  // short of white and what is shaded on it shows.
+  vec3 colour = SUNLIGHT * sunlit * crease * (0.88 + 1.6 * rim) + ambient * vec3(0.92, 1.0, 1.12) * (0.3 + 0.24 * nook);
+  // Rain is grey whatever the sun does, and the heavier the darker.
+  float under = 1.0 - smoothstep(BASE_KM - 0.3, BASE_KM + 0.4, heightKm);
+  vec3 wet = mix(vec3(0.27, 0.31, 0.37), vec3(0.1, 0.12, 0.16), lastShaft);
+  colour = mix(colour, wet * (0.5 + 0.5 * sunlit), under * 0.9);
+  // Lightning: a light inside the cloud, where it is, for as long as it flickers.
+  if (uGlow.w > 0.0) {
+    vec3 from = vec3(w.xy, heightKm) - uGlow.xyz;
+    colour += vec3(0.78, 0.84, 1.0) * uGlow.w * 2.6 * exp(-dot(from, from) / 26.0);
+  }
+  // The air between: far clouds go the colour of the horizon.
+  return mix(colour, vec3(0.66, 0.8, 1.05), 0.82 * (1.0 - exp(-rayKm / 150.0)));
+}
+#endif
+`;

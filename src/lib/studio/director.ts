@@ -99,6 +99,9 @@ export interface FlightSupport {
   distanceM: typeof import("./flight/geo").distanceM;
   /** The sky of a flight with its clouds beginning so high, km, for the storm layer to draw the white cloud from; see flight/cloudscape.ts. */
   cloudscape: (baseKm: number) => string;
+  /** Whether that sky's anvils are blown one way, and that way for storms that moved so far in a scan; see flight/cloudscape.ts. */
+  blowsAnvils: typeof import("./flight/cloudscape").blowsAnvils;
+  skyWind: typeof import("./flight/cloudscape").skyWind;
   /** What that sky draws besides its clouds: its sun, and the picture the clouds are drawn in. */
   makeScenicPass: typeof import("../../layers/scenicPass").makeScenicPass;
   /** The mountain peaks charted on the ground while flying; see flight/peaks.ts. */

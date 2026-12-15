@@ -9,6 +9,7 @@
  */
 import type { Cutaway } from "../lib/cellCutaway";
 import { DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_STEP_M, deckRanges, type CloudDeck } from "../lib/cloudDeck";
+import { bakeCloudNoise, NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
 import { apply, compile, depthRangeSet, invert, multiply, screenRect, type Mat4, type ScenicPass } from "./cellVolumeLayer";
@@ -754,6 +755,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   let rangeTexture: WebGLTexture | null = null;
   let rangeTop = 0;
   let deckUp: CloudDeck | null = null;
+  /** The noise a finer sky is shaped by (cloudNoise.ts), made the first time one asks. */
+  let noise: WebGLTexture | null = null;
 
   function drop(): void {
     if (over) {
@@ -1095,8 +1098,27 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.activeTexture(context.TEXTURE0);
     },
 
+    noise() {
+      if (noise) return noise;
+      noise = context.createTexture()!;
+      context.bindTexture(context.TEXTURE_3D, noise);
+      context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
+      context.texImage3D(context.TEXTURE_3D, 0, context.RGBA8, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, 0,
+        context.RGBA, context.UNSIGNED_BYTE, bakeCloudNoise());
+      // Repeating, and with smaller copies of itself: far off its detail is read blurred, not as grain.
+      context.generateMipmap(context.TEXTURE_3D);
+      for (const axis of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T, context.TEXTURE_WRAP_R]) {
+        context.texParameteri(context.TEXTURE_3D, axis, context.REPEAT);
+      }
+      context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MIN_FILTER, context.LINEAR_MIPMAP_LINEAR);
+      context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MAG_FILTER, context.LINEAR);
+      return noise;
+    },
+
     dispose() {
       if (layLate === layWaiting) layLate = null;
+      if (noise) context.deleteTexture(noise);
+      noise = null;
       drop();
       context.deleteProgram(sunProgram);
       context.deleteProgram(layProgram);

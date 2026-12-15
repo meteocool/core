@@ -43,6 +43,13 @@
  * a usual one where there are none.
  */
 
+import { get } from "svelte/store";
+import { cloudShapeGlsl } from "./cloudShape";
+import type { SkyWind } from "../../../layers/cellVolumeLayer";
+import { anvilWindFrom } from "./cloudShape";
+import { fineCloudscape, fineSkyWind } from "./cloudscapeFine";
+import { flightSettings } from "./settings";
+
 /** How opaque the cloud is to its own shadows, per kilometre: less than to the eye, or every shadowed side is black. */
 const SHADOW_PER_KM = "1.15";
 
@@ -51,16 +58,8 @@ const SHADOW_PER_KM = "1.15";
  * says where that is). Another base is another shader: it changes with the
  * weather, not with the frame.
  */
-export const cloudscape = (baseKm: number): string => `
-/** Where cloud begins, kilometres above the sea: below it is rain. */
-const float BASE_KM = ${baseKm.toFixed(2)};
-/** How far a puff pushes the cloud's top up, and a crease lets it down, km. */
-const float SWELL_KM = 1.7;
-/** Where a tall storm's top stops rising and spreads, km, how far out it spreads, and where the sky puts a lid on it. */
-const float ANVIL_KM = 8.5;
-const float ANVIL_SPREAD_KM = 4.5;
-const float LID_KM = 12.6;
-
+const plainCloudscape = (baseKm: number): string => `
+${cloudShapeGlsl(baseKm)}
 vec3 hash33(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
   p += dot(p, p.yxz + 33.33);
@@ -127,7 +126,7 @@ float skyDensity(vec3 p, vec2 field) {
   // slow noise, differently at each height: a wall of echo becomes bulges.
   vec3 slow = w * vec3(0.17, 0.17, 0.3);
   vec2 drift = vec2(noise3(slow + 3.1), noise3(slow + 17.7)) - 0.5;
-  vec3 from = p - vec3(drift * 3.4, 0.0) / uExtentKm;
+  vec3 from = p - vec3(drift * DRIFT_KM, 0.0) / uExtentKm;
   // High up a storm's top has nowhere to go but out: an anvil, a sheet
   // reaching past the echo that feeds it. How much of one this height is.
   float sheet = smoothstep(ANVIL_KM, ANVIL_KM + 1.5, w.z);
@@ -220,3 +219,26 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   return mix(colour, vec3(0.66, 0.8, 1.05), 0.82 * (1.0 - exp(-rayKm / 150.0)));
 }
 `;
+
+/**
+ * That sky, or the finer one on trial for whoever has turned it on
+ * (settings.ts, cloudscapeFine.ts).
+ */
+export const cloudscape = (baseKm: number): string => (
+  get(flightSettings).fineClouds ? fineCloudscape(baseKm) : plainCloudscape(baseKm)
+);
+
+/** Whether that sky's anvils are blown one way, which the storms' motion is then worth reading for. */
+export const blowsAnvils = (): boolean => get(flightSettings).fineClouds;
+
+/**
+ * The way they are to be blown where the storms went `driftKm` in a scan,
+ * km east and north (null where they were not seen to move), for the storm
+ * layer: `was` itself where it is to stay as it was, and null for the
+ * sky's own way. See cloudShape.ts `anvilWindFrom`.
+ */
+export function skyWind(driftKm: readonly [number, number] | null, was: SkyWind | null): SkyWind | null {
+  if (!blowsAnvils()) return null;
+  const toward = anvilWindFrom(driftKm, was?.toward ?? null);
+  return toward === null || toward === was?.toward ? was : fineSkyWind(toward);
+}
