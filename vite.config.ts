@@ -2,13 +2,24 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, transformWithEsbuild } from "vite";
-import type { Plugin } from "vite";
+import type { Plugin, ProxyOptions } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { VitePWA } from "vite-plugin-pwa";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
 const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
+
+/**
+ * A proxied request as the browser sent it: without the visitor's address
+ * that the Workers plugin's dev middleware has put on it by then
+ * (`CF-Connecting-IP`), which the staging hosts, behind Cloudflare, answer
+ * with a 403 ("DNS points to prohibited IP") when it comes from outside.
+ */
+const asBrowser: NonNullable<ProxyOptions["configure"]> = (proxy) => {
+  proxy.on("proxyReq", (request) => request.removeHeader("cf-connecting-ip"));
+  proxy.on("proxyReqWs", (request) => request.removeHeader("cf-connecting-ip"));
+};
 
 /**
  * Where the dev server proxies to.
@@ -266,22 +277,22 @@ export default defineConfig(({ mode }) => {
       host: "127.0.0.1",
       port: 8080,
       proxy: {
-        "/socket.io": { target: SOCKET, ws: true, changeOrigin: true },
+        "/socket.io": { target: SOCKET, ws: true, changeOrigin: true, configure: asBrowser },
         // Before /v3, which would take it otherwise.
-        "/v3/air": { target: AIR, ws: true, changeOrigin: true },
-        "/v3": { target: API, changeOrigin: true },
-        "/lightning_cache": { target: DATA, changeOrigin: true },
-        "/cells": { target: DATA, changeOrigin: true },
-        "/storms": { target: DATA, changeOrigin: true },
-        "/sweeps": { target: DATA, changeOrigin: true },
-        "/sections": { target: DATA, changeOrigin: true },
-        "/stations": { target: DATA, changeOrigin: true },
-        "/mesocyclones": { target: DATA, changeOrigin: true },
+        "/v3/air": { target: AIR, ws: true, changeOrigin: true, configure: asBrowser },
+        "/v3": { target: API, changeOrigin: true, configure: asBrowser },
+        "/lightning_cache": { target: DATA, changeOrigin: true, configure: asBrowser },
+        "/cells": { target: DATA, changeOrigin: true, configure: asBrowser },
+        "/storms": { target: DATA, changeOrigin: true, configure: asBrowser },
+        "/sweeps": { target: DATA, changeOrigin: true, configure: asBrowser },
+        "/sections": { target: DATA, changeOrigin: true, configure: asBrowser },
+        "/stations": { target: DATA, changeOrigin: true, configure: asBrowser },
+        "/mesocyclones": { target: DATA, changeOrigin: true, configure: asBrowser },
         // The tile CDN, or minio standing in for it locally.
-        "/tiles": { target: TILES, changeOrigin: true, rewrite: (path) => path.replace(/^\/tiles/, "") },
+        "/tiles": { target: TILES, changeOrigin: true, configure: asBrowser, rewrite: (path) => path.replace(/^\/tiles/, "") },
         "/geocoding": {
           target: GEOCODING,
-          changeOrigin: true,
+          changeOrigin: true, configure: asBrowser,
           rewrite: (path) => path.replace(/^\/geocoding/, ""),
         },
       },
