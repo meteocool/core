@@ -304,6 +304,11 @@ export const shareDialog = writable<{
  */
 export const radarInfoOpen = writable<boolean>(false);
 /**
+ * A radar's page opened from its greyed mark, by its code: a radar with no
+ * sweeps to open in site mode, so its page stands alone and says so.
+ */
+export const unavailableRadarInfo = writable<string | null>(null);
+/**
  * "meet you cool", the radars' dating screen, is open: only from
  * `#meetyoucool` in the address (App.svelte), with no way into it in the app.
  */

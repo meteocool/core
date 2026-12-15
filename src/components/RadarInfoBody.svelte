@@ -16,9 +16,10 @@
  * Where the screen has room (a desktop's floating panel), the panel is
  * broad and the facts stand beside the photo; a phone's sheet stacks them.
  * A photo taller than it is wide is held to a height, so the facts and the
- * text are not a scroll away. Under the text are the sources the text and
- * facts were taken from, and a button opens "How the radar works", which
- * says what all of these radars do.
+ * text are not a scroll away. A radar with no sweeps to open (a greyed mark,
+ * layers/radarSiteMarks.ts) says so above all of it. Under the text are the
+ * sources the text and facts were taken from, and a button opens "How the
+ * radar works", which says what all of these radars do.
  */
 import { createEventDispatcher } from "svelte";
 import { _, locale } from "svelte-i18n";
@@ -30,6 +31,8 @@ import { infoText, sourceLabels, type RadarInfo } from "../lib/radarInfo";
 
 export let code: string;
 export let info: RadarInfo | null;
+/** A radar with no sweeps to open: said first, as the reason the page opened alone. */
+export let unavailable = false;
 /** Told whether there is a photo, for a panel to make room beside it. */
 export let pictured = false;
 
@@ -150,6 +153,20 @@ $: sources = sourcesOf(info?.sources ?? [], photo?.page ?? null, $_);
   .missing {
     color: var(--mc-text-2);
   }
+  .unavailable {
+    display: grid;
+    gap: 3px;
+    padding: 11px 12px;
+    border-radius: var(--mc-radius-inner);
+    background: var(--mc-tint);
+  }
+  .unavailable strong {
+    font: var(--mc-type-body);
+    font-weight: 600;
+  }
+  .unavailable p {
+    color: var(--mc-text-2);
+  }
   dl {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -260,6 +277,13 @@ $: sources = sourcesOf(info?.sources ?? [], photo?.page ?? null, $_);
 </style>
 
 <div class="info">
+  {#if unavailable}
+    <div class="unavailable" role="note">
+      <strong>{$_("site.info.unavailable_title")}</strong>
+      <p>{$_("site.info.unavailable")}</p>
+    </div>
+  {/if}
+
   <div class="top" class:with-photo={Boolean(photo)}>
     {#if photo}
       <figure>

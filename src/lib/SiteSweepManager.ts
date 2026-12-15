@@ -101,7 +101,7 @@ export default class SiteSweepManager {
     const sites = (answer.sites ?? []) as ListedSite[];
     // The open site stays listed while the reader pans away from it.
     if (this.openSite && !sites.some((site) => site.site === this.openSite!.site)) sites.push(this.openSite);
-    this.marks.setSites(sites);
+    this.marks.setSites(sites, bbox);
   }
 
   /** Open a radar: reflectivity at its lowest tilt, or what was open if it is the same radar. */

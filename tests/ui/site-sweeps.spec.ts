@@ -110,6 +110,65 @@ test.describe("with the radars' marks on", () => {
     await expect.poll(() => compositeOpacity(page)).toBeCloseTo(before, 5);
   });
 
+  test("a radar the listing does not name is greyed, and opens its page saying it can't be opened", async ({ page }) => {
+    await noGeocoder(page);
+    // Dublin's radar, which the listing never names; on a desktop to the
+    // left of the panel its page opens in, so its mark can be clicked again.
+    const desktop = test.info().project.name === "desktop";
+    await openRadar(page, `/?layer=radar&latLonZ=53.10000,${desktop ? "-3.00000" : "-6.20000"},7.20`);
+    await expect.poll(() => markOf(page, "iedub"), { timeout: 20_000 }).not.toBeNull();
+    const looks = await page.evaluate(() => Object.fromEntries((window as any).lm.getCurrentMap().getAllLayers()
+      .flatMap((layer: any) => layer.getSource?.()?.getFeatures?.() ?? [])
+      .filter((feature: any) => feature.get("radarSite"))
+      .map((feature: any) => [feature.get("radarSite"), feature.get("unavailable") === true])));
+    expect(looks.iedub).toBe(true);
+    // A radar the listing names is drawn as ever.
+    expect(looks.deoft).toBe(false);
+
+    const at = (await markOf(page, "iedub"))!;
+    await page.mouse.click(at.x, at.y);
+    const info = page.getByRole("dialog", { name: "Dublin radar" });
+    await expect(info).toBeVisible();
+    await expect(info.getByText("This radar can't be opened", { exact: true })).toBeVisible();
+    await expect(info.getByText(/doesn't offer this radar's own scans/)).toBeVisible();
+    // Nothing opened in site mode: no tray, the composites as they were.
+    await expect(page.getByRole("group", { name: "Dublin radar" })).toHaveCount(0);
+    await info.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(info).toBeHidden();
+
+    // Its mark clicked again closes the page: on a desktop the mark is
+    // beside the panel; a phone's sheet covers it.
+    if (desktop) {
+      await page.mouse.click(at.x, at.y);
+      await expect(info).toBeVisible();
+      await page.mouse.click(at.x, at.y);
+      await expect(info).toBeHidden();
+    }
+  });
+
+  test("the open radar's mark clicked again closes it, as its tray's close does", async ({ page }) => {
+    await noGeocoder(page);
+    await openRadar(page, CENTRAL_GERMANY);
+    const tray = await openOffenthal(page);
+    const at = (await markOf(page, "deoft"))!;
+    await page.mouse.click(at.x, at.y);
+    await expect(tray).toBeHidden();
+    await expect.poll(() => page.evaluate(() => new URL(location.href).searchParams.get("radar"))).toBeNull();
+    // And again, open.
+    await page.mouse.click(at.x, at.y);
+    await settled(tray);
+  });
+
+  test("a listed radar's page does not say it can't be opened", async ({ page }) => {
+    await noGeocoder(page);
+    await openRadar(page, CENTRAL_GERMANY);
+    const tray = await openOffenthal(page);
+    await tray.getByRole("button", { name: "About this radar" }).click();
+    const info = page.getByRole("dialog", { name: "Offenthal radar" });
+    await expect(info.getByRole("heading", { name: "Sources" })).toBeVisible();
+    await expect(info.getByText("This radar can't be opened")).toHaveCount(0);
+  });
+
   /** Open Offenthal's radar from its mark, and wait for its tray. */
   async function openOffenthal(page: Page) {
     await expect.poll(() => markOf(page, "deoft"), { timeout: 20_000 }).not.toBeNull();

@@ -7,15 +7,18 @@ import Icon from "ol/style/Icon";
 import { fromLonLat } from "ol/proj";
 import type { FeatureLike } from "ol/Feature";
 import { isDarkBasemap, watchBasemap } from "./casing";
+import { RADAR_SITES } from "../lib/radarSites";
 import type { ListedSite } from "../lib/siteSweeps";
 
 /**
- * A mark on every radar that has published sweeps lately: the way into site mode.
+ * A mark on every radar there is: the way into site mode.
  *
- * From the `/sweeps` listing, not from the table of every radar there is
- * (`lib/radarSites.ts`): a radar with nothing published lately has nothing to
- * open, and a mark that opens nothing is worse than none. Tapping one opens
- * that radar's own sweep (App.svelte).
+ * Those the `/sweeps` listing names have sweeps to open, and tapping one
+ * opens that radar's own sweep (App.svelte). Every other radar in the table
+ * of them (`lib/radarSites.ts`) inside the listed box is drawn greyed: not
+ * every network's sweeps are offered, and a radar can go quiet, so it has
+ * nothing to open. Tapped, a greyed mark opens the radar's page, which says
+ * so, rather than nothing at all.
  *
  * A small disc with a radar's dish drawn in it, unlike anything else on the
  * map, and decluttered among themselves only: France's and Germany's radars
@@ -34,19 +37,31 @@ interface Palette {
   edge: string;
   ink: string;
   open: string;
+  /** A greyed mark's dish: a radar with no sweeps to open. */
+  muted: string;
 }
 
-const LIGHT: Palette = { fill: "rgba(255, 255, 255, 0.94)", edge: "rgba(17, 20, 26, 0.35)", ink: "#11141a", open: "#2a6fdb" };
-const DARK: Palette = { fill: "rgba(24, 28, 36, 0.92)", edge: "rgba(255, 255, 255, 0.35)", ink: "#f2f4f7", open: "#5b9bff" };
+const LIGHT: Palette = {
+  fill: "rgba(255, 255, 255, 0.94)", edge: "rgba(17, 20, 26, 0.35)", ink: "#11141a", open: "#2a6fdb", muted: "rgba(17, 20, 26, 0.38)",
+};
+const DARK: Palette = {
+  fill: "rgba(24, 28, 36, 0.92)", edge: "rgba(255, 255, 255, 0.35)", ink: "#f2f4f7", open: "#5b9bff", muted: "rgba(242, 244, 247, 0.4)",
+};
+
+/** How faint a greyed mark is: there, but plainly not like the others. */
+const MUTED_OPACITY = 0.7;
+
+/** A mark's look: the radar open in site mode, one with sweeps to open, or one with none. */
+type Look = "open" | "listed" | "unavailable";
 
 let palette = LIGHT;
 const styles = new Map<string, Style>();
 
 /** The mark as an SVG, 22x22 at 1x: a disc, a dish and its beam. */
-function markSvg(open: boolean): string {
+function markSvg(look: Look): string {
   const s = RENDER_SCALE;
-  const disc = open ? palette.open : palette.fill;
-  const ink = open ? "#ffffff" : palette.ink;
+  const disc = look === "open" ? palette.open : palette.fill;
+  const ink = { open: "#ffffff", listed: palette.ink, unavailable: palette.muted }[look];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${22 * s}" height="${22 * s}" viewBox="0 0 22 22">`
     + `<circle cx="11" cy="11" r="10" fill="${disc}" stroke="${palette.edge}"/>`
     + `<path d="M6 14.5 A6 6 0 0 1 14.5 6" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>`
@@ -57,17 +72,19 @@ function markSvg(open: boolean): string {
 }
 
 function markStyle(feature: FeatureLike): Style {
-  const open = feature.get("open") === true;
-  const key = `${palette.fill}:${open}`;
+  const look: Look = feature.get("open") === true ? "open" : feature.get("unavailable") === true ? "unavailable" : "listed";
+  const key = `${palette.fill}:${look}`;
   let style = styles.get(key);
   if (!style) {
     style = new Style({
       image: new Icon({
-        src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markSvg(open))}`,
+        src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markSvg(look))}`,
         scale: 1 / RENDER_SCALE,
+        opacity: look === "unavailable" ? MUTED_OPACITY : 1,
       }),
-      // The open site above the rest, so it never gives way in the declutter.
-      zIndex: open ? 1 : 0,
+      // The open site above the rest, so it never gives way in the declutter,
+      // and a greyed one under them all, so it never hides one to open.
+      zIndex: { open: 1, listed: 0, unavailable: -1 }[look],
     });
     styles.set(key, style);
   }
@@ -76,8 +93,11 @@ function markStyle(feature: FeatureLike): Style {
 
 export interface RadarSiteMarks {
   layer: VectorLayer<VectorSource>;
-  /** Replace the sites with the newest listing's. */
-  setSites(sites: ListedSite[]): void;
+  /**
+   * Replace the sites with the newest listing's, of this box (west, south,
+   * east, north): every other radar inside it is drawn greyed.
+   */
+  setSites(sites: ListedSite[], bbox: readonly [number, number, number, number]): void;
   /** Which site is open, if any. */
   setOpen(site: string | null): void;
   /** A site the listing holds, by its code. */
@@ -87,15 +107,24 @@ export interface RadarSiteMarks {
 export default function makeRadarSiteMarks(): RadarSiteMarks {
   const source: VectorSource = new VectorSource({ features: [] });
   const bySite = new Map<string, ListedSite>();
+  /** The radars in the listed box that it does not name, by code. */
+  let unlisted: [string, { lat: number; lon: number }][] = [];
   let open: string | null = null;
 
   const fill = () => {
     source.clear(true);
-    source.addFeatures([...bySite.values()].map((site) => new Feature({
-      geometry: new Point(fromLonLat([site.lon, site.lat])),
-      radarSite: site.site,
-      open: site.site === open,
-    })));
+    source.addFeatures([
+      ...[...bySite.values()].map((site) => new Feature({
+        geometry: new Point(fromLonLat([site.lon, site.lat])),
+        radarSite: site.site,
+        open: site.site === open,
+      })),
+      ...unlisted.map(([code, site]) => new Feature({
+        geometry: new Point(fromLonLat([site.lon, site.lat])),
+        radarSite: code,
+        unavailable: true,
+      })),
+    ]);
   };
 
   const layer = new VectorLayer({
@@ -116,9 +145,11 @@ export default function makeRadarSiteMarks(): RadarSiteMarks {
 
   return {
     layer,
-    setSites(sites) {
+    setSites(sites, [west, south, east, north]) {
       bySite.clear();
       for (const site of sites) bySite.set(site.site, site);
+      unlisted = Object.entries(RADAR_SITES).filter(([code, site]) => !bySite.has(code)
+        && site.lon >= west && site.lon <= east && site.lat >= south && site.lat <= north);
       fill();
     },
     setOpen(site) {

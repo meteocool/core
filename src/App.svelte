@@ -50,7 +50,7 @@ import {
   lightningLayerVisible, logoStyle,
   mapBaseLayer, mapExtent4326, modelCompareAt, networkStatus, playbackRunning, browsingFrames, precacheForecast, radarColormap, radarCrossfade,
   radarColorScheme, selectedStorm, sharedActiveCap, smallScreen, snowLayerVisible, terrain3dVisible,
-  toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoOpen, meetYouCoolOpen,
+  toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoOpen, unavailableRadarInfo, meetYouCoolOpen,
   shareDialog,
   siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
   motionLayerVisible,
@@ -122,6 +122,15 @@ const loadRadarInfo = (code: string, language: string | null | undefined) => () 
 ]);
 /* Closed with the radar, so the next one opened does not open on its page. */
 $: if (!$siteMode) radarInfoOpen.set(false);
+/* A greyed radar's page, which has no site mode to go with. One page at a
+   time: another radar opened, or the open one's page, puts it away. The
+   open radar stays open under it. */
+let infoSite: string | null = null;
+siteMode.subscribe((mode) => {
+  if (mode && mode.site !== infoSite) unavailableRadarInfo.set(null);
+  infoSite = mode?.site ?? null;
+});
+radarInfoOpen.subscribe((open) => { if (open) unavailableRadarInfo.set(null); });
 // "meet you cool", the radars' dating screen: its component and every
 // country's texts, all chunks of their own, loaded when it is opened. It
 // opens only from a link with `#meetyoucool`, nothing in the app leading to
@@ -734,9 +743,9 @@ const cloudHints = new VolumeFeed<CurrentVolumes>(
   },
 );
 
-/* Site mode: a mark on every radar with sweeps lately, and tapped, that
-   radar's own sweep drawn in its polar bins over the dimmed composites, with
-   rings of beam height (lib/SiteSweepManager.ts). Not
+/* Site mode: a mark on every radar, greyed where it has no sweeps lately,
+   and tapped, that radar's own sweep drawn in its polar bins over the
+   dimmed composites, with rings of beam height (lib/SiteSweepManager.ts). Not
    in a screenshot, which is of the composites. */
 const siteMarks = makeRadarSiteMarks();
 const siteSweep = makeSiteSweepLayer();
@@ -1367,15 +1376,30 @@ lm.forEachMap((map) => {
     }
     if (sections.handleAt(map, event.pixel as [number, number])) return;
     /* A radar's mark opens it in site mode, before anything under it: the
-       mark is a fixed place, and a storm passing over it is tapped beside it. */
+       mark is a fixed place, and a storm passing over it is tapped beside it.
+       Tapped again, the open radar closes, as its tray's close does; a greyed
+       radar's page likewise. */
     if (siteMarks.layer.getVisible()) {
       const radar = map.forEachFeatureAtPixel(
         event.pixel,
-        (feature) => feature.get("radarSite") as string | undefined,
+        (feature) => {
+          const code = feature.get("radarSite") as string | undefined;
+          return code ? { code, unavailable: feature.get("unavailable") === true } : undefined;
+        },
         { layerFilter: (layer) => layer === siteMarks.layer, hitTolerance: 4 },
       );
+      if (radar?.unavailable) {
+        if (get(unavailableRadarInfo) === radar.code) {
+          unavailableRadarInfo.set(null);
+          return;
+        }
+        radarInfoOpen.set(false);
+        unavailableRadarInfo.set(radar.code);
+        return;
+      }
       if (radar) {
-        siteSweeps.open(radar);
+        if (get(siteMode)?.site === radar.code) siteSweeps.close();
+        else siteSweeps.open(radar.code);
         return;
       }
     }
@@ -1913,6 +1937,15 @@ if (postInitCb) postInitCb(lm);
       <svelte:component this={RadarInfo} code={$siteMode.site} {info}
         on:close={() => radarInfoOpen.set(false)}
         on:explain={() => { radarInfoOpen.set(false); radarExplainerOpen.set(true); }} />
+    </Lazy>
+  {/key}
+{:else if $unavailableRadarInfo}
+  <!-- A greyed mark's radar: its page alone, saying why there is nothing to open. -->
+  {#key `${$unavailableRadarInfo}:${$locale}`}
+    <Lazy load={loadRadarInfo($unavailableRadarInfo, $locale)} floating let:module={[{ default: RadarInfo }, info]}>
+      <svelte:component this={RadarInfo} code={$unavailableRadarInfo} {info} unavailable
+        on:close={() => unavailableRadarInfo.set(null)}
+        on:explain={() => { unavailableRadarInfo.set(null); radarExplainerOpen.set(true); }} />
     </Lazy>
   {/key}
 {/if}
