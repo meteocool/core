@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { crc32, deflateSync } from "node:zlib";
 import {
-  DECK_BASE_GLSL, DECK_CEILING_M, DECK_STEP_M, deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
+  cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_CIRRUS, DECK_STEP_M, deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
   deckTiles, deckZoom,
 } from "../../src/lib/cloudDeck.ts";
 import { decodeValuePng } from "../../src/lib/valuePng.ts";
@@ -158,4 +158,29 @@ test("the shader works the base out from the same numbers", () => {
     assert.ok(DECK_BASE_GLSL.includes(number), number);
   }
   assert.equal(DECK_CEILING_M, 255 * 64);
+});
+
+test("a top high enough to be ice cloud is cirrus, a veil the sky shows through", () => {
+  // Munich's 2.6 km stratocumulus and a 5 km altostratus stay solid.
+  assert.equal(cirrusShare(2600), 0);
+  assert.equal(cirrusShare(DECK_CIRRUS.fromM), 0);
+  // The winter sky that greyed out a flight at every level: cirrus at 9 km.
+  assert.equal(cirrusShare(9000), 1);
+  assert.equal(cirrusShare(DECK_CIRRUS.fullM), 1);
+  // Between, it turns from one into the other, smoothly.
+  assert.equal(cirrusShare((DECK_CIRRUS.fromM + DECK_CIRRUS.fullM) / 2), 0.5);
+  assert.ok(DECK_CIRRUS.opacity > 0 && DECK_CIRRUS.opacity < 0.5);
+});
+
+test("the shader turns a deck into cirrus from the same numbers", () => {
+  assert.ok(DECK_BASE_GLSL.includes(`smoothstep(${DECK_CIRRUS.fromM.toFixed(1)}, ${DECK_CIRRUS.fullM.toFixed(1)}, top)`));
+  assert.ok(DECK_BASE_GLSL.includes(`CIRRUS_OPACITY = ${DECK_CIRRUS.opacity.toFixed(2)}`));
+});
+
+test("a deck's cirrus sheet is first looked for at the middle of its veils, on average", () => {
+  // Two texels of cirrus, tops at 9 and 11 km, each a veil 1.5 km deep; one of Munich's low deck, which is not cirrus.
+  const [nine, eleven] = [Math.round(9000 / DECK_STEP_M), Math.round(11000 / DECK_STEP_M)];
+  const { cirrusM } = deckMosaic([new Uint8Array([nine, eleven, MUNICH_TOP, 0]), null, null, null], 2);
+  assert.equal(cirrusM, ((nine + eleven) * DECK_STEP_M) / 2 - 750);
+  assert.equal(deckMosaic([new Uint8Array([MUNICH_TOP, 0, 0, 0]), null, null, null], 2).cirrusM, 0);
 });

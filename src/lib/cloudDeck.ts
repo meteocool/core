@@ -7,7 +7,8 @@
  * empty and the satellite's is full. Its tiles (`height-64m-u8`) say how high
  * the cloud's top is over each place, in 64 m steps above the sea, and
  * nothing of where the cloud begins. So the deck is drawn from a base made
- * up here (`deckBaseM`) to the top it measured, opaque and white.
+ * up here (`deckBaseM`) to the top it measured: opaque and white, or a
+ * streaked veil where the top is high enough to be cirrus (`DECK_CIRRUS`).
  *
  * The arithmetic is here, free of the map and of WebGL, so it can be stated
  * in a test: which tiles round the aircraft (`deckBlock`), how they are put
@@ -58,14 +59,36 @@ export function deckBaseM(topM: number, stationM: number): number {
   return Math.min(Math.max(stationM, topM - deckDepthM(topM)), topM - DECK_THINNEST_M);
 }
 
-/** `deckDepthM` and `deckBaseM` in GLSL, for the pass that draws the deck, from the same numbers. */
+/**
+ * High cloud, drawn as cirrus. A top this high is ice cloud: cirrus,
+ * cirrostratus, a storm's anvil spreading out. Seen from under it, the sky
+ * shows through, which a solid slab took away: a flight under a winter sky
+ * of cirrus at 9 km had a grey ceiling at every level it could reach.
+ *
+ * A top up to `fromM` is solid as before; from there to `fullM` it turns
+ * into a veil, which lets through all but `opacity` of what is behind it,
+ * more and less from streak to streak.
+ */
+export const DECK_CIRRUS = { fromM: 6000, fullM: 8000, opacity: 0.3 } as const;
+
+/** How far a deck with its top at `topM` is cirrus, 0 (solid) to 1 (a veil); smoothed, as GLSL's `smoothstep`. */
+export function cirrusShare(topM: number): number {
+  const t = Math.min(Math.max((topM - DECK_CIRRUS.fromM) / (DECK_CIRRUS.fullM - DECK_CIRRUS.fromM), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** `deckDepthM`, `deckBaseM` and `cirrusShare` in GLSL, for the pass that draws the deck, from the same numbers. */
 export const DECK_BASE_GLSL = `
 float deckDepth(float top) {
   return ${DECK_DEPTHS.slice(0, -1).map(({ below, depthM }) => `top < ${below.toFixed(1)} ? ${depthM.toFixed(1)} : `).join("")}${DECK_DEPTHS[DECK_DEPTHS.length - 1].depthM.toFixed(1)};
 }
 float deckBase(float top, float station) {
   return min(max(station, top - deckDepth(top)), top - ${DECK_THINNEST_M.toFixed(1)});
-}`;
+}
+float cirrusShare(float top) {
+  return smoothstep(${DECK_CIRRUS.fromM.toFixed(1)}, ${DECK_CIRRUS.fullM.toFixed(1)}, top);
+}
+const float CIRRUS_OPACITY = ${DECK_CIRRUS.opacity.toFixed(2)};`;
 
 /** The tiles a deck is made of: the north-west one at zoom `z`, XYZ, and `DECK_TILES` each way from it. */
 export interface DeckBlock {
@@ -154,6 +177,8 @@ export interface CloudDeck {
   bounds: [number, number, number, number];
   /** Its highest top, metres above the sea: as high as the deck reaches. */
   highestM: number;
+  /** The middle of its cirrus sheet, on average, metres above the sea: the sheet's height where no top says otherwise; 0 with no cirrus. */
+  cirrusM: number;
   /** What its source's licence asks to be shown wherever it is drawn. */
   credit: string;
 }
@@ -170,10 +195,11 @@ export interface CloudDeck {
  */
 export function deckMosaic(
   tiles: ReadonlyArray<Uint8Array | null>, size: number,
-): { texels: Uint8Array; size: number; highestM: number } {
+): { texels: Uint8Array; size: number; highestM: number; cirrusM: number } {
   const width = size * DECK_TILES;
   const texels = new Uint8Array(width * width * 2);
   let highest = 0;
+  let [veil, veils] = [0, 0];
   tiles.forEach((tile, at) => {
     if (!tile) return;
     const [left, top] = [(at % DECK_TILES) * size, Math.floor(at / DECK_TILES) * size];
@@ -185,6 +211,11 @@ export function deckMosaic(
         texels[into + column * 2] = step;
         texels[into + column * 2 + 1] = 255;
         if (step > highest) highest = step;
+        const topM = step * DECK_STEP_M;
+        if (cirrusShare(topM) > 0) {
+          veil += topM - deckDepthM(topM) / 2;
+          veils += 1;
+        }
       }
     }
   });
@@ -209,5 +240,5 @@ export function deckMosaic(
       if (count) texels[at] = Math.round(sum / count);
     }
   }
-  return { texels, size: width, highestM: highest * DECK_STEP_M };
+  return { texels, size: width, highestM: highest * DECK_STEP_M, cirrusM: veils ? veil / veils : 0 };
 }
