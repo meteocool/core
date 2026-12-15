@@ -57,11 +57,42 @@ export function groundTileAt(under: readonly GroundTile[], x: number, y: number)
   return null;
 }
 
-/** The ground's height there as the map has it, metres before any exaggeration; null where it draws none, or has not got its heights yet. */
+/** How many squares across a terrain tile the map draws its ground in (MapLibre's `Terrain.meshSize`). */
+export const TERRAIN_MESH = 128;
+
+/**
+ * A terrain tile's height at a point, 0 to 1 across it, as the map draws
+ * it: its heights read at the corners of the squares it is drawn in, and
+ * flat between them, each square two triangles cut from its north-west
+ * corner to its south-east. Its heights are finer than the squares, and
+ * read between their corners they were not what was drawn: on a river
+ * between steep banks the ground drawn runs straight from bank to bank, tens
+ * of metres over the heights at the river's middle, and water put on those
+ * was under the ground.
+ */
+export function meshHeight(sampler: (x: number, y: number, extent: number) => number, x: number, y: number, mesh = TERRAIN_MESH): number {
+  const across = Math.min(Math.max(x, 0), 1) * mesh;
+  const down = Math.min(Math.max(y, 0), 1) * mesh;
+  const column = Math.min(Math.floor(across), mesh - 1);
+  const row = Math.min(Math.floor(down), mesh - 1);
+  const east = across - column;
+  const south = down - row;
+  // 1 as the extent: a corner's place in the tile, 0 to 1.
+  const corner = (i: number, j: number) => sampler(Math.min(i / mesh, 0.99999), Math.min(j / mesh, 0.99999), 1);
+  const northWest = corner(column, row);
+  const southEast = corner(column + 1, row + 1);
+  if (south >= east) {
+    const southWest = corner(column, row + 1);
+    return northWest + south * (southWest - northWest) + east * (southEast - southWest);
+  }
+  const northEast = corner(column + 1, row);
+  return northWest + east * (northEast - northWest) + south * (southEast - northEast);
+}
+
+/** The ground's height there as the map draws it, metres before any exaggeration; null where it draws none, or has not got its heights yet. */
 export function groundAt(under: readonly GroundTile[], x: number, y: number): number | null {
   const tile = groundTileAt(under, x, y);
   if (!tile?.sampler) return null;
   const scale = 2 ** tile.z;
-  // 1 as the extent: the point's place in its tile, 0 to 1.
-  return tile.sampler(Math.min(x * scale - tile.x, 0.99999), Math.min(y * scale - tile.y, 0.99999), 1);
+  return meshHeight(tile.sampler, x * scale - tile.x, y * scale - tile.y);
 }

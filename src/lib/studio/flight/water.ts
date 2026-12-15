@@ -45,7 +45,7 @@ import { SUN_DIRECTION } from "../../../layers/scenicPass";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
 import { cameraOf } from "../../drawOrder";
 import { drapeAnchor, isHandheld } from "../../gpuBudget";
-import { groundAt, groundTileAt, groundUnder, sameGround, type GroundTile } from "./waterGround";
+import { groundAt, groundTileAt, groundUnder, meshHeight, sameGround, type GroundTile } from "./waterGround";
 import { heightsOf, piecesOf, surfaceHeights, type Piece, type WaterFeature } from "./waterMesh";
 
 export const FLIGHT_WATER = "flight-water";
@@ -67,6 +67,24 @@ const WITH_SEA = true;
  * between them, the land would show through the water in specks there.
  */
 const LIFT_M = 2 * VERTICAL_SCALE;
+
+/**
+ * How much higher than it is the water is taken to be where it meets the
+ * ground drawn in front of or over it, as a share of its distance from the
+ * eye. Its corners are on the ground as the map draws it (`meshHeight`), but
+ * between them, a sixteenth of a tile apart, that ground is its own: on a
+ * coast it rises where the basemap's shore says sea, and on a river between
+ * steep banks it bulges over the water. There it hid the water, and the sea
+ * round an island showed in grey shards, a river in pieces. The further off,
+ * the coarser the ground the map draws, and the higher it rose: up to a
+ * thousandth of the distance and a little more.
+ *
+ * Moved towards the eye along its own line of sight, the water is drawn
+ * where it was on the screen, and only wins against the ground as though it
+ * lay this much higher: a few pixels' worth of height, which a low bank in
+ * front of the water gives up to it, and no more.
+ */
+const RISE = 0.0015;
 
 /**
  * How far each tile's water reaches into its neighbours', in a tile's units
@@ -109,15 +127,25 @@ const GUST_CELLS = 64;
 
 /**
  * The waves, each as how many of it fit across the pattern east and north
- * (the way it runs and its length: 48 m down to 2.3 m) and its steepness.
- * Mostly one way, as the wind sends them, spread forty degrees or so either
- * side. The short ones are the steep ones, as on real water; long ones as
- * steep, seen from a few thousand feet, drew a lattice across the glitter.
+ * (the way it runs and its length), its steepness and where it starts: the
+ * longest first, 60 m, down to 2 m. Mostly one way, as the wind sends them,
+ * spread forty-five degrees or so either side, no two the same way, each
+ * starting at a phase of its own. Eight drew a lattice up close, the few that
+ * were seen crossing in a weave, and the gusts that broke it up each wave in
+ * its own patches left the glitter in blots: sixteen sum to a surface with no
+ * pattern in it. The short ones are the steep ones, as on real water; long
+ * ones as steep, seen from a few thousand feet, drew a lattice across the
+ * glitter.
  */
-const WAVES: ReadonlyArray<readonly [number, number, number]> = [
-  [504, 90, 0.012], [648, -453, 0.016], [990, 831, 0.022], [1899, -510, 0.028],
-  [1350, 2892, 0.034], [2763, -3948, 0.04], [6549, 3054, 0.042], [10644, -930, 0.04],
-];
+const WAVES: ReadonlyArray<readonly [number, number, number, number]> = Array.from({ length: 16 }, (_, index) => {
+  const share = index / 15;
+  const length = 60 * (2 / 60) ** share;
+  // The golden angle: each wave's way far from the one before's, and from all the others'.
+  const angle = 0.17 + 0.78 * Math.sin(index * 2.39996);
+  const east = Math.round((PATTERN_M * Math.cos(angle)) / length);
+  const north = Math.round((PATTERN_M * Math.sin(angle)) / length);
+  return [east, north, 0.009 + 0.023 * share, ((index * 0.618034) % 1) * 2 * Math.PI] as const;
+});
 
 /** How rough the water is beside its waves, as a mean square slope: a light breeze's (Cox and Munk). */
 const ROUGH = 0.006;
@@ -127,6 +155,8 @@ uniform mat4 uMatrix;
 uniform float uUnit;
 uniform vec2 uPhase;
 uniform vec3 uEye;
+// The eye as the corners are given: in the tile's units east and south, and metres up.
+uniform vec3 uEyeTile;
 // A corner of the water: east and south of its tile's corner in the tile's units, and how high, metres as drawn.
 in vec3 aPosition;
 // Where it is in the ripples' pattern, metres east and north.
@@ -138,13 +168,19 @@ void main() {
   vec3 here = vec3(aPosition.x * uUnit, -aPosition.y * uUnit, aPosition.z);
   vAt = here.xy + uPhase;
   vToEye = uEye - here;
-  gl_Position = uMatrix * vec4(aPosition, 1.0);
-  vDistance = gl_Position.w;
+  vDistance = (uMatrix * vec4(aPosition, 1.0)).w;
+  // As near the eye as RISE higher would bring it, along the line to it: the same pixel, nearer.
+  float above = vToEye.z;
+  float nearer = above > 0.0 ? min(${RISE} * length(vToEye) / above, 0.5) : 0.0;
+  gl_Position = uMatrix * vec4(mix(aPosition, uEyeTile, nearer), 1.0);
 }`;
 
 /** The water's look, with `waves` of `WAVES` drawn and the rest left to its roughness. */
 function fragment(waves: number): string {
-  const list = WAVES.map(([east, north, steep]) => `vec3(${east.toFixed(1)}, ${north.toFixed(1)}, ${steep})`).join(", ");
+  const drawn = WAVES.slice(0, waves);
+  const list = drawn.map(([east, north, steep, start]) => `vec4(${east.toFixed(1)}, ${north.toFixed(1)}, ${steep.toFixed(4)}, ${start.toFixed(4)})`).join(", ");
+  // The waves left out are roughness only.
+  const left = WAVES.slice(waves).reduce((sum, [, , steep]) => sum + 0.5 * steep * steep, 0);
   return `#version 300 es
 precision highp float;
 in vec2 vAt;
@@ -164,7 +200,7 @@ out vec4 colour;
 
 const float TAU = 6.2831853;
 const float PATTERN = ${PATTERN_M.toFixed(1)};
-const vec3 WAVES[${WAVES.length}] = vec3[${WAVES.length}](${list});
+${drawn.length ? `const vec4 WAVES[${drawn.length}] = vec4[${drawn.length}](${list});` : ""}
 const vec3 SUNLIGHT = vec3(1.0, 0.96, 0.88);
 
 // A cell's own value, 0 to 1. In whole numbers: a float's remainder can come out a hair under 0, and a cell's value wildly wrong, in a speck.
@@ -195,26 +231,28 @@ void main() {
   // How many metres of water one pixel covers: finer waves than a few pixels are roughness, not waves.
   float footprint = max(length(dFdx(vAt)), length(dFdy(vAt)));
   // Gusts: patches a few hundred metres across, rougher or calmer, drifting
-  // downwind. Each wave is stronger in some patches than others, one half of
-  // them by the broad patches and the other by the fine: drawn as evenly as
-  // each other, a few waves crossing drew a lattice.
+  // downwind, and each wave a little stronger in some than in others, one
+  // half of them by the broad patches and the other by the fine. Lightly: as
+  // strong as the waves, they left the sun's glitter in blots.
   vec2 drift = vec2(4.0, 1.0) * uTime;
   float broad = noise((vAt - drift) / ${(PATTERN_M / GUST_CELLS).toFixed(1)}, ${GUST_CELLS});
   float fine = noise((vAt - drift * 0.7) / ${(PATTERN_M / GUST_CELLS / 2).toFixed(1)}, ${GUST_CELLS * 2});
-  float gust = 0.35 + 1.15 * (0.65 * broad + 0.35 * fine);
+  float gust = 0.8 + 0.4 * (0.65 * broad + 0.35 * fine);
+  // The crests bent a few metres this way and that, as no real wave runs straight for a kilometre.
+  vec2 at = vAt + (vec2(broad, fine) - 0.5) * 12.0;
   vec2 slope = vec2(0.0);
-  float rough = ${ROUGH};
-  for (int i = 0; i < ${WAVES.length}; i += 1) {
+  float rough = ${(ROUGH + left).toFixed(5)};
+  ${drawn.length ? `for (int i = 0; i < ${drawn.length}; i += 1) {
     vec2 k = WAVES[i].xy * (TAU / PATTERN);
     float wavenumber = length(k);
     float steep = WAVES[i].z;
-    float seen = ${waves} > i ? smoothstep(2.5, 7.0, TAU / wavenumber / footprint) : 0.0;
+    float seen = smoothstep(2.5, 7.0, TAU / wavenumber / footprint);
     // Deep water's waves: the longer, the faster.
-    float phase = dot(k, vAt) - sqrt(9.81 * wavenumber) * uTime;
-    float here = 0.2 + 1.6 * ((i & 1) == 0 ? broad : fine);
+    float phase = dot(k, at) - sqrt(9.81 * wavenumber) * uTime + WAVES[i].w;
+    float here = 0.6 + 0.8 * ((i & 1) == 0 ? broad : fine);
     slope += steep * seen * here * cos(phase) * k / wavenumber;
     rough += 0.5 * steep * steep * (1.0 - seen * seen);
-  }
+  }` : ""}
   rough *= gust;
   vec3 normal = normalize(vec3(-slope, 1.0));
   float facing = max(dot(normal, toEye), 0.0);
@@ -228,6 +266,8 @@ void main() {
   float facets = exp((c2 - 1.0) / (c2 * rough)) / (3.14159 * rough * c2 * c2);
   float glitter = 1.6 * facets * fresnel(dot(halfway, toEye)) / (4.0 * max(facing, 0.05)) * step(0.0, uSun.z);
 
+  // Brought down smoothly from bright to white rather than cut off at it: cut, the heart of the glitter was one flat white blot, its waves gone.
+  glitter = 2.0 * (1.0 - exp(-glitter / 2.0));
   vec3 lit = uBody.rgb * uBody.a * (1.0 - reflected) + sky(ray) * reflected + SUNLIGHT * glitter;
   float alpha = uBody.a * (1.0 - reflected) + reflected;
 
@@ -333,7 +373,7 @@ interface FeatureSource {
 export function wavesFor(quality: number, handheld: boolean): number | null {
   if (quality < 0.2) return null;
   if (quality < 0.4) return 0;
-  return handheld || quality < 0.7 ? 4 : WAVES.length;
+  return handheld || quality < 0.7 ? WAVES.length / 2 : WAVES.length;
 }
 
 export interface WaterLayer extends CustomLayerInterface {
@@ -363,8 +403,7 @@ function drawnTile(index: CoverageIndex, wrap: number, x: number, y: number) {
 export function drawnGround(index: CoverageIndex, exaggeration: number, wrap: number, x: number, y: number): number | null {
   const found = drawnTile(index, wrap, x, y);
   if (!found?.sampler) return null;
-  // 1 as the extent: the point's place in its tile, 0 to 1.
-  return found.sampler(Math.min(found.x, 0.99999), Math.min(found.y, 0.99999), 1) * exaggeration;
+  return meshHeight(found.sampler, found.x, found.y) * exaggeration;
 }
 
 function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
@@ -784,6 +823,7 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
         gl.uniform1f(uniform("uUnit"), unit / metre);
         gl.uniform2f(uniform("uPhase"), wrapped(originX / metre), wrapped(-originY / metre));
         gl.uniform3f(uniform("uEye"), (eyeX - originX) / metre, -(eyeY - originY) / metre, eyeZ / upward);
+        gl.uniform3f(uniform("uEyeTile"), (eyeX - originX) / unit, (eyeY - originY) / unit, eyeZ / upward);
         gl.bindVertexArray(tile.vertexArray);
         gl.drawElements(gl.TRIANGLES, tile.count, gl.UNSIGNED_INT, 0);
       }

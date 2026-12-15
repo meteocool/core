@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groundAt, groundTileAt, groundUnder, sameGround, type GroundTile } from "../../src/lib/studio/flight/waterGround.ts";
+import { groundAt, groundTileAt, groundUnder, meshHeight, sameGround, type GroundTile } from "../../src/lib/studio/flight/waterGround.ts";
 
 const tile = (z: number, x: number, y: number, height: number | null = 0, heights: unknown = "dem"): GroundTile => ({
   wrap: 0, z, x, y, heights, sampler: height === null ? null : () => height,
@@ -35,4 +35,19 @@ test("a point's height is the finest tile's there, and none where that one's is 
 test("a tile's heights are read at the point's place in it, 0 to 1", () => {
   const [under] = [[{ ...tile(2, 1, 3), sampler: (x: number, y: number, extent: number) => x * 10 + y + extent * 100 }]];
   assert.ok(Math.abs(groundAt(under, 0.375, 0.8125)! - (5 + 0.25 + 100)) < 1e-9);
+});
+
+test("the ground is read as the map draws it: at its mesh's corners, and flat between them", () => {
+  // A river's bed between banks 20 m high, narrower than the mesh's squares, which run from bank to bank over it.
+  const valley = (x: number) => (Math.abs(x - 0.5 / 4) < 0.01 ? 0 : 20);
+  const sampler = (x: number) => valley(x);
+  assert.equal(sampler(0.125), 0);
+  assert.equal(meshHeight(sampler, 0.125, 0.3, 4), 20);
+  // Between the corners, along the triangles the map cuts each square into: north-west to south-east.
+  const tilted = (x: number, y: number) => (x === 0.25 && y === 0 ? 8 : 0);
+  assert.equal(meshHeight(tilted, 0.2, 0.01, 4), 8 * (0.8 - 0.04));
+  assert.equal(meshHeight(tilted, 0.01, 0.2, 4), 0);
+  // Where the heights are a plane, the mesh is that plane.
+  const plane = (x: number, y: number) => 100 * x + 40 * y;
+  assert.ok(Math.abs(meshHeight(plane, 0.37, 0.81) - (37 + 32.4)) < 1e-9);
 });

@@ -156,6 +156,24 @@ export interface BasemapImagery {
 const IMAGERY = "imagery";
 
 /**
+ * The tiles' water, read by nothing drawn over the imagery but kept in them:
+ * a flight's water is cut from it (flight/water.ts). Past the tiles' last
+ * zoom MapLibre cuts each tile from the last zoom's, with only the layers of
+ * it a layer of the style reads; with none reading the water, the sea under
+ * a low aircraft came without it, and was not drawn. Never drawn itself: no
+ * map is ever that close.
+ */
+const WATER_KEPT: LayerSpecification = {
+  id: "water-kept",
+  type: "fill",
+  source: SOURCE,
+  "source-layer": "water",
+  minzoom: 23,
+  maxzoom: 24,
+  paint: { "fill-opacity": 0 },
+};
+
+/**
  * The imagery, drained as `muteTheme` drains a theme and for the same reason:
  * forests and fields in full colour are the storms' green and yellow.
  */
@@ -170,7 +188,7 @@ export function basemapStyle(theme: BasemapTheme, imagery?: BasemapImagery): Sty
     { id: "background", type: "background", paint: { "background-color": theme.earth } },
   ];
   if (imagery) {
-    layers.push({ id: IMAGERY, type: "raster", source: IMAGERY, paint: IMAGERY_PAINT });
+    layers.push({ id: IMAGERY, type: "raster", source: IMAGERY, paint: IMAGERY_PAINT }, WATER_KEPT);
   } else {
     pushFills(layers, theme);
   }
