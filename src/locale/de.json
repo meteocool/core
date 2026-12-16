@@ -148,6 +148,8 @@
   "lightning_in_view": "Blitze im Kartenausschnitt",
   "lightning_none": "Keine aktuellen Blitze in diesem Gebiet. ⚡️",
   "lightning_unavailable": "Statistik momentan nicht verfügbar.",
+  "lightning_summary_live": "{total, plural, one {# Einschlag} other {# Einschläge}} in den letzten {minutes} Minuten, Spitze {peak} pro Minute",
+  "lightning_summary_until": "{total, plural, one {# Einschlag} other {# Einschläge}} in den {minutes} Minuten bis {until}, Spitze {peak} pro Minute",
   "radar_no_coverage": "Hier noch kein Radar",
   "radar_no_coverage_body": "Das Live-Radar stammt von den Wetterdiensten Deutschlands, der Schweiz, Frankreichs, Tschechiens, Polens, Belgiens, der Slowakei, Litauens, Estlands, Irlands, Kroatiens, Dänemarks, der Niederlande, Finnlands, Schwedens und Norwegens und deckt deshalb nur diese Länder ab. Blitze und die Wettermodelle funktionieren weltweit.",
   "radar_no_coverage_body_us": "Das Live-Radar stammt von den Wetterdiensten Deutschlands, der Schweiz, Frankreichs, Tschechiens, Polens, Belgiens, der Slowakei, Litauens, Estlands, Irlands, Kroatiens, Dänemarks, der Niederlande, Finnlands, Schwedens, Norwegens und der Vereinigten Staaten und deckt deshalb nur diese Länder ab. Blitze und die Wettermodelle funktionieren weltweit.",

@@ -760,6 +760,8 @@
   "lightning_in_view": "Lightning in view",
   "lightning_none": "No recent lightning in this area. ⚡️",
   "lightning_unavailable": "Lightning counts aren't available right now.",
+  "lightning_summary_live": "{total, plural, one {# strike} other {# strikes}} in the last {minutes} minutes, peak {peak} per minute",
+  "lightning_summary_until": "{total, plural, one {# strike} other {# strikes}} in the {minutes} minutes ending {until}, peak {peak} per minute",
   "radar_no_coverage": "No radar here yet",
   "radar_no_coverage_body": "Live radar comes from the weather services of Germany, Switzerland, France, Czechia, Poland, Belgium, Slovakia, Lithuania, Estonia, Ireland, Croatia, Denmark, the Netherlands, Finland, Sweden and Norway, so it only covers those countries. Lightning and the forecast models work worldwide.",
   "radar_no_coverage_body_us": "Live radar comes from the weather services of Germany, Switzerland, France, Czechia, Poland, Belgium, Slovakia, Lithuania, Estonia, Ireland, Croatia, Denmark, the Netherlands, Finland, Sweden, Norway and the United States, so it only covers those countries. Lightning and the forecast models work worldwide.",

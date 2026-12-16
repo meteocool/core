@@ -26,7 +26,7 @@ import type { EventsKey } from "ol/events";
 import { fromExtent } from "ol/geom/Polygon";
 import { fetchLightningStats } from "../api";
 import { LightningColors } from "../colormaps";
-import { yTickLabel } from "../lib/lightningChart";
+import { lightningSummary, yTickLabel } from "../lib/lightningChart";
 import { archiveStep, mapTapped, sharedActiveCap } from "../stores";
 import { format } from "date-fns";
 import { reverseGeocode, scaleForZoom } from "../lib/reverseGeocode";
@@ -44,6 +44,8 @@ let chart;
 let loading = true;
 let unavailable = false;
 let noLightning = false;
+let bins: number[] = [];
+let binsUntil: number | null = null;
 /** No 2D context to draw the counts on; see `canvasInit`. */
 let cannotDraw = false;
 let delayedLoader: ReturnType<typeof setTimeout> | null = null;
@@ -115,8 +117,34 @@ $: title = placeName
   ? $_("lightning_in", { values: { place: placeName } })
   : $_("lightning_in_view");
 
+function clearTooltip() {
+  if (!chart) return;
+  chart.setActiveElements([]);
+  chart.tooltip?.setActiveElements([], { x: 0, y: 0 });
+}
+
+function clearPlot() {
+  if (!chart?.options.scales?.y) return;
+  chart.stop();
+  chart.data.datasets[0].data = Array(BINS).fill(0);
+  chart.options.scales.y.max = 0;
+  clearTooltip();
+  chart.update("none");
+  chart.clear();
+}
+
+function setUnavailable() {
+  noLightning = false;
+  unavailable = true;
+  bins = [];
+  binsUntil = null;
+  clearPlot();
+}
+
 function redraw(data: number[]) {
   if (!chart?.options.scales?.y) return;
+  chart.stop();
+  clearTooltip();
   chart.data.datasets[0].data = data;
   chart.options.scales.y.max = Math.max(...data);
   chart.update();
@@ -142,8 +170,7 @@ async function update() {
     // it cannot be drawn on and take the message back down.
     statsToken += 1;
     loading = false;
-    noLightning = true;
-    unavailable = true;
+    setUnavailable();
     return;
   }
   const polygon = viewportRing();
@@ -164,12 +191,20 @@ async function update() {
     const data = await fetchLightningStats(polygon, undefined, step ?? undefined);
     if (token !== statsToken) return;
     unavailable = false;
-    noLightning = data.bins.reduce((total, bin) => total + bin, 0) === 0;
-    if (!noLightning) redraw(data.bins);
+    const total = data.bins.reduce((sum, bin) => sum + bin, 0);
+    noLightning = total === 0;
+    if (noLightning) {
+      bins = [];
+      binsUntil = null;
+      clearPlot();
+    } else {
+      bins = [...data.bins];
+      binsUntil = step ?? null;
+      redraw(data.bins);
+    }
   } catch (error) {
     if (token !== statsToken) return;
-    noLightning = true;
-    unavailable = true;
+    setUnavailable();
     reportShown("lightning-stats", error);
   } finally {
     if (token === statsToken) loading = false;
@@ -188,20 +223,29 @@ function axisLabels(t: Translate, until: number | null = null): string[] {
 /** The step the counts end at in a past window, or null live. */
 $: countedUntil = $archiveStep;
 
-// Re-labelled when the language changes, since the chart outlives it.
+// Re-labelled when the language or step changes, since the chart outlives it.
+let lastAxisKey = "";
 $: if (chart) {
-  chart.data.labels = axisLabels($_, countedUntil);
-  chart.update();
+  const nextKey = `${$locale ?? ""}:${countedUntil ?? "live"}`;
+  if (nextKey !== lastAxisKey) {
+    lastAxisKey = nextKey;
+    chart.data.labels = axisLabels($_, countedUntil);
+    if ((chart.data.datasets[0].data as number[]).some(Boolean)) chart.update();
+  }
 }
 
 /* A window opened, left, or another step of it on screen: the counts are for another moment. */
 let countedFor: number | null | undefined;
-$: if (countedUntil !== countedFor) {
+subscriptions.push(archiveStep.subscribe((step) => {
   const first = countedFor === undefined;
-  countedFor = countedUntil;
+  countedFor = step;
   // Only on the lightning map, whose strip this is; switching to it asks anew.
-  if (!first && get(sharedActiveCap) === "lightning") update();
-}
+  if (!first && get(sharedActiveCap) === "lightning") {
+    loading = true;
+    clearTooltip();
+    void update();
+  }
+}));
 
 function canvasInit(elem: HTMLCanvasElement) {
   /* iOS stops handing out 2D contexts once the page's canvases have used up
@@ -215,10 +259,11 @@ function canvasInit(elem: HTMLCanvasElement) {
     update();
     return undefined;
   }
+  lastAxisKey = `${$locale ?? ""}:${countedUntil ?? "live"}`;
   chart = new Chart(context, {
     type: "bar",
     data: {
-      labels: axisLabels($_),
+      labels: axisLabels($_, countedUntil),
       datasets: [
         {
           data: Array(BINS).fill(0),
@@ -259,6 +304,9 @@ function canvasInit(elem: HTMLCanvasElement) {
       },
     },
   });
+  loading = true;
+  bins = [];
+  binsUntil = null;
   update();
   return {
     destroy() {
@@ -306,6 +354,8 @@ function attachMap(map: Map) {
       }
       statsToken += 1;
       loading = true;
+      chart?.stop();
+      clearTooltip();
     }),
     map.on("moveend", () => {
       /* Forgotten as soon as it fires. Held until the request it started came
@@ -343,6 +393,9 @@ $: {
   }
 }
 
+$: summary = bins.length ? lightningSummary(bins, $_, binsUntil) : "";
+$: hideCanvas = loading || noLightning || unavailable;
+
 </script>
 
 <style>
@@ -360,9 +413,6 @@ $: {
     display: block;
   }
 
-  .dim {
-    opacity: 0.4;
-  }
   /* The canvas keeps its box while the skeleton is up: Chart.js sizes itself
      from the element, and a display:none parent would measure it at zero and
      draw the first frame into a 0x0 canvas. */
@@ -388,13 +438,22 @@ $: {
     <div class="plot">
       {#if loading}
         <ChartSkeleton bars={BINS} />
+      {:else if unavailable}
+        <div class="empty" role="status">
+          {$_("lightning_unavailable")}
+        </div>
       {:else if noLightning}
-        <div class="empty">
-          {unavailable ? $_("lightning_unavailable") : $_("lightning_none")}
+        <div class="empty" role="status">
+          {$_("lightning_none")}
         </div>
       {/if}
-      <div class="canvas-wrap" class:hidden={loading} class:dim={noLightning || unavailable}>
-        <canvas use:canvasInit></canvas>
+      <div class="canvas-wrap" class:hidden={hideCanvas}>
+        <canvas
+          use:canvasInit
+          role={hideCanvas ? undefined : "img"}
+          aria-label={hideCanvas ? undefined : summary}
+          aria-hidden={hideCanvas ? "true" : undefined}
+        ></canvas>
       </div>
     </div>
   </DismissableStrip>
