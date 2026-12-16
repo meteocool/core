@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { addMessages, init, locale } from "svelte-i18n";
 import { get } from "svelte/store";
+import en from "../../src/locale/en.json";
 import { EMPTY_HEALTH, nextHealth } from "../../src/lib/apiHealth.ts";
+import { CATCH_UP_MIN_MS, INITIAL_CONNECTION } from "../../src/lib/connectionState.ts";
+import { cleanupConnectionStatus, initConnectionStatus } from "../../src/lib/connectionStatus.ts";
+import { DEGRADED_TTL_MS } from "../../src/lib/degraded.ts";
+import { cleanupDegradedStatus, initDegradedStatus } from "../../src/lib/degradedStatus.ts";
+import { registerPageHideCleanup } from "../../src/lib/lifecycle.ts";
+import { cleanupNetworkStatus, initNetworkStatus } from "../../src/lib/networkStatus.ts";
 import {
   cleanupRecovery, FIRST_PROBE_MS, initRecovery, noteTransientFailure, PROBE_MS,
 } from "../../src/lib/recovery.ts";
@@ -16,7 +24,9 @@ import {
   CLOCK_JUMP_MS, cleanupWakeup, initWakeup, isPageHidden, MIN_HIDDEN_MS, onVisibilityChange, onWake,
   WAKE_DEBOUNCE_MS, WATCHDOG_INTERVAL_MS, whenVisible,
 } from "../../src/lib/wakeup.ts";
-import { apiHealth, archiveWindow, serverStatus, socketDown } from "../../src/stores.ts";
+import {
+  apiHealth, archiveWindow, connectionStatus, degradedStatus, networkStatus, serverStatus, socketDown,
+} from "../../src/stores.ts";
 
 /**
  * Visibility gating across wakeup, statusFeed, recovery, and the live socket:
@@ -606,4 +616,222 @@ test("socketVisibility: handles hidden startup, brief hide, long hide, and nativ
   hiddenStartCtrl.onVisibilityChange(true);
   assert.equal(hiddenStartCtrl.isPausedForHidden(), false);
   assert.equal(startConnects, 1);
+});
+
+test("bfcache: persisted pagehide/pageshow restores wakeup, status polling, socket and offline tracking without duplicates", async (t) => {
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  addMessages("en", en);
+  void init({ fallbackLocale: "en", initialLocale: "en" });
+  void locale.set("en");
+  let online = true;
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      get onLine() {
+        return online;
+      },
+    },
+  });
+
+  const browser = setupBrowser(t, "visible");
+  cleanupWakeup();
+
+  let statusFetches = 0;
+  globalThis.fetch = (async () => {
+    statusFetches += 1;
+    return new Response(JSON.stringify({
+      server_time: Math.floor(Date.now() / 1000),
+      replay: false,
+      components: [],
+      notices: [],
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+
+  let activeIntervals = 0;
+  const origSetInterval = globalThis.setInterval;
+  const origClearInterval = globalThis.clearInterval;
+  globalThis.setInterval = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+    activeIntervals += 1;
+    return origSetInterval(fn, ms, ...args);
+  }) as typeof setInterval;
+  globalThis.clearInterval = ((id: ReturnType<typeof setInterval> | undefined) => {
+    if (id !== undefined) activeIntervals = Math.max(0, activeIntervals - 1);
+    return origClearInterval(id);
+  }) as typeof clearInterval;
+
+  t.after(() => {
+    globalThis.setInterval = origSetInterval;
+    globalThis.clearInterval = origClearInterval;
+    cleanupConnectionStatus();
+    cleanupDegradedStatus();
+    cleanupNetworkStatus();
+    connectionStatus.set(INITIAL_CONNECTION);
+    degradedStatus.set({ degraded: false, reasons: [] });
+    networkStatus.set({ online: true, effectiveType: null, isSlow: false });
+    if (prevNavDesc) Object.defineProperty(globalThis, "navigator", prevNavDesc);
+    else delete (globalThis as { navigator?: unknown }).navigator;
+  });
+
+  initNetworkStatus();
+  initDegradedStatus();
+  initConnectionStatus();
+  initWakeup();
+  initRecovery();
+  initStatusFeed();
+
+  const offPageHide = registerPageHideCleanup();
+  const win = window;
+  const onFeedHide = (event: unknown) => {
+    if (!(event as { persisted?: boolean } | undefined)?.persisted) cleanupStatusFeed();
+  };
+  win.addEventListener("pagehide", onFeedHide);
+  t.after(() => {
+    offPageHide();
+    win.removeEventListener("pagehide", onFeedHide);
+  });
+
+  let connected = true;
+  let connects = 0;
+  let disconnects = 0;
+  const socketCtrl = createSocketVisibilityController({
+    screenshot: false,
+    isSocketDown: () => get(socketDown),
+    isSocketConnected: () => connected,
+    setSocketDown: (down) => socketDown.set(down),
+    connectSocket: () => {
+      connects += 1;
+      connected = true;
+      socketCtrl.onSocketConnect();
+    },
+    disconnectSocket: () => {
+      disconnects += 1;
+      connected = false;
+      socketCtrl.socketLost();
+    },
+  });
+  const offVis = onVisibilityChange(socketCtrl.onVisibilityChange);
+  const offWake = onWake(() => {
+    socketCtrl.onWake();
+    void refreshStatus();
+  });
+  t.after(() => {
+    offVis();
+    offWake();
+    socketCtrl.destroy();
+  });
+
+  await settle();
+  assert.equal(get(connectionStatus).state, "online");
+  assert.equal(statusFetches, 1);
+  // degradedStatus (1) + wakeup watchdog (1) + statusFeed poll (1)
+  assert.equal(activeIntervals, 3);
+
+  // Navigate away into bfcache: pagehide with persisted=true keeps listeners intact.
+  browser.setVisibility("hidden");
+  browser.dispatchWindow("pagehide", { persisted: true });
+  await browser.tick(MIN_HIDDEN_MS);
+  assert.equal(disconnects, 1);
+  assert.equal(activeIntervals, 1, "watchdog and status poll stopped while hidden");
+
+  // Back restore: pageshow(persisted=true) when visibilityState is visible (even without visibilitychange).
+  browser.setVisibility("visible", false);
+  browser.dispatchWindow("pageshow", { persisted: true });
+  await settle();
+
+  assert.equal(browser.wakes.at(-1)?.reason, "bfcache restore");
+  assert.equal(connects, 1, "socket reconnected once on bfcache restore");
+  assert.equal(activeIntervals, 2, "watchdog resumed without duplicate intervals while statusFeed schedules remaining poll delay");
+  assert.equal(statusFetches, 2, "status polled once on restore");
+
+  // Once the remaining poll window elapses, statusFeed switches back to its steady interval.
+  for (let elapsed = 0; elapsed < POLL_MS; elapsed += WATCHDOG_INTERVAL_MS) {
+    await browser.tick(WATCHDOG_INTERVAL_MS);
+  }
+  assert.equal(statusFetches, 3, "statusFeed resumes periodic polling after restore");
+  assert.equal(activeIntervals, 3, "degraded + watchdog + statusFeed intervals active without duplicates");
+
+  // Taking the browser offline after Back must immediately transition connectionStatus to offline.
+  online = false;
+  browser.dispatchWindow("offline");
+  assert.equal(get(connectionStatus).state, "offline");
+
+  // Coming back online recovers to catching-up and fires a single wake after debounce window.
+  await browser.tick(WAKE_DEBOUNCE_MS);
+  online = true;
+  browser.dispatchWindow("online");
+  assert.equal(get(connectionStatus).state, "catching-up");
+  assert.equal(browser.wakes.at(-1)?.reason, "back online");
+  await browser.tick(3_000);
+  assert.equal(get(connectionStatus).state, "online");
+
+  // Second bfcache round-trip where connectivity drops while frozen in bfcache (no offline event).
+  await browser.tick(WAKE_DEBOUNCE_MS);
+  browser.setVisibility("hidden");
+  browser.dispatchWindow("pagehide", { persisted: true });
+  await browser.tick(MIN_HIDDEN_MS);
+  online = false;
+  browser.setVisibility("visible", false);
+  browser.dispatchWindow("pageshow", { persisted: true });
+  await settle();
+
+  assert.equal(get(connectionStatus).state, "offline", "pageshow refreshes navigator.onLine changed while in bfcache");
+  assert.equal(connects, 2);
+  assert.equal(activeIntervals, 2, "repeated bfcache restores do not stack watchdog intervals");
+
+  // Recover back online.
+  await browser.tick(WAKE_DEBOUNCE_MS);
+  online = true;
+  browser.dispatchWindow("online");
+  await browser.tick(3_000);
+  assert.equal(get(connectionStatus).state, "online");
+
+  // Persisted pagehide WITHOUT visibilitychange:
+  // 1) pageshow settles catching-up -> online once CATCH_UP_MIN_MS elapsed in bfcache,
+  //    and resets watchdog baseline so no duplicate clock-jump wake fires.
+  await browser.tick(WAKE_DEBOUNCE_MS);
+  online = false;
+  browser.dispatchWindow("offline");
+  online = true;
+  browser.dispatchWindow("online");
+  assert.equal(get(connectionStatus).state, "catching-up");
+
+  await browser.tick(WAKE_DEBOUNCE_MS);
+  const wakesBeforeFreeze = browser.wakes.length;
+  browser.dispatchWindow("pagehide", { persisted: true });
+  t.mock.timers.setTime(Date.now() + CATCH_UP_MIN_MS + CLOCK_JUMP_MS + WATCHDOG_INTERVAL_MS);
+  browser.dispatchWindow("pageshow", { persisted: true });
+  await settle();
+
+  assert.equal(browser.wakes.length, wakesBeforeFreeze + 1);
+  assert.equal(browser.wakes.at(-1)?.reason, "bfcache restore");
+  assert.equal(get(connectionStatus).state, "online", "pageshow settles catching-up once deadline elapsed in bfcache");
+
+  await browser.tick(WATCHDOG_INTERVAL_MS + 1000);
+  assert.equal(browser.wakes.length, wakesBeforeFreeze + 1, "watchdog does not fire duplicate clock-jump wake after bfcache restore");
+
+  // 2) pageshow refreshes expired degraded state immediately when DEGRADED_TTL_MS elapsed in bfcache.
+  await browser.tick(WAKE_DEBOUNCE_MS);
+  apiHealth.update((health) => nextHealth(health, "/v3/radar/timeseries", new Error("500")));
+  assert.equal(get(degradedStatus).degraded, true);
+  assert.equal(get(connectionStatus).state, "degraded");
+
+  browser.dispatchWindow("pagehide", { persisted: true });
+  t.mock.timers.setTime(Date.now() + DEGRADED_TTL_MS + 1000);
+  browser.dispatchWindow("pageshow", { persisted: true });
+  await settle();
+
+  assert.equal(get(degradedStatus).degraded, false, "pageshow refreshes expired degraded state immediately");
+  assert.equal(get(connectionStatus).state, "catching-up", "clearing degraded transitions connectionStatus to catching-up");
+  await browser.tick(CATCH_UP_MIN_MS + 500);
+  assert.equal(get(connectionStatus).state, "online");
+
+  // Final unload (persisted=false) tears everything down cleanly.
+  const wakesBeforeUnload = browser.wakes.length;
+  browser.dispatchWindow("pagehide", { persisted: false });
+  assert.equal(activeIntervals, 0, "final unload clears all intervals");
+  online = false;
+  browser.dispatchWindow("offline");
+  assert.equal(get(connectionStatus).state, "online", "cleaned-up listeners ignore post-unload events");
+  browser.dispatchWindow("pageshow", { persisted: true });
+  assert.equal(browser.wakes.length, wakesBeforeUnload);
 });

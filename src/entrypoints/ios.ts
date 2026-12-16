@@ -1,12 +1,13 @@
 import { registerServiceWorker } from "../lib/serviceWorker";
 import { mount } from "svelte";
-import { cleanupNetworkStatus, initNetworkStatus } from "../lib/networkStatus";
-import { cleanupRequestTiming, initRequestTiming } from "../lib/requestTiming";
-import { cleanupDegradedStatus, initDegradedStatus } from "../lib/degradedStatus";
-import { cleanupConnectionStatus, initConnectionStatus } from "../lib/connectionStatus";
-import { cleanupPageZoomGuard, initPageZoomGuard } from "../lib/pageZoom";
-import { cleanupWakeup, initWakeup } from "../lib/wakeup";
-import { cleanupRecovery, initRecovery } from "../lib/recovery";
+import { initNetworkStatus } from "../lib/networkStatus";
+import { initRequestTiming } from "../lib/requestTiming";
+import { initDegradedStatus } from "../lib/degradedStatus";
+import { initConnectionStatus } from "../lib/connectionStatus";
+import { initPageZoomGuard } from "../lib/pageZoom";
+import { initWakeup } from "../lib/wakeup";
+import { initRecovery } from "../lib/recovery";
+import { registerPageHideCleanup } from "../lib/lifecycle";
 import App from "../App.svelte";
 import { i18nReady } from "../locale/i18n";
 import { unsupportedBrowser } from "../lib/browserSupport";
@@ -31,15 +32,7 @@ initConnectionStatus();
 initPageZoomGuard();
 initWakeup();
 initRecovery();
-window.addEventListener("pagehide", () => {
-  cleanupNetworkStatus();
-  cleanupRequestTiming();
-  cleanupDegradedStatus();
-  cleanupConnectionStatus();
-  cleanupPageZoomGuard();
-  cleanupWakeup();
-  cleanupRecovery();
-});
+registerPageHideCleanup();
 
 // Held until the chosen language's strings are in (src/locale/i18n.ts),
 // so the first paint is not English for a moment before it switches. Not at

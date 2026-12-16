@@ -190,17 +190,22 @@ export function initWakeup() {
   }
   teardown.push(stopWatchdog);
 
+  const restoreVisible = () => {
+    const wasHidden = hiddenAt !== null;
+    hiddenAt = null;
+    expectedAt = Date.now() + WATCHDOG_INTERVAL_MS;
+    startWatchdog();
+    if (wasHidden) notifyVisibility(true);
+    runDeferred();
+  };
+
   /* Only a return from a real absence is a wake; see MIN_HIDDEN_MS. The
      deferred pokes run on any return, however short: they were put off, not
      judged unnecessary. */
   const back = (reason: string) => {
     if (isPageHidden()) return;
-    const wasHidden = hiddenAt !== null;
     const away = hiddenFor();
-    hiddenAt = null;
-    startWatchdog();
-    if (wasHidden) notifyVisibility(true);
-    runDeferred();
+    restoreVisible();
     if (away >= MIN_HIDDEN_MS) wake(`${reason} after ${Math.round(away / 1000)}s`, away);
   };
   const onVisibility = () => {
@@ -220,9 +225,13 @@ export function initWakeup() {
   teardown.push(() => document.removeEventListener("visibilitychange", onVisibility));
 
   // A bfcache restore is a page that was put away whole; its timers and socket
-  // have been frozen for however long, and the page itself cannot tell.
+  // have been frozen for however long, and the page itself cannot tell. Some
+  // browsers fire pageshow without visibilitychange, so restore visibility
+  // state, reset the watchdog baseline and flush any deferred pokes before waking.
   const onPageShow = (event: PageTransitionEvent) => {
-    if (event.persisted) wake("bfcache restore");
+    if (!event.persisted || isPageHidden()) return;
+    restoreVisible();
+    wake("bfcache restore");
   };
   window.addEventListener("pageshow", onPageShow);
   teardown.push(() => window.removeEventListener("pageshow", onPageShow));

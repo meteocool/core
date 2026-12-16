@@ -31,6 +31,7 @@ const signals: Readable<ConnectionSignals> = derived(
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let unsubscribe: (() => void) | null = null;
+let removePageShow: (() => void) | null = null;
 
 /** Step the machine on the signals as they are now. */
 export function refreshConnectionStatus(): void {
@@ -54,11 +55,20 @@ export function initConnectionStatus(): void {
   cleanupConnectionStatus();
   // Called at once with the signals as they are, which is the first step.
   unsubscribe = signals.subscribe(() => refreshConnectionStatus());
+  if (typeof window !== "undefined") {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) refreshConnectionStatus();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    removePageShow = () => window.removeEventListener("pageshow", onPageShow);
+  }
 }
 
 export function cleanupConnectionStatus(): void {
   unsubscribe?.();
   unsubscribe = null;
+  removePageShow?.();
+  removePageShow = null;
   if (timer !== null) clearTimeout(timer);
   timer = null;
 }

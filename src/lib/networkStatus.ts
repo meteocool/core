@@ -74,10 +74,15 @@ export function initNetworkStatus() {
   refreshNetworkStatus();
 
   const onChange = () => refreshNetworkStatus();
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (event.persisted) refreshNetworkStatus();
+  };
   window.addEventListener("online", onChange);
   window.addEventListener("offline", onChange);
+  window.addEventListener("pageshow", onPageShow);
   teardown.push(() => window.removeEventListener("online", onChange));
   teardown.push(() => window.removeEventListener("offline", onChange));
+  teardown.push(() => window.removeEventListener("pageshow", onPageShow));
 
   const connection = getConnection(currentNavigator()) as (Connection & EventTarget) | undefined;
   if (connection?.addEventListener) {

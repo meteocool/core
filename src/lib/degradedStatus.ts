@@ -71,6 +71,7 @@ export function refreshDegradedStatus() {
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let unsubscribe: (() => void) | null = null;
+let removePageShow: (() => void) | null = null;
 
 /**
  * Start tracking. Idempotent: the entrypoints and a hot reload can both reach
@@ -84,6 +85,11 @@ export function initDegradedStatus() {
   unsubscribe = apiHealth.subscribe(() => refreshDegradedStatus());
   if (typeof window === "undefined") return;
   timer = setInterval(refreshDegradedStatus, RECHECK_MS);
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (event.persisted) refreshDegradedStatus();
+  };
+  window.addEventListener("pageshow", onPageShow);
+  removePageShow = () => window.removeEventListener("pageshow", onPageShow);
 }
 
 export function cleanupDegradedStatus() {
@@ -91,4 +97,6 @@ export function cleanupDegradedStatus() {
   timer = null;
   unsubscribe?.();
   unsubscribe = null;
+  removePageShow?.();
+  removePageShow = null;
 }
