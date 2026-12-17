@@ -534,6 +534,8 @@ export interface AircraftState {
   /** How far the nose is slipped off the flight path, degrees, to the right of it positive; and how fast that is changing, degrees a second. */
   slip: number;
   slipRate?: number;
+  /** The storm's outflow the aircraft was last in, m/s east and north (`Environment.outflow`); none where it is not flown in one. */
+  outflow?: readonly [number, number];
 }
 
 /** The stick, the rudder and the throttle lever, each -1 to 1. */
@@ -594,6 +596,16 @@ export interface Environment {
    * of the flight changes. Still air where not said.
    */
   wind?: readonly [number, number] | null;
+  /**
+   * A storm's outflow (outflow.ts), m/s to the east and to the north, on
+   * top of `wind`. Unlike that it changes along the way, and a change of it
+   * is met as a real shear is: the aircraft's speed over the ground holds
+   * for the moment and the air's goes by, so a growing headwind is more
+   * airspeed, a growing tailwind less, and one from the side a slip; what
+   * the drag and the thrust then make of the airspeed brings the speed over
+   * the ground round after it. None where not said, and then no shear.
+   */
+  outflow?: readonly [number, number] | null;
 }
 
 /**
@@ -912,8 +924,33 @@ export function step(state: AircraftState, input: ControlInput, dt: number, env:
   return state.onGround ? roll(state, input, h, env) : fly(state, input, h, env);
 }
 
+/**
+ * The airspeed and the flight path through the air after the outflow round
+ * the aircraft has changed by so much, m/s east and north: what it met
+ * of it is taken off its velocity through the air, and its velocity over
+ * the ground is what it was.
+ */
+export function sheared(state: AircraftState, change: readonly [number, number]): AircraftState {
+  if (change[0] === 0 && change[1] === 0) return state;
+  const path = state.flightPath * RADIANS;
+  const course = state.track * RADIANS;
+  const level = state.tas * Math.cos(path);
+  const north = level * Math.cos(course) - change[1];
+  const east = level * Math.sin(course) - change[0];
+  const up = state.tas * Math.sin(path);
+  const across = Math.hypot(north, east);
+  const tas = Math.hypot(across, up);
+  if (tas < 1e-6) return state;
+  return {
+    ...state, tas, flightPath: Math.atan2(up, across) / RADIANS, track: across > 1e-9 ? wrap360(Math.atan2(east, north) / RADIANS) : state.track,
+  };
+}
+
 /** A step in the air. */
-function fly(state: AircraftState, input: ControlInput, h: number, env: Environment): AircraftState {
+function fly(was: AircraftState, input: ControlInput, h: number, env: Environment): AircraftState {
+  // The outflow's change since the last step, met as a shear; one first met, or met again after the ground, is no change.
+  const outflow = env.outflow ?? null;
+  const state = outflow && was.outflow ? sheared(was, [outflow[0] - was.outflow[0], outflow[1] - was.outflow[1]]) : was;
   const craft = env.airframe ?? AIRLINER;
   const autopilot = env.autopilot !== null;
   const gear = env.gear ?? 0;
@@ -1100,12 +1137,13 @@ function fly(state: AircraftState, input: ControlInput, h: number, env: Environm
   const altitude = state.altitude + verticalSpeed * h;
   const travelled = tas * Math.cos(flightPath * RADIANS) * h;
   // All of the above is through the air; the air itself goes with the wind, and takes the aircraft along over the ground.
-  const [lon, lat] = carried(destination(state.lon, state.lat, track, travelled), env.wind, h);
+  const air = outflow ? [(env.wind?.[0] ?? 0) + outflow[0], (env.wind?.[1] ?? 0) + outflow[1]] as const : env.wind;
+  const [lon, lat] = carried(destination(state.lon, state.lat, track, travelled), air, h);
 
   const flown: AircraftState = {
     lon, lat, altitude, heading, pitch, roll: rolled, tas, flightPath, track, throttle, spool, reverse, rollRate, pitchRate, flaps,
     spoilers, airUp, alphaWanted, onGround: false, autobrake: false, touchdown: null, crash: null, verticalSpeed, alpha, loadFactor,
-    stalled, alphaFloor: floor, slip, slipRate,
+    stalled, alphaFloor: floor, slip, slipRate, ...(outflow ? { outflow } : {}),
   };
   if (ground === null || altitude > ground) return flown;
 

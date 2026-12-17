@@ -575,7 +575,7 @@ onDestroy(() => {
 const WARNINGS = {
   terrain: "studio.flight.terrain", stall: "studio.flight.stall", overspeed: "studio.flight.overspeed", ice: "studio.flight.ice",
   gear: "studio.flight.gear_low", sink: "studio.flight.sink", bank: "studio.flight.bank",
-  flapsJammed: "studio.flight.flaps_jammed", gearJammed: "studio.flight.gear_jammed",
+  flapsJammed: "studio.flight.flaps_jammed", gearJammed: "studio.flight.gear_jammed", windshear: "studio.flight.windshear",
 } as const;
 </script>
 

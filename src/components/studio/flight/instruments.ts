@@ -73,7 +73,7 @@ export function radarColour(peakDbz: number): string | null {
 /** The primary flight display: attitude, speed and altitude tapes, vertical speed, heading, annunciators. */
 export function drawPfd(
   context: CanvasRenderingContext2D, width: number, height: number, telemetry: Telemetry,
-  flags: { autopilot: boolean; warp: boolean; recording: boolean; brake: boolean; pullUp?: boolean },
+  flags: { autopilot: boolean; warp: boolean; recording: boolean; brake: boolean; pullUp?: boolean; windshear?: boolean },
 ): void {
   const { state } = telemetry;
   context.fillStyle = "#05070a";
@@ -166,8 +166,13 @@ export function drawPfd(
   context.fillRect(-2.5, -2.5, 5, 5);
   context.restore();
 
-  // The ground ahead: the ground proximity warning, red across the horizon, as on an Airbus's display.
-  if (flags.pullUp) {
+  // Windshear, red in the same place, and first: it is flown out of before the ground is.
+  if (flags.windshear) {
+    context.fillStyle = "#05070a";
+    context.fillRect(centre - 42, middle + 26, 84, 18);
+    text(context, "WINDSHEAR", centre, middle + 35, { size: 13, colour: RED, weight: 800 });
+  } else if (flags.pullUp) {
+    // The ground ahead: the ground proximity warning, red across the horizon, as on an Airbus's display.
     context.fillStyle = "#05070a";
     context.fillRect(centre - 34, middle + 26, 68, 18);
     text(context, "PULL UP", centre, middle + 35, { size: 13, colour: RED, weight: 800 });

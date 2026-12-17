@@ -177,6 +177,10 @@ export function ecamOf(input: EcamInput): Ecam {
       case "sink":
         title("GPWS SINK RATE");
         break;
+      case "windshear":
+        title("WINDSHEAR");
+        warnings.push({ text: "-TOGA, PITCH UP", colour: "white" });
+        break;
       case "flapsJammed":
         title("F/CTL FLAPS LOCKED");
         break;

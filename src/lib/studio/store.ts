@@ -108,7 +108,7 @@ export const flightPlanAsked = writable<boolean>(false);
 export type FlightView = "cockpit" | "outside" | "clean";
 
 /** The warnings a flight sounds, by name; the flaps or the gear jammed where they are by too much air are two of them. */
-export type FlightWarning = "terrain" | "stall" | "overspeed" | "ice" | "gear" | "sink" | "bank" | "flapsJammed" | "gearJammed";
+export type FlightWarning = "terrain" | "stall" | "overspeed" | "ice" | "gear" | "sink" | "bank" | "flapsJammed" | "gearJammed" | "windshear";
 
 /**
  * Why a flight ended on the ground and not on its wheels (lib/studio/flight/physics.ts),

@@ -140,6 +140,8 @@ export interface CockpitGlass {
   hail: number;
   charge: number;
   frost?: number;
+  /** How cracked the windshield's outer pane is from hail (lib/studio/flight/hazards.ts), 0 to 1; whole where not said. */
+  crack?: number;
   /** Water drawn in full, or more cheaply for a device that is short of frames; in full where not said. */
   fine?: boolean;
 }
@@ -392,6 +394,8 @@ uniform float uSpeed;
 uniform float uWet;
 uniform float uHail;
 uniform float uCharge;
+// How cracked the outer pane is, 0 to 1.
+uniform float uCrack;
 // How much of the sun gets to the glass, how light the sky is, and lightning on it, 0 to 1 each.
 uniform float uSun;
 uniform float uDay;
@@ -656,6 +660,41 @@ void main() {
   // St Elmo's fire: short violet discharges finding their way over the glass; a few in a little charge, many in a lot.
   float pixel = length(fwidth(onGlass));
   if (uCharge > 0.01) light += stElmo(onGlass, pixel, uCharge);
+
+  // Cracks in the outer pane where hail struck it hardest: a star of cracks from each strike, wandering a little as glass breaks,
+  // and a ring broken here and there round it; more strikes and longer cracks the more cracked it is. Fine lines, grey where
+  // they bend the view away and bright where they catch the light, the sky's and the sun's, and lightning's.
+  if (uCrack > 0.01) {
+    vec2 g = onGlass / 0.3;
+    vec2 home = floor(g);
+    float lines = 0.0;
+    for (int j = -1; j <= 1; j += 1) {
+      for (int i = -1; i <= 1; i += 1) {
+        vec2 cell = home + vec2(float(i), float(j));
+        if (hash(cell + 51.0) > uCrack * 0.7) continue;
+        vec2 hit = (cell + 0.2 + 0.6 * vec2(hash(cell + 53.0), hash(cell + 57.0))) * 0.3;
+        vec2 d = onGlass - hit;
+        float r = length(d);
+        float reach = 0.3 * (0.4 + 0.6 * hash(cell + 59.0)) * (0.5 + 0.5 * uCrack);
+        if (r > reach) continue;
+        float turn = atan(d.y, d.x) + (noise(vec2(r * 60.0, hash(cell) * 40.0)) - 0.5) * 0.12;
+        float width = pixel + 0.0006;
+        for (int k = 0; k < 9; k += 1) {
+          float at = (float(k) + hash(cell + float(k) * 3.1)) * 0.6981;
+          float length_ = reach * (0.35 + 0.65 * hash(cell + float(k) * 7.3));
+          float off = r * abs(sin(turn - at));
+          lines = max(lines, (1.0 - smoothstep(0.0, width, off)) * step(0.0, cos(turn - at)) * (1.0 - smoothstep(length_ * 0.8, length_, r)));
+        }
+        float ring = reach * (0.25 + 0.15 * hash(cell + 61.0));
+        lines = max(lines, (1.0 - smoothstep(0.0, width, abs(r - ring))) * step(0.45, noise(vec2(turn * 3.0, hash(cell) * 9.0))));
+        // Where it struck, the glass crushed white.
+        lines = max(lines, 1.0 - smoothstep(0.004, 0.012 + pixel, r));
+      }
+    }
+    float a = lines * 0.7;
+    vec3 caught = sky * 0.4 + uSunTone * vec3(1.0, 0.97, 0.9) * uSun * (0.1 + pow(toward, 3.0) * 0.8) + vec3(0.85, 0.9, 1.0) * uBolt * 0.5;
+    colour = vec4(caught * a + colour.rgb * (1.0 - a), a + colour.a * (1.0 - a));
+  }
 
   // The water over the glass.
   colour = vec4(water.rgb + colour.rgb * (1.0 - water.a), water.a + colour.a * (1.0 - water.a));
@@ -1593,6 +1632,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       webgl.uniform1f(uniform(glass, "uWet"), onGlass.wet);
       webgl.uniform1f(uniform(glass, "uHail"), onGlass.hail);
       webgl.uniform1f(uniform(glass, "uCharge"), onGlass.charge);
+      webgl.uniform1f(uniform(glass, "uCrack"), onGlass.crack ?? 0);
       webgl.uniform1f(uniform(glass, "uSun"), view.sunlight ?? 1);
       webgl.uniform1f(uniform(glass, "uDay"), view.daylight ?? 1);
       webgl.uniform1f(uniform(glass, "uBolt"), view.lightning ?? 0);

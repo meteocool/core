@@ -57,12 +57,20 @@ export interface FlightSettings {
    * with no switch of its own yet; nothing without `realNight`.
    */
   aircraftLights: boolean;
+  /**
+   * Storms that act on the flight as they look: a heavy core's downburst
+   * and its outflow along the ground, with the windshear warning; lightning
+   * striking the aircraft; hail damaging it (outflow.ts, hazards.ts). A
+   * trial, with no switch of its own yet.
+   */
+  stormHazards: boolean;
 }
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
   realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false,
+  stormHazards: false,
 };
 
 /** What the settings are kept under. */

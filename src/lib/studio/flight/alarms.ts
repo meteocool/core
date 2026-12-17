@@ -38,6 +38,8 @@ const KINDS: Record<FlightWarning, AlarmKind> = {
   stall: { level: "warning", chime: null },
   terrain: { level: "warning", chime: null },
   sink: { level: "warning", chime: null },
+  // Its own sound is a voice saying it three times, which there is no recording of: it is seen, not heard.
+  windshear: { level: "warning", chime: null },
   // The bank angle is called, and lights nothing.
   bank: { level: null, chime: null },
   ice: { level: "caution", chime: "single" },

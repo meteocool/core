@@ -126,6 +126,8 @@ export interface Air {
   severity: number;
   /** How fast the air itself rises (or, negative, sinks), m/s. */
   draft: number;
+  /** Of that, how fast the rain drags it down, m/s: what a storm's outflow (outflow.ts) has in its place where it is flown. */
+  sinking: number;
   /** What goes past the windows, 0 to 1 each: cloud, rain, hail, ice crystals. */
   cloud: number;
   rain: number;
@@ -200,6 +202,7 @@ export function airAt(
     turbulence,
     severity,
     draft: rising - sinking,
+    sinking,
     cloud,
     rain: wet * (1 - frozen),
     hail: ramp(here, 53, 62),

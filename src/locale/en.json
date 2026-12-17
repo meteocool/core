@@ -650,6 +650,7 @@
       },
       "gear_low": "TOO LOW  GEAR",
       "sink": "SINK RATE",
+      "windshear": "WINDSHEAR",
       "help": "Controls",
       "help_title": "Show or hide the controls · H",
       "speed_hint": {

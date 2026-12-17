@@ -89,6 +89,9 @@ import { merged } from "./controls";
 import { NO_INPUT } from "./physics";
 import type { ControlInput } from "./physics";
 import { lookedAlong } from "./view";
+import { NO_SHEAR, OUTFLOW_TOP_M, outflowAt, readOutflow, shearStep } from "./outflow";
+import type { OutflowAir, OutflowField, ShearMemory } from "./outflow";
+import { cracked, hailDose, SCREENS_OUT_S, STRIKE_DAMAGE, STRIKE_DROPS_AP, strikeChance, strikeNow } from "./hazards";
 import { easeLevers, leverTargets, LEVERS_AT_REST } from "./levers";
 import { FAN_EXPOSURE_S, FAN_SHOWN_DEG_S, fanSpeed } from "./model";
 import type { Levers } from "./levers";
@@ -525,6 +528,20 @@ export class Pilot {
   /** The wind round the aircraft (wind.ts), asked for while the reader has it on (settings.ts `realWind`). */
   private readonly wind = new FlightWind();
   private realWind = false;
+  /**
+   * Storms acting on the flight (settings.ts `stormHazards`): the columns of
+   * rain round the aircraft, read with each slow look round, and the outflow
+   * they make where it is (outflow.ts); the windshear warning's memory; the
+   * last lightning strike on the aircraft, when (seconds flown) and its
+   * number; and the hail met so far (hazards.ts).
+   */
+  private stormHazards = false;
+  private outflowField: OutflowField | null = null;
+  private outflowNow: OutflowAir | null = null;
+  private shear: ShearMemory = NO_SHEAR;
+  private struckAt: { time: number; seed: number } | null = null;
+  private shearWarning = false;
+  private hailMet = 0;
   /** The satellite's cloud deck as it is drawn, for what the aircraft meets of it (deckShape.ts); null for none. */
   private deck: CloudDeck | null = null;
   /** How much of the deck's cloud it is in, eased. */
@@ -691,6 +708,8 @@ export class Pilot {
       // Switched off, the aircraft flies in still air again at once.
       this.realWind = settings.realWind;
       if (!settings.realWind) this.wind.rest();
+      this.stormHazards = settings.stormHazards;
+      if (!settings.stormHazards) this.calmStorms();
       this.relight();
     });
     document.addEventListener("visibilitychange", this.hidden);
@@ -1498,8 +1517,11 @@ export class Pilot {
     const flown = dt * warp;
     this.airTime += flown;
     telemetry.flown += flown;
+    // A storm's outflow, where it is flown in one: in place of the rain's own drag on the air (outflow.ts).
+    const outflow = this.stormHazards && this.outflowField && !state.onGround && !state.crash
+      ? outflowAt(this.outflowField, lon, lat, altitude - floor - this.standM) : null;
     // The rough air, and what the damage adds to it: a surface's jolt as it goes, and the buffet of what is left.
-    const rough = roughAir(this.airTime, turbulence, air.draft + deck.draft, severity);
+    const rough = roughAir(this.airTime, turbulence, (outflow ? air.draft + air.sinking : air.draft) + deck.draft, severity);
     const shaken = shudder(this.damage);
     // The wind at the aircraft's height, dying away near the ground (wind.ts); none on it, and none for a wreck.
     const wind = this.realWind && !state.onGround && !state.crash
@@ -1507,12 +1529,16 @@ export class Pilot {
     const env: Environment = {
       gust: state.onGround
         ? { roll: 0, pitch: 0, vertical: 0 }
-        : { roll: rough.roll + shaken.roll, pitch: rough.pitch + shaken.pitch, vertical: rough.vertical + shaken.vertical },
+        : {
+          roll: rough.roll + shaken.roll, pitch: rough.pitch + shaken.pitch,
+          vertical: outflow ? rough.vertical + shaken.vertical + outflow[2] : rough.vertical + shaken.vertical,
+        },
       autopilot: this.autopilot, gear: telemetry.gear, flapLever: telemetry.flapLever, speedbrake: this.speedbrake,
       // A wreck lies on its belly, not on its wheels.
       ground: floor + (state.crash ? this.craft.bellyBelowM / VERTICAL_SCALE : this.standM),
       slope: low ? this.slopeAhead(state, floor) : 0, tilt: low ? this.tiltUnder(state) : undefined, ice: telemetry.frost,
       lost: this.damage.lost, flapsStuck: this.damage.flapsStuck, airframe: this.craft.airframe, wind,
+      outflow: outflow && [outflow[0], outflow[1]],
     };
     const before = state;
     // The hands keep real time: what they ask for each second of flight is shared out over the seconds it now flies.
@@ -1521,6 +1547,7 @@ export class Pilot {
       : input;
     for (let left = flown; left > 1e-6; left -= MAX_DT) state = step(state, asked, Math.min(left, MAX_DT), env);
     this.strain(state, floor, flown);
+    if (this.stormHazards) this.stormsAct(state, outflow, state.altitude - floor - this.standM, flown);
     // An autopilot does not fly a stall, nor a landing, nor an aircraft that has lost anything.
     if ((state.stalled || state.onGround || harmed(this.damage)) && this.autopilot !== null) this.act("autopilot", false);
     this.landed(before, state, dt);
@@ -1588,6 +1615,8 @@ export class Pilot {
       telemetry.airport = nearestAirport(airportWorld.airports, state.lon, state.lat, this.craft.deck ? forAirliner : undefined);
     }
     const warnings: FlightWarning[] = [];
+    // Windshear first: it is the one to fly out of before anything else.
+    if (this.shearWarning && this.craft.deck && !state.onGround) warnings.push("windshear");
     const { sinkWarning, airframe } = this.craft;
     const coming = telemetry.radarAltitude < sinkWarning.below && state.verticalSpeed < -sinkWarning.ms;
     // The ground ahead is no surprise to an aircraft with its wheels down for it; coming down too fast still is.
@@ -1880,6 +1909,7 @@ export class Pilot {
       this.telemetry.flight = this.flights;
       this.telemetry.flown = 0;
       this.damage = intact(this.flights);
+      this.calmStorms();
       this.status({ lost: [] });
       // And no hand on its controls: a key, or the mouse on the stick, held from the last one only by a lost release.
       this.keys.letGo();
@@ -1983,6 +2013,7 @@ export class Pilot {
     this.followSun();
     const warp = get(flightStatus).warp ? WARP : 1;
     this.terrain = terrainAhead(telemetry.state, (lon, lat) => this.stage.groundElevation(lon, lat), warp, telemetry.wind);
+    this.readOutflow();
     telemetry.storms = this.stage.stormTiles();
     const [cells, cores] = [this.stage.trackedCells(), coresOf(telemetry.storms)];
     this.marked = this.flightPlan.marks ? marksNear(cells, cores, telemetry.state.lon, telemetry.state.lat, telemetry.state.heading) : [];
@@ -2030,6 +2061,67 @@ export class Pilot {
         && distanceM(mark.lon, mark.lat, strike.lon, strike.lat) < STRIKES_ROUND_KM * 1000).length;
       mark.strikes = round || undefined;
     }
+  }
+
+  /**
+   * What a storm does to the flight besides its air (settings.ts
+   * `stormHazards`): the windshear warning, fed the outflow's change along
+   * the track and its rise (outflow.ts); lightning striking the aircraft in
+   * charged cloud; hail on the windshield (hazards.ts).
+   */
+  private stormsAct(state: AircraftState, outflow: OutflowAir | null, height: number, flown: number): void {
+    const was = this.outflowNow;
+    this.outflowNow = outflow;
+    if (outflow && was && flown > 0) {
+      const course = (state.track * Math.PI) / 180;
+      const tailRate = ((outflow[0] - was[0]) * Math.sin(course) + (outflow[1] - was[1]) * Math.cos(course)) / flown;
+      const next = shearStep(this.shear, { tailRate, up: outflow[2], tas: state.tas, height }, flown);
+      this.shear = next.memory;
+      this.shearWarning = next.warning;
+    } else {
+      this.shear = NO_SHEAR;
+      this.shearWarning = false;
+    }
+    if (state.onGround || state.crash) return;
+    if (Math.random() < strikeChance(this.telemetry.charge, flown)) this.strike();
+    this.hailMet += hailDose(this.telemetry.hail, state.tas, flown);
+  }
+
+  /** Lightning strikes the aircraft: a flash and a bang; on a flight deck the autopilot drops out, and now and then the flaps lock. */
+  private strike(): void {
+    this.struckAt = { time: this.telemetry.time, seed: Math.floor(Math.random() * 100_000) };
+    this.sound?.strikeNear(0);
+    if (!this.craft.deck) return;
+    if (this.autopilot !== null && Math.random() < STRIKE_DROPS_AP) this.act("autopilot", false);
+    if (!this.damage.flapsStuck && Math.random() < STRIKE_DAMAGE) this.damage = { ...this.damage, flapsStuck: true };
+  }
+
+  /** The columns of rain round the aircraft, read again with each slow look round, while low enough for them to matter. */
+  private readOutflow(): void {
+    const { state } = this.telemetry;
+    const floor = Math.max(this.stage.groundElevation(state.lon, state.lat) ?? 0, 0);
+    this.outflowField = this.stormHazards && !state.onGround && !state.crash && state.altitude - floor < OUTFLOW_TOP_M[1]
+      ? readOutflow((lon, lat, altitude) => this.stage.reflectivityAt(lon, lat, altitude), (lon, lat) => this.stage.groundElevation(lon, lat), state.lon, state.lat)
+      : null;
+  }
+
+  /** Nothing of a storm's doing: for a new aircraft, or with storms set not to act. */
+  private calmStorms(): void {
+    this.outflowField = null;
+    this.outflowNow = null;
+    this.shear = NO_SHEAR;
+    this.shearWarning = false;
+    this.struckAt = null;
+    this.hailMet = 0;
+  }
+
+  /** The cockpit's screens as a strike leaves them: dark, and flickering back; steady and dark for a reader who asked for less motion. */
+  private screensNow(): Array<AircraftScreen & { touch?: ScreenTouch }> {
+    const struck = this.struckAt;
+    if (!struck) return this.screens;
+    const age = this.telemetry.time - struck.time;
+    const dark = this.reducedMotion ? age >= 0 && age < SCREENS_OUT_S : strikeNow(age, struck.seed).dark;
+    return dark ? this.screens.map((screen) => ({ ...screen, hidden: true })) : this.screens;
   }
 
   /**
@@ -2171,7 +2263,7 @@ export class Pilot {
       // And on the windows, where there are any, water, hail, St Elmo's fire and ice; the fire flickers, and is none for a reader who asked for less motion.
       glass: outside || !this.craft.deck ? undefined : {
         time, speed: state.tas, wet: this.telemetry.wet, hail: this.telemetry.hail, charge: this.reducedMotion ? 0 : this.telemetry.charge,
-        frost: this.telemetry.frost,
+        frost: this.telemetry.frost, crack: cracked(this.hailMet),
         // A device the flight has had to draw coarser gets coarser water too: a phone starts there, and earns the rest.
         fine: this.sharpness.quality >= GLASS_FINE_QUALITY,
       },
@@ -2185,7 +2277,7 @@ export class Pilot {
       fans: { angle: this.fanAngle, sweep: fan * FAN_EXPOSURE_S },
       ...wrecked,
       lamps: lamps ? lampsShown(lamps) : undefined,
-    }, outside || !this.craft.deck ? [] : this.screens);
+    }, outside || !this.craft.deck ? [] : this.screensNow());
     const sight = this.sight ?? (this.sight = {
       lon: 0, lat: 0, altitude: 0, attitude: { heading: 0, pitch: 0, roll: 0 }, modelView: eye.modelView, fov: this.fov, view, open: !this.craft.deck,
       sun: light.world, sunlight: 1, daylight: 1, sunTone: light.craft.sun, skyTone: light.craft.sky,
@@ -2219,8 +2311,10 @@ export class Pilot {
     ]);
     this.travel = [this.travel[0] + air[0] * this.dt, this.travel[1] + air[1] * this.dt, this.travel[2] + air[2] * this.dt];
     const lightning = this.lightning(pose);
-    this.glare = lightning.glare;
-    this.telemetry.flash = this.reducedMotion ? 0 : lightning.glare;
+    // And a strike on the aircraft itself, the brightest of all.
+    const struck = this.struckAt ? strikeNow(this.telemetry.time - this.struckAt.time, this.struckAt.seed).flash : 0;
+    this.glare = struck > 0 ? Math.max(lightning.glare, struck) : lightning.glare;
+    this.telemetry.flash = this.reducedMotion ? 0 : this.glare;
     const { rain, hail, ice } = this.telemetry;
     if (this.deck) this.stage.moveCloudDeck(this.deckSeconds());
     this.stage.setFlightWeather({

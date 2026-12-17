@@ -196,7 +196,7 @@ export class CockpitScreens {
 
     this.redraw("pfd", telemetry.time, (context, { width, height }) => drawPfd(context, width, height, telemetry, {
       autopilot: status.autopilot, warp: status.warp, recording: status.recording, brake: telemetry.brake,
-      pullUp: status.warnings.includes("terrain"),
+      pullUp: status.warnings.includes("terrain"), windshear: status.warnings.includes("windshear"),
     }));
     this.redraw("nd", telemetry.time, (context, { width, height }) => drawNd(context, width, height, telemetry, status.clearSky, inputs.colormap));
     this.redraw("isis", telemetry.time, (context, { width }) => drawIsis(context, width, telemetry));
