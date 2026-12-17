@@ -60,8 +60,8 @@ const SHADOW_PER_KM = "1.15";
  */
 const DETAIL_KM = 4.4;
 
-/** Which smaller copy of the radar's field a cloud's outline is read from: each is half as fine as the one before, and 1.5 is between two. */
-const SHAPE_LOD = "2.3";
+/** How coarse the radar's field is read for a cloud's outline, km: five voxels of a tile close by. */
+const SHAPE_KM = "1.25";
 
 /**
  * How much cloud towards the sun a point at the cloud's lit edge is read as
@@ -134,7 +134,15 @@ vec2 skyFieldAt(vec3 p, float most) {
   vec2 raw = textureLod(uVolumeSoft, vec3(at, p.z), clamp(min(inside.x, inside.y) * 0.5, 0.0, most)).rg;
   return vec2(raw.r * 255.0 / uDbzScale + uDbzFloor, raw.g);
 }
-vec2 skyField(vec3 p) { return skyFieldAt(p, 1.0); }
+/**
+ * The copy to read for a field so many kilometres coarse: a tile far off has
+ * voxels four times as wide as one close by, and the cloud is to be the same.
+ */
+float skyLodOf(float km) {
+  float voxelKm = uExtentKm.x / (float(textureSize(uVolumeSoft, 0).x) * uWideGrid.x);
+  return log2(max(km / voxelKm, 1.0));
+}
+vec2 skyField(vec3 p) { return skyFieldAt(p, skyLodOf(0.5)); }
 /**
  * The same read coarser still, for the cloud's outline. An echo ends within
  * a voxel, and an outline that follows it is a wall: the puffs and billows
@@ -142,7 +150,7 @@ vec2 skyField(vec3 p) { return skyFieldAt(p, 1.0); }
  * this coarse it falls away over a kilometre or so, and they cut into it as
  * deep as they are wide: lobes with sides, not a pattern on a slab.
  */
-vec2 skyShape(vec3 p) { return skyFieldAt(p, ${SHAPE_LOD}); }
+vec2 skyShape(vec3 p) { return skyFieldAt(p, skyLodOf(${SHAPE_KM})); }
 
 /** How much of an anvil a height is: none below where a storm's top spreads, all of one a kilometre and a half above. */
 float skySheet(float heightKm) { return smoothstep(ANVIL_KM, ANVIL_KM + 1.5, heightKm); }
@@ -330,11 +338,18 @@ float skyDensity(vec3 p, vec2 field) {
   // is where a long one found some.
   if (!skyFinePhase) {
     float reach = max(max(max(field.x, skyShape(from).x), skyShape(from - 0.9 * swell).x), falling.x);
-    if (reach <= uLow - 10.0 && anvil <= 0.0) return 0.0;
+    if (reach <= uLow - 13.0 && anvil <= 0.0) return 0.0;
   }
 
+  // Let down to nothing over the last of a tile with none next to it: its cloud and its rain go no further, and are not cut off.
+  float letDown = 1.0;
+  if (uBare != vec4(0.0)) {
+    vec4 left = vec4(p.x, 1.0 - p.x, p.y, 1.0 - p.y) * uExtentKm.xxyy;
+    vec4 down = mix(vec4(1.0), smoothstep(0.2, 2.6, left), uBare);
+    letDown = min(min(down.x, down.y), min(down.z, down.w));
+  }
   // Under the base it is rain, where it falls: the echo as it is, not pushed about as the cloud is.
-  float rain = above < 1.0 ? rainShaft(w, falling, above) : 0.0;
+  float rain = above < 1.0 ? rainShaft(w, falling, above) * letDown : 0.0;
   if (above <= 0.0) return rain;
 
   float puff = puffs(w);
@@ -348,14 +363,9 @@ float skyDensity(vec3 p, vec2 field) {
   // And the echo as it is there: read coarse, a cell a kilometre across is
   // thinned to nothing. So a cloud is its echo with the coarse outline for
   // a skirt round it, which is where the puffs and billows cut deep.
-  float core = skyField(lifted).x - 5.0;
-  float body = max(smoothstep(uLow - 10.0, uHigh - 2.0, max(pushed.x, core)) * max(pushed.y, sheet), anvil);
-  // Let down to nothing over the last of a tile with none next to it: its cloud goes no further, and is not cut off.
-  if (uBare != vec4(0.0)) {
-    vec4 left = vec4(p.x, 1.0 - p.x, p.y, 1.0 - p.y) * uExtentKm.xxyy;
-    vec4 down = mix(vec4(1.0), smoothstep(0.2, 2.6, left), uBare);
-    body *= min(min(down.x, down.y), min(down.z, down.w));
-  }
+  float core = skyFieldAt(lifted, skyLodOf(0.8)).x - 5.0;
+  float body = max(smoothstep(uLow - 12.0, uHigh - 3.0, max(pushed.x, core)) * max(pushed.y, sheet), anvil);
+  body *= letDown;
   // The air above lets it no higher than the lid, and there it ends as a
   // surface too: rounded off, not cut. Over the strongest updrafts, told by
   // how strong the echo still is up there, it goes through: a dome.

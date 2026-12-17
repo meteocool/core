@@ -295,12 +295,12 @@ const NOISE_UNIT = 5;
 /** And the one a sky reads a cloud's volume from with its smaller copies (`uVolumeSoft`), for a field less fine than a voxel. */
 const SOFT_UNIT = 6;
 /**
- * How much of the tiles round it that copy holds, voxels to each side of its
- * own tile: a sky's cloud is pushed about by a couple of kilometres and its
+ * How much of the tiles round it that copy holds, km to each side of its
+ * own tile (`wideApron` for the voxels): a sky's cloud is pushed about by a couple of kilometres and its
  * outline read a few voxels coarse, and both have to find the neighbour's
  * echo where they come out in it, or the cloud stops or jumps at the side.
  */
-const WIDE_APRON = 12;
+const WIDE_KM = 3;
 /** How far into the tiles round it a cloud is drawn at any height, km: what its push and its coarse outline come to. */
 const SKIRT_KM = 2.6;
 /** The texture unit a cloud's light is read from; see `LIGHT`. */
@@ -1666,7 +1666,7 @@ interface Cloud {
   texture: WebGLTexture | null;
   /**
    * Its volume again with its smaller copies and more of the tiles round it
-   * (`WIDE_APRON`), made the first time a sky reads it (`SOFT_UNIT`), which
+   * (`WIDE_KM`), made the first time a sky reads it (`SOFT_UNIT`), which
    * tiles it was made from, and which of its sides (west, east, south,
    * north) have none next to them.
    */
@@ -2257,12 +2257,16 @@ export function makeCloudsLayer(
     return [scale[0], scale[1], 0.5 / size[0] - tile.min[0] * scale[0], 0.5 / size[1] - tile.min[1] * scale[1]];
   }
 
+  /** How many voxels of the tiles round it a cloud's wide copy holds to each side. */
+  const wideApron = ({ step_m: [step] }: CutawayHeader) => Math.min(Math.max(Math.ceil((WIDE_KM * 1000) / step), 4), 26);
+
   /** Where in a cloud's wide copy a place in its cube is kept, as `lightGrid` has it for its light. */
   function wideGrid({ header }: Cutaway): [number, number, number, number] {
     const [ax, ay] = header.apron ?? [0, 0];
+    const wide = wideApron(header);
     const grid = [[header.nx, ax], [header.ny, ay]].map(([n, apron]) => {
-      const size = n - 2 * apron + 2 * WIDE_APRON;
-      return [n / size, (WIDE_APRON - apron) / size];
+      const size = n - 2 * apron + 2 * wide;
+      return [n / size, (wide - apron) / size];
     });
     return [grid[0][0], grid[1][0], grid[0][1], grid[1][1]];
   }
@@ -2270,25 +2274,31 @@ export function makeCloudsLayer(
   /**
    * A cloud's volume with more of the tiles round it: `beside` is them, from
    * the south-west on, row by row, the cloud itself in the middle. Where
-   * there is none there is no echo.
+   * there is none of its size but tiles of another, coarse beside fine,
+   * `others` holds those, and their echo is read at each place. Where there
+   * is none at all there is no echo.
    */
-  function widen(context: WebGL2RenderingContext, cloud: Cloud, beside: ReadonlyArray<Cloud | null>): void {
+  function widen(context: WebGL2RenderingContext, cloud: Cloud, beside: ReadonlyArray<Cloud | null>, others: ReadonlyArray<readonly Cloud[]>): void {
     const { header } = cloud.cutaway;
     const [ax, ay] = header.apron ?? [0, 0];
     const [nx, ny] = [header.nx - 2 * ax, header.ny - 2 * ay];
-    const [width, height] = [nx + 2 * WIDE_APRON, ny + 2 * WIDE_APRON];
+    const wide = wideApron(header);
+    const [width, height] = [nx + 2 * wide, ny + 2 * wide];
     const all = new Uint8Array(width * height * header.nz * 2);
     // The strips of each tile that are wanted: where they begin in it, how many, and where they go.
     const strips = (n: number) => [
-      { from: n - WIDE_APRON, many: WIDE_APRON, to: 0 },
-      { from: 0, many: n, to: WIDE_APRON },
-      { from: 0, many: WIDE_APRON, to: WIDE_APRON + n },
+      { from: n - wide, many: wide, to: 0 },
+      { from: 0, many: n, to: wide },
+      { from: 0, many: wide, to: wide + n },
     ];
     const [columns, rows] = [strips(nx), strips(ny)];
     beside.forEach((other, index) => {
-      if (!other) return;
-      const { voxels } = other.cutaway;
       const [column, row] = [columns[index % 3], rows[Math.floor(index / 3)]];
+      if (!other) {
+        for (const unlike of others[index]) readInto(all, [width, height], cloud, unlike, column, row);
+        return;
+      }
+      const { voxels } = other.cutaway;
       for (let z = 0; z < header.nz; z += 1) {
         for (let y = 0; y < row.many; y += 1) {
           const at = 2 * ((z * header.ny + ay + row.from + y) * header.nx + ax + column.from);
@@ -2302,7 +2312,51 @@ export function makeCloudsLayer(
     context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
     context.texImage3D(context.TEXTURE_3D, 0, context.RG8, width, height, header.nz, 0, context.RG, context.UNSIGNED_BYTE, all);
     context.generateMipmap(context.TEXTURE_3D);
-    cloud.bare = [beside[3] ? 0 : 1, beside[5] ? 0 : 1, beside[1] ? 0 : 1, beside[7] ? 0 : 1];
+    const bare = (index: number) => (beside[index] || others[index].length ? 0 : 1);
+    cloud.bare = [bare(3), bare(5), bare(1), bare(7)];
+  }
+
+  /** What a tile of another size has of a strip round a cloud's, read between its voxels at each of the strip's. */
+  function readInto(
+    all: Uint8Array, [width, height]: readonly [number, number], cloud: Cloud, other: Cloud,
+    column: { many: number; to: number }, row: { many: number; to: number },
+  ): void {
+    const [mine, theirs] = [tilePlace(cloud.cutaway.header), tilePlace(other.cutaway.header)];
+    if (!mine || !theirs) return;
+    const { header, voxels } = other.cutaway;
+    const [ax, ay] = header.apron ?? [0, 0];
+    // From a place in the wide copy to a voxel of theirs, on either axis: which is below it, and how far on from that.
+    const across = (to: number, many: number, axis: 0 | 1) => {
+      const { header: own } = cloud.cutaway;
+      const [n, apron, size, side] = axis ? [own.ny, own.apron?.[1] ?? 0, header.ny, ay] : [own.nx, own.apron?.[0] ?? 0, header.nx, ax];
+      const [from, at] = axis ? [mine.y, theirs.y] : [mine.x, theirs.x];
+      const out: Array<{ place: number; low: number; share: number }> = [];
+      for (let i = 0; i < many; i += 1) {
+        const coarse = from + ((to + i - wideApron(own) + 0.5) / (n - 2 * apron)) * mine.size;
+        const along = (coarse - at) / theirs.size;
+        if (along < 0 || along > 1) continue;
+        const voxel = Math.min(Math.max(side + along * (size - 2 * side) - 0.5, 0), size - 1.001);
+        out.push({ place: to + i, low: Math.floor(voxel), share: voxel - Math.floor(voxel) });
+      }
+      return out;
+    };
+    const [xs, ys] = [across(column.to, column.many, 0), across(row.to, row.many, 1)];
+    const { nz } = cloud.cutaway.header;
+    for (let z = 0; z < nz; z += 1) {
+      const layer = Math.min(Math.round(((z + 0.5) * cloud.cutaway.header.step_m[2]) / header.step_m[2] - 0.5), header.nz - 1);
+      for (const y of ys) {
+        for (const x of xs) {
+          const at = 2 * ((layer * header.ny + y.low) * header.nx + x.low);
+          const to = 2 * ((z * height + y.place) * width + x.place);
+          for (let channel = 0; channel < 2; channel += 1) {
+            const [a, b] = [voxels[at + channel], voxels[at + 2 + channel]];
+            const [c, d] = [voxels[at + 2 * header.nx + channel], voxels[at + 2 * header.nx + 2 + channel]];
+            const [south, north] = [a + (b - a) * x.share, c + (d - c) * x.share];
+            all[to + channel] = south + (north - south) * y.share;
+          }
+        }
+      }
+    }
   }
 
   /** Let go of a cloud's light, and of its wide copy; see `LIGHT`. */
@@ -2455,14 +2509,25 @@ export function makeCloudsLayer(
     let widening = 0;
     for (const cloud of held) {
       const beside = [-1, 0, 1].flatMap((north) => [-1, 0, 1].map((east) => (east || north ? near(cloud, east, north) : cloud)));
-      const madeOf = beside.map((other) => (other ? named(other.cutaway) : 0)).join(",");
+      const mine = tilePlace(cloud.cutaway.header);
+      // Where none of its size is, those of another size that lie there: a coarse tile beside fine ones, and the other way about.
+      const others = beside.map((other, index) => {
+        if (other || !mine) return [];
+        const [x, y] = [mine.x + ((index % 3) - 1) * mine.size, mine.y + (Math.floor(index / 3) - 1) * mine.size];
+        return held.filter((far) => {
+          const theirs = far === cloud || far.side !== cloud.side ? null : tilePlace(far.cutaway.header);
+          return theirs !== null && theirs.size !== mine.size && theirs.x < x + mine.size && theirs.x + theirs.size > x
+            && theirs.y < y + mine.size && theirs.y + theirs.size > y;
+        });
+      });
+      const madeOf = beside.map((other, index) => (other ? named(other.cutaway) : others[index].map((far) => named(far.cutaway)).join("+"))).join(",");
       if (cloud.wideFrom === madeOf) continue;
       if (widening >= LIGHT_REBAKES && (cloud.wide || !wanting.has(cloud))) {
         more = true;
         continue;
       }
       widening += 1;
-      widen(context, cloud, beside);
+      widen(context, cloud, beside, others);
       cloud.wideFrom = madeOf;
     }
 
@@ -2698,7 +2763,7 @@ export function makeCloudsLayer(
           const coarse = (axis ? lying.y : lying.x) + ((at - theirs.min[axis]) / (theirs.max[axis] - theirs.min[axis])) * lying.size;
           return tile.min[axis] + ((coarse - (axis ? place.y : place.x)) / place.size) * across[axis];
         };
-        // As far as its anvil goes, up there; and lower down as far as it is pushed about, which the wide copy knows of (`WIDE_APRON`).
+        // As far as its anvil goes, up there; and lower down as far as it is pushed about, which the wide copy knows of (`WIDE_KM`).
         const [west, east, south, north] = reach.map((km, side) => (Math.max(km - SKIRT_KM, 0) * 1000) / other.cutaway.extentM[side < 2 ? 0 : 1]);
         for (const part of [
           overlap(tile, {
