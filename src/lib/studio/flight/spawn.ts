@@ -295,7 +295,10 @@ const GAP_BEYOND_KM = 120;
  */
 export function approachTo(
   system: StormSystem, tiles: readonly StormTile[], groundAt: (lon: number, lat: number) => number | null = () => null,
+  /** Which way the flight's sun stands from a place (sunNow.ts). */
+  sunFrom: (lon: number, lat: number) => number = () => SUN_BEARING,
 ): Approach {
+  const sun = sunFrom(system.lon, system.lat);
   let best: { score: number; lon: number; lat: number; heading: number } | null = null;
   for (let i = 0; i < 12; i += 1) {
     const from = i * 30;
@@ -308,7 +311,7 @@ export function approachTo(
       const [x, y] = destination(lon, lat, heading, km * KM);
       relief += reliefAt(x, y) / (START_KM / 10 + 1);
     }
-    const sunBehind = (1 + Math.cos((wrap180(heading - (SUN_BEARING + 180)) * Math.PI) / 180)) / 2;
+    const sunBehind = (1 + Math.cos((wrap180(heading - (sun + 180)) * Math.PI) / 180)) / 2;
     const blind = radarGapAlong(lon, lat, heading, distanceM(lon, lat, system.lon, system.lat) / KM + GAP_BEYOND_KM);
     const score = (crowded ? 0.05 : 1) * (inRadarGap(lon, lat) ? 0.3 : 1) * (1 - 0.95 * blind) ** 2 * (1 + 0.6 * relief) * (0.45 + 0.55 * sunBehind);
     if (!best || score > best.score) best = { score, lon, lat, heading };
@@ -393,12 +396,13 @@ const SAME_SYSTEM_KM = 120;
 export function chooseApproach(
   tiles: readonly StormTile[], look: { lon: number; lat: number; bearing: number }, after: Pick<StormSystem, "lon" | "lat"> | null,
   groundAt: (lon: number, lat: number) => number | null = () => null,
+  sunFrom: (lon: number, lat: number) => number = () => SUN_BEARING,
 ): Approach {
   const ranked = bySeverity(stormSystems(tiles));
   if (!ranked.length) return clearSkyStart(look.lon, look.lat, look.bearing, groundAt);
   const away = (system: StormSystem) => (after ? distanceM(after.lon, after.lat, system.lon, system.lat) / KM : Infinity);
   const current = ranked.reduce((best, system, i) => (away(system) <= SAME_SYSTEM_KM && (best < 0 || away(system) < away(ranked[best])) ? i : best), -1);
-  return approachTo(ranked[(current + 1) % ranked.length], tiles, groundAt);
+  return approachTo(ranked[(current + 1) % ranked.length], tiles, groundAt, sunFrom);
 }
 
 /** The bearing and distance from a point to a system, degrees and metres. */

@@ -69,6 +69,7 @@ import {
   approachTo, clearSkyStart, isHeavy, rankSystems, stormSystems, withStrikes,
 } from "../../../lib/studio/flight/spawn";
 import type { StormSystem } from "../../../lib/studio/flight/spawn";
+import { sunBearing } from "../../../lib/studio/flight/sunNow";
 import { FLIGHT_BASEMAP } from "../../../lib/studio/store";
 import { flightLinkOrigin, flightLinkUrl } from "../../../lib/studio/flightLink";
 import { againPlan, planHere, startOf } from "../../../lib/studio/flight/plan";
@@ -139,7 +140,7 @@ let systems = ranked(tiles, strikes);
 
 /** The plan the flight would fly unasked, from the storms listed now. */
 const proposed = (): FlightPlan => planFrom(
-  systems.length ? approachTo(systems[0], tiles, ground) : clearSkyStart(look.lon, look.lat, look.bearing, ground),
+  systems.length ? approachTo(systems[0], tiles, ground, sunBearing) : clearSkyStart(look.lon, look.lat, look.bearing, ground),
   FLIGHT_STYLE,
 );
 /**
@@ -228,7 +229,7 @@ function askBase(lon: number, lat: number): void {
   });
 }
 $: askBase(plan.lon, plan.lat);
-$: lines = briefing(plan, systems, $cloudsTime.newest, base);
+$: lines = briefing(plan, systems, $cloudsTime.newest, base, undefined, sunBearing(plan.lon, plan.lat));
 $: mach = machOf(plan.tas, plan.altitude);
 $: speeds = knotsRange(plan.altitude);
 $: level = Math.round((plan.altitude * FEET) / 1000) * 10;
@@ -247,7 +248,7 @@ function named(system: StormSystem): string {
 function setTarget(event: Event): void {
   const system = systems[Number((event.currentTarget as HTMLSelectElement).value)];
   if (!system) return;
-  change(retargeted(plan, system, tiles));
+  change(retargeted(plan, system, tiles, sunBearing));
   manual = false;
   frame();
 }

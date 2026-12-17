@@ -56,6 +56,9 @@ export interface AircraftView {
    */
   sunlight?: number;
   daylight?: number;
+  /** What colour the sun's light is, and the sky's (lib/studio/flight/light.ts); white each where not said. */
+  sunTone?: Readonly<Vec3>;
+  skyTone?: Readonly<Vec3>;
   /** A lightning strike nearby lighting the aircraft, and from the seat the flight deck, 0 to 1; none where not said. */
   lightning?: number;
   /** From the seat, the weather on the windows; clear, dry glass where not said. */
@@ -324,6 +327,9 @@ uniform float uOpacity;
 uniform vec3 uLight;
 // Ambient, lit side, and a little for the side turned away: no face of an inside is black.
 uniform vec3 uLighting;
+// What colour the sun's light is, the lit side's, and the sky's, all the rest: white each on a plain day.
+uniform vec3 uSunTone;
+uniform vec3 uSkyTone;
 // Light from a lightning strike, on every face alike.
 uniform vec3 uFlash;
 #if defined(BROKEN) || defined(GLASS)
@@ -465,7 +471,7 @@ out vec4 colour;
 void main() {
   vec4 base = uTextured ? texture(uTexture, vUv) : vec4(uColour, 1.0);
   float facing = dot(normalize(vNormal), uLight);
-  float lit = uLighting.x + uLighting.y * max(facing, 0.0) + uLighting.z * max(-facing, 0.0);
+  vec3 lit = uSkyTone * (uLighting.x + uLighting.z * max(-facing, 0.0)) + uSunTone * (uLighting.y * max(facing, 0.0));
 #ifdef BROKEN
   // How far the point is past each break, the ragged way a torn skin runs: positive is off the hull.
   float root = uBreaks.x + uBreaks.z * (noise(vPlace.xz * 2.6) * 2.0 - 1.0);
@@ -493,7 +499,7 @@ void main() {
   float alpha = base.a * uOpacity;
   // Never quite gone: a shape in the cloud, which is how an aircraft in one is seen from close behind.
   float fogged = min(1.0 - exp(-vFar * uFog.w), 0.93);
-  colour = vec4(mix(base.rgb * (vec3(lit) + uFlash), uFog.rgb, fogged) * alpha, alpha);
+  colour = vec4(mix(base.rgb * (lit + uFlash), uFog.rgb, fogged) * alpha, alpha);
 #ifdef GLASS
   vec3 n = normalize(vNormal);
   // Metres over the glass: across and up the windshield, along and up a side window (down is positive, as the model has it).
@@ -505,20 +511,20 @@ void main() {
   float blow = smoothstep(15.0, 70.0, uSpeed);
   vec2 driven = side ? normalize(vec2(-1.0, -0.2)) : normalize(vec2(sign(vPlace.y) * 0.35, -1.0));
   vec2 way = normalize(mix(vec2(0.0, 1.0), driven, blow) + vec2(1e-4, 0.0));
-  vec3 sky = vec3(0.74, 0.8, 0.88) * (0.3 + 0.7 * uDay) + vec3(0.85, 0.9, 1.0) * uBolt;
+  vec3 sky = vec3(0.74, 0.8, 0.88) * (0.3 + 0.7 * uDay) * uSkyTone + vec3(0.85, 0.9, 1.0) * uBolt;
 
   // The sun through the glass: a haze where it is looked towards, and fine scratches round it that catch it.
   vec3 eyeWay = normalize(vSeen);
   vec3 sunWay = normalize(mat3(uModelView) * uLight);
   float toward = max(dot(eyeWay, sunWay), 0.0);
-  vec3 light = vec3(1.0, 0.96, 0.88) * (pow(toward, 5.0) * 0.08 + pow(toward, 40.0) * 0.3 + pow(toward, 600.0) * 0.6) * uSun;
+  vec3 light = uSunTone * vec3(1.0, 0.96, 0.88) * (pow(toward, 5.0) * 0.08 + pow(toward, 40.0) * 0.3 + pow(toward, 600.0) * 0.6) * uSun;
   if (uSun > 0.01 && toward > 0.9) {
     // Only those square to the way to the sun glint, so they are seen in rings round it.
     vec3 off = eyeWay - sunWay * toward;
     vec3 first = normalize(cross(sunWay, abs(sunWay.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     float turn = atan(dot(off, cross(sunWay, first)), dot(off, first));
     float rings = smoothstep(0.7, 0.95, noise(vec2(turn * 45.0, length(off) * 350.0))) * smoothstep(3.14, 2.9, abs(turn));
-    light += vec3(1.0, 0.97, 0.9) * rings * noise(onGlass * 500.0) * pow(toward, 60.0) * 0.6 * uSun;
+    light += uSunTone * vec3(1.0, 0.97, 0.9) * rings * noise(onGlass * 500.0) * pow(toward, 60.0) * 0.6 * uSun;
   }
   // A flash lights what is on the glass, and the glass itself a little.
   light += sky * uBolt * 0.06;
@@ -581,7 +587,7 @@ void main() {
     }
     vec3 seen = through * (1.04 - 0.75 * rim) + sky * 0.03;
     water = vec4(seen * cover, cover);
-    light += glint * cover * (sky * 0.35 + vec3(1.0, 0.97, 0.9) * uSun * pow(toward, 2.0) * 1.2 + vec3(0.9, 0.93, 1.0) * uBolt * 0.7);
+    light += glint * cover * (sky * 0.35 + uSunTone * vec3(1.0, 0.97, 0.9) * uSun * pow(toward, 2.0) * 1.2 + vec3(0.9, 0.93, 1.0) * uBolt * 0.7);
   }
 
   // Hail striking the glass: a white burst that is gone again at once.
@@ -646,7 +652,7 @@ void main() {
     float ice = grown * clamp(0.12 + 0.8 * crystal + 0.7 * thick, 0.0, 0.94) * min(1.0, uFrost * 2.5);
 
     // White as the light it scatters: the sky's, the sun's where the ice is looked at towards it, and lightning's.
-    vec3 white = vec3(0.88, 0.93, 0.98) * (0.45 + 0.55 * uDay) + vec3(1.0, 0.97, 0.9) * pow(toward, 4.0) * 0.5 * uSun
+    vec3 white = vec3(0.88, 0.93, 0.98) * (0.45 + 0.55 * uDay) * uSkyTone + uSunTone * vec3(1.0, 0.97, 0.9) * pow(toward, 4.0) * 0.5 * uSun
       + vec3(0.85, 0.9, 1.0) * uBolt * 0.4;
     // Thin ice is seen through, the world behind it scattered: drawn from round the point, and lightened.
     if (uRefract && uFine) {
@@ -742,6 +748,8 @@ const OUTSIDE_FADE: [number, number] = [2, 12];
 /** Ambient, lit, turned away; see the shader. */
 const INSIDE_LIGHTING: Vec3 = [0.62, 0.42, 0.1];
 const OUTSIDE_LIGHTING: Vec3 = [0.5, 0.62, 0.05];
+/** Light of no colour. */
+const WHITE: Readonly<Vec3> = [1, 1, 1];
 /** A screen glows: its picture as it is. */
 const SCREEN_LIGHTING: Vec3 = [1, 0, 0];
 
@@ -752,6 +760,9 @@ const GLASS_FROM_INSIDE = 0.2;
 const LIGHTNING_COLOUR: Vec3 = [0.78, 0.84, 1];
 const LIGHTNING_INSIDE = 0.95;
 const LIGHTNING_OUTSIDE = 0.55;
+
+/** How bright light of a colour is, as one number, 1 for white: for what is lit in greys (`cloudColour`). */
+export const toneLevel = (tone: Readonly<Vec3> = WHITE): number => Math.min(1, (tone[0] + tone[1] + tone[2]) / 3);
 
 /**
  * The light an aircraft is lit by as the sky has it: ambient, lit side and
@@ -1092,6 +1103,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     gl.uniform1f(uniform(screen, "uOpacity"), 1);
     gl.uniform3f(uniform(screen, "uLight"), 0, 0, 1);
     gl.uniform3f(uniform(screen, "uLighting"), ...SCREEN_LIGHTING);
+    gl.uniform3f(uniform(screen, "uSunTone"), ...WHITE);
+    gl.uniform3f(uniform(screen, "uSkyTone"), ...WHITE);
     gl.uniform3f(uniform(screen, "uFlash"), 0, 0, 0);
     // A screen is looked at from the seat, through no cloud.
     gl.uniform4f(uniform(screen, "uFog"), 0, 0, 0, 0);
@@ -1166,6 +1179,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     webgl.useProgram(using);
     webgl.uniformMatrix4fv(uniform(using, "uProjection"), false, projection);
     webgl.uniform3f(uniform(using, "uLighting"), lighting[0] + 0.55 * glare, lighting[1], lighting[2]);
+    webgl.uniform3f(uniform(using, "uSunTone"), ...view.sunTone ?? WHITE);
+    webgl.uniform3f(uniform(using, "uSkyTone"), ...view.skyTone ?? WHITE);
     webgl.uniform3f(uniform(using, "uFlash"), LIGHTNING_COLOUR[0] * flash, LIGHTNING_COLOUR[1] * flash, LIGHTNING_COLOUR[2] * flash);
     webgl.uniform1i(uniform(using, "uTexture"), 0);
     // The cloud the aircraft goes from sight in is the one round the eye, lit as the sky has it: grey in a storm, not white (cloudColour).
@@ -1325,7 +1340,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     drawing.broken = broken;
     drawing.glare = glare;
     drawing.flash = flash;
-    drawing.fogLight = 0.4 + 0.6 * Math.min(Math.max(view.daylight ?? 1, 0), 1);
+    drawing.fogLight = 0.4 + 0.6 * Math.min(Math.max((view.daylight ?? 1) * toneLevel(view.skyTone), 0), 1);
     prepare(shader);
     webgl.activeTexture(webgl.TEXTURE0);
 

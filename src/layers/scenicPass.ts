@@ -10,9 +10,11 @@
 import type { Cutaway } from "../lib/cellCutaway";
 import { DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_STEP_M, deckRanges, type CloudDeck } from "../lib/cloudDeck";
 import { bakeCloudNoise, NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
+import { flightLight } from "../lib/studio/flight/light";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
 import { apply, compile, depthRangeSet, invert, multiply, screenRect, type Mat4, type ScenicPass } from "./cellVolumeLayer";
+import { makeCloudShadows } from "./cloudShadow";
 import { VERTICAL_SCALE } from "./terrain";
 
 /*
@@ -37,6 +39,8 @@ precision highp float;
 in vec2 vAt;
 uniform vec3 uRay[4];   // bottom left, bottom right, top left, top right
 uniform vec3 uSun;
+uniform vec3 uDisc;
+uniform vec3 uBand;
 out vec4 colour;
 void main() {
   vec3 ray = normalize(mix(mix(uRay[0], uRay[1], vAt.x), mix(uRay[2], uRay[3], vAt.x), vAt.y));
@@ -44,7 +48,9 @@ void main() {
   float disc = smoothstep(0.99972, 0.99988, towards);
   // Its glare: tight round the disc, and a wide faint one that whitens that quarter of the sky.
   float glare = 0.5 * pow(towards, 700.0) + 0.17 * pow(towards, 70.0) + 0.06 * pow(towards, 9.0);
-  colour = vec4(vec3(1.0, 0.96, 0.88) * (disc * 1.3 + glare), 0.0);
+  // And under a low sun a warm band along the horizon, on its side of the sky.
+  float band = pow(towards, 4.0) * exp(-5.0 * max(ray.z, 0.0));
+  colour = vec4(uDisc * (disc * 1.3 + glare) + uBand * band, 0.0);
 }`;
 
 /*
@@ -206,9 +212,6 @@ void main() {
   colour = vec4(paint * alpha, alpha);
 }`;
 
-/** Where the sun of the white cloud stands (the cloud shader's `SUN`), and of the glitter on the flight's water: east, north and up. */
-export const SUN_DIRECTION: [number, number, number] = [-0.8, -0.25, 0.55];
-
 /*
  * The satellite's cloud deck (lib/cloudDeck.ts): white cloud over every
  * place it measured a cloud top, from the base made up for it to that top,
@@ -275,8 +278,8 @@ const DECK = {
      that just passed under it there and the next that just met it were a
      line across the picture. */
   blurDeck: 3, blurVeil: 10,
-  // The flight's sky at its horizon (Cells3DCapability's FLIGHT_SKY), and how far off cloud is two thirds of the way into it.
-  haze: "0.843, 0.902, 0.957", hazeM: 70000,
+  // How far off cloud is two thirds of the way into the haze, which is the flight's sky at its horizon (light.ts).
+  hazeM: 70000,
   // How far off two thirds of what cloud hides is seen through: far off, it is gone into the haze.
   fadeM: 150000,
 } as const;
@@ -326,6 +329,8 @@ uniform float uStation;
 uniform float uSteps;
 uniform float uTexelM;
 uniform vec3 uSun;
+uniform vec3 uHaze;   // the flight's sky at its horizon
+uniform vec3 uTone;   // and what its light is against the day the deck was painted for
 // The deck's usual cirrus height, metres above the sea: the sheet's where no top says otherwise; 0 with no cirrus.
 uniform float uCirrus;
 out vec4 colour;
@@ -468,7 +473,7 @@ float inBlock(vec2 uv) {
  * hundreds of kilometres off, against whatever was under it there.
  */
 vec3 hazed(float shade, float far) {
-  return mix(vec3(shade), vec3(${DECK.haze}), 1.0 - exp(-far / ${DECK.hazeM}.0));
+  return mix(shade * uTone, uHaze, 1.0 - exp(-far / ${DECK.hazeM}.0));
 }
 float faded(float far) {
   return exp(-far / ${DECK.fadeM}.0);
@@ -720,7 +725,10 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   const sunProgram = link(context, SUN_VERTEX, SUN_FRAGMENT);
   const layProgram = link(context, LAY_VERTEX, LAY_FRAGMENT);
   // Looked up once: both are set every frame.
-  const sunAt = { ray: context.getUniformLocation(sunProgram, "uRay"), sun: context.getUniformLocation(sunProgram, "uSun") };
+  const sunAt = {
+    ray: context.getUniformLocation(sunProgram, "uRay"), sun: context.getUniformLocation(sunProgram, "uSun"),
+    disc: context.getUniformLocation(sunProgram, "uDisc"), band: context.getUniformLocation(sunProgram, "uBand"),
+  };
   const layPictureAt = context.getUniformLocation(layProgram, "uPicture");
   /** The shader a storm's core is drawn with, made the first time one is looked into. */
   let coreProgram: WebGLProgram | null = null;
@@ -755,6 +763,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   let rangeTexture: WebGLTexture | null = null;
   let rangeTop = 0;
   let deckUp: CloudDeck | null = null;
+  /** The shadows the clouds throw, where the flight is to have them (cloudShadow.ts). */
+  const shadows = makeCloudShadows(context, map);
   /** The noise a finer sky is shaped by (cloudNoise.ts), made the first time one asks. */
   let noise: WebGLTexture | null = null;
 
@@ -885,6 +895,10 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   layLate = layWaiting;
 
   return {
+    castShadows(casters, low, high, baseKm, main) {
+      shadows.cast(casters, low, high, baseKm, main);
+    },
+
     drawSun(main: Mat4) {
       const back = invert(main);
       if (!back) return;
@@ -896,11 +910,13 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         const length = Math.hypot(...ray) || 1;
         return ray.map((part) => part / length);
       });
-      const [east, north, up] = SUN_DIRECTION;
+      const { toward: [east, north, up], disc, band } = flightLight.now;
       const length = Math.hypot(east, north, up);
       context.useProgram(sunProgram);
       context.uniform3fv(sunAt.ray, new Float32Array(rays));
       context.uniform3f(sunAt.sun, east / length, -north / length, up / length);
+      context.uniform3f(sunAt.disc, ...disc);
+      context.uniform3f(sunAt.band, ...band);
       context.enable(context.DEPTH_TEST);
       context.depthFunc(context.LEQUAL);
       context.depthMask(false);
@@ -1080,9 +1096,11 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.uniform1f(at("uSteps"), Math.max(12, Math.round(DECK.steps * share)));
       context.uniform1f(at("uTexelM"), ((east - west) / deck.size) * EARTH_CIRCUMFERENCE_M * cosine((north + south) / 2));
       context.uniform1f(at("uCirrus"), deck.cirrusM);
-      const [sunEast, sunNorth, sunUp] = SUN_DIRECTION;
+      const { toward: [sunEast, sunNorth, sunUp], deck: lit } = flightLight.now;
       const length = Math.hypot(sunEast, sunNorth, sunUp);
       context.uniform3f(at("uSun"), sunEast / length, sunNorth / length, sunUp / length);
+      context.uniform3f(at("uHaze"), ...lit.haze);
+      context.uniform3f(at("uTone"), ...lit.tone);
       // Over the ground's depths and writing none, as the clouds are drawn after it; blended as they are, for cirrus.
       context.enable(context.BLEND);
       context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
@@ -1119,6 +1137,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (layLate === layWaiting) layLate = null;
       if (noise) context.deleteTexture(noise);
       noise = null;
+      shadows.dispose();
       drop();
       context.deleteProgram(sunProgram);
       context.deleteProgram(layProgram);

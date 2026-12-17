@@ -178,6 +178,15 @@ export interface SkyWind {
   toward: readonly [number, number];
   reachKm: readonly [number, number, number, number];
 }
+/**
+ * What a scenic sky is lit by (`CloudsLayer.setLight`): the way to the sun,
+ * kilometres east, north and up, which it and its light read as `uSkySun`;
+ * and whatever else its own GLSL asks for, by the names it has there.
+ */
+export interface SkyLight {
+  toward: readonly [number, number, number];
+  uniforms: Readonly<Record<string, readonly [number, number, number]>>;
+}
 /** How far a sky's cloud stands out sideways, km west, east, south and north: what it says, or `SCENIC_REACH`. */
 function reachOf(sky: string | null): [number, number, number, number] {
   const said = sky?.match(SKY_REACH)?.[1].split(",").map(Number);
@@ -246,9 +255,9 @@ const SUN_GLSL = `vec3(${SUN.map((part) => part.toFixed(2)).join(", ")})`;
  * A scenic sky's light, worked out once for each cloud and kept in a texture
  * (the shader's `skyLit`, of a sky that reads it): how much cloud lies
  * between each point and the sun, and how open the sky is above it. The sun
- * does not move and a cloud does not change, so a ray's samples read what
- * they would otherwise each work out, and a shadow can be as long as the
- * cloud is tall.
+ * moves once in a while (`setLight`) and a cloud does not change, so a ray's
+ * samples read what they would otherwise each work out, and a shadow can be
+ * as long as the cloud is tall.
  *
  * - `shrink`: how many of the cloud's voxels to one of the light's, each way.
  * - `steps`, `firstKm`, `growth`: the way to the sun, in steps that begin at
@@ -501,7 +510,8 @@ uniform vec2 uLightSize;   // the texture drawn into, in texels
 uniform float uSlice;      // and how high the layer drawn is in it, 0 to 1
 uniform vec2 uTileMin;     // the tile itself in the cube: all of it, bar its apron
 uniform vec2 uTileMax;
-const vec3 SUN = ${SUN_GLSL};
+uniform vec3 uSkySun;
+#define SUN uSkySun
 
 ${step === "sun" ? ANVIL_READ : `float skyAnvilAt(vec3 p) { return 0.0; }`}
 ${step === "blow" ? `
@@ -917,8 +927,8 @@ void marchShells(vec3 origin, vec3 direction, float near, float far, float dithe
  * neighbour's for the kilometre or two a shadow reaches.
  */
 
-/** Where the sun is, in kilometres: from the west, a little south of it, about 33 degrees up. */
-const vec3 SUN = ${SUN_GLSL};
+/** Where the sun is, in kilometres: the map's own, or where a scenic sky is told it stands. */
+${sky === SKY_PLAIN ? `const vec3 SUN = ${SUN_GLSL};` : "uniform vec3 uSkySun;\n#define SUN uSkySun"}
 const vec3 SUNLIGHT = vec3(1.0, 0.97, 0.92);
 const vec3 SKYLIGHT = vec3(0.58, 0.65, 0.76);
 
@@ -1759,12 +1769,38 @@ export interface ScenicPass {
    */
   drawDeck(deck: CloudDeck, stationM: number, main: Mat4, width: number, height: number, share: number): void;
   /**
+   * Keep the shadows these clouds throw up to date (layers/cloudShadow.ts),
+   * for whatever else of the flight's is shaded by them: every frame, before
+   * anything else is drawn, with the band of echo the clouds are drawn from
+   * (`low` to `high`, dBZ) and where they begin, km. `casters` is asked only
+   * when there is something to do. Leaves the map's framebuffer bound.
+   */
+  castShadows?(casters: () => ShadowCaster[], low: number, high: number, baseKm: number, main: Mat4): void;
+  /**
    * The noise a sky reads as `uNoise`, a 3D texture that repeats, made the
    * first time it is asked for: only of a sky that declares it, and only
    * while a frame is drawn.
    */
   noise?(): WebGLTexture | null;
   dispose(): void;
+}
+
+/** One cloud as its shadow is made from it; see `ScenicPass.castShadows`. */
+export interface ShadowCaster {
+  cutaway: Cutaway;
+  texture: WebGLTexture;
+  /** Its unit cube in Mercator, and the part of the cube that is drawn. */
+  model: Mat4;
+  box: BoxPart;
+  /** How much of its opacity it keeps. */
+  dim: number;
+  /** Where the anvils lie in it, for a sky that works that out: the map of them, its number, and where in it a place in the cube is (`ANVIL_READ`). */
+  anvils: {
+    texture: WebGLTexture;
+    stamp: number;
+    grid: [number, number, number, number];
+    height: [number, number, number];
+  } | null;
 }
 
 /** One cloud of a storm seen through, as the layer has just drawn it; see `ScenicPass.drawCores`. */
@@ -1861,6 +1897,12 @@ export interface CloudsLayer extends CustomLayerInterface {
    * again for it, so not something to do every frame.
    */
   setSkyWind(wind: SkyWind | null): void;
+  /**
+   * Light a scenic sky by this: told with the sky, before it is drawn, and
+   * whenever its sun has moved. Another place of the sun has every cloud's
+   * light worked out again (`LIGHT_REBAKES` a frame), so not every frame.
+   */
+  setLight(light: SkyLight): void;
   /**
    * A light inside the clouds, for a scenic sky to shine with (lightning):
    * where it is, how many kilometres up, and how bright, 0 to 1. None for null.
@@ -1983,6 +2025,9 @@ export function makeCloudsLayer(
   const reachNow = () => (skyWind && scenicSky !== null && SKY_WIND.test(scenicSky) ? skyWind.reachKm : reachOf(scenicSky));
   /** And from how high up it stands out further than `SCENIC_REACH` does, km (`SKY_REACH_FROM`). */
   let reachFromKm = 0;
+  /** What a scenic sky is lit by, and a number for where its sun stands that no other place of it has had; see `setLight`. */
+  let skyLight: SkyLight = { toward: SUN, uniforms: {} };
+  let sunId = 0;
   let lightFrame: WebGLFramebuffer | null = null;
   let detail = 1;
   let colormap = initialColormap;
@@ -2228,17 +2273,30 @@ export function makeCloudsLayer(
     return { grid: [scale[0], scale[1], rect[0] / map.size[0] - tile.min[0] * scale[0], rect[1] / map.size[1] - tile.min[1] * scale[1]], rect };
   }
 
-  /** Give a program that reads the anvil map (`ANVIL_READ`) the map for a cloud, on its unit. */
-  function readAnvils(context: WebGL2RenderingContext, at: (name: string) => WebGLUniformLocation | null, cloud: Cloud): void {
+  /** The anvil map as it lies in a cloud, for a shader that reads it (`ANVIL_READ`); null for a cloud not in one. */
+  function anvilsOf(cloud: Cloud): ShadowCaster["anvils"] {
     const map = anvilMaps.get(cloud.side);
     const placed = map ? mapGrid(map, cloud.cutaway) : null;
-    context.activeTexture(context.TEXTURE0 + ANVIL_UNIT);
-    context.bindTexture(context.TEXTURE_3D, placed ? map!.anvil : null);
-    context.uniform1i(at("uAnvilMap"), ANVIL_UNIT);
-    context.uniform4f(at("uMapGrid"), ...(placed?.grid ?? [0, 0, 0, 0]));
     // A layer is a kilometre, the lowest of them `underKm` under where the sky's anvils begin: the texture's floor is half a layer lower.
-    context.uniform3f(at("uMapHeight"), reachFromKm - ANVIL_MAP.underKm - 0.5, ANVIL_MAP.layers, placed ? 1 : 0);
+    return placed && { texture: map!.anvil, stamp: map!.stamp, grid: placed.grid, height: [reachFromKm - ANVIL_MAP.underKm - 0.5, ANVIL_MAP.layers, 1] };
   }
+
+  /** Give a program that reads the anvil map the map for a cloud, on its unit. */
+  function readAnvils(context: WebGL2RenderingContext, at: (name: string) => WebGLUniformLocation | null, cloud: Cloud): void {
+    const anvils = anvilsOf(cloud);
+    context.activeTexture(context.TEXTURE0 + ANVIL_UNIT);
+    context.bindTexture(context.TEXTURE_3D, anvils?.texture ?? null);
+    context.uniform1i(at("uAnvilMap"), ANVIL_UNIT);
+    context.uniform4f(at("uMapGrid"), ...(anvils?.grid ?? [0, 0, 0, 0]));
+    context.uniform3f(at("uMapHeight"), ...(anvils?.height ?? [0, 1, 0]));
+  }
+
+  /** Every cloud as it stands between the sun and the ground, for a scenic sky's shadows: the white ones alone, the radar's colours throw none. */
+  const shadowCasters = (): ShadowCaster[] => (style !== "sky" && style !== "tinted" ? [] : [...clouds.values()].flatMap((cloud) => (
+    // Between two scans, the later one's.
+    !cloud.texture || cloud.side === 0 ? [] : drawnPieces(cloud.cutaway.header, cloud.box, cloud.within).map(({ box }) => ({
+      cutaway: cloud.cutaway, texture: cloud.texture!, model: cloud.model, box, dim: cloud.dim, anvils: anvilsOf(cloud),
+    })))));
 
   /**
    * Work out what a sky that reads its light is lit by (`lightFragment`):
@@ -2313,7 +2371,8 @@ export function makeCloudsLayer(
       const place = places.get(cloud);
       return (place && grid.get(`${place.grid}/${place.x + east}/${place.y - north}`)) ?? null;
     };
-    const sunWay = [Math.sign(SUN[0]), Math.sign(SUN[1])];
+    const sun = skyLight.toward;
+    const sunWay = [Math.sign(sun[0]), Math.sign(sun[1])];
     /** The three towards the sun: east or west, north or south, and both. */
     const sunward = (cloud: Cloud): Array<Cloud | null> => [
       sunWay[0] ? near(cloud, sunWay[0], 0) : null,
@@ -2323,7 +2382,7 @@ export function makeCloudsLayer(
     const made = (cloud: Cloud | null) => (cloud?.light && cloud.lightFor === band ? cloud : null);
     /** What a cloud's light is made from besides itself, as `lightFrom` keeps it. */
     const from = (cloud: Cloud): string => {
-      let all = `${band}|${reachId}|${anvilMaps.get(cloud.side)?.stamp ?? 0}`;
+      let all = `${band}|${reachId}|${sunId}|${anvilMaps.get(cloud.side)?.stamp ?? 0}`;
       for (const beside of sunward(cloud)) all += `,${made(beside)?.lightStamp ?? 0}`;
       return all;
     };
@@ -2335,7 +2394,7 @@ export function makeCloudsLayer(
     // From the sun's side on: a tile's number east and north, along the sun's way.
     held.sort((a, b) => {
       const [at, bt] = [places.get(a), places.get(b)];
-      return (bt ? bt.x * SUN[0] - bt.y * SUN[1] : 0) - (at ? at.x * SUN[0] - at.y * SUN[1] : 0);
+      return (bt ? bt.x * sun[0] - bt.y * sun[1] : 0) - (at ? at.x * sun[0] - at.y * sun[1] : 0);
     });
 
     if (!lightProgram) {
@@ -2561,6 +2620,7 @@ export function makeCloudsLayer(
 
     context.useProgram(programs.sun);
     const sunAt = (name: string) => uniformOf(context, programs.sun, name);
+    context.uniform3f(sunAt("uSkySun"), sun[0], sun[1], sun[2]);
     let again = 0;
     for (const cloud of held) {
       if (!stale(cloud)) continue;
@@ -2874,6 +2934,13 @@ export function makeCloudsLayer(
       if (map?.getContainer().isConnected) map.triggerRepaint();
     },
 
+    setLight(next) {
+      if (next === skyLight) return;
+      if (next.toward.some((part, axis) => part !== skyLight.toward[axis])) sunId += 1;
+      skyLight = next;
+      if (map?.getContainer().isConnected) map.triggerRepaint();
+    },
+
     setGlow(next) {
       if (!next || next.brightness <= 0) {
         if (glow[3] === 0) return;
@@ -2941,6 +3008,10 @@ export function makeCloudsLayer(
 
     render(context: WebGL2RenderingContext, options: CustomRenderMethodInput) {
       if (!program) return;
+      if (scenicProgram && scenicPass) {
+        const { floor, band } = STYLE_FIELD[style];
+        scenicPass.castShadows?.(shadowCasters, floor, floor + band, deckStationM / 1000, options.defaultProjectionData.mainMatrix);
+      }
       if (scenicProgram && scenicPass && detail > 0) scenicPass.drawSun(options.defaultProjectionData.mainMatrix);
       // Not drawn, the clouds are hidden by cloud round the eye; a storm seen through is to be seen through that too.
       const hidden = detail <= 0;
@@ -3015,6 +3086,11 @@ export function makeCloudsLayer(
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
       context.uniform1i(at("uStyle"), STYLE_INDEX[style]);
       context.uniform4f(at("uGlow"), glow[0], glow[1], glow[2], glow[3]);
+      if (program === scenicProgram) {
+        for (const [name, value] of [["uSkySun", skyLight.toward], ...Object.entries(skyLight.uniforms)] as const) {
+          context.uniform3f(at(name), value[0], value[1], value[2]);
+        }
+      }
       // A scenic sky's noise, where it reads one.
       const noiseAt = at("uNoise");
       if (noiseAt !== null) {

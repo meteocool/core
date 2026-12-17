@@ -310,7 +310,11 @@
         "radarBeams": "Radar beams",
         "radarBeams_hint": "While you look into a storm, a beam from each radar that saw it, brighter the lower that radar saw into it.",
         "satelliteClouds": "Satellite clouds",
-        "satelliteClouds_hint": "Cloud the radar cannot see, as a weather satellite measured it: a white layer up to its tops, a few minutes behind the sky. Experimental."
+        "satelliteClouds_hint": "Cloud the radar cannot see, as a weather satellite measured it: a white layer up to its tops, a few minutes behind the sky. Experimental.",
+        "realSun": "Real sun",
+        "realSun_hint": "The sun where it stood when the radar looked, and its light: low and golden in the evening. At night it stays just above the horizon. Experimental.",
+        "cloudShadows": "Cloud shadows",
+        "cloudShadows_hint": "Storms shade the ground, the water and your aircraft. Not drawn while the radar is painted on the ground. Experimental."
       },
       "ray": {
         "detail": "{distance} NM from it · beam {level}"

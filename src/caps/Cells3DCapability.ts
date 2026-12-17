@@ -205,21 +205,6 @@ const STUDIO_SCANS_KEPT = 30;
 const DIRECTED_MOVE_MS = 400;
 
 /**
- * The sky while flying: deep blue overhead, pale at the horizon, and a haze
- * the distant ground fades into, as it does seen from an aircraft. Without
- * it, a camera at the horizon looks at the map's edge against nothing.
- */
-const FLIGHT_SKY: SkySpecification = {
-  "sky-color": "#1f5fb8",
-  "horizon-color": "#d7e6f4",
-  "fog-color": "#cbdbea",
-  "sky-horizon-blend": 0.55,
-  "horizon-fog-blend": 0.75,
-  "fog-ground-blend": 0.35,
-  "atmosphere-blend": 0,
-};
-
-/**
  * How far the zoom may go while flying. The zoom is not the camera's: a
  * camera put by its position and attitude has one worked out for it, which
  * can fall outside the map's own range, and a zoom clamped back into it
@@ -1483,10 +1468,11 @@ export default class Cells3DCapability extends Capability {
         // The deck's credit went with the style's sources.
         this.applyDeckCredit(gl);
         if (this.flight) {
-          gl.setSky(FLIGHT_SKY);
+          if (this.flightSupport) gl.setSky(this.flightSupport.light().sky);
           this.ensureAircraft(gl);
           this.flightSupport?.peaks.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
           this.flightSupport?.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality);
+          this.flightSupport?.groundLight.add(gl);
           this.flightSupport?.airports.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
         }
       });
@@ -2779,6 +2765,7 @@ export default class Cells3DCapability extends Capability {
     layer.setPeel(get(peelLevel), get(peelManual));
     // A flight under way has its own sky, and a layer made anew in it (a style change) is to have it too.
     layer.setScenic(this.flightSupport?.cloudscape(this.cloudBaseKm) ?? null, this.flightSupport?.makeScenicPass);
+    if (this.flightSupport) layer.setLight(this.flightSupport.light());
     layer.setSkyWind(this.skyWind);
     layer.setDeck(this.cloudDeck, this.cloudBaseKm * 1000);
     layer.setPaint(this.paint);
@@ -3436,6 +3423,7 @@ export default class Cells3DCapability extends Capability {
       this.studioDrawn.clear();
       this.blendMotions.clear();
       this.cloudsLayer?.setScenic(support.cloudscape(this.cloudBaseKm), support.makeScenicPass);
+      this.cloudsLayer?.setLight(support.light());
       this.flight = {
         minZoom: gl.getMinZoom(),
         maxZoom: gl.getMaxZoom(),
@@ -3452,12 +3440,14 @@ export default class Cells3DCapability extends Capability {
       gl.setMaxPitch(180);
       this.container?.classList.add("flying");
       if (this.styleReady) {
-        gl.setSky(FLIGHT_SKY);
+        // Deep blue overhead, pale at the horizon, and a haze the distant ground fades into: without it, a camera at the horizon looks at the map's edge against nothing.
+        gl.setSky(support.light().sky);
         this.ensureAircraft(gl);
         this.flightSupport?.peaks.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
         if (!this.terrainWanted) applyTerrain(gl, true, this.dark, this.drapeSize());
         this.applyFlightLod(gl);
         support.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality);
+        support.groundLight.add(gl);
         support.airports.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
       }
       this.applySections();
@@ -3498,6 +3488,7 @@ export default class Cells3DCapability extends Capability {
       flightFog(gl, false);
       indexDrapes(gl, false);
       had?.water.remove(gl);
+      had?.groundLight.remove(gl);
       had?.airports.remove(gl);
       gl._camera?.transform?.clearNearFarZOverride?.();
       gl.setCenterClampedToGround(before.clamped);
@@ -3603,6 +3594,13 @@ export default class Cells3DCapability extends Capability {
   groundElevation(lon: number, lat: number): number | null {
     const elevation = this.gl?.queryTerrainElevation([lon, lat]) ?? null;
     return elevation === null ? null : elevation / VERTICAL_SCALE;
+  }
+
+  relight(): void {
+    const light = this.flightSupport?.light();
+    if (!light) return;
+    this.cloudsLayer?.setLight(light);
+    if (this.gl && this.styleReady) this.gl.setSky(light.sky);
   }
 
   /** A flight's clouds begin this high: its sky is drawn again for it, where it has moved by enough to see. */

@@ -190,8 +190,8 @@ export function againPlan(plan: FlightPlan, snapshot: FlightSnapshot, systems: r
 }
 
 /** Another storm: the best way in to it, at the level and speed already chosen. */
-export function retargeted(plan: FlightPlan, system: StormSystem, tiles: readonly StormTile[]): FlightPlan {
-  const { lon, lat, heading } = approachTo(system, tiles);
+export function retargeted(plan: FlightPlan, system: StormSystem, tiles: readonly StormTile[], sunFrom?: (lon: number, lat: number) => number): FlightPlan {
+  const { lon, lat, heading } = approachTo(system, tiles, undefined, sunFrom);
   return { ...plan, lon, lat, heading, target: system, aimed: true };
 }
 
@@ -425,6 +425,8 @@ export function briefing(
   /** Where the clouds begin, km above the sea, how many stations said so (none for the usual base), and how much warmer than standard the air is. */
   base: { km: number; stations: number; warmer?: number } = { km: USUAL_BASE_KM, stations: 0 },
   warp = 4,
+  /** Which way the sun stands from the start, degrees. */
+  sunBearing = SUN_BEARING,
 ): BriefingLine[] {
   const lines: BriefingLine[] = [];
   const { target } = plan;
@@ -505,7 +507,7 @@ export function briefing(
   } else {
     lines.push({ item: "terrain", text: "NO HIGH GROUND ON TRACK" });
   }
-  const sun = wrap180(plan.heading - (SUN_BEARING + 180));
+  const sun = wrap180(plan.heading - (sunBearing + 180));
   lines.push({
     item: "sun",
     text: Math.abs(sun) < 60 ? "BEHIND · TOWERS AHEAD ARE LIT" : Math.abs(sun) > 120 ? "AHEAD · TOWERS IN SILHOUETTE" : `ON THE ${sun > 0 ? "LEFT" : "RIGHT"}`,

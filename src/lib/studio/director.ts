@@ -108,6 +108,10 @@ export interface FlightSupport {
   peaks: typeof import("./flight/peaks").peaks;
   /** Lakes, rivers and the sea drawn as water, with the sky and the sun in them; see flight/water.ts. */
   water: typeof import("./flight/water").water;
+  /** The ground lit and shaded by the flight's sun; see flight/groundLight.ts. */
+  groundLight: typeof import("./flight/groundLight").groundLight;
+  /** What the flight is lit by now, for the storm layer and the map's sky; see flight/light.ts. */
+  light: () => import("./flight/light").FlightLight;
   /** The airports under the flight: their runways lit, and the larger ones named; see flight/airportLayer.ts. */
   airports: typeof import("./flight/airportLayer").airports;
 }
@@ -167,6 +171,8 @@ export interface Stage {
    * quarter: fewer pixels and coarser clouds, for a machine that cannot keep up.
    */
   setFlightQuality(share: number): void;
+  /** The flight's light has changed (flight/light.ts): its clouds and its sky lit by it from here on. */
+  relight(): void;
   /** Have the clouds of a flight begin this high, kilometres above the sea (flight/cloudBase.ts). */
   setCloudBase(km: number): void;
   /**

@@ -80,6 +80,8 @@ uniform mat4 uProjection;
 uniform vec3 uExtent;
 uniform vec3 uSun;
 uniform vec3 uLighting;
+uniform vec3 uSunTone;
+uniform vec3 uSkyTone;
 out vec3 vColour;
 out float vOpacity;
 out vec3 vPlace;
@@ -94,7 +96,7 @@ void main() {
   vec3 world = aAt + aForward * body.x + aRight * body.y + down * body.z;
   vec3 normal = normalize(aForward * aNormal.x + aRight * aNormal.y + down * aNormal.z);
   float facing = dot(normal, uSun);
-  float light = uLighting.x + uLighting.y * max(facing, 0.0) + uLighting.z * max(-facing, 0.0);
+  vec3 light = uSkyTone * (uLighting.x + uLighting.z * max(-facing, 0.0)) + uSunTone * (uLighting.y * max(facing, 0.0));
   vColour = aColour.rgb * light;
   vOpacity = aLook.x;
   gl_Position = uProjection * uWorldView * vec4(world, 1.0);
@@ -679,6 +681,8 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
         context.uniform3f(uniform(p.model, "uSun"), ...sight.sun);
         const [ambient, lit, away] = skyLighting(OUTSIDE_LIGHTING, sight.sunlight, sight.daylight);
         context.uniform3f(uniform(p.model, "uLighting"), ambient, lit, away);
+        context.uniform3f(uniform(p.model, "uSunTone"), ...sight.sunTone);
+        context.uniform3f(uniform(p.model, "uSkyTone"), ...sight.skyTone);
         context.uniform2f(uniform(p.model, "uBreaks"), BREAKS.wingRoot, BREAKS.tail);
         context.enable(context.DEPTH_TEST);
         context.depthFunc(context.LESS);
@@ -846,6 +850,8 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
         context.uniform3f(uniform(p.model, "uSun"), sight.sun[0], sight.sun[1], sight.sun[2]);
         skyLighting(OUTSIDE_LIGHTING, sight.sunlight, sight.daylight, closeLighting);
         context.uniform3f(uniform(p.model, "uLighting"), closeLighting[0], closeLighting[1], closeLighting[2]);
+        context.uniform3f(uniform(p.model, "uSunTone"), ...sight.sunTone);
+        context.uniform3f(uniform(p.model, "uSkyTone"), ...sight.skyTone);
         context.uniform2f(uniform(p.model, "uBreaks"), BREAKS.wingRoot, BREAKS.tail);
         closeInstance[0] = closeInstance[1] = closeInstance[2] = 0;
         writeAxes(shown.heading, shown.pitch, shown.roll, closeInstance, 3);

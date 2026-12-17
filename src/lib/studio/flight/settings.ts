@@ -14,6 +14,10 @@ export interface FlightSettings {
   radarBeams: boolean;
   /** The cloud a satellite measured where the radar saw none, as a deck under the radar's clouds (cloudCover.ts). */
   satelliteClouds: boolean;
+  /** The sun where it stood when the radar looked, and the light it gives there, in place of one afternoon for every flight (light.ts). */
+  realSun: boolean;
+  /** The clouds' shadows on the ground, the water and the aircraft (layers/cloudShadow.ts). */
+  cloudShadows: boolean;
   /** How loud the music plays, the menus' and the flight's, 0 to 1 of as loud as it is mixed (soundtrack.ts). */
   musicVolume: number;
   /** How loud the aircraft and the weather sound, the cockpit's alerts and calls with them, 0 to 1 (sound.ts). */
@@ -26,7 +30,9 @@ export interface FlightSettings {
 }
 
 /** As a first flight has them. */
-export const DEFAULT_SETTINGS: FlightSettings = { radarBeams: false, satelliteClouds: false, musicVolume: 1, soundVolume: 1, fineClouds: false };
+export const DEFAULT_SETTINGS: FlightSettings = {
+  radarBeams: false, satelliteClouds: false, realSun: false, cloudShadows: false, musicVolume: 1, soundVolume: 1, fineClouds: false,
+};
 
 /** What the settings are kept under. */
 export const SETTINGS_KEY = "meteoairSettings";

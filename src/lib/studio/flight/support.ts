@@ -14,6 +14,8 @@ import { airports } from "./airportLayer";
 import { blowsAnvils, cloudscape, skyWind } from "./cloudscape";
 import { AIRCRAFT_FILES } from "./cockpit";
 import { destination, distanceM } from "./geo";
+import { groundLight } from "./groundLight";
+import { flightLight } from "./light";
 import { peaks } from "./peaks";
 import { trackSection } from "./routeSection";
 import { flightFine, flightWanted, nearEnoughForFine, withinHold } from "./selection";
@@ -25,5 +27,7 @@ export const FLIGHT_SUPPORT: FlightSupport = {
   destination, distanceM, cloudscape, blowsAnvils, skyWind, makeScenicPass, trackSection,
   peaks,
   water,
+  groundLight,
+  light: () => flightLight.now,
   airports,
 };

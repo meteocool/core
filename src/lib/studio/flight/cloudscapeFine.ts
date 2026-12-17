@@ -38,6 +38,7 @@
 import { DETAIL_CELLS, SCATTER_CELLS, VALUE_CELLS } from "./cloudNoise";
 import type { SkyWind } from "../../../layers/cellVolumeLayer";
 import { anvilReachKm, anvilWind, CLOUD_SHAPE_FINE, cloudShapeGlsl, type AnvilWind } from "./cloudShape";
+import { SKY_LIGHT_GLSL } from "./light";
 
 /**
  * How far a cloud stands out past its echo every way, km, before its anvil
@@ -217,7 +218,7 @@ float skyCover(vec3 p) {
 }
 
 #ifndef SKY_BAKE
-
+${SKY_LIGHT_GLSL}
 /** Two smooth noises at once, each 0 to 1, a cell a unit across. */
 vec2 skyNoises(vec3 p) { return textureLod(uNoise, p * ${VALUE}, 0.0).ra; }
 
@@ -351,7 +352,7 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   // The sky's light, from above: less under the cloud's own top, and less of it low down.
   float open = lit.y;
   float lift = clamp((heightKm - BASE_KM) / 5.0, 0.0, 1.0);
-  vec3 ambient = mix(vec3(0.33, 0.38, 0.47), SKYLIGHT, 0.3 + 0.7 * lift) * (0.28 + 0.72 * open);
+  vec3 ambient = uSkyTone * mix(vec3(0.33, 0.38, 0.47), SKYLIGHT, 0.3 + 0.7 * lift) * (0.28 + 0.72 * open);
   // Looking into the sun, the thin edge it shines through is the brightest thing in the sky.
   float rim = pow(max(towardSun, 0.0), 10.0) * direct;
   // A crease between two puffs is shaded by both, whichever way the sun
@@ -370,18 +371,18 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   crease *= mix(1.0 - 0.3 * fine, 1.0, smoothstep(0.1, 0.6, lastDetail)) * clamp(1.03 - towards * 2.0 * fine, 0.55, 1.25);
   // Less light than cloudscape.ts gives a face, so that a lit one stops
   // short of white and what is shaded on it shows.
-  vec3 colour = SUNLIGHT * sunlit * crease * (0.88 + 1.6 * rim) + ambient * vec3(0.92, 1.0, 1.12) * (0.3 + 0.24 * nook);
+  vec3 colour = sunlightAt(heightKm) * sunlit * crease * (0.88 + 1.6 * rim) + ambient * vec3(0.92, 1.0, 1.12) * (0.3 + 0.24 * nook);
   // Rain is grey whatever the sun does, and the heavier the darker.
   float under = 1.0 - smoothstep(BASE_KM - 0.3, BASE_KM + 0.4, heightKm);
   vec3 wet = mix(vec3(0.27, 0.31, 0.37), vec3(0.1, 0.12, 0.16), lastShaft);
-  colour = mix(colour, wet * (0.5 + 0.5 * sunlit), under * 0.9);
+  colour = mix(colour, uSkyTone * wet * (0.5 + 0.5 * sunlit), under * 0.9);
   // Lightning: a light inside the cloud, where it is, for as long as it flickers.
   if (uGlow.w > 0.0) {
     vec3 from = vec3(w.xy, heightKm) - uGlow.xyz;
     colour += vec3(0.78, 0.84, 1.0) * uGlow.w * 2.6 * exp(-dot(from, from) / 26.0);
   }
   // The air between: far clouds go the colour of the horizon.
-  return mix(colour, vec3(0.66, 0.8, 1.05), 0.82 * (1.0 - exp(-rayKm / 150.0)));
+  return hazedSky(colour, towardSun);
 }
 #endif
 `;

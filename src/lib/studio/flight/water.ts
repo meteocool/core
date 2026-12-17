@@ -21,8 +21,8 @@
  * Seen from straight above, water reflects little and the lake bed's own
  * colour, which is what the imagery shows, comes through; at a slant it
  * reflects more and more, until near the horizon it is a mirror of the sky
- * (Fresnel). The sky it reflects is the flight's (`FLIGHT_SKY` in the 3D
- * map), deep blue overhead and pale at the horizon, read off the map.
+ * (Fresnel). The sky it reflects is the flight's (light.ts), deep blue
+ * overhead and pale at the horizon, read off the map.
  *
  * Its surface is a handful of waves summed, from a few metres to fifty
  * long, each running at the speed of real water's waves of its length,
@@ -32,19 +32,21 @@
  * the sun's glitter wider and dimmer, the way a far lake's is. Patches of a
  * few hundred metres are rougher than others, as a gust leaves them.
  *
- * The sun is the one the flight's clouds are lit by (`SUN_DIRECTION`), and
- * its glitter on the water follows it and the camera, as glitter does. The
+ * The sun is the one the flight's clouds are lit by (light.ts), and its
+ * glitter on the water follows it and the camera, as glitter does; where a
+ * cloud's shadow lies on the water there is none. The
  * far water fades into the haze as the ground does, by the map's own rule
  * for its fog, or a lake on the horizon would stand out bright against it.
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap, OverscaledTileID } from "maplibre-gl";
 import { invert, multiply } from "../../../layers/cellVolumeLayer";
+import { bindShadows, SHADOW_GLSL, shadowFoot, shadowsIn } from "../../../layers/cloudShadow";
 import { fogNear } from "../../../layers/flightGround";
 import { BASEMAP_SOURCE } from "../../../layers/maplibreStyle";
-import { SUN_DIRECTION } from "../../../layers/scenicPass";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
 import { cameraOf } from "../../drawOrder";
 import { drapeAnchor, isHandheld } from "../../gpuBudget";
+import { flightLight } from "./light";
 import { groundAt, groundTileAt, groundUnder, meshHeight, sameGround, type GroundTile } from "./waterGround";
 import { heightsOf, piecesOf, surfaceHeights, type Piece, type WaterFeature } from "./waterMesh";
 
@@ -150,6 +152,9 @@ const WAVES: ReadonlyArray<readonly [number, number, number, number]> = Array.fr
 /** How rough the water is beside its waves, as a mean square slope: a light breeze's (Cox and Munk). */
 const ROUGH = 0.006;
 
+/** The texture unit the clouds' shadows are read from. */
+const SHADOW_UNIT = 1;
+
 const VERTEX = `#version 300 es
 uniform mat4 uMatrix;
 uniform float uUnit;
@@ -164,7 +169,12 @@ out vec2 vAt;
 out vec3 vToEye;
 // How far it is from the eye along the view, in the map's units, for the haze.
 out float vDistance;
+// Where the clouds' shadows are looked up for it: its tile's corner from the eye and a tile unit, in the map's units, and how far a metre up moves it.
+uniform vec3 uShadowTile;
+uniform vec2 uShadowLift;
+out vec2 vShadowAt;
 void main() {
+  vShadowAt = uShadowTile.xy + aPosition.xy * uShadowTile.z + aPosition.z * uShadowLift;
   vec3 here = vec3(aPosition.x * uUnit, -aPosition.y * uUnit, aPosition.z);
   vAt = here.xy + uPhase;
   vToEye = uEye - here;
@@ -175,8 +185,8 @@ void main() {
   gl_Position = uMatrix * vec4(mix(aPosition, uEyeTile, nearer), 1.0);
 }`;
 
-/** The water's look, with `waves` of `WAVES` drawn and the rest left to its roughness. */
-function fragment(waves: number): string {
+/** The water's look, with `waves` of `WAVES` drawn and the rest left to its roughness; `shaded` by the clouds' shadows or not. */
+function fragment(waves: number, shaded: boolean): string {
   const drawn = WAVES.slice(0, waves);
   const list = drawn.map(([east, north, steep, start]) => `vec4(${east.toFixed(1)}, ${north.toFixed(1)}, ${steep.toFixed(4)}, ${start.toFixed(4)})`).join(", ");
   // The waves left out are roughness only.
@@ -201,7 +211,14 @@ out vec4 colour;
 const float TAU = 6.2831853;
 const float PATTERN = ${PATTERN_M.toFixed(1)};
 ${drawn.length ? `const vec4 WAVES[${drawn.length}] = vec4[${drawn.length}](${list});` : ""}
-const vec3 SUNLIGHT = vec3(1.0, 0.96, 0.88);
+uniform vec3 uGlitter;
+// How much of the glitter's strength is left for the sun's height; see light.ts.
+uniform float uGlint;
+// What the water's own colour is multiplied by in the sun, and where a cloud has taken the sun away.
+uniform vec3 uLit;
+uniform vec3 uShaded;
+in vec2 vShadowAt;
+${shaded ? SHADOW_GLSL : ""}
 
 // A cell's own value, 0 to 1. In whole numbers: a float's remainder can come out a hair under 0, and a cell's value wildly wrong, in a speck.
 float cell(ivec2 at, int cells) {
@@ -266,9 +283,11 @@ void main() {
   float facets = exp((c2 - 1.0) / (c2 * rough)) / (3.14159 * rough * c2 * c2);
   float glitter = 1.6 * facets * fresnel(dot(halfway, toEye)) / (4.0 * max(facing, 0.05)) * step(0.0, uSun.z);
 
+  glitter *= uGlint;
   // Brought down smoothly from bright to white rather than cut off at it: cut, the heart of the glitter was one flat white blot, its waves gone.
   glitter = 2.0 * (1.0 - exp(-glitter / 2.0));
-  vec3 lit = uBody.rgb * uBody.a * (1.0 - reflected) + sky(ray) * reflected + SUNLIGHT * glitter;
+  float sun = ${shaded ? "sunThrough(vShadowAt)" : "1.0"};
+  vec3 lit = uBody.rgb * mix(uShaded, uLit, sun) * uBody.a * (1.0 - reflected) + sky(ray) * reflected + uGlitter * glitter * sun;
   float alpha = uBody.a * (1.0 - reflected) + reflected;
 
   // The haze, as the map lays it on the ground under: the ground there is in it already, so this is too.
@@ -409,7 +428,7 @@ export function drawnGround(index: CoverageIndex, exaggeration: number, wrap: nu
 function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
   let map: GlMap | null = null;
   let context: WebGL2RenderingContext | null = null;
-  const programs = new Map<number, { program: WebGLProgram; at: Map<string, WebGLUniformLocation | null> }>();
+  const programs = new Map<string, { program: WebGLProgram; at: Map<string, WebGLUniformLocation | null> }>();
   const tiles = new Map<string, TileWater>();
   let drawn: TileWater[] = [];
   let queue: Array<{ key: string; id: OverscaledTileID; source: FeatureSource }> = [];
@@ -424,9 +443,10 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
   const body = bodyOf(look);
   const started = performance.now();
 
-  function programFor(count: number) {
+  function programFor(count: number, shaded: boolean) {
     const gl = context!;
-    let found = programs.get(count);
+    const key = `${count}${shaded ? " shaded" : ""}`;
+    let found = programs.get(key);
     if (found) return found;
     const compile = (type: number, source: string) => {
       const shader = gl.createShader(type)!;
@@ -436,14 +456,14 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       return shader;
     };
     const program = gl.createProgram()!;
-    const shaders = [compile(gl.VERTEX_SHADER, VERTEX), compile(gl.FRAGMENT_SHADER, fragment(count))];
+    const shaders = [compile(gl.VERTEX_SHADER, VERTEX), compile(gl.FRAGMENT_SHADER, fragment(count, shaded))];
     for (const shader of shaders) gl.attachShader(program, shader);
     gl.bindAttribLocation(program, 0, "aPosition");
     gl.linkProgram(program);
     for (const shader of shaders) gl.deleteShader(shader);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "water shader would not link");
     found = { program, at: new Map() };
-    programs.set(count, found);
+    programs.set(key, found);
     return found;
   }
 
@@ -768,16 +788,27 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       const transform = map._camera.transform;
       const near = fogNear(transform.getCameraAltitude() * transform.pixelsPerMeter, transform.pitch, transform.nearZ, options.farZ);
       const fogShare = transform.pitch < 60 ? 0 : transform.pitch < 70 ? (transform.pitch - 60) / 10 : 1;
-      const [east, north, up] = SUN_DIRECTION;
+      const { toward: [east, north, up], glitter, glint, ground: { lit, shaded: inShade }, litGround } = flightLight.now;
       const sunLength = Math.hypot(east, north, up);
 
-      const { program, at } = programFor(waves);
+      const shaded = litGround && shadowsIn(gl);
+      const { program, at } = programFor(waves, shaded);
       const uniform = (name: string) => {
         if (!at.has(name)) at.set(name, gl.getUniformLocation(program, name));
         return at.get(name) ?? null;
       };
       gl.useProgram(program);
       gl.uniform3f(uniform("uSun"), east / sunLength, north / sunLength, up / sunLength);
+      gl.uniform3f(uniform("uGlitter"), ...glitter);
+      gl.uniform1f(uniform("uGlint"), glint);
+      // Over a ground left as it is, for the radar's colours on it, its own colour is left too.
+      const [red, green, blue] = litGround ? lit : [1, 1, 1];
+      gl.uniform3f(uniform("uLit"), red, green, blue);
+      gl.uniform3f(uniform("uShaded"), ...inShade);
+      if (shaded) {
+        bindShadows(gl, uniform, SHADOW_UNIT, [eyeX, eyeY]);
+        gl.uniform2f(uniform("uShadowLift"), ...shadowFoot([east, north, up], eyeY));
+      }
       gl.uniform3f(uniform("uZenith"), ...sky.zenith);
       gl.uniform3f(uniform("uHorizon"), ...sky.horizon);
       gl.uniform3f(uniform("uFogColour"), ...sky.fog);
@@ -820,6 +851,7 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
         const upward = 1 / (EARTH_M * Math.cos((tileLat * Math.PI) / 180));
         const matrix = multiply(main, [unit, 0, 0, 0, 0, unit, 0, 0, 0, 0, upward, 0, originX, originY, 0, 1]);
         gl.uniformMatrix4fv(uniform("uMatrix"), false, new Float32Array(matrix));
+        gl.uniform3f(uniform("uShadowTile"), originX - eyeX, originY - eyeY, unit);
         gl.uniform1f(uniform("uUnit"), unit / metre);
         gl.uniform2f(uniform("uPhase"), wrapped(originX / metre), wrapped(-originY / metre));
         gl.uniform3f(uniform("uEye"), (eyeX - originX) / metre, -(eyeY - originY) / metre, eyeZ / upward);
@@ -828,6 +860,11 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
         gl.drawElements(gl.TRIANGLES, tile.count, gl.UNSIGNED_INT, 0);
       }
       gl.bindVertexArray(null);
+      if (shaded) {
+        gl.activeTexture(gl.TEXTURE0 + SHADOW_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        gl.activeTexture(gl.TEXTURE0);
+      }
       gl.clear(gl.STENCIL_BUFFER_BIT);
       gl.disable(gl.STENCIL_TEST);
       gl.depthMask(true);

@@ -18,7 +18,7 @@ import test from "node:test";
 const ROOT = resolve(import.meta.dirname, "../..");
 
 /** The flight's own: its directory, and what it hands the map (its sky's passes, the deck under its clouds among them). */
-const FLIGHT_ONLY = [/^src\/lib\/studio\/flight\//, /^src\/layers\/scenicPass\.ts$/];
+const FLIGHT_ONLY = [/^src\/lib\/studio\/flight\//, /^src\/layers\/(scenicPass|cloudShadow)\.ts$/];
 
 /** A module's static imports and re-exports, by specifier: not `import type`, not `import()`. */
 const IMPORT = /^\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\s+from\s+)?["']([^"']+)["']/gm;
@@ -59,7 +59,7 @@ test("nothing of the flight's is imported by the 3D map or the app", () => {
 test("the walk does reach the flight's code from the flight", () => {
   // Or the test above could pass by reaching nothing.
   const flight = reached("src/lib/studio/flight/pilot.ts");
-  for (const file of ["src/lib/studio/flight/cloudCover.ts", "src/layers/scenicPass.ts", "src/lib/cloudDeck.ts"]) {
+  for (const file of ["src/lib/studio/flight/cloudCover.ts", "src/layers/scenicPass.ts", "src/layers/cloudShadow.ts", "src/lib/cloudDeck.ts"]) {
     assert.ok(flight.has(file), file);
   }
 });

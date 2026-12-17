@@ -38,7 +38,7 @@ import type { Approach } from "./spawn";
 import { USUAL_BASE_KM } from "./cloudBase";
 import { cloudBaseAt } from "./stationAir";
 import { CloudCover } from "./cloudCover";
-import { EXHAUSTS, SEAT, SUN, throughWindows, WHEELS_BELOW_M } from "./cockpit";
+import { EXHAUSTS, SEAT, throughWindows, WHEELS_BELOW_M } from "./cockpit";
 import { FLIGHT_SUPPORT } from "./support";
 import { coresOf, echoTop, flatOffset, MARK_APART_KM, MARK_REACH_KM, markAltitude, marksNear, MARKS_SHOWN } from "./marks";
 import { bearingDeg, destination, distanceM } from "./geo";
@@ -53,7 +53,11 @@ import type { SharedInspection } from "./inspection";
 import type { RouteSection } from "./routeSection";
 import type { StormMark } from "./marks";
 import { radarsOf, rayRuns } from "./radarRays";
+import { flightLight, lightOf, PAINTED_LIGHT, sunMoved } from "./light";
 import { flightSettings } from "./settings";
+import { sunReaching } from "./shade";
+import type { SunPlace } from "./sun";
+import { sunBearing, sunNow } from "./sunNow";
 import type { RayPoint, RayRadar } from "./radarRays";
 import { cockpitEye, inAircraft, outsideEye, seenFrom } from "./view";
 import type { Attitude as FlightAttitude, Eye, Look, Vec3 } from "./view";
@@ -72,6 +76,7 @@ import { FlightSound } from "./sound";
 import { alarmsOf, alarmStep, NO_ALARMS, silence, silencedOf } from "./alarms";
 import type { AlarmMemory } from "./alarms";
 import type { AircraftScreen, TrafficPass } from "../../../layers/aircraftLayer";
+import { toneLevel } from "../../../layers/aircraftRenderer";
 import { COCKPIT_CONTROLS, controlAlong, onQuad, touchAlong } from "./cockpit";
 import type { CockpitControl, CockpitPick, ScreenTouch } from "./cockpit";
 import { chartStorms } from "./efb";
@@ -384,6 +389,9 @@ export interface Sight {
   /** How much of the sun reaches the aircraft, how light the sky is, 0 to 1; the cloud round the eye, 0 to 1, and its rain. */
   sunlight: number;
   daylight: number;
+  /** What colour the sun's light is, and the sky's (light.ts). */
+  sunTone: Vec3;
+  skyTone: Vec3;
   cloud: number;
   rain: number;
   /** The outside air's temperature, degrees C, and the share of its full sharpness the flight is drawn at. */
@@ -556,6 +564,13 @@ export class Pilot {
   private radarBeams = false;
   /** Whether the satellite's cloud deck is asked for and drawn (settings.ts). */
   private satelliteClouds = false;
+  /** Whether the sun is the real one, and the clouds throw shadows (settings.ts). */
+  private realSun = false;
+  private cloudShadows = false;
+  /** Where the real sun stood when the light was last made for it; null for the painted one. */
+  private litBy: SunPlace | null = null;
+  /** How much of the sun the clouds between it and the aircraft let through, 0 to 1; see `slow`. */
+  private shade = 1;
   private unsubscribeSettings: (() => void) | null = null;
   /** Where the cut through it stands, once it has been cut open; see cut.ts. */
   private cutSetting: CutSetting = UNSET_CUT;
@@ -634,6 +649,9 @@ export class Pilot {
       this.satelliteClouds = settings.satelliteClouds;
       // Switched off, its deck goes at once; switched on, it is asked for with the next slow look round.
       if (!settings.satelliteClouds) this.cloudCover.rest();
+      this.realSun = settings.realSun;
+      this.cloudShadows = settings.cloudShadows;
+      this.relight();
     });
     document.addEventListener("visibilitychange", this.hidden);
     window.addEventListener("pagehide", this.away);
@@ -670,6 +688,7 @@ export class Pilot {
     this.stage.setFlightWeather(null);
     this.cloudCover.stop();
     this.stage.setFlying(false);
+    flightLight.now = PAINTED_LIGHT;
     studioFlying.set(false);
     flightStatus.set(INITIAL_FLIGHT_STATUS);
     studioFov.set(this.before.fov);
@@ -896,6 +915,7 @@ export class Pilot {
       case "radar":
         this.radarOnGround = !this.radarOnGround;
         this.stage.setRadarOnGround(this.radarOnGround);
+        this.relight();
         this.status({ radarOnGround: this.radarOnGround });
         break;
       case "autopilot":
@@ -1311,7 +1331,7 @@ export class Pilot {
 
   /** The approach to the next system after the one flown at, severest first, from the storms listed now. */
   private another(): Approach {
-    return chooseApproach(this.stage.stormTiles(), this.look, this.approach.target, (lon, lat) => this.stage.groundElevation(lon, lat));
+    return chooseApproach(this.stage.stormTiles(), this.look, this.approach.target, (lon, lat) => this.stage.groundElevation(lon, lat), sunBearing);
   }
 
   private startState(): AircraftState {
@@ -1491,7 +1511,7 @@ export class Pilot {
     }, flown));
     if (telemetry.time > this.featUntil && get(flightStatus).feat) this.status({ feat: null });
     const daylight = daylightOf(telemetry.cloud, dbz);
-    telemetry.sun += (daylight.sun - telemetry.sun) * (1 - Math.exp(-dt / 0.8));
+    telemetry.sun += (daylight.sun * this.shade - telemetry.sun) * (1 - Math.exp(-dt / 0.8));
     telemetry.sky += (daylight.sky - telemetry.sky) * (1 - Math.exp(-dt / 1.5));
     const target = this.approach.target;
     if (target) {
@@ -1848,12 +1868,39 @@ export class Pilot {
     });
   }
 
+  /**
+   * Make the flight's light anew (light.ts), and have it drawn by: for the
+   * settings as they are, and where the sun stands over the aircraft now.
+   */
+  private relight(): void {
+    const { lon, lat } = this.telemetry.state;
+    this.litBy = this.realSun ? sunNow(lon, lat) : null;
+    flightLight.now = {
+      ...(this.litBy ? lightOf(this.litBy) : PAINTED_LIGHT),
+      // The radar's colours on the ground are read off a legend, and no light is laid on them.
+      litGround: !this.radarOnGround, shadows: this.cloudShadows && !this.radarOnGround,
+    };
+    this.stage.relight();
+  }
+
+  /** The real sun goes on round with the scans, and with the aircraft under it; and whether it reaches the aircraft past the clouds. */
+  private followSun(): void {
+    const { lon, lat, altitude } = this.telemetry.state;
+    if (this.litBy && sunMoved(this.litBy, sunNow(lon, lat))) this.relight();
+    const perDegree = 111_195;
+    const [north, east, down] = flightLight.now.world;
+    this.shade = !this.cloudShadows ? 1 : sunReaching((x, y, up) => this.stage.reflectivityAt(
+      lon + x / (perDegree * Math.cos((lat * Math.PI) / 180)), lat + y / perDegree, altitude + up,
+    ), [east, north, -down], altitude, this.baseKm * 1000);
+  }
+
   /** What need not be asked every frame: the ground ahead, the storm list, the strikes nearby. */
   private slow(): void {
     const telemetry = this.telemetry;
     this.slowAt = telemetry.time;
     if (telemetry.time - this.baseAt >= BASE_S) this.findBase();
     if (this.satelliteClouds) this.cloudCover.near(telemetry.state.lon, telemetry.state.lat, telemetry.time);
+    this.followSun();
     const warp = get(flightStatus).warp ? WARP : 1;
     this.terrain = terrainAhead(telemetry.state, (lon, lat) => this.stage.groundElevation(lon, lat), warp);
     telemetry.storms = this.stage.stormTiles();
@@ -2023,10 +2070,11 @@ export class Pilot {
     // The fans with the engines: turning as fast as an eye follows, and smeared over the rest; winding down in a wreck.
     const fan = fanSpeed(state.spool, state.spool / IDLE_SPOOL);
     this.fanAngle = (this.fanAngle + Math.min(fan, FAN_SHOWN_DEG_S) * this.dt) % 360;
+    const light = flightLight.now;
     this.stage.setAircraft(view === "clean" ? null : {
       modelView: eye.modelView,
       fov: this.fov,
-      light: inAircraft(pose, SUN),
+      light: inAircraft(pose, light.world),
       inside: !outside,
       // The cloud round the eye and the lightning on the glass are the weather's to draw, under the aircraft.
       veil: 0,
@@ -2034,6 +2082,8 @@ export class Pilot {
       // But the light in the cockpit, and on the hull, is the sky's: and a strike nearby lights both.
       sunlight: this.telemetry.sun,
       daylight: this.telemetry.sky,
+      sunTone: light.craft.sun,
+      skyTone: light.craft.sky,
       lightning: this.telemetry.flash,
       // And on the windows, water, hail, St Elmo's fire and ice; the fire flickers, and is none for a reader who asked for less motion.
       glass: outside ? undefined : {
@@ -2054,7 +2104,8 @@ export class Pilot {
     }, outside ? [] : this.screens);
     const sight = this.sight ?? (this.sight = {
       lon: 0, lat: 0, altitude: 0, attitude: { heading: 0, pitch: 0, roll: 0 }, modelView: eye.modelView, fov: this.fov, view,
-      sun: SUN, sunlight: 1, daylight: 1, cloud: 0, rain: 0, temperature: 0, quality: 1, handheld: isHandheld(),
+      sun: light.world, sunlight: 1, daylight: 1, sunTone: light.craft.sun, skyTone: light.craft.sky,
+      cloud: 0, rain: 0, temperature: 0, quality: 1, handheld: isHandheld(),
     });
     sight.lon = state.lon;
     sight.lat = state.lat;
@@ -2063,6 +2114,9 @@ export class Pilot {
     sight.modelView = eye.modelView;
     sight.fov = this.fov;
     sight.view = view;
+    sight.sun = light.world;
+    sight.sunTone = light.craft.sun;
+    sight.skyTone = light.craft.sky;
     sight.sunlight = this.telemetry.sun;
     sight.daylight = this.telemetry.sky;
     sight.cloud = cloud;
@@ -2094,7 +2148,7 @@ export class Pilot {
       bolts: this.reducedMotion ? [] : lightning.bolts,
       veil: cloud,
       flash: this.telemetry.flash,
-      sky: this.telemetry.sky,
+      sky: this.telemetry.sky * toneLevel(light.craft.sky),
       // Trails form where the air is cold enough to freeze the exhaust at once, and show against clear sky.
       trails: { from: EXHAUSTS, strength: Math.min(1, Math.max(0, (-38 - this.telemetry.temperature) / 6)) * (1 - cloud) },
     }, this.reducedMotion ? null : lightning.glow);
