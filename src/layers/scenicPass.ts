@@ -312,8 +312,9 @@ const DECK = {
      so much of how far off it is. And how far towards the sun the cloud is looked at for
      its light and shade, metres. */
   nearSteps: 80, nearest: [26, "0.009"], sunM: 170,
-  // The ring round the sun in an even veil of ice: how far from it, degrees, and how much more of the veil is seen in it.
-  halo: { deg: 22, more: "0.45" },
+  /* The ring round the sun in an even veil of ice: how far from it, degrees, and how much more of the veil is seen in it.
+     And the sundogs on it (the reader's `sundogs`): how much more than the ring, and up to how high a sun, degrees. */
+  halo: { deg: 22, more: "0.45", dogs: "1.6", dogsTo: 55 },
 } as const;
 
 /**
@@ -386,6 +387,7 @@ uniform vec3 uStart[4];    // bottom left, bottom right, top left, top right
 uniform vec3 uRay[4];
 uniform vec3 uEyeM;        // the eye in the noise, metres, the wind's drift and all
 uniform float uStream;     // how far cirrus's fibres have streamed along themselves, metres
+uniform float uDogs;       // 1 with sundogs beside a low sun in a veil of ice, 0 without
 uniform float uNearSteps;
 uniform sampler2D uRange;  // where the deck's tops reach: lib/cloudDeck.ts deckRanges
 uniform float uRangeTop;   // its coarsest level
@@ -602,14 +604,32 @@ void lay(inout vec3 paint, inout float alpha, float a, vec3 aColour, float aAt, 
 /*
  * How much more of an even veil of ice is seen in the ring it makes round
  * the sun: light bent by the crystals' faces, none of it by less than the
- * ring's inner edge, which is why that is the sharp one.
+ * ring's inner edge, which is why that is the sharp one. And in the two
+ * sundogs on the ring, left and right of a sun that is not high: flat
+ * crystals falling level bend it sideways only. They stand a little
+ * outside the ring the higher the sun is, and are gone with it high.
  */
 float halo(vec3 way, vec2 kind) {
   // As tall as the map draws the world, as the sun itself is placed.
   vec3 drawn = normalize(way * vec3(1.0, 1.0, ${f(VERTICAL_SCALE)}));
-  float off = degrees(acos(clamp(dot(drawn, normalize(vec3(uSun.x, -uSun.y, uSun.z))), -1.0, 1.0))) - ${DECK.halo.deg}.0;
+  vec3 sun = normalize(vec3(uSun.x, -uSun.y, uSun.z));
+  float off = degrees(acos(clamp(dot(drawn, sun), -1.0, 1.0))) - ${DECK.halo.deg}.0;
   float ring = off < 0.0 ? exp(-off * off / 0.5) : exp(-off * off / 5.0);
-  return ring * (1.0 - smoothstep(0.1, 0.7, kind.x)) * smoothstep(0.7, 1.0, kind.y);
+  float high = degrees(asin(clamp(sun.z, -1.0, 1.0)));
+  float dogs = 0.0;
+  if (uDogs > 0.0 && high > -2.0 && high < ${DECK.halo.dogsTo}.0 && length(sun.xy) > 1e-3) {
+    float apart = radians(${DECK.halo.deg}.0 + 0.003 * high * high);
+    float level = length(sun.xy);
+    float turn = acos(clamp((cos(apart) - sun.z * sun.z) / (level * level), -1.0, 1.0));
+    for (float side = -1.0; side <= 1.0; side += 2.0) {
+      float c = cos(turn * side), s = sin(turn * side);
+      vec3 dog = vec3(mat2(c, s, -s, c) * sun.xy, sun.z);
+      float away = degrees(acos(clamp(dot(drawn, dog), -1.0, 1.0)));
+      dogs += exp(-away * away / 3.0);
+    }
+    dogs *= 1.0 - smoothstep(${DECK.halo.dogsTo}.0 - 20.0, ${DECK.halo.dogsTo}.0, high);
+  }
+  return (ring + ${DECK.halo.dogs} * dogs) * (1.0 - smoothstep(0.1, 0.7, kind.x)) * smoothstep(0.7, 1.0, kind.y);
 }
 
 // Which ninth of a step this pixel's samples are shifted by: another for each of any three by three.
@@ -1436,6 +1456,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         .map((metres, axis) => (((metres - drift[axis]) % DECK_REPEAT_M) + DECK_REPEAT_M) % DECK_REPEAT_M) as [number, number, number];
       context.uniform3f(at("uEyeM"), ...eyeM);
       context.uniform1f(at("uStream"), CIRRUS_STREAM_M_S * seconds);
+      context.uniform1f(at("uDogs"), get(flightSettings).sundogs ? 1 : 0);
       context.uniform1f(at("uNearSteps"), Math.max(20, Math.round(DECK.nearSteps * share)));
       const apart = woven ? 2 : 1;
       context.uniform2f(at("uViewport"), width * apart, height * apart);

@@ -45,12 +45,17 @@ export interface FlightSettings {
    * its heading and airspeed. A trial, with no switch of its own yet.
    */
   realWind: boolean;
+  /**
+   * Sundogs left and right of a low sun, where the satellite sees an even
+   * veil of ice round it. A trial, with no switch of its own yet.
+   */
+  sundogs: boolean;
 }
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
-  realNight: false, reuseClouds: false, realWind: false,
+  realNight: false, reuseClouds: false, realWind: false, sundogs: false,
 };
 
 /** What the settings are kept under. */
