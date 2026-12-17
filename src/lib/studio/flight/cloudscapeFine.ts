@@ -272,10 +272,10 @@ float skyDetail(vec3 w) {
   float billow = 1.0 - textureLod(uNoise, w * vec3(1.0, 1.0, 1.5) * ${DETAIL}, skyLod).b;
   float rounded = 1.0 - billow * billow;
   // Close by, smaller ones on those: the same, four times as fine, as much of them as a pixel shows.
-  float near = 1.0 - smoothstep(0.6, 2.2, skyLod);
+  float near = 1.0 - smoothstep(0.8, 2.8, skyLod);
   if (near > 0.0) {
     float small = 1.0 - textureLod(uNoise, w.yzx * ${FINE_DETAIL} + 0.37, skyLod + 2.0).b;
-    rounded -= near * 0.2 * (small * small - 0.3) * (0.4 + 0.6 * rounded);
+    rounded -= near * 0.38 * (small * small - 0.3) * (0.4 + 0.6 * rounded);
   }
   return clamp(rounded, 0.0, 1.0);
 }
