@@ -1,9 +1,9 @@
 <script lang="ts">
-import { _ } from "svelte-i18n";
 import { createEventDispatcher, onMount } from "svelte";
 import CloseDisc from "./CloseDisc.svelte";
 import { smallScreen } from "../stores";
 import { holdNativeChrome } from "../lib/nativeBridge";
+import { modalDialog } from "../lib/modalDialog";
 
 /**
  * A panel of text over the map: About, Settings, Connection details.
@@ -49,65 +49,19 @@ function close() {
   dispatch("close");
 }
 
-/*
- * A tap on the map around the panel closes it, but only one that began
- * there: a selection dragged out of the panel ends on the scrim, and the
- * click that follows lands on it (the nearest element holding both ends).
- */
-let pressedScrim = false;
-function scrimDown(event: PointerEvent) {
-  pressedScrim = event.target === event.currentTarget;
-}
-function scrimClick(event: MouseEvent) {
-  if (event.target === event.currentTarget && pressedScrim) close();
-  pressedScrim = false;
-}
-
-/** Where the keyboard goes next, and what a screen reader announces. */
-function autofocus(node: HTMLElement) {
-  node.focus({ preventScroll: true });
-}
-
-/*
- * Capture phase, so this runs before anything else listening on the window
- * (the storm popup behind it closes on Escape too) and marks the key as
- * taken, which that handler checks for.
- */
-function onKeydown(event: KeyboardEvent) {
-  if (event.key !== "Escape" || event.defaultPrevented) return;
-  event.preventDefault();
-  close();
-}
-
-onMount(() => {
-  window.addEventListener("keydown", onKeydown, true);
-  // The sheet holds the chrome too; the bridge counts, so both can.
-  const releaseChrome = holdNativeChrome();
-  return () => {
-    window.removeEventListener("keydown", onKeydown, true);
-    releaseChrome();
-  };
-});
+onMount(holdNativeChrome);
 </script>
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: var(--mc-z-panel);
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    /* Clears the top line of chrome (its tallest members, the 44px discs, as
-       well as the Live pill) so the control it was opened from stays in
-       view. The side insets are the notch's, which in landscape is on a side
-       rather than the top. */
-    padding:
-      calc(var(--mc-top-stack) + var(--mc-control-lg) + var(--mc-gutter))
-      calc(var(--mc-gutter) + env(safe-area-inset-right, 0px))
-      calc(var(--mc-safe-bottom) + var(--mc-gutter))
-      calc(var(--mc-gutter) + env(safe-area-inset-left, 0px));
-    box-sizing: border-box;
+  :where(dialog.panel) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-width: none;
+    max-height: none;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
   }
 
   .panel {
@@ -116,21 +70,62 @@ onMount(() => {
     outline: none;
   }
 
-  .floating {
-    width: min(31rem, 100%);
-    max-height: 100%;
-    box-sizing: border-box;
+  dialog.panel {
+    display: none;
+  }
+  dialog.panel[open] {
     display: flex;
     flex-direction: column;
+    opacity: 1;
+    transition: opacity var(--mc-motion-fast) var(--mc-ease);
+  }
+  @starting-style {
+    dialog.panel[open] {
+      opacity: 0;
+    }
+  }
+  dialog.panel:modal {
+    overscroll-behavior: contain;
+  }
+  dialog.panel::backdrop {
+    background: transparent;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  dialog.panel:global(.fallback-modal) {
+    z-index: var(--mc-z-panel);
+    overscroll-behavior: contain;
+  }
+
+  .floating {
+    /* Clears the top line of chrome (its tallest members, the 44px discs, as
+       well as the Live pill) so the control it was opened from stays in
+       view. The side insets are the notch's, which in landscape is on a side
+       rather than the top. */
+    --panel-top: calc(var(--mc-top-stack) + var(--mc-control-lg) + var(--mc-gutter));
+    --panel-bottom: calc(var(--mc-safe-bottom) + var(--mc-gutter));
+    --panel-left: calc(var(--mc-gutter) + env(safe-area-inset-left, 0px));
+    --panel-right: calc(var(--mc-gutter) + env(safe-area-inset-right, 0px));
+    position: fixed;
+    top: var(--panel-top);
+    bottom: auto;
+    left: var(--panel-left);
+    right: var(--panel-right);
+    margin: 0 auto;
+    width: min(31rem, calc(100% - var(--panel-left) - var(--panel-right)));
+    max-height: calc(100% - var(--panel-top) - var(--panel-bottom));
+    box-sizing: border-box;
   }
   /* A wall of readings: paging through a narrow column of them is worse than
      reading a wide one. */
   .floating.wide {
-    width: min(72rem, 100%);
-    height: 100%;
+    width: min(72rem, calc(100% - var(--panel-left) - var(--panel-right)));
+    height: calc(100% - var(--panel-top) - var(--panel-bottom));
   }
   .floating.broad {
-    width: min(56rem, 100%);
+    width: min(56rem, calc(100% - var(--panel-left) - var(--panel-right)));
   }
 
   .floating header {
@@ -193,12 +188,17 @@ onMount(() => {
      it should not go to a gap above the panel. The top line goes behind it
      here; the panel is modal anyway, and the reading beats the affordance. */
   @media (max-height: 480px) {
-    .scrim {
-      padding-top: calc(var(--mc-safe-top) + var(--mc-gutter));
-      padding-bottom: calc(var(--mc-safe-bottom) + var(--mc-gutter) / 2);
+    .floating {
+      --panel-top: calc(var(--mc-safe-top) + var(--mc-gutter));
+      --panel-bottom: calc(var(--mc-safe-bottom) + var(--mc-gutter) / 2);
     }
     .floating header {
       padding: 10px 10px 4px 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    dialog.panel[open] {
+      transition: none;
     }
   }
 </style>
@@ -208,7 +208,7 @@ onMount(() => {
     <!-- The sheet is the dialog, and draws the close disc in its corner, where
          it stays while the reading scrolls; see lib/sheetContext.ts. -->
     <svelte:component this={module.default} full halfway={false} material="reading" onClose={close} dialogLabelledBy={titleId}>
-      <div class="panel in-sheet mc-selectable" tabindex="-1" use:autofocus>
+      <div class="panel in-sheet mc-selectable">
         <header>
           <h2 id={titleId}>{title}</h2>
         </header>
@@ -217,23 +217,19 @@ onMount(() => {
     </svelte:component>
   </Lazy>
 {:else}
-  <div class="scrim" on:pointerdown={scrimDown} on:click={scrimClick} role="presentation">
-    <div
-      class="panel floating glass glass-tray glass-reading mc-selectable"
-      class:wide
-      class:broad
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      tabindex="-1"
-      use:autofocus>
-      <header>
-        <h2 id={titleId}>{title}</h2>
-        <CloseDisc material="chrome" on:click={close} />
-      </header>
-      <div class="body">
-        <slot />
-      </div>
+  <dialog
+    class="panel floating glass glass-tray glass-reading"
+    class:wide
+    class:broad
+    aria-labelledby={titleId}
+    tabindex="-1"
+    use:modalDialog={{ onClose: close }}>
+    <header>
+      <h2 id={titleId} class="mc-selectable">{title}</h2>
+      <CloseDisc material="chrome" on:click={close} />
+    </header>
+    <div class="body mc-selectable">
+      <slot />
     </div>
-  </div>
+  </dialog>
 {/if}

@@ -166,7 +166,7 @@ export function merged(a: ControlInput, b: ControlInput): ControlInput {
  */
 function typing(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null;
-  return Boolean(element?.closest?.("input, select, textarea, [contenteditable], [role='dialog']"));
+  return Boolean(element?.closest?.("input, select, textarea, [contenteditable], dialog, [role='dialog']"));
 }
 
 /**

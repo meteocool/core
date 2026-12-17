@@ -42,6 +42,7 @@ import { describeReading } from "../lib/siteSweeps";
 import { describeSignature, nearestSignature } from "../lib/rotationSignatures";
 import { openModelCompare } from "../lib/modelCompare";
 import { hideNativeControls } from "../lib/nativeBridge";
+import { hasOpenModal } from "../lib/modalDialog";
 import { reverseGeocode } from "../lib/reverseGeocode";
 import { topStackPx } from "../lib/safeArea";
 import type { LayerManager } from "../lib/LayerManager";
@@ -270,9 +271,11 @@ function flyFromHere() {
 /* A tap anywhere else puts it away, as a context menu does. Capture phase,
    so it is seen before whatever the tap lands on. */
 function onOutside(event: PointerEvent) {
+  if (event.defaultPrevented || hasOpenModal()) return;
   if ($pointMenuAt && !element.contains(event.target as Node)) close();
 }
 function onKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || hasOpenModal()) return;
   if (event.key === "Escape" && $pointMenuAt) {
     event.preventDefault();
     close();

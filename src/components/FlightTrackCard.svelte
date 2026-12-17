@@ -23,6 +23,7 @@ import {
 } from "../lib/studio/flightTracks";
 import type { FlightTrack } from "../lib/studio/flightTracks";
 import { canFlyFromMap, flyFromMap } from "../lib/studio/flyFromMap";
+import { hasOpenModal } from "../lib/modalDialog";
 import { hideNativeControls } from "../lib/nativeBridge";
 import type { LayerManager } from "../lib/LayerManager";
 
@@ -139,9 +140,11 @@ function remove() {
 
 /* A tap anywhere else puts it away. Capture phase, so it is seen before whatever the tap lands on. */
 function onOutside(event: PointerEvent) {
+  if (event.defaultPrevented || hasOpenModal()) return;
   if ($selectedFlightTrack && !element.contains(event.target as Node)) close();
 }
 function onKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || hasOpenModal()) return;
   if (event.key === "Escape" && $selectedFlightTrack) {
     event.preventDefault();
     close();

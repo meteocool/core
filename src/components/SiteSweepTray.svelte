@@ -33,6 +33,7 @@ import { _ } from "svelte-i18n";
 import { fly } from "svelte/transition";
 import { fadeEdges } from "../lib/fadeEdges";
 import { escapeBelongsToField } from "../lib/escapeTarget";
+import { hasOpenModal } from "../lib/modalDialog";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
 import { faCircleInfo } from "@fortawesome/free-solid-svg-icons/faCircleInfo";
@@ -85,7 +86,7 @@ let tray: HTMLElement | undefined;
 let motionOpen = false;
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== "Escape" || event.defaultPrevented || !$siteMode) return;
-  if (motionOpen || document.querySelector("[role='dialog'][aria-modal='true']")) return;
+  if (motionOpen || hasOpenModal()) return;
   if ($pointMenuAt || ($selectedStorm && $stormDetails)) return;
   const target = event.target instanceof HTMLElement ? event.target : null;
   if (escapeBelongsToField(target && {

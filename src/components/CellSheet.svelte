@@ -41,6 +41,7 @@ import { DeviceDetect as dd } from "../lib/DeviceDetect";
 import { holdNativeChrome, postToNative } from "../lib/nativeBridge";
 import { decideAxis, type SwipeAxis } from "../lib/swipeAway";
 import { provideSheet } from "../lib/sheetContext";
+import { modalDialog, type ModalDialogParams } from "../lib/modalDialog";
 import CloseDisc from "./CloseDisc.svelte";
 import ShareDisc from "./ShareDisc.svelte";
 
@@ -111,10 +112,37 @@ const reducedMotion = typeof window !== "undefined"
   && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const slide = { y: 400, duration: reducedMotion ? 0 : 320, easing: cubicOut };
 
+let closed = false;
+let closing = false;
 const close = () => {
+  if (dialogLabelledBy) {
+    if (closed) return;
+    closed = true;
+  }
   if (onClose) onClose();
   else stormDetails.set(false);
 };
+
+let sheetCounted = false;
+function releaseSheetBodyClass() {
+  if (!sheetCounted) return;
+  sheetCounted = false;
+  openSheets -= 1;
+  if (openSheets === 0) document.body.classList.remove("cell-details-open");
+}
+
+function maybeModal(node: HTMLElement, params: ModalDialogParams | null) {
+  if (!params) return {};
+  const action = modalDialog(node as HTMLDialogElement, params);
+  return {
+    update: action.update,
+    destroy() {
+      // Remove body.cell-details-open before restoring focus to an opener inside .bottomToolbar.
+      releaseSheetBodyClass();
+      action.destroy();
+    },
+  };
+}
 
 /* ---- how much of the screen the sheet takes ----------------------------- */
 
@@ -187,12 +215,10 @@ onDestroy(() => syncNativeChrome(false));
 onMount(holdNativeChrome);
 
 onMount(() => {
+  sheetCounted = true;
   openSheets += 1;
   document.body.classList.add("cell-details-open");
-  return () => {
-    openSheets -= 1;
-    if (openSheets === 0) document.body.classList.remove("cell-details-open");
-  };
+  return releaseSheetBodyClass;
 });
 
 /* ---- drag the grabber --------------------------------------------------- */
@@ -631,20 +657,62 @@ function bodyUp(event: PointerEvent) {
   @media (prefers-reduced-motion: reduce) {
     .settling { transition: none; }
   }
+
+  :where(.sheet.modal-sheet) {
+    inset: auto 0 0 0;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    outline: none;
+    overflow: visible;
+  }
+
+  .sheet.modal-sheet {
+    position: fixed;
+  }
+  .sheet.modal-sheet:not([open]) {
+    display: none;
+  }
+  .sheet.modal-sheet:modal {
+    overscroll-behavior: contain;
+  }
+  .sheet.modal-sheet::backdrop {
+    background: transparent;
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  .sheet.modal-sheet:global(.fallback-modal) {
+    z-index: var(--mc-z-panel);
+    overscroll-behavior: contain;
+  }
+  .sheet.modal-sheet.closing {
+    pointer-events: none;
+  }
 </style>
 
-<div
+<svelte:element
+  this={dialogLabelledBy ? "dialog" : "div"}
   class="sheet mc-drawer"
-  role={dialogLabelledBy ? "dialog" : undefined}
-  aria-modal={dialogLabelledBy ? "true" : undefined}
-  aria-labelledby={dialogLabelledBy}
+  class:modal-sheet={Boolean(dialogLabelledBy)}
+  class:closing={closing && Boolean(dialogLabelledBy)}
+  aria-labelledby={dialogLabelledBy ?? undefined}
+  tabindex={dialogLabelledBy ? -1 : undefined}
   class:reading={material === "reading"}
   class:fit={!expandable || (fitAtRest && detent === HALF)}
   class:dragging
   class:settling={!dragging}
   bind:this={sheetEl}
   style="--sheet-h: {Math.round(detent * 100)}vh; --drag: {growing ? 0 : dragY}px{growStyle}"
-  transition:fly={slide}>
+  transition:fly={slide}
+  on:introstart={() => { closed = false; closing = false; }}
+  on:outrostart={() => { if (dialogLabelledBy) closing = true; }}
+  use:maybeModal={dialogLabelledBy ? { onClose: close, closeOnOutside: true } : null}>
   <div
     class="grip"
     role="button"
@@ -677,4 +745,4 @@ function bodyUp(event: PointerEvent) {
     {#if $share}<ShareDisc onShare={$share} material={material === "reading" ? "chrome" : "drawer"} />{/if}
     <CloseDisc material={material === "reading" ? "chrome" : "drawer"} on:click={close} />
   </div>
-</div>
+</svelte:element>

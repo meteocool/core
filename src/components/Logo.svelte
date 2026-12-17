@@ -15,10 +15,6 @@ export let layerManager;
 let showAbout = false;
 let showSettings = false;
 
-function toggleAbout() {
-  showAbout = !showAbout;
-}
-
 /** From the settings' About row: one sheet at a time. */
 function openAbout() {
   showSettings = false;
@@ -194,12 +190,12 @@ function toggleSettings() {
   {/if}
   {#if showAbout}
     <Lazy load={loadAbout} floating let:module>
-      <svelte:component this={module.default} on:close={toggleAbout} />
+      <svelte:component this={module.default} on:close={() => { showAbout = false; }} />
     </Lazy>
   {/if}
   {#if showSettings}
     <Lazy load={loadSettings} floating let:module>
-      <svelte:component this={module.default} on:close={toggleSettings} on:about={openAbout} />
+      <svelte:component this={module.default} on:close={() => { showSettings = false; }} on:about={openAbout} />
     </Lazy>
   {/if}
 {/if}

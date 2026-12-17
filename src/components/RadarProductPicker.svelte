@@ -240,8 +240,10 @@ function close(refocus = false) {
 }
 
 /** The menu gives way to the explainer, which has its own close. */
-function explain() {
+async function explain() {
   close();
+  await tick();
+  trigger?.focus({ preventScroll: true });
   radarExplainerOpen.set(true);
 }
 

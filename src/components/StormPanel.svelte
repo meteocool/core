@@ -26,6 +26,7 @@ import CloseDisc from "./CloseDisc.svelte";
 import Disc from "./Disc.svelte";
 import ShareDisc from "./ShareDisc.svelte";
 import { holdNativeChrome } from "../lib/nativeBridge";
+import { hasOpenModal } from "../lib/modalDialog";
 import { shareAvailable } from "../lib/share";
 import { inSheet, sheetShare } from "../lib/sheetContext";
 import type { SheetShare } from "../lib/sheetContext";
@@ -81,7 +82,7 @@ onDestroy(() => {
  */
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== "Escape" || event.defaultPrevented) return;
-  if (document.querySelector("[role='dialog'][aria-modal='true']")) return;
+  if (hasOpenModal()) return;
   const target = event.target as HTMLElement | null;
   if (target?.isContentEditable) return;
   if (target && /^(?:INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;

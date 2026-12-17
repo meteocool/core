@@ -27,6 +27,7 @@ import { faChevronLeft } from "@fortawesome/free-solid-svg-icons/faChevronLeft";
 import CloseDisc from "./CloseDisc.svelte";
 import Disc from "./Disc.svelte";
 import { inSheet } from "../lib/sheetContext";
+import { hasOpenModal } from "../lib/modalDialog";
 
 /** The pages open now, the one in front last; none for the panel itself. */
 export let pages: T[] = [];
@@ -92,7 +93,7 @@ $: height = depth === 0 ? rootHeight : pageHeights[depth - 1];
 /* Capture phase, ahead of the panel's own Escape (StormPanel), which leaves a key that was taken. */
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== "Escape" || event.defaultPrevented || !pages.length) return;
-  if (document.querySelector("[role='dialog'][aria-modal='true']")) return;
+  if (hasOpenModal()) return;
   event.preventDefault();
   onBack();
 }

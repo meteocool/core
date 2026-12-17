@@ -23,6 +23,7 @@ import Icon from "./Icon.svelte";
 import CloseDisc from "./CloseDisc.svelte";
 import Flag from "./Flag.svelte";
 import { connectionStatus, degradedStatus, mapExtent4326, networkStatus, radarStale, serverStatus, socketDown } from "../stores";
+import { hasOpenModal } from "../lib/modalDialog";
 import { shouldShowNetworkBanner } from "../lib/networkBanner";
 import { statusVerdict } from "../lib/statusFeed";
 import { atCentre, type Extent4326, type StatusComponent } from "../lib/status";
@@ -116,7 +117,7 @@ $: networks = networkRows(
  * Escape handlers and marks the key as taken.
  */
 function onKeydown(event: KeyboardEvent) {
-  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (event.key !== "Escape" || event.defaultPrevented || hasOpenModal()) return;
   event.preventDefault();
   close();
 }
@@ -124,6 +125,7 @@ function onKeydown(event: KeyboardEvent) {
 /* A tap anywhere but the card or its pill closes it, and still does what it
    does there: there is no scrim, so the map and the tray stay live. */
 function onPointerDown(event: PointerEvent) {
+  if (event.defaultPrevented || hasOpenModal()) return;
   const target = event.target as Node | null;
   if (!target || panel?.contains(target) || opener?.contains(target)) return;
   close();
