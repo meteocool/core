@@ -1205,6 +1205,12 @@
       "storm_days": "All storm days"
     },
     "locate_me": "Locate me",
+    "locate_error": {
+      "permission_denied": "Location access is blocked. Allow it in your browser settings and try again.",
+      "position_unavailable": "Your location isn't available right now. Check your device's location services and try again.",
+      "timeout": "Location took too long to respond. Move to a spot with a better signal or try again.",
+      "unsupported": "This browser doesn't support location access or this page isn't using HTTPS."
+    },
     "layer_switcher": "Map layers",
     "new": "New",
     "playback": {

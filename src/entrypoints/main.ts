@@ -18,6 +18,7 @@ import App from "../App.svelte";
 import { i18nReady } from "../locale/i18n";
 import { unsupportedBrowser } from "../lib/browserSupport";
 import { linkPlacesView } from "../lib/urlState";
+import { requestGeolocation } from "../lib/geolocation";
 import { enterFlightPage, followFlightPageHash, isFlightPageHash, showFlightPage } from "../lib/studio/flightPage";
 
 // `#meteoair` makes this the flight's own page (lib/studio/flightPage.ts):
@@ -54,12 +55,21 @@ const app = unsupportedBrowser ? null : i18nReady.then(() => mount(App, {
         void showFlightPage(layermanager);
         return;
       }
-      if ("geolocation" in navigator && !screenshot) {
-        navigator.geolocation.getCurrentPosition((position) => {
+      if (!screenshot) {
+        void requestGeolocation().then((result) => {
           // Marked either way, but flown to only when the link did not say
           // where to look. Otherwise a shared storm is on screen for the second
           // geolocation takes to answer, and then the map leaves it.
-          layermanager.updateLocation(position.coords.latitude, position.coords.longitude, 1, 0, !linkPlacesView());
+          // If the reader already pressed Locate me while startup was pending,
+          // locate() owns the camera move and zoom.
+          if (!result.ok || layermanager.isLocating()) return;
+          layermanager.updateLocation(
+            result.fix.lat,
+            result.fix.lon,
+            result.fix.accuracy,
+            false,
+            !linkPlacesView(),
+          );
         });
       }
     },

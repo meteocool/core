@@ -39,7 +39,7 @@ const LOCATION_ARROW = `<svg viewBox="0 0 24 24" width="19" height="19" aria-hid
   <path transform="translate(-1.58 1.58)" d="M21 3 L3 10.1 L11.3 12.7 L13.9 21 Z" />
 </svg>`;
 
-type LocateHandler = () => void;
+type LocateHandler = () => void | Promise<unknown>;
 
 export interface GeolocateControlOptions {
   onLocate: LocateHandler;
@@ -54,13 +54,19 @@ function locateButton(title: string, onLocate: LocateHandler): HTMLButtonElement
   button.title = title;
   button.setAttribute("aria-label", title);
   button.innerHTML = LOCATION_ARROW;
-  // A browser with geolocation switched off would otherwise offer a button
-  // whose only outcome is a permission error.
-  button.disabled = !("geolocation" in navigator);
   // A <button> already fires click on Enter and Space, so there is no
-  // separate key handler here.
+  // separate key handler here. Keep the button enabled even when geolocation
+  // is missing so clicking it surfaces localized recovery guidance, and ignore
+  // re-entrant clicks while an explicit locate request is in flight.
   button.addEventListener("click", () => {
-    if (!button.disabled) onLocate();
+    if (button.disabled || button.getAttribute("aria-busy") === "true") return;
+    const pending = onLocate();
+    if (pending && typeof (pending as Promise<unknown>).finally === "function") {
+      button.setAttribute("aria-busy", "true");
+      void (pending as Promise<unknown>).catch(() => undefined).finally(() => {
+        button.removeAttribute("aria-busy");
+      });
+    }
   });
   return button;
 }

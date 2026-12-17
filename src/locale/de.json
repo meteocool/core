@@ -591,6 +591,12 @@
       "storm_days": "Alle Gewittertage"
     },
     "locate_me": "Standort anzeigen",
+    "locate_error": {
+      "permission_denied": "Der Standortzugriff ist blockiert. Erlaube ihn in den Browsereinstellungen und versuche es erneut.",
+      "position_unavailable": "Dein Standort ist gerade nicht verfügbar. Prüfe die Ortungsdienste deines Geräts und versuche es erneut.",
+      "timeout": "Die Standortabfrage hat zu lange gedauert. Versuche es an einem Ort mit besserem Empfang erneut.",
+      "unsupported": "Dieser Browser unterstützt keine Standortabfrage oder die Seite wird nicht über HTTPS geladen."
+    },
     "layer_switcher": "Kartenebenen",
     "new": "Neu",
     "playback": {

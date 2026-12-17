@@ -45,6 +45,9 @@ import { HANDHELD_RELEASE_AFTER_MS, RELEASE_AFTER_MS, releaseWhileHidden } from 
 import { HANDHELD_RADAR_TILES, isHandheld } from "./gpuBudget";
 import { releaseIdleLayers } from "./idleLayers";
 import { releasePassesOnDispose } from "./webglRelease";
+import { geolocationToastKey, normaliseAccuracy, requestGeolocation } from "./geolocation";
+import { reportToast } from "./Toast";
+import { t } from "../locale/t";
 
 releasePassesOnDispose();
 
@@ -122,6 +125,9 @@ export class LayerManager {
   /** The capability currently attached to the main map. */
   currentCap: string | null;
 
+  /** Active explicit Locate me request, deduplicated across clicks and controls. */
+  locateInFlight: Promise<void> | null;
+
   constructor(options: LayerManagerOptions) {
     this.options = options;
     this.settings = options.settings;
@@ -131,6 +137,7 @@ export class LayerManager {
     this.positionFeatures = [];
     this.inspectFeatures = [];
     this.currentCap = null;
+    this.locateInFlight = null;
 
     options.capabilities.forEach((capability) => {
       const newMap = this.mapFactory(capability.options.hasBaseLayer);
@@ -157,33 +164,56 @@ export class LayerManager {
     });
   }
 
+  /** Whether an explicit Locate me request is currently in flight. */
+  isLocating(): boolean {
+    return Boolean(this.locateInFlight);
+  }
+
   /**
    * Ask the browser where the reader is and centre on it: the flat map's
    * locate disc and the 3D map's. Through `updateLocation`, the path the apps'
    * positions take as well, so the blue dot, `latLon` and whichever map is
    * showing move together.
    */
-  locate() {
-    // Asking to be located is asking about yourself again.
-    inspectLatLon.set(null);
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      this.updateLocation(coords.latitude, coords.longitude, coords.accuracy, true, true);
+  locate(): Promise<void> {
+    if (this.locateInFlight) return this.locateInFlight;
+    const pending = (async () => {
+      const result = await requestGeolocation();
+      if (!result.ok) {
+        reportToast(t(geolocationToastKey(result.reason)), "warning", "exclamation-triangle");
+        return;
+      }
+      // Asking to be located is asking about yourself again; only clear the
+      // inspected point once a position actually lands so failure keeps it.
+      inspectLatLon.set(null);
+      this.updateLocation(result.fix.lat, result.fix.lon, result.fix.accuracy, true, true);
+    })().finally(() => {
+      if (this.locateInFlight === pending) this.locateInFlight = null;
     });
+    this.locateInFlight = pending;
+    return pending;
   }
 
   // XXX move somewhere else
   updateLocation(lat: number, lon: number, accuracy: number, zoom: boolean | number = false, focus = true) {
+    const clear = lat === -1 && lon === -1 && accuracy === -1;
+    const validCoords = Number.isFinite(lat) && Number.isFinite(lon);
+    // Preserve negative sentinel (`-1`) from native bridges meaning "no accuracy circle";
+    // normalize any non-finite browser accuracy to 0.
+    const safeAccuracy = typeof accuracy === "number" && Number.isFinite(accuracy) && accuracy < 0
+      ? -1
+      : normaliseAccuracy(accuracy);
     let accuracyPoly: Polygon | null = null;
-    if (accuracy >= 0) {
-      accuracyPoly = circularPolygon([lon, lat], accuracy, 64);
+    if (!clear && validCoords && safeAccuracy > 0) {
+      accuracyPoly = circularPolygon([lon, lat], safeAccuracy, 64);
       // OL 10 types getTransformFromProjections as nullable; Geometry.transform
       // looks the pair up itself and says the same thing in one call.
       accuracyPoly.transform("EPSG:4326", "EPSG:3857");
     }
     this.accuracyFeatures.forEach((feature) => feature.setGeometry(accuracyPoly ?? undefined));
     let centerPoint;
-    const center = fromLonLat([lon, lat]);
-    if (lat === -1 && lon === -1 && accuracy === -1) {
+    const center = !clear && validCoords ? fromLonLat([lon, lat]) : null;
+    if (clear || !validCoords) {
       centerPoint = null;
       latLon.set(null);
     } else {
@@ -191,35 +221,35 @@ export class LayerManager {
       latLon.set([lat, lon]);
     }
     this.positionFeatures.forEach((feature) => feature.setGeometry(centerPoint));
-    const location = centerPoint === null ? null : { lat, lon, accuracy };
+    const location = centerPoint === null ? null : { lat, lon, accuracy: safeAccuracy };
     Object.values(this.capabilities).forEach((capability) => capability.showLocation?.(location));
 
     if (centerPoint === null) return;
 
+    const shouldZoom = Boolean(zoom);
     const view = this.maps[0].getView();
     let zoomLevel = view.getZoom();
-    const oldCenter = view.getCenter();
-    if (zoom) {
-      if (accuracy < 800) {
+    if (shouldZoom) {
+      if (safeAccuracy < 800) {
         zoomLevel = 10;
-      } else if (accuracy < 2000) {
+      } else if (safeAccuracy < 2000) {
         zoomLevel = 9;
       } else {
         zoomLevel = 8;
       }
     }
-    let newCenter;
-    if (focus) {
-      newCenter = center;
-    } else {
-      newCenter = oldCenter;
-    }
-    if (zoom || focus) {
+    if (shouldZoom || focus) {
       // The 3D map's camera only reports to the View, so animating the View
       // left it where it was, and the apps' follow mode with it.
       const showing = this.currentCap ? this.capabilities[this.currentCap] : undefined;
-      const looked = showing?.lookAt?.(focus ? [lon, lat] : null, zoom ? zoomLevel ?? null : null);
-      if (!looked) view.animate({ center: newCenter, zoom: zoomLevel, duration: 500 });
+      const looked = showing?.lookAt?.(focus ? [lon, lat] : null, shouldZoom ? zoomLevel ?? null : null);
+      if (!looked) {
+        view.animate({
+          ...(focus && center ? { center } : {}),
+          ...(shouldZoom ? { zoom: zoomLevel } : {}),
+          duration: 500,
+        });
+      }
     }
     this.forEachMap((map) => map.render());
   }
