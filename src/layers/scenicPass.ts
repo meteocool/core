@@ -17,11 +17,14 @@ import {
 } from "../lib/studio/flight/deckShape";
 import { flightLight } from "../lib/studio/flight/light";
 import type { NightLight } from "../lib/studio/flight/night";
+import { flightSettings } from "../lib/studio/flight/settings";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
-import { apply, compile, depthRangeSet, invert, multiply, screenRect, type Mat4, type ScenicPass } from "./cellVolumeLayer";
+import { get } from "svelte/store";
+import { apply, compile, depthRangeSet, invert, multiply, screenRect, WEAVE_WAY_GLSL, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
 import { makeNightPass, type NightPass } from "./nightPass";
+import { makeRayWeave } from "./rayWeave";
 import { VERTICAL_SCALE } from "./terrain";
 
 /*
@@ -372,6 +375,8 @@ uniform sampler2D uRange;  // where the deck's tops reach: lib/cloudDeck.ts deck
 uniform float uRangeTop;   // its coarsest level
 uniform mat4 uForward;
 uniform vec2 uViewport;
+uniform vec3 uWeave;       // which rays of the picture these are, and how far off what they meet is, as the clouds have it
+uniform float uWayKm;
 uniform vec2 uDepthRange;
 // The block's north edge and how far it reaches south, in Mercator; and its highest top, in its box.
 uniform vec3 uBlock;
@@ -385,7 +390,10 @@ uniform vec3 uHaze;   // the flight's sky at its horizon
 uniform vec3 uTone;   // and what its light is against the day the deck was painted for
 // The deck's usual cirrus height, metres above the sea: the sheet's where no top says otherwise; 0 with no cirrus.
 uniform float uCirrus;
-out vec4 colour;
+layout(location = 0) out vec4 colour;
+layout(location = 1) out vec4 way;
+float waySum = 0.0;
+${WEAVE_WAY_GLSL}
 ${DECK_BASE_GLSL}
 ${FIBRES_GLSL}
 ${DECK_SHAPE_GLSL}
@@ -562,8 +570,9 @@ Slab slabAt(vec2 uv, float lod, float away) {
 void lay(inout vec3 paint, inout float alpha, float a, vec3 aColour, float aAt, vec3 aHit, float b, vec3 bColour, float bAt, vec3 bHit) {
   float both = 1.0 - (1.0 - a) * (1.0 - b);
   if (both <= 0.0) return;
+  vec4 clip = uForward * vec4(a > 0.0 && (b <= 0.0 || aAt <= bAt) ? aHit : bHit, 1.0);
+  waySum += (1.0 - alpha) * both * wayKept(clip.w * uWayKm);
   if (alpha < 0.25) {
-    vec4 clip = uForward * vec4(a > 0.0 && (b <= 0.0 || aAt <= bAt) ? aHit : bHit, 1.0);
     gl_FragDepth = mix(uDepthRange.x, uDepthRange.y, clamp(0.5 + 0.5 * clip.z / clip.w, 0.0, 1.0));
   }
   vec3 aFirst = a * aColour + (1.0 - a) * b * bColour;
@@ -587,7 +596,7 @@ float halo(vec3 way, vec2 kind) {
 
 // Which ninth of a step this pixel's samples are shifted by: another for each of any three by three.
 float shifted() {
-  ivec2 at = ivec2(gl_FragCoord.xy) % 3;
+  ivec2 at = (ivec2(gl_FragCoord.xy) * int(uWeave.z) + ivec2(uWeave.xy)) % 3;
   return (float((at.x * 3 + at.y * 4 + (at.y / 2) * 3) % 9) + 0.5) / 9.0;
 }
 
@@ -893,6 +902,7 @@ void main() {
   }
   if (alpha <= 0.0) discard;
   colour = vec4(paint, alpha);
+  way = vec4(waySum, alpha, 0.0, alpha);
 }`;
 
 /** Two pictures of two bytes a texel as one of four. */
@@ -983,7 +993,12 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
    * once a machine has refused it: then they are drawn straight onto the
    * map, at its size and cost.
    */
-  let aside: { framebuffer: WebGLFramebuffer; picture: WebGLTexture; depth: WebGLRenderbuffer; width: number; height: number } | false | null = null;
+  let aside: {
+    framebuffer: WebGLFramebuffer; picture: WebGLTexture; way: WebGLTexture | null; depth: WebGLRenderbuffer; width: number; height: number;
+  } | false | null = null;
+  /** The pictures before, where only some of a picture's rays are drawn each time, and whether this one's are. */
+  const weave = makeRayWeave(context);
+  let weaving = false;
   let tried = false;
   /** Twilight, the moon and the stars, made the first time a flight has them. */
   let night: NightPass | null = null;
@@ -1022,6 +1037,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     if (!aside) return;
     context.deleteFramebuffer(aside.framebuffer);
     context.deleteTexture(aside.picture);
+    if (aside.way) context.deleteTexture(aside.way);
     context.deleteRenderbuffer(aside.depth);
     aside = null;
   }
@@ -1053,9 +1069,9 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   }
 
   /** The picture, made or made again for the map's size; null where there is to be none. */
-  function asideFor(width: number, height: number) {
+  function asideFor(width: number, height: number, withWay: boolean) {
     if (aside === false) return null;
-    if (aside && aside.width === width && aside.height === height) return aside;
+    if (aside && aside.width === width && aside.height === height && !!aside.way === withWay) return aside;
     drop();
     const picture = pictureOf(width, height);
     const depth = context.createRenderbuffer()!;
@@ -1070,7 +1086,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       aside = false;
       return null;
     }
-    aside = { framebuffer, picture, depth, width, height };
+    aside = { framebuffer, picture, way: withWay ? weave.wayOnto(framebuffer, width, height) : null, depth, width, height };
     return aside;
   }
 
@@ -1079,14 +1095,16 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
    * so its ground hides what is drawn there as it would here; null where
    * there is to be none.
    */
-  function asideWithDepths(mapWidth: number, mapHeight: number, scale: number) {
+  function asideWithDepths(mapWidth: number, mapHeight: number, scale: number, turn: readonly [number, number] | null = null) {
     const width = Math.max(1, Math.ceil(mapWidth * scale));
     const height = Math.max(1, Math.ceil(mapHeight * scale));
-    const apart = asideFor(width, height);
+    const apart = asideFor(width, height, turn !== null);
     if (!apart) return null;
     context.bindFramebuffer(context.READ_FRAMEBUFFER, null);
     context.bindFramebuffer(context.DRAW_FRAMEBUFFER, apart.framebuffer);
-    context.blitFramebuffer(0, 0, mapWidth, mapHeight, 0, 0, width, height, context.DEPTH_BUFFER_BIT, context.NEAREST);
+    // Where each ray is: a little aside, for every fourth of them (layers/rayWeave.ts), or the ground's edge against the cloud is as coarse as they are.
+    const [right, up] = turn ? [Math.round(((turn[0] - 0.5) * mapWidth) / (width * 2)), Math.round(((turn[1] - 0.5) * mapHeight) / (height * 2))] : [0, 0];
+    context.blitFramebuffer(right, up, mapWidth + right, mapHeight + up, 0, 0, width, height, context.DEPTH_BUFFER_BIT, context.NEAREST);
     if (!tried) {
       // Asked once: a machine that will not copy depths between the two says so here.
       tried = true;
@@ -1196,10 +1214,15 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.drawArrays(context.TRIANGLES, 0, 3);
     },
 
-    begin(mapWidth, mapHeight, scale) {
-      const apart = asideWithDepths(mapWidth, mapHeight, scale);
+    begin(mapWidth, mapHeight, scale, main) {
+      // Every fourth ray of the same picture, where that will do: half as many points each way.
+      weaving = main !== null && get(flightSettings).reuseClouds && weave.possible();
+      const apart = asideWithDepths(mapWidth, mapHeight, weaving ? scale / 2 : scale, weaving ? weave.turn() : null);
       if (!apart) return null;
       const { width, height } = apart;
+      if (weaving && !apart.way) weaving = false;
+      const woven = weaving && main ? weave.begin(main, width, height) : null;
+      if (!woven) weave.forget();
       context.bindFramebuffer(context.FRAMEBUFFER, apart.framebuffer);
       context.viewport(0, 0, width, height);
       context.disable(context.SCISSOR_TEST);
@@ -1207,12 +1230,14 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.clearColor(0, 0, 0, 0);
       context.clear(context.COLOR_BUFFER_BIT);
       begun = true;
-      return { width, height };
+      return { width, height, woven };
     },
 
     end(mapWidth, mapHeight) {
       begun = false;
-      if (aside) lay(aside.picture, mapWidth, mapHeight);
+      if (!aside) return;
+      const whole = weaving && aside.way ? weave.end(aside.picture, aside.way) : aside.picture;
+      lay(whole, mapWidth, mapHeight);
     },
 
     drawCores(cores, floor, reachKm, ramp, mapWidth, mapHeight, scale) {
@@ -1290,7 +1315,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (!asked) layWaiting();
     },
 
-    drawDeck(deck, stationM, seconds, main, width, height, share) {
+    drawDeck(deck, stationM, seconds, main, width, height, share, woven) {
       if (deckProgram === null) {
         try {
           deckProgram = link(context, LAY_VERTEX, DECK_FRAGMENT);
@@ -1391,7 +1416,10 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.uniform3f(at("uEyeM"), ...eyeM);
       context.uniform1f(at("uStream"), CIRRUS_STREAM_M_S * seconds);
       context.uniform1f(at("uNearSteps"), Math.max(20, Math.round(DECK.nearSteps * share)));
-      context.uniform2f(at("uViewport"), width, height);
+      const apart = woven ? 2 : 1;
+      context.uniform2f(at("uViewport"), width * apart, height * apart);
+      context.uniform3f(at("uWeave"), woven?.turn[0] ?? 0, woven?.turn[1] ?? 0, apart);
+      context.uniform1f(at("uWayKm"), woven?.wayKm ?? 0);
       const [depthNear, depthFar] = depthRangeSet(map, context);
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
       // Its highest top and the fade over it.
@@ -1431,6 +1459,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       noise = null;
       shadows.dispose();
       night?.dispose();
+      weave.dispose();
       drop();
       context.deleteProgram(sunProgram);
       context.deleteProgram(layProgram);

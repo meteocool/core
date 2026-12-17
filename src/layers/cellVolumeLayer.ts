@@ -606,6 +606,28 @@ void main() {
   light = vec4(exp(-${LIGHT.perKm} * through), exp(-${LIGHT.skyPerKm} * above), 0.0, 1.0);
 }`}`;
 
+/**
+ * How far off something is, km, as a byte keeps it (`fragWay`): finely close
+ * by, coarsely far off, where it matters less. The GLSL of it, and of the way back.
+ */
+export const WEAVE_WAY_GLSL = `float wayKept(float km) { return clamp(log2(1.0 + 4.0 * max(km, 0.0)) / 12.0, 0.0, 1.0); }
+float wayOf(float kept) { return (exp2(12.0 * kept) - 1.0) / 4.0; }`;
+
+/** Whether a sky is one that is marched in two kinds of step; see `marchSky`. */
+const isFine = (sky: string): boolean => /^#define SKY_FINE\b/m.test(sky);
+const WEAVE_GLSL = `/*
+ * Where this picture is one of four that are woven into one of twice its
+ * size (layers/rayWeave.ts): which of each two by two points of that one its
+ * own are, and how many of them go to one of its own each way, 1 for none of
+ * this. And how far off the cloud of each is, for the next picture to know
+ * where it has gone: weighed by its opacity, with that beside it.
+ */
+uniform vec3 uWeave;
+uniform float uWayKm;      // what one of clip space's w is worth, km
+layout(location = 1) out vec4 fragWay;
+float wayAlong = 0.0, waySum = 0.0;
+${WEAVE_WAY_GLSL}`;
+
 const fragment = (sky: string) => `#version 300 es
 precision highp float;
 precision highp sampler3D;
@@ -635,7 +657,8 @@ uniform sampler2D uColumn; // the strongest echo in each column, for tinted; see
 uniform vec4 uWorld;       // the cube's corner and size on the ground, in km of one frame for every tile
 uniform vec4 uGlow;        // a light inside the clouds: where, in that frame and km up, and how bright; see setGlow
 
-out vec4 fragColour;
+layout(location = 0) out vec4 fragColour;
+${isFine(sky) ? WEAVE_GLSL : ""}
 
 #ifdef VELOCITY
 ${VELOCITY_GLSL}
@@ -745,6 +768,7 @@ float weighed(float alpha) {
 }
 
 void lay(vec3 colour, float alpha) {
+${isFine(sky) ? "  waySum += (1.0 - accumulated.a) * alpha * wayAlong;" : ""}
   accumulated.rgb += (1.0 - accumulated.a) * colour * alpha;
   accumulated.a += (1.0 - accumulated.a) * alpha;
 }
@@ -1024,6 +1048,9 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
   eyeKm = max(origin.z * uExtentKm.z, 0.0);
   rayWay = direction * uExtentKm / kmPerT;
   float towardSun = dot(rayWay, normalize(SUN));
+  // How deep in the picture the ray begins, and how much deeper it gets on its way.
+  vec3 deeper = vec3(uForward[0].w, uForward[1].w, uForward[2].w);
+  float deep = dot(deeper, origin) + uForward[3].w, deepens = dot(deeper, direction);
 #ifdef VELOCITY
   bool tinted = false;
 #else
@@ -1075,6 +1102,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     vec3 p = origin + direction * t;
     vec2 field = sampleField(p);
     rayKm = t * kmPerT;
+    wayAlong = wayKept((deep + deepens * t) * uWayKm);
     if (!fine) {
       skyFinePhase = false;
       skyLod = seekLod;
@@ -1193,7 +1221,7 @@ void main() {
   // The next pixel's ray, in kilometres as this one's: the angle between the two.
   vec2 beside = ndc + vec2(2.0 / uViewport.x, 0.0);
   vec3 other = normalize((unproject(beside, 1.0) - unproject(beside, -1.0)) * uExtentKm);
-  pixelRad = length(other - normalize(direction * uExtentKm));
+  pixelRad = length(other - normalize(direction * uExtentKm)) / uWeave.z;
 #endif
 
   float near, far;
@@ -1222,7 +1250,12 @@ void main() {
   // Where in its first step each ray starts, so the steps do not band: interleaved gradient noise, not a hash's white
   // noise. Its neighbours differ evenly, so what is left of the steps is a fine, even weave that the picture's
   // stretch over the map (scenicPass.ts) smooths away, not grain in clumps.
-  float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+#ifdef SKY_FINE
+  vec2 point = floor(gl_FragCoord.xy) * uWeave.z + uWeave.xy + 0.5;
+#else
+  vec2 point = gl_FragCoord.xy;
+#endif
+  float dither = fract(52.9829189 * fract(dot(point, vec2(0.06711056, 0.00583715))));
   if (uStyle == 2) marchShells(origin, direction, near, far, dither);
   else if (uStyle >= 3) marchSky(origin, direction, near, far, cutFace, dither);
   else marchMedium(origin, direction, near, far, cutFace, dither);
@@ -1231,6 +1264,9 @@ void main() {
   // Premultiplied: a storm the radars did not see well enough to
   // open is drawn fainter whole, so the map says which storms have a picture.
   fragColour = accumulated * uDim;
+#ifdef SKY_FINE
+  fragWay = vec4(waySum, accumulated.a, 0.0, accumulated.a) * uDim;
+#endif
 }`;
 
 /** How much of its opacity a storm keeps when its coverage is below the floor for opening. */
@@ -1762,6 +1798,23 @@ export function carried(model: Float64Array, side: 0 | 1, drift: readonly [numbe
   return out;
 }
 
+/** The picture a scenic sky's clouds are drawn in, and which rays of them, where that is not all. */
+export interface CloudPicture {
+  width: number;
+  height: number;
+  woven: WovenRays | null;
+}
+/**
+ * Every fourth ray of a picture twice the size (layers/rayWeave.ts): what to
+ * draw them with, which of each two by two they are, and what one of clip
+ * space's w is worth, km.
+ */
+export interface WovenRays {
+  main: Mat4;
+  turn: readonly [number, number];
+  wayKm: number;
+}
+
 /**
  * What a scenic sky draws besides its clouds' shape, for one context: its
  * sun, and the picture its clouds are drawn in before they are laid over the
@@ -1774,9 +1827,12 @@ export interface ScenicPass {
   /**
    * Draw what follows into a picture `scale` of the map's each way, with the
    * map's depths in it: its size, or null where this machine will have none
-   * and the clouds go straight onto the map.
+   * and the clouds go straight onto the map. Given what they are to be drawn
+   * with (`main`), by a sky that can, it may have only every fourth ray of
+   * them drawn, others each time, and the rest taken from the pictures before
+   * (layers/rayWeave.ts): then what to draw them with instead, and which rays.
    */
-  begin(mapWidth: number, mapHeight: number, scale: number): { width: number; height: number } | null;
+  begin(mapWidth: number, mapHeight: number, scale: number, main: Mat4 | null): CloudPicture | null;
   /** Lay that picture over the map, which is drawn onto again after. */
   end(mapWidth: number, mapHeight: number): void;
   /**
@@ -1796,9 +1852,12 @@ export interface ScenicPass {
    * clouds are about to be drawn into, `width` by `height`: its bases worked
    * out from `stationM`, metres above the sea, its shapes as they have
    * drifted `seconds` into the flight, and its rays stepped `share` as finely
-   * as at full detail. Before the clouds, which are drawn over it.
+   * as at full detail. Before the clouds, which are drawn over it, and of the
+   * same rays (`woven`).
    */
-  drawDeck(deck: CloudDeck, stationM: number, seconds: number, main: Mat4, width: number, height: number, share: number): void;
+  drawDeck(
+    deck: CloudDeck, stationM: number, seconds: number, main: Mat4, width: number, height: number, share: number, woven: WovenRays | null,
+  ): void;
   /**
    * Keep the shadows these clouds throw up to date (layers/cloudShadow.ts),
    * for whatever else of the flight's is shaded by them: every frame, before
@@ -3201,7 +3260,7 @@ export function makeCloudsLayer(
       if ((!clouds.size && !decked) || (hidden && !(scenicPass && inspection?.style === null))) return;
       // `mainMatrix`, the one documented to take spherical mercator; see the
       // model matrix above for the space the boxes are built in.
-      const main = options.defaultProjectionData.mainMatrix;
+      const whole = options.defaultProjectionData.mainMatrix;
       // One peel for every storm, drawn in full where the reader set it and
       // otherwise only close up; see lib/peel.ts. Standing still: nothing
       // here asks for another frame.
@@ -3209,11 +3268,14 @@ export function makeCloudsLayer(
       const [mapWidth, mapHeight] = [context.drawingBufferWidth, context.drawingBufferHeight];
       // A scenic sky is drawn aside, smaller, and laid over the map after; see `ScenicPass`.
       const apart = !hidden && scenicPass && program === scenicProgram && (style === "sky" || style === "tinted")
-        ? scenicPass.begin(mapWidth, mapHeight, scenicScale) : null;
+        ? scenicPass.begin(mapWidth, mapHeight, scenicScale, inspection || uniformOf(context, program, "uWeave") === null ? null : whole)
+        : null;
+      const woven = apart?.woven ?? null;
+      const main = woven?.main ?? whole;
       const width = apart ? apart.width : mapWidth;
       const height = apart ? apart.height : mapHeight;
       // Under the clouds, which are drawn over it.
-      if (decked) scenicPass!.drawDeck(deck!, deckStationM, deckSeconds, main, width, height, detail);
+      if (decked) scenicPass!.drawDeck(deck!, deckStationM, deckSeconds, main, width, height, detail, woven);
 
       // Far to near, down the tiles' quadtree from where the camera stands,
       // and by where each box's middle lands in clip space where it cannot
@@ -3262,6 +3324,8 @@ export function makeCloudsLayer(
       // different kinds on one unit fail the draw.
       context.uniform1i(at("uColumn"), 2);
       context.uniform2f(at("uViewport"), width, height);
+      context.uniform3f(at("uWeave"), woven?.turn[0] ?? 0, woven?.turn[1] ?? 0, woven ? 2 : 1);
+      context.uniform1f(at("uWayKm"), woven?.wayKm ?? 0);
       // Whatever MapLibre has set for this layer; see "Depth" above.
       const [depthNear, depthFar] = depthRangeSet(map, context);
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);

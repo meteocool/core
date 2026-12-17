@@ -33,12 +33,18 @@ export interface FlightSettings {
    * without `realSun`.
    */
   realNight: boolean;
+  /**
+   * The fine clouds drawn a quarter at a time, the rest from the frames
+   * before (layers/rayWeave.ts). A trial, with no switch of its own yet;
+   * nothing without `fineClouds`.
+   */
+  reuseClouds: boolean;
 }
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: false, realSun: false, cloudShadows: false, musicVolume: 1, soundVolume: 1, fineClouds: false,
-  realNight: false,
+  realNight: false, reuseClouds: false,
 };
 
 /** What the settings are kept under. */
