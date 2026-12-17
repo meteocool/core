@@ -73,7 +73,10 @@ void main() {
   // Twilight: along the horizon over the sun, higher and wider over that, and a last blue over half the sky.
   float along = dot(normalize(ray.xy + 1e-6), normalize(uSun.xy + 1e-6));
   float side = 0.5 + 0.5 * along;
-  vec3 light = uLow * pow(side, 2.6) * exp(-up * 9.0)
+  float lowDown = pow(side, 2.6) * exp(-up * 9.0);
+  // That low the light has lost its blue on the way, and so has the sky there: added to a blue one, orange came out pink.
+  float reddened = min(uLow.r * 1.35, 0.8) * lowDown;
+  vec3 light = uLow * lowDown
     + uMiddle * pow(side, 1.7) * exp(-up * 4.0)
     + uHigh * (0.3 + 0.7 * side) * exp(-up * 2.2);
   // Opposite, the last of the sun on the air over the earth's own shadow.
@@ -125,7 +128,7 @@ void main() {
   }
   // A dark sky has few steps between its shades: a little grain, or they show as rings.
   light += (hash(vec3(gl_FragCoord.xy, 7.0)) - 0.35) / 255.0;
-  colour = vec4(max(light, 0.0), 0.0);
+  colour = vec4(max(light, 0.0), reddened);
 }`;
 
 const STAR_VERTEX = `#version 300 es
@@ -243,7 +246,7 @@ export function makeNightPass(context: WebGL2RenderingContext): NightPass {
       context.disable(context.CULL_FACE);
       context.disable(context.SCISSOR_TEST);
       context.enable(context.BLEND);
-      context.blendFunc(context.ONE, context.ONE);
+      context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA); // the stars' alpha is nothing: added
 
       context.useProgram(sky.program);
       context.uniform3fv(sky.at("uRay"), rays);
