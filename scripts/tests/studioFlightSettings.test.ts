@@ -35,6 +35,11 @@ test("a first flight has dry ground, and one switched to wet ground keeps it", (
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, wetGround: true })).wetGround, true);
 });
 
+test("a first flight has no aurora, and one switched to it keeps it", () => {
+  assert.equal(DEFAULT_SETTINGS.aurora, false);
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, aurora: true })).aurora, true);
+});
+
 test("a setting kept is read back as it was kept", () => {
   assert.equal(readSettings(JSON.stringify({ radarBeams: true })).radarBeams, true);
 });

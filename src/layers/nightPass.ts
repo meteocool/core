@@ -8,12 +8,22 @@
  *
  * All of it is light added to the map's own sky, at the far end of the depth
  * range: the ground hides it, and the clouds, drawn after, do too.
+ *
+ * And the aurora, for a reader who has it (settings.ts `aurora`), where the
+ * K index of the hours flown puts it in the sky over the aircraft
+ * (lib/studio/flight/aurora.ts).
  */
-import { compile, type Mat4 } from "./cellVolumeLayer";
+import { get } from "svelte/store";
+import { compile, invert, type Mat4 } from "./cellVolumeLayer";
+import { cameraOf } from "../lib/drawOrder";
+import { auroraArc, AURORA_KM, EARTH_KM, knownKp, type AuroraArc } from "../lib/studio/flight/aurora";
 import type { NightLight } from "../lib/studio/flight/night";
 import { starColour } from "../lib/studio/flight/nightSky";
 import { MILKY_WAY, stars } from "../lib/studio/flight/starCatalogue";
+import { flightSettings } from "../lib/studio/flight/settings";
 import { sunward } from "../lib/studio/flight/sun";
+import { skyTime } from "../lib/studio/flight/sunNow";
+import { VERTICAL_SCALE } from "./terrain";
 
 const SKY_VERTEX = `#version 300 es
 out vec2 vAt;
@@ -167,6 +177,92 @@ void main() {
   colour = vec4(vColour * exp(-dot(from, from) * 13.0), 0.0);
 }`;
 
+/*
+ * The aurora: a sheet of light standing on the oval's edge nearest the
+ * equator, from its lower edge some 110 km up, green, rayed and gently
+ * folded, fading upwards into a faint red; and a fainter one further
+ * towards the pole, as the oval is some degrees wide. For each pixel, how
+ * far round the earth the edge is the way it looks (the nearest crossing of
+ * its circle round the geomagnetic pole), and how high the ray is there:
+ * where that is in the sheet, it shines. Rays and folds are by which way the
+ * pixel looks along the arc, so they stand in the sky and do not swim, and
+ * drift slowly with time. Fainter low down through more air.
+ */
+const AURORA_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vAt;
+uniform vec3 uRay[4];      // the picture's corners, as the sky's
+uniform vec2 uPole;        // which way the geomagnetic pole is: east and north
+uniform vec4 uArc;         // how far from the pole the eye is and the oval's edge, radians; the eye's distance from the earth's middle, in its radii; how bright
+uniform float uTime;       // seconds, for its slow drift
+out vec4 colour;
+
+float hash(vec2 p) {
+  p = fract(p * vec2(0.1031, 0.1030));
+  p += dot(p, p.yx + 33.33);
+  return fract((p.x + p.y) * p.x);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// How far round the earth a circle so far from the pole is, looking a way whose cosine from the pole's is cosA: the nearest crossing ahead, radians, or less than 0.
+float crossing(float edge, float cosA) {
+  float a = cos(uArc.x), b = sin(uArc.x) * cosA;
+  float r = length(vec2(a, b));
+  if (cos(edge) > r) return -1.0;
+  float middle = atan(b, a), apart = acos(cos(edge) / r);
+  return middle - apart > 1e-4 ? middle - apart : middle + apart;
+}
+
+// How high a ray at elevation e is, km, so far round the earth; huge where it never comes down to it.
+float heightAt(float e, float s) {
+  float down = cos(e + s);
+  return down > 1e-3 ? (uArc.z * cos(e) / down - 1.0) * ${EARTH_KM.toFixed(1)} : 1e6;
+}
+
+// The sheet's light at a height, km, with its lower edge and rays there: green from the edge up, and red higher.
+vec3 sheet(float km, float lower, float ray) {
+  float over = km - lower;
+  // Brightest in a band just over the lower edge, and up the rays from it.
+  float green = smoothstep(-6.0, 4.0, over) * (0.5 * exp(-max(over, 0.0) / 14.0) + 0.5 * exp(-max(over, 0.0) / mix(28.0, 75.0, ray)));
+  float red = smoothstep(${(AURORA_KM.green - 40).toFixed(1)}, ${(AURORA_KM.green + 30).toFixed(1)}, km) * exp(-max(km - ${(AURORA_KM.green + 30).toFixed(1)}, 0.0) / 90.0);
+  return vec3(0.3, 1.0, 0.52) * green * (0.35 + 0.65 * ray) + vec3(1.0, 0.16, 0.26) * 0.22 * red * (0.6 + 0.4 * ray);
+}
+
+void main() {
+  vec3 ray = normalize(mix(mix(uRay[0], uRay[1], vAt.x), mix(uRay[2], uRay[3], vAt.x), vAt.y));
+  ray.y = -ray.y;
+  vec2 level = ray.xy / max(length(ray.xy), 1e-6);
+  float cosA = dot(level, uPole);
+  float along = atan(uPole.x * level.y - uPole.y * level.x, cosA);
+  float e = asin(clamp(ray.z, -1.0, 1.0));
+  float s = crossing(uArc.y, cosA);
+  if (s < 0.0) discard;
+  float km = heightAt(e, s);
+  float far = heightAt(e, s + 0.035);
+  if (min(km, far) > ${AURORA_KM.red.toFixed(1)}) discard;
+  // Under both sheets' lower edges, however they fold, there is nothing.
+  if (max(km, far) < ${(AURORA_KM.lower - 22).toFixed(1)}) discard;
+
+  // Slow folds in the lower edge, rays along it, and brighter and fainter stretches of the arc.
+  float fold = 14.0 * (noise(vec2(along * 7.0, uTime * 0.02)) - 0.5) + 6.0 * (noise(vec2(along * 19.0 + 5.0, uTime * 0.035)) - 0.5);
+  float rays = 0.6 * noise(vec2(along * 150.0 + fold * 0.3 + uTime * 0.04, 0.5)) + 0.4 * noise(vec2(along * 420.0 - uTime * 0.07, 2.5));
+  rays = smoothstep(0.25, 0.85, rays);
+  float patches = mix(0.35, 1.0, smoothstep(0.25, 0.75, noise(vec2(along * 3.0 + 11.0, uTime * 0.008))));
+  vec3 light = sheet(km, ${AURORA_KM.lower.toFixed(1)} + fold, rays) * patches;
+  float rays2 = smoothstep(0.3, 0.9, noise(vec2(along * 110.0 + 31.0 + uTime * 0.03, 7.5)));
+  light += 0.45 * sheet(far, ${(AURORA_KM.lower + 5).toFixed(1)} + 0.7 * fold, rays2) * (1.35 - patches);
+  // The air between takes it low down.
+  light *= exp(-0.06 / (max(ray.z, 0.0) + 0.035)) * smoothstep(-0.004, 0.004, ray.z + 0.02);
+  colour = vec4(light * uArc.w, 0.0);
+}`;
+
+/** How bright the aurora is drawn at its brightest: under the moon's own face. */
+const AURORA_MOST = 0.42;
+
 export interface NightPass {
   /** Draws what there is, over the map's sky: `rays` through the picture's corners as `SUN_FRAGMENT` has them, `dots` the picture's to one of the page's. */
   draw(light: NightLight, rays: Float32Array, main: Mat4, dots: number): void;
@@ -198,6 +294,38 @@ export function makeNightPass(context: WebGL2RenderingContext): NightPass {
   }
   const sky = link(SKY_VERTEX, SKY_FRAGMENT);
   const points = link(STAR_VERTEX, STAR_FRAGMENT);
+  let aurora: ReturnType<typeof link> | null = null;
+
+  /** Where the eye is, from the map's matrix: degrees, and metres up as the world has it. */
+  function eyeOf(main: Mat4): [number, number, number] | null {
+    const back = invert(main);
+    if (!back) return null;
+    const [x, y, z] = cameraOf(back);
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+    const metres = (2 * Math.PI * EARTH_KM * 1000) / Math.cosh(Math.PI * (1 - 2 * y));
+    return [x * 360 - 180, lat, (z * metres) / VERTICAL_SCALE];
+  }
+
+  /** The aurora over the sky just drawn, where the K index puts it and the sun is down far enough. */
+  function drawAurora(night: NightLight["night"], rays: Float32Array, main: Mat4): void {
+    const eye = eyeOf(main);
+    const kp = eye ? knownKp(skyTime() / 1000) : null;
+    const now = eye && kp !== null ? auroraArc(eye[1], eye[0], eye[2], kp) : null;
+    // Only once the sun is some ten degrees down: before that the sky is too light for it.
+    const down = Math.min(1, Math.max(0, (-Math.sin(8 * RADIANS) - night.sun[2]) / (Math.sin(12 * RADIANS) - Math.sin(8 * RADIANS))));
+    const dark = down * down * (3 - 2 * down);
+    const shown = now ? now.brightness * dark : 0;
+    if (!now || shown < 0.003) return;
+    const arc: AuroraArc = now;
+    const time = performance.now() / 1000;
+    aurora ??= link(SKY_VERTEX, AURORA_FRAGMENT);
+    context.useProgram(aurora.program);
+    context.uniform3fv(aurora.at("uRay"), rays);
+    context.uniform2f(aurora.at("uPole"), ...arc.pole);
+    context.uniform4f(aurora.at("uArc"), arc.viewerDeg * RADIANS, arc.edgeDeg * RADIANS, 1 + (eye ? eye[2] / 1000 : 0) / EARTH_KM, shown * AURORA_MOST);
+    context.uniform1f(aurora.at("uTime"), time % 100_000);
+    context.drawArrays(context.TRIANGLES, 0, 3);
+  }
 
   // The stars, which stay where they are among one another, and after them the planets, which are written anew as they move.
   const catalogue = stars();
@@ -272,6 +400,7 @@ export function makeNightPass(context: WebGL2RenderingContext): NightPass {
         context.uniform3f(sky.at("uMoonTone"), ...tone);
       } else context.uniform4f(sky.at("uMoonLit"), 0, 0, 0, 0);
       context.drawArrays(context.TRIANGLES, 0, 3);
+      if (get(flightSettings).aurora) drawAurora(night, rays, main);
 
       if (night.faintest <= -4) return;
       const bound = context.getParameter(context.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null;

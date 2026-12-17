@@ -70,14 +70,19 @@ export interface FlightSettings {
    * with no switch of its own yet.
    */
   wetGround: boolean;
+  /**
+   * The aurora, where the K index of the hours flown puts it over the
+   * horizon (aurora.ts). A trial, with no switch of its own yet; nothing
+   * without `realNight`.
+   */
+  aurora: boolean;
 }
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
-  realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false,
-  stormHazards: false,
-  wetGround: false,
+  realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
+  wetGround: false, aurora: false,
 };
 
 /** What the settings are kept under. */
