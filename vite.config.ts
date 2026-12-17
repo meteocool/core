@@ -7,6 +7,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { VitePWA } from "vite-plugin-pwa";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { matchHtmlEntrypoint, transformResourceHints } from "./src/lib/resourceHints";
 
 const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
@@ -35,8 +36,8 @@ const asBrowser: NonNullable<ProxyOptions["configure"]> = (proxy) => {
  * `npm run dev` proxies to the staging cluster. `npm run dev-local`
  * (`--mode localstack`) proxies to a backend stack running on 127.0.0.1.
  * Either default can be overridden per-origin:
- *   MC_API=https://api.meteocool.com MC_SOCKET=https://api.ng.meteocool.com \
- *   MC_DATA=https://data.meteocool.com MC_TILES=https://tiles-a.meteocool.com \
+ *   MC_API=https://api.meteocool.com MC_SOCKET=https://api.meteocool.com \
+ *   MC_DATA=https://data.meteocool.com MC_TILES=https://assets.meteocool.com \
  *   npm run dev
  *
  * The meteoair board API (`/v3/air`, its socket included) goes where the
@@ -78,6 +79,22 @@ function browserCheck(): Plugin {
       const source = readFileSync(here("src/browserCheck.js"), "utf8");
       const { code } = await transformWithEsbuild(source, "browserCheck.js", { minify: true, target: "es5" });
       return [{ tag: "script", children: code.trim(), injectTo: "body-prepend" as const }];
+    },
+  };
+}
+
+/**
+ * Emit mode-specific preconnect / dns-prefetch hints for each HTML entrypoint
+ * (`production` vs `next`), matching `src/urls.ts`.
+ */
+function resourceHints(mode: string): Plugin {
+  const rootDir = here(".");
+  return {
+    name: "meteocool:resource-hints",
+    transformIndexHtml(html, ctx) {
+      const page = matchHtmlEntrypoint(ctx, rootDir);
+      if (!page) return undefined;
+      return transformResourceHints(html, page, mode);
     },
   };
 }
@@ -162,6 +179,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       svelte(),
       browserCheck(),
+      resourceHints(mode),
       archivePages(),
       viteStaticCopy({
         // Shoelace loads its icons at runtime from the base path set in
