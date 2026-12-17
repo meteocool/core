@@ -294,6 +294,15 @@ float skyAnvilAt(vec3 p) {
 const NOISE_UNIT = 5;
 /** And the one a sky reads a cloud's volume from with its smaller copies (`uVolumeSoft`), for a field less fine than a voxel. */
 const SOFT_UNIT = 6;
+/**
+ * How much of the tiles round it that copy holds, voxels to each side of its
+ * own tile: a sky's cloud is pushed about by a couple of kilometres and its
+ * outline read a few voxels coarse, and both have to find the neighbour's
+ * echo where they come out in it, or the cloud stops or jumps at the side.
+ */
+const WIDE_APRON = 12;
+/** How far into the tiles round it a cloud is drawn at any height, km: what its push and its coarse outline come to. */
+const SKIRT_KM = 2.6;
 /** The texture unit a cloud's light is read from; see `LIGHT`. */
 const LIGHT_UNIT = 7;
 /** And the one the anvil map is read from. */
@@ -1046,9 +1055,17 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
   float clear = 0.0;
   float spent = 0.0;
 
+  // And where the last long step was that found none.
+  float sought = near;
+
   // Every long step, every short one, and a turn spent each time the ray goes back.
   for (float i = 0.0; i < uSteps + ${SKY_FINE.budget * 2}.0; i += 1.0) {
-    if (t >= far) break;
+    if (t >= far) {
+      // The last of the way is looked at too, where it is shorter than a long step: cloud
+      // that only starts there would be missed, and stand cut off flat in the next tile.
+      if (fine || t - dt >= far - 0.02 * dt) break;
+      t = far - 0.01 * dt;
+    }
     vec3 p = origin + direction * t;
     vec2 field = sampleField(p);
     rayKm = t * kmPerT;
@@ -1056,12 +1073,14 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       skyFinePhase = false;
       skyLod = seekLod;
       if (skyDensity(p, field) <= 0.002) {
+        sought = t;
         t += dt;
         continue;
       }
       fine = true;
       clear = 0.0;
-      t = max(t - dt, done) + fineDt * dither;
+      skyFaced = false;
+      t = max(sought, done) + fineDt * dither;
       continue;
     }
     skyFinePhase = true;
@@ -1646,8 +1665,15 @@ interface Cloud {
   /** The parts of its tile it is drawn over, null for all of it; see `setClouds`. */
   within: ReadonlyArray<readonly number[]> | null;
   texture: WebGLTexture | null;
-  /** Whether its texture has its smaller copies yet, made the first time a sky reads them (`SOFT_UNIT`). */
-  mipped: boolean;
+  /**
+   * Its volume again with its smaller copies and more of the tiles round it
+   * (`WIDE_APRON`), made the first time a sky reads it (`SOFT_UNIT`), which
+   * tiles it was made from, and which of its sides (west, east, south,
+   * north) have none next to them.
+   */
+  wide: WebGLTexture | null;
+  wideFrom: string;
+  bare: readonly [number, number, number, number];
   /** Its light (`LIGHT`), made the first time a sky reads it, and the band of echo it was made for. */
   light: WebGLTexture | null;
   lightFor: number;
@@ -2232,13 +2258,64 @@ export function makeCloudsLayer(
     return [scale[0], scale[1], 0.5 / size[0] - tile.min[0] * scale[0], 0.5 / size[1] - tile.min[1] * scale[1]];
   }
 
-  /** Let go of a cloud's light; see `LIGHT`. */
+  /** Where in a cloud's wide copy a place in its cube is kept, as `lightGrid` has it for its light. */
+  function wideGrid({ header }: Cutaway): [number, number, number, number] {
+    const [ax, ay] = header.apron ?? [0, 0];
+    const grid = [[header.nx, ax], [header.ny, ay]].map(([n, apron]) => {
+      const size = n - 2 * apron + 2 * WIDE_APRON;
+      return [n / size, (WIDE_APRON - apron) / size];
+    });
+    return [grid[0][0], grid[1][0], grid[0][1], grid[1][1]];
+  }
+
+  /**
+   * A cloud's volume with more of the tiles round it: `beside` is them, from
+   * the south-west on, row by row, the cloud itself in the middle. Where
+   * there is none there is no echo.
+   */
+  function widen(context: WebGL2RenderingContext, cloud: Cloud, beside: ReadonlyArray<Cloud | null>): void {
+    const { header } = cloud.cutaway;
+    const [ax, ay] = header.apron ?? [0, 0];
+    const [nx, ny] = [header.nx - 2 * ax, header.ny - 2 * ay];
+    const [width, height] = [nx + 2 * WIDE_APRON, ny + 2 * WIDE_APRON];
+    const all = new Uint8Array(width * height * header.nz * 2);
+    // The strips of each tile that are wanted: where they begin in it, how many, and where they go.
+    const strips = (n: number) => [
+      { from: n - WIDE_APRON, many: WIDE_APRON, to: 0 },
+      { from: 0, many: n, to: WIDE_APRON },
+      { from: 0, many: WIDE_APRON, to: WIDE_APRON + n },
+    ];
+    const [columns, rows] = [strips(nx), strips(ny)];
+    beside.forEach((other, index) => {
+      if (!other) return;
+      const { voxels } = other.cutaway;
+      const [column, row] = [columns[index % 3], rows[Math.floor(index / 3)]];
+      for (let z = 0; z < header.nz; z += 1) {
+        for (let y = 0; y < row.many; y += 1) {
+          const at = 2 * ((z * header.ny + ay + row.from + y) * header.nx + ax + column.from);
+          all.set(voxels.subarray(at, at + 2 * column.many), 2 * ((z * height + row.to + y) * width + column.to));
+        }
+      }
+    });
+    cloud.wide ??= context.createTexture()!;
+    context.activeTexture(context.TEXTURE0 + SOFT_UNIT);
+    context.bindTexture(context.TEXTURE_3D, cloud.wide);
+    context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
+    context.texImage3D(context.TEXTURE_3D, 0, context.RG8, width, height, header.nz, 0, context.RG, context.UNSIGNED_BYTE, all);
+    context.generateMipmap(context.TEXTURE_3D);
+    cloud.bare = [beside[3] ? 0 : 1, beside[5] ? 0 : 1, beside[1] ? 0 : 1, beside[7] ? 0 : 1];
+  }
+
+  /** Let go of a cloud's light, and of its wide copy; see `LIGHT`. */
   function dropLight(context: WebGL2RenderingContext | null, cloud: Cloud | undefined): void {
     if (!cloud) return;
     if (context && cloud.light) context.deleteTexture(cloud.light);
     cloud.light = null;
     cloud.lightFor = 0;
     cloud.lightFrom = "";
+    if (context && cloud.wide) context.deleteTexture(cloud.wide);
+    cloud.wide = null;
+    cloud.wideFrom = "";
   }
 
   /** And of what the lights are made with. */
@@ -2329,6 +2406,10 @@ export function makeCloudsLayer(
     const now = performance.now();
     const held = [...clouds.values()].filter((cloud) => cloud.texture);
     let more = false;
+    const named = (cutaway: Cutaway): number => {
+      if (!mapped.has(cutaway)) mapped.set(cutaway, mappedLast += 1);
+      return mapped.get(cutaway)!;
+    };
 
     // The anvil maps to make, a scan's clouds each: those whose clouds are no longer the ones it was made from.
     const scans = new Map<Cloud["side"], Cloud[]>();
@@ -2346,10 +2427,7 @@ export function makeCloudsLayer(
     }
     const making: Array<{ side: Cloud["side"]; scan: Cloud[]; from: string }> = [];
     for (const [side, scan] of scans) {
-      const ids = scan.map(({ cutaway }) => {
-        if (!mapped.has(cutaway)) mapped.set(cutaway, mappedLast += 1);
-        return mapped.get(cutaway)!;
-      }).sort((a, b) => a - b);
+      const ids = scan.map(({ cutaway }) => named(cutaway)).sort((a, b) => a - b);
       const from = `${band}|${reachId}|${ids.join(",")}`;
       const map = anvilMaps.get(side);
       if (map?.from === from) continue;
@@ -2374,6 +2452,21 @@ export function makeCloudsLayer(
       const place = places.get(cloud);
       return (place && grid.get(`${place.grid}/${place.x + east}/${place.y - north}`)) ?? null;
     };
+    // Each cloud's wide copy, where the tiles round it are not those it was made from: the ones drawn with none at once, the rest a few a frame.
+    let widening = 0;
+    for (const cloud of held) {
+      const beside = [-1, 0, 1].flatMap((north) => [-1, 0, 1].map((east) => (east || north ? near(cloud, east, north) : cloud)));
+      const madeOf = beside.map((other) => (other ? named(other.cutaway) : 0)).join(",");
+      if (cloud.wideFrom === madeOf) continue;
+      if (widening >= LIGHT_REBAKES && (cloud.wide || !wanting.has(cloud))) {
+        more = true;
+        continue;
+      }
+      widening += 1;
+      widen(context, cloud, beside);
+      cloud.wideFrom = madeOf;
+    }
+
     const sun = skyLight.toward;
     const sunWay = [Math.sign(sun[0]), Math.sign(sun[1])];
     /** The three towards the sun: east or west, north or south, and both. */
@@ -2385,7 +2478,7 @@ export function makeCloudsLayer(
     const made = (cloud: Cloud | null) => (cloud?.light && cloud.lightFor === band ? cloud : null);
     /** What a cloud's light is made from besides itself, as `lightFrom` keeps it. */
     const from = (cloud: Cloud): string => {
-      let all = `${band}|${reachId}|${sunId}|${anvilMaps.get(cloud.side)?.stamp ?? 0}`;
+      let all = `${band}|${reachId}|${sunId}|${anvilMaps.get(cloud.side)?.stamp ?? 0}|${cloud.wideFrom}`;
       for (const beside of sunward(cloud)) all += `,${made(beside)?.lightStamp ?? 0}`;
       return all;
     };
@@ -2456,12 +2549,10 @@ export function makeCloudsLayer(
     const volumeOf = (at: (name: string) => WebGLUniformLocation | null, cloud: Cloud) => {
       const { header, extentM } = cloud.cutaway;
       const tile = drawnPart(header);
-      bind(SOFT_UNIT, cloud.texture);
-      if (!cloud.mipped) {
-        context.generateMipmap(context.TEXTURE_3D);
-        cloud.mipped = true;
-      }
+      bind(SOFT_UNIT, cloud.wide);
       context.uniform1i(at("uVolumeSoft"), SOFT_UNIT);
+      context.uniform4f(at("uWideGrid"), ...wideGrid(cloud.cutaway));
+      context.uniform4f(at("uBare"), ...cloud.bare);
       context.uniform1f(at("uLow"), low);
       context.uniform1f(at("uHigh"), high);
       context.uniform3f(at("uExtentKm"), extentM[0] / 1000, extentM[1] / 1000, extentM[2] / 1000);
@@ -2608,15 +2699,24 @@ export function makeCloudsLayer(
           const coarse = (axis ? lying.y : lying.x) + ((at - theirs.min[axis]) / (theirs.max[axis] - theirs.min[axis])) * lying.size;
           return tile.min[axis] + ((coarse - (axis ? place.y : place.x)) / place.size) * across[axis];
         };
-        const part = overlap(tile, {
-          min: [here(0, spill.min[0]), here(1, spill.min[1]), Math.max(spill.min[2], floor)],
-          max: [here(0, spill.max[0]), here(1, spill.max[1]), spill.max[2]],
-        });
-        if (part.min.some((least, axis) => least >= part.max[axis])) continue;
-        box = {
-          min: [0, 1, 2].map((axis) => Math.min(box.min[axis], part.min[axis])) as [number, number, number],
-          max: [0, 1, 2].map((axis) => Math.max(box.max[axis], part.max[axis])) as [number, number, number],
-        };
+        // As far as its anvil goes, up there; and lower down as far as it is pushed about, which the wide copy knows of (`WIDE_APRON`).
+        const [west, east, south, north] = reach.map((km, side) => (Math.max(km - SKIRT_KM, 0) * 1000) / other.cutaway.extentM[side < 2 ? 0 : 1]);
+        for (const part of [
+          overlap(tile, {
+            min: [here(0, spill.min[0]), here(1, spill.min[1]), Math.max(spill.min[2], floor)],
+            max: [here(0, spill.max[0]), here(1, spill.max[1]), spill.max[2]],
+          }),
+          overlap(tile, {
+            min: [here(0, spill.min[0] + west), here(1, spill.min[1] + south), spill.min[2]],
+            max: [here(0, spill.max[0] - east), here(1, spill.max[1] - north), spill.max[2]],
+          }),
+        ]) {
+          if (part.min.some((least, axis) => least >= part.max[axis])) continue;
+          box = {
+            min: [0, 1, 2].map((axis) => Math.min(box.min[axis], part.min[axis])) as [number, number, number],
+            max: [0, 1, 2].map((axis) => Math.max(box.max[axis], part.max[axis])) as [number, number, number],
+          };
+        }
       }
       return box;
     };
@@ -2856,7 +2956,9 @@ export function makeCloudsLayer(
           within,
           texture: gl ? upload(gl, cutaway) : null,
           column: null,
-          mipped: false,
+          wide: null,
+          wideFrom: "",
+          bare: [0, 0, 0, 0],
           light: null,
           lightFor: 0,
           lightFrom: "",
@@ -3268,12 +3370,10 @@ export function makeCloudsLayer(
         context.activeTexture(context.TEXTURE0);
         context.bindTexture(context.TEXTURE_3D, cloud.texture);
         if (soft) {
-          if (!cloud.mipped) {
-            context.generateMipmap(context.TEXTURE_3D);
-            cloud.mipped = true;
-          }
           context.activeTexture(context.TEXTURE0 + SOFT_UNIT);
-          context.bindTexture(context.TEXTURE_3D, cloud.texture);
+          context.bindTexture(context.TEXTURE_3D, cloud.wide);
+          context.uniform4f(at("uWideGrid"), ...wideGrid(cloud.cutaway));
+          context.uniform4f(at("uBare"), ...cloud.bare);
           if (lit) {
             context.activeTexture(context.TEXTURE0 + LIGHT_UNIT);
             context.bindTexture(context.TEXTURE_3D, cloud.light);
@@ -3338,7 +3438,6 @@ export function makeCloudsLayer(
       for (const cloud of clouds.values()) {
         if (cloud.texture) context.deleteTexture(cloud.texture);
         cloud.texture = null;
-        cloud.mipped = false;
         dropColumn(context, cloud);
         dropLight(context, cloud);
       }

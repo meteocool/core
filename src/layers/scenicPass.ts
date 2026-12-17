@@ -87,10 +87,23 @@ out vec4 colour;
 void main() {
   vec2 texel = 1.0 / vec2(textureSize(uPicture, 0));
   vec4 sum = vec4(0.0);
+  vec4 near = vec4(0.0);
+  float shade = 0.0, shades = 0.0;
+  vec2 slope = vec2(0.0);
   for (int y = -1; y <= 1; y += 1) {
-    for (int x = -1; x <= 1; x += 1) sum += texture(uPicture, vAt + vec2(x, y) * texel);
+    for (int x = -1; x <= 1; x += 1) {
+      vec4 point = texture(uPicture, vAt + vec2(x, y) * texel);
+      float at = point.a + 0.5 * (point.r + point.g);
+      sum += point;
+      near += point * (x == 0 ? 0.6 : 0.2) * (y == 0 ? 0.6 : 0.2);
+      shade += at; shades += at * at;
+      slope += vec2(x, y) * at;
+    }
   }
-  colour = sum / 9.0;
+  // How much of how the nine differ is one slope across them: all of it at an edge, next to none among dots.
+  float differ = shades - shade * shade / 9.0;
+  float edge = dot(slope, slope) / 6.0 / max(differ, 1e-5);
+  colour = mix(sum / 9.0, near, smoothstep(0.35, 0.7, edge));
 }`;
 
 /*

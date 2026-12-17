@@ -873,6 +873,17 @@ export default class Cells3DCapability extends Capability {
    */
   private faint = new Set<string>();
 
+  /**
+   * Whether a flight's finer clouds want a tile however faint it is: one that
+   * a strong one stands next to. That one's cloud reaches a couple of
+   * kilometres past its echo, and would end at the side of the tile.
+   */
+  private besideStorm({ tile }: RadarVolume): boolean {
+    if (!this.flightSupport?.blowsAnvils() || !tile) return false;
+    return this.clouds.some((other) => other.tile && (other.peak_dbz ?? 0) >= 35 && other.tile[0] === tile[0]
+      && Math.abs(other.tile[1] - tile[1]) <= 1 && Math.abs(other.tile[2] - tile[2]) <= 1);
+  }
+
   /** The coarse tiles, by code, that stand large enough on screen to be drawn as their tiles; see `updateDetail`. */
   private fineTiles = new Set<string>();
 
@@ -2343,7 +2354,7 @@ export default class Cells3DCapability extends Capability {
         for (const found of loaded) {
           if (!found || !listed.has(found.cloud.path)) continue;
           const { cloud, cutaway } = found;
-          if (isFaint(cutaway)) {
+          if (isFaint(cutaway) && !this.besideStorm(cloud)) {
             this.faint.add(cloud.path);
             continue;
           }
@@ -3422,6 +3433,8 @@ export default class Cells3DCapability extends Capability {
       this.studioHeldBytes = 0;
       this.studioDrawn.clear();
       this.blendMotions.clear();
+      // And a faint tile next to a storm is wanted now; see `besideStorm`.
+      if (support.blowsAnvils()) this.faint.clear();
       this.cloudsLayer?.setScenic(support.cloudscape(this.cloudBaseKm), support.makeScenicPass);
       this.cloudsLayer?.setLight(support.light());
       this.flight = {
