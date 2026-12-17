@@ -10,6 +10,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { matchHtmlEntrypoint, transformResourceHints } from "./src/lib/resourceHints";
 
 const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
+const BROWSER_TARGET = ["chrome120", "edge120", "firefox121", "safari17.4", "ios17.4"];
 
 /**
  * A proxied request as the browser sent it: without the visitor's address
@@ -248,10 +249,12 @@ export default defineConfig(({ mode }) => {
     publicDir: "public",
     build: {
       sourcemap: true,
+      target: BROWSER_TARGET,
     },
     environments: {
       client: {
         build: {
+          target: BROWSER_TARGET,
           rollupOptions: {
             output: {
               // The libraries in chunks of their own, so a deploy that touches

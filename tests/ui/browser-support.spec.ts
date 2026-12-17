@@ -7,13 +7,13 @@ import { RADAR_VIEW, timeline } from "./app";
  * and threw on every frame of the map, for want of Object.hasOwn.
  */
 
-for (const missing of ["Object.hasOwn", "Array.prototype.at", "window.structuredClone"]) {
+for (const missing of ["Object.hasOwn", "Array.prototype.at", "Array.prototype.toSorted", "window.structuredClone", "Promise.withResolvers"]) {
   test(`without ${missing}, the page says the browser is too old and starts no map`, async ({ page }) => {
     await page.addInitScript({ content: `delete ${missing};` });
     await page.goto(RADAR_VIEW);
 
     await expect(page.getByRole("alert")).toContainText("This Browser Is Too Old for meteocool");
-    await expect(page.getByRole("alert")).toContainText("iOS 15.4");
+    await expect(page.getByRole("alert")).toContainText("iOS 17.4");
     await expect(timeline(page)).toBeHidden();
   });
 }
@@ -25,7 +25,7 @@ test("malformed ?lang=% still renders the unsupported-browser notice", async ({ 
   await page.goto(`${RADAR_VIEW}&lang=%`);
 
   await expect(page.getByRole("alert")).toContainText("This Browser Is Too Old for meteocool");
-  await expect(page.getByRole("alert")).toContainText("iOS 15.4");
+  await expect(page.getByRole("alert")).toContainText("iOS 17.4");
   await expect(timeline(page)).toBeHidden();
   expect(errors).toEqual([]);
 });
