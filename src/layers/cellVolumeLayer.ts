@@ -173,9 +173,16 @@ function windOf(sky: string | null): [number, number] {
   const said = sky?.match(SKY_WIND)?.[1].split(",").map(Number);
   return said?.length === 2 && said.every(Number.isFinite) ? [said[0], said[1]] : [0, 1];
 }
-/** Another way for such a sky's cloud to be blown, and how far it then stands out past its echo, km west, east, south and north. */
+/** And how far it is blown, km downwind, upwind and to either side, in a fourth: `#define SKY_OUT_KM vec3(20.0, 3.0, 8.0)`, read as `uSkyOut`. */
+const SKY_OUT = /^#define SKY_OUT_KM vec3\(([^)]*)\)/m;
+function outOf(sky: string | null): [number, number, number] {
+  const said = sky?.match(SKY_OUT)?.[1].split(",").map(Number);
+  return said?.length === 3 && said.every(Number.isFinite) ? [said[0], said[1], said[2]] : [0, 0, 0];
+}
+/** Another way for such a sky's cloud to be blown and how far (`outOf`), and how far it then stands out past its echo, km west, east, south and north. */
 export interface SkyWind {
   toward: readonly [number, number];
+  outKm: readonly [number, number, number];
   reachKm: readonly [number, number, number, number];
 }
 /**
@@ -2144,6 +2151,7 @@ export function makeCloudsLayer(
   let reachId = 0;
   /** The way the sky there now is blown: its own (`windOf`), or another it was told (`setSkyWind`). */
   let ownWind = windOf(null);
+  let ownOut = outOf(null);
   let skyWind: SkyWind | null = null;
   const blowing = (): readonly [number, number] => skyWind?.toward ?? ownWind;
   /** How far the sky there now stands out: as the wind it was told has it, for a sky that is blown at all. */
@@ -2825,6 +2833,7 @@ export function makeCloudsLayer(
       context.uniform2f(blowAt("uLightSize"), size[0], size[1]);
       context.uniform1f(blowAt("uTexelKm"), drawn.texelKm);
       context.uniform2f(blowAt("uSkyWind"), ...blowing());
+      context.uniform3f(blowAt("uSkyOut"), ...(skyWind?.outKm ?? ownOut));
       context.enable(context.SCISSOR_TEST);
       for (const [west, east, south, north] of blown) {
         if (east <= west || north <= south) continue;
@@ -3176,6 +3185,7 @@ export function makeCloudsLayer(
       if (sky === scenicSky) return;
       scenicSky = sky;
       ownWind = windOf(sky);
+      ownOut = outOf(sky);
       const reaching = reachNow();
       if (reaching.some((km, side) => km !== reach[side])) {
         reach = [reaching[0], reaching[1], reaching[2], reaching[3]];
@@ -3190,7 +3200,7 @@ export function makeCloudsLayer(
 
     setSkyWind(next) {
       const same = (a: readonly number[], b: readonly number[]) => a.every((part, i) => part === b[i]);
-      if (next === skyWind || (next && skyWind && same(next.toward, skyWind.toward) && same(next.reachKm, skyWind.reachKm))) return;
+      if (next === skyWind || (next && skyWind && same(next.toward, skyWind.toward) && same(next.outKm, skyWind.outKm) && same(next.reachKm, skyWind.reachKm))) return;
       skyWind = next;
       const reaching = reachNow();
       reach = [reaching[0], reaching[1], reaching[2], reaching[3]];

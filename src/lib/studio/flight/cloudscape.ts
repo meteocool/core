@@ -46,7 +46,8 @@
 import { get } from "svelte/store";
 import { cloudShapeGlsl } from "./cloudShape";
 import type { SkyWind } from "../../../layers/cellVolumeLayer";
-import { anvilWindFrom } from "./cloudShape";
+import { anvilBlownBy, anvilWindFrom, type WindAloft } from "./cloudShape";
+import { SCAN_SECONDS } from "../scene";
 import { fineCloudscape, fineSkyWind } from "./cloudscapeFine";
 import { SKY_LIGHT_GLSL } from "./light";
 import { flightSettings } from "./settings";
@@ -237,10 +238,16 @@ export const blowsAnvils = (): boolean => get(flightSettings).fineClouds;
  * The way they are to be blown where the storms went `driftKm` in a scan,
  * km east and north (null where they were not seen to move), for the storm
  * layer: `was` itself where it is to stay as it was, and null for the
- * sky's own way. See cloudShape.ts `anvilWindFrom`.
+ * sky's own way. See cloudShape.ts `anvilWindFrom`. Where the wind at the
+ * anvils' height is known (`aloft`), by that and how long as well
+ * (`anvilBlownBy`).
  */
-export function skyWind(driftKm: readonly [number, number] | null, was: SkyWind | null): SkyWind | null {
+export function skyWind(driftKm: readonly [number, number] | null, was: SkyWind | null, aloft: WindAloft | null = null): SkyWind | null {
   if (!blowsAnvils()) return null;
+  if (aloft) {
+    const blown = anvilBlownBy(aloft, driftKm, SCAN_SECONDS, was);
+    return blown === was ? was : fineSkyWind(blown.toward, blown.outKm);
+  }
   const toward = anvilWindFrom(driftKm, was?.toward ?? null);
   return toward === null || toward === was?.toward ? was : fineSkyWind(toward);
 }

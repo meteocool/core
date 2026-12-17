@@ -37,7 +37,7 @@
  */
 import { DETAIL_CELLS, SCATTER_CELLS, VALUE_CELLS } from "./cloudNoise";
 import type { SkyWind } from "../../../layers/cellVolumeLayer";
-import { anvilReachKm, anvilWind, CLOUD_SHAPE_FINE, cloudShapeGlsl, type AnvilWind } from "./cloudShape";
+import { ANVIL_OUT, anvilReachKm, anvilWind, CLOUD_SHAPE_FINE, cloudShapeGlsl, type AnvilOut, type AnvilWind } from "./cloudShape";
 import { SKY_LIGHT_GLSL } from "./light";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
 
@@ -48,7 +48,7 @@ import { VERTICAL_SCALE } from "../../../layers/terrain";
 const REACH_KM = 6.5;
 
 /** How an anvil is looked for (\`skyAnvilBlown\`): at this many places along the wind and across it. */
-const ANVIL_BAKE = { along: 29, across: 9 } as const;
+const ANVIL_BAKE = { along: 37, across: 9 } as const;
 
 /** How opaque the cloud is to its own shadows, per kilometre: as in cloudscape.ts. */
 const SHADOW_PER_KM = "1.15";
@@ -86,7 +86,7 @@ const DETAIL = (1 / DETAIL_KM).toFixed(5);
 const FINE_DETAIL = (4 / DETAIL_KM).toFixed(5);
 
 /** What the storm layer is told for this sky's anvils to be blown another way than its own. */
-export const fineSkyWind = (toward: AnvilWind): SkyWind => ({ toward, reachKm: anvilReachKm(REACH_KM, toward) });
+export const fineSkyWind = (toward: AnvilWind, outKm: AnvilOut = ANVIL_OUT): SkyWind => ({ toward, outKm, reachKm: anvilReachKm(REACH_KM, toward, outKm) });
 
 export const fineCloudscape = (baseKm: number): string => `
 #define SKY_FINE 1
@@ -101,11 +101,14 @@ ${cloudShapeGlsl(baseKm, CLOUD_SHAPE_FINE)}
 /** The way an anvil is blown, a unit east and north (the storm layer's to say), and how far it stands out from its echo: downwind, upwind and to either side, km. */
 uniform vec2 uSkyWind;
 #define ANVIL_WIND uSkyWind
+// And how far before it is told otherwise, km downwind, upwind and to either side: read by the storm layer too.
+#define SKY_OUT_KM vec3(${ANVIL_OUT.map((km) => km.toFixed(1)).join(", ")})
+uniform vec3 uSkyOut;
+#define ANVIL_OUT_KM uSkyOut
 /** How much lower an anvil begins where it leaves its tower, km. */
 const float FLARE_KM = 2.20;
 /** How far the strongest updraft goes through the lid, km. */
 const float DOME_KM = 1.60;
-const vec3 ANVIL_OUT_KM = vec3(${CLOUD_SHAPE_FINE.anvil.downwindKm.toFixed(1)}, ${CLOUD_SHAPE_FINE.anvil.upwindKm.toFixed(1)}, ${CLOUD_SHAPE_FINE.anvil.crosswindKm.toFixed(1)});
 /** The sky's noise (cloudNoise.ts), and the radar's field with smaller copies of itself: the layer gives both to a sky that asks. */
 uniform highp sampler3D uNoise;
 uniform highp sampler3D uVolumeSoft;

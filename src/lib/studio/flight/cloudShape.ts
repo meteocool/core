@@ -43,6 +43,52 @@ export const CLOUD_SHAPE_FINE = {
 
 /** A way the finer sky's anvils are blown: a unit east and north. */
 export type AnvilWind = readonly [number, number];
+/** How far an anvil stands out from its echo, km: downwind, upwind and to either side. */
+export type AnvilOut = readonly [number, number, number];
+/** That, where the wind up there is not known. */
+export const ANVIL_OUT: AnvilOut = [CLOUD_SHAPE_FINE.anvil.downwindKm, CLOUD_SHAPE_FINE.anvil.upwindKm, CLOUD_SHAPE_FINE.anvil.crosswindKm];
+
+/**
+ * How far an anvil stands out where the air at its height passes its storm
+ * at `pastMs`, metres a second: in simulated storms some 15 to 35 km
+ * downwind for 18 to 45 m/s of wind up there, and hardly at all upwind. In
+ * still air it spreads the same all round. Whole kilometres, so that a
+ * breath of wind is not another anvil.
+ */
+export function anvilOutKm(pastMs: number): [number, number, number] {
+  const speed = Math.max(pastMs, 0);
+  return [
+    Math.round(Math.min(9 + 0.7 * speed, 34)),
+    Math.round(Math.max(8 - 0.3 * speed, CLOUD_SHAPE_FINE.anvil.upwindKm)),
+    CLOUD_SHAPE_FINE.anvil.crosswindKm,
+  ];
+}
+
+/** The wind at an anvil's height, metres a second east and north. */
+export type WindAloft = readonly [number, number];
+
+/**
+ * The way the finer sky's anvils are blown and how far, from the wind at
+ * their height and how far the storms went in `scanSeconds`, km east and
+ * north (null where they were not seen to move): the wind as the storm
+ * meets it, which is what draws its anvil out. Handed back as `was` where
+ * it has turned less than `leastDeg` and is as long within two
+ * kilometres, as `anvilWindFrom` does and for the same reason.
+ */
+export function anvilBlownBy(
+  aloft: WindAloft, driftKm: readonly [number, number] | null, scanSeconds: number,
+  was: { toward: AnvilWind; outKm: AnvilOut } | null,
+): { toward: AnvilWind; outKm: AnvilOut } {
+  const storm = driftKm ? [(driftKm[0] * 1000) / scanSeconds, (driftKm[1] * 1000) / scanSeconds] : [0, 0];
+  const past: [number, number] = [aloft[0] - storm[0], aloft[1] - storm[1]];
+  const speed = Math.hypot(past[0], past[1]);
+  const outKm = anvilOutKm(speed);
+  // Hardly any air passing: no way to speak of, and the anvil is nearly round, so the one it had will do.
+  const toward: AnvilWind = speed < 2 ? was?.toward ?? anvilWind() : [past[0] / speed, past[1] / speed];
+  if (was && was.outKm.every((km, at) => Math.abs(km - outKm[at]) <= 2)
+    && was.toward[0] * toward[0] + was.toward[1] * toward[1] > Math.cos((WIND_READ.leastDeg * Math.PI) / 180)) return was;
+  return { toward, outKm };
+}
 
 /** The way they are blown before anything is known of the storms' motion. */
 export function anvilWind(): [number, number] {
@@ -90,9 +136,9 @@ export function anvilWindFrom(driftKm: readonly [number, number] | null, was: An
  * east, south and north: its anvil the way it is blown, and as far as the
  * rest of the cloud does (`least`) every other way.
  */
-export function anvilReachKm(least: number, wind: AnvilWind = anvilWind()): [number, number, number, number] {
+export function anvilReachKm(least: number, wind: AnvilWind = anvilWind(), outKm: AnvilOut = ANVIL_OUT): [number, number, number, number] {
   const [east, north] = wind;
-  const { downwindKm, upwindKm, crosswindKm } = CLOUD_SHAPE_FINE.anvil;
+  const [downwindKm, upwindKm, crosswindKm] = outKm;
   const out = (along: number, across: number) =>
     Math.max(least, Math.hypot((along > 0 ? downwindKm : upwindKm) * along, crosswindKm * across));
   return [out(-east, north), out(east, north), out(-north, east), out(north, east)];

@@ -3229,9 +3229,12 @@ export default class Cells3DCapability extends Capability {
       if (fetched !== undefined && this.flight) this.skyWindTiles.set(path, fetched);
       return fetched ?? null;
     };
+    // And the wind at the anvils' height there, where the backend has it: asked by its cell and hour, not by where the aircraft is.
+    const aloft = support.anvilWindAloft(pose.lon, pose.lat, Math.max(...pairs.map(({ scan }) => scan)));
     void Promise.all(pairs.map(async ({ later, earlier }) => ({
       later, earlier, tiles: await Promise.all([tile(later), tile(earlier)]),
-    }))).then((read) => {
+    }))).then(async (read) => {
+      const blowing = await aloft;
       if (this.skyWindToken !== token || !this.flight || this.flightSupport !== support) return;
       this.skyWindToken = null;
       const wanted = new Set(pairs.flatMap(({ later, earlier }) => [later, earlier]));
@@ -3241,7 +3244,7 @@ export default class Cells3DCapability extends Capability {
         { key: earlier, side: 0 as const, cutaway: before }, { key: later, side: 1 as const, cutaway: now },
       ] : []));
       const all = both.length ? cloudMotion(both).all : null;
-      const wind = support.skyWind(all ? driftKm(all, pose.lat) : null, this.skyWind);
+      const wind = support.skyWind(all ? driftKm(all, pose.lat) : null, this.skyWind, blowing);
       if (wind === this.skyWind) return;
       this.skyWind = wind;
       this.cloudsLayer?.setSkyWind(wind);
