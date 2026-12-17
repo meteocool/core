@@ -171,7 +171,7 @@ function thin(features: Feature[], zoom: number): Set<Feature> {
   const spacing = SPACING_PX * (ZOOM0_RESOLUTION / 2 ** zoom);
   const kept: Array<[number, number]> = [];
   const keep = new Set<Feature>();
-  for (const feature of [...features].sort(byPrecedence)) {
+  for (const feature of features.toSorted(byPrecedence)) {
     const [x, y] = (feature.getGeometry() as Point).getCoordinates();
     if (kept.some(([kx, ky]) => Math.hypot(x - kx, y - ky) < spacing)) continue;
     kept.push([x, y]);

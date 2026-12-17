@@ -238,7 +238,7 @@ export interface FineCandidate {
 export function fineWithin(candidates: readonly FineCandidate[], spare: number): Set<string> {
   const fine = new Set<string>();
   let left = spare;
-  for (const candidate of [...candidates].sort((a, b) => b.across - a.across)) {
+  for (const candidate of candidates.toSorted((a, b) => b.across - a.across)) {
     const extra = candidate.fineBytes - candidate.coarseBytes;
     if (extra > left) continue;
     left -= extra;

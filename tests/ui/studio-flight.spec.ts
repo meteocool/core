@@ -90,7 +90,7 @@ test.describe("on a desktop", () => {
     await takeOff(page);
     const loading = page.getByRole("dialog", { name: "Preparing the flight" });
     await expect(loading).toBeVisible();
-    await expect(loading.getByRole("progressbar")).toHaveAttribute("aria-valuenow", /^\d+$/);
+    await expect(loading.getByRole("progressbar")).toHaveAttribute("value", /^\d+$/);
     await expect(deck(page)).toHaveCount(0);
     release();
     await expect(deck(page)).toBeVisible({ timeout: 30_000 });

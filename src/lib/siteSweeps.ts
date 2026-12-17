@@ -224,7 +224,7 @@ export function stepsWithSweep(scans: ListedScan[], steps: number[], latest: num
  * newest, as playback wraps round.
  */
 export function aheadOf(scans: ListedScan[], shown: ListedScan | null, count = 3): ListedScan[] {
-  const ordered = [...scans].sort((a, b) => Date.parse(a.scanned_at) - Date.parse(b.scanned_at));
+  const ordered = scans.toSorted((a, b) => Date.parse(a.scanned_at) - Date.parse(b.scanned_at));
   const from = shown ? ordered.indexOf(shown) : -1;
   const ahead: ListedScan[] = [];
   for (let i = 1; i <= ordered.length && ahead.length < count; i++) {

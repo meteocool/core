@@ -368,8 +368,7 @@ function measuredShape(layer: CellLayer): Array<[number, number][]> | undefined 
 function bodies(cell: VolumeInput): Body[] {
   const raw = (cell.structure ?? [])
     .filter((layer) => layer.area_km2 > 0 && layer.top_m > 0)
-    .slice()
-    .sort((a, b) => a.dbz - b.dbz);
+    .toSorted((a, b) => a.dbz - b.dbz);
   if (!raw.length) return [];
 
   // Nesting is physics, not something the feed promises: a stronger threshold

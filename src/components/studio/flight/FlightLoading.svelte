@@ -49,10 +49,7 @@ function keydown(event: KeyboardEvent): void {
       </div>
     {:else}
       <p class="what">{$_("studio.flight.loading.what")}</p>
-      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent}
-        aria-label={$_("studio.flight.loading.title")}>
-        <span style:width={`${percent}%`}></span>
-      </div>
+      <progress class="bar" value={percent} max="100" aria-label={$_("studio.flight.loading.title")}></progress>
       <p class="numbers">
         <span>{percent}%</span>
         <span>{$_("studio.flight.loading.progress", { values: {
@@ -94,14 +91,26 @@ function keydown(event: KeyboardEvent): void {
   h2 :global(svg) { width: 16px; height: 16px; color: var(--mc-orange); }
   .what { margin: 8px 0 14px; opacity: 0.8; }
   .bar {
+    display: block;
+    appearance: none;
+    width: 100%;
     height: 8px;
+    border: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--mc-tint);
+    accent-color: var(--mc-orange);
+  }
+  .bar::-webkit-progress-bar {
     border-radius: 4px;
     background: var(--mc-tint);
-    overflow: hidden;
   }
-  .bar span {
-    display: block;
-    height: 100%;
+  .bar::-webkit-progress-value {
+    border-radius: 4px;
+    background: var(--mc-orange);
+    transition: width 0.2s ease;
+  }
+  .bar::-moz-progress-bar {
     border-radius: 4px;
     background: var(--mc-orange);
     transition: width 0.2s ease;
@@ -137,7 +146,8 @@ function keydown(event: KeyboardEvent): void {
   .chip:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: 2px; }
   .chip.go { background: var(--mc-orange); color: #1a1205; }
   @media (prefers-reduced-motion: reduce) {
-    .bar span { transition: none; }
+    .bar::-webkit-progress-value { transition: none; }
+    .bar::-moz-progress-bar { transition: none; }
   }
   @media (pointer: coarse) {
     .chip { height: 40px; padding: 0 18px; }

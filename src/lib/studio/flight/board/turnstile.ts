@@ -70,8 +70,7 @@ export function turnstileTokens(sitekey: string): TurnstileSource {
   let api: TurnstileApi | null = null;
   let widget: string | null = null;
   let host: HTMLElement | null = null;
-  let placed: () => void = () => undefined;
-  const place = new Promise<void>((resolve) => { placed = resolve; });
+  const { promise: place, resolve: placed } = Promise.withResolvers<void>();
   const asking = writable(false);
   let waiting: { resolve: (token: string) => void; reject: (error: Error) => void } | null = null;
   let disposed = false;

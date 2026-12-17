@@ -37,7 +37,7 @@ const MIN_SCALE = 0.02;
  */
 function wind(ring: [number, number][], counterClockwise: boolean): [number, number][] {
   const positive = shoelace(ring) > 0;
-  return positive === counterClockwise ? ring : [...ring].reverse();
+  return positive === counterClockwise ? ring : ring.toReversed();
 }
 
 /**

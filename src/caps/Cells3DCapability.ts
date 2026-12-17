@@ -1385,8 +1385,8 @@ export default class Cells3DCapability extends Capability {
       installSatelliteProtocol(maplibre);
       installTerrainProtocol(maplibre);
       built = true;
-      let settle!: () => void;
-      this.settled = new Promise((resolve) => { settle = resolve; });
+      const { promise, resolve: settle } = Promise.withResolvers<void>();
+      this.settled = promise;
       setTimeout(settle, SETTLE_CEILING_MS);
       const view = this.map.getView();
       const centre = elementCentre(view);
@@ -1461,7 +1461,7 @@ export default class Cells3DCapability extends Capability {
           // `idle`: everything on screen rendered and nothing left in flight,
           // which the first time round means the basemap, the draped radar
           // and the storms `applyData` is about to add.
-          gl.once("idle", settle);
+          gl.once("idle", () => settle());
         }
         // `setStyle` throws the volumes away with every other layer. The
         // loaded fields are kept, so `applyData` puts the same storms back
@@ -2468,7 +2468,7 @@ export default class Cells3DCapability extends Capability {
     const distance = (cloud: RadarVolume) => (centre
       ? Math.hypot((cloud.lon - centre.lng) * Math.cos((cloud.lat * Math.PI) / 180), cloud.lat - centre.lat)
       : 0);
-    const ranked = [...candidates].sort((a, b) => (
+    const ranked = candidates.toSorted((a, b) => (
       Number(shown.has(b)) - Number(shown.has(a))
       || (b.peak_dbz ?? 0) - (a.peak_dbz ?? 0)
       || distance(a) - distance(b)

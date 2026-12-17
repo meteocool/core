@@ -192,7 +192,7 @@ export function windowPanes(model: AircraftModel): WindowPane[] {
 
 /** The convex outline round points, anticlockwise, with no point twice or in a straight run. */
 function hull(points: Array<[number, number]>): Array<[number, number]> {
-  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const sorted = points.toSorted((a, b) => a[0] - b[0] || a[1] - b[1]);
   const turn = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
   const half = (list: Array<[number, number]>) => {
     const out: Array<[number, number]> = [];
@@ -202,5 +202,5 @@ function hull(points: Array<[number, number]>): Array<[number, number]> {
     }
     return out.slice(0, -1);
   };
-  return [...half(sorted), ...half([...sorted].reverse())];
+  return [...half(sorted), ...half(sorted.toReversed())];
 }

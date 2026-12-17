@@ -67,7 +67,7 @@ export function farToNear<T extends { tile: readonly number[] | null; depth: num
   clouds: readonly T[], camera: readonly number[],
 ): T[] {
   const walks = new Map(clouds.map((cloud) => [cloud, cloud.tile ? walkOf(cloud.tile, camera) : null]));
-  return [...clouds].sort((a, b) => {
+  return clouds.toSorted((a, b) => {
     const [wa, wb] = [walks.get(a)!, walks.get(b)!];
     return (wa && wb ? compareWalks(wa, wb) : 0) || b.depth - a.depth;
   });

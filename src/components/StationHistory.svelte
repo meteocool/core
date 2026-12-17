@@ -137,7 +137,7 @@ function scaleOf(panel: HistoryPanel, y0: number): Scale | null {
 /** The newest value of the panel's own series, written at its end. */
 function lastOf(panel: HistoryPanel): { t: number; v: number } | null {
   const own = panel.series.find((one) => one.style === "main" || one.style === "dots");
-  const found = own ? [...own.points].reverse().find((point) => point.v !== null) : undefined;
+  const found = own ? own.points.findLast((point) => point.v !== null) : undefined;
   return found ? { t: found.t, v: found.v as number } : null;
 }
 

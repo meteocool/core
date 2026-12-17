@@ -279,7 +279,7 @@ export function rankSystems(systems: readonly StormSystem[], lookLon: number, lo
     const away = distanceM(lookLon, lookLat, system.lon, system.lat) / KM;
     return stormWorth(system) / (1 + (away / NEARNESS_KM) ** 2);
   };
-  return [...systems].sort((a, b) => score(b) - score(a));
+  return systems.toSorted((a, b) => score(b) - score(a));
 }
 
 /** What a storm where the radar sees little is worth, of what it would be. */
@@ -379,7 +379,7 @@ export function clearSkyStart(
  */
 export function bySeverity(systems: readonly StormSystem[]): StormSystem[] {
   const blind = (system: StormSystem) => (inRadarGap(system.lon, system.lat) ? 1 : 0);
-  return [...systems].sort((a, b) => blind(a) - blind(b) || b.peakDbz - a.peakDbz || b.strength - a.strength);
+  return systems.toSorted((a, b) => blind(a) - blind(b) || b.peakDbz - a.peakDbz || b.strength - a.strength);
 }
 
 /** A system this near the one flown at is that one, in a newer list: storms move between scans, km. */

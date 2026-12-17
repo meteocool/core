@@ -44,7 +44,7 @@ const shareGlyph = shareIcon();
 
 $: ({ shown, loading, progress, newest, missed } = $cloudsTime);
 /** Oldest first, the newest last: left to right is forward in time. */
-$: scans = newest === null ? [] : [...earlierScans(newest)].reverse().concat(newest);
+$: scans = newest === null ? [] : earlierScans(newest).toReversed().concat(newest);
 /** Where the slider stands: on the scan being looked for, else the one on the map. */
 $: at = scans.length ? Math.max(0, scans.indexOf(loading ?? shown ?? newest ?? 0)) : 0;
 /** While it is being dragged, where the hand has it; the map follows a moment later. */
