@@ -1085,9 +1085,8 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     }
     skyFinePhase = true;
     skyStepKm = fineDt * kmPerT;
-    // Detail no finer than shows: a pixel's width, twice over for the picture's
-    // smoothing as it is laid on the map, or what two steps tell apart.
-    skyLod = log2(max(max(2.0 * pixelRad * rayKm, 0.5 * fineDt * kmPerT) / ${SKY_FINE.texelKm}, 1.0));
+    // Detail no finer than shows: a little more than a pixel's width, or what two steps tell apart.
+    skyLod = log2(max(max(1.2 * pixelRad * rayKm, 0.5 * fineDt * kmPerT) / ${SKY_FINE.texelKm}, 1.0));
     float density = skyDensity(p, field);
     float part = min(fineDt, far - t);
     done = t + part;

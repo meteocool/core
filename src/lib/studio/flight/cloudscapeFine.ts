@@ -61,7 +61,7 @@ const SHADOW_PER_KM = "1.15";
 const DETAIL_KM = 4.4;
 
 /** Which smaller copy of the radar's field a cloud's outline is read from: each is half as fine as the one before, and 1.5 is between two. */
-const SHAPE_LOD = "1.5";
+const SHAPE_LOD = "2.3";
 
 /**
  * How much cloud towards the sun a point at the cloud's lit edge is read as
@@ -70,6 +70,9 @@ const SHAPE_LOD = "1.5";
  * by its own cloud.
  */
 const LIGHT_SKIN_KM = "0.25";
+
+/** And how far out in front of a surface its light is read, km. */
+const LIGHT_OUT_KM = "0.9";
 
 /** How far each way a cloud's surface is felt for, to tell which way it faces, km: rounder than its finest billows, finer than its puffs. */
 const FACE_KM = "0.15";
@@ -334,7 +337,7 @@ float skyDensity(vec3 p, vec2 field) {
   // And the echo as it is there: read coarse, a cell a kilometre across is
   // thinned to nothing. So a cloud is its echo with the coarse outline for
   // a skirt round it, which is where the puffs and billows cut deep.
-  float core = skyField(lifted).x;
+  float core = skyField(lifted).x - 5.0;
   float body = max(smoothstep(uLow - 10.0, uHigh - 2.0, max(pushed.x, core)) * max(pushed.y, sheet), anvil);
   // Let down to nothing over the last of a tile with none next to it: its cloud goes no further, and is not cut off.
   if (uBare != vec4(0.0)) {
@@ -351,7 +354,7 @@ float skyDensity(vec3 p, vec2 field) {
   }
   if (body <= 0.0) return rain;
   // Its edge eaten by the creases; its inside left whole.
-  float eaten = 1.1 * (1.0 - puff);
+  float eaten = 1.5 * (1.0 - puff);
   // An anvil is drawn out, not heaped up: its fibres in place of puffs, and an edge that thins away.
   if (sheet > 0.0) eaten = mix(eaten, 0.34 * (1.0 - fibre) + 0.16 * (1.0 - puff), sheet);
   // And eaten again by the fine billows; less in an anvil, which is smooth.
@@ -392,7 +395,7 @@ bool skyFaced = false;
 vec3 skyFacing = vec3(0.0, 0.0, 1.0);
 void faceSky(vec3 p) {
   float puff = lastPuff, detail = lastDetail, rough = lastRough, shaft = lastShaft, here = lastInside, firm = lastFirm;
-  float reach = max(${FACE_KM}, 2.0 * pixelRad * rayKm);
+  float reach = max(${FACE_KM}, 1.5 * pixelRad * rayKm);
   vec3 up;
   for (int axis = 0; axis < 3; axis += 1) {
     vec3 aside = p;
@@ -408,7 +411,9 @@ void faceSky(vec3 p) {
 vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   vec3 sun = normalize(SUN);
   // How much cloud towards the sun, and how open the sky above: kept for each cloud, as far as it reaches.
-  vec2 lit = skyLit(p);
+  // It is kept a kilometre coarse, so a surface reads it from a little way out in front of itself, or it would stand in its own shadow.
+  if (!skyFaced && lastFirm > 0.0) faceSky(p);
+  vec2 lit = skyLit(p + skyFacing * (lastFirm * ${LIGHT_OUT_KM}) / uExtentKm);
   float depth = max(lit.x - ${LIGHT_SKIN_KM}, 0.0) * ${SHADOW_PER_KM};
   float direct = exp(-depth);
   // Light scattered many times goes deeper than the first bounce: a shadowed side is blue-grey, not black.
@@ -423,7 +428,6 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   // couple of hundred metres of where it went in: lit as a wall of snow is,
   // by how squarely each face of it meets the sun, and a little round the
   // corner, where light comes out that went in beside it.
-  if (!skyFaced && lastFirm > 0.0) faceSky(p);
   vec3 w = worldKm(p);
   float square = dot(skyFacing, sun);
   float faced = mix(max(square, 0.0), pow(0.5 + 0.5 * square, 2.0), 0.3);
@@ -433,10 +437,16 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   float nook = smoothstep(0.15, 0.75, lastPuff);
   float crack = mix(1.0, smoothstep(0.1, 0.55, lastDetail), mix(0.3, 0.8, lastRough));
   float crease = mix(0.5, 1.0, nook) * mix(0.55, 1.0, crack);
-  // What is bright lights what is beside it: a face turned from the sun sees the lit ones.
+  // In its own shadow a cloud still has a bright side and a dark one: the
+  // sky is brighter the higher and the nearer the sun one looks, what is lit
+  // of the cloud lights the rest, and from below comes what the ground gives back.
   vec3 sunshine = sunlightAt(heightKm);
-  vec3 colour = sunshine * (sunlit * faced * crease * 1.25 + 0.5 * rim + 0.1 * sunlit * (1.0 - faced))
-    + ambient * vec3(0.92, 1.0, 1.12) * (0.68 + 0.32 * mix(0.5, skyFacing.z, lastFirm)) * crease * 0.6;
+  float over = 0.5 + 0.5 * skyFacing.z * lastFirm;
+  float round = mix(0.5, 0.5 + 0.5 * square, lastFirm);
+  vec3 colour = sunshine * (sunlit * faced * crease * 1.3 + 0.5 * rim)
+    + sunshine * vec3(0.31, 0.31, 0.305) * round * round * (0.4 + 0.6 * open) * crease
+    + ambient * mix(0.2, 0.95, over) * crease * 0.58
+    + sunshine * vec3(0.05, 0.055, 0.035) * (1.0 - over) * (1.0 - 0.6 * lift);
   // Rain is grey whatever the sun does, and the heavier the darker.
   float under = 1.0 - smoothstep(BASE_KM - 0.3, BASE_KM + 0.4, heightKm);
   vec3 wet = mix(vec3(0.27, 0.31, 0.37), vec3(0.1, 0.12, 0.16), lastShaft);
