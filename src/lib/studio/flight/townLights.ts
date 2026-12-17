@@ -16,11 +16,15 @@
  * coarse tiles, its places and how many live there. Made up the same way
  * every time, from the tile's own number, so a town looks the same each
  * time it is flown over.
+ *
+ * Where the ground is wet (layers/wetGround.ts), each is mirrored in it: a
+ * wider glow, and its light drawn out below it on the wet street.
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap, OverscaledTileID } from "maplibre-gl";
 import { invert, multiply } from "../../../layers/cellVolumeLayer";
 import { BASEMAP_SOURCE } from "../../../layers/maplibreStyle";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
+import { bindWet, WET_GLSL } from "../../../layers/wetGround";
 import { cameraOf } from "../../drawOrder";
 import { drawnGround, type CoverageIndex } from "./water";
 import type { TilePoint, WaterFeature } from "./waterMesh";
@@ -82,6 +86,8 @@ const HEIGHTS = 33;
 
 /** How far over the ground a lamp is, metres as drawn, and how much nearer the eye than that, as a share of the way: a lamp on a rise is not hidden by it. */
 const LIFT_M = 4 * VERTICAL_SCALE;
+/** How much larger a lamp's point is drawn on wet ground, for its mirror image, as a share of its size. */
+const WET_GROW = 1.2;
 const NEARER = 0.012;
 
 /** A deterministic hash of whole numbers. */
@@ -462,8 +468,13 @@ in vec2 aLook;
 in vec4 aMove;
 // The ground's height where it starts and where it ends, metres as drawn.
 in vec2 aHeight;
+// The tile's corner from the eye, Mercator units, and Mercator units to one of the tile's: where the wet ground is read.
+uniform vec2 uWetFrom;
+uniform float uWetUnit;
 out vec3 vColour;
 out float vSharp;
+out float vWet;
+${WET_GLSL}
 const vec3 SODIUM = vec3(1.0, 0.69, 0.345);
 const vec3 WARM = vec3(1.0, 0.77, 0.47);
 const vec3 WHITE = vec3(1.0, 0.87, 0.69);
@@ -495,7 +506,9 @@ void main() {
   vColour = colour * shine;
   // Near, a small bright core in a faint halo; far, all of it a speck.
   vSharp = mix(3.0, 40.0, smoothstep(uLeast, uLeast * 6.0, size));
-  gl_PointSize = clamp(size, uLeast, uMost);
+  // On wet ground larger, for its mirror image below it.
+  vWet = wetAt(uWetFrom + here.xy * uWetUnit);
+  gl_PointSize = clamp(size, uLeast, uMost) * (1.0 + ${WET_GROW.toFixed(1)} * vWet);
   gl_Position = uMatrix * vec4(mix(here, uEye, ${NEARER}), 1.0);
   if (shine < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
@@ -504,12 +517,21 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 vColour;
 in float vSharp;
+in float vWet;
 out vec4 colour;
 void main() {
-  vec2 from = gl_PointCoord * 2.0 - 1.0;
+  vec2 point = gl_PointCoord * 2.0 - 1.0;
+  // The lamp as it is on dry ground, in the middle of a point grown for its mirror image.
+  vec2 from = point * (1.0 + ${WET_GROW.toFixed(1)} * vWet);
   float off = dot(from, from);
-  if (off > 1.0) discard;
-  float light = exp(-off * vSharp) + 0.1 * exp(-off * 5.0) * (1.0 - off) * smoothstep(3.0, 20.0, vSharp);
+  if (off > 1.0 && vWet <= 0.0) discard;
+  float light = off > 1.0 ? 0.0 : exp(-off * vSharp) + 0.1 * exp(-off * 5.0) * (1.0 - off) * smoothstep(3.0, 20.0, vSharp);
+  if (vWet > 0.0) {
+    // Its mirror image: drawn out down the picture, towards the eye, as a wet street does with a light.
+    float below = smoothstep(-0.1, 0.2, point.y) * (1.0 - smoothstep(0.3, 1.0, point.y));
+    float narrow = exp(-from.x * from.x * vSharp * 1.5);
+    light += vWet * (0.5 * below * narrow + 0.12 * exp(-dot(point, point) * 4.0) * (1.0 - smoothstep(0.6, 1.0, length(point))));
+  }
   // Added to the picture: light, not paint.
   colour = vec4(vColour * light, 0.0);
 }`;
@@ -823,6 +845,7 @@ function makeTownLights(): CustomLayerInterface {
         return at.get(name) ?? null;
       };
       gl.useProgram(program);
+      bindWet(gl, uniform, 2, [eyeX, eyeY]);
       gl.uniform1f(uniform("uTime"), still ? 0 : ((now - started) / 1000) % 3600);
       gl.uniform1f(uniform("uFocal"), focal);
       gl.uniform1f(uniform("uLeast"), 2.2 * scale);
@@ -849,12 +872,17 @@ function makeTownLights(): CustomLayerInterface {
         gl.uniformMatrix4fv(uniform("uMatrix"), false, new Float32Array(matrix));
         gl.uniform3f(uniform("uEye"), (eyeX - originX) / unit, (eyeY - originY) / unit, eyeZ / upward);
         gl.uniform1f(uniform("uUnits"), upward / unit);
+        gl.uniform2f(uniform("uWetFrom"), originX - eyeX, originY - eyeY);
+        gl.uniform1f(uniform("uWetUnit"), unit);
         gl.uniform1f(uniform("uGain"), strength * (tile.gain * tile.count / shown) ** 0.85);
         gl.bindVertexArray(tile.vertexArray);
         gl.drawArrays(gl.POINTS, 0, shown);
         if (tile.moving) cars = true;
       }
       gl.bindVertexArray(null);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+      gl.activeTexture(gl.TEXTURE0);
       gl.depthMask(true);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       // The traffic moves whether or not the camera does.

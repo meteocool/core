@@ -29,6 +29,12 @@ test("a first flight has no storm hazards, and one switched to them keeps them",
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, stormHazards: true })).stormHazards, true);
 });
 
+test("a first flight has dry ground, and one switched to wet ground keeps it", () => {
+  assert.equal(DEFAULT_SETTINGS.wetGround, false);
+  assert.equal(readSettings(JSON.stringify({ radarBeams: true })).wetGround, false);
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, wetGround: true })).wetGround, true);
+});
+
 test("a setting kept is read back as it was kept", () => {
   assert.equal(readSettings(JSON.stringify({ radarBeams: true })).radarBeams, true);
 });

@@ -11,11 +11,14 @@
  *
  * Not where it shows the radar's colours (`FlightLight.litGround`): those
  * are read off a legend, and a shade on them is another value.
+ *
+ * Where it rains, the wet ground over it after (layers/wetGround.ts).
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from "maplibre-gl";
 import { apply, compile, depthRangeSet, invert, type Mat4 } from "../../../layers/cellVolumeLayer";
 import { bindShadows, SHADOW_GLSL, shadowsIn } from "../../../layers/cloudShadow";
 import { fogNear } from "../../../layers/flightGround";
+import { makeWetSheen, wetIn } from "../../../layers/wetGround";
 import { cameraOf } from "../../drawOrder";
 import { drapeAnchor } from "../../gpuBudget";
 import { BEAM_GLSL, groundBeam } from "./aircraftLights";
@@ -115,6 +118,8 @@ function makeGroundLight(): CustomLayerInterface {
   const uniforms = new Map<string, WebGLUniformLocation | null>();
   /** The map's depths, copied to where a shader may read them: the map's own buffer it may not. `false` where a machine will not copy them. */
   let depths: { framebuffer: WebGLFramebuffer; texture: WebGLTexture; width: number; height: number } | false | null = null;
+  /** The wet ground, made the first time it rains. */
+  let sheen: ReturnType<typeof makeWetSheen> | null = null;
 
   function drop(gl: WebGL2RenderingContext): void {
     if (!depths) return;
@@ -186,6 +191,8 @@ function makeGroundLight(): CustomLayerInterface {
 
     onRemove(_removed: GlMap, gl: WebGL2RenderingContext) {
       drop(gl);
+      sheen?.dispose(gl);
+      sheen = null;
       if (program) gl.deleteProgram(program);
       program = null;
       uniforms.clear();
@@ -195,7 +202,8 @@ function makeGroundLight(): CustomLayerInterface {
     render(gl: WebGL2RenderingContext, options: CustomRenderMethodInput) {
       const { ground: { lit, shaded }, litGround } = flightLight.now;
       const dimmed = lit.some((part) => part < 0.999);
-      if (!map || !litGround || !(dimmed || shadowsIn(gl))) {
+      const wet = wetIn(gl);
+      if (!map || !litGround || !(dimmed || shadowsIn(gl) || wet)) {
         drop(gl);
         return;
       }
@@ -248,6 +256,20 @@ function makeGroundLight(): CustomLayerInterface {
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.depthMask(true);
         gl.bindTexture(gl.TEXTURE_2D, null);
+      }
+      if (wet) {
+        sheen ??= makeWetSheen();
+        const [corner, right, top] = [undone.rayAt(-1, -1), undone.rayAt(1, -1), undone.rayAt(-1, 1)];
+        const metres = (2 * Math.PI * 6371008.8) / Math.cosh(Math.PI * (1 - 2 * eyeY));
+        const { transform } = map._camera;
+        const near = fogNear(transform.getCameraAltitude() * transform.pixelsPerMeter, transform.pitch, transform.nearZ, options.farZ);
+        const share = transform.pitch < 60 ? 0 : transform.pitch < 70 ? (transform.pitch - 60) / 10 : 1;
+        const blend = flightLight.now.sky["fog-ground-blend"];
+        sheen.draw(gl, {
+          depth, depthRange: depthRangeSet(map, gl), far: undone.far, ray: corner,
+          right: [right[0] - corner[0], right[1] - corner[1], right[2] - corner[2]], up: [top[0] - corner[0], top[1] - corner[1], top[2] - corner[2]],
+          eyeUp: [eyeZ * metres, metres], fog: [near, options.farZ, typeof blend === "number" ? blend : 0.35, share], eye: [eyeX, eyeY],
+        });
       }
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);

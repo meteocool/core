@@ -64,6 +64,12 @@ export interface FlightSettings {
    * trial, with no switch of its own yet.
    */
   stormHazards: boolean;
+  /**
+   * The ground wet where the radar sees rain falling on it: darker, and
+   * shining towards the sun or the moon (layers/wetGround.ts). A trial,
+   * with no switch of its own yet.
+   */
+  wetGround: boolean;
 }
 
 /** As a first flight has them. */
@@ -71,6 +77,7 @@ export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
   realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false,
   stormHazards: false,
+  wetGround: false,
 };
 
 /** What the settings are kept under. */

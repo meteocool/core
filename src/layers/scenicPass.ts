@@ -27,6 +27,7 @@ import { makeCloudShadows } from "./cloudShadow";
 import { makeNightPass, type NightPass } from "./nightPass";
 import { makeRayWeave } from "./rayWeave";
 import { VERTICAL_SCALE } from "./terrain";
+import { makeWetGround } from "./wetGround";
 
 /*
  * The sun: a disc and its glare, in the open sky only.
@@ -1126,6 +1127,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   let deckUp: CloudDeck | null = null;
   /** The shadows the clouds throw, where the flight is to have them (cloudShadow.ts). */
   const shadows = makeCloudShadows(context, map);
+  /** The ground wet under their rain, where the reader has it (wetGround.ts). */
+  const wet = makeWetGround(context);
   /** The noise a finer sky is shaped by (cloudNoise.ts), made the first time one asks. */
   let noise: WebGLTexture | null = null;
 
@@ -1279,6 +1282,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   return {
     castShadows(casters, low, high, baseKm, main) {
       shadows.cast(casters, low, high, baseKm, main);
+      if (get(flightSettings).wetGround && flightLight.now.litGround) wet.cast(casters, main, () => map?.triggerRepaint());
+      else wet.dry();
     },
 
     drawSun(main: Mat4) {
@@ -1561,6 +1566,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (noise) context.deleteTexture(noise);
       noise = null;
       shadows.dispose();
+      wet.dispose();
       night?.dispose();
       weave.dispose();
       drop();
