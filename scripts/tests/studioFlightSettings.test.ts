@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_SETTINGS, readSettings } from "../../src/lib/studio/flight/settings.ts";
+import { DEFAULT_SETTINGS, keptSettings, readSettings } from "../../src/lib/studio/flight/settings.ts";
 
 test("a first flight has the radar beams off", () => {
   assert.equal(DEFAULT_SETTINGS.radarBeams, false);
@@ -41,5 +41,17 @@ test("a first flight has the painted sun, kept once switched on", () => {
 test("a first flight has cloud shadows on, kept once switched off", () => {
   assert.equal(DEFAULT_SETTINGS.cloudShadows, true);
   assert.equal(readSettings(JSON.stringify({ satelliteClouds: true })).cloudShadows, true);
-  assert.equal(readSettings(JSON.stringify({ cloudShadows: false })).cloudShadows, false);
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, cloudShadows: false })).cloudShadows, false);
+});
+
+test("cloud shadows kept off before they were on for everyone come back on, the rest as kept", () => {
+  const before = readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, cloudShadows: false, radarBeams: true }));
+  assert.equal(before.cloudShadows, true);
+  assert.equal(before.radarBeams, true);
+  assert.equal(readSettings(JSON.stringify({ cloudShadows: false, version: "2" })).cloudShadows, true);
+});
+
+test("settings are kept with their version, and read back as they were", () => {
+  const settings = { ...DEFAULT_SETTINGS, realSun: true, cloudShadows: false, soundVolume: 0.5 };
+  assert.deepEqual(readSettings(keptSettings(settings)), settings);
 });

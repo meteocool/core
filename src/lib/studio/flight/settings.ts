@@ -51,10 +51,24 @@ export const DEFAULT_SETTINGS: FlightSettings = {
 export const SETTINGS_KEY = "meteoairSettings";
 
 /**
+ * The settings' version, kept with them. A setting whose first-flight
+ * choice was changed for everyone names the version that did it: a value
+ * kept before then is dropped once, for the new choice.
+ */
+export const SETTINGS_VERSION = 2;
+const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2 };
+
+/** The settings as they are kept, with their version. */
+export function keptSettings(settings: FlightSettings): string {
+  return JSON.stringify({ ...settings, version: SETTINGS_VERSION });
+}
+
+/**
  * The settings as they were kept: each one that was kept as it should be,
  * the rest as a first flight has them. A setting added since is as a first
  * flight has it, a volume out of range is held to it, and
- * one that has been taken out is forgotten.
+ * one that has been taken out is forgotten, and one kept before its
+ * first-flight choice changed for everyone is as a first flight has it.
  */
 export function readSettings(kept: string | null): FlightSettings {
   let parsed: unknown = null;
@@ -65,7 +79,10 @@ export function readSettings(kept: string | null): FlightSettings {
   }
   const settings = { ...DEFAULT_SETTINGS };
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return settings;
+  const version = (parsed as Record<string, unknown>).version;
+  const keptIn = typeof version === "number" && Number.isFinite(version) ? version : 1;
   for (const name of Object.keys(DEFAULT_SETTINGS) as Array<keyof FlightSettings>) {
+    if (keptIn < (CHANGED_IN[name] ?? 0)) continue;
     const value = (parsed as Record<string, unknown>)[name];
     const wanted = typeof DEFAULT_SETTINGS[name];
     if (wanted === "boolean" && typeof value === "boolean") (settings[name] as boolean) = value;
@@ -91,7 +108,7 @@ export function setFlightSetting<Name extends keyof FlightSettings>(name: Name, 
   flightSettings.update((settings) => {
     const next = { ...settings, [name]: value };
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      localStorage.setItem(SETTINGS_KEY, keptSettings(next));
     } catch {
       // Storage blocked: for this visit only.
     }
