@@ -88,13 +88,19 @@ export interface FlightSettings {
    * second or two (layers/eyePass.ts). A trial, with no switch of its own yet.
    */
   eyeAdapts: boolean;
+  /**
+   * Pouches hanging from the underside of a storm's anvil, mammatus
+   * (cloudscapeFine.ts). A trial, with no switch of its own yet; nothing
+   * without `fineClouds`.
+   */
+  anvilPouches: boolean;
 }
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
   realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
-  wetGround: false, aurora: false, sunRays: false, eyeAdapts: false,
+  wetGround: false, aurora: false, sunRays: false, eyeAdapts: false, anvilPouches: false,
 };
 
 /** What the settings are kept under. */

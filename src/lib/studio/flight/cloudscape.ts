@@ -227,9 +227,10 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
  * That sky, or the finer one on trial for whoever has turned it on
  * (settings.ts, cloudscapeFine.ts).
  */
-export const cloudscape = (baseKm: number): string => (
-  get(flightSettings).fineClouds ? fineCloudscape(baseKm) : plainCloudscape(baseKm)
-);
+export const cloudscape = (baseKm: number): string => {
+  const { fineClouds, anvilPouches } = get(flightSettings);
+  return fineClouds ? fineCloudscape(baseKm, { pouches: anvilPouches }) : plainCloudscape(baseKm);
+};
 
 /** Whether that sky's anvils are blown one way, which the storms' motion is then worth reading for. */
 export const blowsAnvils = (): boolean => get(flightSettings).fineClouds;

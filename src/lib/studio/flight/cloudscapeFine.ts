@@ -34,6 +34,9 @@
  *   (`skyAnvilEcho` and `skyAnvilBlown`, kept by the storm layer and read
  *   as `skyAnvilAt`), so one crosses from tile to tile, and shades what is
  *   under it.
+ * - What the radar does not see of a storm can be drawn by rule, each a
+ *   trial of its own (`FineSkyRules`): so far, pouches under its anvil
+ *   (`skyAnvilPouched`).
  */
 import { DETAIL_CELLS, SCATTER_CELLS, VALUE_CELLS } from "./cloudNoise";
 import type { SkyWind } from "../../../layers/cellVolumeLayer";
@@ -85,12 +88,21 @@ const SCATTER = (1 / SCATTER_CELLS).toFixed(5);
 const DETAIL = (1 / DETAIL_KM).toFixed(5);
 const FINE_DETAIL = (4 / DETAIL_KM).toFixed(5);
 
+/** What the fine sky draws by rule of what the radar does not see, each a trial (settings.ts `anvilPouches`). */
+export interface FineSkyRules {
+  /** Pouches hanging from the underside of an anvil, mammatus. */
+  pouches?: boolean;
+}
+
+/** The lines that turn those on in the sky's GLSL: none for none, so a sky without them is the same text as before there were any. */
+export const fineSkyRuleDefines = ({ pouches = false }: FineSkyRules): string => (pouches ? "#define SKY_POUCHES 1\n" : "");
+
 /** What the storm layer is told for this sky's anvils to be blown another way than its own. */
 export const fineSkyWind = (toward: AnvilWind, outKm: AnvilOut = ANVIL_OUT): SkyWind => ({ toward, outKm, reachKm: anvilReachKm(REACH_KM, toward, outKm) });
 
-export const fineCloudscape = (baseKm: number): string => `
+export const fineCloudscape = (baseKm: number, rules: FineSkyRules = {}): string => `
 #define SKY_FINE 1
-// How far this cloud stands out past its echo, km west, east, south and north: read by the storm layer, which marches that much more.
+${fineSkyRuleDefines(rules)}// How far this cloud stands out past its echo, km west, east, south and north: read by the storm layer, which marches that much more.
 #define SKY_REACH_KM vec4(${anvilReachKm(REACH_KM).map((km) => km.toFixed(1)).join(", ")})
 // And from how high up it stands out that far, km: lower it keeps to the storm layer's own allowance. A neighbouring tile is marched for it only above this.
 #define SKY_REACH_FROM_KM ${CLOUD_SHAPE_FINE.anvilKm.toFixed(1)}
@@ -211,21 +223,29 @@ float skyAnvilBlown(float covered) {
 #endif
 
 /**
- * How much anvil there is at a point, 0 to 1, from where it was worked out
- * to lie. Thinner the further out it is blown: its underside rises to its
- * tip, a wedge and not a slab. \`ragged\` is how much more or less of it
- * there is here than where it was worked out, which is a kilometre coarse:
- * its edge is drawn by whoever asks.
+ * How much anvil there is at a point, 0 to 1, from how much of one was
+ * worked out to lie there (\`lies\`, as \`skyAnvil\` reads it). Thinner the
+ * further out it is blown: its underside rises to its tip, a wedge and not a
+ * slab. \`hang\` lets its underside down so many km, and nothing else of it.
  */
-float skyAnvil(vec3 p, float heightKm, float ragged) {
-  if (heightKm <= ANVIL_KM - FLARE_KM) return 0.0;
-  float lies = skyAnvilAt(p) + ragged;
+float skyAnvilLying(float lies, float heightKm, float hang) {
   float blown = smoothstep(0.1, 0.6, lies);
   // Over the storm itself it begins lower: the tower opens out into its anvil, as a trumpet does, and is not a lid on a pot.
   float under = ANVIL_KM + 1.9 * (1.0 - blown) - FLARE_KM * smoothstep(0.72, 0.98, lies);
   // Its top comes down to its edge as well, a little: thin there, and not a rim.
   float over = LID_KM - 1.3 * (1.0 - blown) * (1.0 - blown);
+  // Let down by \`hang\` km, its underside alone: a point low in it is read as one that much higher, and one half way up as itself.
+  heightKm += hang * (1.0 - smoothstep(under + 0.3, under + 1.1, heightKm));
   return blown * smoothstep(under, under + 1.5, heightKm) * (1.0 - smoothstep(over - 0.9, over, heightKm));
+}
+/**
+ * The same at a point, from where it was worked out to lie. \`ragged\` is
+ * how much more or less of it there is here than where it was worked out,
+ * which is a kilometre coarse: its edge is drawn by whoever asks.
+ */
+float skyAnvil(vec3 p, float heightKm, float ragged) {
+  if (heightKm <= ANVIL_KM - FLARE_KM) return 0.0;
+  return skyAnvilLying(skyAnvilAt(p) + ragged, heightKm, 0.0);
 }
 
 /**
@@ -304,6 +324,35 @@ float rainShaft(vec3 w, vec2 field, float above) {
   return heavy * sqrt(heavy) * streak * (1.0 - above) * 0.3;
 }
 
+#ifdef SKY_POUCHES
+/** How deep the pouches under an anvil hang, km, and how many to a kilometre. */
+const float POUCH_KM = 0.4;
+const float POUCH_EVERY = 0.62;
+/** How much the point last asked of skyDensity was under an anvil that hangs in pouches, 0 to 1. */
+float pouchWhere = 0.0;
+/**
+ * The same as \`skyAnvil\`, with pouches hanging from its underside
+ * (mammatus): round, packed close, a kilometre or two across, where the
+ * anvil is blown out past its storm, and none over the storm itself or out
+ * at its thin edge. Each the cap of a ball under the point of a scatter
+ * nearest it, so they are round below and meet in creases; the scatter is
+ * read on a slant through the noise, so no two stretches of them are alike.
+ */
+float skyAnvilPouched(vec3 p, vec3 w, float heightKm, float ragged, vec2 drift) {
+  pouchWhere = 0.0;
+  if (heightKm <= ANVIL_KM - FLARE_KM - POUCH_KM) return 0.0;
+  float lies = skyAnvilAt(p) + ragged;
+  float where = smoothstep(0.45, 0.7, lies) * (1.0 - smoothstep(0.95, 1.0, lies));
+  pouchWhere = where;
+  float hang = 0.0;
+  if (where > 0.0) {
+    float from = scatter(vec3(w.xy * POUCH_EVERY, 2.5 + 1.6 * drift.x)) / 0.55;
+    hang = POUCH_KM * where * sqrt(max(1.0 - from * from, 0.0));
+  }
+  return skyAnvilLying(lies, heightKm, hang);
+}
+#endif
+
 float skyDensity(vec3 p, vec2 field) {
   vec3 w = worldKm(p);
   // Where the cloud stands, pushed a kilometre or two this way and that by
@@ -320,10 +369,18 @@ float skyDensity(vec3 p, vec2 field) {
   // and with the slow noise they lift and let down its underside and its top, which are level only from far off.
   float fibre = 0.5;
   float anvil = 0.0;
+#ifdef SKY_POUCHES
+  pouchWhere = 0.0;
+#endif
   if (w.z > ANVIL_KM - FLARE_KM - 0.85) {
     vec2 lay = vec2(dot(w.xy, vec2(ANVIL_WIND.x, -ANVIL_WIND.y)), dot(w.xy, ANVIL_WIND.yx));
     fibre = skyNoises(vec3(lay.x * 0.22, lay.y * 0.9, 4.0)).x;
-    anvil = skyAnvil(from, w.z + 1.1 * drift.y + 0.5 * (fibre - 0.5), 0.16 * (fibre - 0.5));
+    float height = w.z + 1.1 * drift.y + 0.5 * (fibre - 0.5);
+#ifdef SKY_POUCHES
+    anvil = skyAnvilPouched(from, w, height, 0.16 * (fibre - 0.5), drift);
+#else
+    anvil = skyAnvil(from, height, 0.16 * (fibre - 0.5));
+#endif
   }
   // The base, level and a little uneven, and with it (one read) where the tops stand higher: asked only this low, or once there is cloud.
   bool low = w.z < BASE_KM + 0.65;
@@ -390,6 +447,14 @@ float skyDensity(vec3 p, vec2 field) {
   float eaten = 1.5 * (1.0 - puff);
   // An anvil is drawn out, not heaped up: its fibres in place of puffs, and an edge that thins away.
   if (sheet > 0.0) eaten = mix(eaten, 0.34 * (1.0 - fibre) + 0.16 * (1.0 - puff), sheet);
+#ifdef SKY_POUCHES
+  // Where an anvil hangs in pouches, its underside is them, smooth and round, and not the puffs and creases of a tower.
+  float pouched = pouchWhere * clamp(5.0 * (anvil - smoothstep(uLow - 12.0, uHigh - 3.0, echo) * max(pushed.y, sheet)), 0.0, 1.0);
+  eaten = mix(eaten, 0.2 * (1.0 - fibre), pouched);
+#define POUCH_CALM (1.0 - 0.7 * pouched)
+#else
+#define POUCH_CALM 1.0
+#endif
   // And eaten again by the fine billows; less in an anvil, which is smooth.
   // A sample that only asks reads them blurred over its long step, and
   // takes them for a little fuller than that: the cloud it finds is then
@@ -399,7 +464,7 @@ float skyDensity(vec3 p, vec2 field) {
   // Not the same all over: a cloud has stretches that are knobbly, where it
   // is growing, and stretches worn smooth, a few kilometres of each.
   lastRough = smoothstep(-0.22, 0.22, drift.x - drift.y + 0.5 * (lie.x - 0.5));
-  eaten += mix(0.42, 0.95, lastRough) * (1.0 - 0.6 * sheet) * (1.0 - eaten) * (1.0 - min(lastDetail + (skyFinePhase ? 0.0 : 0.2), 1.0));
+  eaten += mix(0.42, 0.95, lastRough) * (1.0 - 0.6 * sheet) * (1.0 - eaten) * (1.0 - min(lastDetail + (skyFinePhase ? 0.0 : 0.2), 1.0)) * POUCH_CALM;
   // Weak echo is the thin part of a storm: a sheet of cloud, not a tower of it.
   // Told by the echo as it is there, not as the outline reads it: that one
   // is weak at the edge of every cloud, the strongest tower's too.
