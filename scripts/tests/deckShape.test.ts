@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { deckBounds, deckMosaic, type CloudDeck } from "../../src/lib/cloudDeck.ts";
+import { CLEAR_DECK, deckAirAt, deckForm, deckInside } from "../../src/lib/studio/flight/deckShape.ts";
+
+/**
+ * What a flight meets of the satellite's deck (flight/deckShape.ts): the
+ * cloud it goes blind in is the one drawn, each sort in its own way.
+ */
+
+const SIZE = 64;
+const BLOCK = { z: 5, x: 16, y: 10 };
+const STATION_M = 600;
+
+/** A deck of the same cloud all over, its top so many 64 m steps up at a texel. */
+function deckOf(step: (x: number, y: number) => number): CloudDeck {
+  const tile = new Uint8Array(SIZE * SIZE).map((_, at) => step(at % SIZE, Math.floor(at / SIZE)));
+  return { ...deckMosaic([tile, tile, tile, tile], SIZE), bounds: deckBounds(BLOCK), credit: "" };
+}
+
+/** What is met at many places of a deck at one height. */
+function flown(deck: CloudDeck, altitude: number, seconds = 0) {
+  return Array.from({ length: 400 }, (_, at) => deckAirAt(deck, 9 + (at % 20) * 0.13, 47 + Math.floor(at / 20) * 0.11, altitude, STATION_M, seconds));
+}
+const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+const STRATUS = deckOf(() => 22);
+const CUMULUS = deckOf((x, y) => (x % 4 < 2 && y % 4 < 2 ? 28 : 0));
+const CIRRUS = deckOf(() => 150);
+
+test("outside the deck, and over and under its cloud, the air is clear", () => {
+  assert.deepEqual(deckAirAt(STRATUS, 100, 0, 1000, STATION_M, 0), CLEAR_DECK);
+  for (const altitude of [200, 1900, 9000]) assert.ok(flown(STRATUS, altitude).every(({ cloud }) => cloud === 0), `${altitude}`);
+});
+
+test("in stratus nothing is seen and nothing is felt", () => {
+  for (const { cloud, turbulence, draft, ice } of flown(STRATUS, 1050)) {
+    assert.ok(cloud > 0.85, `${cloud}`);
+    assert.deepEqual([turbulence, draft, ice], [0, 0, 0]);
+  }
+});
+
+test("cumulus are heaps with clear air between them, and air rising in them", () => {
+  const air = flown(CUMULUS, 1320);
+  const inside = air.filter(({ cloud }) => cloud > 0.5);
+  const between = air.filter(({ cloud }) => cloud === 0);
+  // The satellite saw a quarter of the sky covered, in places wider than the heaps in them.
+  assert.ok(inside.length > 50 && between.length > 200, `${inside.length} in, ${between.length} between`);
+  assert.ok(mean(inside.map(({ draft }) => draft)) > 1);
+  assert.ok(inside.every(({ turbulence }) => turbulence > 0 && turbulence < 0.2));
+});
+
+test("cirrus is crystals going past, never blind", () => {
+  for (const { cloud, ice, turbulence } of flown(CIRRUS, 150 * 64 - 750)) {
+    assert.ok(cloud > 0 && cloud < 0.3, `${cloud}`);
+    assert.ok(ice > 0.3);
+    assert.equal(turbulence, 0);
+  }
+});
+
+test("cloud thickens on the way in: no step from clear air to blind", () => {
+  // Down through the stratus a metre at a time.
+  let was = 0;
+  for (let altitude = 1800; altitude > 1000; altitude -= 1) {
+    const { cloud } = deckAirAt(STRATUS, 10, 48, altitude, STATION_M, 0);
+    assert.ok(Math.abs(cloud - was) < 0.06, `${altitude} m: ${was} to ${cloud}`);
+    was = cloud;
+  }
+  assert.ok(was > 0.85);
+});
+
+test("the heaps drift: where there was cloud there is another a minute on", () => {
+  const [now, then] = [flown(CUMULUS, 1320, 0), flown(CUMULUS, 1320, 60)];
+  assert.ok(now.some(({ cloud }, at) => Math.abs(cloud - then[at].cloud) > 0.3));
+  assert.deepEqual(flown(CUMULUS, 1320, 60), then);
+});
+
+test("low cloud hides the ground however thin the stations' base leaves it", () => {
+  const thin = deckForm(900, 900, 880, 1, [0, 1]);
+  assert.equal(thin.thick, 200);
+  let hidden = 0;
+  for (let h = thin.base; h < thin.base + thin.thick; h += 2) {
+    hidden += 2 * thin.perM * Math.min(Math.max(deckInside(thin, [5000, 5000, h], h) / thin.soft, 0), 1);
+  }
+  assert.ok(Math.exp(-hidden) < 0.25, `${Math.exp(-hidden)}`);
+});

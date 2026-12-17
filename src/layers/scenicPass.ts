@@ -221,7 +221,9 @@ void main() {
  * The satellite's cloud deck (lib/cloudDeck.ts): white cloud over every
  * place it measured a cloud top, from the base made up for it to that top,
  * rounded at its edges; where the top is high, a streaked veil of cirrus
- * the sky shows through.
+ * the sky shows through. Near the eye it is cut into the sort of cloud it
+ * is, heaps or a sheet or pads (`nearCloud`, flight/deckShape.ts), which is
+ * what an aircraft goes through; what follows is how it is drawn beyond.
  *
  * Drawn first, into whatever the clouds are drawn into, and the radar's
  * clouds over it: where the radar has echo its cloud is drawn as it always

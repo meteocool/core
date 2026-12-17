@@ -24,7 +24,7 @@
  * All of it is made up but where the cloud is, how high, and which sort.
  *
  * The shape is written twice, for the shader (`DECK_SHAPE_GLSL`) and for the
- * flight (`DeckSky`), from the same numbers and the same noise, so the cloud
+ * flight (`deckAirAt`), from the same numbers and the same noise, so the cloud
  * the aircraft goes blind in is the one on the screen. A change to one is a
  * change to both.
  *
@@ -126,7 +126,8 @@ float deckInside(Form form, vec3 at, float h, float span) {
     float apart = 0.0;
     if (form.low > 0.0) apart += form.low * deckNoise(column, ${f(REPEAT.heaps)}, span).g;
     if (form.low < 1.0) apart += (1.0 - form.low) * deckNoise(column, ${f(REPEAT.pads)}, span).g;
-    float wide = mix(1.1, 0.5, form.broken) * smoothstep(0.1, 0.75, form.cover) * (0.8 + 0.4 * broad.a);
+    // Those apart cover over half as much of the sky as the satellite saw covered there, whose places are cloudy with some cloud in them; taken as the others, a field of small ones was clear sky.
+    float wide = mix(1.1 * smoothstep(0.1, 0.75, form.cover), 0.7 * pow(form.cover, 0.4), form.broken) * (0.8 + 0.4 * broad.a);
     float dome = 1.0 - (apart * apart) / max(wide * wide, 1e-4);
     float height = dome > 0.0 ? sqrt(dome) : dome;
     above = mix(above, form.base + form.thick * height - h, form.heaped);
@@ -204,7 +205,7 @@ export function deckInside(form: DeckForm, at: readonly [number, number, number]
     let apart = 0;
     if (form.low > 0) apart += form.low * noiseAt(x, y, z * COLUMN, REPEAT.heaps)[1];
     if (form.low < 1) apart += (1 - form.low) * noiseAt(x, y, z * COLUMN, REPEAT.pads)[1];
-    const wide = mix(1.1, 0.5, form.broken) * smoothstep(0.1, 0.75, form.cover) * (0.8 + 0.4 * broad[3]);
+    const wide = mix(1.1 * smoothstep(0.1, 0.75, form.cover), 0.7 * form.cover ** 0.4, form.broken) * (0.8 + 0.4 * broad[3]);
     const dome = 1 - (apart * apart) / Math.max(wide * wide, 1e-4);
     const height = dome > 0 ? Math.sqrt(dome) : dome;
     above = mix(above, form.base + form.thick * height - h, form.heaped);

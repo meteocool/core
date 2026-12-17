@@ -3,7 +3,7 @@ import test from "node:test";
 import { crc32, deflateSync } from "node:zlib";
 import {
   cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_CIRRUS, DECK_STEP_M, deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
-  deckRanges, DECK_RANGE_SPREAD,
+  deckKinds, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_UNDER_ICE,
   deckTiles, deckZoom,
 } from "../../src/lib/cloudDeck.ts";
 import { decodeValuePng } from "../../src/lib/valuePng.ts";
@@ -56,14 +56,17 @@ test("a tile's bytes are a cloud top in 64 m steps above the sea, 0 for none", a
   ]);
   const decoded = await decodeValuePng(png(values, 4));
   assert.equal(decoded.width, 4);
-  const { texels, size, highestM } = deckMosaic([decoded.values, null, null, null], 4);
+  const { texels, ice, size, highestM } = deckMosaic([decoded.values, null, null, null], 4);
   assert.equal(size, 8);
   assert.equal(highestM, 141 * DECK_STEP_M);
   assert.equal(texels[0] * DECK_STEP_M, 2624);
   // Cloud where the tile has a top, none where it has not, and none in the tiles not there.
   const cloudy = (x: number, y: number) => texels[(y * size + x) * 2 + 1] === 255;
   assert.deepEqual([0, 1, 2, 3].map((x) => cloudy(x, 0)), [true, true, false, false]);
-  assert.equal(cloudy(3, 3), true);
+  // The anvil is ice, in a layer of its own.
+  assert.equal(cloudy(3, 3), false);
+  assert.deepEqual([...ice.slice((3 * size + 3) * 2, (3 * size + 3) * 2 + 2)], [141, 255]);
+  assert.equal(ice[1], 0);
   assert.equal(cloudy(4, 0), false);
   assert.equal(cloudy(0, 4), false);
 });
@@ -87,6 +90,40 @@ test("the four tiles are put together from the north-west, row by row", () => {
   const { texels, size } = deckMosaic([filled(10), filled(20), filled(30), filled(40)], 2);
   const top = (x: number, y: number) => texels[(y * size + x) * 2];
   assert.deepEqual([top(0, 0), top(3, 0), top(0, 3), top(3, 3)], [10, 20, 30, 40]);
+});
+
+test("where a sheet meets cirrus, it goes on a little way under it at its own height, and does not climb to it", () => {
+  // A row of low cloud 1.3 km up, then cirrus at 9.6 km.
+  const tile = new Uint8Array(256).map((_, at) => (at % 16 < 4 ? 20 : 150));
+  const { texels, ice, size } = deckMosaic([tile, null, null, null], 16);
+  const row = (layer: Uint8Array) => Array.from({ length: 16 }, (_, x) => layer[(8 * size + x) * 2]);
+  assert.deepEqual(row(texels), Array.from({ length: 16 }, (_, x) => (x < 4 + DECK_UNDER_ICE ? 20 : 0)));
+  assert.deepEqual(row(ice), Array.from({ length: 16 }, (_, x) => (x < 4 ? 0 : 150)));
+});
+
+test("what sort of cloud a place is comes from its tops: a sheet, heaps grown together, heaps apart", () => {
+  const size = 48;
+  const kindAt = (step: (x: number, y: number) => number, over?: Uint8Array) => {
+    const texels = new Uint8Array(size * size * 2);
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) texels.set(step(x, y) ? [step(x, y), 255] : [0, 0], (y * size + x) * 2);
+    }
+    const { kinds, kindSize } = deckKinds(texels, size, over);
+    assert.equal(kindSize, size / DECK_KIND_TEXELS);
+    const at = (kindSize / 2) * (kindSize + 1) * 2;
+    return { heaped: kinds[at] / 255, covered: kinds[at + 1] / 255 };
+  };
+  const sheet = kindAt(() => 15);
+  assert.deepEqual(sheet, { heaped: 0, covered: 1 });
+  const bumps = kindAt((x, y) => 15 + ((Math.floor(x / 2) + Math.floor(y / 2)) % 2) * 5);
+  assert.ok(bumps.heaped > 0.9 && bumps.covered === 1, JSON.stringify(bumps));
+  const apart = kindAt((x, y) => (x % 4 < 2 && y % 4 < 2 ? 15 : 0));
+  assert.ok(apart.heaped > 0.9 && apart.covered < 0.3, JSON.stringify(apart));
+  // One straight edge does not make a sheet into heaps.
+  assert.ok(kindAt((x) => (x < size / 2 ? 15 : 0)).heaped < 0.2);
+  // What is hidden under higher cloud is not known to be clear.
+  const over = new Uint8Array(size * size * 2).map((_, at) => ((at >> 1) % size >= size / 2 ? 255 : 0));
+  assert.equal(kindAt((x) => (x < size / 2 ? 15 : 0), over).covered, 1);
 });
 
 test("nowhere cloudy, the deck reaches nowhere up", () => {
