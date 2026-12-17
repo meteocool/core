@@ -40,6 +40,11 @@ test("a first flight has no aurora, and one switched to it keeps it", () => {
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, aurora: true })).aurora, true);
 });
 
+test("a first flight has no sun rays, and one switched to them keeps them", () => {
+  assert.equal(DEFAULT_SETTINGS.sunRays, false);
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, sunRays: true })).sunRays, true);
+});
+
 test("a setting kept is read back as it was kept", () => {
   assert.equal(readSettings(JSON.stringify({ radarBeams: true })).radarBeams, true);
 });

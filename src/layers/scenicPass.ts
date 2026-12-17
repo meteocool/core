@@ -26,6 +26,7 @@ import { apply, compile, depthRangeSet, invert, multiply, screenRect, WEAVE_WAY_
 import { makeCloudShadows } from "./cloudShadow";
 import { makeNightPass, type NightPass } from "./nightPass";
 import { makeRayWeave } from "./rayWeave";
+import { makeSunRays, type SunRays } from "./sunRays";
 import { VERTICAL_SCALE } from "./terrain";
 import { makeWetGround } from "./wetGround";
 
@@ -1131,6 +1132,9 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   const wet = makeWetGround(context);
   /** The noise a finer sky is shaped by (cloudNoise.ts), made the first time one asks. */
   let noise: WebGLTexture | null = null;
+  /** The sun's rays through the haze (sunRays.ts), made the first time a flight has them, and what this frame's sun was drawn with. */
+  let rays: SunRays | null = null;
+  let sunMain: Mat4 | null = null;
 
   function drop(): void {
     if (over) {
@@ -1287,6 +1291,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     },
 
     drawSun(main: Mat4) {
+      sunMain = main;
       const back = invert(main);
       if (!back) return;
       // The ray through each corner of the picture, on the map: east, south (as its y runs) and up.
@@ -1344,6 +1349,12 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (!aside) return;
       const whole = weaving && aside.way ? weave.end(aside.picture, aside.way) : aside.picture;
       lay(whole, mapWidth, mapHeight);
+      // Over the clouds, from what of the sky they and the ground leave open.
+      if (sunMain && get(flightSettings).sunRays) {
+        rays ??= makeSunRays(context);
+        rays.draw(whole, aside.depth, aside.width, aside.height, mapWidth, mapHeight, sunMain);
+      }
+      sunMain = null;
     },
 
     drawCores(cores, floor, reachKm, ramp, mapWidth, mapHeight, scale) {
@@ -1568,6 +1579,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       shadows.dispose();
       wet.dispose();
       night?.dispose();
+      rays?.dispose();
       weave.dispose();
       drop();
       context.deleteProgram(sunProgram);

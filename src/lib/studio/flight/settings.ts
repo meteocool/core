@@ -76,13 +76,19 @@ export interface FlightSettings {
    * without `realNight`.
    */
   aurora: boolean;
+  /**
+   * Shafts of sunlight and shadow fanning out through the haze from a sun
+   * behind or at the edge of cloud (layers/sunRays.ts). A trial, with no
+   * switch of its own yet.
+   */
+  sunRays: boolean;
 }
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
   realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
-  wetGround: false, aurora: false,
+  wetGround: false, aurora: false, sunRays: false,
 };
 
 /** What the settings are kept under. */
