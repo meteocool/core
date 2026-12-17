@@ -176,6 +176,7 @@ export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number
       uSunGain: moonlit ? moonOn : [gain, gain, gain],
       uSunAir: moonlit ? [0, 0, 0] : air,
       uEarthShade: moonlit ? [-10, 1, 0] : [shadeKm, 1.5, 0],
+      uSunBows: moonlit ? [0, 0, 0] : day.uniforms.uSunBows,
       uSkyTone: skyTone,
       uSkyHaze: each((at) => (day.uniforms.uSkyHaze[at] * Math.log(1 - Math.min(fog[at], 0.98))) / Math.log(1 - Math.min(before[at], 0.98))),
       uHazeGlow: moonlit ? [0, 0, 0] : each((at) => day.uniforms.uHazeGlow[at] * Math.max(0, 1 - gone * 1.1)),

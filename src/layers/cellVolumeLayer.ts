@@ -730,6 +730,8 @@ bool wrote = false;
 float rayKm = 0.0;
 // And how high the eye is, km: the air is thicker low down.
 float eyeKm = 0.0;
+// And which way it looks, a unit east, north and up in true kilometres.
+vec3 rayWay = vec3(0.0, 0.0, -1.0);
 // The angle between this pixel's ray and its neighbour's: what a pixel covers, a kilometre away, in km.
 float pixelRad = 0.0;
 
@@ -1020,7 +1022,8 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
   float kmPerT = length(direction * uExtentKm);
   float stepKm = dt * kmPerT;
   eyeKm = max(origin.z * uExtentKm.z, 0.0);
-  float towardSun = dot(direction * uExtentKm / kmPerT, normalize(SUN));
+  rayWay = direction * uExtentKm / kmPerT;
+  float towardSun = dot(rayWay, normalize(SUN));
 #ifdef VELOCITY
   bool tinted = false;
 #else

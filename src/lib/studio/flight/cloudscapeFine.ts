@@ -39,6 +39,7 @@ import { DETAIL_CELLS, SCATTER_CELLS, VALUE_CELLS } from "./cloudNoise";
 import type { SkyWind } from "../../../layers/cellVolumeLayer";
 import { anvilReachKm, anvilWind, CLOUD_SHAPE_FINE, cloudShapeGlsl, type AnvilWind } from "./cloudShape";
 import { SKY_LIGHT_GLSL } from "./light";
+import { VERTICAL_SCALE } from "../../../layers/terrain";
 
 /**
  * How far a cloud stands out past its echo every way, km, before its anvil
@@ -437,6 +438,46 @@ void faceSky(vec3 p) {
   lastPuff = puff; lastDetail = detail; lastRough = rough; lastShaft = shaft; lastInside = here; lastFirm = firm;
 }
 
+/** A band of colour so many degrees off its middle, and as wide. */
+float bowBand(float off, float wide) { return exp(-off * off / (wide * wide)); }
+
+/**
+ * How far the ray looks from the point opposite the sun, degrees, as it is
+ * drawn: the map draws the world taller than it is, and places the sun as
+ * it stands, so a bow measured so is round in the picture.
+ */
+float fromAntisun() {
+  vec3 drawn = normalize(rayWay * vec3(1.0, 1.0, ${VERTICAL_SCALE.toFixed(2)}));
+  return degrees(acos(clamp(-dot(drawn, normalize(SUN)), -1.0, 1.0)));
+}
+
+/**
+ * What sunlit rain sends back so far from the point opposite the sun: the
+ * light of the bows, as much of the sun's red, green and blue, and how much
+ * brighter or darker the rain itself is there. The first bow 40.6 to 42.4
+ * degrees out, red outside; the second, fainter and wider, 50.4 to 53.5,
+ * red inside. Brighter inside the first, darker between the two.
+ */
+vec4 rainbow(float deg) {
+  vec3 first = vec3(bowBand(deg - 42.0, 0.6) + 0.25 * bowBand(deg - 40.7, 0.45), bowBand(deg - 41.45, 0.55), bowBand(deg - 40.85, 0.55));
+  vec3 second = vec3(bowBand(deg - 50.9, 0.8), bowBand(deg - 51.9, 0.8), bowBand(deg - 52.9, 0.85));
+  float inside = 0.14 * smoothstep(25.0, 41.5, deg) * (1.0 - smoothstep(41.5, 42.5, deg));
+  float between = 0.1 * smoothstep(42.0, 43.0, deg) * (1.0 - smoothstep(49.8, 50.8, deg));
+  // A little white in each: the sun is a disc and not a point, and the drops are of every size.
+  return vec4(mix(first, vec3(0.45), 0.2) + 0.4 * mix(second, vec3(0.45), 0.25), inside - between);
+}
+
+/**
+ * The glory a cloud of water drops shows round the point opposite the sun,
+ * seen from above: a brighter middle and two faint rings, each blue inside
+ * and red outside, 1.5 to 5 degrees out.
+ */
+vec3 glory(float deg) {
+  vec3 rings = vec3(bowBand(deg - 2.3, 0.4), bowBand(deg - 1.95, 0.4), bowBand(deg - 1.6, 0.4))
+    + 0.5 * vec3(bowBand(deg - 4.5, 0.5), bowBand(deg - 4.0, 0.5), bowBand(deg - 3.5, 0.5));
+  return rings + vec3(0.7, 0.68, 0.6) * bowBand(deg, 1.1);
+}
+
 vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   vec3 sun = normalize(SUN);
   // How much cloud towards the sun, and how open the sky above: kept for each cloud, as far as it reaches.
@@ -481,7 +522,20 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   // Rain is grey whatever the sun does, and the heavier the darker.
   float under = 1.0 - smoothstep(BASE_KM - 0.3, BASE_KM + 0.4, heightKm);
   vec3 wet = mix(vec3(0.27, 0.31, 0.37), vec3(0.1, 0.12, 0.16), lastShaft);
-  colour = mix(colour, uSkyTone * wet * (0.5 + 0.5 * sunlit), under * 0.9);
+  vec3 rain = uSkyTone * wet * (0.5 + 0.5 * sunlit);
+  // Where the sun reaches it, rain makes its bows, and a cloud of water seen from above its glory: where the sun is in the sky, not on the screen's.
+  float bows = uSunBows.x * direct;
+  if (bows > 0.01) {
+    float deg = fromAntisun();
+    if (under > 0.0 && deg < 56.0) {
+      vec4 bow = rainbow(deg);
+      rain = rain * (1.0 + bow.a * bows) + sunshine * bow.rgb * (0.22 * bows);
+    }
+    if (under < 1.0 && deg < 6.0) {
+      colour += sunshine * glory(deg) * (0.06 * bows * (1.0 - under) * (1.0 - smoothstep(6.5, 7.5, heightKm)));
+    }
+  }
+  colour = mix(colour, rain, under * 0.9);
   // Lightning: a light inside the cloud, where it is, for as long as it flickers.
   if (uGlow.w > 0.0) {
     vec3 from = vec3(w.xy, heightKm) - uGlow.xyz;

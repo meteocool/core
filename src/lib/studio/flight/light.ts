@@ -128,6 +128,8 @@ uniform vec3 uSkyHaze;
 uniform vec3 uHazeGlow;
 /** How high the earth's own shadow reaches, km, and how far over and under that it goes soft: below the ground by day. */
 uniform vec3 uEarthShade;
+/** How much of the rainbow and the glory a sun makes: none for the painted one, which stands where no sun is, nor for the moon. */
+uniform vec3 uSunBows;
 vec3 sunlightAt(float heightKm) {
   float over = smoothstep(-uEarthShade.y, uEarthShade.y, heightKm - uEarthShade.x);
   return SUNLIGHT * uSunGain * over * exp(-uSunAir * exp(-heightKm / ${AIR_KM}.0));
@@ -195,6 +197,7 @@ function lightFrom(sun: SunPlace, way: readonly [number, number, number] = sunwa
       uSkyHaze: each((at) => (PAINTED_HAZE[at] * unexposed(fog[at])) / unexposed(painted[at])),
       uHazeGlow: [0.34 * low, 0.13 * low, 0],
       uEarthShade: [-10, 1, 0],
+      uSunBows: [1, 0, 0],
     },
     sky: {
       "sky-color": hexOf(overhead),
@@ -217,11 +220,12 @@ function lightFrom(sun: SunPlace, way: readonly [number, number, number] = sunwa
   };
 }
 
-/** The one afternoon every flight was flown in: the sun the clouds were painted for. */
-export const PAINTED_LIGHT: FlightLight = lightFrom(
+const painted = lightFrom(
   { elevation: PAINTED_SUN, azimuth: ((Math.atan2(SUN_DIRECTION[0], SUN_DIRECTION[1]) * 180) / Math.PI + 360) % 360 },
   SUN_DIRECTION,
 );
+/** The one afternoon every flight was flown in: the sun the clouds were painted for. It makes no rainbow, standing where no sun does. */
+export const PAINTED_LIGHT: FlightLight = { ...painted, uniforms: { ...painted.uniforms, uSunBows: [0, 0, 0] } };
 
 /** The sun as the flight has it: never under `LOWEST_SUN`, where it would have set. */
 export const heldUp = ({ elevation, azimuth }: SunPlace): SunPlace => ({ elevation: Math.max(elevation, LOWEST_SUN), azimuth });
