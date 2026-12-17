@@ -489,7 +489,8 @@ function dblclick(event: MouseEvent): void {
 }
 function wheel(event: WheelEvent): void {
   event.preventDefault();
-  pilot.zoomBy(Math.sign(event.deltaY));
+  // From the seat a notch is half a step: the panel comes closer gently.
+  pilot.zoomBy(Math.sign(event.deltaY) * (status.view === "cockpit" ? 0.5 : 1));
   point();
 }
 
