@@ -21,6 +21,7 @@ import { EfbChart } from "./efbChart";
 import type { EfbOther } from "./efbChart";
 import { drawAssistantTablet } from "./assistantTablet";
 import { AIRCRAFT_FILES } from "../../../lib/studio/flight/assets";
+import { overGround } from "../../../lib/studio/flight/wind";
 import { COCKPIT_LIGHTS, COCKPIT_SCREENS, LIGHTS_TEXTURE } from "../../../lib/studio/flight/cockpit";
 import type { CockpitLight, CockpitLightName, CockpitScreen, ScreenTouch, TexturePart } from "../../../lib/studio/flight/cockpit";
 import { EFB_HEIGHT, EFB_WIDTH } from "../../../lib/studio/flight/efb";
@@ -224,7 +225,7 @@ export class CockpitScreens {
     const baro = baroOf(state.altitude);
     this.redraw("baro", telemetry.time, (context, { width, height }) => drawBaro(context, width, height, baro), { key: baro });
 
-    const groundSpeed = state.tas * Math.cos((state.flightPath * Math.PI) / 180);
+    const groundSpeed = telemetry.wind ? overGround(state, telemetry.wind).speed : state.tas * Math.cos((state.flightPath * Math.PI) / 180);
     // The pages count in milliseconds, the scans in seconds.
     const scan = inputs.scan === null ? null : inputs.scan * 1000;
     const plan = flightPlanPage({ altitude: state.altitude, ias: telemetry.ias, target: telemetry.target, now, scan });

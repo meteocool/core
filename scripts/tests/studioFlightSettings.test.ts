@@ -7,6 +7,12 @@ test("a first flight has the radar beams off", () => {
   assert.deepEqual(readSettings(null), DEFAULT_SETTINGS);
 });
 
+test("a first flight flies in still air, and one switched to the real wind keeps it", () => {
+  assert.equal(DEFAULT_SETTINGS.realWind, false);
+  assert.equal(readSettings(JSON.stringify({ radarBeams: true })).realWind, false);
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, realWind: true })).realWind, true);
+});
+
 test("a setting kept is read back as it was kept", () => {
   assert.equal(readSettings(JSON.stringify({ radarBeams: true })).radarBeams, true);
 });

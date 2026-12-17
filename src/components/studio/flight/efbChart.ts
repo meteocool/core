@@ -24,6 +24,7 @@ import type { ChartFrame, EfbButton, Rect } from "../../../lib/studio/flight/efb
 import { tileBounds } from "../../../lib/volumeBox";
 import type { ChartAirport } from "../../../lib/studio/flight/airports";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
+import { overGround } from "../../../lib/studio/flight/wind";
 import logoUrl from "../../../assets/logo.svg";
 
 const NM = 1852;
@@ -546,7 +547,7 @@ export class EfbChart {
     const metres = distanceM(aircraft.lon, aircraft.lat, storm.lon, storm.lat);
     const bearing = bearingDeg(aircraft.lon, aircraft.lat, storm.lon, storm.lat);
     const off = wrap180(bearing - aircraft.heading);
-    const groundSpeed = aircraft.tas * Math.cos(aircraft.flightPath * RADIANS) * (warp ? 4 : 1);
+    const groundSpeed = overGround(aircraft, telemetry.wind).speed * (warp ? 4 : 1);
     const area = echoAreas([storm], telemetry.storms)[0];
     const rows: Array<[string, string, string?]> = [
       ["DIST", `${(metres / NM).toFixed(metres < 20 * NM ? 1 : 0)} NM`],

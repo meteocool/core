@@ -58,6 +58,7 @@ import { radarsOf, rayRuns } from "./radarRays";
 import { flightLight, lightOf, PAINTED_LIGHT, SUN_STEP, sunMoved } from "./light";
 import { nightLightOf } from "./night";
 import { flightSettings } from "./settings";
+import { FlightWind, overGround, type Wind } from "./wind";
 import { sunReaching } from "./shade";
 import { sunApart, type SunPlace } from "./sun";
 import { skyTime, sunBearing, sunNow } from "./sunNow";
@@ -275,6 +276,12 @@ export interface Telemetry {
   turbulence: number;
   /** How much rougher again the air is than rough, 0 to 1: nothing short of a storm's core (weather.ts). */
   severity: number;
+  /**
+   * The wind carrying the aircraft over the ground, m/s to the east and to
+   * the north (wind.ts): null with none, as in still air, and so always
+   * with the reader's `realWind` off.
+   */
+  wind: Wind | null;
   /** Hail and ice crystals going past, 0 to 1 each; ice built up on the glass, 0 to 1. */
   hail: number;
   ice: number;
@@ -512,6 +519,9 @@ export class Pilot {
     this.deck = deck;
     this.stage.setCloudDeck(deck);
   });
+  /** The wind round the aircraft (wind.ts), asked for while the reader has it on (settings.ts `realWind`). */
+  private readonly wind = new FlightWind();
+  private realWind = false;
   /** The satellite's cloud deck as it is drawn, for what the aircraft meets of it (deckShape.ts); null for none. */
   private deck: CloudDeck | null = null;
   /** How much of the deck's cloud it is in, eased. */
@@ -615,7 +625,8 @@ export class Pilot {
     this.tas = flightPlan.tas;
     this.telemetry = {
       state: this.startState(), ias: 0, mach: 0, ground: null, radarAltitude: null, target: null, airport: null, dbz: null,
-      cloud: 0, rain: 0, turbulence: 0, severity: 0, hail: 0, ice: 0, frost: 0, wet: 0, charge: 0, sun: 1, sky: 1, draft: 0, temperature: 0, fps: 60, quality: 1,
+      cloud: 0, rain: 0, turbulence: 0, severity: 0, wind: null, hail: 0, ice: 0, frost: 0, wet: 0, charge: 0, sun: 1, sky: 1, draft: 0, temperature: 0,
+      fps: 60, quality: 1,
       storms: stage.stormTiles(), marks: [], rays: null, cut: null, chart: { storms: [], target: null }, section: null, fade: 0, flash: 0, brake: false, time: 0,
       gear: this.gearAtStart, flapLever: 0, rolled: 0, score: NO_SCORE, best: bestScore(), flight: 1, flown: 0,
     };
@@ -671,6 +682,9 @@ export class Pilot {
       this.realSun = settings.realSun;
       this.cloudShadows = settings.cloudShadows;
       this.realNight = settings.realNight;
+      // Switched off, the aircraft flies in still air again at once.
+      this.realWind = settings.realWind;
+      if (!settings.realWind) this.wind.rest();
       this.relight();
     });
     document.addEventListener("visibilitychange", this.hidden);
@@ -707,6 +721,7 @@ export class Pilot {
     this.thunder = [];
     this.stage.setFlightWeather(null);
     this.cloudCover.stop();
+    this.wind.stop();
     this.stage.setFlying(false);
     flightLight.now = PAINTED_LIGHT;
     studioFlying.set(false);
@@ -1123,7 +1138,10 @@ export class Pilot {
    * which is small, once a second.
    */
   private applySection(): void {
-    const { lon, lat, track, altitude } = this.telemetry.state;
+    const { state, wind } = this.telemetry;
+    const { lon, lat, altitude } = state;
+    // Along where the aircraft is going over the ground, which in a wind is not where it points through the air.
+    const { track } = overGround(state, wind);
     this.sectionAt = this.telemetry.time;
     this.telemetry.section = this.sectioning || (this.craft.deck && get(flightStatus).view === "cockpit")
       ? this.stage.sectionAhead({ lon, lat, track, altitude }) : null;
@@ -1476,6 +1494,9 @@ export class Pilot {
     // The rough air, and what the damage adds to it: a surface's jolt as it goes, and the buffet of what is left.
     const rough = roughAir(this.airTime, turbulence, air.draft + deck.draft, severity);
     const shaken = shudder(this.damage);
+    // The wind at the aircraft's height, dying away near the ground (wind.ts); none on it, and none for a wreck.
+    const wind = this.realWind && !state.onGround && !state.crash
+      ? this.wind.at(altitude, altitude - floor - this.standM, telemetry.time) : null;
     const env: Environment = {
       gust: state.onGround
         ? { roll: 0, pitch: 0, vertical: 0 }
@@ -1484,7 +1505,7 @@ export class Pilot {
       // A wreck lies on its belly, not on its wheels.
       ground: floor + (state.crash ? this.craft.bellyBelowM / VERTICAL_SCALE : this.standM),
       slope: low ? this.slopeAhead(state, floor) : 0, tilt: low ? this.tiltUnder(state) : undefined, ice: telemetry.frost,
-      lost: this.damage.lost, flapsStuck: this.damage.flapsStuck, airframe: this.craft.airframe,
+      lost: this.damage.lost, flapsStuck: this.damage.flapsStuck, airframe: this.craft.airframe, wind,
     };
     const before = state;
     // The hands keep real time: what they ask for each second of flight is shared out over the seconds it now flies.
@@ -1501,6 +1522,7 @@ export class Pilot {
     else if (input.throttle !== 0 || state.throttle < 1 || state.crash) this.thrustLocked = false;
 
     telemetry.state = state;
+    telemetry.wind = wind;
     telemetry.ground = ground;
     telemetry.radarAltitude = Math.max(0, state.altitude - floor - this.standM);
     telemetry.ias = indicatedFromTrue(state.tas, state.altitude);
@@ -1547,7 +1569,8 @@ export class Pilot {
     const target = this.approach.target;
     if (target) {
       const { bearing, distance } = towards(state.lon, state.lat, target);
-      const speed = state.tas * (input.warp ? WARP : 1);
+      // Over the ground, in a wind; through the air, as it always was, in still air.
+      const speed = (wind ? overGround(state, wind).speed : state.tas) * (input.warp ? WARP : 1);
       telemetry.target = { bearing, distance, seconds: distance / Math.max(speed, 1), peakDbz: target.peakDbz };
     } else {
       telemetry.target = null;
@@ -1948,9 +1971,11 @@ export class Pilot {
     this.slowAt = telemetry.time;
     if (telemetry.time - this.baseAt >= BASE_S) this.findBase();
     if (this.satelliteClouds) this.cloudCover.near(telemetry.state.lon, telemetry.state.lat, telemetry.time);
+    // At the moment the map shows, as the satellite's clouds are: a past window's step, or now.
+    if (this.realWind) this.wind.near(telemetry.state.lon, telemetry.state.lat, telemetry.time, get(archiveStep) ?? Date.now() / 1000);
     this.followSun();
     const warp = get(flightStatus).warp ? WARP : 1;
-    this.terrain = terrainAhead(telemetry.state, (lon, lat) => this.stage.groundElevation(lon, lat), warp);
+    this.terrain = terrainAhead(telemetry.state, (lon, lat) => this.stage.groundElevation(lon, lat), warp, telemetry.wind);
     telemetry.storms = this.stage.stormTiles();
     const [cells, cores] = [this.stage.trackedCells(), coresOf(telemetry.storms)];
     this.marked = this.flightPlan.marks ? marksNear(cells, cores, telemetry.state.lon, telemetry.state.lat, telemetry.state.heading) : [];

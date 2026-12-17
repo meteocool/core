@@ -39,12 +39,18 @@ export interface FlightSettings {
    * nothing without `fineClouds`.
    */
   reuseClouds: boolean;
+  /**
+   * The aircraft carried by the weather models' wind at its height
+   * (wind.ts), so that its track and speed over the ground are no longer
+   * its heading and airspeed. A trial, with no switch of its own yet.
+   */
+  realWind: boolean;
 }
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
-  realNight: false, reuseClouds: false,
+  realNight: false, reuseClouds: false, realWind: false,
 };
 
 /** What the settings are kept under. */

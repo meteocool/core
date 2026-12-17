@@ -11,6 +11,7 @@ import { roundRectPath } from "../../../lib/canvasRoundRect";
 import { ND_AHEAD } from "../../../lib/studio/flight/cockpit";
 import { wrap180, wrap360 } from "../../../lib/studio/flight/geo";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
+import { overGround, windReadout } from "../../../lib/studio/flight/wind";
 import { drawSection } from "./sectionChart";
 
 export const KNOTS = 1.943844;
@@ -302,6 +303,7 @@ export function drawNd(
   context: CanvasRenderingContext2D, width: number, height: number, telemetry: Telemetry, clearSky: boolean, colormap: string,
 ): void {
   const { state } = telemetry;
+  const ground = overGround(state, telemetry.wind);
   context.fillStyle = "#05070a";
   context.fillRect(0, 0, width, height);
   const cx = width / 2;
@@ -399,10 +401,14 @@ export function drawNd(
     text(context, `${nm.toFixed(nm < 10 ? 1 : 0)} NM`, 6, 9, { size: 11, colour: MAGENTA, align: "left", weight: 700 });
     text(context, `${minutes}:${seconds}`, 6, 23, { size: 10, colour: MAGENTA, align: "left" });
   }
-  text(context, `GS ${Math.round(state.tas * Math.cos(state.flightPath * RADIANS) * KNOTS)}`, width - 6, 9, {
+  text(context, `GS ${Math.round(ground.speed * KNOTS)}`, width - 6, 9, {
     size: 10, colour: INK, align: "right",
   });
   text(context, "WXR", width - 6, 23, { size: 10, colour: CYAN, align: "right" });
+  // The wind the aircraft is in, where it blows from and how hard, as a navigation display gives it, under the ground
+  // speed and beside the radar's mark (the weather ahead begins below them): with a wind in use only.
+  const wind = windReadout(telemetry.wind);
+  if (wind) text(context, wind, width - 12 - context.measureText("WXR").width, 23, { size: 10, colour: INK, align: "right" });
   if (clearSky) text(context, "NO WX", cx, cy - radius / 2, { size: 13, colour: CYAN, weight: 700 });
 
   // The weather ahead from the side, over the radar's from above: a hand on it brings it up large.
@@ -414,7 +420,7 @@ export function drawNd(
   context.fillRect(0, 0, strip.width, strip.height);
   if (telemetry.section) {
     drawSection(context, strip.width, strip.height, telemetry.section, {
-      colormap, altitude: state.altitude, flightPath: state.flightPath, small: true,
+      colormap, altitude: state.altitude, flightPath: ground.path, small: true,
     });
   }
   context.strokeStyle = "rgba(242, 244, 247, 0.35)";

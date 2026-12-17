@@ -497,7 +497,11 @@ export interface AircraftState {
   roll: number;
   /** True airspeed, m/s. */
   tas: number;
-  /** Where the flight path points: degrees above the horizon, and over the ground, clockwise from north. */
+  /**
+   * Where the flight path points through the air: degrees above the
+   * horizon, and clockwise from north. Over the ground too in still air; in
+   * a wind the ground goes by on another (`Environment.wind`).
+   */
   flightPath: number;
   track: number;
   /** Where the throttle is, 0 to 1, and what the engines give of it so far. */
@@ -584,6 +588,12 @@ export interface Environment {
   lost?: Lost;
   /** The flaps jammed where they are, whatever the lever says. */
   flapsStuck?: boolean;
+  /**
+   * The wind, m/s to the east and to the north: the air the aircraft flies
+   * in moves with it, and so the aircraft over the ground, and nothing else
+   * of the flight changes. Still air where not said.
+   */
+  wind?: readonly [number, number] | null;
 }
 
 /**
@@ -1089,7 +1099,8 @@ function fly(state: AircraftState, input: ControlInput, h: number, env: Environm
   const verticalSpeed = tas * Math.sin(flightPath * RADIANS) + airUp;
   const altitude = state.altitude + verticalSpeed * h;
   const travelled = tas * Math.cos(flightPath * RADIANS) * h;
-  const [lon, lat] = destination(state.lon, state.lat, track, travelled);
+  // All of the above is through the air; the air itself goes with the wind, and takes the aircraft along over the ground.
+  const [lon, lat] = carried(destination(state.lon, state.lat, track, travelled), env.wind, h);
 
   const flown: AircraftState = {
     lon, lat, altitude, heading, pitch, roll: rolled, tas, flightPath, track, throttle, spool, reverse, rollRate, pitchRate, flaps,
@@ -1199,10 +1210,18 @@ function roll(state: AircraftState, input: ControlInput, h: number, env: Environ
   return { ...rolling, onGround: false, touchdown: null, loadFactor: lift / weight, altitude: ground + 0.01 };
 }
 
-/** Where the aircraft will be in `seconds`, flying on as it is: straight, at its vertical speed. */
-export function ahead(state: AircraftState, seconds: number, warp = 1): { lon: number; lat: number; altitude: number } {
+/** A place `seconds` on in a wind, m/s east and north: where the air there has taken it. Still air takes it nowhere. */
+export function carried(at: [number, number], wind: Environment["wind"], seconds: number): [number, number] {
+  if (!wind || (wind[0] === 0 && wind[1] === 0)) return at;
+  return destination(at[0], at[1], wrap360(Math.atan2(wind[0], wind[1]) / RADIANS), Math.hypot(wind[0], wind[1]) * seconds);
+}
+
+/** Where the aircraft will be in `seconds`, flying on as it is: straight, at its vertical speed, and carried by the wind it is in. */
+export function ahead(
+  state: AircraftState, seconds: number, warp = 1, wind: Environment["wind"] = null,
+): { lon: number; lat: number; altitude: number } {
   const travelled = state.tas * Math.cos(state.flightPath * RADIANS) * seconds * warp;
-  const [lon, lat] = destination(state.lon, state.lat, state.track, travelled);
+  const [lon, lat] = carried(destination(state.lon, state.lat, state.track, travelled), wind, seconds * warp);
   return { lon, lat, altitude: state.altitude + state.verticalSpeed * seconds };
 }
 
@@ -1216,10 +1235,11 @@ export const TERRAIN_CLEARANCE_M = 150;
  * the ground is not known, nothing is said.
  */
 export function terrainAhead(
-  state: AircraftState, groundAt: (lon: number, lat: number) => number | null, warp = 1, clearance = TERRAIN_CLEARANCE_M,
+  state: AircraftState, groundAt: (lon: number, lat: number) => number | null, warp = 1, wind: Environment["wind"] = null,
+  clearance = TERRAIN_CLEARANCE_M,
 ): boolean {
   return TERRAIN_LOOKAHEAD_S.some((seconds) => {
-    const at = ahead(state, seconds, warp);
+    const at = ahead(state, seconds, warp, wind);
     const ground = groundAt(at.lon, at.lat);
     return ground !== null && at.altitude - ground < clearance;
   });

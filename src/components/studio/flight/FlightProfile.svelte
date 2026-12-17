@@ -13,6 +13,7 @@ import { onDestroy, onMount } from "svelte";
 import { _ } from "svelte-i18n";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
 import type { RouteSection } from "../../../lib/studio/flight/routeSection";
+import { overGround } from "../../../lib/studio/flight/wind";
 import { radarColormap } from "../../../stores";
 import { prepare } from "./instruments";
 import { drawSection } from "./sectionChart";
@@ -44,7 +45,9 @@ onDestroy(() => observer?.disconnect());
 export function draw(telemetry: Telemetry): void {
   const section = telemetry.section;
   if (!canvas || !section || width <= 0 || height <= 0) return;
-  const { altitude, flightPath } = telemetry.state;
+  const { altitude } = telemetry.state;
+  // The section lies along the ground, and the path is drawn against it as it goes over the ground.
+  const flightPath = overGround(telemetry.state, telemetry.wind).path;
   if (drawn && drawn.section === section && drawn.colormap === $radarColormap && drawn.width === width && drawn.height === height
     && Math.abs(drawn.altitude - altitude) < REDRAW.altitude && Math.abs(drawn.path - flightPath) < REDRAW.path) return;
   const context = prepare(canvas, width, height);

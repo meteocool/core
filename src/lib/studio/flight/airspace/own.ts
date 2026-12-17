@@ -5,6 +5,7 @@
  */
 import type { Damage } from "../damage";
 import type { Telemetry } from "../pilot";
+import { overGround } from "../wind";
 import { encodeLook, lookOf, blankLook } from "./look";
 import { GEAR_DOWN, ON_GROUND, PAUSED, WARPED } from "./wire";
 import type { OwnState } from "./wire";
@@ -19,19 +20,21 @@ export function blankOwn(): OwnState {
 
 const scratchLook = blankLook();
 
-/** `own` written from a frame of the cockpit's flight: its state, its gear, whether it is paused or warped, and its airframe. */
+/** `own` written from a frame of the cockpit's flight: its state, its gear, the wind it is in, whether it is paused or warped, and its airframe. */
 export function writeOwn(
-  own: OwnState, telemetry: Pick<Telemetry, "state" | "gear">, status: { paused: boolean; warp: boolean }, airframe: Readonly<Damage>,
+  own: OwnState, telemetry: Pick<Telemetry, "state" | "gear" | "wind">, status: { paused: boolean; warp: boolean }, airframe: Readonly<Damage>,
 ): OwnState {
   const { state } = telemetry;
   const warp = status.warp ? WARP_FACTOR : 1;
-  const along = state.tas * Math.cos(state.flightPath * RADIANS) * warp;
+  // Over the ground, which is where the others see it go: in a wind, not where it points through the air.
+  const { speed, track } = overGround(state, telemetry.wind);
+  const along = speed * warp;
   own.flags = (state.onGround ? ON_GROUND : 0) | (telemetry.gear > 0.5 ? GEAR_DOWN : 0) | (status.paused ? PAUSED : 0) | (warp > 1 ? WARPED : 0);
   own.lon = state.lon;
   own.lat = state.lat;
   own.altitude = state.altitude;
-  own.east = status.paused ? 0 : along * Math.sin(state.track * RADIANS);
-  own.north = status.paused ? 0 : along * Math.cos(state.track * RADIANS);
+  own.east = status.paused ? 0 : along * Math.sin(track * RADIANS);
+  own.north = status.paused ? 0 : along * Math.cos(track * RADIANS);
   own.up = status.paused ? 0 : state.tas * Math.sin(state.flightPath * RADIANS) * warp;
   own.heading = state.heading;
   own.pitch = state.pitch;
