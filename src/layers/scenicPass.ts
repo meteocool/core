@@ -321,11 +321,9 @@ const DECK = {
 } as const;
 
 /**
- * Cirrus's streaks, as how much of `CIRRUS_OPACITY` a place of it has, about
- * 0.2 to 1.8 and 1 on the whole: long fibres tens of kilometres along and a
- * few across, all one way, as high wind draws them out, with finer ones in
- * them. From where on the deck it is, in metres, and how many metres of it
- * a pixel spans.
+ * Cirrus's fibres and its frayed edges (`cirrus`), by where on its sheet a
+ * ray meets it (`onSheet`), in metres, and how many metres of it a pixel
+ * spans there.
  */
 const FIBRES_GLSL = `
 float hash(vec2 p) {
@@ -336,42 +334,79 @@ float noise(vec2 p) {
   vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
-float fibres(vec2 metres, float footprint) {
-  // Along, west-south-west to east-north-east, and across; streaming along themselves.
-  vec2 p = mat2(0.94, 0.34, -0.34, 0.94) * metres;
-  // Each set of fibres fades to its mean where a pixel spans more than it is across, far off, or it would sparkle.
+/*
+ * Cirrus at a place on its sheet (metres), seen so that a pixel spans so many
+ * metres of it (footprint), up metres over the middle of the sheet: how much
+ * of it its fibres leave there, about 1 over all of them (x), and how ragged
+ * an edge of it is there, 0 where it reaches furthest out to 5.6 (y).
+ *
+ * The fibres run west-south-west to east-north-east and stream along
+ * themselves, and they bend, as the wind that draws them out does, no two
+ * stretches of sky the same way: all straight, they were a fan of rays from
+ * under them and ruled lanes from over them. Each is the line along which a
+ * drawn-out noise passes its middle, so it is thin and long with clear air
+ * beside it, where the noise itself was a row of soft pillows. Each set
+ * fades to its mean where a pixel spans more than it is across, far off, or
+ * it would sparkle. With height they are drawn out downwind, as ice falling
+ * out of them is left behind: a trail seen from the side hangs from its head.
+ */
+float thread(float value, float kept) {
+  return mix(0.5, 1.0 - abs(2.0 * value - 1.0), kept);
+}
+vec2 cirrus(vec2 metres, float up, float footprint) {
+  vec2 p = mat2(0.94, 0.34, -0.34, 0.94) * (metres - up * vec2(2.6, -0.9));
   p.x -= uStream;
-  float coarse = mix(0.5, noise(p / vec2(30000.0, 4000.0)), 1.0 - smoothstep(1500.0, 6000.0, footprint));
-  float fine = mix(0.5, noise(p / vec2(9000.0, 1200.0) + 17.0), 1.0 - smoothstep(400.0, 1600.0, footprint));
-  // And single threads, close to: what goes past an aircraft in them.
-  float thread = mix(0.5, noise(p / vec2(2600.0, 170.0) + 41.0), 1.0 - smoothstep(60.0, 240.0, footprint));
-  return mix(0.2, 1.8, smoothstep(0.2, 0.8, 0.6 * coarse + 0.3 * fine + 0.1 * thread)) * mix(0.75, 1.25, thread);
+  vec2 bend = p / 47000.0;
+  p.y += 9000.0 * (noise(bend + 3.0) - 0.5) + 3400.0 * (noise(bend * 3.7 + 19.0) - 0.5) + 800.0 * (noise(bend * 13.0 + 53.0) - 0.5);
+  // Where there is more of it, in bands; and its fibres of three sizes.
+  float bands = mix(0.5, noise(p / vec2(15000.0, 4200.0)), 1.0 - smoothstep(2000.0, 7000.0, footprint));
+  float coarse = thread(noise(p / vec2(8000.0, 1100.0) + 17.0), 1.0 - smoothstep(350.0, 1400.0, footprint));
+  float fine = thread(noise(p / vec2(2900.0, 330.0) + 41.0), 1.0 - smoothstep(100.0, 420.0, footprint));
+  float hair = thread(noise(p / vec2(1000.0, 105.0) + 7.0), 1.0 - smoothstep(32.0, 130.0, footprint));
+  float drawn = 0.45 * coarse + 0.33 * fine + 0.22 * hair;
+  float dense = smoothstep(0.2, 0.8, bands);
+  float wide = mix(0.5, noise(p / vec2(30000.0, 4600.0) + 5.0), 1.0 - smoothstep(4500.0, 13000.0, footprint));
+  float wisp = mix(0.5, noise(p / vec2(11000.0, 1400.0) + 29.0), 1.0 - smoothstep(1200.0, 4500.0, footprint));
+  return vec2(
+    mix(0.25, 1.8, smoothstep(0.1, 0.95, 0.45 * dense + 0.55 * drawn)) * mix(0.6, 1.3, dense),
+    2.6 * wide + 1.8 * wisp + 1.2 * (1.0 - drawn));
 }
 /*
- * The fibres as an even veil has them, hardly, and as broken cirrus does, by
- * the sort of cloud there (kind); drawn out downwind with height (up, metres
- * over the middle of the sheet), as ice falling out of them is left behind:
- * a trail seen from the side hangs from its head.
+ * The fibres as an even veil has them, less, and as broken cirrus does, by
+ * the sort of cloud there (kind).
  */
-float strands(vec2 metres, float up, vec2 kind, float footprint) {
+float strands(float fibres, vec2 kind) {
   float streaked = max(kind.x, 1.0 - smoothstep(0.6, 0.98, kind.y));
-  return mix(1.0, fibres(metres - up * vec2(2.6, -0.9), footprint), 0.35 + 0.65 * streaked);
+  return mix(1.0, fibres, 0.45 + 0.55 * streaked);
 }
 /*
  * How much of a veil there is where the satellite saw so much ice cloud: all
  * of it inside one, and towards its edge, where the cover falls, frayed into
- * wisps the way its fibres run, leaning with height (up, metres over the
- * middle of the sheet), and thinner from top to base. As smooth as the cover
- * is read and as deep as the rest, a patch a texel or two across was a
- * blurred box in the sky.
+ * wisps the way its fibres run (ragged), and thinner from top to base (off,
+ * from the sheet's middle in half its depths). As smooth as the cover is
+ * read and as deep as the rest, a patch a texel or two across was a blurred
+ * box in the sky.
  */
-float frayed(vec2 metres, float up, float cover, float footprint) {
-  vec2 p = mat2(0.94, 0.34, -0.34, 0.94) * (metres - up * vec2(5.2, -1.8));
-  float off = up / HALF_VEIL_M;
-  p.x -= uStream;
-  float wide = mix(0.5, noise(p / vec2(13000.0, 4500.0) + 5.0), 1.0 - smoothstep(4500.0, 13000.0, footprint));
-  float wisp = mix(0.5, noise(p / vec2(7000.0, 1900.0) + 29.0), 1.0 - smoothstep(1200.0, 4500.0, footprint));
-  return smoothstep(0.05, 0.95, cover * max(1.0 + (1.0 - cover) * (3.5 - 3.2 * wide - 2.4 * wisp - 2.0 * off * off), 0.0));
+float frayed(float ragged, float off, float cover) {
+  return smoothstep(0.05, 0.95, cover * max(1.0 + (1.0 - cover) * (3.5 - ragged - 2.0 * off * off), 0.0));
+}
+/*
+ * Where the ray through a place meets the middle of cirrus's sheet (xy,
+ * metres), and how far over it the ray still is there (z): up is the place's
+ * height over the sheet's middle and way the ray, of length one. Its fibres
+ * are looked up there, the same place from each of a ray's steps through
+ * the sheet: looked up where each step fell, a fibre thinner than a step
+ * was a different one each time, and all of them a blur. A ray along the
+ * sheet meets its middle far off or never, so it is followed 4 km and no
+ * further, and the fibres smoothed by the step again from half of that
+ * (the answer of smoothed()).
+ */
+vec3 onSheet(vec2 metres, float up, vec3 way) {
+  float run = clamp(-up / (abs(way.z) < 0.01 ? (way.z < 0.0 ? -0.01 : 0.01) : way.z), -4000.0, 4000.0);
+  return vec3(metres + way.xy * run, up + way.z * run);
+}
+float smoothed(float up, vec3 way) {
+  return smoothstep(2000.0, 4000.0, abs(up) / max(abs(way.z), 0.01));
 }`;
 
 /** A number as GLSL's floats are written. */
@@ -775,8 +810,10 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit, inout
       float over = layerMean(h - rise, h + rise,
         sheet - ${(DECK.veilM / 2).toFixed(1)}, sheet + ${(DECK.veilM / 2).toFixed(1)}, ${DECK.veilSoftM}.0);
       if (over > 0.0) {
-        float thin = min(CIRRUS_OPACITY * strands(p.xy / across, h - sheet, kinds.ba, max(stride * 0.5, d * pixel)), 0.9);
-        float amount = cirrusShare(deckTop(both.ba)) * frayed(p.xy / across, h - sheet, both.a, max(stride * 0.5, d * pixel)) * thin * edge;
+        vec3 on = onSheet(p.xy / across, h - sheet, way);
+        vec2 here = cirrus(on.xy, on.z, max(d * pixel, 0.5 * stride * smoothed(h - sheet, way)));
+        float thin = min(CIRRUS_OPACITY * strands(here.x, kinds.ba), 0.9);
+        float amount = cirrusShare(deckTop(both.ba)) * frayed(here.y, (h - sheet) / HALF_VEIL_M, both.a) * thin * edge;
         float ring = halo(way, kinds.ba);
         veil = 1.0 - pow(1.0 - min(amount * (1.0 + ${DECK.halo.more} * ring), 0.95), over * stride / ${DECK.veilM.toFixed(1)});
         veilColour = hazed(${DECK.veil}, d) + vec3(0.03, 0.01, -0.02) * ring;
@@ -935,14 +972,19 @@ void main() {
            and one place for all of it had a small cloud in one step's place
            and not in the next row's, a comb of lines across it. */
         float amount = 0.0, ring = 0.0;
+        // Its fibres where the ray meets the sheet's middle, once for all of the part.
+        vec3 wayM = alongM / perT;
+        float upM = metres(veilHit) - sheet;
+        vec3 on = onSheet(veilHit.xy * texels * uTexelM, upM, wayM);
+        vec2 here = cirrus(on.xy, on.z, max(footprint, 0.25 * stepM * (part.y - part.x) * smoothed(upM, wayM)));
         for (float k = 0.0; k < ${DECK.pieces}.0; k += 1.0) {
           vec3 at = mix(from, to, mix(part.x, part.y, (k + shift) / ${DECK.pieces}.0));
           vec2 cell = deckAt(at.xy, log2(max(max(footprint, 0.5 * acrossM * (part.y - part.x) / ${DECK.pieces}.0) / uTexelM, 1.0))).ba;
           vec2 kind = texture(uKind, at.xy).ba;
-          float thin = min(CIRRUS_OPACITY * strands(at.xy * texels * uTexelM, metres(at) - sheet, kind, footprint), 0.9);
+          float thin = min(CIRRUS_OPACITY * strands(here.x, kind), 0.9);
           float shine = halo(alongM / perT, kind);
           ring += shine / ${DECK.pieces}.0;
-          amount += min(thin * (1.0 + ${DECK.halo.more} * shine), 0.95) * cirrusShare(deckTop(cell)) * frayed(at.xy * texels * uTexelM, metres(at) - sheet, cell.g, footprint) * inBlock(at.xy) / ${DECK.pieces}.0;
+          amount += min(thin * (1.0 + ${DECK.halo.more} * shine), 0.95) * cirrusShare(deckTop(cell)) * frayed(here.y, (metres(at) - sheet) / HALF_VEIL_M, cell.g) * inBlock(at.xy) / ${DECK.pieces}.0;
         }
         // How many times through the whole of it the step's part in it comes to: seen edgewise, more, nearly white at the horizon.
         float through = layerMean(fromM, toM, sheet - ${(DECK.veilM / 2).toFixed(1)}, sheet + ${(DECK.veilM / 2).toFixed(1)}, veilSoft) * stepM / ${DECK.veilM.toFixed(1)};
