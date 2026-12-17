@@ -1252,14 +1252,13 @@ void main() {
   // noise. Its neighbours differ evenly, so what is left of the steps is a fine, even weave that the picture's
   // stretch over the map (scenicPass.ts) smooths away, not grain in clumps.
 #ifdef SKY_FINE
-  // And elsewhere each time the same point is drawn, where its pictures are added up: what is left of the weave goes with that.
-  vec2 point = floor(gl_FragCoord.xy) * uWeave.z + uWeave.xy + 0.5;
-  float stagger = uStagger;
+  // Where every fourth ray is drawn, each two by two start a quarter step apart, or the weave of every other point
+  // runs in stripes; and elsewhere each time, as their pictures are added up: what is left of it goes with that.
+  float stagger = uStagger + dot(uWeave.xy, vec2(0.5, 0.75));
 #else
-  vec2 point = gl_FragCoord.xy;
   float stagger = 0.0;
 #endif
-  float dither = fract(52.9829189 * fract(dot(point, vec2(0.06711056, 0.00583715))) + stagger);
+  float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + stagger);
   if (uStyle == 2) marchShells(origin, direction, near, far, dither);
   else if (uStyle >= 3) marchSky(origin, direction, near, far, cutFace, dither);
   else marchMedium(origin, direction, near, far, cutFace, dither);

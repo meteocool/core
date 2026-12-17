@@ -24,7 +24,7 @@ import { compile, invert, multiply, WEAVE_WAY_GLSL, type Mat4, type WovenRays } 
 export const TURNS = [[0, 0], [1, 1], [1, 0], [0, 1]] as const;
 const EARTH_KM = 40075;
 /** How much of a point drawn again is what is drawn now. */
-const FRESH = "0.45";
+const FRESH = "0.2";
 /** How much further on a ray's steps start each round: as even a spread as there is, however many rounds are counted. */
 const STAGGER = 0.618034;
 
