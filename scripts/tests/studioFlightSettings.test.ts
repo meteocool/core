@@ -90,3 +90,9 @@ test("settings are kept with their version, and read back as they were", () => {
   const settings = { ...DEFAULT_SETTINGS, realSun: true, cloudShadows: false, soundVolume: 0.5 };
   assert.deepEqual(readSettings(keptSettings(settings)), settings);
 });
+
+test("a first flight's eye does not adapt, and one switched to it keeps it", () => {
+  assert.equal(DEFAULT_SETTINGS.eyeAdapts, false);
+  assert.equal(readSettings(JSON.stringify({ radarBeams: true })).eyeAdapts, false);
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, eyeAdapts: true })).eyeAdapts, true);
+});

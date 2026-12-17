@@ -24,6 +24,7 @@ import type { Map as GlMap } from "maplibre-gl";
 import { get } from "svelte/store";
 import { apply, compile, depthRangeSet, invert, multiply, screenRect, WEAVE_WAY_GLSL, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
+import { makeEyePass, type EyePass } from "./eyePass";
 import { makeNightPass, type NightPass } from "./nightPass";
 import { makeRayWeave } from "./rayWeave";
 import { makeSunRays, type SunRays } from "./sunRays";
@@ -1135,6 +1136,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   /** The sun's rays through the haze (sunRays.ts), made the first time a flight has them, and what this frame's sun was drawn with. */
   let rays: SunRays | null = null;
   let sunMain: Mat4 | null = null;
+  /** The eye that adapts to what it sees (eyePass.ts), made the first time a flight has it. */
+  let eye: EyePass | null = null;
 
   function drop(): void {
     if (over) {
@@ -1355,6 +1358,15 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         rays.draw(whole, aside.depth, aside.width, aside.height, mapWidth, mapHeight, sunMain);
       }
       sunMain = null;
+    },
+
+    expose(mapWidth, mapHeight) {
+      if (!get(flightSettings).eyeAdapts) {
+        eye?.forget();
+        return;
+      }
+      eye ??= makeEyePass(context, () => map?.triggerRepaint());
+      eye.draw(mapWidth, mapHeight);
     },
 
     drawCores(cores, floor, reachKm, ramp, mapWidth, mapHeight, scale) {
@@ -1580,6 +1592,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       wet.dispose();
       night?.dispose();
       rays?.dispose();
+      eye?.dispose();
       weave.dispose();
       drop();
       context.deleteProgram(sunProgram);

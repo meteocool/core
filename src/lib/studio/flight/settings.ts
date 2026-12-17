@@ -82,13 +82,19 @@ export interface FlightSettings {
    * switch of its own yet.
    */
   sunRays: boolean;
+  /**
+   * The whole picture outside exposed as an eye adapts: opened up under a
+   * storm's dark base, closed down over a sunlit deck, and eased to over a
+   * second or two (layers/eyePass.ts). A trial, with no switch of its own yet.
+   */
+  eyeAdapts: boolean;
 }
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
   realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
-  wetGround: false, aurora: false, sunRays: false,
+  wetGround: false, aurora: false, sunRays: false, eyeAdapts: false,
 };
 
 /** What the settings are kept under. */

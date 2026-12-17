@@ -1874,6 +1874,8 @@ export interface ScenicPass {
   begin(mapWidth: number, mapHeight: number, scale: number, main: Mat4 | null): CloudPicture | null;
   /** Lay that picture over the map, which is drawn onto again after. */
   end(mapWidth: number, mapHeight: number): void;
+  /** Last of the frame, clouds or none: the whole picture exposed again for what the eye sees (layers/eyePass.ts). */
+  expose?(mapWidth: number, mapHeight: number): void;
   /**
    * The storm a flight sees through (`CloudsLayer.setInspection`): what of
    * these clouds' echo is `low` dBZ or stronger and within `reachKm` of
@@ -3299,7 +3301,10 @@ export function makeCloudsLayer(
       const hidden = detail <= 0;
       // The satellite's deck is drawn on a day with no storm at all, which is when it is most of the sky.
       const decked = deck !== null && scenicPass !== null && !hidden;
-      if ((!clouds.size && !decked) || (hidden && !(scenicPass && inspection?.style === null))) return;
+      if ((!clouds.size && !decked) || (hidden && !(scenicPass && inspection?.style === null))) {
+        scenicPass?.expose?.(context.drawingBufferWidth, context.drawingBufferHeight);
+        return;
+      }
       // `mainMatrix`, the one documented to take spherical mercator; see the
       // model matrix above for the space the boxes are built in.
       const whole = options.defaultProjectionData.mainMatrix;
@@ -3608,6 +3613,7 @@ export function makeCloudsLayer(
       context.disable(context.SCISSOR_TEST);
       if (soft) context.bindSampler(SOFT_UNIT, null);
       if (apart) scenicPass?.end(mapWidth, mapHeight);
+      scenicPass?.expose?.(mapWidth, mapHeight);
       context.depthMask(true);
     },
 
