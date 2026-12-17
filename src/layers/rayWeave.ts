@@ -9,6 +9,10 @@
  * rays round it. So what has come out from behind a cloud, or has changed,
  * is right within a frame at half the sharpness, and whole again in four.
  *
+ * And a point drawn again is laid over what is kept of it, not put in its
+ * place: a ray's steps start elsewhere each time, so the weave they leave in
+ * a cloud close by is averaged away over a few rounds.
+ *
  * For the scenic pass (scenicPass.ts), which draws the clouds into a
  * picture of their own either way. They say how far off they are in a second
  * picture beside it (cellVolumeLayer's `fragWay`), which is what tells how
@@ -19,6 +23,10 @@ import { compile, invert, multiply, WEAVE_WAY_GLSL, type Mat4, type WovenRays } 
 /** Which of each two by two points a frame draws: across and then back, so that two frames in a row share no side. */
 export const TURNS = [[0, 0], [1, 1], [1, 0], [0, 1]] as const;
 const EARTH_KM = 40075;
+/** How much of a point drawn again is what is drawn now. */
+const FRESH = "0.45";
+/** How much further on a ray's steps start each round: as even a spread as there is, however many rounds are counted. */
+const STAGGER = 0.618034;
 
 const VERTEX = `#version 300 es
 void main() {
@@ -40,10 +48,7 @@ ${WEAVE_WAY_GLSL}
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   ivec2 cell = at / 2;
-  if (at - cell * 2 == uTurn) {
-    colour = texelFetch(uNow, cell, 0);
-    return;
-  }
+  bool fresh = at - cell * 2 == uTurn;
   ivec2 size = textureSize(uNow, 0);
   // The least and the most of the nine rays nearest, and how far off the nearest cloud among them is.
   vec4 least = vec4(1.0), most = vec4(0.0);
@@ -59,7 +64,7 @@ void main() {
     }
   }
   // With nothing kept, what this frame's rays are between them.
-  colour = texture(uNow, (0.5 * vec2(at - uTurn) + 0.5) / vec2(size));
+  colour = fresh ? texelFetch(uNow, cell, 0) : texture(uNow, (0.5 * vec2(at - uTurn) + 0.5) / vec2(size));
   if (!uKept) return;
   vec2 ndc = gl_FragCoord.xy / vec2(size) - 1.0;
   float w = wayOf(way) / uWayKm;
@@ -67,7 +72,8 @@ void main() {
   if (was.w <= 0.0) return;
   vec2 from = 0.5 + 0.5 * was.xy / was.w;
   if (from != clamp(from, 0.0, 1.0)) return;
-  colour = clamp(texture(uWas, from), least, most);
+  vec4 kept = clamp(texture(uWas, from), least, most);
+  colour = fresh ? mix(kept, colour, ${FRESH}) : kept;
 }`;
 
 /** The same view, looking half a point of the whole picture aside: what one ray of each two by two is drawn with. */
@@ -167,6 +173,7 @@ export function makeRayWeave(context: WebGL2RenderingContext): RayWeave {
         main: turned(main, turn, width, height), turn,
         // Clip space's w grows by this much a kilometre, straight ahead, where the map is drawn as large as half way to a pole.
         wayKm: (EARTH_KM * 0.65) / Math.hypot(main[3], main[7], main[11]),
+        stagger: (Math.floor(frame / TURNS.length) * STAGGER) % 1,
       };
       now = { main: new Float64Array(main), rays };
       return rays;

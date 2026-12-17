@@ -624,6 +624,7 @@ const WEAVE_GLSL = `/*
  */
 uniform vec3 uWeave;
 uniform float uWayKm;      // what one of clip space's w is worth, km
+uniform float uStagger;    // how much further on each ray's steps start this time than the first: see the dither in main
 layout(location = 1) out vec4 fragWay;
 float wayAlong = 0.0, waySum = 0.0;
 ${WEAVE_WAY_GLSL}`;
@@ -1251,11 +1252,14 @@ void main() {
   // noise. Its neighbours differ evenly, so what is left of the steps is a fine, even weave that the picture's
   // stretch over the map (scenicPass.ts) smooths away, not grain in clumps.
 #ifdef SKY_FINE
+  // And elsewhere each time the same point is drawn, where its pictures are added up: what is left of the weave goes with that.
   vec2 point = floor(gl_FragCoord.xy) * uWeave.z + uWeave.xy + 0.5;
+  float stagger = uStagger;
 #else
   vec2 point = gl_FragCoord.xy;
+  float stagger = 0.0;
 #endif
-  float dither = fract(52.9829189 * fract(dot(point, vec2(0.06711056, 0.00583715))));
+  float dither = fract(52.9829189 * fract(dot(point, vec2(0.06711056, 0.00583715))) + stagger);
   if (uStyle == 2) marchShells(origin, direction, near, far, dither);
   else if (uStyle >= 3) marchSky(origin, direction, near, far, cutFace, dither);
   else marchMedium(origin, direction, near, far, cutFace, dither);
@@ -1806,13 +1810,15 @@ export interface CloudPicture {
 }
 /**
  * Every fourth ray of a picture twice the size (layers/rayWeave.ts): what to
- * draw them with, which of each two by two they are, and what one of clip
- * space's w is worth, km.
+ * draw them with, which of each two by two they are, what one of clip
+ * space's w is worth, km, and how much further on their steps start than the
+ * time before, 0 to 1 of a step.
  */
 export interface WovenRays {
   main: Mat4;
   turn: readonly [number, number];
   wayKm: number;
+  stagger: number;
 }
 
 /**
@@ -3326,6 +3332,7 @@ export function makeCloudsLayer(
       context.uniform2f(at("uViewport"), width, height);
       context.uniform3f(at("uWeave"), woven?.turn[0] ?? 0, woven?.turn[1] ?? 0, woven ? 2 : 1);
       context.uniform1f(at("uWayKm"), woven?.wayKm ?? 0);
+      context.uniform1f(at("uStagger"), woven?.stagger ?? 0);
       // Whatever MapLibre has set for this layer; see "Depth" above.
       const [depthNear, depthFar] = depthRangeSet(map, context);
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
