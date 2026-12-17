@@ -25,23 +25,13 @@ test("a setting no longer offered is forgotten", () => {
   assert.deepEqual(Object.keys(readSettings(JSON.stringify({ radarBeams: true, gone: true }))), Object.keys(DEFAULT_SETTINGS));
 });
 
-test("a first flight has the satellite's clouds off, and they are kept once switched on", () => {
-  assert.equal(DEFAULT_SETTINGS.satelliteClouds, false);
-  assert.equal(readSettings(JSON.stringify({ radarBeams: true })).satelliteClouds, false);
-  assert.equal(readSettings(JSON.stringify({ satelliteClouds: true })).satelliteClouds, true);
-  assert.equal(readSettings(JSON.stringify({ satelliteClouds: 1 })).satelliteClouds, false);
-});
-
-test("a first flight has the painted sun, kept once switched on", () => {
-  assert.equal(DEFAULT_SETTINGS.realSun, false);
-  assert.equal(readSettings(JSON.stringify({ satelliteClouds: true })).realSun, false);
-  assert.equal(readSettings(JSON.stringify({ realSun: true })).realSun, true);
-});
-
-test("a first flight has cloud shadows on, kept once switched off", () => {
-  assert.equal(DEFAULT_SETTINGS.cloudShadows, true);
-  assert.equal(readSettings(JSON.stringify({ satelliteClouds: true })).cloudShadows, true);
-  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, cloudShadows: false })).cloudShadows, false);
+test("a first flight has the satellite's clouds, the real sun and cloud shadows on, each kept once switched off", () => {
+  for (const key of ["satelliteClouds", "realSun", "cloudShadows"] as const) {
+    assert.equal(DEFAULT_SETTINGS[key], true);
+    assert.equal(readSettings(JSON.stringify({ radarBeams: true }))[key], true);
+    assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, [key]: false }))[key], false);
+    assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, [key]: 1 as unknown as boolean }))[key], true);
+  }
 });
 
 test("cloud shadows kept off before they were on for everyone come back on, the rest as kept", () => {
@@ -49,6 +39,13 @@ test("cloud shadows kept off before they were on for everyone come back on, the 
   assert.equal(before.cloudShadows, true);
   assert.equal(before.radarBeams, true);
   assert.equal(readSettings(JSON.stringify({ cloudShadows: false, version: "2" })).cloudShadows, true);
+});
+
+test("the satellite's clouds and the real sun kept off before they were on for everyone come back on", () => {
+  const atTwo = readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, satelliteClouds: false, realSun: false, cloudShadows: false, version: 2 }));
+  assert.equal(atTwo.satelliteClouds, true);
+  assert.equal(atTwo.realSun, true);
+  assert.equal(atTwo.cloudShadows, false);
 });
 
 test("settings are kept with their version, and read back as they were", () => {

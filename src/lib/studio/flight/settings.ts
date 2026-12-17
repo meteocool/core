@@ -43,7 +43,7 @@ export interface FlightSettings {
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
-  radarBeams: false, satelliteClouds: false, realSun: false, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
+  radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
   realNight: false, reuseClouds: false,
 };
 
@@ -55,8 +55,8 @@ export const SETTINGS_KEY = "meteoairSettings";
  * choice was changed for everyone names the version that did it: a value
  * kept before then is dropped once, for the new choice.
  */
-export const SETTINGS_VERSION = 2;
-const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2 };
+export const SETTINGS_VERSION = 3;
+const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3 };
 
 /** The settings as they are kept, with their version. */
 export function keptSettings(settings: FlightSettings): string {
