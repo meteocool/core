@@ -377,6 +377,7 @@ uniform mat4 uForward;
 uniform vec2 uViewport;
 uniform vec3 uWeave;       // which rays of the picture these are, and how far off what they meet is, as the clouds have it
 uniform float uWayKm;
+uniform float uStagger;    // how much further on the samples start than the first time, where pictures are added up
 uniform vec2 uDepthRange;
 // The block's north edge and how far it reaches south, in Mercator; and its highest top, in its box.
 uniform vec3 uBlock;
@@ -597,7 +598,7 @@ float halo(vec3 way, vec2 kind) {
 // Which ninth of a step this pixel's samples are shifted by: another for each of any three by three.
 float shifted() {
   ivec2 at = (ivec2(gl_FragCoord.xy) * int(uWeave.z) + ivec2(uWeave.xy)) % 3;
-  return (float((at.x * 3 + at.y * 4 + (at.y / 2) * 3) % 9) + 0.5) / 9.0;
+  return fract((float((at.x * 3 + at.y * 4 + (at.y / 2) * 3) % 9) + 0.5) / 9.0 + uStagger);
 }
 
 /*
@@ -1422,6 +1423,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       const apart = woven ? 2 : 1;
       context.uniform2f(at("uViewport"), width * apart, height * apart);
       context.uniform3f(at("uWeave"), woven?.turn[0] ?? 0, woven?.turn[1] ?? 0, apart);
+      context.uniform1f(at("uStagger"), woven?.stagger ?? 0);
       context.uniform1f(at("uWayKm"), woven?.wayKm ?? 0);
       const [depthNear, depthFar] = depthRangeSet(map, context);
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);

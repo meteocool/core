@@ -46,8 +46,13 @@ export const DECK_NEAR_EASE = 0.4;
  * is in one repeat and stays exact however far the flight.
  */
 export const DECK_REPEAT_M = 22_400;
-/** Heaps 1,400 m across low down; pads 700 m across higher up; billows of 700 m and less; and of 140 m and less. */
-const REPEAT = { heaps: DECK_REPEAT_M / 2, pads: DECK_REPEAT_M / 4, billows: DECK_REPEAT_M / 8, fine: DECK_REPEAT_M / 40 } as const;
+/** Heaps 1,400 m across low down; pads 700 m across higher up; billows of 700 m and less; and of 140 m and less.
+ *  On a heap, domes 560 m across, and 230 m ones on those. */
+const REPEAT = {
+  heaps: DECK_REPEAT_M / 2, pads: DECK_REPEAT_M / 4, billows: DECK_REPEAT_M / 8, fine: DECK_REPEAT_M / 40, knobs: DECK_REPEAT_M / 5, buds: DECK_REPEAT_M / 12,
+} as const;
+/** How deep the smaller domes on a heap cut into it, against the whole of it, and what they come to on average: a heap with them is no smaller. */
+const KNOBBLY = 1.7, KNOB_MEAN = 0.42;
 /** Heaps are columns: up and down, the noise they stand on is read this much slower. */
 const COLUMN = 0.35;
 
@@ -128,7 +133,11 @@ float deckInside(Form form, vec3 at, float h, float span) {
     if (form.low < 1.0) apart += (1.0 - form.low) * deckNoise(column, ${f(REPEAT.pads)}, span).g;
     // Those apart cover over half as much of the sky as the satellite saw covered there, whose places are cloudy with some cloud in them; taken as the others, a field of small ones was clear sky.
     float wide = mix(1.1 * smoothstep(0.1, 0.75, form.cover), 0.7 * pow(form.cover, 0.4), form.broken) * (0.8 + 0.4 * broad.a);
-    float dome = 1.0 - (apart * apart) / max(wide * wide, 1e-4);
+    // Each heap a cluster of smaller domes, its outline lobed and its top knobbly as cauliflower's: one dome alone is an egg.
+    float knob = deckNoise(at, ${f(REPEAT.knobs)}, span).g;
+    float bud = deckNoise(at, ${f(REPEAT.buds)}, span).g;
+    float lumps = ${f(KNOBBLY)} * (knob * knob + 0.45 * bud * bud - ${f(KNOB_MEAN)});
+    float dome = 1.0 - (apart * apart) / max(wide * wide, 1e-4) - lumps;
     float height = dome > 0.0 ? sqrt(dome) : dome;
     above = mix(above, form.base + form.thick * height - h, form.heaped);
     // Flat under, low down; higher up, a pad is as round under as over.
@@ -137,7 +146,7 @@ float deckInside(Form form, vec3 at, float h, float span) {
   float inside = min(above, under);
   // Too far in or out for its billows to matter.
   if (abs(inside) > 320.0) return inside;
-  float billowed = mix(30.0, mix(110.0, 210.0, form.broken) * mix(0.5, 1.0, form.low), form.heaped) * mix(0.35, 1.0, clamp(up * 2.0, 0.0, 1.0));
+  float billowed = mix(30.0, mix(110.0, 210.0, form.broken) * mix(0.8, 1.0, form.low), form.heaped) * mix(0.35, 1.0, clamp(up * 2.0, 0.0, 1.0));
   inside += (deckNoise(at, ${f(REPEAT.billows)}, span).b - 0.5) * billowed * 1.6;
   if (span < 90.0) inside += (deckNoise(at, ${f(REPEAT.fine)}, span).b - 0.5) * billowed * 0.45 * (1.0 - smoothstep(30.0, 90.0, span));
   return inside;
@@ -206,14 +215,16 @@ export function deckInside(form: DeckForm, at: readonly [number, number, number]
     if (form.low > 0) apart += form.low * noiseAt(x, y, z * COLUMN, REPEAT.heaps)[1];
     if (form.low < 1) apart += (1 - form.low) * noiseAt(x, y, z * COLUMN, REPEAT.pads)[1];
     const wide = mix(1.1 * smoothstep(0.1, 0.75, form.cover), 0.7 * form.cover ** 0.4, form.broken) * (0.8 + 0.4 * broad[3]);
-    const dome = 1 - (apart * apart) / Math.max(wide * wide, 1e-4);
+    const [knob, bud] = [noiseAt(x, y, z, REPEAT.knobs)[1], noiseAt(x, y, z, REPEAT.buds)[1]];
+    const lumps = KNOBBLY * (knob * knob + 0.45 * bud * bud - KNOB_MEAN);
+    const dome = 1 - (apart * apart) / Math.max(wide * wide, 1e-4) - lumps;
     const height = dome > 0 ? Math.sqrt(dome) : dome;
     above = mix(above, form.base + form.thick * height - h, form.heaped);
     under = mix(under, h - form.base - mix(form.thick * (0.75 - 0.45 * Math.max(height, 0)), 20 * broad[0], form.low), form.heaped);
   }
   let inside = Math.min(above, under);
   if (Math.abs(inside) > 320) return inside;
-  const billowed = mix(30, mix(110, 210, form.broken) * mix(0.5, 1, form.low), form.heaped) * mix(0.35, 1, clamp(up * 2, 0, 1));
+  const billowed = mix(30, mix(110, 210, form.broken) * mix(0.8, 1, form.low), form.heaped) * mix(0.35, 1, clamp(up * 2, 0, 1));
   inside += (noiseAt(x, y, z, REPEAT.billows)[2] - 0.5) * billowed * 1.6;
   inside += (noiseAt(x, y, z, REPEAT.fine)[2] - 0.5) * billowed * 0.45;
   return inside;
