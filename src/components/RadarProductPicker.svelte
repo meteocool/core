@@ -111,10 +111,10 @@ $: siteScanned = openSite ? ($siteSweepView?.startedAt ?? $siteSweepView?.scanne
 $: siteScannedNote = siteScanned
   ? $_("site.scanned", { values: { time: new Date(siteScanned).toLocaleTimeString($locale ?? undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" }) } })
   : null;
-function siteAge(iso: string | null, now: number): string {
-  if (!iso) return $_("chrome.radar_product.unavailable");
+function siteAge(iso: string | null, now: number, t = $_): string {
+  if (!iso) return t("chrome.radar_product.unavailable");
   const minutes = Math.max(0, Math.round((now - Date.parse(iso) / 1000) / 60));
-  return $_("chrome.radar_product.age", { values: { minutes } });
+  return t("chrome.radar_product.age", { values: { minutes } });
 }
 const clock = setInterval(() => { nowS = Date.now() / 1000; }, 15_000);
 onDestroy(() => clearInterval(clock));
@@ -139,17 +139,44 @@ $: fellBackNote = $_("chrome.radar_product.fell_back", {
 });
 
 /** How long ago its scans were: one age, or a span where its countries differ. */
-function age(product: ObservedProduct, scanRanges: Record<ObservedProduct, ScanRange | null>, now: number): string {
+function age(product: ObservedProduct, scanRanges: Record<ObservedProduct, ScanRange | null>, now: number, t = $_): string {
   const span = ageSpan(scanRanges[product], now);
-  if (span === null) return $_("chrome.radar_product.unavailable");
+  if (span === null) return t("chrome.radar_product.unavailable");
   const [from, to] = span;
   const text = from === to
-    ? $_("chrome.radar_product.age", { values: { minutes: from } })
-    : $_("chrome.radar_product.age_span", { values: { from, to } });
+    ? t("chrome.radar_product.age", { values: { minutes: from } })
+    : t("chrome.radar_product.age_span", { values: { from, to } });
   // The menu wraps an age onto two lines: a number keeps its dash and its
   // unit, so it is "6–11 min" over "ago" rather than "6–" over "11 min".
   return text.replace(/–/g, "–\u2060").replace(/(\d) /g, "$1\u00a0");
 }
+
+$: siteAgeText = siteAge(siteScanned, nowS, $_);
+$: pillProductText = $_(`chrome.radar_product.${shown}_short`);
+$: pillAgeText = forecast
+  ? $_("chrome.radar_product.forecast_short")
+  : fellBack
+    ? $_("chrome.radar_product.fell_back_short")
+    : !archived
+      ? age(chosen, ranges, nowS, $_)
+      : "";
+$: pillVisibleText = siteName
+  ? `${siteName} ${siteAgeText}`
+  : (pillAgeText ? `${pillProductText} ${pillAgeText}` : pillProductText);
+$: pillFullProduct = forecast
+  ? forecastNote
+  : fellBack
+    ? fellBackNote
+    : $_(`chrome.radar_product.${chosen}`);
+/* Keep the pill's visible text at the start of its accessible name (WCAG 2.5.3). */
+$: pillAriaLabel = (() => {
+  if (face !== "pill") return undefined;
+  if (siteName) return `${pillVisibleText} — ${$_("chrome.radar_product.choose")}`;
+  if (forecast) return `${pillVisibleText} — ${forecastNote}`;
+  return pillProductText.toLocaleLowerCase() === pillFullProduct.toLocaleLowerCase()
+    ? `${pillVisibleText} — ${$_("chrome.radar_product.choose")}`
+    : `${pillVisibleText} (${pillFullProduct}) — ${$_("chrome.radar_product.choose")}`;
+})();
 
 async function show() {
   nowS = Date.now() / 1000;
@@ -201,7 +228,7 @@ async function show() {
   // Scrolled to once the menu is cut to its height, not before, when there
   // was nothing to scroll and a choice low in the menu stayed out of sight:
   // its whole group, so the heights under their row show too.
-  const checked = menu?.querySelector<HTMLElement>("[role='menuitemradio'][aria-checked='true']");
+  const checked = menu?.querySelector<HTMLElement>(".option[role='radio'][aria-checked='true']");
   checked?.focus({ preventScroll: true });
   checked?.closest(".group")?.scrollIntoView({ block: "nearest" });
 }
@@ -237,18 +264,45 @@ function outside(event: PointerEvent) {
 }
 
 function keydown(event: KeyboardEvent) {
-  if (!open) return;
+  if (!open || event.defaultPrevented) return;
   if (event.key === "Escape") {
     event.stopPropagation();
     close(true);
     return;
   }
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  const items = [...(menu?.querySelectorAll<HTMLElement>("[role='menuitemradio']") ?? [])];
-  const at = items.indexOf(document.activeElement as HTMLElement);
-  const next = items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
-  next?.focus();
+  if (event.key === "Tab" && menu) {
+    const focusables = [...menu.querySelectorAll<HTMLElement>(
+      "button:not([disabled]):not([tabindex='-1']), [href], [tabindex]:not([tabindex='-1'])",
+    )];
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    if (event.shiftKey && (active === first || !menu.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !menu.contains(active))) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+}
+
+/** Arrow/Home/End navigation scoped strictly to the product radio buttons. */
+function onOptionKey(event: KeyboardEvent) {
+  if (event.defaultPrevented) return;
+  const items = [...(menu?.querySelectorAll<HTMLElement>(".option[role='radio']") ?? [])];
+  const at = items.indexOf(event.currentTarget as HTMLElement);
+  if (at === -1 || !items.length) return;
+  let next: number;
+  if (event.key === "ArrowDown") next = (at + 1) % items.length;
+  else if (event.key === "ArrowUp") next = (at + items.length - 1) % items.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = items.length - 1;
+  else return;
   event.preventDefault();
+  event.stopPropagation();
+  items[next]?.focus();
 }
 
 function portal(node: HTMLElement) {
@@ -266,11 +320,11 @@ function portal(node: HTMLElement) {
   class:fellBack
   class:forecast
   class:twinned={open && $smallScreen && twin !== null}
-  aria-haspopup="menu"
+  aria-haspopup="dialog"
   aria-expanded={open}
   aria-disabled={forecast}
   title={siteScannedNote ?? (forecast ? forecastNote : fellBack ? fellBackNote : $_("chrome.radar_product.choose"))}
-  aria-label={face === "pill" ? `${$_("chrome.radar_product.choose")}: ${siteName ?? (forecast ? forecastNote : fellBack ? fellBackNote : $_(`chrome.radar_product.${chosen}`))}` : undefined}
+  aria-label={pillAriaLabel}
   on:click={() => (forecast ? undefined : open ? close() : show())}>
   {@render label()}
 </button>
@@ -279,17 +333,17 @@ function portal(node: HTMLElement) {
   {#if face === "pill" && siteName}
     <Icon icon={faSatelliteDish} />
     <span class="site">{siteName}</span>
-    <span class="age">{siteAge(siteScanned, nowS)}</span>
+    <span class="age">{siteAgeText}</span>
   {:else if face === "pill"}
     <Icon icon={faSatelliteDish} />
-    <span>{$_(`chrome.radar_product.${shown}_short`)}</span>
-    {#if forecast || fellBack || !archived}
-      <span class="age">{forecast ? $_("chrome.radar_product.forecast_short") : fellBack ? $_("chrome.radar_product.fell_back_short") : age(chosen, ranges, nowS)}</span>
+    <span>{pillProductText}</span>
+    {#if pillAgeText}
+      <span class="age">{pillAgeText}</span>
     {/if}
   {:else}
     <span class="name">{$_(`chrome.radar_product.${shown}`)}<Icon icon={faChevronUp} class="chevron" /></span>
     {#if forecast || fellBack || !archived}
-      <span class="age">{forecast ? $_("chrome.radar_product.forecast_short") : fellBack ? $_("chrome.radar_product.fell_back_short") : age(chosen, ranges, nowS)}</span>
+      <span class="age">{forecast ? $_("chrome.radar_product.forecast_short") : fellBack ? $_("chrome.radar_product.fell_back_short") : age(chosen, ranges, nowS, $_)}</span>
     {/if}
   {/if}
 {/snippet}
@@ -318,14 +372,15 @@ function portal(node: HTMLElement) {
     bind:this={menu}
     use:portal
     class="menu glass glass-strong"
-    role="menu"
-    aria-label={$_("chrome.radar_product.title")}
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="radar-product-title"
     style:left={`${left}px`}
     style:bottom={`${bottom}px`}
     style:width={width === null ? undefined : `${width}px`}
     style:max-height={maxHeight === null ? undefined : `${maxHeight}px`}>
     <div class="heading">
-      <span class="title">{$_("chrome.radar_product.title")}</span>
+      <span class="title" id="radar-product-title">{$_("chrome.radar_product.title")}</span>
       <button
         type="button"
         class="help"
@@ -340,65 +395,69 @@ function portal(node: HTMLElement) {
          itself: WebKit does not clip a styled scrollbar to its scroller's
          rounded corners. -->
     <div class="options">
-    {#each PRODUCT_GROUPS as { group, products }, i (group)}
-      <div class="group" role="group" aria-labelledby={`radar-product-${group}`}>
-        <div class="group-heading">
-          <span class="group-text">
-            <span class="group-name" id={`radar-product-${group}`}>{$_(`chrome.radar_product.group_${group}`)}</span>
-            <span class="group-hint">{$_(`chrome.radar_product.group_${group}_hint`)}</span>
-          </span>
-          <!-- The ages' column heading, once, over the first group. -->
-          <!-- How old each product's newest scan is means nothing in a past window. -->
-          {#if i === 0 && !archived}
-            <span class="column" title={$_("chrome.radar_product.age_hint")}>{$_("chrome.radar_product.age_heading")}</span>
+      <div class="product-radios" role="radiogroup" aria-labelledby="radar-product-title">
+      {#each PRODUCT_GROUPS as { group, products }, i (group)}
+        <div class="group" role="group" aria-labelledby={`radar-product-${group}`}>
+          <div class="group-heading">
+            <span class="group-text">
+              <span class="group-name" id={`radar-product-${group}`}>{$_(`chrome.radar_product.group_${group}`)}</span>
+              <span class="group-hint">{$_(`chrome.radar_product.group_${group}_hint`)}</span>
+            </span>
+            <!-- The ages' column heading, once, over the first group. -->
+            <!-- How old each product's newest scan is means nothing in a past window. -->
+            {#if i === 0 && !archived}
+              <span class="column" title={$_("chrome.radar_product.age_hint")}>{$_("chrome.radar_product.age_heading")}</span>
+            {/if}
+          </div>
+          {#if group === "heights"}
+            {@const product = cappiAt(lastHeight)}
+            <button
+              type="button"
+              role="radio"
+              class="option"
+              class:behind={!archived && fallsBehind(product, scans)}
+              aria-checked={heightOf(chosen) !== null}
+              on:click={() => choose(product)}
+              on:keydown={onOptionKey}>
+              <span class="check" aria-hidden="true">{heightOf(chosen) !== null ? "✓" : ""}</span>
+              <span class="text">
+                <span class="name">{$_("chrome.radar_product.cappi_option")}</span>
+                <span class="hint">{$_(`chrome.radar_product.${product}_hint`)}</span>
+                <span class="grid">{$_("chrome.radar_product.cappi_grid")}</span>
+              </span>
+              {#if !archived}
+                <span class="age" title={$_("chrome.radar_product.age_hint")}>{age(product, ranges, nowS, $_)}</span>
+              {/if}
+            </button>
+          {:else}
+            {#each products as product (product)}
+              <button
+                type="button"
+                role="radio"
+                class="option"
+                class:behind={!archived && fallsBehind(product, scans)}
+                aria-checked={product === chosen}
+                on:click={() => choose(product)}
+                on:keydown={onOptionKey}>
+                <span class="check" aria-hidden="true">{product === chosen ? "✓" : ""}</span>
+                <span class="text">
+                  <span class="name">{$_(`chrome.radar_product.${product}_option`)}</span>
+                  <span class="hint">{$_(`chrome.radar_product.${product}_hint`)}</span>
+                  <span class="grid">{$_(`chrome.radar_product.${product}_grid`)}</span>
+                </span>
+                {#if !archived}
+                  <span class="age" title={$_("chrome.radar_product.age_hint")}>{age(product, ranges, nowS, $_)}</span>
+                {/if}
+              </button>
+            {/each}
           {/if}
         </div>
-        {#if group === "heights"}
-          {@const product = cappiAt(lastHeight)}
-          <button
-            type="button"
-            role="menuitemradio"
-            class="option"
-            class:behind={!archived && fallsBehind(product, scans)}
-            aria-checked={heightOf(chosen) !== null}
-            on:click={() => choose(product)}>
-            <span class="check" aria-hidden="true">{heightOf(chosen) !== null ? "✓" : ""}</span>
-            <span class="text">
-              <span class="name">{$_("chrome.radar_product.cappi_option")}</span>
-              <span class="hint">{$_(`chrome.radar_product.${product}_hint`)}</span>
-              <span class="grid">{$_("chrome.radar_product.cappi_grid")}</span>
-            </span>
-            {#if !archived}
-              <span class="age" title={$_("chrome.radar_product.age_hint")}>{age(product, ranges, nowS)}</span>
-            {/if}
-          </button>
-          <div class="heights">
-            <Segmented compact stretch options={heights} value={lastHeight} label={$_("chrome.radar_product.height")}
-              on:change={({ detail }) => chooseHeight(detail)} />
-          </div>
-        {:else}
-        {#each products as product (product)}
-          <button
-            type="button"
-            role="menuitemradio"
-            class="option"
-            class:behind={!archived && fallsBehind(product, scans)}
-            aria-checked={product === chosen}
-            on:click={() => choose(product)}>
-            <span class="check" aria-hidden="true">{product === chosen ? "✓" : ""}</span>
-            <span class="text">
-              <span class="name">{$_(`chrome.radar_product.${product}_option`)}</span>
-              <span class="hint">{$_(`chrome.radar_product.${product}_hint`)}</span>
-              <span class="grid">{$_(`chrome.radar_product.${product}_grid`)}</span>
-            </span>
-            {#if !archived}
-              <span class="age" title={$_("chrome.radar_product.age_hint")}>{age(product, ranges, nowS)}</span>
-            {/if}
-          </button>
-        {/each}
-        {/if}
+      {/each}
       </div>
-    {/each}
+      <div class="heights">
+        <Segmented compact stretch options={heights} value={lastHeight} label={$_("chrome.radar_product.height")}
+          on:change={({ detail }) => chooseHeight(detail)} />
+      </div>
     {#if fellBack}
       <p class="note">{fellBackNote}</p>
     {/if}

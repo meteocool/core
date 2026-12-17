@@ -702,7 +702,8 @@
     "alt": {
       "app_store": "Link zum iOS App Store",
       "play_store": "Link zum Google Play Store",
-      "fdroid": "Link zu F-Droid"
+      "fdroid": "Link zu F-Droid",
+      "github": "meteocool auf GitHub"
     },
     "degraded": {
       "api_errors": "Backend-Fehler",

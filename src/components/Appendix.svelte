@@ -86,7 +86,7 @@ function init(_node: HTMLElement) {
         /></a>
     </div>
     <div class="appstoreLogo">
-        <a target="_blank" href="https://github.com/meteocool/core#meteocool"
+        <a target="_blank" href="https://github.com/meteocool/core#meteocool" aria-label={$_("chrome.alt.github")}
         ><Icon icon={faGithub} class="githubIcon" /></a>
     </div>
 </div>

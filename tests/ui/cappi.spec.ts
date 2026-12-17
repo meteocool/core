@@ -48,10 +48,10 @@ test.beforeEach(async ({ page }) => {
 test("the menu lists the heights as one row, with every height under it", async ({ page }) => {
   await openRadar(page);
   await productControl(page).click();
-  await expect(group(page).getByRole("menuitemradio")).toHaveCount(1);
-  await expect(group(page).getByRole("menuitemradio")).toContainText("CAPPI");
+  await expect(group(page).getByRole("radio")).toHaveCount(1);
+  await expect(group(page).getByRole("radio")).toContainText("CAPPI");
   await expect(heights(page).getByRole("radio")).toHaveText(["2 km", "3 km", "5 km", "8 km"]);
-  await expect(group(page).getByRole("menuitemradio")).toHaveAttribute("aria-checked", "false");
+  await expect(group(page).getByRole("radio")).toHaveAttribute("aria-checked", "false");
 });
 
 test("the row draws 3 km at first, in reflectivity's legend, and asks for its past", async ({ page }) => {
@@ -59,7 +59,7 @@ test("the row draws 3 km at first, in reflectivity's legend, and asks for its pa
   await productControl(page).click();
   const past = page.waitForRequest(timeseriesFor("cappi3km"));
   const tiles = page.waitForRequest(tileOf(3));
-  await group(page).getByRole("menuitemradio").click();
+  await group(page).getByRole("radio").click();
   await expect(productMenu(page)).toBeHidden();
   await past;
   await tiles;
@@ -70,7 +70,7 @@ test("the row draws 3 km at first, in reflectivity's legend, and asks for its pa
 test("a height changes the drawn tile set and the timeseries, and the row stays chosen", async ({ page }) => {
   await openRadar(page);
   await productControl(page).click();
-  await group(page).getByRole("menuitemradio").click();
+  await group(page).getByRole("radio").click();
   await expect(productControl(page)).toContainText(/3 km/);
 
   await productControl(page).click();
@@ -90,10 +90,10 @@ test("a height changes the drawn tile set and the timeseries, and the row stays 
   await heights(page).getByRole("radio", { name: "5 km" }).click();
   await expect(openControl(page)).toContainText(/Reflectivity at 5 km|CAPPI 5 km/);
   await expect(productMenu(page)).toBeVisible();
-  await expect(group(page).getByRole("menuitemradio")).toHaveAttribute("aria-checked", "true");
+  await expect(group(page).getByRole("radio")).toHaveAttribute("aria-checked", "true");
   await expect(heights(page).getByRole("radio", { name: "5 km" })).toHaveAttribute("aria-checked", "true");
   // The row picks the height last picked, not the first one again.
-  await group(page).getByRole("menuitemradio").click();
+  await group(page).getByRole("radio").click();
   await expect(productControl(page)).toContainText(/5 km/);
 });
 

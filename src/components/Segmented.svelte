@@ -21,7 +21,8 @@ import { haptic } from "../lib/haptics";
 
 /**
  * The options, in order. `title`, where a label is short for something, is
- * the whole name: shown on hover and read out in place of the label.
+ * the whole name: shown on hover and paired with `label` in `aria-label` so
+ * the visible text stays part of the accessible name (WCAG 2.5.3).
  */
 export let options: Array<{ value: T; label: string; title?: string }> = [];
 /** The chosen one. Bindable. */
@@ -186,6 +187,7 @@ function onClick(next: T): void {
 }
 
 function onKey(event: KeyboardEvent): void {
+  if (!options.length) return;
   let next = index;
   if (event.key === "ArrowRight" || event.key === "ArrowDown") next = Math.min(index + 1, options.length - 1);
   else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = Math.max(index - 1, 0);
@@ -193,8 +195,20 @@ function onKey(event: KeyboardEvent): void {
   else if (event.key === "End") next = options.length - 1;
   else return;
   event.preventDefault();
+  event.stopPropagation();
   choose(options[next].value);
   buttons[next]?.focus();
+}
+
+/** Keeps the visible `label` inside the accessible name when `title` expands an abbreviation (WCAG 2.5.3). */
+function accessibleLabel(option: { label: string; title?: string }): string | undefined {
+  const title = option.title?.trim();
+  if (!title) return undefined;
+  const label = option.label.trim();
+  if (!label) return title;
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const token = new RegExp(`(?:^|[\\s:(—–-])${escaped}(?:$|[\\s:),.—–-])`, "i");
+  return token.test(title) ? title : `${label}: ${title}`;
 }
 
 let observer: ResizeObserver | null = null;
@@ -354,7 +368,7 @@ onDestroy(() => {
       aria-checked={option.value === value}
       tabindex={option.value === value ? 0 : -1}
       title={option.title}
-      aria-label={option.title}
+      aria-label={accessibleLabel(option)}
       bind:this={buttons[i]}
       on:click={() => onClick(option.value)}>{option.label}</button>
   {/each}

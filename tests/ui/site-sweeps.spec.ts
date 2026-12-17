@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { fixtureFile, readRecording, type RecordedResponse } from "./offline";
 
 /** The player's product pill, which names an open radar and says when its sweep was scanned. */
-const productPill = (page: Page) => page.locator("button[aria-haspopup='menu']:visible").first();
+const productPill = (page: Page) => page.getByRole("button", { name: /Choose the radar product$/ });
 
 /**
  * Site mode: a radar's mark on the flat map opens that radar's own sweep,
@@ -517,7 +517,7 @@ test.describe("with the radars' marks on", () => {
       const slider = document.querySelector("[role=slider][aria-label='Radar timeline']")!;
       const seen = { steps: [] as string[], played: [] as string[], scans: [] as string[], none: [] as string[] };
       (window as any).seen = seen;
-      const pill = document.querySelector("button[aria-haspopup=menu]")!;
+      const pill = document.querySelector("button[aria-haspopup=dialog][aria-label$='Choose the radar product']")!;
       const note = () => {
         const step = slider.getAttribute("aria-valuetext");
         const time = pill.getAttribute("title")?.match(/^Scanned (.+)$/)?.[1];

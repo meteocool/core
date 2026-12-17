@@ -25,7 +25,7 @@ async function columnFrames(page: Page): Promise<void> {
 
 async function choose(page: Page, name: RegExp): Promise<void> {
   await productControl(page).click();
-  await productMenu(page).getByRole("menuitemradio", { name }).click();
+  await productMenu(page).getByRole("radio", { name }).click();
   await expect(productMenu(page)).toBeHidden();
 }
 
@@ -41,9 +41,9 @@ test.beforeEach(async ({ page }) => {
 test("the menu lists the echo tops and VIL under their own heading", async ({ page }) => {
   await productControl(page).click();
   const group = productMenu(page).getByRole("group", { name: "Echo tops and VIL" });
-  await expect(group.getByRole("menuitemradio")).toHaveCount(4);
-  await expect(group.getByRole("menuitemradio").first()).toContainText("18 dBZ top");
-  await expect(group.getByRole("menuitemradio").last()).toContainText("VIL");
+  await expect(group.getByRole("radio")).toHaveCount(4);
+  await expect(group.getByRole("radio").first()).toContainText("18 dBZ top");
+  await expect(group.getByRole("radio").last()).toContainText("VIL");
 });
 
 test("an echo top's legend is in km, VIL's in kg/m², and a forecast step is read in dBZ again", async ({ page }) => {
