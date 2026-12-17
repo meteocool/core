@@ -470,12 +470,12 @@ vec4 rainbow(float deg) {
 /**
  * The glory a cloud of water drops shows round the point opposite the sun,
  * seen from above: a brighter middle and two faint rings, each blue inside
- * and red outside, 1.5 to 5 degrees out.
+ * and red outside, the first red 2.8 degrees out and the second 5.
  */
 vec3 glory(float deg) {
-  vec3 rings = vec3(bowBand(deg - 2.3, 0.4), bowBand(deg - 1.95, 0.4), bowBand(deg - 1.6, 0.4))
-    + 0.5 * vec3(bowBand(deg - 4.5, 0.5), bowBand(deg - 4.0, 0.5), bowBand(deg - 3.5, 0.5));
-  return rings + vec3(0.7, 0.68, 0.6) * bowBand(deg, 1.1);
+  vec3 rings = vec3(bowBand(deg - 2.8, 0.45), bowBand(deg - 2.3, 0.4), bowBand(deg - 1.85, 0.4))
+    + 0.55 * vec3(bowBand(deg - 5.0, 0.55), bowBand(deg - 4.45, 0.5), bowBand(deg - 3.95, 0.5));
+  return rings + vec3(0.75, 0.75, 0.7) * bowBand(deg, 1.1);
 }
 
 vec3 skyLight(vec3 p, float heightKm, float towardSun) {
@@ -531,8 +531,9 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
       vec4 bow = rainbow(deg);
       rain = rain * (1.0 + bow.a * bows) + sunshine * bow.rgb * (0.22 * bows);
     }
-    if (under < 1.0 && deg < 6.0) {
-      colour += sunshine * glory(deg) * (0.06 * bows * (1.0 - under) * (1.0 - smoothstep(6.5, 7.5, heightKm)));
+    // A quarter of the sun at its brightest: at less it was lost in the shading of the white cloud under it. Ice, up in an anvil, makes none.
+    if (under < 1.0 && deg < 7.0) {
+      colour += sunshine * glory(deg) * (0.25 * bows * (1.0 - under) * (1.0 - smoothstep(6.5, 7.5, heightKm)));
     }
   }
   colour = mix(colour, rain, under * 0.9);
