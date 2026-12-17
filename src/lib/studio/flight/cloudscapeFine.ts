@@ -62,6 +62,8 @@ const DETAIL_KM = 4.4;
 
 /** How coarse the radar's field is read for a cloud's outline, km: five voxels of a tile close by. */
 const SHAPE_KM = "1.25";
+/** How far the puffs push a cloud's sides out and in, km: an echo that ends at once is a wall, which nothing that only eats its edge makes a cloud of. */
+const BULGE_KM = "1.50";
 
 /**
  * How much cloud towards the sun a point at the cloud's lit edge is read as
@@ -304,6 +306,9 @@ float skyDensity(vec3 p, vec2 field) {
   // slow noise, differently at each height: a wall of echo becomes bulges.
   vec2 drift = skyNoises(w * vec3(0.17, 0.17, 0.3) + 3.1) - 0.5;
   vec3 from = p - vec3(drift * DRIFT_KM, 0.0) / uExtentKm;
+  // And by a quicker one, a mile from bulge to bulge: an echo read between few beams stands in columns, the same from its foot to its top.
+  vec2 bulge = skyNoises(w * vec3(0.55, 0.55, 0.75) + 7.7) - 0.5;
+  from.xy -= bulge * (${BULGE_KM} * (1.0 - skySheet(w.z))) / uExtentKm.xy;
   // How much of an anvil this height is, and how much anvil lies here: blown out from the echo, and worked out before.
   float sheet = skySheet(w.z);
   vec3 swell = vec3(0.0, 0.0, SWELL_KM / uExtentKm.z) * (1.0 - 0.8 * sheet);
@@ -364,7 +369,8 @@ float skyDensity(vec3 p, vec2 field) {
   // thinned to nothing. So a cloud is its echo with the coarse outline for
   // a skirt round it, which is where the puffs and billows cut deep.
   float core = skyFieldAt(lifted, skyLodOf(0.8)).x - 5.0;
-  float body = max(smoothstep(uLow - 12.0, uHigh - 3.0, max(pushed.x, core)) * max(pushed.y, sheet), anvil);
+  float echo = max(pushed.x, core);
+  float body = max(smoothstep(uLow - 12.0, uHigh - 3.0, echo) * max(pushed.y, sheet), anvil);
   body *= letDown;
   // The air above lets it no higher than the lid, and there it ends as a
   // surface too: rounded off, not cut. Over the strongest updrafts, told by
