@@ -327,12 +327,14 @@ float skyDensity(vec3 p, vec2 field) {
   float above = 1.0;
   vec2 falling = field;
   if (low) {
+    // The rain's outline as soft as the cloud's, and pushed about as it is: read as it was measured, it hangs in boxes.
+    falling = skyFieldAt(from, skyLodOf(1.0));
     lie = skyNoises(vec3(w.xy * 0.2, 1.7));
     float base = BASE_KM + 0.3 * (lie.x - 0.5);
     above = smoothstep(base - 0.1, base + 0.45, w.z);
     if (above < 1.0) {
       // Under the base, what falls out of the cloud above it: the echo just inside the base, a little weaker for the way down.
-      vec2 inside = skyField(vec3(p.xy, (BASE_KM + 0.6) / uExtentKm.z));
+      vec2 inside = skyFieldAt(vec3(from.xy, (BASE_KM + 0.6) / uExtentKm.z), skyLodOf(1.0));
       if (inside.x - 4.0 > falling.x) falling = vec2(inside.x - 4.0, inside.y);
     }
   }
@@ -353,7 +355,7 @@ float skyDensity(vec3 p, vec2 field) {
     vec4 down = mix(vec4(1.0), smoothstep(0.2, 2.6, left), uBare);
     letDown = min(min(down.x, down.y), min(down.z, down.w));
   }
-  // Under the base it is rain, where it falls: the echo as it is, not pushed about as the cloud is.
+  // Under the base it is rain, where it falls.
   float rain = above < 1.0 ? rainShaft(w, falling, above) * letDown : 0.0;
   if (above <= 0.0) return rain;
 
