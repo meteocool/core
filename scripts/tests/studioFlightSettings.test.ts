@@ -18,6 +18,11 @@ test("a first flight has no sundogs, and one switched to them keeps them", () =>
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, sundogs: true })).sundogs, true);
 });
 
+test("a first flight has no aircraft lights, and one switched to them keeps them", () => {
+  assert.equal(DEFAULT_SETTINGS.aircraftLights, false);
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, aircraftLights: true })).aircraftLights, true);
+});
+
 test("a setting kept is read back as it was kept", () => {
   assert.equal(readSettings(JSON.stringify({ radarBeams: true })).radarBeams, true);
 });

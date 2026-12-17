@@ -6,6 +6,8 @@
  * own modules' (physics.ts, damage.ts, cockpit.ts) and the Flyer's
  * (flyer.ts).
  */
+import { AIRLINER_LAMPS } from "./aircraftLights";
+import type { LampSet } from "./aircraftLights";
 import { AIRCRAFT_FILES } from "./assets";
 import type { AircraftFiles, AircraftId } from "./assets";
 import { COCKPIT_CONTROLS, EXHAUSTS, SEAT, WHEELS_BELOW_M } from "./cockpit";
@@ -63,6 +65,8 @@ export interface AircraftSpec {
   rollShakeMs: number;
   /** How much of its rudder goes with the roll by itself: the Flyer's is tied to the cradle that warps its wings. */
   rudderWithRoll: number;
+  /** Its lights for the night (aircraftLights.ts): none on one without electric lights. */
+  lamps: LampSet | null;
 }
 
 export const AIRCRAFT_SPECS: Readonly<Record<AircraftId, AircraftSpec>> = {
@@ -77,7 +81,7 @@ export const AIRCRAFT_SPECS: Readonly<Record<AircraftId, AircraftSpec>> = {
       // Far enough off a wreck that a fireball is a thing in the picture and not the picture.
       wreck: [70, 105], wreckClear: 6, overGroundM: 4,
     },
-    sinkWarning: { ms: 9, below: 762 }, warpAboveM: 300, tiltSpanM: 15, rollShakeMs: 70, rudderWithRoll: 0,
+    sinkWarning: { ms: 9, below: 762 }, warpAboveM: 300, tiltSpanM: 15, rollShakeMs: 70, rudderWithRoll: 0, lamps: AIRLINER_LAMPS,
   },
   flyer: {
     id: "flyer", files: AIRCRAFT_FILES.flyer, airframe: FLYER, structure: FLYER_STRUCTURE,
@@ -88,6 +92,6 @@ export const AIRCRAFT_SPECS: Readonly<Record<AircraftId, AircraftSpec>> = {
       cockpit: { yaw: 0, pitch: -4 }, outside: { yaw: 28, pitch: -12 }, distance: 18, range: [7, 300],
       wreck: [20, 28], wreckClear: 3, overGroundM: 2,
     },
-    sinkWarning: { ms: 2.5, below: 60 }, warpAboveM: 60, tiltSpanM: 8, rollShakeMs: 12, rudderWithRoll: 0.6,
+    sinkWarning: { ms: 2.5, below: 60 }, warpAboveM: 60, tiltSpanM: 8, rollShakeMs: 12, rudderWithRoll: 0.6, lamps: null,
   },
 };

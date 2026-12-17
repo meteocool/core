@@ -57,6 +57,7 @@ import type { StormMark } from "./marks";
 import { radarsOf, rayRuns } from "./radarRays";
 import { flightLight, lightOf, PAINTED_LIGHT, SUN_STEP, sunMoved } from "./light";
 import { nightLightOf } from "./night";
+import { beamOverGround, darkness, groundBeam, lampsInCloud, lampsNow, lampsShown } from "./aircraftLights";
 import { flightSettings } from "./settings";
 import { FlightWind, overGround, type Wind } from "./wind";
 import { sunReaching } from "./shade";
@@ -389,6 +390,8 @@ export interface Sight {
   quality: number;
   /** Whether the flight is on a phone or a tablet. */
   handheld: boolean;
+  /** How dark it is for aircraft's own lights, 0 to 1 (aircraftLights.ts): none by day, or with them off. */
+  lamps?: number;
 }
 
 /** How long a bonus earned is said, seconds. */
@@ -576,6 +579,8 @@ export class Pilot {
   /** And whether that sun is let set (night.ts). */
   private realNight = false;
   private cloudShadows = false;
+  /** Whether the aircraft's own lights come on in the dark (aircraftLights.ts). */
+  private aircraftLights = false;
   /** Where the real sun stood when the light was last made for it; null for the painted one. */
   private litBy: SunPlace | null = null;
   /** How much of the sun the clouds between it and the aircraft let through, 0 to 1; see `slow`. */
@@ -682,6 +687,7 @@ export class Pilot {
       this.realSun = settings.realSun;
       this.cloudShadows = settings.cloudShadows;
       this.realNight = settings.realNight;
+      this.aircraftLights = settings.aircraftLights;
       // Switched off, the aircraft flies in still air again at once.
       this.realWind = settings.realWind;
       if (!settings.realWind) this.wind.rest();
@@ -709,6 +715,7 @@ export class Pilot {
     this.keys.stop();
     this.unsubscribeSettings?.();
     this.unsubscribeSettings = null;
+    groundBeam.now = null;
     document.removeEventListener("visibilitychange", this.hidden);
     window.removeEventListener("pagehide", this.away);
     this.sound?.dispose();
@@ -2144,6 +2151,9 @@ export class Pilot {
     const fan = fanSpeed(state.spool, state.spool / IDLE_SPOOL, this.craft.fans);
     this.fanAngle = (this.fanAngle + Math.min(fan, FAN_SHOWN_DEG_S) * this.dt) % 360;
     const light = flightLight.now;
+    // The aircraft's own lights, in the dark, where it has any; the landing lights' pool for the ground's light to lay.
+    const lamps = this.aircraftLights ? lampsNow(this.craft.lamps, light, time, this.telemetry.gear, this.telemetry.radarAltitude, this.reducedMotion) : null;
+    groundBeam.now = view === "clean" ? null : beamOverGround(lamps, pose, eye);
     this.stage.setAircraft(view === "clean" ? null : {
       modelView: eye.modelView,
       fov: this.fov,
@@ -2174,6 +2184,7 @@ export class Pilot {
       cockpit: this.levers,
       fans: { angle: this.fanAngle, sweep: fan * FAN_EXPOSURE_S },
       ...wrecked,
+      lamps: lamps ? lampsShown(lamps) : undefined,
     }, outside || !this.craft.deck ? [] : this.screens);
     const sight = this.sight ?? (this.sight = {
       lon: 0, lat: 0, altitude: 0, attitude: { heading: 0, pitch: 0, roll: 0 }, modelView: eye.modelView, fov: this.fov, view, open: !this.craft.deck,
@@ -2196,6 +2207,7 @@ export class Pilot {
     sight.rain = this.telemetry.rain;
     sight.temperature = this.telemetry.temperature;
     sight.quality = this.sharpness.quality;
+    sight.lamps = this.aircraftLights ? darkness(light) : 0;
     this.telemetry.marks = view === "clean" ? [] : this.seen(eye, view === "cockpit");
     this.telemetry.rays = view === "clean" ? null : this.beams(eye, view === "cockpit");
 
@@ -2225,6 +2237,7 @@ export class Pilot {
       sky: this.telemetry.sky * toneLevel(light.craft.sky),
       // Trails form where the air is cold enough to freeze the exhaust at once, and show against clear sky.
       trails: { from: this.craft.exhausts, strength: Math.min(1, Math.max(0, (-38 - this.telemetry.temperature) / 6)) * (1 - cloud) },
+      lamps: lamps && view !== "clean" ? lampsInCloud(lamps) : undefined,
     }, this.reducedMotion ? null : lightning.glow);
   }
 

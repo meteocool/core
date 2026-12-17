@@ -50,12 +50,19 @@ export interface FlightSettings {
    * veil of ice round it. A trial, with no switch of its own yet.
    */
   sundogs: boolean;
+  /**
+   * The aircraft's own lights once it is dark: the flight deck lit, the
+   * navigation lights, the beacon and the strobes, the landing lights low
+   * down, and the other aircraft's lights (aircraftLights.ts). A trial,
+   * with no switch of its own yet; nothing without `realNight`.
+   */
+  aircraftLights: boolean;
 }
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
-  realNight: false, reuseClouds: false, realWind: false, sundogs: false,
+  realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false,
 };
 
 /** What the settings are kept under. */

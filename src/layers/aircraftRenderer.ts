@@ -36,6 +36,7 @@ import type { WindowPane } from "../lib/studio/flight/glass";
 import type { Vec3 } from "../lib/studio/flight/view";
 import { fetchAsset, forgetAsset } from "../lib/studio/flight/assets";
 import type { AircraftFiles } from "../lib/studio/flight/assets";
+import type { LampsShown } from "../lib/studio/flight/aircraftLights";
 
 /** How the aircraft is seen this frame. */
 export interface AircraftView {
@@ -116,6 +117,13 @@ export interface AircraftView {
   lost?: Readonly<Record<string, ArrayLike<number> | null>>;
   /** What burns and bursts on and round it; nothing where not said. */
   effects?: AircraftEffects;
+  /**
+   * Its own lights, once it is dark (lib/studio/flight/aircraftLights.ts):
+   * from the seat the flood on the flight deck and the screens turned down,
+   * from outside the lamps, each a point of light that lights the airframe
+   * round it. None where not said.
+   */
+  lamps?: LampsShown;
 }
 
 /**
@@ -198,9 +206,10 @@ uniform float uWarped;
 out vec3 vNormal;
 out vec2 vUv;
 out float vFar;
-#if defined(BROKEN) || defined(GLASS)
-// Where the point is on the model as it was built, and from the eye.
+// Where the point is on the model as it was built.
 out vec3 vPlace;
+#if defined(BROKEN) || defined(GLASS)
+// And from the eye.
 out vec3 vSeen;
 #endif
 void main() {
@@ -219,8 +228,8 @@ void main() {
   }
   vec4 seen = uModelView * bent;
   vFar = length(seen.xyz);
-#if defined(BROKEN) || defined(GLASS)
   vPlace = place.xyz;
+#if defined(BROKEN) || defined(GLASS)
   vSeen = seen.xyz;
 #endif
   gl_Position = uProjection * seen;
@@ -351,8 +360,16 @@ uniform vec3 uSkyTone;
 uniform float uThrough;
 // Light from a lightning strike, on every face alike.
 uniform vec3 uFlash;
-#if defined(BROKEN) || defined(GLASS)
+// A lamp's light on what is near the eye: the flight deck's flood, none where it is not on.
+uniform vec3 uFlood;
+// The aircraft's own lamps, as many as uLamps: where each is and how far it lights (w), its colour now, which way it shines and
+// the cosine of how far off that it still does (w, below -1 for all round).
+uniform int uLamps;
+uniform vec4 uLampAt[MAX_LAMPS];
+uniform vec3 uLampColour[MAX_LAMPS];
+uniform vec4 uLampFace[MAX_LAMPS];
 in vec3 vPlace;
+#if defined(BROKEN) || defined(GLASS)
 in vec3 vSeen;
 uniform mat4 uModelView;
 float hash(vec2 p) {
@@ -495,6 +512,18 @@ void main() {
   // The sun through a thin skin is the sun's colour still, as far as it is more than the sky's light on that side.
   vec3 lit = uSkyTone * (uLighting.x + uLighting.z * max(-facing, 0.0))
     + uSunTone * (uLighting.y * max(facing, 0.0) + max(uLighting.y * uThrough - uLighting.z, 0.0) * max(-facing, 0.0));
+  // The flood lights what is within reach of the seat, and nothing out past the windows.
+  lit += uFlood * (1.0 - smoothstep(1.4, 3.5, vFar));
+  for (int i = 0; i < MAX_LAMPS; i += 1) {
+    if (i >= uLamps) break;
+    vec3 toward = uLampAt[i].xyz - vPlace;
+    float reach = uLampAt[i].w;
+    float apart = dot(toward, toward);
+    vec3 way = toward * inversesqrt(max(apart, 1e-6));
+    float near = 1.0 / (1.0 + apart / (reach * reach));
+    float within = smoothstep(uLampFace[i].w - 0.3, uLampFace[i].w, dot(-way, uLampFace[i].xyz));
+    lit += uLampColour[i] * (0.3 + 0.7 * max(dot(normalize(vNormal), way), 0.0)) * near * near * within;
+  }
 #ifdef BROKEN
   // How far the point is past each break, the ragged way a torn skin runs: positive is off the hull.
   float root = uBreaks.x + uBreaks.z * (noise(vPlace.xz * 2.6) * 2.0 - 1.0);
@@ -708,12 +737,14 @@ void main() {
 #endif
 }`;
 
-const WHOLE = "#version 300 es\n";
-const BROKEN = "#version 300 es\n#define BROKEN\n";
+/** The most lamps of its own an aircraft is drawn with. */
+const MAX_LAMPS = 12;
+const WHOLE = `#version 300 es\n#define MAX_LAMPS ${MAX_LAMPS}\n`;
+const BROKEN = `#version 300 es\n#define MAX_LAMPS ${MAX_LAMPS}\n#define BROKEN\n`;
 /** The most windows ice is drawn on, and the most edges of them all. */
 const MAX_PANES = 8;
 const MAX_EDGES = 64;
-const GLASS = `#version 300 es\n#define GLASS\n#define MAX_PANES ${MAX_PANES}\n#define MAX_EDGES ${MAX_EDGES}\n`;
+const GLASS = `#version 300 es\n#define MAX_LAMPS ${MAX_LAMPS}\n#define GLASS\n#define MAX_PANES ${MAX_PANES}\n#define MAX_EDGES ${MAX_EDGES}\n`;
 
 /** The cockpit's windows as the glass's shader takes them: as many as fit. */
 interface PackedWindows {
@@ -759,6 +790,50 @@ precision highp float;
 uniform vec4 uColour;
 out vec4 colour;
 void main() { colour = uColour; }`;
+
+/*
+ * The aircraft's lamps, seen from outside: a point each, its glare round it,
+ * drawn over the aircraft and hidden where the airframe is nearer. A lamp
+ * that shines one way only is seen from where it shines.
+ */
+const LAMP_VERTEX = `#version 300 es
+#define MAX_LAMPS ${MAX_LAMPS}
+uniform mat4 uModelView;
+uniform mat4 uProjection;
+uniform vec4 uLampAt[MAX_LAMPS];
+uniform vec3 uLampColour[MAX_LAMPS];
+uniform vec4 uLampFace[MAX_LAMPS];
+uniform float uLampGlare[MAX_LAMPS];
+// Pixels of the picture for one of a picture 720 high, and the largest point there may be; the cloud round it, per metre.
+uniform vec2 uPixel;
+uniform float uFog;
+out vec3 vColour;
+void main() {
+  int i = gl_VertexID;
+  vec3 at = uLampAt[i].xyz;
+  vec4 seen = uModelView * vec4(at, 1.0);
+  float far = length(seen.xyz);
+  // Where the eye is, in the aircraft's frame: the model-view only turns and moves.
+  vec3 eye = -transpose(mat3(uModelView)) * uModelView[3].xyz;
+  float within = smoothstep(uLampFace[i].w - 0.12, uLampFace[i].w + 0.04, dot(normalize(eye - at), uLampFace[i].xyz));
+  vColour = uLampColour[i] * within * exp(-uFog * far);
+  // A little towards the eye, so that the skin it sits in does not hide it.
+  seen.xyz *= max(far - 0.35, 0.05) / max(far, 1e-3);
+  gl_PointSize = max(vColour.r, max(vColour.g, vColour.b)) < 0.004 ? 0.0 : min(uPixel.x * uLampGlare[i], uPixel.y);
+  gl_Position = uProjection * seen;
+}`;
+
+const LAMP_FRAGMENT = `#version 300 es
+precision highp float;
+in vec3 vColour;
+out vec4 colour;
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  // A hot core, white where it is brightest, in a glare that fades to nothing at the point's edge.
+  float core = exp(-r * r * 90.0);
+  float glare = exp(-r * 5.0) * (1.0 - smoothstep(0.7, 1.0, r));
+  colour = vec4(vColour * glare * 0.7 + mix(vColour, vec3(max(vColour.r, max(vColour.g, vColour.b))), 0.6) * core * 1.6, 0.0);
+}`;
 
 /** How near and how far the aircraft is drawn from, metres: from a seat, and from outside. */
 const INSIDE_RANGE: [number, number] = [0.05, 150];
@@ -948,11 +1023,13 @@ uniform vec4 uPart;
 out vec3 vNormal;
 out vec2 vUv;
 out float vFar;
+out vec3 vPlace;
 void main() {
   vNormal = vec3(0.0, 0.0, 1.0);
   vUv = mix(uPart.xy, uPart.zw, aUv);
   // The first coordinate counts the corner, one step of 65535 each.
-  vec4 seen = uModelView * vec4(uCorners[int(aPosition.x * 65535.0 + 0.5)], 1.0);
+  vPlace = uCorners[int(aPosition.x * 65535.0 + 0.5)];
+  vec4 seen = uModelView * vec4(vPlace, 1.0);
   vFar = length(seen.xyz);
   gl_Position = uProjection * seen;
 }`;
@@ -984,6 +1061,14 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
   /* Made when first needed, and by most flights never: the shader of an aircraft in pieces, and what burns. */
   let torn: WebGLProgram | null = null;
   let glass: WebGLProgram | null = null;
+  let lampProgram: WebGLProgram | null = null;
+  const lampVao = context.createVertexArray()!;
+  /** The lamps' numbers as the shaders take them, kept and refilled. */
+  const lampAt = new Float32Array(MAX_LAMPS * 4);
+  const lampColour = new Float32Array(MAX_LAMPS * 3);
+  const lampFace = new Float32Array(MAX_LAMPS * 4);
+  const lampGlare = new Float32Array(MAX_LAMPS);
+  let lampCount = 0;
   /*
    * The picture behind the windows, copied before the aircraft is drawn, for
    * water on the glass to bend: made when first wet. At half the picture's
@@ -1146,7 +1231,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     gl.uniform1i(uniform(screen, "uTextured"), 1);
     gl.uniform1f(uniform(screen, "uOpacity"), 1);
     gl.uniform3f(uniform(screen, "uLight"), 0, 0, 1);
-    gl.uniform3f(uniform(screen, "uLighting"), ...SCREEN_LIGHTING);
+    gl.uniform3f(uniform(screen, "uLighting"), SCREEN_LIGHTING[0] * (view.lamps?.screens ?? 1), SCREEN_LIGHTING[1], SCREEN_LIGHTING[2]);
     gl.uniform3f(uniform(screen, "uSunTone"), ...WHITE);
     gl.uniform3f(uniform(screen, "uSkyTone"), ...WHITE);
     gl.uniform3f(uniform(screen, "uFlash"), 0, 0, 0);
@@ -1214,7 +1299,10 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
   };
 
   /** What the aircraft drawn now is drawn with, for what draws its meshes: kept, never made anew. */
-  const drawing = { view: null as unknown as AircraftView, broken: false, glare: 0, flash: 0, fogLight: 1, sweep: 0, calls: 0 };
+  const drawing = {
+    view: null as unknown as AircraftView, broken: false, glare: 0, flash: 0, fogLight: 1, sweep: 0, calls: 0, enclosed: false,
+    lampView: new Float32Array(16),
+  };
 
   // What every mesh is drawn with alike, for whichever shader draws it.
   function prepare(using: WebGLProgram): void {
@@ -1230,6 +1318,56 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     if (warp) webgl.uniform4f(uniform(using, "uWarp"), warp.inner, warp.tip, warp.front, warp.rear);
     // The cloud the aircraft goes from sight in is the one round the eye, lit as the sky has it: grey in a storm, not white (cloudColour).
     webgl.uniform4f(uniform(using, "uFog"), 0.86 * fogLight, 0.89 * fogLight, 0.92 * fogLight, view.inside ? 0 : view.fog ?? 0);
+    // From a closed flight deck the flood and none of the lamps outside; from outside the lamps.
+    const flood = drawing.enclosed ? view.lamps?.flood : undefined;
+    webgl.uniform3f(uniform(using, "uFlood"), flood?.[0] ?? 0, flood?.[1] ?? 0, flood?.[2] ?? 0);
+    const lamps = drawing.enclosed ? 0 : lampCount;
+    webgl.uniform1i(uniform(using, "uLamps"), lamps);
+    if (lamps) {
+      webgl.uniform4fv(uniform(using, "uLampAt"), lampAt);
+      webgl.uniform3fv(uniform(using, "uLampColour"), lampColour);
+      webgl.uniform4fv(uniform(using, "uLampFace"), lampFace);
+    }
+  }
+
+  /** The lamps of `view` into the arrays the shaders take. */
+  function packLamps(view: AircraftView): void {
+    const lamps = view.lamps?.lamps ?? [];
+    lampCount = Math.min(lamps.length, MAX_LAMPS);
+    for (let i = 0; i < lampCount; i++) {
+      const { at, colour, face, spread, reach, glare } = lamps[i];
+      lampAt.set([at[0], at[1], at[2], reach], i * 4);
+      lampColour.set(colour, i * 3);
+      lampFace.set([face[0], face[1], face[2], spread], i * 4);
+      lampGlare[i] = glare;
+    }
+  }
+
+  /** From outside, the lamps themselves, over the aircraft and behind what of it is nearer. */
+  function drawLamps(view: AircraftView, height: number): void {
+    const gl = context;
+    if (!lampCount || drawing.enclosed) return;
+    lampProgram ??= compile(context, LAMP_VERTEX, LAMP_FRAGMENT);
+    const using = lampProgram;
+    gl.useProgram(using);
+    drawing.lampView.set(view.modelView);
+    gl.uniformMatrix4fv(uniform(using, "uModelView"), false, drawing.lampView);
+    gl.uniformMatrix4fv(uniform(using, "uProjection"), false, projection);
+    gl.uniform4fv(uniform(using, "uLampAt"), lampAt);
+    gl.uniform3fv(uniform(using, "uLampColour"), lampColour);
+    gl.uniform4fv(uniform(using, "uLampFace"), lampFace);
+    gl.uniform1fv(uniform(using, "uLampGlare"), lampGlare);
+    const largest = (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1];
+    gl.uniform2f(uniform(using, "uPixel"), Math.max(height / 720, 0.5), largest);
+    gl.uniform1f(uniform(using, "uFog"), view.fog ?? 0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.depthFunc(gl.LEQUAL);
+    gl.bindVertexArray(lampVao);
+    gl.drawArrays(gl.POINTS, 0, lampCount);
+    drawing.calls++;
+    gl.depthFunc(gl.LESS);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
   function place(into: Frame, moved?: ArrayLike<number>): Frame {
@@ -1386,6 +1524,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     // A blast lights what is round it for as long as it flashes.
     const glare = view.effects ? blastGlare(view.effects) : 0;
     const enclosed = view.inside && !open;
+    drawing.enclosed = enclosed;
+    packLamps(view);
     skyLighting(enclosed ? INSIDE_LIGHTING : OUTSIDE_LIGHTING, view.sunlight, view.daylight, lighting);
     const flash = Math.min(Math.max(view.lightning ?? 0, 0), 1) * (enclosed ? LIGHTNING_INSIDE : LIGHTNING_OUTSIDE);
     drawing.broken = broken;
@@ -1445,6 +1585,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     if (onGlass) glass ??= compile(context, GLASS + VERTEX, GLASS + FRAGMENT);
     const clear = onGlass && glass ? glass : shader;
     prepare(clear);
+    // The flood is not thrown back by the windows: the night outside stays as dark as it is.
+    webgl.uniform3f(uniform(clear, "uFlood"), 0, 0, 0);
     if (onGlass && glass) {
       webgl.uniform1f(uniform(glass, "uTime"), onGlass.time);
       webgl.uniform1f(uniform(glass, "uSpeed"), onGlass.speed);
@@ -1475,6 +1617,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     webgl.enable(webgl.BLEND);
     webgl.depthMask(false);
     pass(false, clear);
+    drawLamps(view, height);
     // What burns, over the aircraft and behind whatever of it is nearer.
     if (view.effects && (view.effects.fires.length || view.effects.blasts.length)) {
       effects ??= makeEffectsPass(context, (vertex, fragment) => compile(context, vertex, fragment));
@@ -1551,9 +1694,11 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       screenTextures.clear();
       for (const buffer of screenBuffers) context.deleteBuffer(buffer);
       context.deleteVertexArray(screenVao);
-      for (const each of [program, veil, screen, torn, glass]) if (each) context.deleteProgram(each);
+      for (const each of [program, veil, screen, torn, glass, lampProgram]) if (each) context.deleteProgram(each);
+      context.deleteVertexArray(lampVao);
       torn = null;
       glass = null;
+      lampProgram = null;
       forgetBehind();
       effects?.dispose();
       effects = null;

@@ -29,6 +29,8 @@
 import { perspective } from "../lib/studio/flight/view";
 import type { Vec3 } from "../lib/studio/flight/view";
 import { cloudColour, cloudLight } from "../lib/studio/flight/glass";
+import { BEAM_GLSL, CLOUD_FLASHES } from "../lib/studio/flight/aircraftLights";
+import type { LampsInCloud } from "../lib/studio/flight/aircraftLights";
 
 /** One kind of thing falling past: how many, how long and thick a streak, what colour. */
 interface Fall {
@@ -90,7 +92,21 @@ export interface WeatherView {
   sky?: number;
   /** Condensation trails: where each begins, in the aircraft's frame, and how much of one there is, 0 to 1. */
   trails: { from: Vec3[]; strength: number };
+  /** The aircraft's own lights in the dark (lib/studio/flight/aircraftLights.ts), lighting the cloud and the rain round it; none where not said. */
+  lamps?: LampsInCloud;
 }
+
+/**
+ * How bright the landing lights' beam is in cloud, and a flash of the
+ * strobes or the beacon, as lights: a white-out ahead in thick cloud, and a
+ * flash round the aircraft.
+ */
+const BEAM_STRENGTH = 1000;
+const FLASH_STRENGTH = 75;
+
+/** How far through cloud and through rain the eye sees, metres: what the aircraft's lights are scattered by. As pilot.ts has them. */
+const CLOUD_SEEN_M = 45;
+const RAIN_SEEN_M = 320;
 
 const STREAK_VERTEX = `#version 300 es
 uniform mat4 uModelView;
@@ -265,6 +281,64 @@ uniform vec4 uColour;
 out vec4 colour;
 void main() { colour = uColour; }`;
 
+/*
+ * The aircraft's own lights in the cloud round it: for each pixel, the light
+ * the cloud along its ray scatters back to the eye from the landing lights'
+ * beam and from the flashes of the beacon and the strobes, each step's light
+ * dimmed by the cloud on its way to the step and on to the eye. The steps
+ * are taken for each light where its ray passes nearest it, closer together
+ * there (by equal turns of the angle the light sees the ray at): the fall of
+ * a light with the square of its distance is then summed exactly, and what
+ * is left changes slowly enough that a few steps, a little shifted from
+ * pixel to pixel, show neither steps nor grain, from the seat or from
+ * outside.
+ */
+const GLOW_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vAt;
+uniform mat4 uModelView;
+// The lens: how far across and up the picture's edges are, for a metre ahead.
+uniform vec2 uLens;
+uniform vec3 uEye;
+// How much the cloud and rain round the eye scatter, per metre.
+uniform float uThick;
+uniform vec3 uBeamFrom;
+uniform vec3 uBeamAxis;
+uniform vec3 uBeamColour;
+uniform int uFlashes;
+uniform vec3 uFlashAt[${CLOUD_FLASHES}];
+uniform vec3 uFlashColour[${CLOUD_FLASHES}];
+out vec4 colour;
+${BEAM_GLSL}
+// The light a light at \`at\` puts on the ray to \`reach\` metres, against its own strength: by its beam's share if \`beam\`;
+// \`soft\` square metres keep it finite where the ray passes through the light.
+float scattered(vec3 way, float reach, float shift, vec3 at, float soft, bool beam, int steps) {
+  float nearest = dot(at - uEye, way);
+  float h = sqrt(dot(uEye + way * nearest - at, uEye + way * nearest - at) + soft);
+  float from = atan(-nearest / h);
+  float to = atan((reach - nearest) / h);
+  float sum = 0.0;
+  for (int i = 0; i < steps; i += 1) {
+    float t = nearest + h * tan(mix(from, to, (float(i) + shift) / float(steps)));
+    vec3 d = uEye + way * t - at;
+    float r = length(d);
+    sum += (beam ? beamShare(dot(d, uBeamAxis) / max(r, 1e-3)) : 1.0) * exp(-uThick * (t + r));
+  }
+  return sum * (to - from) / (float(steps) * h);
+}
+void main() {
+  vec3 way = normalize(transpose(mat3(uModelView)) * vec3(vAt * uLens, -1.0));
+  float reach = min(5.0 / uThick, 600.0);
+  float shift = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec3 sum = vec3(0.0);
+  if (uBeamColour != vec3(0.0)) sum += uBeamColour * ${BEAM_STRENGTH.toFixed(1)} * scattered(way, reach, shift, uBeamFrom, 4.0, true, 16);
+  for (int k = 0; k < ${CLOUD_FLASHES}; k += 1) {
+    if (k >= uFlashes) break;
+    sum += uFlashColour[k] * ${FLASH_STRENGTH.toFixed(1)} * scattered(way, reach, shift, uFlashAt[k], 1.0, false, 6);
+  }
+  colour = vec4(sum * uThick, 0.0);
+}`;
+
 function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
   const program = gl.createProgram()!;
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
@@ -317,6 +391,10 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
   const bolt = compile(gl, BOLT_VERTEX, BOLT_FRAGMENT);
   const wash = compile(gl, FULL_VERTEX, WASH_FRAGMENT);
   const trail = compile(gl, TRAIL_VERTEX, TRAIL_FRAGMENT);
+  /* Made when first needed: only a flight with its lights on, in cloud, in the dark, needs it. */
+  let glow: WebGLProgram | null = null;
+  const flashAt = new Float32Array(CLOUD_FLASHES * 3);
+  const flashColour = new Float32Array(CLOUD_FLASHES * 3);
   // Nothing in it: the streaks and the wisps are made from their numbers alone.
   const empty = gl.createVertexArray()!;
   const boltArray = gl.createVertexArray()!;
@@ -370,6 +448,31 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     gl.drawArrays(gl.TRIANGLES, 0, kind.count * 6);
   };
 
+  /** The aircraft's lights in the cloud and rain round it, added to what is there. */
+  const lampsGlow = (view: WeatherView, lamps: LampsInCloud, thick: number, aspect: number) => {
+    glow ??= compile(gl, FULL_VERTEX, GLOW_FRAGMENT);
+    gl.useProgram(glow);
+    gl.uniformMatrix4fv(uniform(glow, "uModelView"), false, new Float32Array(view.modelView));
+    const up = Math.tan((view.fov * Math.PI) / 360);
+    gl.uniform2f(uniform(glow, "uLens"), up * aspect, up);
+    gl.uniform3f(uniform(glow, "uEye"), ...view.eye);
+    gl.uniform1f(uniform(glow, "uThick"), thick);
+    gl.uniform3f(uniform(glow, "uBeamFrom"), ...lamps.beam.from);
+    gl.uniform3f(uniform(glow, "uBeamAxis"), ...lamps.beam.axis);
+    gl.uniform3f(uniform(glow, "uBeamColour"), ...lamps.beam.colour);
+    const count = Math.min(lamps.flashes.length, CLOUD_FLASHES);
+    lamps.flashes.slice(0, count).forEach(({ at, colour }, i) => {
+      flashAt.set(at, i * 3);
+      flashColour.set(colour, i * 3);
+    });
+    gl.uniform1i(uniform(glow, "uFlashes"), count);
+    gl.uniform3fv(uniform(glow, "uFlashAt"), flashAt);
+    gl.uniform3fv(uniform(glow, "uFlashColour"), flashColour);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  };
+
   /** What goes past the eye: shreds of cloud, and rain, ice and hail in streaks. */
   const goingPast = (view: WeatherView, modelView: Float32Array, projection: Float32Array) => {
     gl.bindVertexArray(empty);
@@ -403,7 +506,11 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
       const lit = bolts.filter((each) => each.brightness > 0.01 && each.points.length > 1);
       const trailing = view.trails.strength > 0.01 && view.trails.from.length > 0;
       const past = !view.outside && (rain > 0.01 || hail > 0.01 || ice > 0.01 || wisps > 0.01);
-      if (!past && !lit.length && view.veil <= 0.003 && view.flash <= 0.003 && !trailing) return;
+      const thick = view.veil / CLOUD_SEEN_M + rain / RAIN_SEEN_M;
+      // Only while a lamp is lit: the beam, or a flash.
+      const shining = view.lamps && (view.lamps.flashes.length > 0 || Math.max(...view.lamps.beam.colour) > 0.001);
+      const lamps = shining && thick > 1e-4 ? view.lamps! : null;
+      if (!past && !lit.length && view.veil <= 0.003 && view.flash <= 0.003 && !trailing && !lamps) return;
       const aspect = begin();
       const modelView = new Float32Array(view.modelView);
       const projection = new Float32Array(perspective(view.fov, aspect, 0.3, 60_000));
@@ -450,6 +557,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
         gl.uniform4f(uniform(wash, "uColour"), colour[0] * strength, colour[1] * strength, colour[2] * strength, strength);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
+      if (lamps) lampsGlow(view, lamps, thick, aspect);
       if (past) goingPast(view, modelView, projection);
 
       gl.bindVertexArray(null);
@@ -471,7 +579,8 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     },
 
     dispose() {
-      for (const program of [streak, wisp, bolt, wash, trail]) gl.deleteProgram(program);
+      for (const program of [streak, wisp, bolt, wash, trail, glow]) if (program) gl.deleteProgram(program);
+      glow = null;
       gl.deleteVertexArray(empty);
       gl.deleteVertexArray(boltArray);
       gl.deleteBuffer(boltBuffer);

@@ -18,11 +18,15 @@ import { bindShadows, SHADOW_GLSL, shadowsIn } from "../../../layers/cloudShadow
 import { fogNear } from "../../../layers/flightGround";
 import { cameraOf } from "../../drawOrder";
 import { drapeAnchor } from "../../gpuBudget";
+import { BEAM_GLSL, groundBeam } from "./aircraftLights";
 import { flightLight } from "./light";
 import { townLights } from "./townLights";
 import { FLIGHT_WATER } from "./water";
 
 export const FLIGHT_GROUND_LIGHT = "flight-ground-light";
+
+/** The landing lights' colour on the ground: a little warm. */
+const POOL_COLOUR = [1, 0.94, 0.84] as const;
 
 const VERTEX = `#version 300 es
 out vec2 vAt;
@@ -49,8 +53,14 @@ uniform vec3 uLit;
 uniform vec3 uShaded;
 // The haze over the ground: from how near and to how far, where it begins on the ground, and how much of it.
 uniform vec4 uFog;
+// The aircraft's landing lights (aircraftLights.ts): where their beam starts from the eye and which way it goes, metres east, north
+// and up as drawn, and its colour at its brightness now; black while it is off.
+uniform vec3 uBeamFrom;
+uniform vec3 uBeamAxis;
+uniform vec3 uBeamColour;
 out vec4 colour;
 ${SHADOW_GLSL}
+${BEAM_GLSL}
 void main() {
   float depth = (texture(uDepth, vAt).r - uDepthRange.x) / (uDepthRange.y - uDepthRange.x);
   // The open sky.
@@ -59,6 +69,13 @@ void main() {
   vec3 from = (uRay + uRayRight * vAt.x + uRayUp * vAt.y) * away;
   float upM = uEyeUp.x + from.z * uEyeUp.y;
   vec3 light = mix(uShaded, uLit, sunThrough(from.xy + shadowFoot(upM)));
+  if (uBeamColour != vec3(0.0)) {
+    vec3 lamped = vec3(from.x, -from.y, from.z) * uEyeUp.y - uBeamFrom;
+    float apart = length(lamped);
+    // Up to the day's light and never past it, softly: near under the lights the ground is as bright as by day, and no brighter.
+    vec3 pool = uBeamColour * poolLight(apart, -lamped.z, dot(lamped, uBeamAxis) / max(apart, 1e-3));
+    light += (1.0 - light) * (1.0 - exp(-pool));
+  }
   // Haze is lit all the way to the eye, not only where it ends: what of the pixel is haze is left as it is.
   float thick = uFog.y / (uFog.y - uFog.x) * (1.0 - uFog.x / max(away, 1e-9));
   float haze = thick > uFog.z ? pow(clamp((thick - uFog.z) / (1.0 - uFog.z), 0.0, 1.0), 2.0) * uFog.w : 0.0;
@@ -210,6 +227,11 @@ function makeGroundLight(): CustomLayerInterface {
         gl.uniform2f(at("uEyeUp"), eyeZ * metres, metres);
         gl.uniform3f(at("uLit"), ...lit);
         gl.uniform3f(at("uShaded"), ...shaded);
+        const beam = groundBeam.now;
+        gl.uniform3f(at("uBeamFrom"), ...beam?.from ?? [0, 0, 0]);
+        gl.uniform3f(at("uBeamAxis"), ...beam?.axis ?? [1, 0, 0]);
+        const strength = beam?.strength ?? 0;
+        gl.uniform3f(at("uBeamColour"), POOL_COLOUR[0] * strength, POOL_COLOUR[1] * strength, POOL_COLOUR[2] * strength);
         const { transform } = map._camera;
         const near = fogNear(transform.getCameraAltitude() * transform.pixelsPerMeter, transform.pitch, transform.nearZ, options.farZ);
         const share = transform.pitch < 60 ? 0 : transform.pitch < 70 ? (transform.pitch - 60) / 10 : 1;

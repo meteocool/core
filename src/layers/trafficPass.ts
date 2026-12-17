@@ -44,13 +44,16 @@ import type { OtherAircraft } from "../lib/studio/flight/airspace/traffic";
 import { GEAR_DOWN, ON_GROUND } from "../lib/studio/flight/airspace/wire";
 import { blankChaseView, ChaseCamera, CLOSE_UP_FOV, CloseUpLook, lostBits, ModelChoice } from "../lib/studio/flight/airspace/closeUp";
 import type { AircraftRenderer } from "./aircraftRenderer";
+import { lampSeen, TRAFFIC_LAMPS } from "../lib/studio/flight/aircraftLights";
 
 type Vec3 = [number, number, number];
 
 /** Floats an instance of the model or the silhouette takes: where (3), its forward and right (3 each), how much is seen, gear down, what of it is gone. */
 const INSTANCE_FLOATS = 12;
-/** Floats a light takes: where (3), how bright (1), a number of its own (1). */
+/** Floats a light takes: where (3), how bright (1), a number of its own (1), and as its whole part which lamp it is (`TRAFFIC_LAMP`). */
 const LIGHT_FLOATS = 5;
+/** The most lamps an aircraft shows by night besides its strobe (`TRAFFIC_LAMPS`). */
+const LAMPS_EACH = TRAFFIC_LAMPS.length;
 /** The lenses' near and far, metres: the models', the silhouettes', and the lights', contrails' and fires'. */
 const MODEL_RANGE: [number, number] = [3, MODEL_M * 1.3];
 const SILHOUETTE_RANGE: [number, number] = [40, SILHOUETTE_M * 1.3];
@@ -127,25 +130,41 @@ uniform mat4 uWorldView;
 uniform mat4 uProjection;
 uniform float uTime;
 uniform float uPixel;
-out float vBright;
+out vec3 vBright;
 void main() {
   vec4 seen = uWorldView * vec4(aAt, 1.0);
   // A white flash about once a second, two quick ones, each aircraft at its own moment; and a dim glint between.
-  float phase = fract(uTime * 1.05 + aLight.y * 0.618);
+  float own = fract(aLight.y);
+  int lamp = int(aLight.y - own + 0.5);
+  float phase = fract(uTime * 1.05 + own * 0.618);
   float flash = phase < 0.05 ? 1.0 : (phase > 0.12 && phase < 0.16 ? 0.8 : 0.0);
-  vBright = aLight.x * (0.3 + 0.7 * flash);
+  vBright = vec3(aLight.x * (0.3 + 0.7 * flash));
   gl_PointSize = uPixel * (flash > 0.0 ? 4.0 : 2.0);
+  // By night its own lamps as well (aircraftLights.ts TRAFFIC_LAMP): the navigation lights steady, red (1), green (2) and white (3),
+  // the red beacon (4) about once a second, and the strobes (5) as the flash above, with nothing between.
+  if (lamp == 5) {
+    vBright = vec3(aLight.x * flash);
+    gl_PointSize = uPixel * 4.0 * flash;
+  } else if (lamp == 4) {
+    float beat = fract(uTime + own * 0.37);
+    float on = beat < 0.14 ? 1.0 : 0.0;
+    vBright = vec3(1.0, 0.08, 0.04) * aLight.x * on;
+    gl_PointSize = uPixel * 3.0 * on;
+  } else if (lamp > 0) {
+    vBright = (lamp == 1 ? vec3(1.0, 0.08, 0.04) : lamp == 2 ? vec3(0.1, 1.0, 0.45) : vec3(1.0)) * aLight.x * 0.8;
+    gl_PointSize = uPixel * 2.5;
+  }
   gl_Position = uProjection * seen;
 }`;
 
 const LIGHT_FRAGMENT = `#version 300 es
 precision highp float;
-in float vBright;
+in vec3 vBright;
 out vec4 colour;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
-  float a = vBright * (1.0 - smoothstep(0.4, 1.0, r));
-  colour = vec4(vec3(a), a);
+  vec3 a = vBright * (1.0 - smoothstep(0.4, 1.0, r));
+  colour = vec4(a, max(a.r, max(a.g, a.b)));
 }`;
 
 const TRAIL_VERTEX = `#version 300 es
@@ -313,6 +332,7 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
   let models = new Float32Array(0);
   let silhouettes = new Float32Array(0);
   let lights = new Float32Array(0);
+  let lamps = new Float32Array(0);
   let segments = new Float32Array(0);
   const sprites = new Float32Array(MAX_SPRITES * SPRITE_FLOATS);
   const slotSprites = Array.from({ length: BURNING_MOST }, (_, i) => sprites.subarray(
@@ -332,6 +352,8 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
   const farProjection = new Float32Array(16);
   const head: Vec3 = [0, 0, 0];
   const origin: Vec3 = [0, 0, 0];
+  const lampForward: Vec3 = [0, 0, 0];
+  const lampRight: Vec3 = [0, 0, 0];
   let sky: Sky | null = null;
   let warmer = 0;
 
@@ -363,6 +385,7 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
     models = new Float32Array(capacity * INSTANCE_FLOATS);
     silhouettes = new Float32Array(capacity * INSTANCE_FLOATS);
     lights = new Float32Array(capacity * LIGHT_FLOATS);
+    lamps = new Float32Array(capacity * LIGHT_FLOATS * LAMPS_EACH);
   }
 
   function meshGl(context: WebGL2RenderingContext, mesh: LightMesh): MeshGl {
@@ -539,6 +562,8 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
       origin[1] = sky.north(sight.lat);
       origin[2] = sky.up(sight.altitude);
       const fog = sight.cloud / CLOUD_SEEN_M + sight.rain / RAIN_SEEN_M;
+      // How dark it is for the aircraft's own lamps (lib/studio/flight/aircraftLights.ts): none by day, nor without them.
+      const dark = sight.lamps ?? 0;
       warmer = warmerThanStandard(sight.temperature, sight.altitude);
       const budget = budgetFor(sight.quality, sight.handheld);
 
@@ -569,6 +594,7 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
       let modelCount = 0;
       let silhouetteCount = 0;
       let lightCount = 0;
+      let lampCount = 0;
       let segmentCount = 0;
       let burningCount = 0;
       let labelCount = 0;
@@ -610,6 +636,31 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
           const fadeIn = kind === AS_SILHOUETTE ? smooth((far - LIGHT_FROM_M) / (SILHOUETTE_M - LIGHT_FROM_M)) : 1;
           lights[at + 3] = seen * fadeIn * (1 - smooth((far - 300_000) / 100_000));
           lights[at + 4] = own;
+        }
+        // By night, a model or a silhouette shows its lamps too, each where it is on it and only from where it shines.
+        if (dark > 0 && (kind === AS_MODEL || kind === AS_SILHOUETTE)) {
+          axesOf(shown.heading, shown.pitch, shown.roll, lampForward, lampRight);
+          const [f, r] = [lampForward, lampRight];
+          const d: Vec3 = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
+          for (const lamp of TRAFFIC_LAMPS) {
+            const [x, y, z] = [lamp.at[0] * model.extent[0], lamp.at[1] * model.extent[1], lamp.at[2] * model.extent[2]];
+            const n = north[i] + f[0] * x + r[0] * y + d[0] * z;
+            const e = east[i] + f[1] * x + r[1] * y + d[1] * z;
+            const w = down[i] + f[2] * x + r[2] * y + d[2] * z;
+            // The way to the eye, in the other aircraft's own frame.
+            const apart = Math.hypot(n, e, w) || 1;
+            const toEye: Vec3 = [
+              -(f[0] * n + f[1] * e + f[2] * w) / apart, -(r[0] * n + r[1] * e + r[2] * w) / apart, -(d[0] * n + d[1] * e + d[2] * w) / apart,
+            ];
+            const bright = seen * dark * lampSeen(lamp.face, lamp.spread, toEye);
+            if (bright < 0.01) continue;
+            const at = lampCount++ * LIGHT_FLOATS;
+            lamps[at] = n;
+            lamps[at + 1] = e;
+            lamps[at + 2] = w;
+            lamps[at + 3] = bright;
+            lamps[at + 4] = lamp.kind + own;
+          }
         }
         if (strength > 0.01 || kept.trail.count > 1) {
           head[0] = north[i];
@@ -701,6 +752,21 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
           drawn.drawCalls += 1;
         }
         context.depthMask(false);
+      }
+      // By night their lamps, over them: each from where it shines.
+      if (lampCount) {
+        context.disable(context.DEPTH_TEST);
+        context.useProgram(p.light);
+        context.uniformMatrix4fv(uniform(p.light, "uWorldView"), false, worldView);
+        context.uniformMatrix4fv(uniform(p.light, "uProjection"), false, farProjection);
+        context.uniform1f(uniform(p.light, "uTime"), seconds % 1000);
+        context.uniform1f(uniform(p.light, "uPixel"), Math.max(1, context.drawingBufferHeight / 720));
+        upload(context, lightGl!, lamps, lampCount, LIGHT_FLOATS);
+        context.bindVertexArray(lightGl!.vao);
+        context.drawArrays(context.POINTS, 0, lampCount);
+        drawn.drawCalls += 1;
+        // As the models left it, for what is drawn after them.
+        context.enable(context.DEPTH_TEST);
       }
 
       // What burns: the nearest few, and those forgotten that still do.
