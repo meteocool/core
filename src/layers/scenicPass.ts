@@ -973,6 +973,9 @@ export function layCoresLate(): void {
   layLate?.();
 }
 
+/** How much larger a picture is drawn each way where only a quarter of its rays are drawn at a time: half of what that saves goes into how sharp it is. */
+const WOVEN_LARGER = 1.5;
+
 export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | null = null): ScenicPass {
   const sunProgram = link(context, SUN_VERTEX, SUN_FRAGMENT);
   const layProgram = link(context, LAY_VERTEX, LAY_FRAGMENT);
@@ -1217,7 +1220,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     begin(mapWidth, mapHeight, scale, main) {
       // Every fourth ray of the same picture, where that will do: half as many points each way.
       weaving = main !== null && get(flightSettings).reuseClouds && weave.possible();
-      const apart = asideWithDepths(mapWidth, mapHeight, weaving ? scale / 2 : scale, weaving ? weave.turn() : null);
+      const apart = asideWithDepths(mapWidth, mapHeight, weaving ? Math.min(scale * WOVEN_LARGER, 1) / 2 : scale, weaving ? weave.turn() : null);
       if (!apart) return null;
       const { width, height } = apart;
       if (weaving && !apart.way) weaving = false;
