@@ -286,7 +286,17 @@ uniform vec4 uMapGrid;     // where in the map a place in the cube is: a scale a
 uniform vec3 uMapHeight;   // and a height: the map's floor, km, how many km it is high, and 1 if the cloud is in it at all
 float skyAnvilAt(vec3 p) {
   if (uMapHeight.z < 0.5) return 0.0;
-  return textureLod(uAnvilMap, vec3(p.xy * uMapGrid.xy + uMapGrid.zw, (p.z * uExtentKm.z - uMapHeight.x) / uMapHeight.y), 0.0).r;
+  // Read round, not straight from one texel to the next: they are a kilometre or two wide, and an anvil's underside
+  // would be folded like paper where they meet. A cubic spline over four by four of them, in four reads between texels.
+  vec2 size = vec2(textureSize(uAnvilMap, 0).xy);
+  vec2 at = (p.xy * uMapGrid.xy + uMapGrid.zw) * size - 0.5;
+  vec2 f = fract(at), f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0;
+  vec2 low = w0 + w1, high = 1.0 - low;
+  vec2 from = (floor(at) - 0.5 + w1 / low) / size, to = (floor(at) + 1.5 + w3 / high) / size;
+  float deep = (p.z * uExtentKm.z - uMapHeight.x) / uMapHeight.y;
+  return (textureLod(uAnvilMap, vec3(from, deep), 0.0).r * low.x + textureLod(uAnvilMap, vec3(to.x, from.y, deep), 0.0).r * high.x) * low.y
+    + (textureLod(uAnvilMap, vec3(from.x, to.y, deep), 0.0).r * low.x + textureLod(uAnvilMap, vec3(to, deep), 0.0).r * high.x) * high.y;
 }
 `;
 
@@ -1091,6 +1101,8 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
 
   // And where the last long step was that found none.
   float sought = near;
+  // Whether the ray came into the tile inside a cloud, as far as is known: from the tile next to it, where it met that cloud's surface.
+  bool came = near > 0.0;
 
   // Every long step, every short one, and a turn spent each time the ray goes back.
   for (float i = 0.0; i < uSteps + ${SKY_FINE.budget * 2}.0; i += 1.0) {
@@ -1108,6 +1120,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       skyFinePhase = false;
       skyLod = seekLod;
       if (skyDensity(p, field) <= 0.002) {
+        came = false;
         sought = t;
         t += dt;
         continue;
@@ -1134,6 +1147,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       }
     }
     if (density <= 0.002) {
+      came = false;
       clear += 1.0;
       if (refines && clear > ratio) fine = false;
       continue;
@@ -1143,6 +1157,19 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       gl_FragDepth = depthOf(p);
       wrote = true;
     }
+    if (came && lastFirm > 0.0) {
+      // Which way it faces is asked back there, or the cloud is lit as if it began at the tile's side: a fold along it.
+      for (float back = 0.15; back < 1.0; back += 0.15) {
+        vec3 before = p - direction * (back / kmPerT);
+        skyDensity(before, sampleField(before));
+        if (lastInside <= 0.05 || back > 0.8) {
+          faceSky(before);
+          break;
+        }
+      }
+      skyDensity(p, field);
+    }
+    came = false;
     vec3 colour = skyLight(p, p.z * uExtentKm.z, towardSun);
     if (tinted) {
       float dbz = columnMax(p);
