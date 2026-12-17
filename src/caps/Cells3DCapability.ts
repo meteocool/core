@@ -3620,6 +3620,10 @@ export default class Cells3DCapability extends Capability {
     if (this.gl && this.styleReady) this.applyDeckCredit(this.gl);
   }
 
+  moveCloudDeck(seconds: number): void {
+    this.cloudsLayer?.setDeckClock(seconds);
+  }
+
   /**
    * The deck's credit in the map's corner while it is drawn, which a flight
    * reads onto its own card of credits. The corner names a source only while

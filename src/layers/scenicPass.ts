@@ -8,8 +8,13 @@
  * is the map's, loaded by everyone who opens it, and none of this is.
  */
 import type { Cutaway } from "../lib/cellCutaway";
-import { DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_STEP_M, deckRanges, type CloudDeck } from "../lib/cloudDeck";
-import { bakeCloudNoise, NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
+import { DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_ICE_M, DECK_STEP_M, deckRanges, type CloudDeck } from "../lib/cloudDeck";
+import { cameraOf } from "../lib/drawOrder";
+import { NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
+import {
+  CIRRUS_STREAM_M_S, DECK_AROUND_LOD, DECK_NEAR_EASE, DECK_NEAR_M, DECK_REPEAT_M, DECK_SHAPE_GLSL, deckAcrossM, deckDrift, deckNoiseBytes,
+  EARTH_CIRCUMFERENCE_M,
+} from "../lib/studio/flight/deckShape";
 import { flightLight } from "../lib/studio/flight/light";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
@@ -263,11 +268,11 @@ void main() {
  * off fades into.
  */
 const DECK = {
-  steps: 24, top: "0.8", sunlit: "0.36", under: "0.74", veil: "0.97",
+  steps: 24, top: "0.8", sunlit: "0.28", under: "0.74", veil: "0.97",
   // How far down the deck's mipmaps the cirrus sheet's height is looked up: over 8 by 8 texels.
   sheetLod: 3,
   // How many metres of the deck hide about two thirds of what is behind it, and over how many its top and base fade, either side.
-  solidM: 100, softM: 150,
+  solidM: 70, softM: 150,
   // How deep cirrus is round its sheet, half of it either side, and over how many metres it fades into the clear air; how many times through it at most a step counts.
   veilM: DECK_DEPTHS[DECK_DEPTHS.length - 1].depthM, veilSoftM: 300, veilMost: "4.0",
   // Into how many pieces a step's part in the deck is cut: always as many, or where it is cut moves by a jump, a line across the picture.
@@ -282,6 +287,13 @@ const DECK = {
   hazeM: 70000,
   // How far off two thirds of what cloud hides is seen through: far off, it is gone into the haze.
   fadeM: 150000,
+  /* Near, the deck is cut into its shapes (flight/deckShape.ts), stepped
+     through this many times at most, the shortest step so many metres and
+     so much of how far off it is. And how far towards the sun the cloud is looked at for
+     its light and shade, metres. */
+  nearSteps: 80, nearest: [26, "0.009"], sunM: 170,
+  // The ring round the sun in an even veil of ice: how far from it, degrees, and how much more of the veil is seen in it.
+  halo: { deg: 22, more: "0.45" },
 } as const;
 
 /**
@@ -301,23 +313,46 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 float fibres(vec2 metres, float footprint) {
-  // Along, west-south-west to east-north-east, and across.
+  // Along, west-south-west to east-north-east, and across; streaming along themselves.
   vec2 p = mat2(0.94, 0.34, -0.34, 0.94) * metres;
   // Each set of fibres fades to its mean where a pixel spans more than it is across, far off, or it would sparkle.
+  p.x -= uStream;
   float coarse = mix(0.5, noise(p / vec2(30000.0, 4000.0)), 1.0 - smoothstep(1500.0, 6000.0, footprint));
   float fine = mix(0.5, noise(p / vec2(9000.0, 1200.0) + 17.0), 1.0 - smoothstep(400.0, 1600.0, footprint));
-  return mix(0.2, 1.8, smoothstep(0.2, 0.8, 0.65 * coarse + 0.35 * fine));
+  // And single threads, close to: what goes past an aircraft in them.
+  float thread = mix(0.5, noise(p / vec2(2600.0, 170.0) + 41.0), 1.0 - smoothstep(60.0, 240.0, footprint));
+  return mix(0.2, 1.8, smoothstep(0.2, 0.8, 0.6 * coarse + 0.3 * fine + 0.1 * thread)) * mix(0.75, 1.25, thread);
+}
+/*
+ * The fibres as an even veil has them, hardly, and as broken cirrus does, by
+ * the sort of cloud there (kind); drawn out downwind with height (up, metres
+ * over the middle of the sheet), as ice falling out of them is left behind:
+ * a trail seen from the side hangs from its head.
+ */
+float strands(vec2 metres, float up, vec2 kind, float footprint) {
+  float streaked = max(kind.x, 1.0 - smoothstep(0.6, 0.98, kind.y));
+  return mix(1.0, fibres(metres - up * vec2(2.6, -0.9), footprint), 0.35 + 0.65 * streaked);
 }`;
 
-/** MapLibre's Earth, round which a Mercator unit is so many metres. */
-const EARTH_CIRCUMFERENCE_M = 2 * Math.PI * 6371008.8;
+/** A number as GLSL's floats are written. */
+const f = (value: number): string => (Number.isInteger(value) ? value.toFixed(1) : String(value));
 
 const DECK_FRAGMENT = `#version 300 es
 precision highp float;
-uniform sampler2D uDeck;
+precision highp sampler3D;
+in vec2 vAt;
+uniform sampler2D uDeck;   // cloud of water in the first two channels, of ice in the last two: lib/cloudDeck.ts deckMosaic
+uniform sampler2D uKind;   // what sort of cloud it is: lib/cloudDeck.ts deckKinds
+uniform sampler3D uNoise;  // what its shapes near the eye are cut with: flight/cloudNoise.ts
+// The eye in the box, and the rays through the picture's corners from it: where each begins, from the eye, and how far it goes.
+uniform vec3 uEye;
+uniform vec3 uStart[4];    // bottom left, bottom right, top left, top right
+uniform vec3 uRay[4];
+uniform vec3 uEyeM;        // the eye in the noise, metres, the wind's drift and all
+uniform float uStream;     // how far cirrus's fibres have streamed along themselves, metres
+uniform float uNearSteps;
 uniform sampler2D uRange;  // where the deck's tops reach: lib/cloudDeck.ts deckRanges
 uniform float uRangeTop;   // its coarsest level
-uniform mat4 uInverse;
 uniform mat4 uForward;
 uniform vec2 uViewport;
 uniform vec2 uDepthRange;
@@ -336,10 +371,10 @@ uniform float uCirrus;
 out vec4 colour;
 ${DECK_BASE_GLSL}
 ${FIBRES_GLSL}
+${DECK_SHAPE_GLSL}
 
-vec3 unproject(vec2 ndc, float z) {
-  vec4 p = uInverse * vec4(ndc, z, 1.0);
-  return p.xyz / p.w;
+vec3 cornered(vec3 corner[4], vec2 at) {
+  return mix(mix(corner[0], corner[1], at.x), mix(corner[2], corner[3], at.x), at.y);
 }
 
 // How many metres a box unit upwards is at a point of it: its latitude's cosine is one over the cosh of its Mercator y.
@@ -366,7 +401,7 @@ vec3 inMetres(vec3 way, vec3 at) {
  * off, from a level's texels tens of kilometres across, a block of cloud
  * with straight sides on the horizon.
  */
-vec2 splineAt(vec2 uv, float level) {
+vec4 splineAt(vec2 uv, float level) {
   vec2 size = vec2(textureSize(uDeck, int(level)));
   vec2 at = uv * size - 0.5;
   vec2 i = floor(at), f = at - i;
@@ -376,12 +411,12 @@ vec2 splineAt(vec2 uv, float level) {
   vec2 w2 = 1.0 - w0 - w1 - w3;
   vec2 g0 = w0 + w1, g1 = w2 + w3;
   vec2 p0 = (i - 0.5 + w1 / g0) / size, p1 = (i + 1.5 + w3 / g1) / size;
-  return g0.y * (g0.x * textureLod(uDeck, p0, level).rg + g1.x * textureLod(uDeck, vec2(p1.x, p0.y), level).rg)
-    + g1.y * (g0.x * textureLod(uDeck, vec2(p0.x, p1.y), level).rg + g1.x * textureLod(uDeck, p1, level).rg);
+  return g0.y * (g0.x * textureLod(uDeck, p0, level) + g1.x * textureLod(uDeck, vec2(p1.x, p0.y), level))
+    + g1.y * (g0.x * textureLod(uDeck, vec2(p0.x, p1.y), level) + g1.x * textureLod(uDeck, p1, level));
 }
 
 // The deck's picture at a place, as far down its mipmaps as lod: smoothed at the two levels either side, and between them.
-vec2 deckAt(vec2 uv, float lod) {
+vec4 deckAt(vec2 uv, float lod) {
   float level = floor(lod);
   return mix(splineAt(uv, level), splineAt(uv, level + 1.0), lod - level);
 }
@@ -396,7 +431,7 @@ vec2 deckAt(vec2 uv, float lod) {
  * under it far off, was a step, and the veil's far edge a staircase.
  */
 float sheetM(vec2 uv) {
-  vec2 cell = splineAt(uv, ${DECK.sheetLod}.0);
+  vec2 cell = splineAt(uv, ${DECK.sheetLod}.0).ba;
   return mix(uCirrus, deckTop(cell) - ${(DECK.veilM / 2).toFixed(1)}, cell.g);
 }
 
@@ -409,9 +444,7 @@ float sheetM(vec2 uv) {
  * off, where the cover is a share of many texels, it closes in only where
  * that share is small.
  */
-vec2 slabSpan(vec2 cell, float lod) {
-  float top = deckTop(cell);
-  float base = deckBase(top, uStation);
+vec2 slabSpan(vec2 cell, float base, float top, float lod) {
   float edge = mix(0.5, 0.0, clamp(lod / 3.0, 0.0, 1.0));
   float reach = 0.5 * (top - base) * sqrt(smoothstep(edge, edge + 0.4, cell.g));
   return vec2(0.5 * (base + top) - reach, 0.5 * (base + top) + reach);
@@ -481,19 +514,22 @@ float faded(float far) {
 
 /*
  * The deck at a place (uv) looked up at lod, as a ray far off there sees
- * it: its slab's base and top (slabSpan), how much of it is cloud that
+ * it: its slab's base and top (slabSpan), where the whole cloud begins there, how much of it is cloud that
  * hides what is behind it, the whole cloud's top there, and how far that
- * stands over the tops round it, -1 to 1. Solid up to halfway into
- * cirrus, and not at all past it, which is cirrus's own layer.
+ * stands over the tops round it, -1 to 1. Cirrus is a layer of its own.
  */
-struct Slab { float base; float top; float cover; float crown; float standing; };
+struct Slab { float base; float top; float floor; float cover; float crown; float standing; };
 Slab slabAt(vec2 uv, float lod, float away) {
-  vec2 cell = deckAt(uv, lod);
-  vec2 span = slabSpan(cell, lod);
+  vec2 cell = deckAt(uv, lod).rg;
   float crown = deckTop(cell);
-  float cover = (1.0 - smoothstep(0.3, 0.7, cirrusShare(crown))) * cell.g * inBlock(uv) * faded(away);
-  float standing = clamp((crown - deckTop(splineAt(uv, floor(lod) + 2.0))) / 600.0, -1.0, 1.0);
-  return Slab(span.x, span.y, cover, crown, standing);
+  float around = deckTop(splineAt(uv, floor(lod) + 2.0).rg);
+  float heaped = deckHeaped(texture(uKind, uv).rg);
+  float top = around > 0.0 ? deckCrown(crown, around, heaped) : crown;
+  float base = deckFloor(top, around > 0.0 ? around : top, uStation, heaped, deckLow(top));
+  vec2 span = slabSpan(cell, base, top, lod);
+  float cover = cell.g * inBlock(uv) * faded(away);
+  float standing = clamp((crown - around) / 600.0, -1.0, 1.0);
+  return Slab(span.x, span.y, base, cover, top, standing);
 }
 
 /*
@@ -501,13 +537,15 @@ Slab slabAt(vec2 uv, float lod, float away) {
  * back: the solid deck (a) and cirrus (b), each with how much it hides, its
  * colour, and where along the step it is (0 to 1), in the order the ray
  * meets them; where they are met at much the same place, blended between
- * the two orders, or the colour would jump where they change places. The
- * first thing met is where the ray's depth is, for the ground to hide it.
+ * the two orders, or the colour would jump where they change places. Where
+ * the ray's depth is, for the ground to hide it, is the last thing met
+ * before much was hidden: at the first wisp near the eye, a hill in front of
+ * the cloud was drawn over by the cloud behind it.
  */
 void lay(inout vec3 paint, inout float alpha, float a, vec3 aColour, float aAt, vec3 aHit, float b, vec3 bColour, float bAt, vec3 bHit) {
   float both = 1.0 - (1.0 - a) * (1.0 - b);
   if (both <= 0.0) return;
-  if (alpha == 0.0) {
+  if (alpha < 0.25) {
     vec4 clip = uForward * vec4(a > 0.0 && (b <= 0.0 || aAt <= bAt) ? aHit : bHit, 1.0);
     gl_FragDepth = mix(uDepthRange.x, uDepthRange.y, clamp(0.5 + 0.5 * clip.z / clip.w, 0.0, 1.0));
   }
@@ -517,32 +555,197 @@ void lay(inout vec3 paint, inout float alpha, float a, vec3 aColour, float aAt, 
   alpha += (1.0 - alpha) * both;
 }
 
+/*
+ * How much more of an even veil of ice is seen in the ring it makes round
+ * the sun: light bent by the crystals' faces, none of it by less than the
+ * ring's inner edge, which is why that is the sharp one.
+ */
+float halo(vec3 way, vec2 kind) {
+  // As tall as the map draws the world, as the sun itself is placed.
+  vec3 drawn = normalize(way * vec3(1.0, 1.0, ${f(VERTICAL_SCALE)}));
+  float off = degrees(acos(clamp(dot(drawn, normalize(vec3(uSun.x, -uSun.y, uSun.z))), -1.0, 1.0))) - ${DECK.halo.deg}.0;
+  float ring = off < 0.0 ? exp(-off * off / 0.5) : exp(-off * off / 5.0);
+  return ring * (1.0 - smoothstep(0.1, 0.7, kind.x)) * smoothstep(0.7, 1.0, kind.y);
+}
+
+// Which ninth of a step this pixel's samples are shifted by: another for each of any three by three.
+float shifted() {
+  ivec2 at = ivec2(gl_FragCoord.xy) % 3;
+  return (float((at.x * 3 + at.y * 4 + (at.y / 2) * 3) % 9) + 0.5) / 9.0;
+}
+
+/*
+ * The cloud within DECK_NEAR_M of the eye, cut into its shapes
+ * (flight/deckShape.ts) and gathered sample by sample: what an aircraft
+ * flies among, into and out of. Further off, and the more of it the further,
+ * it is the slab the deck is drawn as beyond, so the one becomes the other
+ * with no edge between.
+ *
+ * How far inside the cloud a place is says how far off the cloud is from
+ * outside it, so the steps are long through clear air and short at its
+ * edge: in steps all of a length, what lay level with the eye was cut into
+ * terraces. The samples stand a ninth of a step apart from one pixel to the
+ * next, over each three by three, which laying the picture over the map
+ * averages (LAY_FRAGMENT).
+ *
+ * start and way are the ray's beginning from the eye and its direction,
+ * metres; reach how far it goes through it, metres. Answers how far it got.
+ */
+float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit, inout vec3 paint, inout float alpha) {
+  // Between which heights there is any cloud round here, and where along the ray those are.
+  vec2 tops = topsAround(uEye.xy, ${f(DECK_NEAR_M / 2)});
+  vec2 wet = tops.y > 0.0 ? vec2(deckBase(tops.x, uStation) - 250.0, tops.y + 250.0) : vec2(1e6, -1e6);
+  bool iced = splineAt(uEye.xy, 5.0).a > 0.002;
+  vec2 iceBand = vec2(${f(DECK_ICE_M - DECK_DEPTHS[DECK_DEPTHS.length - 1].depthM - 300)}, uBlock.z * ${f(DECK_CEILING_M)} + 250.0);
+  if (!iced) iceBand = vec2(1e6, -1e6);
+  vec2 band = vec2(min(wet.x, iceBand.x), max(wet.y, iceBand.y));
+  if (band.y <= band.x) return reach;
+  float perBox = upward(uEye);
+  float h0 = uEye.z * perBox + start.z;
+  vec2 part = between(h0, h0 + way.z * reach, band.x, band.y);
+  if (part.y <= part.x) return reach;
+  part *= reach;
+  vec2 across = 1.0 / (vec2(textureSize(uDeck, 0)) * uTexelM);
+  float shift = shifted();
+  vec3 sunWay = normalize(vec3(uSun.x, -uSun.y, uSun.z));
+  float finest = ${DECK.nearest[0]}.0 * ${DECK.nearSteps}.0 / uNearSteps;
+  float d = part.x + shift * (finest + ${DECK.nearest[1]} * part.x);
+  float was = part.x;
+  vec3 entered = vec3(-2.0);
+  for (float i = 0.0; i < uNearSteps; i += 1.0) {
+    if (d >= part.y) return reach;
+    vec3 rel = start + way * d;
+    vec3 p = uEye + vec3(rel.xy * across, rel.z / perBox);
+    if (min(p.x, p.y) < 0.0 || max(p.x, p.y) > 1.0) return reach;
+    float h = metres(p);
+    // In the clear air between the two layers, straight on to the next: stepped through, a ray down from high up had no steps left for the cloud.
+    if ((h < wet.x || h > wet.y) && (h < iceBand.x || h > iceBand.y)) {
+      float next = way.z < 0.0 ? wet.y - h : iceBand.x - h;
+      was = d;
+      entered = vec3(-2.0);
+      d += max(next / (abs(way.z) < 1e-4 ? 1e-4 : way.z), 0.0) + finest;
+      continue;
+    }
+    vec4 both = splineAt(p.xy, 0.0);
+    vec4 kinds = texture(uKind, p.xy);
+    vec2 cell = both.rg;
+    // The shortest step worth taking here, and the longest that does not go over a cloud's edge unseen.
+    float shortest = finest + ${DECK.nearest[1]} * d;
+    float stride = min(shortest * 3.0 + 0.03 * d, 1200.0);
+    // Through a veil of ice, so many to it: it is thin cloud, and worked out over the step.
+    float sheet = both.a > 0.02 ? sheetM(p.xy) : 0.0;
+    if (both.a > 0.02 && abs(h - sheet) < ${f(DECK.veilM / 2 + DECK.veilSoftM)} + stride) stride = min(stride, max(shortest * 3.0, 350.0));
+    float edge = inBlock(p.xy) * faded(d);
+
+    float solid = 0.0;
+    vec3 solidColour = vec3(0.0), solidHit = p;
+    if (cell.g > 0.02) {
+      float crown = deckTop(cell);
+      float around = deckTop(textureLod(uDeck, p.xy, ${f(DECK_AROUND_LOD)}).rg);
+      Form form = deckForm(crown, around > 0.0 ? around : crown, uStation, cell.g, kinds.rg);
+      float top = form.base + form.thick;
+      // Over and under all of it, how far it is to it.
+      float off = max(form.base - 220.0 - h, h - top - 220.0);
+      if (off > 0.0) stride = clamp(off / max(abs(way.z), 0.02) * 0.8, shortest, stride);
+      else {
+        // Also as the steps run out, or where they did was an edge.
+        float slab = max(smoothstep(${f(DECK_NEAR_M * DECK_NEAR_EASE)}, ${f(DECK_NEAR_M)}, d), smoothstep(0.65, 0.95, i / uNearSteps));
+        vec3 at = uEyeM + rel;
+        float span = max(shortest, d * pixel);
+        vec2 slabbed = slabSpan(cell, form.base, top, 0.0);
+        float inside = mix(deckInside(form, at, h, span), min(slabbed.y - h, h - slabbed.x), slab);
+        float soft = mix(form.soft, ${2 * DECK.softM}.0, slab);
+        // To its edge from outside, and through the thin of it, in short steps; deep in, in longer.
+        stride = inside < 0.0 ? clamp(-0.45 * inside, shortest, stride) : min(shortest * (1.0 + inside / soft), stride);
+        // The slab hides no more than its cover of what is behind it, as it does beyond (main), or where that begins was an edge.
+        float deep = max(slabbed.y - slabbed.x, 1.0);
+        float slabPerM = -log(1.0 - min(cell.g * (1.0 - exp(-deep / ${DECK.solidM}.0)), 0.999)) * (abs(way.z) / deep + sqrt(1.0 - way.z * way.z) / uTexelM);
+        float thick = mix(form.perM, slabPerM, slab) * clamp(inside / soft + 0.5 * slab, 0.0, 1.0);
+        if (thick > 0.0) {
+          solid = (1.0 - exp(-thick * stride)) * edge;
+          // Met where the ray went into it, not where it was looked at: under fog, that could be in the ground, which then hid the fog.
+          float back = min(d - was, inside / max(abs(way.z), 0.1));
+          solidHit = p - vec3(way.xy * across, way.z / perBox) * back;
+          // Far off, where a step is as long as fog is deep, where it went in the step before counts.
+          if (entered.z > -1.0 && shortest > 100.0) solidHit = entered;
+          // Nearer the edge towards the sun, it is lit; further from it, in its own shade.
+          float sunny = 0.5;
+          if (slab < 1.0 && solid * (1.0 - alpha) > 0.02) {
+            vec3 sunward = sunWay * ${DECK.sunM}.0;
+            float beyond = deckInside(form, at + sunward, h + sunward.z, max(span, 60.0));
+            sunny = clamp(0.5 + (inside - beyond) / ${f(DECK.sunM * 2)}, 0.0, 1.0);
+          }
+          float up = clamp((h - form.base) / form.thick, 0.0, 1.0);
+          float shade = mix(${DECK.under}, lit, smoothstep(0.0, 1.0, up));
+          // A heap has a lit side and a shaded one; a sheet's light comes through it from over it alike.
+          float sided = clamp(0.2 * up + 0.95 * sunny - 0.04, 0.0, 1.0);
+          float shaped = mix(${DECK.under} - 0.12, lit, sided);
+          float own = (1.0 - slab) * (0.3 + 0.7 * form.heaped);
+          // What the sun does not reach is lit by the sky, and is a little blue.
+          solidColour = hazed(mix(shade, shaped, own), d) - own * (1.0 - sided) * vec3(0.05, 0.02, -0.02);
+        }
+      }
+    }
+
+    float veil = 0.0;
+    vec3 veilColour = vec3(0.0);
+    if (both.a > 0.02) {
+      float rise = 0.5 * stride * way.z;
+      float over = layerMean(h - rise, h + rise,
+        sheet - ${(DECK.veilM / 2).toFixed(1)}, sheet + ${(DECK.veilM / 2).toFixed(1)}, ${DECK.veilSoftM}.0);
+      if (over > 0.0) {
+        float thin = min(CIRRUS_OPACITY * strands(p.xy / across, h - sheet, kinds.ba, max(stride * 0.5, d * pixel)), 0.9);
+        float amount = cirrusShare(deckTop(both.ba)) * smoothstep(0.05, 0.95, both.a) * thin * edge;
+        float ring = halo(way, kinds.ba);
+        veil = 1.0 - pow(1.0 - min(amount * (1.0 + ${DECK.halo.more} * ring), 0.95), over * stride / ${DECK.veilM.toFixed(1)});
+        veilColour = hazed(${DECK.veil}, d) + vec3(0.03, 0.01, -0.02) * ring;
+      }
+    }
+    entered = solid > 0.0 ? solidHit : vec3(-2.0);
+    lay(paint, alpha, solid, solidColour, 0.5, solidHit, veil, veilColour, 0.5, p);
+    if (alpha > 0.985) {
+      // What is left of it is cloud like the last of it.
+      paint /= alpha;
+      alpha = 1.0;
+      return reach;
+    }
+    was = d;
+    d += stride;
+  }
+  return min(d, reach);
+}
+
 void main() {
-  vec2 ndc = (gl_FragCoord.xy / uViewport) * 2.0 - 1.0;
-  vec3 origin = unproject(ndc, -1.0);
-  vec3 ray = unproject(ndc, 1.0) - origin;
+  vec3 start = cornered(uStart, vAt);
+  vec3 ray = cornered(uRay, vAt);
+  vec3 origin = uEye + start;
   vec3 a = -origin / ray;
   vec3 b = (vec3(1.0, 1.0, uBlock.z) - origin) / ray;
   vec3 low = min(a, b), high = max(a, b);
   float near = max(max(max(low.x, low.y), low.z), 0.0);
   float far = min(min(min(high.x, high.y), high.z), 1.0);
   if (far <= near) discard;
+  vec3 rayM = inMetres(ray, uEye);
   // How far apart the rays of two pixels are, radians, near enough.
-  vec2 nextRow = ndc + vec2(0.0, 2.0 / uViewport.y);
-  vec3 besideRay = unproject(nextRow, 1.0) - unproject(nextRow, -1.0);
-  float pixel = length(normalize(inMetres(besideRay, origin)) - normalize(inMetres(ray, origin)));
+  vec3 besideRay = cornered(uRay, vAt + vec2(0.0, 1.0 / uViewport.y));
+  float pixel = length(normalize(inMetres(besideRay, uEye)) - normalize(rayM));
   vec2 texels = vec2(textureSize(uDeck, 0));
 
-  float was = near;
-  vec3 from = origin + ray * near;
-  float fromM = metres(from);
   // What the ray has gathered, front to back, premultiplied.
   vec3 paint = vec3(0.0);
   float alpha = 0.0;
   // How bright the deck's top is, lit by the sun from above it.
+  float shift = shifted();
   float lit = min(${DECK.top} + ${DECK.sunlit} * max(uSun.z, 0.0), 1.0);
+  // The cloud near the eye first, in its shapes; then the deck from where that ends.
+  float perNear = length(rayM);
+  float reach = min(far, ${f(DECK_NEAR_M)} / perNear);
+  near = max(near, nearCloud(inMetres(start, uEye), rayM / perNear, reach * perNear, pixel, lit, paint, alpha) / perNear);
+  float was = near;
+  vec3 from = origin + ray * near;
+  float fromM = metres(from);
   for (float i = 1.0; i <= ${DECK.steps}.0; i += 1.0) {
-    if (i > uSteps) break;
+    if (i > uSteps || far <= near || alpha > 0.98) break;
     float share = i / uSteps;
     float t = near + (far - near) * share * share;
     vec3 to = origin + ray * t;
@@ -616,7 +819,7 @@ void main() {
                stands over the tops round it, lit a little more, so the deck
                has a shape. */
             float crown = 0.5 * (begins.crown + ends.crown);
-            float base = deckBase(crown, uStation);
+            float base = 0.5 * (begins.floor + ends.floor);
             float into = clamp(h0, base, crown) + (toM - fromM) / max(stepM, 1.0) * 2.0 * ${DECK.solidM}.0;
             float up = clamp((into - base) / max(crown - base, 1.0), 0.0, 1.0);
             float standing = 0.5 * (begins.standing + ends.standing);
@@ -645,18 +848,28 @@ void main() {
         float away = mix(was, t, veilAt) * perT;
         // How many metres of it each pixel there spans, longer the more edgewise it is seen, over which its tops and its streaks are smoothed: one place a pixel picks would sparkle.
         float footprint = away * pixel / upright;
-        vec2 cell = deckAt(veilHit.xy, log2(max(footprint / uTexelM, 1.0)));
-        float thin = min(CIRRUS_OPACITY * fibres(veilHit.xy * texels * uTexelM, footprint), 0.9);
-        float amount = cirrusShare(deckTop(cell)) * smoothstep(0.05, 0.95, cell.g) * thin * inBlock(veilHit.xy);
+        /* Looked up at a few places along the part, not the same ones from
+           one pixel to the next: a step out there is tens of kilometres long,
+           and one place for all of it had a small cloud in one step's place
+           and not in the next row's, a comb of lines across it. */
+        float amount = 0.0, ring = 0.0;
+        for (float k = 0.0; k < ${DECK.pieces}.0; k += 1.0) {
+          vec3 at = mix(from, to, mix(part.x, part.y, (k + shift) / ${DECK.pieces}.0));
+          vec2 cell = deckAt(at.xy, log2(max(max(footprint, 0.5 * acrossM * (part.y - part.x) / ${DECK.pieces}.0) / uTexelM, 1.0))).ba;
+          vec2 kind = texture(uKind, at.xy).ba;
+          float thin = min(CIRRUS_OPACITY * strands(at.xy * texels * uTexelM, metres(at) - sheet, kind, footprint), 0.9);
+          float shine = halo(alongM / perT, kind);
+          ring += shine / ${DECK.pieces}.0;
+          amount += min(thin * (1.0 + ${DECK.halo.more} * shine), 0.95) * cirrusShare(deckTop(cell)) * smoothstep(0.05, 0.95, cell.g) * inBlock(at.xy) / ${DECK.pieces}.0;
+        }
         // How many times through the whole of it the step's part in it comes to: seen edgewise, more, nearly white at the horizon.
         float through = layerMean(fromM, toM, sheet - ${(DECK.veilM / 2).toFixed(1)}, sheet + ${(DECK.veilM / 2).toFixed(1)}, veilSoft) * stepM / ${DECK.veilM.toFixed(1)};
         veil = (1.0 - pow(1.0 - amount, min(through, ${DECK.veilMost}))) * faded(away);
-        veilColour = hazed(${DECK.veil}, away);
+        veilColour = hazed(${DECK.veil}, away) + vec3(0.03, 0.01, -0.02) * ring;
       }
     }
 
     lay(paint, alpha, solid, solidColour, solidAt, solidHit, veil, veilColour, veilAt, veilHit);
-    if (alpha > 0.98) break;
     was = t;
     from = to;
     fromM = toM;
@@ -664,6 +877,18 @@ void main() {
   if (alpha <= 0.0) discard;
   colour = vec4(paint, alpha);
 }`;
+
+/** Two pictures of two bytes a texel as one of four. */
+function together(first: Uint8Array, second: Uint8Array): Uint8Array {
+  const out = new Uint8Array(first.length * 2);
+  for (let from = 0, to = 0; from < first.length; from += 2, to += 4) {
+    out[to] = first[from];
+    out[to + 1] = first[from + 1];
+    out[to + 2] = second[from];
+    out[to + 3] = second[from + 1];
+  }
+  return out;
+}
 
 function link(context: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
   const program = context.createProgram()!;
@@ -761,6 +986,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   const deckUniforms = new Map<string, WebGLUniformLocation | null>();
   let deckTexture: WebGLTexture | null = null;
   let rangeTexture: WebGLTexture | null = null;
+  let kindTexture: WebGLTexture | null = null;
   let rangeTop = 0;
   let deckUp: CloudDeck | null = null;
   /** The shadows the clouds throw, where the flight is to have them (cloudShadow.ts). */
@@ -894,6 +1120,24 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   };
   layLate = layWaiting;
 
+  /** The noise the flight's clouds and the deck's near shapes are cut with, as a texture: made the first time, and kept. */
+  function noiseTexture(): WebGLTexture {
+    if (noise) return noise;
+    noise = context.createTexture()!;
+    context.bindTexture(context.TEXTURE_3D, noise);
+    context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
+    context.texImage3D(context.TEXTURE_3D, 0, context.RGBA8, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, 0,
+      context.RGBA, context.UNSIGNED_BYTE, deckNoiseBytes());
+    // Repeating, and with smaller copies of itself: far off its detail is read blurred, not as grain.
+    context.generateMipmap(context.TEXTURE_3D);
+    for (const axis of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T, context.TEXTURE_WRAP_R]) {
+      context.texParameteri(context.TEXTURE_3D, axis, context.REPEAT);
+    }
+    context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MIN_FILTER, context.LINEAR_MIPMAP_LINEAR);
+    context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MAG_FILTER, context.LINEAR);
+    return noise;
+  }
+
   return {
     castShadows(casters, low, high, baseKm, main) {
       shadows.cast(casters, low, high, baseKm, main);
@@ -1021,7 +1265,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (!asked) layWaiting();
     },
 
-    drawDeck(deck, stationM, main, width, height, share) {
+    drawDeck(deck, stationM, seconds, main, width, height, share) {
       if (deckProgram === null) {
         try {
           deckProgram = link(context, LAY_VERTEX, DECK_FRAGMENT);
@@ -1054,7 +1298,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         deckTexture ??= context.createTexture()!;
         context.bindTexture(context.TEXTURE_2D, deckTexture);
         context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
-        context.texImage2D(context.TEXTURE_2D, 0, context.RG8, deck.size, deck.size, 0, context.RG, context.UNSIGNED_BYTE, deck.texels);
+        context.texImage2D(context.TEXTURE_2D, 0, context.RGBA8, deck.size, deck.size, 0, context.RGBA, context.UNSIGNED_BYTE,
+          together(deck.texels, deck.ice));
         // Smoothed: where cloud ends is where its second byte is halfway, between texels, not along their edges.
         // Mipmapped: far off, where a pixel or a step spans many texels, they are looked up all at once.
         context.generateMipmap(context.TEXTURE_2D);
@@ -1074,18 +1319,53 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAX_LEVEL, rangeTop);
         context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.NEAREST_MIPMAP_NEAREST);
         context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, context.NEAREST);
+        // What sort of cloud it is, smoothed: lib/cloudDeck.ts deckKinds.
+        kindTexture ??= context.createTexture()!;
+        context.bindTexture(context.TEXTURE_2D, kindTexture);
+        context.texImage2D(context.TEXTURE_2D, 0, context.RGBA8, deck.kindSize, deck.kindSize, 0, context.RGBA, context.UNSIGNED_BYTE,
+          together(deck.kinds, deck.iceKinds));
+        context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.LINEAR);
+        context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, context.LINEAR);
+        context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_S, context.CLAMP_TO_EDGE);
+        context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_T, context.CLAMP_TO_EDGE);
         deckUp = deck;
       }
+      const shapes = noiseTexture();
       context.useProgram(program);
       context.activeTexture(context.TEXTURE1);
       context.bindTexture(context.TEXTURE_2D, rangeTexture);
       context.uniform1i(at("uRange"), 1);
       context.uniform1f(at("uRangeTop"), rangeTop);
+      context.activeTexture(context.TEXTURE2);
+      context.bindTexture(context.TEXTURE_2D, kindTexture);
+      context.uniform1i(at("uKind"), 2);
+      context.activeTexture(context.TEXTURE3);
+      context.bindTexture(context.TEXTURE_3D, shapes);
+      context.uniform1i(at("uNoise"), 3);
       context.activeTexture(context.TEXTURE0);
       context.bindTexture(context.TEXTURE_2D, deckTexture);
       context.uniform1i(at("uDeck"), 0);
       context.uniformMatrix4fv(at("uForward"), false, new Float32Array(forward));
-      context.uniformMatrix4fv(at("uInverse"), false, new Float32Array(inverse));
+      /* The eye and the rays through the picture's corners, worked out here:
+         a box a thousand kilometres across leaves a shader's floats metres
+         to be wrong by, which near cloud shows as a shiver. */
+      const eye = cameraOf(inverse);
+      const corners = ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([x, y]) => {
+        const [nx, ny, nz, nw] = apply(inverse, x, y, -1);
+        const [fx, fy, fz, fw] = apply(inverse, x, y, 1);
+        const start = [nx / nw, ny / nw, nz / nw];
+        return { start: start.map((from, axis) => from - eye[axis]), ray: [fx / fw - start[0], fy / fw - start[1], fz / fw - start[2]] };
+      });
+      context.uniform3f(at("uEye"), ...eye);
+      context.uniform3fv(at("uStart"), new Float32Array(corners.flatMap(({ start }) => start)));
+      context.uniform3fv(at("uRay"), new Float32Array(corners.flatMap(({ ray }) => ray)));
+      const acrossM = deckAcrossM(deck);
+      const drift = deckDrift(seconds);
+      const eyeM = [eye[0] * acrossM, eye[1] * acrossM, (eye[2] * DECK_CEILING_M * cosine(north + eye[1] * (south - north))) / cosine(north)]
+        .map((metres, axis) => (((metres - drift[axis]) % DECK_REPEAT_M) + DECK_REPEAT_M) % DECK_REPEAT_M) as [number, number, number];
+      context.uniform3f(at("uEyeM"), ...eyeM);
+      context.uniform1f(at("uStream"), CIRRUS_STREAM_M_S * seconds);
+      context.uniform1f(at("uNearSteps"), Math.max(20, Math.round(DECK.nearSteps * share)));
       context.uniform2f(at("uViewport"), width, height);
       const [depthNear, depthFar] = depthRangeSet(map, context);
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
@@ -1094,7 +1374,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.uniform1f(at("uCeiling"), DECK_CEILING_M / cosine(north));
       context.uniform1f(at("uStation"), stationM);
       context.uniform1f(at("uSteps"), Math.max(12, Math.round(DECK.steps * share)));
-      context.uniform1f(at("uTexelM"), ((east - west) / deck.size) * EARTH_CIRCUMFERENCE_M * cosine((north + south) / 2));
+      context.uniform1f(at("uTexelM"), acrossM / deck.size);
       context.uniform1f(at("uCirrus"), deck.cirrusM);
       const { toward: [sunEast, sunNorth, sunUp], deck: lit } = flightLight.now;
       const length = Math.hypot(sunEast, sunNorth, sunUp);
@@ -1110,28 +1390,15 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.depthFunc(context.LESS);
       context.depthMask(false);
       context.drawArrays(context.TRIANGLES, 0, 3);
-      context.bindTexture(context.TEXTURE_2D, null);
-      context.activeTexture(context.TEXTURE1);
-      context.bindTexture(context.TEXTURE_2D, null);
-      context.activeTexture(context.TEXTURE0);
+      context.activeTexture(context.TEXTURE3);
+      context.bindTexture(context.TEXTURE_3D, null);
+      for (const unit of [context.TEXTURE2, context.TEXTURE1, context.TEXTURE0]) {
+        context.activeTexture(unit);
+        context.bindTexture(context.TEXTURE_2D, null);
+      }
     },
 
-    noise() {
-      if (noise) return noise;
-      noise = context.createTexture()!;
-      context.bindTexture(context.TEXTURE_3D, noise);
-      context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
-      context.texImage3D(context.TEXTURE_3D, 0, context.RGBA8, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, 0,
-        context.RGBA, context.UNSIGNED_BYTE, bakeCloudNoise());
-      // Repeating, and with smaller copies of itself: far off its detail is read blurred, not as grain.
-      context.generateMipmap(context.TEXTURE_3D);
-      for (const axis of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T, context.TEXTURE_WRAP_R]) {
-        context.texParameteri(context.TEXTURE_3D, axis, context.REPEAT);
-      }
-      context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MIN_FILTER, context.LINEAR_MIPMAP_LINEAR);
-      context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MAG_FILTER, context.LINEAR);
-      return noise;
-    },
+    noise: noiseTexture,
 
     dispose() {
       if (layLate === layWaiting) layLate = null;
@@ -1145,6 +1412,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (deckProgram) context.deleteProgram(deckProgram);
       if (deckTexture) context.deleteTexture(deckTexture);
       if (rangeTexture) context.deleteTexture(rangeTexture);
+      if (kindTexture) context.deleteTexture(kindTexture);
       deckUp = null;
     },
   };

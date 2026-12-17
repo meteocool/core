@@ -85,6 +85,16 @@ export function deckBaseM(topM: number, stationM: number): number {
  */
 export const DECK_CIRRUS = { fromM: 6000, fullM: 8000, opacity: 0.3 } as const;
 
+/**
+ * From which top on, metres, cloud is in the deck's layer of ice and not its
+ * layer of water: halfway into cirrus. The two are kept apart (`deckMosaic`),
+ * or where a sheet at 2 km met cirrus at 10 the smoothed top climbed from one
+ * to the other, and the deck had a curtain hung between them.
+ */
+export const DECK_ICE_M = (DECK_CIRRUS.fromM + DECK_CIRRUS.fullM) / 2;
+/** How many texels the layer of water goes on under the layer of ice where it meets it, some 5 km: what the satellite could not see there. */
+export const DECK_UNDER_ICE = 3;
+
 /** How far a deck with its top at `topM` is cirrus, 0 (solid) to 1 (a veil); smoothed, as GLSL's `smoothstep`. */
 export function cirrusShare(topM: number): number {
   const t = Math.min(Math.max((topM - DECK_CIRRUS.fromM) / (DECK_CIRRUS.fullM - DECK_CIRRUS.fromM), 0), 1);
@@ -193,9 +203,11 @@ export interface CloudDeck {
   /**
    * Two bytes a texel, `size` square, row by row from the north-west: the
    * cloud top in `DECK_STEP_M` steps, and 255 where there is cloud, 0 where
-   * there is none; see `deckMosaic`.
+   * there is none; see `deckMosaic`. Cloud of water, its top under `DECK_ICE_M`.
    */
   texels: Uint8Array;
+  /** The same of the ice cloud over it, its top there or higher. */
+  ice: Uint8Array;
   size: number;
   /** Where it is: `deckBounds`. */
   bounds: [number, number, number, number];
@@ -203,6 +215,10 @@ export interface CloudDeck {
   highestM: number;
   /** The middle of its cirrus sheet, on average, metres above the sea: the sheet's height where no top says otherwise; 0 with no cirrus. */
   cirrusM: number;
+  /** What sort of cloud each layer is, place by place, `kindSize` square: `deckKinds`. */
+  kinds: Uint8Array;
+  iceKinds: Uint8Array;
+  kindSize: number;
   /** What its source's licence asks to be shown wherever it is drawn. */
   credit: string;
 }
@@ -217,12 +233,17 @@ export interface CloudDeck {
  * off, the first byte over the second is the mean top of the cloud there
  * alone (`deckTop` in `DECK_BASE_GLSL`), not sloping down to nothing at its
  * edge, and the edge is where the second byte is halfway.
+ *
+ * In two layers, water and ice, by how high the top is (`DECK_ICE_M`); a
+ * texel is in one, but for the water's edge, which goes on a little way
+ * under the ice (`DECK_UNDER_ICE`).
  */
 export function deckMosaic(
   tiles: ReadonlyArray<Uint8Array | null>, size: number,
-): { texels: Uint8Array; size: number; highestM: number; cirrusM: number } {
+): Omit<CloudDeck, "bounds" | "credit"> {
   const width = size * DECK_TILES;
   const texels = new Uint8Array(width * width * 2);
+  const ice = new Uint8Array(width * width * 2);
   let highest = 0;
   let [veil, veils] = [0, 0];
   tiles.forEach((tile, at) => {
@@ -233,18 +254,137 @@ export function deckMosaic(
       for (let column = 0; column < size; column += 1) {
         const step = tile[row * size + column];
         if (step === 0 || step === 255) continue;
-        texels[into + column * 2] = step;
-        texels[into + column * 2 + 1] = 255;
-        if (step > highest) highest = step;
         const topM = step * DECK_STEP_M;
-        if (cirrusShare(topM) > 0) {
+        const layer = topM >= DECK_ICE_M ? ice : texels;
+        layer[into + column * 2] = step;
+        layer[into + column * 2 + 1] = 255;
+        if (step > highest) highest = step;
+        if (layer === ice) {
           veil += topM - deckDepthM(topM) / 2;
           veils += 1;
         }
       }
     }
   });
-  return { texels, size: width, highestM: highest * DECK_STEP_M, cirrusM: veils ? veil / veils : 0 };
+  const { kinds, kindSize } = deckKinds(texels, width, ice);
+  const iceKinds = deckKinds(ice, width).kinds;
+  underIce(texels, ice, width);
+  return { texels, ice, size: width, highestM: highest * DECK_STEP_M, cirrusM: veils ? veil / veils : 0, kinds, iceKinds, kindSize };
+}
+
+/** Let the layer of water go on under the ice beside it, `DECK_UNDER_ICE` texels in, each as high as those of it beside it. */
+function underIce(texels: Uint8Array, ice: Uint8Array, width: number): void {
+  const beside = (at: number): number[] => {
+    const [x, y] = [at % width, Math.floor(at / width)];
+    return [x > 0 ? at - 1 : -1, x < width - 1 ? at + 1 : -1, y > 0 ? at - width : -1, y < width - 1 ? at + width : -1].filter((next) => next >= 0);
+  };
+  const bare = (at: number) => ice[at * 2 + 1] > 0 && texels[at * 2 + 1] === 0;
+  let edge = new Set<number>();
+  for (let at = 0; at < width * width; at += 1) {
+    if (!bare(at)) continue;
+    const x = at % width;
+    if ((x > 0 && texels[at * 2 - 1] > 0) || (x < width - 1 && texels[at * 2 + 3] > 0)
+      || (at >= width && texels[(at - width) * 2 + 1] > 0) || (at < width * (width - 1) && texels[(at + width) * 2 + 1] > 0)) edge.add(at);
+  }
+  for (let deep = 0; deep < DECK_UNDER_ICE && edge.size; deep += 1) {
+    const tops = [...edge].map((at): [number, number] => {
+      const known = beside(at).filter((next) => texels[next * 2 + 1] > 0);
+      return [at, Math.round(known.reduce((sum, next) => sum + texels[next * 2], 0) / known.length)];
+    });
+    for (const [at, top] of tops) {
+      texels[at * 2] = top;
+      texels[at * 2 + 1] = 255;
+    }
+    edge = new Set(tops.flatMap(([at]) => beside(at).filter(bare)));
+  }
+}
+
+/**
+ * How many of the deck's texels, each way, one place of `deckKinds` sums up,
+ * and how many such places round one it is worked out over: some 20 km, as
+ * far as it takes to tell a field of cumulus from a hole in a sheet.
+ */
+export const DECK_KIND_TEXELS = 4;
+const KIND_REACH = 1;
+/**
+ * How uneven the tops are, metres of difference between two places two
+ * texels apart on average: under the first a sheet, over the second heaps.
+ * On the pictures of 2026-12-17 01:08Z and 2026-12-11 12:00Z a quarter of
+ * the low cloud was under the first and a quarter over the second.
+ */
+export const DECK_UNEVEN_M = [40, 220] as const;
+
+/**
+ * What sort of cloud the deck is, from the shape of its tops, as no product
+ * says so: for each `DECK_KIND_TEXELS` square of it, two bytes, both over the
+ * places round it. The first is how heaped it is, 0 a smooth sheet and 255
+ * heaps: by how much its tops differ from place to place, and how broken up
+ * it is. The second is how much of the sky there it covers.
+ *
+ * With the height of the top, the two tell the sorts of cloud apart:
+ *
+ * |      | a sheet        | heaped, closed | heaped, broken |
+ * |------|----------------|----------------|----------------|
+ * | low  | stratus, fog   | stratocumulus  | cumulus        |
+ * | mid  | altostratus    | altocumulus    | altocumulus    |
+ * | high | cirrostratus   | cirrus         | cirrus         |
+ *
+ * They are amounts and not names, so that where one sort turns into another
+ * the sky does too, with no line between (flight/deckShape.ts).
+ *
+ * Of one layer of the deck; `over` is a layer over it, which hides what
+ * there is of this one under it: not clear there, but not known.
+ */
+export function deckKinds(texels: Uint8Array, size: number, over?: Uint8Array): { kinds: Uint8Array; kindSize: number } {
+  const kindSize = Math.max(1, Math.floor(size / DECK_KIND_TEXELS));
+  // Of each square: its cloudy texels, how far their tops differ and over how many pairs, the pairs that are cloud and clear, and the texels seen.
+  const sums = new Float32Array(kindSize * kindSize * 5);
+  const covered = DECK_KIND_TEXELS * kindSize;
+  for (let y = 0; y < covered; y += 1) {
+    for (let x = 0; x < covered; x += 1) {
+      const at = (y * size + x) * 2;
+      const into = (Math.floor(y / DECK_KIND_TEXELS) * kindSize + Math.floor(x / DECK_KIND_TEXELS)) * 5;
+      if (over && over[at + 1] > 0) continue;
+      sums[into + 4] += 1;
+      const cloudy = texels[at + 1] > 0;
+      if (cloudy) sums[into] += 1;
+      for (const beside of [x + 2 < size ? at + 4 : -1, y + 2 < size ? at + 4 * size : -1]) {
+        if (beside < 0 || (over && over[beside + 1] > 0)) continue;
+        const too = texels[beside + 1] > 0;
+        if (cloudy && too) {
+          sums[into + 1] += Math.abs(texels[at] - texels[beside]);
+          sums[into + 2] += 1;
+        } else if (cloudy !== too) sums[into + 3] += 1;
+      }
+    }
+  }
+  const ease = (value: number, low: number, high: number) => {
+    const t = Math.min(Math.max((value - low) / (high - low), 0), 1);
+    return t * t * (3 - 2 * t);
+  };
+  const kinds = new Uint8Array(kindSize * kindSize * 2);
+  for (let row = 0; row < kindSize; row += 1) {
+    for (let column = 0; column < kindSize; column += 1) {
+      let [cloudy, uneven, pairs, edges, seen] = [0, 0, 0, 0, 0];
+      for (let r = Math.max(row - KIND_REACH, 0); r <= Math.min(row + KIND_REACH, kindSize - 1); r += 1) {
+        for (let c = Math.max(column - KIND_REACH, 0); c <= Math.min(column + KIND_REACH, kindSize - 1); c += 1) {
+          const from = (r * kindSize + c) * 5;
+          cloudy += sums[from];
+          uneven += sums[from + 1];
+          pairs += sums[from + 2];
+          edges += sums[from + 3];
+          seen += sums[from + 4];
+        }
+      }
+      const rough = pairs ? ease((uneven / pairs) * DECK_STEP_M, ...DECK_UNEVEN_M) : 1;
+      // One straight edge of a sheet across the place is a tenth of its pairs; a field of heaps has edges all over.
+      const broken = seen ? ease(edges / (2 * seen), 0.08, 0.25) : 1;
+      const into = (row * kindSize + column) * 2;
+      kinds[into] = Math.round(255 * Math.max(rough, broken));
+      kinds[into + 1] = seen ? Math.round((255 * cloudy) / seen) : 0;
+    }
+  }
+  return { kinds, kindSize };
 }
 
 /** How many texels round each, at every level of `deckRanges`, its range takes in. */

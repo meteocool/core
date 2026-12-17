@@ -16,6 +16,7 @@ import { get } from "svelte/store";
 import { archiveStep, cloudStyle, cloudsTime, peelLevel, peelManual } from "../../../stores";
 import { isMapStyle, mapStyleOf } from "../../cloudStyle";
 import { isHandheld } from "../../gpuBudget";
+import type { CloudDeck } from "../../cloudDeck";
 import type { CloudStyle } from "../../cloudStyle";
 import { captionOf, recordStage, saveRecording } from "../director";
 import type { FlightCut, InspectMode, Stage, StormTileInfo } from "../director";
@@ -38,6 +39,7 @@ import type { Approach } from "./spawn";
 import { USUAL_BASE_KM } from "./cloudBase";
 import { cloudBaseAt } from "./stationAir";
 import { CloudCover } from "./cloudCover";
+import { CLEAR_DECK, deckAirAt } from "./deckShape";
 import { EXHAUSTS, SEAT, throughWindows, WHEELS_BELOW_M } from "./cockpit";
 import { FLIGHT_SUPPORT } from "./support";
 import { coresOf, echoTop, flatOffset, MARK_APART_KM, MARK_REACH_KM, markAltitude, marksNear, MARKS_SHOWN } from "./marks";
@@ -520,7 +522,16 @@ export class Pilot {
   /** When the cloud base was last asked for, seconds flown; see `findBase`. */
   private baseAt = 0;
   /** The satellite's cloud cover round the aircraft, drawn as a deck under the radar's clouds. */
-  private readonly cloudCover = new CloudCover((deck) => this.stage.setCloudDeck(deck));
+  private readonly cloudCover = new CloudCover((deck) => {
+    this.deck = deck;
+    this.stage.setCloudDeck(deck);
+  });
+  /** The satellite's cloud deck as it is drawn, for what the aircraft meets of it (deckShape.ts); null for none. */
+  private deck: CloudDeck | null = null;
+  /** How much of the deck's cloud it is in, eased. */
+  private deckCloud = 0;
+  /** How much of a storm's cloud the aircraft is in, 0 to 1, eased: the radar's alone, which is what a score is earned in. */
+  private stormCloud = 0;
   private terrain = false;
   /** Where a fade is: seconds into it, and whether the aircraft has been put back yet. */
   private fading: { at: number; moved: boolean } | null = null;
@@ -1430,7 +1441,10 @@ export class Pilot {
       lon + east / (perDegree * Math.cos((lat * Math.PI) / 180)), lat + north / perDegree, altitude + up,
     ), altitude, this.baseKm * 1000, this.warmer);
     const dbz = air.dbz;
-    const { turbulence, severity } = air;
+    const { severity } = air;
+    // And the satellite's cloud there, in the shapes it is drawn in.
+    const deck = this.deck ? deckAirAt(this.deck, lon, lat, altitude, this.baseKm * 1000, this.deckSeconds()) : CLEAR_DECK;
+    const turbulence = Math.max(air.turbulence, deck.turbulence);
     const ground = this.stage.groundElevation(lon, lat);
     // Over the sea the terrain may be drawn below it; the water is the floor.
     const floor = Math.max(ground ?? 0, 0);
@@ -1446,7 +1460,7 @@ export class Pilot {
     this.airTime += flown;
     telemetry.flown += flown;
     // The rough air, and what the damage adds to it: a surface's jolt as it goes, and the buffet of what is left.
-    const rough = roughAir(this.airTime, turbulence, air.draft, severity);
+    const rough = roughAir(this.airTime, turbulence, air.draft + deck.draft, severity);
     const shaken = shudder(this.damage);
     const env: Environment = {
       gust: state.onGround
@@ -1493,20 +1507,23 @@ export class Pilot {
     });
     if (telemetry.time > this.crashUntil) this.status({ crash: null });
     // Cloud thickens and thins over half a second or so, as it does past the glass.
-    telemetry.cloud += (air.cloud - telemetry.cloud) * (1 - Math.exp(-dt / 0.5));
+    this.stormCloud += (air.cloud - this.stormCloud) * (1 - Math.exp(-dt / 0.5));
+    // The satellite's sooner: its heaps are a few hundred metres across, two or three seconds each.
+    this.deckCloud += (deck.cloud - this.deckCloud) * (1 - Math.exp(-dt / 0.2));
+    telemetry.cloud = Math.max(this.stormCloud, this.deckCloud);
     telemetry.rain += (air.rain - telemetry.rain) * (1 - Math.exp(-dt / 0.3));
     telemetry.hail += (air.hail - telemetry.hail) * (1 - Math.exp(-dt / 0.3));
-    telemetry.ice += (air.ice - telemetry.ice) * (1 - Math.exp(-dt / 0.6));
-    telemetry.draft = air.draft;
+    telemetry.ice += (Math.max(air.ice, deck.ice) - telemetry.ice) * (1 - Math.exp(-dt / 0.6));
+    telemetry.draft = air.draft + deck.draft;
     telemetry.temperature = air.temperature;
     // Ice takes a couple of minutes to cover the glass, and goes nearly as slowly once the aircraft is out of what made it.
     telemetry.frost = Math.min(1, Math.max(0, telemetry.frost + (air.icing > 0.05 ? air.icing / 150 : -1 / 110) * flown));
-    telemetry.wet = wetted(telemetry.wet, { ...air, tas: state.tas }, dt);
+    telemetry.wet = wetted(telemetry.wet, { ...air, cloud: Math.max(air.cloud, deck.cloud), tas: state.tas }, dt);
     // The charge builds over a couple of seconds and goes a little faster; the light changes as fast as the cloud does.
     const charge = chargeOf(air, telemetry.flash);
     telemetry.charge += (charge - telemetry.charge) * (1 - Math.exp(-dt / (charge > telemetry.charge ? 2 : 1.2)));
     this.score(scored(telemetry.score, {
-      dbz, cloud: telemetry.cloud, charge: telemetry.charge, hail: telemetry.hail, glare: this.glare, frost: telemetry.frost, severity,
+      dbz, cloud: this.stormCloud, charge: telemetry.charge, hail: telemetry.hail, glare: this.glare, frost: telemetry.frost, severity,
       flying: !state.onGround && !state.crash,
     }, flown));
     if (telemetry.time > this.featUntil && get(flightStatus).feat) this.status({ feat: null });
@@ -1802,6 +1819,8 @@ export class Pilot {
       const state = this.startState();
       this.telemetry.state = state;
       this.telemetry.cloud = 0;
+      this.stormCloud = 0;
+      this.deckCloud = 0;
       this.telemetry.rain = 0;
       this.telemetry.wet = 0;
       this.telemetry.charge = 0;
@@ -1892,6 +1911,11 @@ export class Pilot {
     this.shade = !this.cloudShadows ? 1 : sunReaching((x, y, up) => this.stage.reflectivityAt(
       lon + x / (perDegree * Math.cos((lat * Math.PI) / 180)), lat + y / perDegree, altitude + up,
     ), [east, north, -down], altitude, this.baseKm * 1000);
+  }
+
+  /** How long the deck's shapes have drifted, seconds: none of it for a reader who asked for less motion. */
+  private deckSeconds(): number {
+    return this.reducedMotion ? 0 : this.telemetry.time;
   }
 
   /** What need not be asked every frame: the ground ahead, the storm list, the strikes nearby. */
@@ -2137,6 +2161,7 @@ export class Pilot {
     this.glare = lightning.glare;
     this.telemetry.flash = this.reducedMotion ? 0 : lightning.glare;
     const { rain, hail, ice } = this.telemetry;
+    if (this.deck) this.stage.moveCloudDeck(this.deckSeconds());
     this.stage.setFlightWeather({
       modelView: eye.modelView, fov: this.fov, eye: eye.at, travel: this.travel, air,
       rain, hail, ice,

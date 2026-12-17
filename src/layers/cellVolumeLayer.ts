@@ -1761,13 +1761,13 @@ export interface ScenicPass {
     mapWidth: number, mapHeight: number, scale: number,
   ): void;
   /**
-   * The satellite's cloud deck (`CloudsLayer.setDeck`), opaque, into
-   * whatever the clouds are about to be drawn into, `width` by `height`: its
-   * bases worked out from `stationM`, metres above the sea, and its rays
-   * stepped `share` as finely as at full detail. Before the clouds, which
-   * are drawn over it.
+   * The satellite's cloud deck (`CloudsLayer.setDeck`), into whatever the
+   * clouds are about to be drawn into, `width` by `height`: its bases worked
+   * out from `stationM`, metres above the sea, its shapes as they have
+   * drifted `seconds` into the flight, and its rays stepped `share` as finely
+   * as at full detail. Before the clouds, which are drawn over it.
    */
-  drawDeck(deck: CloudDeck, stationM: number, main: Mat4, width: number, height: number, share: number): void;
+  drawDeck(deck: CloudDeck, stationM: number, seconds: number, main: Mat4, width: number, height: number, share: number): void;
   /**
    * Keep the shadows these clouds throw up to date (layers/cloudShadow.ts),
    * for whatever else of the flight's is shaded by them: every frame, before
@@ -1916,6 +1916,8 @@ export interface CloudsLayer extends CustomLayerInterface {
    * in a flight, and even with no storm to draw.
    */
   setDeck(deck: CloudDeck | null, stationM: number): void;
+  /** How far into the flight it is, seconds: what the deck's shapes have drifted and billowed by. */
+  setDeckClock(seconds: number): void;
   /**
    * March the clouds in this share of their usual steps, 1 down to a half
    * or so: coarser, and that much cheaper, for a view that has to keep
@@ -1999,6 +2001,7 @@ export function makeCloudsLayer(
   /** The satellite's cloud deck, and the stations' base its own bases are worked out from; see `setDeck`. */
   let deck: CloudDeck | null = null;
   let deckStationM = 0;
+  let deckSeconds = 0;
   /** How a sky that asks reads a cloud's volume with its smaller copies; see `SOFT_UNIT`. */
   let softSampler: WebGLSampler | null = null;
   /**
@@ -2959,6 +2962,12 @@ export function makeCloudsLayer(
       if (map?.getContainer().isConnected) map.triggerRepaint();
     },
 
+    setDeckClock(seconds) {
+      if (seconds === deckSeconds) return;
+      deckSeconds = seconds;
+      if (deck && map?.getContainer().isConnected) map.triggerRepaint();
+    },
+
     setDetail(share, scale = 0.5) {
       // Nothing, for a view that cloud round the eye hides altogether.
       const next = share <= 0 ? 0 : Math.min(Math.max(share, 0.4), 1);
@@ -3032,7 +3041,7 @@ export function makeCloudsLayer(
       const width = apart ? apart.width : mapWidth;
       const height = apart ? apart.height : mapHeight;
       // Under the clouds, which are drawn over it.
-      if (decked) scenicPass!.drawDeck(deck!, deckStationM, main, width, height, detail);
+      if (decked) scenicPass!.drawDeck(deck!, deckStationM, deckSeconds, main, width, height, detail);
 
       // Far to near, down the tiles' quadtree from where the camera stands,
       // and by where each box's middle lands in clip space where it cannot
