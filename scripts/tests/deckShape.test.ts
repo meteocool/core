@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deckBounds, deckMosaic, type CloudDeck } from "../../src/lib/cloudDeck.ts";
-import { CLEAR_DECK, deckAirAt, deckForm, deckInside } from "../../src/lib/studio/flight/deckShape.ts";
+import { CLEAR_DECK, deckAirAt, deckForm, deckInside, deckThick } from "../../src/lib/studio/flight/deckShape.ts";
 
 /**
  * What a flight meets of the satellite's deck (flight/deckShape.ts): the
@@ -80,7 +80,25 @@ test("low cloud hides the ground however thin the stations' base leaves it", () 
   assert.equal(thin.thick, 200);
   let hidden = 0;
   for (let h = thin.base; h < thin.base + thin.thick; h += 2) {
-    hidden += 2 * thin.perM * Math.min(Math.max(deckInside(thin, [5000, 5000, h], h) / thin.soft, 0), 1);
+    hidden += 2 * thin.perM * deckThick(thin, deckInside(thin, [5000, 5000, h], h), [5000, 5000, h]);
   }
   assert.ok(Math.exp(-hidden) < 0.25, `${Math.exp(-hidden)}`);
+});
+
+test("a cloud's edge is a fringe: none of it well outside, all of it deep in, and never thinner further in", () => {
+  const heap = deckForm(1800, 1800, 900, 0.6, [1, 0.4]);
+  assert.ok(heap.fringe > 100);
+  for (const place of [[1200, 3400, 1500], [8800, 600, 1650], [15000, 9000, 1400]] as const) {
+    assert.equal(deckThick(heap, -heap.fringe, place), 0);
+    assert.equal(deckThick(heap, heap.soft + 2 * heap.fringe, place), 1);
+    let was = 0;
+    for (let inside = -heap.fringe; inside <= heap.soft + 2 * heap.fringe; inside += 5) {
+      const thick = deckThick(heap, inside, place);
+      assert.ok(thick >= was && thick <= 1, `${inside} m: ${was} to ${thick}`);
+      was = thick;
+    }
+  }
+  // Somewhere along its outline thin cloud is drawn out of it, and somewhere it is not.
+  const outside = Array.from({ length: 200 }, (_, at) => deckThick(heap, -0.3 * heap.fringe, [at * 137, at * 61, 1500]));
+  assert.ok(outside.some((thick) => thick > 0.02) && outside.some((thick) => thick === 0));
 });

@@ -50,7 +50,24 @@ export const DECK_REPEAT_M = 22_400;
  *  On a heap, domes 560 m across, and 230 m ones on those. */
 const REPEAT = {
   heaps: DECK_REPEAT_M / 2, pads: DECK_REPEAT_M / 4, billows: DECK_REPEAT_M / 8, fine: DECK_REPEAT_M / 40, knobs: DECK_REPEAT_M / 5, buds: DECK_REPEAT_M / 12,
+  wisps: DECK_REPEAT_M / 14,
 } as const;
+/**
+ * A cloud's edge is no surface. Where a wisp is, thin cloud is drawn out of
+ * the body, as far as `out` of `Form.fringe`, thickening slowly on the way
+ * in (over `wide` of the fringe more than elsewhere); where none is, the
+ * body is eaten into a little (`bite`) and its edge is as crisp as ever.
+ * Both along one outline is what a cloud's edge looks like. The wisps are
+ * `long` times as long downwind as they are across and `flat` times as wide
+ * as they are deep; `power` is how slowly cloud thickens from its outside in.
+ */
+const FEATHER = { out: 0.9, bite: 0.5, wide: 0.6, power: 1.6, flat: 1.4, long: 2.6 } as const;
+/** Downwind, as the shapes drift (`DECK_DRIFT`), as a unit east and south. */
+const DOWNWIND = [0.936, -0.351] as const;
+/** How far out of the body the fringe reaches at the most, of `Form.fringe`: the deck's shader steps short of it. */
+export const DECK_FRINGE_OUT = FEATHER.out;
+/** And how far into the body its thinning goes at the most, of `Form.fringe`: only further in may the steps grow long. */
+export const DECK_FRINGE_IN = FEATHER.bite + FEATHER.wide;
 /** How deep the smaller domes on a heap cut into it, against the whole of it, and what they come to on average: a heap with them is no smaller. */
 const KNOBBLY = 1.7, KNOB_MEAN = 0.42;
 /** Heaps are columns: up and down, the noise they stand on is read this much slower. */
@@ -67,6 +84,8 @@ const SEEN_M = { stratus: 90, cumulus: 55, altostratus: 320, altocumulus: 120 } 
 const LOW_HIDES = 4;
 /** How deep altocumulus's pads are, metres. */
 const PAD_M = 420;
+/** How far the fringe of thin cloud reaches out from each sort's body, metres, at the most. */
+const FRINGE_M = { stratus: 90, cumulus: 240, altostratus: 150, altocumulus: 80 } as const;
 /** How far up the low cloud goes, metres of its top: from all low to all middle. */
 const LOW_M = [2200, 3400] as const;
 
@@ -88,7 +107,7 @@ const f = (value: number): string => (Number.isInteger(value) ? value.toFixed(1)
  *   what is finer than that is left out.
  */
 export const DECK_SHAPE_GLSL = `
-struct Form { float base; float thick; float cover; float low; float heaped; float broken; float soft; float perM; };
+struct Form { float base; float thick; float cover; float low; float heaped; float broken; float soft; float perM; float fringe; };
 vec4 deckNoise(vec3 at, float repeats, float span) {
   return textureLod(uNoise, at / repeats, log2(max(span * ${f(NOISE_SIZE)} / repeats, 1.0)));
 }
@@ -116,7 +135,8 @@ Form deckForm(float measured, float around, float station, float cover, vec2 kin
   float thick = max(top - base, 1.0);
   // However thin low cloud is, the ground does not show through it: the satellite would have seen it too.
   perM = max(perM, low * ${f(LOW_HIDES)} / thick);
-  return Form(base, thick, cover, low, heaped, broken, min(mix(mix(160.0, 60.0, heaped), mix(70.0, 45.0, heaped), low), 0.25 * thick), perM);
+  return Form(base, thick, cover, low, heaped, broken, min(mix(mix(160.0, 60.0, heaped), mix(70.0, 45.0, heaped), low), 0.25 * thick), perM,
+    min(mix(mix(${f(FRINGE_M.altostratus)}, ${f(FRINGE_M.altocumulus)}, heaped), mix(${f(FRINGE_M.stratus)}, ${f(FRINGE_M.cumulus)}, heaped), low), 0.3 * thick));
 }
 float deckInside(Form form, vec3 at, float h, float span) {
   float up = (h - form.base) / form.thick;
@@ -151,6 +171,22 @@ float deckInside(Form form, vec3 at, float h, float span) {
   if (span < 90.0) inside += (deckNoise(at, ${f(REPEAT.fine)}, span).b - 0.5) * billowed * 0.45 * (1.0 - smoothstep(30.0, 90.0, span));
   return inside;
 }
+/* How much of its thickness (Form.perM) the cloud has at a point so far
+   inside it (metres, negative outside): all of it deep in, thinning towards
+   its edge, and beyond that a fringe of thin cloud in wisps. */
+float deckWisp(vec3 at, float span) {
+  // Along the wind and across it, and how high: drawn out downwind, and flat.
+  vec3 drawn = vec3(dot(at.xy, vec2(${f(DOWNWIND[0])}, ${f(DOWNWIND[1])})) / ${f(FEATHER.long)}, dot(at.xy, vec2(${f(-DOWNWIND[1])}, ${f(DOWNWIND[0])})), at.z * ${f(FEATHER.flat)}) + 311.0;
+  // Nothing of them finer than a step and a half: a wisp a ray's steps go over unseen is a streak along the ray.
+  return smoothstep(0.3, 0.8, deckNoise(drawn, ${f(REPEAT.wisps)}, 1.5 * span).b);
+}
+float deckThick(Form form, float inside, vec3 at, float span) {
+  if (inside >= form.soft + form.fringe * ${f(FEATHER.bite + FEATHER.wide)}) return 1.0;
+  if (inside <= -form.fringe * ${f(FEATHER.out)}) return 0.0;
+  float wisp = deckWisp(at, span);
+  float edge = form.fringe * mix(${f(FEATHER.bite)}, ${f(-FEATHER.out)}, wisp);
+  return pow(clamp((inside - edge) / (form.soft + form.fringe * ${f(FEATHER.wide)} * wisp), 0.0, 1.0), ${f(FEATHER.power)});
+}
 `;
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
@@ -184,7 +220,7 @@ function noiseAt(x: number, y: number, z: number, repeats: number): Vec4 {
 }
 
 /** A place of the deck made ready: `deckForm` in GLSL. */
-export interface DeckForm { base: number; thick: number; cover: number; low: number; heaped: number; broken: number; soft: number; perM: number }
+export interface DeckForm { base: number; thick: number; cover: number; low: number; heaped: number; broken: number; soft: number; perM: number; fringe: number }
 
 export function deckForm(measured: number, around: number, station: number, cover: number, kind: readonly [number, number]): DeckForm {
   const heaped = smoothstep(0.15, 0.65, kind[0]);
@@ -199,6 +235,7 @@ export function deckForm(measured: number, around: number, station: number, cove
     base, thick, cover, low, heaped, broken,
     soft: Math.min(mix(mix(160, 60, heaped), mix(70, 45, heaped), low), 0.25 * thick),
     perM: Math.max(perM, (low * LOW_HIDES) / thick),
+    fringe: Math.min(mix(mix(FRINGE_M.altostratus, FRINGE_M.altocumulus, heaped), mix(FRINGE_M.stratus, FRINGE_M.cumulus, heaped), low), 0.3 * thick),
   };
 }
 
@@ -228,6 +265,18 @@ export function deckInside(form: DeckForm, at: readonly [number, number, number]
   inside += (noiseAt(x, y, z, REPEAT.billows)[2] - 0.5) * billowed * 1.6;
   inside += (noiseAt(x, y, z, REPEAT.fine)[2] - 0.5) * billowed * 0.45;
   return inside;
+}
+
+/** How much of its thickness the cloud has at a point so far inside it, 0 to 1: `deckThick` in GLSL, at its finest. */
+export function deckThick(form: DeckForm, inside: number, at: readonly [number, number, number]): number {
+  if (inside >= form.soft + form.fringe * (FEATHER.bite + FEATHER.wide)) return 1;
+  if (inside <= -form.fringe * FEATHER.out) return 0;
+  const [x, y, z] = [
+    (at[0] * DOWNWIND[0] + at[1] * DOWNWIND[1]) / FEATHER.long + 311, -at[0] * DOWNWIND[1] + at[1] * DOWNWIND[0] + 311, at[2] * FEATHER.flat + 311,
+  ];
+  const wisp = smoothstep(0.3, 0.8, noiseAt(x, y, z, REPEAT.wisps)[2]);
+  const edge = form.fringe * mix(FEATHER.bite, -FEATHER.out, wisp);
+  return clamp((inside - edge) / (form.soft + form.fringe * FEATHER.wide * wisp), 0, 1) ** FEATHER.power;
 }
 
 /** What the flight meets of the satellite's cloud at a place. */
@@ -324,8 +373,9 @@ export function deckAirAt(deck: CloudDeck, lon: number, lat: number, altitude: n
     const form = deckForm(top, around || top, stationM, cell[1], kind);
     const across = deckAcrossM(deck);
     const drift = deckDrift(seconds);
-    const inside = deckInside(form, [u * across - drift[0], v * across - drift[1], altitude - drift[2]], altitude);
-    const thick = clamp(inside / form.soft, 0, 1);
+    const at = [u * across - drift[0], v * across - drift[1], altitude - drift[2]] as const;
+    const inside = deckInside(form, at, altitude);
+    const thick = deckThick(form, inside, at);
     // Through thin middle cloud one sees a way yet: how much is hidden a few hundred metres off.
     cloud = (1 - Math.exp(-form.perM * thick * 320)) * DECK_BLIND;
     // Rough just inside a heap and in the creases between, as well as in it.

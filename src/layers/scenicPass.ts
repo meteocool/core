@@ -12,7 +12,8 @@ import { DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_ICE_M, DECK_STEP_M, d
 import { cameraOf } from "../lib/drawOrder";
 import { NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
 import {
-  CIRRUS_STREAM_M_S, DECK_AROUND_LOD, DECK_NEAR_EASE, DECK_NEAR_M, DECK_REPEAT_M, DECK_SHAPE_GLSL, deckAcrossM, deckDrift, deckNoiseBytes,
+  CIRRUS_STREAM_M_S, DECK_AROUND_LOD, DECK_FRINGE_IN, DECK_FRINGE_OUT,
+  DECK_NEAR_EASE, DECK_NEAR_M, DECK_REPEAT_M, DECK_SHAPE_GLSL, deckAcrossM, deckDrift, deckNoiseBytes,
   EARTH_CIRCUMFERENCE_M,
 } from "../lib/studio/flight/deckShape";
 import { flightLight } from "../lib/studio/flight/light";
@@ -312,6 +313,8 @@ const DECK = {
      so much of how far off it is. And how far towards the sun the cloud is looked at for
      its light and shade, metres. */
   nearSteps: 80, nearest: [26, "0.009"], sunM: 170,
+  // Through how many metres of cloud the sun's light is down to a third: most of it soon, the rest, scattered many times, far in.
+  litM: [140, 900],
   /* The ring round the sun in an even veil of ice: how far from it, degrees, and how much more of the veil is seen in it.
      And the sundogs on it (the reader's `sundogs`): how much more than the ring, and up to how high a sun, degrees. */
   halo: { deg: 22, more: "0.45", dogs: "1.6", dogsTo: 55 },
@@ -675,6 +678,8 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit, inout
   float finest = ${DECK.nearest[0]}.0 * ${DECK.nearSteps}.0 / uNearSteps;
   float d = part.x + shift * (finest + ${DECK.nearest[1]} * part.x);
   float was = part.x;
+  // How thick the cloud was a step back: a step hides what the mean of its two ends does, not what the one it happened to land on does, or thin cloud showed where each ray's steps fell, in rings.
+  float thickWas = 0.0;
   vec3 entered = vec3(-2.0);
   for (float i = 0.0; i < uNearSteps; i += 1.0) {
     if (d >= part.y) return reach;
@@ -686,6 +691,7 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit, inout
     if ((h < wet.x || h > wet.y) && (h < iceBand.x || h > iceBand.y)) {
       float next = way.z < 0.0 ? wet.y - h : iceBand.x - h;
       was = d;
+      thickWas = 0.0;
       entered = vec3(-2.0);
       d += max(next / (abs(way.z) < 1e-4 ? 1e-4 : way.z), 0.0) + finest;
       continue;
@@ -701,7 +707,7 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit, inout
     if (both.a > 0.02 && abs(h - sheet) < ${f(DECK.veilM / 2 + DECK.veilSoftM)} + stride) stride = min(stride, max(shortest * 3.0, 350.0));
     float edge = inBlock(p.xy) * faded(d);
 
-    float solid = 0.0;
+    float solid = 0.0, thick = 0.0;
     vec3 solidColour = vec3(0.0), solidHit = p;
     if (cell.g > 0.02) {
       float crown = deckTop(cell);
@@ -720,24 +726,35 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit, inout
         float inside = mix(deckInside(form, at, h, span), min(slabbed.y - h, h - slabbed.x), slab);
         float soft = mix(form.soft, ${2 * DECK.softM}.0, slab);
         // To its edge from outside, and through the thin of it, in short steps; deep in, in longer.
-        stride = inside < 0.0 ? clamp(-0.45 * inside, shortest, stride) : min(shortest * (1.0 + inside / soft), stride);
+        float fringe = form.fringe * (1.0 - slab) * ${f(DECK_FRINGE_OUT)};
+        stride = inside < -fringe ? clamp(-0.45 * (inside + fringe), shortest, stride)
+          : min(shortest * (1.0 + max(inside - fringe * ${f(DECK_FRINGE_IN / DECK_FRINGE_OUT)}, 0.0) / soft), stride);
         // The slab hides no more than its cover of what is behind it, as it does beyond (main), or where that begins was an edge.
         float deep = max(slabbed.y - slabbed.x, 1.0);
         float slabPerM = -log(1.0 - min(cell.g * (1.0 - exp(-deep / ${DECK.solidM}.0)), 0.999)) * (abs(way.z) / deep + sqrt(1.0 - way.z * way.z) / uTexelM);
-        float thick = mix(form.perM, slabPerM, slab) * clamp(inside / soft + 0.5 * slab, 0.0, 1.0);
-        if (thick > 0.0) {
-          solid = (1.0 - exp(-thick * stride)) * edge;
+        float share = clamp(inside / soft + 0.5 * slab, 0.0, 1.0);
+        if (slab < 1.0) share = mix(deckThick(form, inside, at, span), share, slab);
+        thick = mix(form.perM, slabPerM, slab) * share;
+        if (thick + thickWas > 0.0) {
+          solid = (1.0 - exp(-0.5 * (thick + thickWas) * (d - was))) * edge;
           // Met where the ray went into it, not where it was looked at: under fog, that could be in the ground, which then hid the fog.
           float back = min(d - was, inside / max(abs(way.z), 0.1));
           solidHit = p - vec3(way.xy * across, way.z / perBox) * back;
           // Far off, where a step is as long as fog is deep, where it went in the step before counts.
           if (entered.z > -1.0 && shortest > 100.0) solidHit = entered;
-          // Nearer the edge towards the sun, it is lit; further from it, in its own shade.
+          /* Lit by how much cloud the sun's light has come through to it: none
+             at the edge towards the sun and in the thin of it, most of it
+             gone deep in and on the far side. That, and not which way a
+             face looks, is what makes it a cloud's light and not a solid's:
+             thin edges glow, and what is thick is grey from below. */
           float sunny = 0.5;
           if (slab < 1.0 && solid * (1.0 - alpha) > 0.02) {
             vec3 sunward = sunWay * ${DECK.sunM}.0;
             float beyond = deckInside(form, at + sunward, h + sunward.z, max(span, 60.0));
-            sunny = clamp(0.5 + (inside - beyond) / ${f(DECK.sunM * 2)}, 0.0, 1.0);
+            float through = beyond > 0.0
+              ? ${DECK.sunM}.0 * (inside > 0.0 ? 1.0 : beyond / (beyond - inside)) + beyond
+              : (inside > 0.0 ? ${DECK.sunM}.0 * inside / (inside - beyond) : 0.0);
+            sunny = 0.55 * exp(-through / ${DECK.litM[0]}.0) + 0.45 * exp(-through / ${DECK.litM[1]}.0);
           }
           float up = clamp((h - form.base) / form.thick, 0.0, 1.0);
           float shade = mix(${DECK.under}, lit, smoothstep(0.0, 1.0, up));
@@ -774,6 +791,7 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit, inout
       return reach;
     }
     was = d;
+    thickWas = thick;
     d += stride;
   }
   return min(d, reach);
