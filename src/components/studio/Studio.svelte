@@ -43,7 +43,7 @@ import { planHere, resumedPlan } from "../../lib/studio/flight/plan";
 import type { FlightPlan } from "../../lib/studio/flight/plan";
 import { distanceM } from "../../lib/studio/flight/geo";
 import { stormSystems } from "../../lib/studio/flight/spawn";
-import { flightLoad, preloadFlight } from "../../lib/studio/flight/preload";
+import { flightReady, preloadFlight } from "../../lib/studio/flight/preload";
 import { recordTrack } from "../../lib/studio/flight/trackRecorder";
 import type { TrackAsked } from "../../lib/studio/flight/trackRecorder";
 import type { StormTile } from "../../lib/studio/flight/spawn";
@@ -61,6 +61,7 @@ import { holdSideways } from "../../lib/sideways";
 import { curtainDown, lower, throughBlack } from "../../lib/curtain";
 import { reportNotice } from "../../lib/Toast";
 import { archiveWindow } from "../../stores";
+import { aircraftFor, aircraftOf } from "../../lib/studio/flight/plan";
 import { boardFlight, boardSitekey } from "../../lib/studio/flight/board/config";
 import { multiplayerChosen } from "../../lib/studio/flight/board/multiplayer";
 import type { BoardDeck } from "./flight/board/meteoairBoard";
@@ -124,12 +125,12 @@ function flyPlanned(flightPlan: FlightPlan): void {
 function fly(flightPlan: FlightPlan): void {
   planning = false;
   if (pilot || loading) return;
-  if (get(flightLoad).state === "ready") {
+  if (flightReady(flightPlan.aircraft)) {
     takeOff(flightPlan);
     return;
   }
   loading = flightPlan;
-  preloadFlight().then(() => {
+  preloadFlight(flightPlan.aircraft).then(() => {
     if (loading !== flightPlan) return;
     void throughBlack(() => {
       if (loading !== flightPlan) return;
@@ -157,7 +158,7 @@ function unload(): void {
 }
 
 function takeOff(flightPlan: FlightPlan): void {
-  pilot = new Pilot(stage, { credits, modelCredit: $_("studio.flight.model_credit"), onLeave: () => cut(land) }, flightPlan);
+  pilot = new Pilot(stage, { credits, modelCredit: $_(`studio.flight.model_credit.${flightPlan.aircraft}`), onLeave: () => cut(land) }, flightPlan);
   pilot.start();
   stopRecording = recordTrack(pilot, trackAsked);
   trackAsked = null;
@@ -174,7 +175,8 @@ let scoreboard: BoardDeck | null = null;
 const boardKey = boardSitekey({ mode: import.meta.env.MODE, dev: import.meta.env.DEV });
 
 function joinBoard(flying: Pilot): void {
-  if (!boardFlight({ sitekey: boardKey, pastWindow: get(archiveWindow) !== null, multiplayer: get(multiplayerChosen) })) return;
+  const { multiplayer: aircraft } = aircraftOf(flying.craft.id);
+  if (!boardFlight({ sitekey: boardKey, pastWindow: get(archiveWindow) !== null, multiplayer: get(multiplayerChosen), aircraft })) return;
   import("./flight/board/meteoairBoard").then(({ joinBoard: join }) => {
     // Landed while it loaded: no board for a flight that is over.
     if (pilot !== flying || !boardKey) return;
@@ -251,7 +253,7 @@ function board(request: FlightRequest): void {
   planning = false;
   director.pause();
   // Loaded while the storms come in.
-  preloadFlight().catch(() => undefined);
+  preloadFlight(aircraftFor(request.start)).catch(() => undefined);
   const began = performance.now();
   let last = signature(stage.stormTiles());
   let same = 0;

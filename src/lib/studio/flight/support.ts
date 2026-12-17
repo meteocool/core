@@ -12,7 +12,8 @@ import { makeScenicPass } from "../../../layers/scenicPass";
 import type { FlightSupport } from "../director";
 import { airports } from "./airportLayer";
 import { blowsAnvils, cloudscape, skyWind } from "./cloudscape";
-import { AIRCRAFT_FILES } from "./cockpit";
+import { AIRCRAFT_FILES } from "./assets";
+import type { AircraftId } from "./assets";
 import { destination, distanceM } from "./geo";
 import { groundLight } from "./groundLight";
 import { flightLight } from "./light";
@@ -22,12 +23,12 @@ import { flightFine, flightWanted, nearEnoughForFine, withinHold } from "./selec
 import { water } from "./water";
 import { reflectivityAt } from "./weather";
 
-export const FLIGHT_SUPPORT: FlightSupport = {
-  flightWanted, flightFine, nearEnoughForFine, withinHold, reflectivityAt, makeAircraftLayer, aircraftFiles: AIRCRAFT_FILES,
+export const flightSupport = (aircraft: AircraftId): FlightSupport => ({
+  flightWanted, flightFine, nearEnoughForFine, withinHold, reflectivityAt, makeAircraftLayer, aircraftFiles: AIRCRAFT_FILES[aircraft],
   destination, distanceM, cloudscape, blowsAnvils, skyWind, makeScenicPass, trackSection,
   peaks,
   water,
   groundLight,
   light: () => flightLight.now,
   airports,
-};
+});

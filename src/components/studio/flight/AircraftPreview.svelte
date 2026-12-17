@@ -4,24 +4,34 @@
  * shown before it. Drawn by what draws it in flight
  * (layers/aircraftRenderer.ts), into a canvas of its own.
  *
- * A drag turns it by hand. Still, where the reader asks for less motion.
+ * A drag turns it by hand. The Flyer's propellers turn and its controls
+ * move, as there is little else of it that shows what it is. Still, where the reader asks for less motion.
  */
 import { onDestroy, onMount } from "svelte";
 import { loadAircraft, makeAircraftRenderer } from "../../../layers/aircraftRenderer";
 import type { AircraftRenderer } from "../../../layers/aircraftRenderer";
-import { AIRCRAFT_FILES, SUN } from "../../../lib/studio/flight/cockpit";
+import { AIRCRAFT_SPECS } from "../../../lib/studio/flight/aircraft";
+import type { AircraftId } from "../../../lib/studio/flight/assets";
+import { SUN } from "../../../lib/studio/flight/cockpit";
+import { FAN_EXPOSURE_S } from "../../../lib/studio/flight/model";
 import { inAircraft, outsideEye } from "../../../lib/studio/flight/view";
 import { frameDelta } from "../../../lib/sideways";
 
 /** What the picture is, for a reader who cannot see it. */
 export let label: string;
+/** Which aircraft; another is another preview (`{#key}`). */
+export let aircraft: AircraftId = "a320";
 
 /** A long lens from well back: the aircraft's shape, not its nose. */
 const FOV = 24;
-const DISTANCE = 96;
+const DISTANCE: Record<AircraftId, number> = { a320: 96, flyer: 25 };
 /** How fast it turns by itself, degrees a second. */
 const TURN = 9;
 const LEVEL = { heading: 0, pitch: 0, roll: 0 };
+
+/** How fast the Flyer's propellers turn here, degrees a second, slowly enough to be seen; and how long its controls take to go round, seconds. */
+const PROPELLER = 200;
+const CONTROLS_S = 7;
 
 const still = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -47,17 +57,24 @@ function draw(now: number): void {
     canvas.width = width;
     canvas.height = height;
   }
+  const { deck, rudderWithRoll } = AIRCRAFT_SPECS[aircraft];
+  const moving = deck || still ? null : (now / 1000 / CONTROLS_S) * 2 * Math.PI;
+  const ailerons = moving === null ? 0 : 0.8 * Math.sin(moving);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   renderer.draw({
-    modelView: outsideEye(LEVEL, { yaw, pitch }, DISTANCE).modelView,
+    modelView: outsideEye(LEVEL, { yaw, pitch }, DISTANCE[aircraft]).modelView,
     fov: FOV,
     light: inAircraft(LEVEL, SUN),
     inside: false,
     veil: 0,
     flash: 0,
     // In flight, as it will be when the flight starts: the gear up.
-    gear: 0,
+    gear: deck ? 0 : 1,
+    ...(moving === null ? {} : {
+      ailerons, elevator: 0.6 * Math.sin(moving * 0.63), rudder: rudderWithRoll * ailerons,
+      fans: { angle: ((now / 1000) * PROPELLER) % 360, sweep: PROPELLER * FAN_EXPOSURE_S },
+    }),
   }, []);
 }
 
@@ -81,7 +98,7 @@ onMount(() => {
   }
   const mine = makeAircraftRenderer(gl);
   renderer = mine;
-  void loadAircraft(AIRCRAFT_FILES).then(({ model, images }) => {
+  void loadAircraft(AIRCRAFT_SPECS[aircraft].files).then(({ model, images }) => {
     if (renderer === mine) mine.upload(model, images);
   }, () => { failed = true; });
   frame = requestAnimationFrame(draw);

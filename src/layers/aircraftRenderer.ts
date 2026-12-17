@@ -26,7 +26,7 @@
  *
  * Over it all, what burns and bursts (aircraftEffects.ts).
  */
-import { BREAKS, cockpitDrives, multiplyInto, parseModel, PartPoser, pieceOf, PIECES, piecesOf, spins, VERTEX_BYTES } from "../lib/studio/flight/model";
+import { BREAKS, cockpitDrives, multiplyInto, parseModel, PartPoser, pieceOf, PIECES, piecesOf, spins, VERTEX_BYTES, WARP_PAST } from "../lib/studio/flight/model";
 import type { AircraftModel, CockpitDrive, CockpitPose, PartPositions } from "../lib/studio/flight/model";
 import { blastGlare, makeEffectsPass } from "./aircraftEffects";
 import type { EffectsPass } from "./aircraftEffects";
@@ -34,7 +34,8 @@ import { perspectiveInto } from "../lib/studio/flight/view";
 import { cloudColour, windowPanes } from "../lib/studio/flight/glass";
 import type { WindowPane } from "../lib/studio/flight/glass";
 import type { Vec3 } from "../lib/studio/flight/view";
-import { AIRCRAFT_BYTES, AIRCRAFT_MODEL, fetchAsset, forgetAsset } from "../lib/studio/flight/assets";
+import { fetchAsset, forgetAsset } from "../lib/studio/flight/assets";
+import type { AircraftFiles } from "../lib/studio/flight/assets";
 
 /** How the aircraft is seen this frame. */
 export interface AircraftView {
@@ -44,7 +45,7 @@ export interface AircraftView {
   fov: number;
   /** Towards the sun, in the aircraft's frame. */
   light: Vec3;
-  /** Whether the eye is in the cockpit: lit as an inside is, and drawn from a hand's breadth away. */
+  /** Whether the eye is in the cockpit: lit as an inside is, unless the aircraft is open to the air, and drawn from a hand's breadth away. */
   inside: boolean;
   /** How far cloud round the aircraft hides what is outside, 0 to 1; and a lightning flash, 0 to 1. */
   veil: number;
@@ -94,7 +95,8 @@ export interface AircraftView {
   /**
    * The engines' fans: how far they have turned, degrees, round and round;
    * and how far they turn while a frame is seen, which, from outside, they
-   * are drawn smeared over. Still where not said.
+   * are drawn smeared over (and from the seat of an aircraft open to the
+   * air). Still where not said.
    */
   fans?: { angle: number; sweep: number };
   /**
@@ -179,6 +181,7 @@ export interface AircraftScreen {
  * from the seat, with the weather on them.
  */
 const VERTEX = `
+#define WARP_PAST ${WARP_PAST.toFixed(3)}
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aUv;
@@ -188,6 +191,10 @@ uniform vec3 uMin;
 uniform vec3 uSize;
 uniform vec2 uUvMin;
 uniform vec2 uUvSize;
+// Wings that twist (lib/studio/flight/model.ts's warpedBy): where the twist begins and is whole, out from the middle and back from
+// the front spar, metres; and how far the rear spar's right tip goes up, metres, none for what does not bend.
+uniform vec4 uWarp;
+uniform float uWarped;
 out vec3 vNormal;
 out vec2 vUv;
 out float vFar;
@@ -200,7 +207,17 @@ void main() {
   vNormal = aNormal;
   vUv = aUv * uUvSize + uUvMin;
   vec4 place = vec4(aPosition * uSize + uMin, 1.0);
-  vec4 seen = uModelView * place;
+  vec4 bent = place;
+  if (uWarped != 0.0) {
+    vec2 over = vec2((abs(place.y) - uWarp.x) / (uWarp.y - uWarp.x), (uWarp.z - place.x) / (uWarp.z - uWarp.w));
+    vec2 share = clamp(over, 0.0, WARP_PAST);
+    float side = sign(place.y) * uWarped;
+    bent.z -= side * share.x * share.y;
+    // The skin leans with it: its normal by how steeply the bend runs along and across the wing.
+    vec2 lean = vec2(side * share.x / (uWarp.z - uWarp.w), -uWarped * share.y / (uWarp.y - uWarp.x)) * step(vec2(0.0), over.yx);
+    vNormal = normalize(aNormal - vec3(lean * aNormal.z, 0.0));
+  }
+  vec4 seen = uModelView * bent;
   vFar = length(seen.xyz);
 #if defined(BROKEN) || defined(GLASS)
   vPlace = place.xyz;
@@ -330,6 +347,8 @@ uniform vec3 uLighting;
 // What colour the sun's light is, the lit side's, and the sky's, all the rest: white each on a plain day.
 uniform vec3 uSunTone;
 uniform vec3 uSkyTone;
+// How much of the sun on its other side comes through it.
+uniform float uThrough;
 // Light from a lightning strike, on every face alike.
 uniform vec3 uFlash;
 #if defined(BROKEN) || defined(GLASS)
@@ -464,14 +483,18 @@ ${ST_ELMO}
 uniform int uKeep;
 // Where the wings and the tail come off, and how far a break wanders from its line; metres.
 uniform vec3 uBreaks;
-// Which breaks are open: the left wing's, the right wing's, the tail's.
+// Which breaks are open: the left wing's, the right wing's, the tail's. None for an aircraft with nothing in it to burn.
 uniform vec3 uTorn;
+// Whether its skin has an inside, dark and sooted: wood and cloth in the open have none.
+uniform float uHollow;
 #endif
 out vec4 colour;
 void main() {
   vec4 base = uTextured ? texture(uTexture, vUv) : vec4(uColour, 1.0);
   float facing = dot(normalize(vNormal), uLight);
-  vec3 lit = uSkyTone * (uLighting.x + uLighting.z * max(-facing, 0.0)) + uSunTone * (uLighting.y * max(facing, 0.0));
+  // The sun through a thin skin is the sun's colour still, as far as it is more than the sky's light on that side.
+  vec3 lit = uSkyTone * (uLighting.x + uLighting.z * max(-facing, 0.0))
+    + uSunTone * (uLighting.y * max(facing, 0.0) + max(uLighting.y * uThrough - uLighting.z, 0.0) * max(-facing, 0.0));
 #ifdef BROKEN
   // How far the point is past each break, the ragged way a torn skin runs: positive is off the hull.
   float root = uBreaks.x + uBreaks.z * (noise(vPlace.xz * 2.6) * 2.0 - 1.0);
@@ -492,7 +515,7 @@ void main() {
   // And what is seen from behind, through a break: the inside of a skin, in the dark and sooted.
   vec3 face = normalize(cross(dFdx(vSeen), dFdy(vSeen)));
   if (dot(face, mat3(uModelView) * vNormal) < 0.0) face = -face;
-  float inner = dot(face, vSeen) > 0.0 ? 1.0 : 0.0;
+  float inner = dot(face, vSeen) > 0.0 ? uHollow : 0.0;
   base.rgb = mix(base.rgb, vec3(0.035, 0.03, 0.028), max(burnt * 0.93, inner * 0.55));
   lit *= 1.0 - 0.55 * inner;
 #endif
@@ -780,29 +803,40 @@ export function skyLighting(base: Readonly<Vec3>, sunlight = 1, daylight = 1, ou
   return out;
 }
 
-/* The model and its textures, fetched once for the page: a style change
-   takes the layer off the map and puts a new one on, and that one starts
-   from what is already here. */
-let loading: Promise<{ model: AircraftModel; images: Array<ImageBitmap | null> }> | null = null;
-
 /** How much of the textures has come, bytes, and of how much; `known` once every one of them has said its size. */
 type TextureProgress = (loaded: number, total: number, known: boolean) => void;
-const textureListeners = new Set<TextureProgress>();
-let textureProgress: [number, number, boolean] = [0, 0, false];
+
+/** An aircraft's model and its textures, decoded; a texture that did not come is null, and drawn as its plain colour. */
+export interface LoadedAircraft {
+  model: AircraftModel;
+  images: Array<ImageBitmap | null>;
+}
+
+/* Each aircraft's model and textures, by where they are served from, fetched
+   once for the page: a style change takes the layer off the map and puts a
+   new one on, and that one starts from what is already here. */
+const loads = new Map<string, { loaded: Promise<LoadedAircraft>; listeners: Set<TextureProgress>; progress: [number, number, boolean] }>();
 
 /**
- * The aircraft's model and its textures, from where they are served, the
+ * An aircraft's model and its textures, from where they are served, the
  * textures decoded; the same ones to every caller. The model's bytes are the
  * page's one fetch of them (lib/studio/flight/assets.ts), which the flight's
  * loading may have begun already; `textures` hears how far the textures are.
  */
-export function loadAircraft(base: string, textures?: TextureProgress) {
-  if (textures) {
-    textureListeners.add(textures);
-    textures(...textureProgress);
+export function loadAircraft({ base, model: file, bytes: size }: AircraftFiles, textures?: TextureProgress): Promise<LoadedAircraft> {
+  const held = loads.get(base);
+  if (held) {
+    if (textures) {
+      held.listeners.add(textures);
+      textures(...held.progress);
+    }
+    return held.loaded;
   }
-  loading ??= (async () => {
-    const model = parseModel(await fetchAsset(`${base}${AIRCRAFT_MODEL}`, AIRCRAFT_BYTES));
+  const listeners = new Set<TextureProgress>(textures ? [textures] : []);
+  const load = { listeners, progress: [0, 0, false] as [number, number, boolean], loaded: null as unknown as Promise<LoadedAircraft> };
+  textures?.(...load.progress);
+  load.loaded = (async () => {
+    const model = parseModel(await fetchAsset(`${base}${file}`, size));
     const files = model.materials.map(({ texture }) => texture).filter((texture): texture is string => Boolean(texture));
     const sizes = new Map<string, [number, number]>();
     const tell = () => {
@@ -811,8 +845,8 @@ export function loadAircraft(base: string, textures?: TextureProgress) {
         loaded += got;
         total += of;
       }
-      textureProgress = [loaded, total, sizes.size === new Set(files).size];
-      for (const listener of textureListeners) listener(...textureProgress);
+      load.progress = [loaded, total, sizes.size === new Set(files).size];
+      for (const listener of listeners) listener(...load.progress);
     };
     const images = await Promise.all(model.materials.map(async ({ texture }) => {
       if (!texture) return null;
@@ -832,9 +866,12 @@ export function loadAircraft(base: string, textures?: TextureProgress) {
     }));
     return { model, images };
   })();
+  loads.set(base, load);
   // A failed fetch is tried again by the next flight.
-  loading.catch(() => { loading = null; });
-  return loading;
+  load.loaded.catch(() => {
+    if (loads.get(base) === load) loads.delete(base);
+  });
+  return load.loaded;
 }
 
 function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
@@ -1013,6 +1050,10 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
   const screenTextures = new Map<HTMLCanvasElement, { texture: WebGLTexture; version: number | undefined; width: number; height: number }>();
   let materials: AircraftModel["materials"] = [];
   let parts: AircraftModel["parts"] = {};
+  let warp: AircraftModel["warp"];
+  let breaks = BREAKS;
+  /** Open to the air: from its seat it is lit as from outside, and its propellers are in view. */
+  let open = false;
   let windows = packWindows([]);
   const locations = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
 
@@ -1047,6 +1088,9 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     const gl = context;
     materials = model.materials;
     parts = model.parts;
+    warp = model.warp;
+    breaks = model.breaks ?? BREAKS;
+    open = model.open ?? false;
     framePool = null;
     windows = packWindows(windowPanes(model));
     const anisotropy = gl.getExtension("EXT_texture_filter_anisotropic");
@@ -1084,7 +1128,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
         min: chunk.min, size: chunk.size, uvMin: chunk.uvMin, uvSize: chunk.uvSize, part: chunk.part,
         spins: chunk.part !== undefined && spins(model.parts[chunk.part]),
         bladed: chunk.part !== undefined && spins(model.parts[chunk.part]) && (model.parts[chunk.part].blades ?? 0) > 0,
-        pieces: (chunk.part ? [pieceOf(middle)] : piecesOf(chunk.min, chunk.size)).map((piece) => PIECES.indexOf(piece)),
+        pieces: (chunk.part ? [pieceOf(middle, breaks)] : piecesOf(chunk.min, chunk.size, breaks)).map((piece) => PIECES.indexOf(piece)),
       };
     });
     gl.bindVertexArray(null);
@@ -1183,6 +1227,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     webgl.uniform3f(uniform(using, "uSkyTone"), ...view.skyTone ?? WHITE);
     webgl.uniform3f(uniform(using, "uFlash"), LIGHTNING_COLOUR[0] * flash, LIGHTNING_COLOUR[1] * flash, LIGHTNING_COLOUR[2] * flash);
     webgl.uniform1i(uniform(using, "uTexture"), 0);
+    if (warp) webgl.uniform4f(uniform(using, "uWarp"), warp.inner, warp.tip, warp.front, warp.rear);
     // The cloud the aircraft goes from sight in is the one round the eye, lit as the sky has it: grey in a storm, not white (cloudColour).
     webgl.uniform4f(uniform(using, "uFog"), 0.86 * fogLight, 0.89 * fogLight, 0.92 * fogLight, view.inside ? 0 : view.fog ?? 0);
   }
@@ -1221,6 +1266,9 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       if (texture) webgl.bindTexture(webgl.TEXTURE_2D, texture);
       webgl.uniform3f(uniform(shader, "uColour"), material.colour[0], material.colour[1], material.colour[2]);
       webgl.uniform1f(uniform(shader, "uOpacity"), clear ? 1 : material.opacity * (view.inside ? GLASS_FROM_INSIDE : 1));
+      webgl.uniform1f(uniform(shader, "uThrough"), material.through ?? 0);
+      // What is of no part is of the wings, or inboard of where they begin to twist.
+      webgl.uniform1f(uniform(shader, "uWarped"), warp && chunk.part === undefined ? warp.most * (positions.ailerons ?? 0) : 0);
       webgl.uniform3f(uniform(shader, "uMin"), chunk.min[0], chunk.min[1], chunk.min[2]);
       webgl.uniform3f(uniform(shader, "uSize"), chunk.size[0], chunk.size[1], chunk.size[2]);
       webgl.uniform2f(uniform(shader, "uUvMin"), chunk.uvMin[0], chunk.uvMin[1]);
@@ -1269,6 +1317,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     webgl.uniform1i(uniform(shader, "uTextured"), texture ? 1 : 0);
     if (texture) webgl.bindTexture(webgl.TEXTURE_2D, texture);
     webgl.uniform3f(uniform(shader, "uColour"), material.colour[0], material.colour[1], material.colour[2]);
+    webgl.uniform1f(uniform(shader, "uThrough"), material.through ?? 0);
+    webgl.uniform1f(uniform(shader, "uWarped"), 0);
     webgl.uniform3f(uniform(shader, "uMin"), chunk.min[0], chunk.min[1], chunk.min[2]);
     webgl.uniform3f(uniform(shader, "uSize"), chunk.size[0], chunk.size[1], chunk.size[2]);
     webgl.uniform2f(uniform(shader, "uUvMin"), chunk.uvMin[0], chunk.uvMin[1]);
@@ -1335,8 +1385,9 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     const shader = broken && torn ? torn : program;
     // A blast lights what is round it for as long as it flashes.
     const glare = view.effects ? blastGlare(view.effects) : 0;
-    skyLighting(view.inside ? INSIDE_LIGHTING : OUTSIDE_LIGHTING, view.sunlight, view.daylight, lighting);
-    const flash = Math.min(Math.max(view.lightning ?? 0, 0), 1) * (view.inside ? LIGHTNING_INSIDE : LIGHTNING_OUTSIDE);
+    const enclosed = view.inside && !open;
+    skyLighting(enclosed ? INSIDE_LIGHTING : OUTSIDE_LIGHTING, view.sunlight, view.daylight, lighting);
+    const flash = Math.min(Math.max(view.lightning ?? 0, 0), 1) * (enclosed ? LIGHTNING_INSIDE : LIGHTNING_OUTSIDE);
     drawing.broken = broken;
     drawing.glare = glare;
     drawing.flash = flash;
@@ -1356,8 +1407,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     // Each control of the flight deck as the model has it where not said: none of them moved.
     for (const drive of COCKPIT_DRIVES) positions[drive] = 0;
     if (view.cockpit) Object.assign(positions, cockpitDrives(view.cockpit));
-    // The fans smeared from outside; from the seat, where none is seen, not.
-    drawing.sweep = view.inside ? 0 : view.fans?.sweep ?? 0;
+    // The fans smeared from outside; from a seat inside, where none is seen, not.
+    drawing.sweep = enclosed ? 0 : view.fans?.sweep ?? 0;
     const hull = place(pool.hull);
     // Each piece's frame: the hull's while it is on, its own once it is off, none once it is gone.
     frames[0] = hull;
@@ -1381,8 +1432,10 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       }
     }
     if (broken) {
-      webgl.uniform3f(uniform(shader, "uBreaks"), BREAKS.wingRoot, BREAKS.tail, BREAKS.ragged);
-      webgl.uniform3f(uniform(shader, "uTorn"), "leftWing" in off! ? 1 : 0, "rightWing" in off! ? 1 : 0, "tail" in off! ? 1 : 0);
+      webgl.uniform3f(uniform(shader, "uBreaks"), breaks.wingRoot, breaks.tail, breaks.ragged);
+      const burns = open ? 0 : 1;
+      webgl.uniform3f(uniform(shader, "uTorn"), "leftWing" in off! ? burns : 0, "rightWing" in off! ? burns : 0, "tail" in off! ? burns : 0);
+      webgl.uniform1f(uniform(shader, "uHollow"), burns);
     }
     // Everything solid, then the screens on it, then the glass over both: from the seat, with the weather on it.
     webgl.disable(webgl.BLEND);

@@ -64,8 +64,8 @@ The code is licensed under the AGPL-3.0 (see [LICENSE](LICENSE)).
 Third-party material in this repository is not covered by it and stays
 under its authors' own terms:
 
-* the aircraft model in `public/models/a320` (CC BY 4.0, see its
-  `LICENCE.txt`);
+* the aircraft models in `public/models/a320` (CC BY 4.0) and
+  `public/models/flyer` (CC0 1.0), see the `LICENCE.txt` of each;
 * icons and artwork from Freepik and other sources, including the artwork
   the logo is adapted from;
 * the music, thunder recordings and voice callouts in `public/audio`;

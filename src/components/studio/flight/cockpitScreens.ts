@@ -20,7 +20,8 @@ import { drawBar, drawBaro, drawFcu, drawIsis, drawMcdu } from "./panel";
 import { EfbChart } from "./efbChart";
 import type { EfbOther } from "./efbChart";
 import { drawAssistantTablet } from "./assistantTablet";
-import { AIRCRAFT_FILES, COCKPIT_LIGHTS, COCKPIT_SCREENS, LIGHTS_TEXTURE } from "../../../lib/studio/flight/cockpit";
+import { AIRCRAFT_FILES } from "../../../lib/studio/flight/assets";
+import { COCKPIT_LIGHTS, COCKPIT_SCREENS, LIGHTS_TEXTURE } from "../../../lib/studio/flight/cockpit";
 import type { CockpitLight, CockpitLightName, CockpitScreen, ScreenTouch, TexturePart } from "../../../lib/studio/flight/cockpit";
 import { EFB_HEIGHT, EFB_WIDTH } from "../../../lib/studio/flight/efb";
 import {
@@ -153,7 +154,7 @@ export class CockpitScreens {
       this.atlas.version += 1;
     };
     this.image = image;
-    image.src = `${AIRCRAFT_FILES}${LIGHTS_TEXTURE}`;
+    image.src = `${AIRCRAFT_FILES.a320.base}${LIGHTS_TEXTURE}`;
   }
 
   /** Let go of the lights' picture as it loads, if the flight is over first; and of the tablet's basemap. */

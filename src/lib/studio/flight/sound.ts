@@ -27,6 +27,7 @@
  */
 import { get } from "svelte/store";
 import type { FlightStatus } from "../store";
+import type { AircraftSpec } from "./aircraft";
 import type { FlightAction } from "./controls";
 import type { Telemetry } from "./pilot";
 import { MUSIC_LEAVE_S, SoundGraph } from "./soundGraph";
@@ -92,7 +93,8 @@ export class FlightSound {
   private unlevel: (() => void) | null = null;
   private readonly listeners: Array<[EventTarget, string, EventListener, boolean]> = [];
 
-  constructor() {
+  /** `craft` is the aircraft heard: its engines, and whether there is a cockpit round them to hear them from. */
+  constructor(private readonly craft: Pick<AircraftSpec, "engine" | "deck" | "airframe">) {
     try {
       this.context = pageAudio();
       if (!this.context) return;
@@ -144,7 +146,12 @@ export class FlightSound {
   update(telemetry: Telemetry, status: FlightStatus, dt: number, scene?: SoundScene): void {
     if (!this.graph || this.disposed) return;
     const { state } = telemetry;
+    // An aircraft with no flight deck has no gear and no flaps to be heard moving.
+    const { deck, engine, airframe } = this.craft;
     const input: SoundInput = {
+      propellers: engine === "propellers",
+      open: !deck,
+      vmo: airframe.vmoMs,
       // Behind the reversers the engines run up again, whatever the lever says.
       throttle: Math.max(state.throttle, 0.7 * state.reverse),
       ias: telemetry.ias,
@@ -156,8 +163,8 @@ export class FlightSound {
       brake: telemetry.brake,
       fade: telemetry.fade,
       storm: telemetry.target ? { peakDbz: telemetry.target.peakDbz, distance: telemetry.target.distance } : null,
-      gear: telemetry.gear,
-      flaps: state.flaps,
+      gear: deck ? telemetry.gear : 0,
+      flaps: deck ? state.flaps : 0,
       rolling: state.onGround ? state.tas : 0,
       lever: state.throttle,
       height: telemetry.radarAltitude ?? Infinity,

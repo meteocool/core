@@ -56,7 +56,8 @@ const SLOW_MS = 1000;
 let canvas: HTMLCanvasElement | null = null;
 let box: HTMLDivElement | null = null;
 let size = 0;
-let range = chosenRange;
+// A slow aircraft's map is the nearest range, whatever another was flown with: half an hour's flight.
+let range = pilot.craft.deck ? chosenRange : 0;
 let headingUp = chosenHeadingUp;
 
 let drawn: Chart | null = null;
@@ -190,7 +191,8 @@ export function draw(telemetry: Telemetry): void {
 
 function setRange(next: number): void {
   range = next;
-  chosenRange = next;
+  // A slow aircraft's own range is not the next airliner's.
+  if (pilot.craft.deck) chosenRange = next;
   redrawSoon();
 }
 function nextRange(): void {

@@ -46,6 +46,7 @@ import { faBolt } from "@fortawesome/free-solid-svg-icons/faBolt";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
 import CloseDisc from "../../CloseDisc.svelte";
 import Icon from "../../Icon.svelte";
+import Segmented from "../../Segmented.svelte";
 import AircraftPreview from "./AircraftPreview.svelte";
 import ModelCredit from "./ModelCredit.svelte";
 import SoundSwitch from "./SoundSwitch.svelte";
@@ -61,10 +62,10 @@ import { cloudBaseAt } from "../../../lib/studio/flight/stationAir";
 import { destination, distanceM } from "../../../lib/studio/flight/geo";
 import { FLIGHT_STYLE } from "../../../lib/studio/flight/pilot";
 import {
-  AIRCRAFT, ALTITUDE_RANGE, atKnots, briefing, flightLevel, headed, knotsRange, levelled, planFrom, retargeted,
+  AIRCRAFT, aircraftOf, atKnots, briefing, flightLevel, headed, inAircraft, knotsRange, levelled, planFrom, retargeted,
   startedAt, STRIKE_WINDOW_MIN,
 } from "../../../lib/studio/flight/plan";
-import type { FlightPlan } from "../../../lib/studio/flight/plan";
+import type { AircraftId, FlightPlan } from "../../../lib/studio/flight/plan";
 import {
   approachTo, clearSkyStart, isHeavy, rankSystems, stormSystems, withStrikes,
 } from "../../../lib/studio/flight/spawn";
@@ -74,6 +75,7 @@ import { FLIGHT_BASEMAP } from "../../../lib/studio/store";
 import { flightLinkOrigin, flightLinkUrl } from "../../../lib/studio/flightLink";
 import { againPlan, planHere, startOf } from "../../../lib/studio/flight/plan";
 import { sendLink } from "../../../lib/share";
+import { chooseAircraft, chosenAircraft } from "../../../lib/studio/flight/chosenAircraft";
 import { flightLoad, shareOf } from "../../../lib/studio/flight/preload";
 import { claimMenuMusic } from "../../../lib/studio/flight/soundtrack";
 import { shareAvailable, shareIcon } from "../../../lib/shareSupport";
@@ -106,7 +108,7 @@ const KMH = 3.6;
 const NM = 1852;
 /** How many storm systems the page offers to fly at. */
 const OFFERED = 6;
-/** How long the nose is drawn on the chart, km. */
+/** How long the nose is drawn on the chart, km, at most: no longer than the aircraft's whole way in. */
 const NOSE_KM = 28;
 
 /** How often the radar's list of storms is looked at again while the page is up, ms. */
@@ -117,7 +119,6 @@ const SAME_SYSTEM_KM = 120;
 const camera = stage.studioCamera();
 const look = { lon: camera?.lon ?? 10, lat: camera?.lat ?? 50, bearing: camera?.bearing ?? 0 };
 const ground = (lon: number, lat: number) => stage.groundElevation(lon, lat);
-const aircraft = AIRCRAFT[0];
 
 /**
  * The storm behind the plan, and its first frame for until it plays; or
@@ -139,10 +140,13 @@ let strikes = recentStrikes();
 let systems = ranked(tiles, strikes);
 
 /** The plan the flight would fly unasked, from the storms listed now. */
-const proposed = (): FlightPlan => planFrom(
-  systems.length ? approachTo(systems[0], tiles, ground, sunBearing) : clearSkyStart(look.lon, look.lat, look.bearing, ground),
-  FLIGHT_STYLE,
-);
+const proposed = (): FlightPlan => {
+  const { id, wayIn } = aircraftOf(get(chosenAircraft));
+  return planFrom(
+    systems.length ? approachTo(systems[0], tiles, ground, sunBearing, wayIn) : clearSkyStart(look.lon, look.lat, look.bearing, ground, wayIn),
+    FLIGHT_STYLE, id,
+  );
+};
 /**
  * A flight flown before, asked for again from its track on the flight's own
  * page (`flightReplan`): the plan opens as that one took off, and says so,
@@ -177,6 +181,15 @@ function fresh(): void {
 function change(next: FlightPlan): void {
   touched = true;
   plan = next;
+}
+/** Another aircraft, for this flight and the next ones: at the same storm, from where and how that one flies in. */
+function fly(id: AircraftId): void {
+  chooseAircraft(id);
+  plan = touched ? inAircraft(plan, id, tiles, manual, ground, sunBearing) : proposed();
+  if (!manual) {
+    viewed = false;
+    frame();
+  }
 }
 
 /* The list of storms is each network's, and they do not all arrive at once:
@@ -230,9 +243,14 @@ function askBase(lon: number, lat: number): void {
 }
 $: askBase(plan.lon, plan.lat);
 $: lines = briefing(plan, systems, $cloudsTime.newest, base, undefined, sunBearing(plan.lon, plan.lat));
+$: aircraft = aircraftOf(plan.aircraft);
+/** Whether it is flown by its Mach number and at flight levels, or in plain knots and feet. */
+$: byMach = aircraft.cruiseMach !== null;
 $: mach = machOf(plan.tas, plan.altitude);
-$: speeds = knotsRange(plan.altitude);
-$: level = Math.round((plan.altitude * FEET) / 1000) * 10;
+$: speeds = knotsRange(plan.altitude, plan.aircraft);
+/** The level's slider, in hundreds of feet, and its steps. */
+$: levelStep = byMach ? 10 : 5;
+$: level = Math.round((plan.altitude * FEET) / 100 / levelStep) * levelStep;
 $: target = plan.target ? systems.indexOf(plan.target) : -1;
 $: feet = Math.round((plan.altitude * FEET) / 100) * 100;
 $: knots = Math.round(indicatedFromTrue(plan.tas, plan.altitude) * KNOTS);
@@ -304,8 +322,9 @@ const toggleStorm = () => flyAt({ kind: when.kind === "storm" ? "now" : "storm" 
 
 /* Flown with others, or alone (lib/studio/flight/board/multiplayer.ts): only
    the radar's now is shared, so in a past window, whoever opened it, it is
-   off and says why; back on the live radar it is as the reader had it. */
-$: multiplayerOpen = $archiveWindow === null;
+   off and says why, and so it is in an aircraft that flies alone; back on
+   the live radar, in one that does not, it is as the reader had it. */
+$: multiplayerOpen = $archiveWindow === null && aircraft.multiplayer;
 
 function setDay(event: Event): void {
   const value = (event.currentTarget as HTMLSelectElement).value;
@@ -403,7 +422,8 @@ function drawPlan(drawn: FlightPlan): void {
   const from = fromLonLat([drawn.lon, drawn.lat]);
   start.setGeometry(new Point(from));
   start.setStyle(dart(drawn.heading));
-  nose.setGeometry(new LineString([from, fromLonLat(destination(drawn.lon, drawn.lat, drawn.heading, NOSE_KM * 1000))]));
+  const noseKm = Math.min(NOSE_KM, aircraftOf(drawn.aircraft).wayIn.mostKm);
+  nose.setGeometry(new LineString([from, fromLonLat(destination(drawn.lon, drawn.lat, drawn.heading, noseKm * 1000))]));
   if (drawn.target) {
     const to = fromLonLat([drawn.target.lon, drawn.target.lat]);
     goal.setGeometry(new Point(to));
@@ -589,7 +609,8 @@ function keydown(event: KeyboardEvent): void {
             <input id="preflight-multiplayer" type="checkbox" checked={multiplayerOpen && $multiplayerChosen} disabled={!multiplayerOpen}
               aria-describedby="preflight-multiplayer-note" on:change={(event) => chooseMultiplayer(event.currentTarget.checked)} />
             <p id="preflight-multiplayer-note" class:off={!multiplayerOpen} role="status">
-              {$_(multiplayerOpen ? "studio.flight.plan.multiplayer_note" : "studio.flight.plan.multiplayer_past")}
+              {$_(multiplayerOpen ? "studio.flight.plan.multiplayer_note"
+                : aircraft.multiplayer ? "studio.flight.plan.multiplayer_past" : "studio.flight.plan.multiplayer_alone", { values: { name: aircraft.name } })}
             </p>
           </div>
         </div>
@@ -601,16 +622,23 @@ function keydown(event: KeyboardEvent): void {
 
     <div class="pane aircraft glass glass-tray">
       <div class="preview">
-        <AircraftPreview label={$_("studio.flight.plan.preview", { values: { name: aircraft.name } })} />
+        {#key aircraft.id}
+          <AircraftPreview aircraft={aircraft.id} label={$_("studio.flight.plan.preview", { values: { name: aircraft.name } })} />
+        {/key}
       </div>
       <div class="about">
         <h3>{$_("studio.flight.plan.aircraft")}</h3>
-        <!-- One to choose from so far, shown as the one chosen. -->
-        <p class="name">{aircraft.name} <span>meteowings</span></p>
+        <div class="choose">
+          <Segmented label={$_("studio.flight.plan.aircraft")} compact
+            options={AIRCRAFT.map(({ id, short, name }) => ({ value: id, label: short, title: name }))}
+            value={aircraft.id} on:change={(event) => fly(event.detail)} />
+        </div>
+        <p class="name">{aircraft.name} <span>{aircraft.flownBy}</span></p>
         <p class="specs">
-          {$_("studio.flight.plan.specs", { values: {
-            length: aircraft.length.toFixed(1), span: aircraft.span.toFixed(1), mach: aircraft.cruise.toFixed(2).slice(1),
-            ceiling: Math.round(aircraft.ceiling / 100),
+          {$_(aircraft.firstFlown ? "studio.flight.plan.specs_first" : "studio.flight.plan.specs", { values: {
+            length: aircraft.length.toFixed(1), span: aircraft.span.toFixed(1), mach: (aircraft.cruiseMach ?? 0).toFixed(2).slice(1),
+            ceiling: Math.round((aircraft.ceiling ?? 0) / 100), knots: aircraft.cruiseKnots,
+            first: aircraft.firstFlown ? format(new Date(`${aircraft.firstFlown}T12:00`), "d MMMM yyyy", { locale: getDfnLocale() }) : "",
           } })}
         </p>
       </div>
@@ -621,12 +649,17 @@ function keydown(event: KeyboardEvent): void {
       <div class="field glass glass-tray">
         <label for="preflight-level">{$_("studio.flight.plan.level")}</label>
         <div class="slider">
-          <input id="preflight-level" type="range" min={Math.round((ALTITUDE_RANGE[0] * FEET) / 100)}
-            max={Math.round((ALTITUDE_RANGE[1] * FEET) / 100)} step="10" value={level}
+          <input id="preflight-level" type="range" min={Math.round((aircraft.levels[0] * FEET) / 100)}
+            max={Math.round((aircraft.levels[1] * FEET) / 100)} step={levelStep} value={level}
             on:input={(event) => change(levelled(plan, (Number(event.currentTarget.value) * 100) / FEET))} />
           <output for="preflight-level">
-            <b>{flightLevel(plan.altitude)}</b>
-            <small>{feet.toLocaleString("en")} ft · {(plan.altitude / 1000).toFixed(1)} km</small>
+            {#if byMach}
+              <b>{flightLevel(plan.altitude)}</b>
+              <small>{feet.toLocaleString("en")} ft · {(plan.altitude / 1000).toFixed(1)} km</small>
+            {:else}
+              <b>{feet.toLocaleString("en")} ft</b>
+              <small>{Math.round(plan.altitude / 10) * 10} m</small>
+            {/if}
           </output>
         </div>
       </div>
@@ -636,11 +669,11 @@ function keydown(event: KeyboardEvent): void {
         <div class="slider">
           <!-- Indicated knots, as a crew sets it, which a new level keeps; only the speeds the level allows:
                never one that stalls the wing or tears the surfaces off it. -->
-          <input id="preflight-speed" type="range" min={Math.round(speeds[0])} max={Math.round(speeds[1])} step="5" value={knots}
+          <input id="preflight-speed" type="range" min={Math.round(speeds[0])} max={Math.round(speeds[1])} step={byMach ? 5 : 1} value={knots}
             on:input={(event) => change(atKnots(plan, Number(event.currentTarget.value)))} />
           <output for="preflight-speed">
             <b>{knots} kt</b>
-            <small>M{mach.toFixed(2).slice(1)} · {Math.round((plan.tas * KMH))} km/h</small>
+            <small>{byMach ? `M${mach.toFixed(2).slice(1)} · ` : ""}{Math.round((plan.tas * KMH))} km/h</small>
           </output>
         </div>
       </div>
@@ -665,7 +698,7 @@ function keydown(event: KeyboardEvent): void {
     <!-- Owed on every screen, so not in the briefing, which a small one leaves out. Every link opens beside the plan. -->
     <section class="credits" aria-label={$_("studio.flight.licences")}>
       <p>
-        {$_("studio.flight.licences_map")} {@html chartCredits.join(" · ")} · <ModelCredit /> ·
+        {$_("studio.flight.licences_map")} {@html chartCredits.join(" · ")} · <ModelCredit aircraft={aircraft.id} /> ·
         <a href={IMPRINT_DATA} target="_blank" rel="noopener">{$_("studio.flight.licences_data")}</a>
       </p>
     </section>
@@ -986,6 +1019,7 @@ function keydown(event: KeyboardEvent): void {
     overflow: hidden;
     background: linear-gradient(#2c66b8, #9fc4e8 78%, #d7e6f4);
   }
+  .choose { display: flex; margin: 0 0 8px; }
   .name { margin: 0; font: 700 15px/1.25 var(--mc-font); }
   .name span { display: block; font-weight: 600; color: var(--mc-text-2, inherit); }
   .specs { margin: 6px 0 0; font-size: 12px; color: var(--mc-text-2, inherit); }

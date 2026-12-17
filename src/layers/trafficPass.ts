@@ -625,7 +625,7 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
         }
         // From the seat, none over the panel or the roof: only where the aircraft is seen through a window.
         if (labelCount < shared.labels.length && far < LABEL_M && sight.view !== "clean" && aircraft.callsign
-          && (sight.view !== "cockpit" || throughWindows(inAircraft(sight.attitude, [north[i], east[i], down[i]])))) {
+          && (sight.view !== "cockpit" || sight.open || throughWindows(inAircraft(sight.attitude, [north[i], east[i], down[i]])))) {
           const label = shared.labels[labelCount];
           if (screenOf(worldView, modelProjection, north[i], east[i], down[i] - 25, label)) {
             label.shown = true;

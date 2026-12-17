@@ -11,6 +11,7 @@
 import type { CustomLayerInterface, Map as GlMap } from "maplibre-gl";
 import { loadAircraft, makeAircraftRenderer, OUTSIDE_RANGE } from "./aircraftRenderer";
 import type { AircraftRenderer, AircraftScreen, AircraftView } from "./aircraftRenderer";
+import type { AircraftFiles } from "../lib/studio/flight/assets";
 
 import { layCoresLate } from "./scenicPass";
 import { makeWeatherPass } from "./weatherPass";
@@ -45,7 +46,7 @@ export interface AircraftLayer extends CustomLayerInterface {
   setWeather(weather: WeatherView | null): void;
 }
 
-export function makeAircraftLayer(id: string, base: string): AircraftLayer {
+export function makeAircraftLayer(id: string, files: AircraftFiles): AircraftLayer {
   let renderer: AircraftRenderer | null = null;
   let view: AircraftView | null = null;
   let screens: AircraftScreen[] = [];
@@ -80,7 +81,7 @@ export function makeAircraftLayer(id: string, base: string): AircraftLayer {
       const mine = makeAircraftRenderer(gl as WebGL2RenderingContext);
       renderer = mine;
       weatherPass = makeWeatherPass(gl as WebGL2RenderingContext);
-      void loadAircraft(base).then(({ model, images }) => {
+      void loadAircraft(files).then(({ model, images }) => {
         // Taken off the map meanwhile: a style change, or the flight over.
         if (renderer !== mine) return;
         mine.upload(model, images);

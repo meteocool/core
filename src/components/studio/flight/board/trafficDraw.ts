@@ -11,7 +11,7 @@ import { makeTrafficPass } from "../../../../layers/trafficPass";
 
 /** Fetch the model and hand the flight what draws `shared`'s aircraft with it; how to stop drawing them. */
 export async function drawTraffic(pilot: Pilot, shared: TrafficShared): Promise<() => void> {
-  const response = await fetch(`${AIRCRAFT_FILES}${LIGHT_MODEL}`);
+  const response = await fetch(`${AIRCRAFT_FILES.a320.base}${LIGHT_MODEL}`);
   if (!response.ok) throw new Error(`light aircraft model: ${response.status}`);
   const model = parseLightModel(await response.arrayBuffer());
   const pass = makeTrafficPass({ shared, sight: () => pilot.sight, now: () => performance.now() }, model);

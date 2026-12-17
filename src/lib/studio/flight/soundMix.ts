@@ -91,6 +91,11 @@ export interface SoundInput {
   eye?: number;
   /** Which aircraft this is, counting each start again: a new one is a calm start, whatever the last went through. */
   flight?: number;
+  /** Whether a piston engine turning propellers drives the aircraft, not jets; and whether its pilot is out in the open, with no flight deck round them. */
+  propellers?: boolean;
+  open?: boolean;
+  /** The fastest the aircraft may fly, m/s indicated: the airliner's where not said. */
+  vmo?: number;
 }
 
 export type SoundStatus = Pick<FlightStatus, "view" | "warnings" | "alarms" | "silenced" | "paused" | "autopilot" | "warp" | "low">;
@@ -286,6 +291,17 @@ export const SPOOL_DOWN_S = 2.4;
 const BLADE_HZ = 3120;
 const SHAFT_HZ = 87;
 
+/**
+ * The Flyer's engine: four cylinders of a four-stroke, so two of them fire
+ * in every turn, at about 1,020 turns a minute at full power, through no
+ * exhaust pipe at all; and how much of that it keeps idling. Its beat is
+ * loud at any power (the mix's `buzz` is trimmed for the faint buzz of a
+ * fan's tips), and the propellers beat the air behind it.
+ */
+const FIRING_HZ = 34;
+const PISTON_IDLE = 0.45;
+const PISTON_BEAT = 3.2;
+
 /** The turbulence below which nothing is heard of it; where it gets rough, and where violent. */
 export const LIGHT_TURBULENCE = 0.12;
 export const ROUGH_TURBULENCE = 0.4;
@@ -301,6 +317,8 @@ const DEEP_STRIKE_M = 2500;
 export const GEAR_WIND = 0.3;
 /** The speed over the ground at which its rumble is loudest, m/s. */
 export const ROLLING_LOUDEST_MS = 60;
+/** And at which skids sliding over grass are. */
+const OPEN_ROLLING_MS = 12;
 
 /** The throttle's detents: idle, climb, and full. */
 export const DETENTS = [0, 0.85, 1];
@@ -494,7 +512,8 @@ export function mixMusic(
   const flight = input.flight ?? memory.flight;
   const fresh = Number.isFinite(memory.flight) && flight !== memory.flight;
   const calming = fresh ? CALM_AGAIN_S : Math.max(0, memory.calming - dt);
-  const low = aloft && (input.height ?? Infinity) < LOW_APPROACH_M;
+  // An aircraft that never flies high is not on a long approach all the while.
+  const low = aloft && !input.open && (input.height ?? Infinity) < LOW_APPROACH_M;
   const lowFor = fresh ? 0 : low ? memory.lowFor + dt : Math.max(0, memory.lowFor - 3 * dt);
   // A surface lost is counted for itself (tensionOf), and a voice alone (the bank angle) is no alarm.
   const warned = status.warnings.filter((warning) => kindOf(warning).level !== null).length;
@@ -564,6 +583,13 @@ const VIEWS: Record<FlightView, {
   outside: { engine: 1, engineCutoff: 16000, wind: 0.75, windCutoff: 9000, rain: 0.35, thunder: 1, thunderCutoff: 9000, cabin: 0 },
   clean: { engine: 0.6, engineCutoff: 9000, wind: 0.5, windCutoff: 6000, rain: 0.25, thunder: 0.85, thunderCutoff: 7000, cabin: 0 },
 };
+
+/** From a seat in the open: the engine beside it and the wind as they are, with nothing between. */
+const OPEN_SEAT: typeof VIEWS.cockpit = {
+  engine: 0.7, engineCutoff: 9000, wind: 1.6, windCutoff: 8000, rain: 0.5, thunder: 1, thunderCutoff: 9000, cabin: 1,
+};
+/** The open aircraft is a third the airliner's size, and is looked at, and heard, from a third as far. */
+const OPEN_NEARER = 60 / 18;
 
 /**
  * The engines heard from an eye outside, `yaw` degrees round from behind the
@@ -726,15 +752,32 @@ function voice(memory: VoiceMemory, input: SoundInput, status: SoundStatus, dt: 
 export function mixSound(
   memory: SoundMemory, input: SoundInput, status: SoundStatus, musicMuted: boolean, dt: number, random: () => number = Math.random,
 ): { levels: SoundLevels; events: SoundEvent[]; callouts: Callout[]; quiet: CalloutKind[]; memory: SoundMemory } {
-  const view = VIEWS[status.view];
-  const cockpit = status.view === "cockpit";
+  const seated = status.view === "cockpit";
+  const open = input.open ?? false;
+  // On the flight deck: where there is a deck, with its chimes, its voice and its panels to rattle.
+  const cockpit = seated && !open;
+  const view = seated && open ? OPEN_SEAT : VIEWS[status.view];
   const events: SoundEvent[] = [];
   // Through a cut to black the world goes quiet, and nothing new starts in it.
   const cutting = input.fade > 0.3;
 
   const spool = spoolTowards(memory.spool, input.throttle, dt);
   const n1 = IDLE_N1 + (1 - IDLE_N1) * spool;
-  const engine = {
+  const turning = PISTON_IDLE + (1 - PISTON_IDLE) * spool;
+  const engine = input.propellers ? {
+    n1: turning,
+    rumble: view.engine * (0.3 + 0.5 * turning),
+    rumbleHz: 60 + 90 * turning,
+    whine: 0,
+    whineHz: BLADE_HZ * IDLE_N1,
+    buzz: view.engine * PISTON_BEAT * (0.55 + 0.45 * turning),
+    buzzHz: FIRING_HZ * turning,
+    hiss: view.engine * 0.5 * turning ** 2,
+    hissHz: 350 + 500 * turning,
+    cutoff: view.engineCutoff,
+    roarPan: 0,
+    fanPan: 0,
+  } : {
     n1,
     rumble: view.engine * (0.25 + 0.75 * n1 * n1),
     rumbleHz: 70 + 130 * n1,
@@ -749,7 +792,8 @@ export function mixSound(
     fanPan: 0,
   };
   // Outside, where the eye is: round the aircraft and how far off.
-  const fromEye = !cockpit && input.orbit !== undefined && input.eye !== undefined ? heardFrom(input.orbit, input.eye) : null;
+  const fromEye = !seated && input.orbit !== undefined && input.eye !== undefined
+    ? heardFrom(input.orbit, input.eye * (open ? OPEN_NEARER : 1)) : null;
   if (fromEye) {
     engine.rumble *= fromEye.level * fromEye.roar;
     engine.buzz *= fromEye.level * fromEye.roar;
@@ -760,7 +804,7 @@ export function mixSound(
   }
 
   // The airflow: with the dynamic pressure, so with the indicated speed squared.
-  const speed = input.ias / VMO_MS;
+  const speed = input.ias / (input.vmo ?? VMO_MS);
   const limit = Math.max(speed, input.mach / MMO);
   const turbulence = input.turbulence;
   const rough = ramp(turbulence, LIGHT_TURBULENCE, 1);
@@ -786,8 +830,9 @@ export function mixSound(
   // The bumps of rough air: irregular, more and harder the rougher, none below light.
   if (rough > 0 && !cutting) {
     const strength = () => (0.3 + 0.7 * rough) * (0.55 + 0.45 * random());
-    if (fires(0.5 + 3.5 * rough, dt, random)) events.push({ kind: "thump", strength: strength() * (cockpit ? 1 : 0.6) });
-    if (cockpit && fires(0.25 + 1.6 * rough, dt, random)) events.push({ kind: "creak", strength: strength() });
+    if (fires(0.5 + 3.5 * rough, dt, random)) events.push({ kind: "thump", strength: strength() * (seated ? 1 : 0.6) });
+    // A flight deck's panels creak; so do spruce and wire.
+    if (seated && fires(0.25 + 1.6 * rough, dt, random)) events.push({ kind: "creak", strength: strength() });
     if (cockpit && turbulence > ROUGH_TURBULENCE * 0.75 && fires(0.4 + 3 * ramp(turbulence, 0.3, 1), dt, random)) {
       events.push({ kind: "rattle", strength: strength() });
     }
@@ -847,12 +892,12 @@ export function mixSound(
   }
 
   // Rolling: the wheels over open ground, felt more than heard, and its bumps.
-  const rolling = ramp(input.rolling ?? 0, 2, ROLLING_LOUDEST_MS);
+  const rolling = ramp(input.rolling ?? 0, open ? 0.5 : 2, open ? OPEN_ROLLING_MS : ROLLING_LOUDEST_MS);
   if (rolling > 0 && !cutting && fires(1 + 5 * rolling, dt, random)) {
-    events.push({ kind: "thump", strength: (0.25 + 0.5 * rolling) * (0.5 + 0.5 * random()) * (cockpit ? 1 : 0.6) });
+    events.push({ kind: "thump", strength: (0.25 + 0.5 * rolling) * (0.5 + 0.5 * random()) * (seated ? 1 : 0.6) });
   }
 
-  const said = voice(memory.voice, input, status, dt, cutting);
+  const said = voice(memory.voice, input, open ? { ...status, view: "clean" } : status, dt, cutting);
   if (said.whoops) events.push({ kind: "whoops" });
   // Silenced as it is said, a warning's words are cut off.
   const hushed = memory.heard.filter((alarm) => status.silenced.includes(alarm));
@@ -864,14 +909,14 @@ export function mixSound(
   if (cockpit && !cutting && heard.some((alarm) => !memory.heard.includes(alarm) && kindOf(alarm).chime === "single")) {
     events.push({ kind: "chime" });
   }
-  const alarmed = heard.length > 0 || said.memory.pulling || has("stall");
+  const alarmed = (cockpit && heard.length > 0) || said.memory.pulling || has("stall");
   const scored = mixMusic(memory.music, input, status, alarmed, dt);
   const levels: SoundLevels = {
     volume: status.paused ? 0 : VOLUME,
     world: 1 - 0.85 * clamp01(input.fade),
     engine,
     wind,
-    rumble: (cockpit ? 1 : 0.4) * Math.max(
+    rumble: (seated ? 1 : 0.4) * Math.max(
       ramp(turbulence, LIGHT_TURBULENCE, 1) ** 1.3 * (turbulence > SEVERE_TURBULENCE ? 1.3 : 1), 0.8 * rolling,
     ),
     rain,

@@ -1,7 +1,7 @@
 /**
  * The aircraft's model as the flight loads it: one file of meshes, written
- * by scripts/models/convert-aircraft.py from the model as its author
- * published it.
+ * by scripts/models/convert-aircraft.py (the airliner) or convert-flyer.py
+ * (the Wright Flyer) from the model as its author published it.
  *
  * The file: `MCM1`, the length of a JSON header, the header, then for each
  * chunk its vertices and its indices. A vertex is sixteen bytes: its place
@@ -18,6 +18,10 @@
  * slides along it; a part may ride on another, which moves it too. A file
  * without parts is an aircraft on which nothing does.
  *
+ * An aircraft without ailerons rolls by its wings twisting, which no hinge
+ * does: its file says how they warp (`WingWarp`), and what is of no part
+ * bends by that.
+ *
  * An aircraft that has broken up is drawn in pieces, each a part of the
  * same meshes: which piece a point of the model is of is said here too
  * (`pieceOf`), by where the point is.
@@ -32,6 +36,38 @@ export interface ModelMaterial {
   texture: string | null;
   colour: [number, number, number];
   opacity: number;
+  /** How much of the sun on one side of it is seen from the other, 0 to 1, as through cloth; none where not said. */
+  through?: number;
+}
+
+/**
+ * How wings that twist do it: everything past `inner` metres either side
+ * of the middle, the more the further out to all of it at `tip`, and the
+ * more the further back from the front spar (`front`, which stays) to all of
+ * it at the rear one (`rear`), metres forward. All the way over, the rear
+ * spar's tip has moved `most` metres: up on the side that goes down.
+ */
+export interface WingWarp {
+  most: number;
+  inner: number;
+  tip: number;
+  front: number;
+  rear: number;
+}
+
+/** Past the tip and the rear spar the twist goes on by this much more, to the ends of the ribs. */
+export const WARP_PAST = 1.2;
+
+/**
+ * How far down a point of the wings has moved, metres, with the stick's
+ * roll at `ailerons` (-1 to 1, right wing down positive): negative is up.
+ * The renderer's shader does the same sum.
+ */
+export function warpedBy(warp: WingWarp, [forward, right]: readonly number[], ailerons: number): number {
+  const unit = (value: number) => Math.min(Math.max(value, 0), WARP_PAST);
+  const out = unit((Math.abs(right) - warp.inner) / (warp.tip - warp.inner));
+  const aft = unit((warp.front - forward) / (warp.front - warp.rear));
+  return -Math.sign(right) * out * aft * warp.most * ailerons;
 }
 
 export interface ModelChunk {
@@ -113,6 +149,15 @@ export interface ModelPart {
   slide?: boolean;
   parent?: string;
   blades?: number;
+  /** A spinning part in the open air, as a propeller: smeared from behind as from in front. */
+  open?: boolean;
+}
+
+/** Where an aircraft comes apart; see `BREAKS`. */
+export interface ModelBreaks {
+  wingRoot: number;
+  tail: number;
+  ragged: number;
 }
 
 export interface AircraftModel {
@@ -123,6 +168,12 @@ export interface AircraftModel {
   materials: ModelMaterial[];
   chunks: ModelChunk[];
   parts: Record<string, ModelPart>;
+  /** How its wings warp; they do not where not said. */
+  warp?: WingWarp;
+  /** Where it comes apart; as the airliner does (`BREAKS`) where not said. */
+  breaks?: ModelBreaks;
+  /** Nothing round whoever flies it: the seat is out in the daylight, and the propellers are in view from it. */
+  open?: boolean;
 }
 
 interface ChunkHeader {
@@ -145,7 +196,7 @@ export function parseModel(buffer: ArrayBuffer): AircraftModel {
   const headerBytes = view.getUint32(4, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, headerBytes))) as {
     title: string; author: string; licence: string; source: string; materials: ModelMaterial[]; chunks: ChunkHeader[];
-    parts?: Record<string, ModelPart>;
+    parts?: Record<string, ModelPart>; warp?: WingWarp; breaks?: ModelBreaks; open?: boolean;
   };
   const parts = header.parts ?? {};
   const body = 8 + headerBytes;
@@ -168,6 +219,7 @@ export function parseModel(buffer: ArrayBuffer): AircraftModel {
   return {
     title: header.title, author: header.author, licence: header.licence, source: header.source,
     materials: header.materials, chunks, parts,
+    ...(header.warp ? { warp: header.warp } : {}), ...(header.breaks ? { breaks: header.breaks } : {}), ...(header.open ? { open: true } : {}),
   };
 }
 
@@ -284,7 +336,8 @@ const SMEAR_MOST = 16;
  * of it (and so never one that seems to stand or turn back); a round part's
  * no further than a whole turn. Over a sweep of under a degree, none; nor
  * of a part the eye is behind, which is seen, if at all, from behind its
- * blades (a fan from inside its engine): it is drawn as it is.
+ * blades (a fan from inside its engine): it is drawn as it is. One in the
+ * open air is smeared from either side.
  */
 export function smearedParts(
   parts: Record<string, ModelPart>, positions: PartPositions, sweep: number, modelView: ArrayLike<number>, light: Vec3,
@@ -294,7 +347,7 @@ export function smearedParts(
   const eye = eyeOf(modelView);
   for (const [name, part] of Object.entries(parts)) {
     if (!spins(part)) continue;
-    if ([0, 1, 2].reduce((sum, i) => sum + (eye[i] - part.pivot[i]) * part.axis[i], 0) < 0) continue;
+    if (!part.open && [0, 1, 2].reduce((sum, i) => sum + (eye[i] - part.pivot[i]) * part.axis[i], 0) < 0) continue;
     const drive = part.drive ?? "gear";
     const span = Math.min(sweep, 360 / Math.max(part.blades ?? 1, 1));
     const count = Math.min(SMEAR_MOST, Math.max(2, Math.ceil(span / SMEAR_STEP_DEG)));
@@ -378,7 +431,7 @@ export class PartPoser {
     for (const name of this.names) {
       const part = this.parts[name];
       if (!spins(part)) continue;
-      if ((eye[0] - part.pivot[0]) * part.axis[0] + (eye[1] - part.pivot[1]) * part.axis[1] + (eye[2] - part.pivot[2]) * part.axis[2] < 0) continue;
+      if (!part.open && (eye[0] - part.pivot[0]) * part.axis[0] + (eye[1] - part.pivot[1]) * part.axis[1] + (eye[2] - part.pivot[2]) * part.axis[2] < 0) continue;
       const drive = part.drive ?? "gear";
       const span = Math.min(sweep, 360 / Math.max(part.blades ?? 1, 1));
       const count = Math.min(SMEAR_MOST, Math.max(2, Math.ceil(span / SMEAR_STEP_DEG)));
@@ -518,9 +571,14 @@ function eyeOf(m: ArrayLike<number>): Vec3 {
   return inverse.map((row) => -(row[0] * shift[0] + row[1] * shift[1] + row[2] * shift[2]) / det) as Vec3;
 }
 
-/** The fans' speed at idle and at full power, degrees a second: a CFM56's N1 at 100 per cent is 5,000 a minute. */
-const FAN_IDLE_DEG_S = 300;
-const FAN_FULL_DEG_S = 30_000;
+/** How fast an aircraft's fans or propellers turn, at idle and at full power, degrees a second. */
+export interface FanSpeeds {
+  idle: number;
+  full: number;
+}
+
+/** The airliner's: a CFM56's N1 at 100 per cent is 5,000 a minute. */
+export const TURBOFAN: FanSpeeds = { idle: 300, full: 30_000 };
 /**
  * And how fast they are shown turning, at most, degrees a second: about as
  * fast as an eye can follow from frame to frame, a blade's share in a few
@@ -537,9 +595,9 @@ export const FAN_EXPOSURE_S = 1 / 60;
  * the blades go round, and faster each step of power by as much again, to
  * a blur.
  */
-export function fanSpeed(spool: number, running = 1): number {
+export function fanSpeed(spool: number, running = 1, { idle, full }: FanSpeeds = TURBOFAN): number {
   const power = Math.min(Math.max(spool, 0), 1);
-  return FAN_IDLE_DEG_S * (FAN_FULL_DEG_S / FAN_IDLE_DEG_S) ** power * Math.min(Math.max(running, 0), 1);
+  return idle * (full / idle) ** power * Math.min(Math.max(running, 0), 1);
 }
 
 /**
@@ -612,13 +670,13 @@ export const PIECES: readonly ModelPiece[] = ["hull", "leftWing", "rightWing", "
  * tailplane leave the fuselage. A break is not a clean cut: it wanders
  * `ragged` metres either side of its line (the renderer's shader says how).
  */
-export const BREAKS = { wingRoot: 2.15, tail: -13.8, ragged: 0.15 };
+export const BREAKS: Readonly<ModelBreaks> = { wingRoot: 2.15, tail: -13.8, ragged: 0.15 };
 
 /** Which piece a point of the model is of, as the model has it (before any part has moved). */
-export function pieceOf([forward, right]: Vec3 | readonly number[]): ModelPiece {
-  if (forward < BREAKS.tail) return "tail";
-  if (right < -BREAKS.wingRoot) return "leftWing";
-  if (right > BREAKS.wingRoot) return "rightWing";
+export function pieceOf([forward, right]: Vec3 | readonly number[], breaks: Readonly<ModelBreaks> = BREAKS): ModelPiece {
+  if (forward < breaks.tail) return "tail";
+  if (right < -breaks.wingRoot) return "leftWing";
+  if (right > breaks.wingRoot) return "rightWing";
   return "hull";
 }
 
@@ -626,8 +684,8 @@ export function pieceOf([forward, right]: Vec3 | readonly number[]): ModelPiece 
  * Which pieces a box of the model (its least corner, its size) may have
  * points of, the breaks being ragged: what a mesh has to be drawn as part of.
  */
-export function piecesOf(min: readonly number[], size: readonly number[]): ModelPiece[] {
-  const { wingRoot, tail, ragged } = BREAKS;
+export function piecesOf(min: readonly number[], size: readonly number[], breaks: Readonly<ModelBreaks> = BREAKS): ModelPiece[] {
+  const { wingRoot, tail, ragged } = breaks;
   const found: ModelPiece[] = [];
   const ahead = min[0] + size[0] >= tail - ragged;
   if (ahead && min[1] <= wingRoot + ragged && min[1] + size[1] >= -wingRoot - ragged) found.push("hull");

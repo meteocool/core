@@ -115,6 +115,28 @@ const TERRAIN_MARGIN_M = 3000;
 const TERRAIN_CHECK_KM = 60;
 export const START_TAS = 220;
 
+/**
+ * How an aircraft goes in to a storm: how far short of its edge it starts
+ * and how far from its towers at most, km; the level it is flown at for how
+ * strong the storm is, metres; how far over the highest ground it starts,
+ * metres, and over how much of the way in that is looked for, km.
+ */
+export interface WayIn {
+  shortKm: number;
+  mostKm: number;
+  level: (peakDbz: number | null) => number;
+  marginM: number;
+  checkKm: number;
+}
+export const AIRLINER_WAY_IN: WayIn = {
+  shortKm: START_KM, mostKm: MAX_START_KM, level: stormLevel, marginM: TERRAIN_MARGIN_M, checkKm: TERRAIN_CHECK_KM,
+};
+/**
+ * The Flyer goes at half a kilometre a minute: it starts with the storm
+ * already over it, and under its clouds, at 3,000 ft, where it flies best.
+ */
+export const FLYER_WAY_IN: WayIn = { shortKm: 3, mostKm: 10, level: () => 3000 / FEET_PER_M, marginM: 300, checkKm: 10 };
+
 /** How quickly a system's pull falls away with its distance from where the reader looked, km. */
 const NEARNESS_KM = 400;
 
@@ -297,12 +319,13 @@ export function approachTo(
   system: StormSystem, tiles: readonly StormTile[], groundAt: (lon: number, lat: number) => number | null = () => null,
   /** Which way the flight's sun stands from a place (sunNow.ts). */
   sunFrom: (lon: number, lat: number) => number = () => SUN_BEARING,
+  way: WayIn = AIRLINER_WAY_IN,
 ): Approach {
   const sun = sunFrom(system.lon, system.lat);
   let best: { score: number; lon: number; lat: number; heading: number } | null = null;
   for (let i = 0; i < 12; i += 1) {
     const from = i * 30;
-    const [lon, lat] = destination(system.lon, system.lat, from, Math.min(edgeKm(system, from) + START_KM, MAX_START_KM) * KM);
+    const [lon, lat] = destination(system.lon, system.lat, from, Math.min(edgeKm(system, from) + way.shortKm, way.mostKm) * KM);
     // Nose on its middle: the way back along a great circle is not quite the way out turned round.
     const heading = bearingDeg(lon, lat, system.lon, system.lat);
     const crowded = tiles.some((tile) => distanceM(lon, lat, tile.lon, tile.lat) / KM < CLEAR_KM + tileWidthKm(tile) / 2);
@@ -317,7 +340,7 @@ export function approachTo(
     if (!best || score > best.score) best = { score, lon, lat, heading };
   }
   const { lon, lat, heading } = best!;
-  return { lon, lat, heading, altitude: startAltitude(lon, lat, heading, groundAt, system.peakDbz), target: system };
+  return { lon, lat, heading, altitude: startAltitude(lon, lat, heading, groundAt, system.peakDbz, way), target: system };
 }
 
 /**
@@ -342,23 +365,24 @@ export function edgeKm(system: Pick<StormSystem, "extent" | "radiusKm">, bearing
 /** The storm's level (`stormLevel`), or higher where the ground under the first stretch of the way in asks for it. */
 export function startAltitude(
   lon: number, lat: number, heading: number, groundAt: (lon: number, lat: number) => number | null, peakDbz: number | null = null,
+  way: WayIn = AIRLINER_WAY_IN,
 ): number {
-  return Math.max(stormLevel(peakDbz), terrainFloor(lon, lat, heading, groundAt) ?? 0);
+  return Math.max(way.level(peakDbz), terrainFloor(lon, lat, heading, groundAt, way) ?? 0);
 }
 
 /**
- * The lowest a start may be: `TERRAIN_MARGIN_M` over the highest ground
+ * The lowest a start may be: the way in's margin over the highest ground
  * under the first stretch of the way, metres; null where the map has none
  * of that ground loaded.
  */
 export function terrainFloor(
-  lon: number, lat: number, heading: number, groundAt: (lon: number, lat: number) => number | null,
+  lon: number, lat: number, heading: number, groundAt: (lon: number, lat: number) => number | null, way: WayIn = AIRLINER_WAY_IN,
 ): number | null {
   let floor: number | null = null;
-  for (let km = 0; km <= TERRAIN_CHECK_KM; km += 5) {
+  for (let km = 0; km <= way.checkKm; km += way.checkKm / 12) {
     const [x, y] = destination(lon, lat, heading, km * KM);
     const ground = groundAt(x, y);
-    if (ground !== null) floor = Math.max(floor ?? -Infinity, ground + TERRAIN_MARGIN_M);
+    if (ground !== null) floor = Math.max(floor ?? -Infinity, ground + way.marginM);
   }
   return floor;
 }
@@ -369,10 +393,11 @@ export function terrainFloor(
  */
 export function clearSkyStart(
   lookLon: number, lookLat: number, bearing: number, groundAt: (lon: number, lat: number) => number | null = () => null,
+  way: WayIn = AIRLINER_WAY_IN,
 ): Approach {
   const heading = wrap360(bearing);
-  const [lon, lat] = destination(lookLon, lookLat, heading + 180, 30 * KM);
-  return { lon, lat, heading, altitude: startAltitude(lon, lat, heading, groundAt), target: null };
+  const [lon, lat] = destination(lookLon, lookLat, heading + 180, way.shortKm * KM);
+  return { lon, lat, heading, altitude: startAltitude(lon, lat, heading, groundAt, null, way), target: null };
 }
 
 /**
@@ -397,12 +422,13 @@ export function chooseApproach(
   tiles: readonly StormTile[], look: { lon: number; lat: number; bearing: number }, after: Pick<StormSystem, "lon" | "lat"> | null,
   groundAt: (lon: number, lat: number) => number | null = () => null,
   sunFrom: (lon: number, lat: number) => number = () => SUN_BEARING,
+  way: WayIn = AIRLINER_WAY_IN,
 ): Approach {
   const ranked = bySeverity(stormSystems(tiles));
-  if (!ranked.length) return clearSkyStart(look.lon, look.lat, look.bearing, groundAt);
+  if (!ranked.length) return clearSkyStart(look.lon, look.lat, look.bearing, groundAt, way);
   const away = (system: StormSystem) => (after ? distanceM(after.lon, after.lat, system.lon, system.lat) / KM : Infinity);
   const current = ranked.reduce((best, system, i) => (away(system) <= SAME_SYSTEM_KM && (best < 0 || away(system) < away(ranked[best])) ? i : best), -1);
-  return approachTo(ranked[(current + 1) % ranked.length], tiles, groundAt, sunFrom);
+  return approachTo(ranked[(current + 1) % ranked.length], tiles, groundAt, sunFrom, way);
 }
 
 /** The bearing and distance from a point to a system, degrees and metres. */

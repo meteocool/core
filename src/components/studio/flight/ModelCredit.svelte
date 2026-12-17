@@ -5,14 +5,18 @@
  * and the list of changes.
  */
 import { _ } from "svelte-i18n";
-import { AIRCRAFT_CHANGES, AIRCRAFT_LICENCE, AIRCRAFT_SOURCE } from "../../../lib/studio/flight/assets";
+import { AIRCRAFT_FILES } from "../../../lib/studio/flight/assets";
+import type { AircraftId } from "../../../lib/studio/flight/assets";
+
+export let aircraft: AircraftId = "a320";
+$: files = AIRCRAFT_FILES[aircraft];
 </script>
 
 <span class="model-credit">
-  {$_("studio.flight.model_credit")}
-  (<a href={AIRCRAFT_SOURCE} target="_blank" rel="noopener">{$_("studio.flight.model_source")}</a>,
-  <a href={AIRCRAFT_LICENCE} target="_blank" rel="noopener">{$_("studio.flight.model_licence")}</a>,
-  <a href={AIRCRAFT_CHANGES} target="_blank" rel="noopener">{$_("studio.flight.model_changes")}</a>)
+  {$_(`studio.flight.model_credit.${aircraft}`)}
+  (<a href={files.source} target="_blank" rel="noopener">{$_("studio.flight.model_source")}</a>,
+  <a href={files.licence} target="_blank" rel="noopener">{$_("studio.flight.model_licence")}</a>,
+  <a href={files.changes} target="_blank" rel="noopener">{$_("studio.flight.model_changes")}</a>)
 </span>
 
 <style>

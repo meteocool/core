@@ -6,10 +6,11 @@
  */
 import { loadAircraft } from "../../../layers/aircraftRenderer";
 import { AIRCRAFT_FILES } from "./assets";
+import type { AircraftId } from "./assets";
 import { prepareSounds } from "./soundGraph";
 
 /** Have the aircraft and the flight's sounds ready; `textures` hears how far the textures are, bytes. */
-export async function warmFlight(textures: (loaded: number, total: number, known: boolean) => void): Promise<void> {
+export async function warmFlight(aircraft: AircraftId, textures: (loaded: number, total: number, known: boolean) => void): Promise<void> {
   prepareSounds();
-  await loadAircraft(AIRCRAFT_FILES, textures);
+  await loadAircraft(AIRCRAFT_FILES[aircraft], textures);
 }

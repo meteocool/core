@@ -9,7 +9,7 @@
  * the heading in degrees (none: at the next storm on the radar), the level
  * (`FL180`, or feet, `18000ft`), the speed (`300kt` indicated, or a Mach
  * number, `M0.78`), and `view=outside` for the view from outside the
- * aircraft. Whatever is left out is chosen for the storm the flight finds
+ * aircraft; and `ac=flyer` for another aircraft than the airliner. Whatever is left out is chosen for the storm the flight finds
  * (lib/studio/flight/plan.ts, `planHere`).
  *
  * Without a time, the weather is the radar's now: the storm the sender
@@ -55,6 +55,8 @@ export interface FlightStart {
   /** The speed as it is set: indicated knots, or a Mach number; null for one chosen for the level. */
   speed: { knots: number } | { mach: number } | null;
   view: "cockpit" | "outside";
+  /** The aircraft (flight/assets.ts, `AircraftId`); none for the airliner, or for the one of its moment. */
+  aircraft?: string;
   /** The past radar scan it is flown in, unix seconds on the five-minute step (`at`); none for the radar's now. */
   at?: number;
   /** The moment a link shared in flight was taken at (`s`); none for a start alone. */
@@ -66,13 +68,13 @@ export interface FlightStart {
 export const FLIGHT_LINK_PAGE = "meteoair.html";
 
 /** The query's keys, all of them: what a page reading the link takes out of its address once the flight is over. */
-export const FLIGHT_LINK_KEYS = ["fly", "hdg", "alt", "spd", "at", "view", SNAPSHOT_KEY] as const;
+export const FLIGHT_LINK_KEYS = ["fly", "hdg", "alt", "spd", "at", "view", "ac", SNAPSHOT_KEY] as const;
 
 const FEET = 3.28084;
 
-/** What a link may ask for: levels FL001 to FL600, speeds from a slow approach to past the barber pole (the flight holds them to its own). */
+/** What a link may ask for: levels FL001 to FL600, speeds from a glider's to past the barber pole (the flight holds them to its aircraft's own). */
 const LEVEL_FT: [number, number] = [100, 60_000];
-const KNOTS: [number, number] = [80, 450];
+const KNOTS: [number, number] = [15, 450];
 const MACH: [number, number] = [0.2, 0.95];
 
 const inside = (value: number, [low, high]: readonly [number, number]) => Number.isFinite(value) && value >= low && value <= high;
@@ -119,12 +121,14 @@ export function readFlightLink(search: string): FlightStart | null {
   const alt = (query.get("alt") ?? "").trim();
   const spd = (query.get("spd") ?? "").trim();
   const snapshot = readSnapshot(query.get(SNAPSHOT_KEY));
+  const aircraft = (query.get("ac") ?? "").trim().toLowerCase();
   const moment = readMoment((query.get("at") ?? "").trim());
   return {
     lat, lon, heading,
     altitude: alt ? readLevel(alt) : null,
     speed: spd ? readSpeed(spd) : null,
     view: query.get("view")?.trim().toLowerCase() === "outside" ? "outside" : "cockpit",
+    ...(/^[a-z0-9-]{1,16}$/.test(aircraft) ? { aircraft } : {}),
     ...(moment !== null ? { at: moment } : {}),
     ...(snapshot ? { snapshot } : {}),
   };
@@ -140,6 +144,7 @@ export function flightLinkQuery(start: FlightStart): string {
   }
   if (start.at !== undefined) parts.push(`at=${writeMoment(start.at)}`);
   if (start.view === "outside") parts.push("view=outside");
+  if (start.aircraft) parts.push(`ac=${start.aircraft}`);
   if (start.snapshot) parts.push(`${SNAPSHOT_KEY}=${writeSnapshot(start.snapshot)}`);
   return parts.join("&");
 }

@@ -4,10 +4,8 @@
  * Measured on the model; they move only if the model is exchanged.
  */
 import type { FlightAction } from "./controls";
+import type { FLYER_CONTROLS } from "./flyer";
 import type { Vec3 } from "./view";
-
-/** Where the model and its textures are served from (assets.ts, which the flight's loading reads without the rest of this). */
-export { AIRCRAFT_FILES } from "./assets";
 
 /** Where each engine's exhaust leaves it: where a condensation trail begins. */
 export const EXHAUSTS: Vec3[] = [[-1.2, -5.75, 1.9], [-1.2, 5.75, 1.9]];
@@ -344,7 +342,7 @@ export const COCKPIT_CONTROLS = {
   },
 } satisfies Record<string, CockpitControl>;
 
-export type CockpitControlName = keyof typeof COCKPIT_CONTROLS;
+export type CockpitControlName = keyof typeof COCKPIT_CONTROLS | keyof typeof FLYER_CONTROLS;
 
 /**
  * A control a line of sight meets: which, which of its faces, where on that
@@ -412,11 +410,14 @@ function met(eye: Vec3, way: Vec3, { corners, height }: ControlFace): { distance
 /**
  * The control a line of sight meets first: from `eye` along `way`, both in
  * the aircraft's frame (`lookedAlong` in view.ts makes the way from a point
- * of the picture). Null where it meets none within reach.
+ * of the picture), of the airliner's unless others are given. Null where it
+ * meets none within reach.
  */
-export function controlAlong(eye: Vec3, way: Vec3): CockpitPick | null {
+export function controlAlong(
+  eye: Vec3, way: Vec3, controls: Partial<Record<CockpitControlName, CockpitControl>> = COCKPIT_CONTROLS,
+): CockpitPick | null {
   let nearest: CockpitPick | null = null;
-  for (const [name, control] of Object.entries(COCKPIT_CONTROLS) as Array<[CockpitControlName, CockpitControl]>) {
+  for (const [name, control] of Object.entries(controls) as Array<[CockpitControlName, CockpitControl]>) {
     for (const [face, box] of control.faces.entries()) {
       const hit = met(eye, way, box);
       if (hit && hit.distance <= REACH_M && (!nearest || hit.distance < nearest.distance)) nearest = { name, face, ...hit };

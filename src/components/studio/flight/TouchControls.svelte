@@ -65,6 +65,8 @@ import { flightStatus } from "../../../lib/studio/store";
 import { currentTurn, frameBox, framePoint, sidewaysTurn } from "../../../lib/sideways";
 
 export let pilot: Pilot;
+/** Whether the aircraft has a flight deck (lib/studio/flight/aircraft.ts): one without has no brake, gear, flaps or reversers to put under a finger. */
+const { deck: flightDeck } = pilot.craft;
 
 $: status = $flightStatus;
 $: clean = status.view === "clean";
@@ -522,7 +524,7 @@ onDestroy(() => {
         <i class="fill" bind:this={fill}></i>
         <i class="notch" style:bottom={`${LEVER_IDLE_REST * 100}%`}></i>
         <span class="idle" style:bottom={`${LEVER_IDLE_REST * 100}%`}>{$_("studio.flight.touch.idle")}</span>
-        <span class="rev">{$_("studio.flight.touch.reverse")}</span>
+        {#if flightDeck}<span class="rev">{$_("studio.flight.touch.reverse")}</span>{/if}
         <b class="grip" bind:this={grip}>{$_("studio.flight.touch.throttle_short")}</b>
         {#if hinting && hintPhase === 1}
           <span class="lever-hint" aria-hidden="true" transition:fade={{ duration: 200 }}><i></i><i></i></span>
@@ -535,12 +537,14 @@ onDestroy(() => {
           on:pointercancel={(event) => hold("warp", false, event)} on:lostpointercapture={(event) => hold("warp", false, event)}>
           <Icon icon={faForward} /><span>4×</span>
         </button>
+        {#if flightDeck}
         <button type="button" class="hold brake" class:held={brake} tabindex="-1" title={$_("studio.flight.touch.brake_title")}
           aria-label={$_("studio.flight.touch.brake_title")} aria-pressed={brake}
           on:pointerdown={(event) => hold("brake", true, event)} on:pointerup={(event) => hold("brake", false, event)}
           on:pointercancel={(event) => hold("brake", false, event)} on:lostpointercapture={(event) => hold("brake", false, event)}>
           <span>{$_("studio.flight.touch.brake")}</span>
         </button>
+        {/if}
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="rudder" class:held={rudderFinger !== null} bind:this={rudderElement} aria-label={$_("studio.flight.touch.rudder")}
@@ -610,7 +614,7 @@ onDestroy(() => {
             </button>
           </div>
         {/if}
-        {#if lights.sounding}
+        {#if flightDeck && lights.sounding}
           <div class="row">
             <button type="button" class="key master" class:caution={!lights.warning} tabindex="-1" title={$_("studio.flight.touch.silence_title")}
               aria-label={$_("studio.flight.touch.silence_title")} on:click={act("silence")}>
@@ -619,6 +623,7 @@ onDestroy(() => {
           </div>
         {/if}
         <div class="row">
+          {#if flightDeck}
           <button type="button" class="key word" class:lit={status.gear === "down"} class:moving={status.gear === "moving"}
             tabindex="-1" aria-pressed={status.gear !== "up"} on:click={act("gear")}>
             <b>{$_("studio.flight.touch.gear")}</b>
@@ -634,6 +639,7 @@ onDestroy(() => {
             aria-label={$_("studio.flight.keys.speedbrake")} on:click={act("speedbrake")}>
             <b>{$_("studio.flight.touch.speedbrake")}</b>
           </button>
+          {/if}
           <button type="button" class="key word" class:lit={status.autopilot} tabindex="-1" aria-pressed={status.autopilot}
             aria-label={$_("studio.flight.keys.autopilot")} on:click={act("autopilot")}>
             <b>{$_("studio.flight.touch.autopilot")}</b>

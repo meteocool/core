@@ -1,0 +1,23 @@
+"1903 Wright Flyer" by the Smithsonian National Air and Space Museum
+Inventory number A19610048000, edanmdm:nasm_A19610048000
+https://www.si.edu/object/3d/1903-wright-flyer:d8c62e5e-4ebc-11ea-b77f-2e728ce88125
+
+Dedicated to the public domain by the Smithsonian under Creative Commons
+Zero (CC0 1.0)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Changes: converted from the published full resolution OBJ into the format
+the flight loads (scripts/models/convert-flyer.py): turned into the
+aircraft's own axes, made lighter from 1.7 million triangles to about
+400,000, its normals worked out again, its vertices packed.
+
+The model is published as one mesh of one plain colour. Its materials
+(muslin, spruce, and the metals) are ours, and so are the two textures,
+muslin.webp and spruce.webp, which the script draws.
+
+The controls are made to move: the elevator with its struts, arms and lever,
+the twin rudder with its cables, the hip cradle with its straps and cables,
+and the propellers. Struts and cables between two parts that move apart are
+made in two halves that slide along each other. The wings are warped as they
+are drawn, not in the file. The elevator and the rudder, which the model has
+deflected as the aircraft hangs in the museum, are put to their middle.

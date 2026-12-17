@@ -27,11 +27,11 @@ import { indicatedFromTrue, machOf } from "./atmosphere";
 import { Keys } from "./controls";
 import { flightPausesAway } from "./awayPause";
 import type { FlightAction } from "./controls";
-import {
-  FLAPS_MOST, IDLE_SPOOL, levelFlight, MAX_DT, MMO, moveGear, overspeed, PITCH_RATE, ROLL_RATE, SPEEDBRAKE, speedsFor, step, terrainAhead,
-} from "./physics";
+import { FLAPS_MOST, IDLE_SPOOL, levelFlight, MAX_DT, moveGear, overspeed, SPEEDBRAKE, speedsFor, step, terrainAhead } from "./physics";
 import type { AircraftState, Environment } from "./physics";
-import { approachOf, cruiseSpeed, snapshotPart } from "./plan";
+import { AIRCRAFT_SPECS } from "./aircraft";
+import type { AircraftSpec } from "./aircraft";
+import { aircraftOf, approachOf, cruiseSpeed, snapshotPart } from "./plan";
 import type { FlightPlan } from "./plan";
 import type { FlightSnapshot, FlightStart } from "../flightLink";
 import { chooseApproach, towards } from "./spawn";
@@ -40,8 +40,8 @@ import { USUAL_BASE_KM } from "./cloudBase";
 import { cloudBaseAt } from "./stationAir";
 import { CloudCover } from "./cloudCover";
 import { CLEAR_DECK, deckAirAt } from "./deckShape";
-import { EXHAUSTS, SEAT, throughWindows, WHEELS_BELOW_M } from "./cockpit";
-import { FLIGHT_SUPPORT } from "./support";
+import { throughWindows } from "./cockpit";
+import { flightSupport } from "./support";
 import { coresOf, echoTop, flatOffset, MARK_APART_KM, MARK_REACH_KM, markAltitude, marksNear, MARKS_SHOWN } from "./marks";
 import { bearingDeg, destination, distanceM } from "./geo";
 import { nearestAirport, runwayAt } from "./airports";
@@ -80,7 +80,7 @@ import { alarmsOf, alarmStep, NO_ALARMS, silence, silencedOf } from "./alarms";
 import type { AlarmMemory } from "./alarms";
 import type { AircraftScreen, TrafficPass } from "../../../layers/aircraftLayer";
 import { toneLevel } from "../../../layers/aircraftRenderer";
-import { COCKPIT_CONTROLS, controlAlong, onQuad, touchAlong } from "./cockpit";
+import { controlAlong, onQuad, touchAlong } from "./cockpit";
 import type { CockpitControl, CockpitPick, ScreenTouch } from "./cockpit";
 import { chartStorms } from "./efb";
 import { merged } from "./controls";
@@ -149,25 +149,14 @@ export const FLIGHT_STYLE: CloudStyle = "sky";
 /** The styles `C` steps through. */
 const STYLES: CloudStyle[] = ["sky", "tinted", "cloud", "glow", "points"];
 
-/**
- * Where the eye looks before the mouse turns it. From the seat, a little
- * below the nose: over the glareshield at the ground ahead, with the top of
- * the panel in the picture. From outside, off the tail's left and above.
- */
-const COCKPIT_LOOK: Look = { yaw: 0, pitch: -6 };
-const OUTSIDE_LOOK: Look = { yaw: 24, pitch: -11 };
-
 /** How far the head turns in its seat, and the eye round the aircraft, degrees. */
 const HEAD_YAW = 150;
 const HEAD_PITCH: [number, number] = [-70, 75];
 const ORBIT_PITCH: [number, number] = [-80, 80];
 
-/** How far off the eye stands outside, metres: to begin with, and as near and far as the wheel takes it. */
-const OUTSIDE_DISTANCE = 60;
 /** How far off through thick cloud an aircraft seen from outside is two thirds gone, metres; and through heavy rain. */
 const CLOUD_SEEN_M = 45;
 const RAIN_SEEN_M = 320;
-const OUTSIDE_RANGE: [number, number] = [28, 600];
 
 /** The lens from the seat as the wheel narrows it, degrees: down to one that reads a button's lettering. */
 const COCKPIT_FOV_RANGE: [number, number] = [9, FLIGHT_FOV];
@@ -189,32 +178,25 @@ export const WARP = 4;
 /** Below this height over the ground, the radar altimeter reads out: 2,500 ft. */
 const LOW_M = 762;
 
-/**
- * How high the aircraft is with its wheels on the ground, true metres over
- * it: the map draws heights taller than life and the aircraft as it is, so
- * its wheels reach the drawn ground from that much less far up.
- */
-const STAND_M = WHEELS_BELOW_M / VERTICAL_SCALE;
 /** How far ahead the ground's slope is taken over, metres, and below what height it is asked for at all. */
 const SLOPE_RUN_M = 40;
-/** How far either side of where it stands the ground's lie under the aircraft is measured, metres. */
-const TILT_SPAN_M = 15;
 const SLOPE_BELOW_M = 60;
 /** Throttled up this far after a landing has stopped, the pilot is taking off again. */
 const TAKING_OFF_AGAIN = 0.15;
-/** Time runs no faster than it does this near the ground, metres: a landing is flown, not skipped. */
-const WARP_ABOVE_M = 300;
 /** Gear up this low and this slow, the aircraft says so: metres, and m/s indicated. */
 const GEAR_WARNING = { below: 150, slower: 98 };
-/** Coming down faster than this near the ground, m/s, it says so too, gear down or not. */
-const SINK_WARNING_MS = 9;
 /** Banked steeper than this in the air, degrees, it says so. */
 const BANK_WARNING = 45;
-/** How near the limits the speed hints come up: within this of the Mach limit, and of the indicated one, m/s (about 14 kt). */
+/**
+ * How near the limits the speed hints come up: within this of the Mach
+ * limit, and of the indicated one, m/s (about 14 kt), or this share of it
+ * where that is less, as it is for a slow aircraft.
+ */
 const NEAR_MACH = 0.025;
 const NEAR_IAS_MS = 7;
-/** Coming down faster than this, m/s (about 1,600 ft a minute), the aircraft is diving: out of that first. */
-const DIVING_MS = -8;
+const NEAR_IAS_SHARE = 0.1;
+/** Coming down faster than this, m/s (about 1,600 ft a minute), or that share of the limit, the aircraft is diving: out of that first. */
+const DIVING_MS = 8;
 /** The lever at or under this is at idle. */
 const IDLE_THROTTLE = 0.05;
 /** Near the limits this long, seconds, with the thrust back and out of the dive: the speed brake. */
@@ -237,28 +219,19 @@ const CRASH_SHOWN_S = 5;
  */
 const WRECK_WATCHED_S = { after: 2.8, blast: 5, least: 6, most: 11 };
 /**
- * From where. Far enough off that a fireball is a thing in the picture and
- * not the picture, metres, for the gentlest end and the most violent; from
- * this far above, degrees. And from ahead of the wreck and to one side,
+ * From where: as far off as the aircraft is watched from (`AircraftSpec.look`),
+ * from this far above, degrees. And from ahead of the wreck and to one side,
  * looking back (so many degrees round from the way it was going): the
  * smoke of a wreck that slides blows away from there, and what is thrown
  * from one comes on into the picture. Where the ground rises in the way of
- * that (the eye is to stand this many metres clear of it), from the next
+ * that, from the next
  * place round, and where it does all round, from steeply above.
  */
-const WRECK_EYE = { distance: [70, 105], pitch: -20, round: [145, -145, 40, -40], clear: 6, steep: -45 } as const;
-/** How far under its middle a hull lying on its belly reaches, metres; and how long the gear takes to fold under one, seconds. */
-const BELLY_BELOW_M = 2.3;
+const WRECK_EYE = { pitch: -20, round: [145, -145, 40, -40], steep: -45 } as const;
+/** How long the gear takes to fold under a wreck, seconds. */
 const GEAR_FOLDS_S = 0.4;
-/**
- * How far the eye stays over the ground, outside, metres: over the drawn
- * ground, whose heights between its own samples are not quite the ones it
- * is asked for, with the map's nearest drawable distance to spare.
- */
-const EYE_OVER_GROUND_M = 4;
-/** How much of a rough air's shaking a fast roll over the ground is, at most, and the speed it is that at, m/s. */
+/** How much of a rough air's shaking a fast roll over the ground is, at most. */
 const ROLL_SHAKE = 0.3;
-const ROLL_SHAKE_MS = 70;
 
 /**
  * What a press does that flies the aircraft: the first of them, or the
@@ -266,6 +239,11 @@ const ROLL_SHAKE_MS = 70;
  */
 const FLYING: ReadonlySet<FlightAction> = new Set<FlightAction>([
   "autopilot", "gear", "flapsOut", "flapsIn", "speedbrake", "autobrake", "parkingBrake",
+]);
+
+/** What a press does on a flight deck only: an aircraft without one (`AircraftSpec.deck`) has none of it to move. */
+const ON_DECK: ReadonlySet<FlightAction> = new Set<FlightAction>([
+  "gear", "flapsOut", "flapsIn", "speedbrake", "autobrake", "parkingBrake", "silence",
 ]);
 
 /** How a cut to a new start fades: out, then in, seconds. */
@@ -387,6 +365,8 @@ export interface Sight {
   fov: number;
   /** The view as it is seen (a wreck is watched from outside). */
   view: FlightView;
+  /** Whether the seat is in the open, with nothing round it to see the world through. */
+  open: boolean;
   /** Towards the sun, north, east and down. */
   sun: Vec3;
   /** How much of the sun reaches the aircraft, how light the sky is, 0 to 1; the cloud round the eye, 0 to 1, and its rain. */
@@ -425,14 +405,19 @@ function rounded(value: unknown, key = ""): unknown {
 
 export class Pilot {
   readonly telemetry: Telemetry;
+  /** The aircraft flown (aircraft.ts). */
+  readonly craft: AircraftSpec;
   private readonly listeners = new Set<(telemetry: Telemetry) => void>();
   private readonly keys: Keys;
   private approach: Approach;
   /** The speed an approach starts at, m/s: the plan's, and the flight's own for a storm picked on the way. */
   private tas: number;
   private autopilot: number | null = null;
-  /** Whether the reader has asked for the gear down (G); it gets there at its own pace. A flight starts in the air, gear up. */
-  private gearDown = false;
+  /**
+   * Whether the reader has asked for the gear down (G); it gets there at its own
+   * pace. A flight starts in the air, gear up; an aircraft on skids has them down always.
+   */
+  private gearDown: boolean;
   /** Whether the speed brake's lever is pulled (B). */
   private speedbrake = false;
   /** Whether the radar's colours are painted on the ground: as the plan had it, until O. */
@@ -550,9 +535,9 @@ export class Pilot {
   private readonly before: { style: CloudStyle; peel: number; manual: boolean; fov: number; scan: number | null };
   private readonly look: { lon: number; lat: number; bearing: number };
   /** Where the eye looks, from the seat and from outside, and how far off it stands there. */
-  private head: Look = { ...COCKPIT_LOOK };
-  private orbit: Look = { ...OUTSIDE_LOOK };
-  private distance = OUTSIDE_DISTANCE;
+  private head: Look;
+  private orbit: Look;
+  private distance: number;
   /** The lens from the seat, degrees: the wheel narrows it, to look closely at the panel. */
   private zoomed = FLIGHT_FOV;
   /** The lens this frame is drawn with: the seat's own, the flight's from outside. */
@@ -614,6 +599,12 @@ export class Pilot {
     /** What the reader settled before taking off (plan.ts). */
     private readonly flightPlan: FlightPlan,
   ) {
+    this.craft = AIRCRAFT_SPECS[flightPlan.aircraft];
+    const { look } = this.craft;
+    this.head = { ...look.cockpit };
+    this.orbit = { ...look.outside };
+    this.distance = look.distance;
+    this.gearDown = !this.craft.deck;
     this.keys = new Keys((action) => this.act(action), () => this.takeControls());
     this.before = {
       style: get(cloudStyle), peel: get(peelLevel), manual: get(peelManual), fov: get(studioFov), scan: get(cloudsTime).shown,
@@ -626,13 +617,27 @@ export class Pilot {
       state: this.startState(), ias: 0, mach: 0, ground: null, radarAltitude: null, target: null, airport: null, dbz: null,
       cloud: 0, rain: 0, turbulence: 0, severity: 0, hail: 0, ice: 0, frost: 0, wet: 0, charge: 0, sun: 1, sky: 1, draft: 0, temperature: 0, fps: 60, quality: 1,
       storms: stage.stormTiles(), marks: [], rays: null, cut: null, chart: { storms: [], target: null }, section: null, fade: 0, flash: 0, brake: false, time: 0,
-      gear: 0, flapLever: 0, rolled: 0, score: NO_SCORE, best: bestScore(), flight: 1, flown: 0,
+      gear: this.gearAtStart, flapLever: 0, rolled: 0, score: NO_SCORE, best: bestScore(), flight: 1, flown: 0,
     };
+  }
+
+  /** How far the gear is down at the start of an approach: up, where it goes up at all. */
+  private get gearAtStart(): number {
+    return this.craft.deck ? 0 : 1;
+  }
+
+  /**
+   * How high the aircraft is with its wheels on the ground, true metres over
+   * it: the map draws heights taller than life and the aircraft as it is, so
+   * its wheels reach the drawn ground from that much less far up.
+   */
+  private get standM(): number {
+    return this.craft.wheelsBelowM / VERTICAL_SCALE;
   }
 
   /** Take off: the map into the flight, the cockpit's style and lens, and the loop running. */
   start(): void {
-    this.stage.setFlying(true, FLIGHT_SUPPORT);
+    this.stage.setFlying(true, flightSupport(this.craft.id));
     this.radarOnGround = this.flightPlan.radarOnGround;
     this.stage.setRadarOnGround(this.radarOnGround);
     this.status({ radarOnGround: this.radarOnGround });
@@ -654,7 +659,7 @@ export class Pilot {
     studioFlying.set(true);
     this.place();
     // Taking off is a click or a key: when a page may begin to make sound.
-    this.sound = new FlightSound();
+    this.sound = new FlightSound(this.craft);
     this.keys.start();
     this.unsubscribeSettings = flightSettings.subscribe((settings) => {
       // Turned on with a storm already looked into, its beams grow out from it as if it had just been picked.
@@ -798,13 +803,15 @@ export class Pilot {
       if ((key in state || key === "slipRate") && (finite(value) || typeof value === "boolean")) state[key] = value;
     }
     this.telemetry.state = state as unknown as AircraftState;
-    this.gearDown = flag(snapshot.gearDown, false);
-    if (finite(snapshot.gear)) this.telemetry.gear = Math.min(Math.max(snapshot.gear, 0), 1);
-    if (finite(snapshot.flapLever)) this.telemetry.flapLever = Math.min(Math.max(Math.round(snapshot.flapLever), 0), FLAPS_MOST);
+    if (this.craft.deck) {
+      this.gearDown = flag(snapshot.gearDown, false);
+      if (finite(snapshot.gear)) this.telemetry.gear = Math.min(Math.max(snapshot.gear, 0), 1);
+    }
+    if (this.craft.deck && finite(snapshot.flapLever)) this.telemetry.flapLever = Math.min(Math.max(Math.round(snapshot.flapLever), 0), FLAPS_MOST);
     if (finite(snapshot.frost)) this.telemetry.frost = Math.min(Math.max(snapshot.frost, 0), 1);
-    this.speedbrake = flag(snapshot.speedbrake, false);
+    this.speedbrake = this.craft.deck && flag(snapshot.speedbrake, false);
     this.autobrake = flag(snapshot.autobrake, true);
-    this.parkingBrake = flag(snapshot.parkingBrake, false);
+    this.parkingBrake = this.craft.deck && flag(snapshot.parkingBrake, false);
     // Read on the next slow tick, once the storms it is read from are in.
     this.sectioning = flag(snapshot.section, false);
     this.autopilot = finite(snapshot.autopilot) && !this.telemetry.state.onGround ? snapshot.autopilot : null;
@@ -816,7 +823,7 @@ export class Pilot {
     };
     this.head = look(snapshot.head, this.head);
     this.orbit = look(snapshot.orbit, this.orbit);
-    if (finite(snapshot.distance)) this.distance = clamp(snapshot.distance, OUTSIDE_RANGE);
+    if (finite(snapshot.distance)) this.distance = clamp(snapshot.distance, this.craft.look.range);
     if (finite(snapshot.zoomed)) this.zoomed = clamp(snapshot.zoomed, COCKPIT_FOV_RANGE);
     // The storm that one looked into is looked into again once it is marked here (`slow`); its peel is the flight's from now.
     this.wanted = readInspection(snapshot);
@@ -908,6 +915,7 @@ export class Pilot {
 
   /** Do what a key press asks; the deck's buttons call this too, and the flight itself (`byHand` false), letting go of the autopilot. */
   act(action: FlightAction, byHand = true): void {
+    if (!this.craft.deck && ON_DECK.has(action)) return;
     if (byHand && FLYING.has(action)) this.takeControls();
     // Asked whether to end the flight, the keys answer that and nothing else: Enter ends it, Escape flies on.
     if (get(flightStatus).leaving) {
@@ -942,7 +950,7 @@ export class Pilot {
       case "next":
         this.approach = this.another();
         // Rather fast for its level, which is the next storm's.
-        this.tas = cruiseSpeed(this.approach.altitude);
+        this.tas = cruiseSpeed(this.approach.altitude, this.craft.id);
         this.status({ clearSky: this.approach.target === null });
         this.cut();
         break;
@@ -1117,7 +1125,7 @@ export class Pilot {
   private applySection(): void {
     const { lon, lat, track, altitude } = this.telemetry.state;
     this.sectionAt = this.telemetry.time;
-    this.telemetry.section = this.sectioning || get(flightStatus).view === "cockpit"
+    this.telemetry.section = this.sectioning || (this.craft.deck && get(flightStatus).view === "cockpit")
       ? this.stage.sectionAhead({ lon, lat, track, altitude }) : null;
   }
 
@@ -1179,7 +1187,7 @@ export class Pilot {
   /** A wheel's turn: stand nearer or further off, outside; from the seat, look closer at the panel or back out again. */
   zoomBy(steps: number): void {
     const { view } = get(flightStatus);
-    if (view === "outside") this.distance = clamp(this.distance * 1.12 ** steps, OUTSIDE_RANGE);
+    if (view === "outside") this.distance = clamp(this.distance * 1.12 ** steps, this.craft.look.range);
     else if (view === "cockpit") this.zoomed = clamp(this.zoomed * 1.1 ** steps, COCKPIT_FOV_RANGE);
     else return;
     if (this.paused) this.refresh();
@@ -1189,9 +1197,10 @@ export class Pilot {
   recentre(): void {
     // Twice on the tablet is two taps on it, not a look ahead.
     if (performance.now() - this.touchedAt < TOUCH_TWICE_MS) return;
-    this.head = { ...COCKPIT_LOOK };
-    this.orbit = { ...OUTSIDE_LOOK };
-    this.distance = OUTSIDE_DISTANCE;
+    const { cockpit, outside, distance } = this.craft.look;
+    this.head = { ...cockpit };
+    this.orbit = { ...outside };
+    this.distance = distance;
     this.zoomed = FLIGHT_FOV;
     if (this.paused) this.refresh();
   }
@@ -1214,7 +1223,7 @@ export class Pilot {
    */
   controlAt(x: number, y: number): CockpitPick | null {
     if (get(flightStatus).view !== "cockpit") return null;
-    return controlAlong(SEAT, this.sightAt(x, y));
+    return controlAlong(this.craft.seat, this.sightAt(x, y), this.craft.controls);
   }
 
   /** The way a point of the view is looked along from the seat, in the aircraft's frame. */
@@ -1234,8 +1243,8 @@ export class Pilot {
   private touchAt(x: number, y: number): { screen: number; across: number; down: number } | null {
     if (get(flightStatus).view !== "cockpit") return null;
     const sight = this.sightAt(x, y);
-    const touched = touchAlong(SEAT, sight, this.screens);
-    const control = touched && controlAlong(SEAT, sight);
+    const touched = touchAlong(this.craft.seat, sight, this.screens);
+    const control = touched && controlAlong(this.craft.seat, sight, this.craft.controls);
     if (!touched || (control && control.distance < touched.distance)) return null;
     return { screen: touched.index, across: touched.across, down: touched.down };
   }
@@ -1253,7 +1262,7 @@ export class Pilot {
       return null;
     }
     const pick = this.controlAt(x, y);
-    const press = pick && (COCKPIT_CONTROLS[pick.name] as CockpitControl).press;
+    const press = pick && this.craft.controls[pick.name]?.press;
     // A lever's forward half moves it forward, its aft half aft.
     if (press) this.act(typeof press === "string" ? press : press[pick.down < 0.5 ? 0 : 1]);
     return pick;
@@ -1273,7 +1282,7 @@ export class Pilot {
       return true;
     }
     const pick = this.controlAt(x, y);
-    const control = pick && (COCKPIT_CONTROLS[pick.name] as CockpitControl);
+    const control = pick && this.craft.controls[pick.name];
     if (!pick || !control?.hold) return false;
     this.hand = { hold: control.hold, input: { ...NO_INPUT, yaw: control.faces[pick.face].push ?? 0 } };
     this.handOn = pick.name;
@@ -1292,7 +1301,7 @@ export class Pilot {
     if (touching) {
       // Where the mouse is now on the tablet's plane, past its edges too.
       const screen = this.screens[touching.screen];
-      const now = screen && onQuad(SEAT, this.sightAt(touching.x + dx, touching.y + dy), screen.corners);
+      const now = screen && onQuad(this.craft.seat, this.sightAt(touching.x + dx, touching.y + dy), screen.corners);
       touching.moved ||= Math.hypot(dx, dy) > TOUCH_STILL_PX;
       if (now && touching.moved) screen.touch?.drag([touching.across, touching.down], [now.across, now.down]);
       return;
@@ -1346,12 +1355,13 @@ export class Pilot {
 
   /** The approach to the next system after the one flown at, severest first, from the storms listed now. */
   private another(): Approach {
-    return chooseApproach(this.stage.stormTiles(), this.look, this.approach.target, (lon, lat) => this.stage.groundElevation(lon, lat), sunBearing);
+    return chooseApproach(this.stage.stormTiles(), this.look, this.approach.target,
+      (lon, lat) => this.stage.groundElevation(lon, lat), sunBearing, aircraftOf(this.craft.id).wayIn);
   }
 
   private startState(): AircraftState {
     const { lon, lat, altitude, heading } = this.approach;
-    return levelFlight(lon, lat, altitude, heading, this.tas);
+    return levelFlight(lon, lat, altitude, heading, this.tas, { gear: this.gearAtStart }, this.craft.airframe);
   }
 
   /** Back to the start of the approach, through black. */
@@ -1454,7 +1464,7 @@ export class Pilot {
     const floor = Math.max(ground ?? 0, 0);
     const low = altitude - floor < SLOPE_BELOW_M;
     // Time runs faster only well clear of the ground, never on it, and not for an aircraft coming apart.
-    const warp = input.warp && altitude - floor > WARP_ABOVE_M && !harmed(this.damage) ? WARP : 1;
+    const warp = input.warp && altitude - floor > this.craft.warpAboveM && !harmed(this.damage) ? WARP : 1;
     /* The seconds of flight this frame flies. Warped, all of it runs faster
        alike, the turning and the climbing and the gusts with the distance:
        the flight is the one it would have been, only sooner. Faster ground
@@ -1472,9 +1482,9 @@ export class Pilot {
         : { roll: rough.roll + shaken.roll, pitch: rough.pitch + shaken.pitch, vertical: rough.vertical + shaken.vertical },
       autopilot: this.autopilot, gear: telemetry.gear, flapLever: telemetry.flapLever, speedbrake: this.speedbrake,
       // A wreck lies on its belly, not on its wheels.
-      ground: floor + (state.crash ? BELLY_BELOW_M / VERTICAL_SCALE : STAND_M),
+      ground: floor + (state.crash ? this.craft.bellyBelowM / VERTICAL_SCALE : this.standM),
       slope: low ? this.slopeAhead(state, floor) : 0, tilt: low ? this.tiltUnder(state) : undefined, ice: telemetry.frost,
-      lost: this.damage.lost, flapsStuck: this.damage.flapsStuck,
+      lost: this.damage.lost, flapsStuck: this.damage.flapsStuck, airframe: this.craft.airframe,
     };
     const before = state;
     // The hands keep real time: what they ask for each second of flight is shared out over the seconds it now flies.
@@ -1492,7 +1502,7 @@ export class Pilot {
 
     telemetry.state = state;
     telemetry.ground = ground;
-    telemetry.radarAltitude = Math.max(0, state.altitude - floor - STAND_M);
+    telemetry.radarAltitude = Math.max(0, state.altitude - floor - this.standM);
     telemetry.ias = indicatedFromTrue(state.tas, state.altitude);
     telemetry.mach = machOf(state.tas, state.altitude);
     telemetry.dbz = dbz;
@@ -1545,10 +1555,11 @@ export class Pilot {
     if (Math.abs(telemetry.time - this.airportsAt) >= AIRPORTS_EVERY_S) {
       this.airportsAt = telemetry.time;
       airportWorld.look(state.lon, state.lat, get(flightStatus).view === "clean" ? undefined : CHART_REACH[touchFirst() ? "touch" : "desk"]);
-      telemetry.airport = nearestAirport(airportWorld.airports, state.lon, state.lat, forAirliner);
+      telemetry.airport = nearestAirport(airportWorld.airports, state.lon, state.lat, this.craft.deck ? forAirliner : undefined);
     }
     const warnings: FlightWarning[] = [];
-    const coming = telemetry.radarAltitude < LOW_M && state.verticalSpeed < -SINK_WARNING_MS;
+    const { sinkWarning, airframe } = this.craft;
+    const coming = telemetry.radarAltitude < sinkWarning.below && state.verticalSpeed < -sinkWarning.ms;
     // The ground ahead is no surprise to an aircraft with its wheels down for it; coming down too fast still is.
     if (!state.onGround) {
       if (telemetry.gear < 1 && this.terrain) warnings.push("terrain");
@@ -1557,7 +1568,7 @@ export class Pilot {
     }
     if (!state.onGround && Math.abs(state.roll) > BANK_WARNING) warnings.push("bank");
     if (state.stalled) warnings.push("stall");
-    if (overspeed(state, telemetry.ias, telemetry.gear)) warnings.push("overspeed");
+    if (overspeed(state, telemetry.ias, telemetry.gear, airframe)) warnings.push("overspeed");
     if (telemetry.frost > 0.35) warnings.push("ice");
     if (this.damage.flapsStuck) warnings.push("flapsJammed");
     if (this.damage.gearStuck) warnings.push("gearJammed");
@@ -1577,18 +1588,21 @@ export class Pilot {
    * How to come off the speed limits, near them (`FlightStatus.speedHint`):
    * out of a dive first, which is what gains speed fastest; else the thrust
    * back; and still near them after a few seconds, or at idle already, the
-   * speed brake, unless it is out.
+   * speed brake, unless it is out, or the aircraft has none.
    */
   private speedHintOf(state: AircraftState, ias: number, gear: number, dt: number): FlightStatus["speedHint"] {
-    const near = machOf(state.tas, state.altitude) > MMO - NEAR_MACH || ias > speedsFor(state.flaps, 0, gear).limit - NEAR_IAS_MS;
+    const { airframe } = this.craft;
+    const { limit } = speedsFor(state.flaps, 0, gear, airframe);
+    const near = machOf(state.tas, state.altitude) > airframe.mmo - NEAR_MACH || ias > limit - Math.min(NEAR_IAS_MS, limit * NEAR_IAS_SHARE);
     this.fastFor = near ? this.fastFor + dt : 0;
     if (!near) return null;
     const idle = state.throttle <= IDLE_THROTTLE;
-    const braking = state.spoilers > 0.3;
-    if (state.verticalSpeed < DIVING_MS && this.fastFor <= STILL_FAST_S) return "pitch";
+    const braking = state.spoilers > 0.3 || !airframe.spoilers;
+    const diving = state.verticalSpeed < -Math.min(DIVING_MS, limit * NEAR_IAS_SHARE);
+    if (diving && this.fastFor <= STILL_FAST_S) return "pitch";
     if (!idle && this.fastFor <= STILL_FAST_S) return "thrust";
     if (!braking) return "speedbrake";
-    return state.verticalSpeed < DIVING_MS ? "pitch" : idle ? null : "thrust";
+    return diving ? "pitch" : idle ? null : "thrust";
   }
 
   /**
@@ -1606,7 +1620,7 @@ export class Pilot {
     };
     const whole = this.damage.violence === null;
     const before = this.damage;
-    const { damage, events } = advance(this.damage, state, flight, dt);
+    const { damage, events } = advance(this.damage, state, flight, dt, this.craft.structure);
     this.damage = damage;
     this.foresee(before, damage, events, dt);
     if (broken(damage) && !this.fallen && !state.crash) {
@@ -1666,7 +1680,8 @@ export class Pilot {
     if (this.wreck) return { yaw: this.wreck.bearing - state.heading, pitch: this.wreck.pitch, distance: this.wreck.distance };
     const chosen = get(flightStatus).view;
     // Cut out of the cockpit: the usual outside view, not wherever the orbit was last left.
-    const own = chosen === "cockpit" ? { ...OUTSIDE_LOOK, distance: OUTSIDE_DISTANCE } : { ...this.orbit, distance: this.distance };
+    const { outside, distance: usual } = this.craft.look;
+    const own = chosen === "cockpit" ? { ...outside, distance: usual } : { ...this.orbit, distance: this.distance };
     const yaw = this.fallen ? this.fallen.bearing + (this.orbit.yaw - this.fallen.yaw) - state.heading : own.yaw;
     return { yaw, pitch: Math.min(own.pitch, this.lowestOrbit(state, yaw, own.distance)), distance: own.distance };
   }
@@ -1685,11 +1700,12 @@ export class Pilot {
     return state.crash;
   }
 
-  /** How steeply the ground rises ahead of the aircraft, a rise over its run; level where the map has no ground there. */
   /**
    * The most an eye `distance` metres off the aircraft, turned `yaw` from its
-   * nose, may look up at it, degrees: as far as keeps it `EYE_OVER_GROUND_M`
-   * over the drawn ground, both under the aircraft and where the eye stands.
+   * nose, may look up at it, degrees: as far as keeps it clear of the drawn
+   * ground (`AircraftSpec.look.overGroundM`: the ground's heights between its
+   * own samples are not quite the ones it is asked for, and the map has a
+   * nearest drawable distance), both under the aircraft and where the eye stands.
    * The eye's offset is true metres; heights over the sea are drawn stretched.
    */
   private lowestOrbit(state: AircraftState, yaw: number, distance: number): number {
@@ -1700,7 +1716,7 @@ export class Pilot {
       const across = distance * Math.cos((pitch * Math.PI) / 180);
       const [lon, lat] = destination(state.lon, state.lat, state.heading + yaw + 180, across);
       const ground = Math.max(groundAt(state.lon, state.lat), groundAt(lon, lat));
-      const room = (state.altitude - ground) * VERTICAL_SCALE - EYE_OVER_GROUND_M;
+      const room = (state.altitude - ground) * VERTICAL_SCALE - this.craft.look.overGroundM;
       pitch = Math.min(this.orbit.pitch, (Math.asin(clamp(room / distance, [-1, 1])) * 180) / Math.PI);
     }
     return pitch;
@@ -1709,23 +1725,24 @@ export class Pilot {
   /**
    * How the ground lies under the aircraft (`Environment.tilt`): its rise
    * from tail to nose and its fall from the left main to the right, each
-   * over `TILT_SPAN_M` either side of where it stands, which is about as far
-   * as the drawn ground's own heights are apart. Level where the map has no
+   * over a little way either side of where it stands (`AircraftSpec.tiltSpanM`). Level where the map has no
    * heights there; the sea is level.
    */
   private tiltUnder(state: AircraftState): { pitch: number; roll: number } {
+    const span = this.craft.tiltSpanM;
     const at = (bearing: number) => {
-      const [lon, lat] = destination(state.lon, state.lat, bearing, TILT_SPAN_M);
+      const [lon, lat] = destination(state.lon, state.lat, bearing, span);
       const ground = this.stage.groundElevation(lon, lat);
       return ground === null ? null : Math.max(ground, 0);
     };
     const [front, back, right, left] = [0, 180, 90, 270].map((turn) => at(state.heading + turn));
     const degrees = (high: number | null, low: number | null) => (
-      high === null || low === null ? 0 : (Math.atan((high - low) / (2 * TILT_SPAN_M)) * 180) / Math.PI
+      high === null || low === null ? 0 : (Math.atan((high - low) / (2 * span)) * 180) / Math.PI
     );
     return { pitch: degrees(front, back), roll: degrees(left, right) };
   }
 
+  /** How steeply the ground rises ahead of the aircraft, a rise over its run; level where the map has no ground there. */
   private slopeAhead(state: AircraftState, floor: number): number {
     const [lon, lat] = destination(state.lon, state.lat, state.heading, SLOPE_RUN_M);
     const ahead = this.stage.groundElevation(lon, lat);
@@ -1799,7 +1816,7 @@ export class Pilot {
    * that stands clear of the ground, further off the harder it came down.
    */
   private wreckEye(state: AircraftState): { bearing: number; distance: number; pitch: number } {
-    const [near, far] = WRECK_EYE.distance;
+    const { wreck: [near, far], wreckClear } = this.craft.look;
     const distance = near + (far - near) * (this.damage.violence ?? 0);
     const radians = Math.PI / 180;
     const clearance = (bearing: number, pitch: number) => {
@@ -1808,7 +1825,7 @@ export class Pilot {
       // The eye's height is in metres as the aircraft is drawn; the ground's are true ones, drawn taller.
       return (state.altitude - ground) * VERTICAL_SCALE - distance * Math.sin(pitch * radians);
     };
-    const round = WRECK_EYE.round.find((each) => clearance(state.track + each, WRECK_EYE.pitch) > WRECK_EYE.clear);
+    const round = WRECK_EYE.round.find((each) => clearance(state.track + each, WRECK_EYE.pitch) > wreckClear);
     return round === undefined
       ? { bearing: state.track + WRECK_EYE.round[0], distance, pitch: WRECK_EYE.steep }
       : { bearing: state.track + round, distance, pitch: WRECK_EYE.pitch };
@@ -1848,9 +1865,9 @@ export class Pilot {
       this.autopilot = null;
       this.terrain = false;
       // Back at the start of the approach, in the air: clean, gear up.
-      this.gearDown = false;
+      this.gearDown = !this.craft.deck;
       this.speedbrake = false;
-      this.telemetry.gear = 0;
+      this.telemetry.gear = this.gearAtStart;
       this.telemetry.flapLever = 0;
       this.telemetry.rolled = 0;
       this.leavingLanding = false;
@@ -1862,7 +1879,7 @@ export class Pilot {
       this.featUntil = -Infinity;
       this.status({ feat: null });
       this.status({
-        gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false, reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null,
+        gear: this.craft.deck ? "up" : "down", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false, reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null,
       });
       this.alarms = NO_ALARMS;
       this.status({ autopilot: false, warnings: [], alarms: [], silenced: [], clearSky: this.approach.target === null });
@@ -1959,7 +1976,7 @@ export class Pilot {
       this.rayRadars = radarsOf(looked.mark, telemetry.storms);
       this.applyInspection();
     }
-    const seated = get(flightStatus).view === "cockpit";
+    const seated = this.craft.deck && get(flightStatus).view === "cockpit";
     const due = Math.abs(telemetry.time - this.sectionAt) >= SECTION_EVERY_S || telemetry.section === null;
     if (this.sectioning || (seated && due) || (!seated && telemetry.section !== null)) this.applySection();
     this.lookForLightning();
@@ -2078,7 +2095,7 @@ export class Pilot {
     this.moveSurfaces();
     this.moveLevers();
     // Rough air shakes the seat, and so does rolling fast over open ground, and an airframe shaking or losing its surfaces.
-    const rumble = state.onGround ? ROLL_SHAKE * Math.min(1, state.tas / ROLL_SHAKE_MS) : 0;
+    const rumble = state.onGround ? ROLL_SHAKE * Math.min(1, state.tas / this.craft.rollShakeMs) : 0;
     const shake = this.reducedMotion || outside ? 0 : Math.max(turbulence, rumble, shudder(this.damage).shake);
     const shaken = {
       heading: state.heading + noise(time * 11, 4) * 0.4 * shake,
@@ -2093,13 +2110,13 @@ export class Pilot {
     const orbit = outside ? this.orbitNow(state) : null;
     const eye = orbit
       ? outsideEye(pose, orbit, orbit.distance)
-      : cockpitEye(shaken, this.head, SEAT);
+      : cockpitEye(shaken, this.head, this.craft.seat);
     // What has come off the aircraft, each piece where it has got to, and what burns (damage.ts): nothing for a whole one.
-    const wrecked = shown(this.damage, state);
+    const wrecked = shown(this.damage, state, this.craft.structure);
     if (wrecked && this.reducedMotion) wrecked.effects.calm = true;
     this.stage.setFlightCamera(pose, eye);
     // The fans with the engines: turning as fast as an eye follows, and smeared over the rest; winding down in a wreck.
-    const fan = fanSpeed(state.spool, state.spool / IDLE_SPOOL);
+    const fan = fanSpeed(state.spool, state.spool / IDLE_SPOOL, this.craft.fans);
     this.fanAngle = (this.fanAngle + Math.min(fan, FAN_SHOWN_DEG_S) * this.dt) % 360;
     const light = flightLight.now;
     this.stage.setAircraft(view === "clean" ? null : {
@@ -2116,8 +2133,8 @@ export class Pilot {
       sunTone: light.craft.sun,
       skyTone: light.craft.sky,
       lightning: this.telemetry.flash,
-      // And on the windows, water, hail, St Elmo's fire and ice; the fire flickers, and is none for a reader who asked for less motion.
-      glass: outside ? undefined : {
+      // And on the windows, where there are any, water, hail, St Elmo's fire and ice; the fire flickers, and is none for a reader who asked for less motion.
+      glass: outside || !this.craft.deck ? undefined : {
         time, speed: state.tas, wet: this.telemetry.wet, hail: this.telemetry.hail, charge: this.reducedMotion ? 0 : this.telemetry.charge,
         frost: this.telemetry.frost,
         // A device the flight has had to draw coarser gets coarser water too: a phone starts there, and earns the rest.
@@ -2132,9 +2149,9 @@ export class Pilot {
       cockpit: this.levers,
       fans: { angle: this.fanAngle, sweep: fan * FAN_EXPOSURE_S },
       ...wrecked,
-    }, outside ? [] : this.screens);
+    }, outside || !this.craft.deck ? [] : this.screens);
     const sight = this.sight ?? (this.sight = {
-      lon: 0, lat: 0, altitude: 0, attitude: { heading: 0, pitch: 0, roll: 0 }, modelView: eye.modelView, fov: this.fov, view,
+      lon: 0, lat: 0, altitude: 0, attitude: { heading: 0, pitch: 0, roll: 0 }, modelView: eye.modelView, fov: this.fov, view, open: !this.craft.deck,
       sun: light.world, sunlight: 1, daylight: 1, sunTone: light.craft.sun, skyTone: light.craft.sky,
       cloud: 0, rain: 0, temperature: 0, quality: 1, handheld: isHandheld(),
     });
@@ -2182,7 +2199,7 @@ export class Pilot {
       flash: this.telemetry.flash,
       sky: this.telemetry.sky * toneLevel(light.craft.sky),
       // Trails form where the air is cold enough to freeze the exhaust at once, and show against clear sky.
-      trails: { from: EXHAUSTS, strength: Math.min(1, Math.max(0, (-38 - this.telemetry.temperature) / 6)) * (1 - cloud) },
+      trails: { from: this.craft.exhausts, strength: Math.min(1, Math.max(0, (-38 - this.telemetry.temperature) / 6)) * (1 - cloud) },
     }, this.reducedMotion ? null : lightning.glow);
   }
 
@@ -2213,15 +2230,18 @@ export class Pilot {
    * The ailerons, the elevator and the rudder, as the frame draws them: what
    * the fly-by-wire is asking of the roll and the pitch (which is not only
    * what the stick asks: it also flies the turn and the gusts), and the
-   * pedals, each reached at a surface's own pace.
+   * pedals, each reached at a surface's own pace. The Flyer's are its
+   * warped wings, its canard, and a rudder tied to the warp.
    */
   private moveSurfaces(): void {
     const { state } = this.telemetry;
     const unit = (value: number) => Math.min(Math.max(value, -1), 1);
+    const { airframe, rudderWithRoll } = this.craft;
+    const ailerons = unit(state.rollRate / airframe.rollRate);
     const wanted = {
-      ailerons: unit(state.rollRate / ROLL_RATE),
-      elevator: unit(state.pitchRate / PITCH_RATE + (state.onGround ? this.input?.pitch ?? 0 : 0)),
-      rudder: unit(this.input?.yaw ?? 0),
+      ailerons,
+      elevator: unit(state.pitchRate / airframe.pitchRate + (state.onGround ? this.input?.pitch ?? 0 : 0)),
+      rudder: unit((this.input?.yaw ?? 0) + rudderWithRoll * ailerons),
     };
     const closing = 1 - Math.exp(-this.dt / 0.12);
     for (const name of ["ailerons", "elevator", "rudder"] as const) {
@@ -2248,7 +2268,7 @@ export class Pilot {
       const at = seenFrom(eye, offset, this.fov, width / height);
       if (!at || at.x < 0.03 || at.x > 0.97 || at.y < 0.05 || at.y > 0.9) continue;
       // From the seat a storm is marked only where a window shows it: not through the panel, the floor or the roof.
-      if (fromSeat && !throughWindows(inAircraft(state, offset))) continue;
+      if (fromSeat && this.craft.deck && !throughWindows(inAircraft(state, offset))) continue;
       if (placed.some((other) => Math.abs(other.x - at.x) * width < MARK_ROOM[0] && Math.abs(other.y - at.y) * height < MARK_ROOM[1])) continue;
       placed.push({
         mark, x: at.x, y: at.y, distance: Math.hypot(north, east), inspected: mark === this.inspected?.mark,
@@ -2276,7 +2296,7 @@ export class Pilot {
       return [north - eye.north, east - eye.east, -(up - eye.up)];
     };
     const project = (point: Vec3) => seenFrom(eye, point, this.fov, aspect);
-    const visible = fromSeat ? (point: Vec3) => throughWindows(inAircraft(state, point)) : undefined;
+    const visible = fromSeat && this.craft.deck ? (point: Vec3) => throughWindows(inAircraft(state, point)) : undefined;
     const to = fromEye(looked.mark.lon, looked.mark.lat, markAltitude(looked.mark));
     const beams = this.rayRadars.map((radar) => {
       const from = fromEye(radar.lon, radar.lat, radar.heightM);

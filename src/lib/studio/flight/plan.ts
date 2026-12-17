@@ -17,28 +17,19 @@ import type { FlightSnapshot, FlightStart } from "../flightLink";
 import { indicatedFromTrue, machOf, speedOfSound, trueFromIndicated } from "./atmosphere";
 import { freezingLevel, USUAL_BASE_KM } from "./cloudBase";
 import { bearingDeg, destination, distanceM, offsetM, wrap180, wrap360 } from "./geo";
-import { approachTo, edgeKm, MOUNTAINS, SHOWER_DBZ, stormLevel, SUN_BEARING, terrainFloor } from "./spawn";
+import { aircraftId } from "./assets";
+import type { AircraftId } from "./assets";
+import {
+  AIRLINER_WAY_IN, approachTo, edgeKm, FLYER_WAY_IN, MOUNTAINS, SHOWER_DBZ, startAltitude, stormLevel, SUN_BEARING, terrainFloor,
+} from "./spawn";
 
 /** How far back the plan counts a storm's lightning, minutes: what the briefing says the count is over. */
 export const STRIKE_WINDOW_MIN = 15;
 
 export { stormLevel };
-import type { Approach, StormSystem, StormTile } from "./spawn";
+import type { Approach, StormSystem, StormTile, WayIn } from "./spawn";
 
-/** The aircraft there are to fly. One, so far; the page is laid out for more. */
-export const AIRCRAFT = [
-  {
-    id: "a320",
-    name: "Airbus A320",
-    /** Metres, and the Mach number and level it cruises at. */
-    length: 37.57,
-    span: 35.8,
-    cruise: 0.78,
-    ceiling: 39_000,
-    seats: "150–180",
-  },
-] as const;
-export type AircraftId = typeof AIRCRAFT[number]["id"];
+export type { AircraftId };
 
 export interface FlightPlan {
   aircraft: AircraftId;
@@ -69,6 +60,35 @@ const FEET = 3.28084;
 const KNOTS = 1.943844;
 const NM = 1852;
 
+/** An aircraft as the plan has it: what the page says of it, and what a flight in it starts at. */
+export interface PlanAircraft {
+  id: AircraftId;
+  name: string;
+  /** The name in short, to choose it by. */
+  short: string;
+  /** Whose it is, as the page says it. */
+  flownBy: string;
+  /** Metres. */
+  length: number;
+  span: number;
+  /** Feet, for an aircraft with a ceiling to speak of; and the day one of a kind first flew, for one whose is worth saying. */
+  ceiling: number | null;
+  firstFlown: string | null;
+  /** The lowest and highest a flight starts, metres (`ALTITUDE_RANGE`), and the slowest and fastest, knots indicated. */
+  levels: readonly [number, number];
+  knots: readonly [number, number];
+  /** The fastest of them as a Mach number; none for an aircraft that knows none. */
+  mostMach: number | null;
+  /** How fast it goes unasked (`cruiseSpeed`): knots indicated, and the Mach number that takes over up high, if one does. */
+  cruiseKnots: number;
+  cruiseMach: number | null;
+  wayIn: WayIn;
+  /** Whether its pilot sits out in the open, with no glass to look through and no belts. */
+  open: boolean;
+  /** Whether it has a transponder and a radio to be seen and heard by others with: a flight on the board (board/config.ts). */
+  multiplayer: boolean;
+}
+
 /**
  * As low and as high as a flight starts, metres: FL050 to FL350. Higher, the
  * airliner as it is flown here (clean, heavy, no autothrust) cannot hold its
@@ -88,33 +108,74 @@ const LEAST_KNOTS = 220;
 const MOST_KNOTS = 340;
 const MOST_MACH = 0.8;
 
-/** The indicated speeds a flight starts at, at a level, knots: what the speeds above leave of 220 to 340 there. */
-export function knotsRange(altitude: number): [number, number] {
-  const mostMach = indicatedFromTrue(MOST_MACH * speedOfSound(altitude), altitude) * KNOTS;
-  return [LEAST_KNOTS, Math.max(LEAST_KNOTS, Math.min(MOST_KNOTS, mostMach))];
+/**
+ * How fast a flight goes that the reader wants rather fast: 300 kt
+ * indicated low down, turning into Mach 0.78 higher up, where the same
+ * indicated speed would be ever more of the speed of sound; whichever is
+ * slower at the level, as an airliner's climb and cruise speeds are flown.
+ * They cross at about FL270. Both well short of the limits (350 kt, Mach
+ * 0.82), past which the airframe is strained (damage.ts), with room for the
+ * gusts in a storm.
+ */
+export const CRUISE_KNOTS = 300;
+export const CRUISE_MACH = 0.78;
+
+/** The aircraft there are to fly, in the order the plan offers them. */
+export const AIRCRAFT: readonly PlanAircraft[] = [
+  {
+    id: "a320", name: "Airbus A320", short: "A320", flownBy: "meteowings", length: 37.57, span: 35.8, ceiling: 39_000, firstFlown: null,
+    levels: ALTITUDE_RANGE, knots: [LEAST_KNOTS, MOST_KNOTS], mostMach: MOST_MACH, cruiseKnots: CRUISE_KNOTS, cruiseMach: CRUISE_MACH,
+    wayIn: AIRLINER_WAY_IN, open: false, multiplayer: true,
+  },
+  {
+    // From a few knots over its stall (19 kt) to short of its limit (45 kt); at 27 kt it needs half its power.
+    id: "flyer", name: "Wright Flyer", short: "Flyer", flownBy: "Orville and Wilbur Wright", length: 6.4, span: 12.3,
+    ceiling: null, firstFlown: "1903-12-17",
+    levels: [1000 / FEET, 15_000 / FEET], knots: [24, 38], mostMach: null, cruiseKnots: 27, cruiseMach: null,
+    wayIn: FLYER_WAY_IN, open: true, multiplayer: false,
+  },
+];
+
+/** An aircraft by its id; the first of them for an id that is none. */
+export const aircraftOf = (id: unknown): PlanAircraft => AIRCRAFT.find((one) => one.id === id) ?? AIRCRAFT[0];
+
+/** Which aircraft a start is flown in: the one it names, or the one its moment was flown in; the airliner where neither says. */
+export const aircraftFor = (start: Pick<FlightStart, "aircraft" | "snapshot">): AircraftId => (
+  aircraftId(start.aircraft) ?? aircraftId(start.snapshot?.aircraft) ?? "a320"
+);
+
+/** The indicated speeds a flight starts at, at a level, knots: what the speeds above leave of the aircraft's own there. */
+export function knotsRange(altitude: number, aircraft: AircraftId = "a320"): [number, number] {
+  const { knots: [least, most], mostMach } = aircraftOf(aircraft);
+  if (mostMach === null) return [least, most];
+  return [least, Math.max(least, Math.min(most, indicatedFromTrue(mostMach * speedOfSound(altitude), altitude) * KNOTS))];
 }
 
 /** The Mach numbers a flight starts at, at a level: what the speeds above make of it there. */
-export function machRange(altitude: number): [number, number] {
+export function machRange(altitude: number, aircraft: AircraftId = "a320"): [number, number] {
+  const { knots: [least, most], mostMach } = aircraftOf(aircraft);
   const machAt = (knots: number) => machOf(trueFromIndicated(knots / KNOTS, altitude), altitude);
-  return [machAt(LEAST_KNOTS), Math.min(MOST_MACH, machAt(MOST_KNOTS))];
+  return [machAt(least), Math.min(mostMach ?? Infinity, machAt(most))];
 }
 
 const clamp = (value: number, [low, high]: readonly [number, number]) => Math.min(Math.max(value, low), high);
 
 /** A true airspeed held to what a flight starts at, at a level, m/s. */
-const startable = (tas: number, altitude: number) => clamp(machOf(tas, altitude), machRange(altitude)) * speedOfSound(altitude);
+const startable = (tas: number, altitude: number, aircraft: AircraftId) => (
+  clamp(machOf(tas, altitude), machRange(altitude, aircraft)) * speedOfSound(altitude)
+);
 
 /** The plan the flight would fly unasked. */
-export function planFrom(approach: Approach, style: CloudStyle): FlightPlan {
+export function planFrom(approach: Approach, style: CloudStyle, aircraft: AircraftId = "a320"): FlightPlan {
+  const altitude = clamp(approach.altitude, aircraftOf(aircraft).levels);
   return {
-    aircraft: "a320",
+    aircraft,
     lon: approach.lon,
     lat: approach.lat,
     heading: approach.heading,
-    altitude: clamp(approach.altitude, ALTITUDE_RANGE),
+    altitude,
     // Rather fast for the level (`cruiseSpeed`): low down a fixed true speed would be close to the limit.
-    tas: startable(cruiseSpeed(clamp(approach.altitude, ALTITUDE_RANGE)), clamp(approach.altitude, ALTITUDE_RANGE)),
+    tas: startable(cruiseSpeed(altitude, aircraft), altitude, aircraft),
     target: approach.target,
     aimed: true,
     view: "cockpit",
@@ -160,6 +221,7 @@ export function resumedPlan(plan: FlightPlan, snapshot: FlightSnapshot, systems:
   const style = CLOUD_STYLES.find((one) => one === snapshot.style);
   return {
     ...plan,
+    aircraft: aircraftId(snapshot.aircraft) ?? plan.aircraft,
     lon: lon ?? plan.lon,
     lat: lat ?? plan.lat,
     heading: heading === null ? plan.heading : wrap360(heading),
@@ -185,14 +247,36 @@ export function resumedPlan(plan: FlightPlan, snapshot: FlightSnapshot, systems:
 export function againPlan(plan: FlightPlan, snapshot: FlightSnapshot, systems: readonly StormSystem[] = []): FlightPlan {
   const again = resumedPlan(plan, snapshot, systems);
   delete again.resume;
-  const altitude = clamp(again.altitude, ALTITUDE_RANGE);
-  return { ...again, altitude, tas: startable(again.tas, altitude) };
+  const altitude = clamp(again.altitude, aircraftOf(again.aircraft).levels);
+  return { ...again, altitude, tas: startable(again.tas, altitude, again.aircraft) };
 }
 
 /** Another storm: the best way in to it, at the level and speed already chosen. */
 export function retargeted(plan: FlightPlan, system: StormSystem, tiles: readonly StormTile[], sunFrom?: (lon: number, lat: number) => number): FlightPlan {
-  const { lon, lat, heading } = approachTo(system, tiles, undefined, sunFrom);
+  const { lon, lat, heading } = approachTo(system, tiles, undefined, sunFrom, aircraftOf(plan.aircraft).wayIn);
   return { ...plan, lon, lat, heading, target: system, aimed: true };
+}
+
+/**
+ * Another aircraft for the same flight: at the level and the speed it flies
+ * unasked, from a start as far off the storm as it goes in from, for the two
+ * aircraft have neither in common. A start the reader put on the chart
+ * (`kept`) stays where it is.
+ */
+export function inAircraft(
+  plan: FlightPlan, aircraft: AircraftId, tiles: readonly StormTile[], kept: boolean,
+  groundAt: (lon: number, lat: number) => number | null = () => null,
+  sunFrom?: (lon: number, lat: number) => number,
+): FlightPlan {
+  if (aircraft === plan.aircraft) return plan;
+  const { levels, wayIn } = aircraftOf(aircraft);
+  const way = plan.target && !kept ? approachTo(plan.target, tiles, groundAt, sunFrom, wayIn) : plan;
+  const altitude = clamp(startAltitude(way.lon, way.lat, way.heading, groundAt, plan.target?.peakDbz ?? null, wayIn), levels);
+  const next = {
+    ...plan, aircraft, lon: way.lon, lat: way.lat, heading: way.heading, altitude, tas: startable(cruiseSpeed(altitude, aircraft), altitude, aircraft),
+  };
+  delete next.resume;
+  return next;
 }
 
 /** The start moved; the nose with it, where it follows the target. */
@@ -211,22 +295,17 @@ export function headed(plan: FlightPlan, heading: number | null): FlightPlan {
 }
 
 /**
- * Another level, the Mach number kept: what a crew would mean by it. Where
- * that Mach number is too fast or too slow at the new level, the nearest one
- * that is not.
- */
-/**
  * At another level, at the same indicated speed: the speed a crew sets, and
  * what the plan's speed is set in, so the one does not move as the other
  * does. Where that speed is past Mach 0.80 up high, as fast as that allows.
  */
 export function levelled(plan: FlightPlan, altitude: number): FlightPlan {
-  const level = clamp(altitude, ALTITUDE_RANGE);
+  const level = clamp(altitude, aircraftOf(plan.aircraft).levels);
   return atKnots({ ...plan, altitude: level }, indicatedFromTrue(plan.tas, plan.altitude) * KNOTS);
 }
 
 export function atKnots(plan: FlightPlan, knots: number): FlightPlan {
-  return { ...plan, tas: trueFromIndicated(clamp(knots, knotsRange(plan.altitude)) / KNOTS, plan.altitude) };
+  return { ...plan, tas: trueFromIndicated(clamp(knots, knotsRange(plan.altitude, plan.aircraft)) / KNOTS, plan.altitude) };
 }
 
 /**
@@ -271,25 +350,17 @@ export function nextStorm(lon: number, lat: number, systems: readonly StormSyste
 }
 
 
-/**
- * How fast a flight goes that the reader wants rather fast: 300 kt
- * indicated low down, turning into Mach 0.78 higher up, where the same
- * indicated speed would be ever more of the speed of sound; whichever is
- * slower at the level, as an airliner's climb and cruise speeds are flown.
- * They cross at about FL270. Both well short of the limits (350 kt, Mach
- * 0.82), past which the airframe is strained (damage.ts), with room for the
- * gusts in a storm.
- */
-export const CRUISE_KNOTS = 300;
-export const CRUISE_MACH = 0.78;
-
 /** The true airspeed the cruise schedule flies at a level, m/s. */
-export function cruiseSpeed(altitude: number): number {
-  return Math.min(trueFromIndicated(CRUISE_KNOTS / KNOTS, altitude), CRUISE_MACH * speedOfSound(altitude));
+export function cruiseSpeed(altitude: number, aircraft: AircraftId = "a320"): number {
+  const { cruiseKnots, cruiseMach } = aircraftOf(aircraft);
+  return Math.min(trueFromIndicated(cruiseKnots / KNOTS, altitude), (cruiseMach ?? Infinity) * speedOfSound(altitude));
 }
 
 /** Whether a level is flown by its indicated speed in knots, or above the crossing by its Mach number. */
-const flownInKnots = (altitude: number) => trueFromIndicated(CRUISE_KNOTS / KNOTS, altitude) <= CRUISE_MACH * speedOfSound(altitude);
+const flownInKnots = (altitude: number, aircraft: AircraftId) => {
+  const { cruiseKnots, cruiseMach } = aircraftOf(aircraft);
+  return cruiseMach === null || trueFromIndicated(cruiseKnots / KNOTS, altitude) <= cruiseMach * speedOfSound(altitude);
+};
 
 /**
  * The plan for a flight from a place, chosen for the reader where the start
@@ -309,6 +380,8 @@ export function planHere(
   bearing: number, style: CloudStyle,
 ): FlightPlan {
   const { lon, lat } = start;
+  const aircraft = aircraftFor(start);
+  const { levels, wayIn } = aircraftOf(aircraft);
   const target = nextStorm(lon, lat, systems);
   // In its core already, the bearing to it is any way at all.
   const onCore = target ? distanceM(lon, lat, target.lon, target.lat) < 2000 : true;
@@ -316,21 +389,21 @@ export function planHere(
     : target && !onCore ? bearingDeg(lon, lat, target.lon, target.lat) : wrap360(bearing);
   let altitude: number;
   if (start.altitude !== null) {
-    altitude = clamp(start.altitude, ALTITUDE_RANGE);
+    altitude = clamp(start.altitude, levels);
   } else {
-    const floor = terrainFloor(lon, lat, heading, groundAt)
-      ?? ((highGround({ lon, lat, heading }, 60)?.summit ?? -Infinity) + TERRAIN_MARGIN_M);
+    const floor = terrainFloor(lon, lat, heading, groundAt, wayIn)
+      ?? ((highGround({ lon, lat, heading }, wayIn.checkKm)?.summit ?? -Infinity) + TERRAIN_MARGIN_M);
     // Up to the next thousand feet over the ground, as the level for the storm is.
     const cleared = Math.ceil((floor * FEET) / 1000) * 1000 / FEET;
-    altitude = clamp(Math.max(stormLevel(target?.peakDbz ?? null), cleared), ALTITUDE_RANGE);
+    altitude = clamp(Math.max(wayIn.level(target?.peakDbz ?? null), cleared), levels);
   }
-  let tas = cruiseSpeed(altitude);
+  let tas = cruiseSpeed(altitude, aircraft);
   if (start.speed) {
     tas = "mach" in start.speed ? start.speed.mach * speedOfSound(altitude) : trueFromIndicated(start.speed.knots / KNOTS, altitude);
   }
-  tas = startable(tas, altitude);
+  tas = startable(tas, altitude, aircraft);
   return {
-    aircraft: "a320", lon, lat, heading, altitude, tas, target,
+    aircraft, lon, lat, heading, altitude, tas, target,
     aimed: start.heading === null && target !== null && !onCore,
     view: start.view, style, radarOnGround: false, marks: true,
   };
@@ -351,17 +424,23 @@ export function startOf(plan: FlightPlan, systems: readonly StormSystem[]): Flig
   const next = plan.aimed && plan.target ? nextStorm(plan.lon, plan.lat, systems) : null;
   const aimedAtNext = next !== null && plan.target !== null
     && distanceM(next.lon, next.lat, plan.target.lon, plan.target.lat) < SAME_STORM_KM * 1000;
-  const speed = flownInKnots(plan.altitude)
+  const speed = flownInKnots(plan.altitude, plan.aircraft)
     ? { knots: Math.round(indicatedFromTrue(plan.tas, plan.altitude) * KNOTS) }
     : { mach: Math.round(machOf(plan.tas, plan.altitude) * 100) / 100 };
   return {
     lat: plan.lat, lon: plan.lon, heading: aimedAtNext ? null : Math.round(wrap360(plan.heading)) % 360,
     altitude: Math.round((plan.altitude * FEET) / 100) * 100 / FEET, speed, view: plan.view,
+    ...(plan.aircraft === "a320" ? {} : { aircraft: plan.aircraft }),
   };
 }
 
 /** The level as a crew says it: FL240. */
 export const flightLevel = (altitude: number): string => `FL${String(Math.round((altitude * FEET) / 100)).padStart(3, "0")}`;
+
+/** A level as a flight in the aircraft says it: flight levels for the airliner, feet for one that flies by the ground under it. */
+export const levelSaid = (altitude: number, aircraft: AircraftId): string => (
+  aircraftOf(aircraft).cruiseMach === null ? `${Math.round((altitude * FEET) / 100) * 100} FT` : flightLevel(altitude)
+);
 
 /** A place as a chart writes it: N43°01' E002°37'. */
 export function position(lon: number, lat: number): string {
@@ -430,8 +509,10 @@ export function briefing(
 ): BriefingLine[] {
   const lines: BriefingLine[] = [];
   const { target } = plan;
-  const mach = machOf(plan.tas, plan.altitude);
-  const speed = `${Math.round(indicatedFromTrue(plan.tas, plan.altitude) * KNOTS)} KT IAS · M${mach.toFixed(2).slice(1)} · TAS ${Math.round(plan.tas * KNOTS)} KT`;
+  const { cruiseMach, open } = aircraftOf(plan.aircraft);
+  const mach = cruiseMach === null ? "" : ` · M${machOf(plan.tas, plan.altitude).toFixed(2).slice(1)}`;
+  const level = levelSaid(plan.altitude, plan.aircraft);
+  const speed = `${Math.round(indicatedFromTrue(plan.tas, plan.altitude) * KNOTS)} KT IAS${mach} · TAS ${Math.round(plan.tas * KNOTS)} KT`;
   let trackKm = 100;
   if (target) {
     const distance = distanceM(plan.lon, plan.lat, target.lon, target.lat);
@@ -444,7 +525,7 @@ export function briefing(
         + (Math.abs(off) > 5 ? ` · HDG ${degrees(plan.heading)} (${Math.abs(Math.round(off))}° ${off > 0 ? "R" : "L"} OF TRK)` : ""),
       caution: Math.abs(off) > 45,
     });
-    lines.push({ item: "level", text: `${flightLevel(plan.altitude)} · ${speed}` });
+    lines.push({ item: "level", text: `${level} · ${speed}` });
     // To the near edge of its rain, which is where the flight becomes one.
     const edge = Math.max(0, distance - edgeKm(target, bearing + 180) * 1000);
     lines.push({
@@ -461,7 +542,7 @@ export function briefing(
     });
   } else {
     lines.push({ item: "route", text: `${position(plan.lon, plan.lat)} · HDG ${degrees(plan.heading)} · NO DESTINATION` });
-    lines.push({ item: "level", text: `${flightLevel(plan.altitude)} · ${speed}` });
+    lines.push({ item: "level", text: `${level} · ${speed}` });
     lines.push({ item: "weather", text: "NIL SIG WX ON RADAR · FREE FLIGHT" });
   }
   const baseFeet = Math.round((base.km * 1000 * FEET) / 100) * 100;
@@ -469,7 +550,7 @@ export function briefing(
     item: "base",
     text: `${baseFeet} FT`
       + (base.stations ? ` · FROM ${base.stations} ${base.stations === 1 ? "STATION" : "STATIONS"}` : " · ASSUMED, NO STATIONS IN REACH")
-      + (plan.altitude < base.km * 1000 ? ` · ${flightLevel(plan.altitude)} IS UNDER IT, IN THE RAIN` : ""),
+      + (plan.altitude < base.km * 1000 ? ` · ${level} IS UNDER IT, IN THE RAIN` : ""),
   });
   // Where rain turns to ice, and where ice builds on an aircraft in cloud: from freezing to twenty below.
   const freezing = freezingLevel(base.warmer);
@@ -478,11 +559,15 @@ export function briefing(
   lines.push({
     item: "freezing",
     text: `${flightLevel(freezing)} · ICE IN CLD TO ${flightLevel(icingTop)}`
-      + (inIce ? ` · ${flightLevel(plan.altitude)} IS IN IT` : "")
+      + (inIce ? ` · ${level} IS IN IT` : "")
       + (base.stations ? "" : " · STD ATMOS"),
     caution: inIce,
   });
-  lines.push({ item: "inside", text: "IN ECHO: IMC, RAIN ON THE GLASS, TURB RISING WITH DBZ · SEAT BELTS", caution: Boolean(target) });
+  lines.push({
+    item: "inside",
+    text: `IN ECHO: IMC, RAIN ${open ? "IN THE FACE" : "ON THE GLASS"}, TURB RISING WITH DBZ · ${open ? "HOLD ON" : "SEAT BELTS"}`,
+    caution: Boolean(target),
+  });
   const others = systems.filter((system) => system !== target
     && distanceM(plan.lon, plan.lat, system.lon, system.lat) <= 150 * NM);
   if (others.length) {
@@ -501,7 +586,7 @@ export function briefing(
     lines.push({
       item: "terrain",
       text: `${ground.name.toUpperCase()} ON TRACK · HIGHEST GROUND ${Math.round((ground.summit * FEET) / 100) * 100} FT`
-        + (low ? ` · ${flightLevel(plan.altitude)} IS BELOW SAFE LEVEL` : ` · ${flightLevel(plan.altitude)} CLEARS IT`),
+        + (low ? ` · ${level} IS BELOW SAFE LEVEL` : ` · ${level} CLEARS IT`),
       caution: low,
     });
   } else {

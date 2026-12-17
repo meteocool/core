@@ -17,9 +17,18 @@ import Icon from "../../Icon.svelte";
 
 /** Put the card away, as H does. */
 export let close: () => void;
+/** Whether the aircraft has a flight deck: one without has none of its levers, and is flown by the rest. */
+export let flightDeck = true;
 
 /** What the card says of the touch controls, a line each. */
 const TOUCH = ["stick", "throttle", "holds", "strip", "look"];
+
+/** What only a flight deck has. */
+const DECK_ONLY = new Set(["brake", "speedbrake", "flaps", "gear", "autobrake", "parking", "silence", "click"]);
+const has = ([, name]: [string[], string]) => flightDeck || !DECK_ONLY.has(name);
+/** What the same keys do without one, in words of its own. */
+const PLAIN: Record<string, string> = { throttle: "throttle_plain", "pad.throttle": "pad.throttle_plain", zoom: "zoom_plain", view: "view_plain" };
+const said = (name: string) => (flightDeck ? name : PLAIN[name] ?? name);
 
 const ROWS: Array<[string[], string]> = [
   [["W", "S"], "throttle"],
@@ -104,17 +113,17 @@ onMount(() => {
     </ul>
   {:else}
     <dl>
-      {#each ROWS as [keys, name] (name)}
+      {#each ROWS.filter(has) as [keys, name] (name)}
         <dt>{#each keys as key (key)}<kbd>{key}</kbd>{/each}</dt>
-        <dd>{$_(`studio.flight.keys.${name}`)}</dd>
+        <dd>{$_(`studio.flight.keys.${said(name)}`)}</dd>
       {/each}
     </dl>
     {#if pad}
       <h3>{$_("studio.flight.keys.pad.title")}</h3>
       <dl>
-        {#each PAD as [buttons, name] (name)}
+        {#each PAD.filter(has) as [buttons, name] (name)}
           <dt>{#each buttons as button (button)}<kbd>{button}</kbd>{/each}</dt>
-          <dd>{$_(`studio.flight.keys.${name}`)}</dd>
+          <dd>{$_(`studio.flight.keys.${said(name)}`)}</dd>
         {/each}
       </dl>
     {/if}

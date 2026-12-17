@@ -258,6 +258,7 @@
         "aircraft": "Aircraft",
         "preview": "{name}, turning",
         "specs": "{length} m long · {span} m span · cruises M{mach} · ceiling FL{ceiling}",
+        "specs_first": "{length} m long · {span} m span · cruises at {knots} kt · first flown {first}",
         "flight": "Flight",
         "target": "Storm",
         "when": "When",
@@ -267,6 +268,7 @@
         "multiplayer": "Multiplayer",
         "multiplayer_note": "See other pilots in your sky and fly on today's board.",
         "multiplayer_past": "Off for this flight: only live weather is multiplayer.",
+        "multiplayer_alone": "Off for this flight: the {name} flies alone.",
         "system": "{dbz} dBZ · {across} NM across · {nm} NM away",
         "level": "Level",
         "speed": "Speed",
@@ -345,7 +347,10 @@
         "peel_level": "Peel",
         "peel_title": "How far the storm is peeled towards its core ([ and ])"
       },
-      "model_credit": "Aircraft: “Airbus A320 Lufthansa With cockpit interior” by izcyk, CC BY 4.0, modified",
+      "model_credit": {
+        "a320": "Aircraft: “Airbus A320 Lufthansa With cockpit interior” by izcyk, CC BY 4.0, modified",
+        "flyer": "Aircraft: “1903 Wright Flyer”, Smithsonian Institution, CC0, modified"
+      },
       "model_source": "model",
       "model_licence": "licence",
       "model_changes": "changes",
@@ -474,6 +479,7 @@
       "keys": {
         "title": "Flying",
         "throttle": "Throttle up / down · on the ground, hold S at idle to reverse",
+        "throttle_plain": "Throttle up / down",
         "rudder": "Rudder left / right",
         "pitch": "Nose down / nose up",
         "roll": "Roll left / right",
@@ -483,6 +489,7 @@
         "autopilot": "Autopilot: wings level, hold altitude",
         "next": "Next storm / start again",
         "view": "Cockpit, outside, clean view",
+        "view_plain": "Pilot's view, outside, clean view",
         "look": "Look around / look ahead again",
         "style": "Cloud style",
         "inspect": "Look into the storm ahead: X-ray, cut, peeled",
@@ -505,11 +512,13 @@
         "parking": "Parking brake, on the ground",
         "click": "Move levers and press buttons in the cockpit",
         "zoom": "Zoom in on the flight deck",
+        "zoom_plain": "Zoom in / out",
         "silence": "Silence the alarms sounding now",
         "pad": {
           "title": "Gamepad",
           "stick": "Nose down / up, roll left / right",
           "throttle": "Throttle down / up · on the ground, hold LT at idle to reverse",
+          "throttle_plain": "Throttle down / up",
           "leave": "End the flight (asks first, A confirms)"
         }
       },
@@ -542,6 +551,10 @@
         "sidestick": {
           "name": "Sidestick",
           "hint": "Drag: back for nose up, sideways to roll · arrow keys"
+        },
+        "elevatorLever": {
+          "name": "Elevator lever and hip cradle",
+          "hint": "Drag: back for nose up, sideways to warp the wings and roll · arrow keys"
         },
         "pedals": {
           "name": "Rudder pedals",

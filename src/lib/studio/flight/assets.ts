@@ -9,15 +9,44 @@
  * fetched afresh by the next to ask: neither hangs a loading screen forever.
  */
 
-/** Where the aircraft's files are served from, and its model's size, bytes, until the server says. */
-export const AIRCRAFT_FILES = `${import.meta.env?.BASE_URL ?? "/"}models/a320/`;
-export const AIRCRAFT_MODEL = "a320.bin";
-export const AIRCRAFT_BYTES = 13_861_648;
+/** The aircraft there are to fly; what each is like is in plan.ts (for the reader) and aircraft.ts (for the flight). */
+export const AIRCRAFT_IDS = ["a320", "flyer"] as const;
+export type AircraftId = typeof AIRCRAFT_IDS[number];
 
-/** What the aircraft's credit links to: the model's own page, its licence, and the list of what was changed. */
-export const AIRCRAFT_SOURCE = "https://sketchfab.com/3d-models/airbus-a320-lufthansa-with-cockpit-interior-3752efaa49d24f7096c0024dc8a9c26c";
-export const AIRCRAFT_LICENCE = "https://creativecommons.org/licenses/by/4.0/";
-export const AIRCRAFT_CHANGES = `${AIRCRAFT_FILES}LICENCE.txt`;
+/** An aircraft's id as a link or a kept choice has it; null for anything that is none. */
+export const aircraftId = (value: unknown): AircraftId | null => AIRCRAFT_IDS.find((id) => id === value) ?? null;
+
+/** An aircraft's files. */
+export interface AircraftFiles {
+  /** Where they are served from, and the model's own among them. */
+  base: string;
+  model: string;
+  /** About what the model and its textures weigh, bytes, until the server says. */
+  bytes: number;
+  textureBytes: number;
+  /** What its credit links to: the model's own page, its licence, and the list of what was changed. */
+  source: string;
+  licence: string;
+  changes: string;
+}
+
+const files = (folder: string, rest: Omit<AircraftFiles, "base" | "changes">): AircraftFiles => {
+  const base = `${import.meta.env?.BASE_URL ?? "/"}models/${folder}/`;
+  return { base, changes: `${base}LICENCE.txt`, ...rest };
+};
+
+export const AIRCRAFT_FILES: Readonly<Record<AircraftId, AircraftFiles>> = {
+  a320: files("a320", {
+    model: "a320.bin", bytes: 13_861_648, textureBytes: 1_000_000,
+    source: "https://sketchfab.com/3d-models/airbus-a320-lufthansa-with-cockpit-interior-3752efaa49d24f7096c0024dc8a9c26c",
+    licence: "https://creativecommons.org/licenses/by/4.0/",
+  }),
+  flyer: files("flyer", {
+    model: "flyer.bin", bytes: 7_907_912, textureBytes: 4_330,
+    source: "https://www.si.edu/object/3d/1903-wright-flyer:d8c62e5e-4ebc-11ea-b77f-2e728ce88125",
+    licence: "https://creativecommons.org/publicdomain/zero/1.0/",
+  }),
+};
 
 /** How long a file may send nothing before it is given up on, ms. */
 const STALL_MS = 30_000;

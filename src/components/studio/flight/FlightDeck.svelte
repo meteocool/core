@@ -50,9 +50,8 @@ import { overCloseUp } from "../../../lib/studio/flight/airspace/shared";
 import { RAYS_MOST } from "../../../lib/studio/flight/radarRays";
 import { drawRays } from "./rays";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
-import { COCKPIT_CONTROLS } from "../../../lib/studio/flight/cockpit";
 import { kindOf, masterLights } from "../../../lib/studio/flight/alarms";
-import type { CockpitControl, CockpitPick } from "../../../lib/studio/flight/cockpit";
+import type { CockpitPick } from "../../../lib/studio/flight/cockpit";
 import { flightStatus, studioFlightOnly } from "../../../lib/studio/store";
 import { fullscreen, fullscreenSupported } from "../../../lib/fullscreen";
 import { shareAvailable, shareIcon } from "../../../lib/shareSupport";
@@ -72,14 +71,16 @@ export let endsOnMap = false;
 /** The flight on meteoair's board, for a flight that is on one (board/meteoairBoard.ts): its parts of the deck come with it. */
 export let board: BoardDeck | null = null;
 
+/** Whether the aircraft has a flight deck (lib/studio/flight/aircraft.ts): one without is flown in plain knots and feet, with no gear or flaps to show. */
+const { deck: flightDeck } = pilot.craft;
 /* The cockpit's screens and lights: never in the page, only on the model. */
-const cockpit = new CockpitScreens();
-pilot.setScreens(cockpit.screens);
+const cockpit = flightDeck ? new CockpitScreens() : null;
+if (cockpit) pilot.setScreens(cockpit.screens);
 
 let fade: HTMLDivElement | null = null;
-/* The map of the flight, which only the view from outside has: there is no navigation display to look at there. */
+/* The map of the flight, which the view from outside has, where there is no navigation display to look at, and a seat without one. */
 let minimap: FlightMinimap | null = null;
-/* Which way is up, from outside, beside the map: the seat has its own on the panel. */
+/* Which way is up, from outside, beside the map: a seat on a flight deck has its own on the panel. */
 let horizon: FlightHorizon | null = null;
 let profile: FlightProfile | null = null;
 let throttle: HTMLOutputElement | null = null;
@@ -128,6 +129,9 @@ function overPicture(x: number, y: number, left: number, up: number, right: numb
   return Boolean(closeUp && overCloseUp(closeUp, x - left / width, y - up / height, x + right / width, y + down / height));
 }
 
+/** A distance, metres, in nautical miles: for an aircraft a storm's length from where it is going, to the tenth. */
+const miles = (metres: number) => `${(metres / 1852).toFixed(!flightDeck && metres < 18_520 ? 1 : 0)} NM`;
+
 function drawMarks(telemetry: Telemetry): void {
   marks.forEach((element, index) => {
     if (!element) return;
@@ -149,7 +153,7 @@ function drawMarks(telemetry: Telemetry): void {
     element.style.setProperty("--mark", radarColour(mark.peakDbz) ?? "#fff");
     const [name, detail] = element.querySelectorAll("span");
     write(name as HTMLElement, `${Math.round(mark.peakDbz)} dBZ${mark.hail ? ` · ${hail}` : ""}`);
-    const parts = [`${(seen.distance / 1852).toFixed(0)} NM`];
+    const parts = [miles(seen.distance)];
     if (mark.top !== null) parts.push(`${tops} FL${String(Math.round((mark.top * FEET) / 1000) * 10).padStart(3, "0")}`);
     if (mark.strikes) parts.push(`⚡ ${mark.strikes}`);
     if (mark.heading !== null && mark.speed !== null && mark.speed > 1) {
@@ -370,11 +374,11 @@ function frame(telemetry: Telemetry): void {
   const { state } = telemetry;
   if (fade) fade.style.opacity = String(telemetry.fade);
   if (status.view === "clean") return;
-  if (status.view === "cockpit") cockpit.draw(telemetry, { status, scan: $cloudsTime.shown ?? $cloudsTime.newest, brakes: pilot.brakes, others: board?.traffic?.traffic.list, colormap: $radarColormap });
+  if (status.view === "cockpit") cockpit?.draw(telemetry, { status, scan: $cloudsTime.shown ?? $cloudsTime.newest, brakes: pilot.brakes, others: board?.traffic?.traffic.list, colormap: $radarColormap });
   write(throttle, `${Math.round(state.throttle * 100)}%`);
-  write(readouts.speed, `${Math.round(telemetry.ias * KNOTS)} kt · M${telemetry.mach.toFixed(2)}`);
+  write(readouts.speed, `${Math.round(telemetry.ias * KNOTS)} kt${flightDeck ? ` · M${telemetry.mach.toFixed(2)}` : ""}`);
   const feet = state.altitude * FEET;
-  write(readouts.altitude, `${Math.round(feet / 10) * 10} ft · FL${String(Math.round(feet / 100)).padStart(3, "0")}`);
+  write(readouts.altitude, `${Math.round(feet / 10) * 10} ft${flightDeck ? ` · FL${String(Math.round(feet / 100)).padStart(3, "0")}` : ""}`);
   // Low down, how high over the ground: to the ten feet, and to the foot for the last fifty.
   const over = (telemetry.radarAltitude ?? 0) * FEET;
   write(readouts.radio, `${over < 50 ? Math.round(over) : Math.round(over / 10) * 10} ft`);
@@ -388,14 +392,14 @@ function frame(telemetry: Telemetry): void {
   // How far, and how long at this speed: no time for an aircraft standing still, or as good as.
   const minutes = target && target.seconds < 6 * 3600
     ? ` · ${Math.floor(target.seconds / 60)}:${String(Math.floor(target.seconds % 60)).padStart(2, "0")}` : "";
-  write(readouts.target, target ? `${(target.distance / 1852).toFixed(0)} NM${minutes}` : "–");
+  write(readouts.target, target ? `${miles(target.distance)}${minutes}` : "–");
   // The nearest airport by its code or its name, the runway to land on, and the way to its start.
   const fix = telemetry.airport && telemetry.airport.distance < AIRPORT_READ_M ? telemetry.airport : null;
   if (airportKnown !== (fix !== null)) airportKnown = fix !== null;
   if (fix) {
-    const miles = fix.distance / 1852;
+    const away = fix.distance / 1852;
     const named = fix.airport.iata ?? (fix.airport.name ? shortName(fix.airport.name) : "RWY");
-    write(readouts.airport, `${named} ${fix.name} · ${miles < 10 ? miles.toFixed(1) : miles.toFixed(0)} NM · ${String(Math.round(fix.bearing) % 360).padStart(3, "0")}°`);
+    write(readouts.airport, `${named} ${fix.name} · ${away < 10 ? away.toFixed(1) : away.toFixed(0)} NM · ${String(Math.round(fix.bearing) % 360).padStart(3, "0")}°`);
   }
   // The air outside, and what it is doing: its temperature, and how fast it is carrying the aircraft up or down.
   const draft = Math.round((telemetry.draft * 196.85) / 100) * 100;
@@ -431,7 +435,7 @@ let note: HTMLElement | null = null;
 const CLICK_PX = 4;
 
 /** What kind of hand a control takes, for the pointer over it: a click, or what it holds. */
-$: hand = over && !turning ? (COCKPIT_CONTROLS[over.name] as CockpitControl).hold ?? "press" : null;
+$: hand = over && !turning ? pilot.craft.controls[over.name]?.hold ?? "press" : null;
 
 /** Where a mouse's event is in the view, CSS pixels from its top left: in the picture as drawn, on its side in the apps (lib/sideways.ts). */
 function within(event: MouseEvent): [number, number] {
@@ -523,6 +527,7 @@ function told(pick: CockpitPick): [string | null, string] {
       `${Math.round(pilot.telemetry.state.throttle * 100)}%${status.reverse ? " · REV" : ""}`, t(status.onGround ? "thrust.ground" : "thrust.hint"),
     ];
     case "sidestick": return [null, t("sidestick.hint")];
+    case "elevatorLever": return [null, t("elevatorLever.hint")];
     case "pedals": return [null, t(`pedals.${side}`)];
     case "rudderTrim": return [null, t(`rudderTrim.${side}`)];
     case "autopilot": return [onOff(status.autopilot), t(status.onGround ? "autopilot.ground" : "autopilot.hint")];
@@ -563,7 +568,7 @@ onMount(() => {
 onDestroy(() => {
   unlisten?.();
   pilot.setScreens([]);
-  cockpit.dispose();
+  cockpit?.dispose();
   clearInterval(creditsTimer);
 });
 
@@ -652,7 +657,7 @@ const WARNINGS = {
           <dt>{$_("studio.flight.spoilers.label")}</dt>
           <dd class="surface out">{$_(`studio.flight.spoilers.${status.spoilers}`)}</dd>
         {/if}
-        {#if status.gear !== "up"}
+        {#if flightDeck && status.gear !== "up"}
           <!-- The landing gear, as the panel shows it: three greens down and locked, three reds on the way; nothing up. -->
           <dt>{$_("studio.flight.gear.label")}</dt>
           <dd class="gear {status.gear}" role="img" aria-label={$_(`studio.flight.gear.${status.gear}`)}><i></i><i></i><i></i></dd>
@@ -662,7 +667,7 @@ const WARNINGS = {
   {/if}
 
   <!-- A phone or a tablet has the room for the weather ahead or for these two, not for both. -->
-  {#if status.view === "outside" && !(profileUp && $touchControls)}
+  {#if (status.view === "outside" || (!flightDeck && status.view === "cockpit")) && !(profileUp && $touchControls)}
     <FlightMinimap {pilot} traffic={board?.traffic ?? null} bind:this={minimap} />
     <FlightHorizon bind:this={horizon} />
   {/if}
@@ -790,7 +795,7 @@ const WARNINGS = {
     {/if}
     {#if status.keys && status.view !== "clean" && !$touchControls}
       <!-- Under a finger, shown on the controls themselves instead (TouchControls.svelte). -->
-      <FlightKeys close={() => pilot.act("help")} />
+      <FlightKeys {flightDeck} close={() => pilot.act("help")} />
     {/if}
     <div class="alerts" role="status">
       {#if status.crash}
@@ -893,7 +898,7 @@ const WARNINGS = {
         <div class="licences-body">
           <h3>{$_("studio.flight.licences_flight")}</h3>
           <ul>
-            <li><ModelCredit /></li>
+            <li><ModelCredit aircraft={pilot.craft.id} /></li>
             <li>{$_("studio.flight.licences_thunder")}</li>
             {#if attribution}<li>{$_("studio.flight.licences_map")} {attribution}</li>{/if}
           </ul>

@@ -35,16 +35,20 @@ export function boardSitekey({ mode, dev }: BoardBuild): string | null {
 
 /**
  * Whether a flight taking off now goes on the board: one in this build's
- * own weather as it is now, its pilot flying with others (multiplayer.ts).
+ * own weather as it is now, its pilot flying with others (multiplayer.ts),
+ * in an aircraft that flies with others (plan.ts, `PlanAircraft.multiplayer`):
+ * the board's tracks and the other pilots' skies know the airliner only.
  * A flight through a past moment (a shared link's time, the archive's
  * window, the history's storm) has no board.
  */
-export function boardFlight({ sitekey, pastWindow, multiplayer }: {
+export function boardFlight({ sitekey, pastWindow, multiplayer, aircraft = true }: {
   sitekey: string | null;
   /** Whether a past window is open on the map. */
   pastWindow: boolean;
   /** Whether the reader flies with others. */
   multiplayer: boolean;
+  /** Whether the aircraft is one that flies with others. */
+  aircraft?: boolean;
 }): boolean {
-  return Boolean(sitekey) && !pastWindow && multiplayer;
+  return Boolean(sitekey) && !pastWindow && multiplayer && aircraft;
 }

@@ -94,7 +94,7 @@ export interface FlightSupport {
   trackSection: typeof import("./flight/routeSection").trackSection;
   makeAircraftLayer: typeof import("../../layers/aircraftLayer").makeAircraftLayer;
   /** Where the aircraft's model and textures are served from. */
-  aircraftFiles: string;
+  aircraftFiles: import("./flight/assets").AircraftFiles;
   destination: typeof import("./flight/geo").destination;
   distanceM: typeof import("./flight/geo").distanceM;
   /** The sky of a flight with its clouds beginning so high, km, for the storm layer to draw the white cloud from; see flight/cloudscape.ts. */

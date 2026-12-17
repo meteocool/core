@@ -1,6 +1,8 @@
 /**
  * How the aircraft flies: an airliner-class twin, with about the numbers of
- * an A320 at 65 tonnes.
+ * an A320 at 65 tonnes, unless it is told of another (`Airframe`): the same
+ * forces on other numbers. What follows is said of the airliner; one with
+ * no fly-by-wire flies by the same stick with none of its protections.
  *
  * The forces are real ones, summed on a point mass: the wing's lift from its
  * angle of attack, flaps and spoilers; drag from the airframe, the lift, the
@@ -57,6 +59,75 @@ import { apply, attitudeOf, multiply, rotation, transpose } from "./view";
 import type { Mat3, Vec3 } from "./view";
 
 export const G = 9.80665;
+
+/**
+ * An aircraft in numbers: what the forces, the controls and the ground make
+ * of it. `AIRLINER` is the one flown where none is said; what each means is
+ * written there, at its own constants.
+ */
+export interface Airframe {
+  massKg: number;
+  wingM2: number;
+  spanM: number;
+  /** How high the wing is over the ground with the wheels, or the skids, on it, metres. */
+  wingOverGroundM: number;
+  /** Lift at zero angle of attack and per degree of it, and the most of it pushed the other way. */
+  clZero: number;
+  clPerDeg: number;
+  clNegativeMost: number;
+  /** What the wing is at each of the flap lever's places; one without flaps has the same numbers at all of them. */
+  flaps: { lift: readonly number[]; stallAlpha: readonly number[]; drag: readonly number[]; limitMs: readonly number[] };
+  /** Drag: the airframe's own, the lift's, the gear's, and of a slip through the air; and the push of one. */
+  cdZero: number;
+  cdInduced: number;
+  cdGear: number;
+  cdSide: number;
+  cySlip: number;
+  /** Full thrust standing still at sea level, newtons; how it goes with the air's density, and with the Mach number. */
+  thrustN: number;
+  thrustLapse: number;
+  thrustMach: readonly [number, number];
+  /** The fastest it may fly, as a Mach number and m/s indicated; and with the gear down. */
+  mmo: number;
+  vmoMs: number;
+  gearLimitMs: number;
+  /** The slowest it is taken to fly at, m/s. */
+  leastMs: number;
+  /** How long the air's own rise takes to take it along, seconds: longer the heavier it is for its wing. */
+  heaveS: number;
+  /** The dynamic pressure at which the controls have all of their say, pascals; at which they lift the nose off the ground; and up to which the rudder is held over. */
+  qReferencePa: number;
+  qRotationPa: number;
+  qBlowdownPa: number;
+  /** The most the controls ask: degrees a second of roll and of pitch, degrees of slip; what a slip rolls it by. */
+  rollRate: number;
+  pitchRate: number;
+  rudderSlip: number;
+  slipRoll: number;
+  /** The stick fully back and fully forward, in g, and the speed it is blended round, m/s. */
+  stickG: readonly [number, number];
+  cStarMs: number;
+  /** Whether a computer flies the surfaces, and keeps it from a stall, from too much load, and the nose within its limits. */
+  flyByWire: boolean;
+  /** The load factors a pilot without one pulls at most. */
+  byHandG: readonly [number, number];
+  /**
+   * What it has to slow down with: spoilers on the wings, reversers, brakes (as a
+   * share of what the wheels carry), and those that come on by themselves, m/s a second.
+   */
+  spoilers: boolean;
+  reversers: boolean;
+  braking: number;
+  autobrakeMs2: number;
+  /** What rolling, or sliding on skids, costs, as a share of what they carry. */
+  rolling: number;
+  /** How high over the ground the stick begins to move the nose itself, metres, and how fast, degrees a second. */
+  flareM: number;
+  flarePitchRate: number;
+  tailStrike: number;
+  autopilotClimbMs: number;
+  landing: { sink: number; firm: number; roll: number; pitch: readonly [number, number]; speed: number; slope: number };
+}
 
 const MASS_KG = 65_000;
 export const WING_M2 = 122.6;
@@ -172,7 +243,7 @@ export const VMO_MS = 180;
  */
 const THRUST_STATIC_N = 240_000;
 const THRUST_LAPSE = 0.75;
-const THRUST_MACH = [0.9, 0.45];
+const THRUST_MACH = [0.9, 0.45] as const;
 /** What the engines give at idle, as a share of full. */
 export const IDLE_SPOOL = 0.05;
 /** How long the engines take to follow the throttle: from high power, and that much longer from idle, seconds. */
@@ -311,6 +382,14 @@ const STALL_NOSE_DROP = 1.5;
 /** The autopilot's climb and descent, m/s, and how fast it bends the path to it, seconds. */
 const AUTOPILOT_CLIMB_MS = 12;
 const AUTOPILOT_PATH_S = 3;
+/**
+ * The autopilot of an aircraft with no computer climbs the less the slower
+ * that makes it: not at all from so many degrees short of the stall, where
+ * flying slower still takes more power and not less, and freely from so many
+ * degrees before that.
+ */
+const AUTOPILOT_SHORT_DEG = 5.5;
+const AUTOPILOT_EASE_DEG = 3;
 
 /** Below this over the ground with the gear down, metres, the stick moves the nose itself: the flare. */
 export const FLARE_M = 15;
@@ -372,8 +451,29 @@ const TOUCHDOWN_G = 0.4;
 
 /** The slowest the aircraft is taken to fly at, m/s: slower, it only falls. */
 const MIN_FLYING_MS = 25;
+/** How long the air's own rise takes to take the aircraft along, seconds; until it has, it is a change in the angle of attack. */
+const HEAVE_S = 1.5;
 /** The longest a step may be: a frame stalled for a second is flown as 50 ms, not as a lurch. */
 export const MAX_DT = 0.05;
+
+/** How high the wing is over the ground with the wheels on it, metres. */
+const WING_OVER_WHEELS_M = 3.4;
+
+/** The airliner: the numbers above. */
+export const AIRLINER: Airframe = {
+  massKg: MASS_KG, wingM2: WING_M2, spanM: SPAN_M, wingOverGroundM: WING_OVER_WHEELS_M,
+  clZero: CL_ZERO, clPerDeg: CL_PER_DEG, clNegativeMost: CL_NEGATIVE_MOST,
+  flaps: { lift: FLAP_LIFT, stallAlpha: FLAP_STALL_ALPHA, drag: FLAP_DRAG, limitMs: FLAP_LIMIT_MS },
+  cdZero: CD_ZERO, cdInduced: CD_INDUCED, cdGear: CD_GEAR, cdSide: CD_SIDE, cySlip: CY_SLIP,
+  thrustN: THRUST_STATIC_N, thrustLapse: THRUST_LAPSE, thrustMach: THRUST_MACH,
+  mmo: MMO, vmoMs: VMO_MS, gearLimitMs: GEAR_LIMIT_MS, leastMs: MIN_FLYING_MS, heaveS: HEAVE_S,
+  qReferencePa: Q_REFERENCE_PA, qRotationPa: Q_ROTATION_PA, qBlowdownPa: Q_BLOWDOWN_PA,
+  rollRate: ROLL_RATE, pitchRate: PITCH_RATE, rudderSlip: RUDDER_SLIP, slipRoll: SLIP_ROLL,
+  stickG: [STICK_UP_G, STICK_DOWN_G], cStarMs: C_STAR_MS, flyByWire: true, byHandG: ALTERNATE_LOADS,
+  spoilers: true, reversers: true, braking: BRAKING, autobrakeMs2: AUTOBRAKE_MS2, rolling: ROLLING,
+  flareM: FLARE_M, flarePitchRate: FLARE_PITCH_RATE, tailStrike: TAIL_STRIKE,
+  autopilotClimbMs: AUTOPILOT_CLIMB_MS, landing: LANDING_LIMITS,
+};
 
 /** Why a flight ended on the ground and not on its wheels: the last, that it came down in pieces. */
 export type Crash = "terrain" | "gear" | "hard" | "attitude" | "fast" | "breakup";
@@ -458,6 +558,8 @@ export interface Gust {
 export const CALM: Gust = { roll: 0, pitch: 0, vertical: 0 };
 
 export interface Environment {
+  /** Which aircraft it is; the airliner where not said. */
+  airframe?: Airframe;
   gust: Gust;
   /** The altitude the autopilot holds, wings level; null with it off. */
   autopilot: number | null;
@@ -537,22 +639,24 @@ interface Torn {
 
 const UNTORN: Torn = { flaps: 1, slats: 0, drag: 0 };
 
-function wingOf(flaps: number, spoilers: number, gear: number, mach: number, ice: number, share = 1, torn: Torn = UNTORN): Wing {
+function wingOf(
+  craft: Airframe, flaps: number, spoilers: number, gear: number, mach: number, ice: number, share = 1, torn: Torn = UNTORN,
+): Wing {
   const shut = clamp((mach - MACH_STALL_FROM) / MACH_STALL_SPAN, 0, 1) * MACH_STALL_LOSS;
   // Ice roughens the wing: less lift for its angle, less from the flaps, and a stall that comes sooner.
-  const liftZero = CL_ZERO + between(FLAP_LIFT, flaps) * (1 - ICE_FLAPS * ice) * torn.flaps;
-  const slope = CL_PER_DEG * (1 - ICE_SLOPE * ice);
-  const least = -CL_NEGATIVE_MOST * (1 - shut) * (1 - ICE_STALL * ice);
+  const liftZero = craft.clZero + between(craft.flaps.lift, flaps) * (1 - ICE_FLAPS * ice) * torn.flaps;
+  const slope = craft.clPerDeg * (1 - ICE_SLOPE * ice);
+  const least = -craft.clNegativeMost * (1 - shut) * (1 - ICE_STALL * ice);
   return {
     liftZero,
     slope,
-    stallAlpha: between(FLAP_STALL_ALPHA, flaps) * (1 - shut) * (1 - ICE_STALL * ice) - torn.slats,
+    stallAlpha: between(craft.flaps.stallAlpha, flaps) * (1 - shut) * (1 - ICE_STALL * ice) - torn.slats,
     lowAlpha: (least - liftZero) / slope,
     least,
     kept: (1 - SPOILER_LIFT_LOSS * spoilers * spoilers) * share,
-    drag: between(FLAP_DRAG, flaps) + CD_GEAR * gear + SPOILER_DRAG[0] * spoilers + SPOILER_DRAG[1] * spoilers * spoilers
-      + CD_ZERO * ICE_DRAG * ice + torn.drag,
-    induced: CD_INDUCED * (1 + ICE_INDUCED * ice),
+    drag: between(craft.flaps.drag, flaps) + craft.cdGear * gear + SPOILER_DRAG[0] * spoilers + SPOILER_DRAG[1] * spoilers * spoilers
+      + craft.cdZero * ICE_DRAG * ice + torn.drag,
+    induced: craft.cdInduced * (1 + ICE_INDUCED * ice),
   };
 }
 
@@ -586,7 +690,7 @@ function stalledDrag(wing: Wing, alpha: number): number {
 export const dynamicPressure = (altitude: number, tas: number): number => 0.5 * density(altitude) * tas * tas;
 
 /** The lift coefficient a load factor needs at a dynamic pressure. */
-const liftNeeded = (load: number, q: number, weight = WEIGHT_N) => (load * weight) / (Math.max(q, 1) * WING_M2);
+const liftNeeded = (craft: Airframe, load: number, q: number, weight = craft.massKg * G) => (load * weight) / (Math.max(q, 1) * craft.wingM2);
 
 /** The drag coefficient's rise with Mach number. */
 const waveDrag = (mach: number) => WAVE_DRAG * Math.max(0, mach - MACH_CRITICAL) ** 4;
@@ -595,19 +699,17 @@ const waveDrag = (mach: number) => WAVE_DRAG * Math.max(0, mach - MACH_CRITICAL)
  * How much of the lift's drag is left this high over the ground, 0 to 1:
  * within a wingspan of it the ground gets in the way of the wing's wake.
  */
-function groundEffect(height: number): number {
+function groundEffect(height: number, span: number): number {
   if (!Number.isFinite(height)) return 1;
-  const ratio = (16 * Math.max(height, 0)) / SPAN_M;
+  const ratio = (16 * Math.max(height, 0)) / span;
   return (ratio * ratio) / (1 + ratio * ratio);
 }
-/** How high the wing is over the ground with the wheels on it, metres. */
-const WING_OVER_WHEELS_M = 3.4;
 
 /** Full thrust at a height and speed, newtons. */
-export function thrustAt(altitude: number, tas: number): number {
+export function thrustAt(altitude: number, tas: number, craft: Airframe = AIRLINER): number {
   const mach = machOf(tas, altitude);
-  return THRUST_STATIC_N * (density(altitude) / SEA_LEVEL_DENSITY) ** THRUST_LAPSE
-    * (1 - THRUST_MACH[0] * mach + THRUST_MACH[1] * mach * mach);
+  const [falls, flattens] = craft.thrustMach;
+  return craft.thrustN * (density(altitude) / SEA_LEVEL_DENSITY) ** craft.thrustLapse * (1 - falls * mach + flattens * mach * mach);
 }
 
 /** How an aircraft is set for a steady flight: flaps and gear, and the path it holds, degrees above the horizon. */
@@ -622,25 +724,26 @@ export interface Trim {
  * a height, along a path: degrees, and 0 to 1 (1 where full thrust does not
  * hold it, 0 where idle is already too much).
  */
-export function trimFor(altitude: number, tas: number, { flaps = 0, gear = 0, path = 0 }: Trim = {}): { alpha: number; throttle: number } {
+export function trimFor(altitude: number, tas: number, { flaps = 0, gear = 0, path = 0 }: Trim = {}, craft: Airframe = AIRLINER): { alpha: number; throttle: number } {
   const q = dynamicPressure(altitude, tas);
   const mach = machOf(tas, altitude);
-  const wing = wingOf(flaps, 0, gear, mach, 0);
-  const full = thrustAt(altitude, tas);
-  const along = WEIGHT_N * Math.sin(path * RADIANS);
-  let alpha = alphaFor(wing, liftNeeded(Math.cos(path * RADIANS), q));
+  const wing = wingOf(craft, flaps, 0, gear, mach, 0);
+  const weight = craft.massKg * G;
+  const full = thrustAt(altitude, tas, craft);
+  const along = weight * Math.sin(path * RADIANS);
+  let alpha = alphaFor(wing, liftNeeded(craft, Math.cos(path * RADIANS), q));
   let thrust = 0;
   // The thrust carries a little of the weight itself, which the wing then need not: twice round is enough.
   for (let round = 0; round < 3; round++) {
     const cl = liftAt(wing, alpha);
-    thrust = clamp(q * WING_M2 * (CD_ZERO + wing.drag + CD_INDUCED * cl * cl + waveDrag(mach)) + along, IDLE_SPOOL * full, full);
-    alpha = alphaFor(wing, liftNeeded(Math.cos(path * RADIANS) - (thrust * Math.sin(alpha * RADIANS)) / WEIGHT_N, q));
+    thrust = clamp(q * craft.wingM2 * (craft.cdZero + wing.drag + craft.cdInduced * cl * cl + waveDrag(mach)) + along, IDLE_SPOOL * full, full);
+    alpha = alphaFor(wing, liftNeeded(craft, Math.cos(path * RADIANS) - (thrust * Math.sin(alpha * RADIANS)) / weight, q));
   }
   return { alpha, throttle: thrust <= IDLE_SPOOL * full ? 0 : thrust / full };
 }
 
 /** The throttle that holds a true airspeed level at a height, clean, 0 to 1 (1 where full thrust does not). */
-export const trimThrottle = (altitude: number, tas: number): number => trimFor(altitude, tas).throttle;
+export const trimThrottle = (altitude: number, tas: number, craft: Airframe = AIRLINER): number => trimFor(altitude, tas, {}, craft).throttle;
 
 /** The angle of attack level flight takes at a height and speed, clean, degrees. */
 export const levelAlpha = (altitude: number, tas: number): number => trimFor(altitude, tas).alpha;
@@ -651,12 +754,14 @@ export const levelAlpha = (altitude: number, tas: number): number => trimFor(alt
  * and the usual one down an approach), and the fastest the flaps and the
  * gear as they are set allow.
  */
-export function speedsFor(flaps: number, spoilers = 0, gear = 0): { stall: number; lowest: number; limit: number } {
-  const wing = wingOf(flaps, spoilers, 0, 0, 0);
+export function speedsFor(
+  flaps: number, spoilers = 0, gear = 0, craft: Airframe = AIRLINER,
+): { stall: number; lowest: number; limit: number } {
+  const wing = wingOf(craft, flaps, spoilers, 0, 0, 0);
   const most = liftAt(wing, wing.stallAlpha);
-  const stall = Math.sqrt((2 * WEIGHT_N) / (SEA_LEVEL_DENSITY * WING_M2 * most));
+  const stall = Math.sqrt((2 * craft.massKg * G) / (SEA_LEVEL_DENSITY * craft.wingM2 * most));
   const notch = Math.min(Math.ceil(clamp(flaps, 0, FLAPS_MOST) - 1e-6), FLAPS_MOST);
-  return { stall, lowest: stall * 1.23, limit: Math.min(FLAP_LIMIT_MS[notch], gear > 0 ? GEAR_LIMIT_MS : Infinity, VMO_MS) };
+  return { stall, lowest: stall * 1.23, limit: Math.min(craft.flaps.limitMs[notch], gear > 0 ? craft.gearLimitMs : Infinity, craft.vmoMs) };
 }
 
 const DERIVED = {
@@ -669,9 +774,9 @@ const DERIVED = {
  * otherwise, which is what the flight starts with.
  */
 export function levelFlight(
-  lon: number, lat: number, altitude: number, heading: number, tas: number, trim: Trim = {},
+  lon: number, lat: number, altitude: number, heading: number, tas: number, trim: Trim = {}, craft: Airframe = AIRLINER,
 ): AircraftState {
-  const { alpha, throttle } = trimFor(altitude, tas, trim);
+  const { alpha, throttle } = trimFor(altitude, tas, trim, craft);
   const path = trim.path ?? 0;
   return {
     ...DERIVED, lon, lat, altitude, heading: wrap360(heading), pitch: path + alpha, roll: 0, tas, flightPath: path,
@@ -752,12 +857,12 @@ function airframeOf(lost: Lost | undefined) {
 const breathing = (ice: number) => 1 - ICE_THRUST * clamp((ice - ICE_ENGINES_FROM) / (1 - ICE_ENGINES_FROM), 0, 1);
 
 /** What the engines and the surfaces that move at their own pace are, a step on. */
-function machinery(state: AircraftState, input: ControlInput, h: number, env: Environment, floor: boolean) {
+function machinery(state: AircraftState, input: ControlInput, h: number, env: Environment, floor: boolean, craft: Airframe) {
   let throttle = clamp(state.throttle + input.throttle * THROTTLE_PER_S * h, 0, 1);
   // Held at full thrust for the angle of attack, until the lever is moved again.
   if (floor) throttle = 1;
   // The reversers: on the ground, the lever pulled back at idle, and not below the speed they are any use at.
-  const reversing = state.onGround && throttle <= 0 && input.throttle < 0 && state.tas > REVERSE_LEAST_MS;
+  const reversing = craft.reversers && state.onGround && throttle <= 0 && input.throttle < 0 && state.tas > REVERSE_LEAST_MS;
   const reverse = towards(state.reverse, reversing ? 1 : 0, h / REVERSE_S);
   const wanted = Math.max(reverse > 0 ? REVERSE_POWER * reverse : 0, throttle, IDLE_SPOOL);
   // An engine at idle takes its time to wake up; one already running hard follows at once.
@@ -768,22 +873,24 @@ function machinery(state: AircraftState, input: ControlInput, h: number, env: En
   // After a landing, at idle, every spoiler stands up; in the air the speed brake's do, though not with the flaps all the way out.
   const brake = (env.speedbrake || input.brake) && flaps < FLAPS_MOST - 0.5 && !floor;
   const dumping = state.touchdown !== null && throttle < 0.15 && state.tas > 5;
-  const spoilers = towards(state.spoilers, state.onGround ? (dumping ? 1 : 0) : brake ? SPEEDBRAKE : 0, h / SPOILER_S);
+  const spoilers = craft.spoilers
+    ? towards(state.spoilers, state.onGround ? (dumping ? 1 : 0) : brake ? SPEEDBRAKE : 0, h / SPOILER_S) : 0;
   return { throttle, reverse, spool, flaps, spoilers };
 }
 
 /** Why a touchdown is not a landing, or null where it is one. */
 function crashOf(state: AircraftState, sink: number, env: Environment): Crash | null {
   if (!airframeOf(env.lost).whole) return "breakup";
+  const limits = (env.airframe ?? AIRLINER).landing;
   // Flown into the ground, it matters little where the wheels were.
-  if (sink > LANDING_LIMITS.sink * 3) return "hard";
+  if (sink > limits.sink * 3) return "hard";
   if ((env.gear ?? 0) < 0.99) return "gear";
-  if (Math.abs(env.slope ?? 0) > LANDING_LIMITS.slope) return "terrain";
-  if (sink > LANDING_LIMITS.sink) return "hard";
-  if (Math.abs(state.roll) > LANDING_LIMITS.roll || state.pitch < LANDING_LIMITS.pitch[0] || state.pitch > LANDING_LIMITS.pitch[1]) {
+  if (Math.abs(env.slope ?? 0) > limits.slope) return "terrain";
+  if (sink > limits.sink) return "hard";
+  if (Math.abs(state.roll) > limits.roll || state.pitch < limits.pitch[0] || state.pitch > limits.pitch[1]) {
     return "attitude";
   }
-  if (state.tas > LANDING_LIMITS.speed) return "fast";
+  if (state.tas > limits.speed) return "fast";
   return null;
 }
 
@@ -797,30 +904,33 @@ export function step(state: AircraftState, input: ControlInput, dt: number, env:
 
 /** A step in the air. */
 function fly(state: AircraftState, input: ControlInput, h: number, env: Environment): AircraftState {
+  const craft = env.airframe ?? AIRLINER;
   const autopilot = env.autopilot !== null;
   const gear = env.gear ?? 0;
   const ground = env.ground ?? null;
   const over = ground === null ? Infinity : state.altitude - ground;
-  const speed = Math.max(state.tas, MIN_FLYING_MS);
+  const speed = Math.max(state.tas, craft.leastMs);
   const q = dynamicPressure(state.altitude, speed);
   const mach = machOf(speed, state.altitude);
   const ice = clamp(env.ice ?? 0, 0, 1);
   const left = airframeOf(env.lost);
-  const weight = WEIGHT_N * (1 + ICE_WEIGHT * ice);
+  /** Whether a computer flies it, with every surface it flies with: what the protections need. */
+  const normal = craft.flyByWire && left.normal;
+  const weight = craft.massKg * G * (1 + ICE_WEIGHT * ice);
   const mass = weight / G;
 
   // Near the stall the engines go to full thrust on their own, and stay there until the lever is moved. The stall the
   // protections know is a clean wing's: one with ice on it lets go sooner than they think.
   // Not in the alternate law, which protects nothing.
-  const floor = left.whole && left.normal && over > ALPHA_FLOOR_ABOVE_M && !state.stalled
-    && ((mach < ALPHA_FLOOR_MACH && state.alpha > wingOf(state.flaps, state.spoilers, gear, mach, 0).stallAlpha - ALPHA_FLOOR)
+  const floor = left.whole && normal && over > ALPHA_FLOOR_ABOVE_M && !state.stalled
+    && ((mach < ALPHA_FLOOR_MACH && state.alpha > wingOf(craft, state.flaps, state.spoilers, gear, mach, 0).stallAlpha - ALPHA_FLOOR)
       || (state.alphaFloor && input.throttle === 0));
-  const { throttle, reverse, spool, flaps, spoilers } = machinery(state, input, h, env, floor);
-  const wing = wingOf(flaps, spoilers * left.spoilers, gear, mach, ice, left.lift, left.torn);
-  const believed = wingOf(flaps, spoilers * left.spoilers, gear, mach, 0, left.lift, left.torn);
+  const { throttle, reverse, spool, flaps, spoilers } = machinery(state, input, h, env, floor, craft);
+  const wing = wingOf(craft, flaps, spoilers * left.spoilers, gear, mach, ice, left.lift, left.torn);
+  const believed = wingOf(craft, flaps, spoilers * left.spoilers, gear, mach, 0, left.lift, left.torn);
 
   // The air's own rise takes the aircraft along after a moment; until it has, it is a change in the angle of attack.
-  const airUp = state.airUp + (env.gust.vertical - state.airUp) * lag(h, 1.5);
+  const airUp = state.airUp + (env.gust.vertical - state.airUp) * lag(h, craft.heaveS);
   const rise = env.gust.vertical - airUp;
 
   // Where the aircraft points and where it is going, as directions in the world (north, east, down); and the second as
@@ -843,11 +953,11 @@ function fly(state: AircraftState, input: ControlInput, h: number, env: Environm
   // The forces: the lift square to the flight path in the aircraft's own upright plane, the slip's push square to both,
   // the drag back along the path, the thrust along the nose, and the weight.
   const cl = liftAt(wing, alpha);
-  const induced = wing.induced * cl * cl * groundEffect(over + WING_OVER_WHEELS_M);
-  const drag = q * WING_M2 * (CD_ZERO + wing.drag + induced + waveDrag(mach) + stalledDrag(wing, alpha) + CD_SIDE * Math.sin(slipMet) ** 2);
-  const thrust = thrustAt(state.altitude, speed) * Math.max(spool, IDLE_SPOOL) * left.engines * breathing(ice);
-  const lift = q * WING_M2 * cl;
-  const push = q * WING_M2 * CY_SLIP * Math.sin(slipMet);
+  const induced = wing.induced * cl * cl * groundEffect(over + craft.wingOverGroundM, craft.spanM);
+  const drag = q * craft.wingM2 * (craft.cdZero + wing.drag + induced + waveDrag(mach) + stalledDrag(wing, alpha) + craft.cdSide * Math.sin(slipMet) ** 2);
+  const thrust = thrustAt(state.altitude, speed, craft) * Math.max(spool, IDLE_SPOOL) * left.engines * breathing(ice);
+  const lift = q * craft.wingM2 * cl;
+  const push = q * craft.wingM2 * craft.cySlip * Math.sin(slipMet);
   const loadFactor = (lift + thrust * Math.sin(alpha * RADIANS)) / weight;
   const square = cross(right, going);
   const squared = Math.hypot(...square);
@@ -869,49 +979,50 @@ function fly(state: AircraftState, input: ControlInput, h: number, env: Environm
   let alphaWanted = alpha;
   if (!left.tail) {
     // No tail: nothing holds the nose up against the wing, and nothing the stick moves is there.
-    pitchDemand = -TAILLESS_TUCK * clamp(q / Q_REFERENCE_PA, 0.3, 1.5);
+    pitchDemand = -TAILLESS_TUCK * clamp(q / craft.qReferencePa, 0.3, 1.5);
   } else if (!left.pitch) {
     // No elevators: the stick turns the stabiliser's trim, which sets an angle of attack the nose comes round to, slowly.
     alphaWanted = state.alphaWanted + (autopilot ? 0 : input.pitch) * TRIM_RATE * h;
     pitchDemand = (alphaWanted - alphaHeld) * TRIM_GAIN + pathRate;
-  } else if (!autopilot && gear > 0.5 && over < FLARE_M) {
+  } else if (!autopilot && gear > 0.5 && over < craft.flareM) {
     // The flare: the stick is the nose's own rate, and the nose sinks a little if it is not held.
-    const authority = clamp(q / Q_REFERENCE_PA, 0.3, 1.2);
-    pitchDemand = input.pitch * FLARE_PITCH_RATE * authority - (input.pitch === 0 ? FLARE_NOSE_DOWN : 0)
+    const authority = clamp(q / craft.qReferencePa, 0.3, 1.2);
+    pitchDemand = input.pitch * craft.flarePitchRate * authority - (input.pitch === 0 ? FLARE_NOSE_DOWN : 0)
       // And still not into a stall.
       - Math.max(0, alpha - (believed.stallAlpha - ALPHA_MOST)) * PITCH_GAIN;
   } else {
     let asked: number;
     if (autopilot) {
-      const climb = clamp((env.autopilot! - state.altitude) * 0.08, -AUTOPILOT_CLIMB_MS, AUTOPILOT_CLIMB_MS);
+      const spare = craft.flyByWire ? 1 : clamp((believed.stallAlpha - AUTOPILOT_SHORT_DEG - alpha) / AUTOPILOT_EASE_DEG, 0, 1);
+      const climb = clamp((env.autopilot! - state.altitude) * 0.08, -craft.autopilotClimbMs, craft.autopilotClimbMs * spare);
       const wantedPath = Math.asin(clamp(climb / speed, -0.3, 0.3));
       asked = Math.cos(path) + clamp((speed * (wantedPath - path)) / (G * AUTOPILOT_PATH_S), -0.3, 0.3);
     } else {
-      const stick = (input.pitch > 0 ? input.pitch * STICK_UP_G : input.pitch * STICK_DOWN_G) * (left.normal ? 1 : ALTERNATE_STICK);
-      asked = turning + stick / (1 + C_STAR_MS / speed);
+      const stick = (input.pitch > 0 ? input.pitch * craft.stickG[0] : input.pitch * craft.stickG[1]) * (normal || !craft.flyByWire ? 1 : ALTERNATE_STICK);
+      asked = turning + stick / (1 + craft.cStarMs / speed);
       // The nose stops at its limits: the pull, or the push, runs out as it nears them. Rolled well over, a pull no
       // longer lifts the nose, and by knife edge the limits have let go altogether. The alternate law has none.
       const loose = clamp((Math.abs(state.roll) - PITCH_LIMITS_TO) / (90 - PITCH_LIMITS_TO), 0, 1) * (LOAD_LIMITS.clean[1] - LOAD_LIMITS.clean[0]);
-      if (left.normal) {
+      if (normal) {
         asked = Math.min(asked, turning + (PITCH_UP_LIMIT - state.pitch) * 0.12 + loose);
         asked = Math.max(asked, turning - (state.pitch - PITCH_DOWN_LIMIT) * 0.12 - loose);
       }
     }
-    asked = left.normal ? clamp(asked, limits[0], limits[1]) : clamp(asked, ALTERNATE_LOADS[0], ALTERNATE_LOADS[1]);
+    asked = normal ? clamp(asked, limits[0], limits[1]) : clamp(asked, craft.byHandG[0], craft.byHandG[1]);
     // Not into a stall: with the stick let go the wing stays well short of it, fully back just short. In the alternate
-    // law the stick holds it wherever it is pulled, stalled or not.
-    const most = left.normal
+    // law the stick holds it wherever it is pulled, stalled or not; an autopilot by itself never does, and sinks instead.
+    const most = normal || (autopilot && !craft.flyByWire)
       ? believed.stallAlpha - ALPHA_PROTECTED + Math.max(0, autopilot ? 0 : input.pitch) * (ALPHA_PROTECTED - ALPHA_MOST)
       : believed.stallAlpha + ALTERNATE_PAST_STALL;
-    const least = left.normal ? believed.lowAlpha + ALPHA_MOST : believed.lowAlpha - ALTERNATE_PAST_STALL;
+    const least = normal ? believed.lowAlpha + ALPHA_MOST : believed.lowAlpha - ALTERNATE_PAST_STALL;
     // What the thrust carries of the weight, tilted up as it is, the wing need not.
-    const needed = alphaFor(wing, liftNeeded(asked - (thrust * Math.sin(alpha * RADIANS)) / weight, q, weight));
+    const needed = alphaFor(wing, liftNeeded(craft, asked - (thrust * Math.sin(alpha * RADIANS)) / weight, q, weight));
     alphaWanted = Math.max(Math.min(needed, most), Math.min(least, most));
     // An elevator gone, the other has only its own half of the say.
-    const authority = clamp(q / Q_REFERENCE_PA, 0.3, 1.3) * left.pitch;
+    const authority = clamp(q / craft.qReferencePa, 0.3, 1.3) * left.pitch;
     // Towards it, along with the flight path as it bends, and ahead of it as it moves: slowing down, it only ever grows.
     const lead = clamp((alphaWanted - state.alphaWanted) / h, -ALPHA_LEAD, ALPHA_LEAD);
-    pitchDemand = clamp((alphaWanted - alphaHeld) * PITCH_GAIN + pathRate + lead, -PITCH_RATE * authority, PITCH_RATE * authority);
+    pitchDemand = clamp((alphaWanted - alphaHeld) * PITCH_GAIN + pathRate + lead, -craft.pitchRate * authority, craft.pitchRate * authority);
   }
   // A stalled wing drops the nose, whatever is asked of it; one stalled from above lifts it.
   if (stalled && left.tail) {
@@ -922,19 +1033,19 @@ function fly(state: AircraftState, input: ControlInput, h: number, env: Environm
 
   // The roll: the stick's, for as long as it is held and as far round as it goes; a slip's; an iced wing letting go
   // first on the side that is already low; and one wing lifting with no other to answer it.
-  const felt = clamp(q / Q_REFERENCE_PA, 0.3, 1.2);
+  const felt = clamp(q / craft.qReferencePa, 0.3, 1.2);
   const rolls = input.roll < 0 ? left.roll.left : left.roll.right;
   let rollDemand = autopilot
     ? clamp(-state.roll * 0.6, -8, 8) * rolls
-    : input.roll * ROLL_RATE * clamp(q / Q_REFERENCE_PA, ROLL_LEAST, 1) * (1 - ICE_ROLL * ice) * left.ailerons * rolls;
-  rollDemand += SLIP_ROLL * slip * felt;
+    : input.roll * craft.rollRate * clamp(q / craft.qReferencePa, ROLL_LEAST, 1) * (1 - ICE_ROLL * ice) * left.ailerons * rolls;
+  rollDemand += craft.slipRoll * slip * felt;
   rollDemand += ICE_ROLL_OFF * ice * clamp((alpha / wing.stallAlpha - ICE_ROLL_OFF_FROM) / (1.05 - ICE_ROLL_OFF_FROM), 0, 1) * (state.roll < 0 ? -1 : 1);
   rollDemand += left.lean * TORN_ROLL * clamp(lift / weight, -1.5, 1.5);
   // What has fluttered off leaves the two sides unlike: a stub and a gap on one wing rolls it down, a tailplane with one
   // elevator twists it the other way, a speed brake standing up on one side only lifts the other, flaps out on one side lift it.
   const { gap } = left;
   rollDemand += (gap.aileron * SHED_AILERON_ROLL - gap.elevator * SHED_ELEVATOR_ROLL - gap.spoiler * SHED_SPOILER_ROLL * spoilers
-    + gap.flap * SHED_FLAP_ROLL * between(FLAP_LIFT, flaps)) * felt;
+    + gap.flap * SHED_FLAP_ROLL * between(craft.flaps.lift, flaps)) * felt;
   // And one elevator alone lets the nose down a little, which the fly-by-wire only half takes back.
   if (gap.elevator && left.tail) pitchDemand -= SHED_ELEVATOR_PITCH * felt;
   const rollRate = state.rollRate + (rollDemand - state.rollRate) * lag(h, ROLL_LAG_S);
@@ -944,14 +1055,14 @@ function fly(state: AircraftState, input: ControlInput, h: number, env: Environm
   // drag holds it off to one side, as an aileron's stub does a little; with no fin it swings on round. With no rudder
   // the fin still brings it back, but past the path and on, the yaw damper gone with it: a gust sets it swinging.
   const pedals = autopilot || !left.rudder ? 0 : input.yaw;
-  const wantedSlip = pedals * RUDDER_SLIP * Math.min(1, Q_BLOWDOWN_PA / q) - left.lean * TORN_SLIP + gap.aileron * SHED_AILERON_SLIP;
+  const wantedSlip = pedals * craft.rudderSlip * Math.min(1, craft.qBlowdownPa / q) - left.lean * TORN_SLIP + gap.aileron * SHED_AILERON_SLIP;
   let slipRate: number;
   if (!left.tail) {
     slipRate = TAILLESS_SWING * (slip < 0 ? -1 : 1);
   } else if (left.rudder) {
-    slipRate = clamp(((wantedSlip - slip) / YAW_LAG_S) * clamp(q / Q_REFERENCE_PA, 0.35, 1), -YAW_RATE_MOST, YAW_RATE_MOST);
+    slipRate = clamp(((wantedSlip - slip) / YAW_LAG_S) * clamp(q / craft.qReferencePa, 0.35, 1), -YAW_RATE_MOST, YAW_RATE_MOST);
   } else {
-    const swing = ((2 * Math.PI) / DUTCH_ROLL.period) * Math.sqrt(clamp(q / Q_REFERENCE_PA, 0.35, 2));
+    const swing = ((2 * Math.PI) / DUTCH_ROLL.period) * Math.sqrt(clamp(q / craft.qReferencePa, 0.35, 2));
     const was = state.slipRate ?? 0;
     const swung = -swing * swing * (slip - wantedSlip) - 2 * DUTCH_ROLL.damping * swing * was + env.gust.roll * DUTCH_ROLL.gust;
     slipRate = clamp(was + swung * h, -YAW_RATE_MOST, YAW_RATE_MOST);
@@ -973,7 +1084,7 @@ function fly(state: AircraftState, input: ControlInput, h: number, env: Environm
   const flightPath = Math.asin(clamp(-onward[2] / Math.hypot(...onward), -1, 1)) / RADIANS;
   // Going straight up or down, it is going no way over the ground: the track stays what it was.
   const track = Math.hypot(onward[0], onward[1]) > 1e-9 ? wrap360(Math.atan2(onward[1], onward[0]) / RADIANS) : state.track;
-  const tas = Math.max(state.tas + accel * h, MIN_FLYING_MS);
+  const tas = Math.max(state.tas + accel * h, craft.leastMs);
 
   const verticalSpeed = tas * Math.sin(flightPath * RADIANS) + airUp;
   const altitude = state.altitude + verticalSpeed * h;
@@ -1027,42 +1138,43 @@ function wreck(state: AircraftState, h: number, env: Environment): AircraftState
 
 /** A step on the wheels. */
 function roll(state: AircraftState, input: ControlInput, h: number, env: Environment): AircraftState {
+  const craft = env.airframe ?? AIRLINER;
   const gear = env.gear ?? 1;
   const ground = env.ground ?? state.altitude;
   const slope = env.slope ?? 0;
   const q = dynamicPressure(ground, state.tas);
   const mach = machOf(state.tas, ground);
-  const { throttle, reverse, spool, flaps, spoilers } = machinery(state, input, h, env, false);
+  const { throttle, reverse, spool, flaps, spoilers } = machinery(state, input, h, env, false, craft);
   const ice = clamp(env.ice ?? 0, 0, 1);
-  const wing = wingOf(flaps, spoilers, gear, mach, ice);
+  const wing = wingOf(craft, flaps, spoilers, gear, mach, ice);
   // Rolling over ground too steep for it ends the flight; so does the gear coming up under it.
-  const crash: Crash | null = gear < 0.99 ? "gear" : Math.abs(slope) > LANDING_LIMITS.slope && state.tas > 15 ? "terrain" : null;
+  const crash: Crash | null = gear < 0.99 ? "gear" : Math.abs(slope) > craft.landing.slope && state.tas > Math.min(15, craft.vmoMs / 3) ? "terrain" : null;
 
   // The nose: lifted by the stick once there is air enough over the tail, let down again without it. Lifted off
   // the ground, that is: on a slope the wheels stand the aircraft as the slope does, and it rotates from there.
   const tilt = env.tilt ?? { pitch: 0, roll: 0 };
   const rotated = state.pitch - tilt.pitch;
-  const authority = clamp(q / Q_ROTATION_PA - 0.5, 0, 1.2);
+  const authority = clamp(q / craft.qRotationPa - 0.5, 0, 1.2);
   const pitchDemand = input.pitch > 0 ? input.pitch * ROTATION_RATE * authority : -NOSE_FALLS * (rotated > 0 ? 1 : 0);
   const pitchRate = state.pitchRate + (pitchDemand - state.pitchRate) * lag(h, PITCH_LAG_S);
-  const alpha = clamp(rotated + pitchRate * h, 0, TAIL_STRIKE);
+  const alpha = clamp(rotated + pitchRate * h, 0, craft.tailStrike);
   const pitch = alpha + tilt.pitch;
 
   const cl = liftAt(wing, alpha);
-  const lift = q * WING_M2 * cl;
-  const induced = wing.induced * cl * cl * groundEffect(WING_OVER_WHEELS_M);
-  const drag = q * WING_M2 * (CD_ZERO + wing.drag + induced);
-  const thrust = thrustAt(ground, state.tas) * Math.max(spool, IDLE_SPOOL) * (1 - (1 + REVERSE_SHARE) * reverse) * breathing(ice);
-  const weight = WEIGHT_N * (1 + ICE_WEIGHT * ice);
+  const lift = q * craft.wingM2 * cl;
+  const induced = wing.induced * cl * cl * groundEffect(craft.wingOverGroundM, craft.spanM);
+  const drag = q * craft.wingM2 * (craft.cdZero + wing.drag + induced);
+  const thrust = thrustAt(ground, state.tas, craft) * Math.max(spool, IDLE_SPOOL) * (1 - (1 + REVERSE_SHARE) * reverse) * breathing(ice);
+  const weight = craft.massKg * G * (1 + ICE_WEIGHT * ice);
   const mass = weight / G;
   const carried = Math.max(0, weight - lift);
 
   // The brakes: held, all of them; after a landing, as much as slows it steadily, less what the reversers already do,
   // and all the way to a stop: idle thrust all but holds the rolling wheels' drag, and would creep it on for a minute.
-  const autobrake = state.autobrake && throttle < 0.15 && !input.brake && state.tas > 0;
-  const most = BRAKING * carried;
-  const along = thrust - drag - ROLLING * carried - weight * slope;
-  const braking = input.brake ? most : autobrake ? clamp(mass * AUTOBRAKE_MS2 + along, 0, most) : 0;
+  const autobrake = craft.autobrakeMs2 > 0 && state.autobrake && throttle < 0.15 && !input.brake && state.tas > 0;
+  const most = craft.braking * carried;
+  const along = thrust - drag - craft.rolling * carried - weight * slope;
+  const braking = input.brake ? most : autobrake ? clamp(mass * craft.autobrakeMs2 + along, 0, most) : 0;
   let tas = state.tas + ((along - braking) / mass) * h;
   // Standing still is standing still: what holds it does not push it backwards.
   if (tas < 0.05 && along - braking <= 0) tas = 0;
@@ -1100,16 +1212,16 @@ export const TERRAIN_CLEARANCE_M = 150;
 
 /**
  * Whether the ground is coming up: flying on as it is, the aircraft would be
- * within `TERRAIN_CLEARANCE_M` of it at one of the look-ahead times. Where
+ * within `clearance` of it at one of the look-ahead times. Where
  * the ground is not known, nothing is said.
  */
 export function terrainAhead(
-  state: AircraftState, groundAt: (lon: number, lat: number) => number | null, warp = 1,
+  state: AircraftState, groundAt: (lon: number, lat: number) => number | null, warp = 1, clearance = TERRAIN_CLEARANCE_M,
 ): boolean {
   return TERRAIN_LOOKAHEAD_S.some((seconds) => {
     const at = ahead(state, seconds, warp);
     const ground = groundAt(at.lon, at.lat);
-    return ground !== null && at.altitude - ground < TERRAIN_CLEARANCE_M;
+    return ground !== null && at.altitude - ground < clearance;
   });
 }
 
@@ -1120,8 +1232,8 @@ export function moveGear(position: number, down: boolean, dt: number): number {
 }
 
 /** Whether the aircraft is past its speed limits: its own, or those of the flaps and the gear as they are. */
-export function overspeed(state: AircraftState, indicated: number, gear = 0): boolean {
-  return machOf(state.tas, state.altitude) > MMO || indicated > speedsFor(state.flaps, 0, gear).limit;
+export function overspeed(state: AircraftState, indicated: number, gear = 0, craft: Airframe = AIRLINER): boolean {
+  return machOf(state.tas, state.altitude) > craft.mmo || indicated > speedsFor(state.flaps, 0, gear, craft).limit;
 }
 
 /** The indicated airspeed of a state, m/s. */

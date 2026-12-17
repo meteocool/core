@@ -25,6 +25,10 @@
  * it. `shown` is all of it as the aircraft's renderer draws it: the pieces,
  * each where it is now, and the fires and blasts.
  *
+ * The numbers are the airliner's; another aircraft has its own
+ * (`Structure`), and one with nothing in it to burn neither burns nor
+ * blows up: it only comes to pieces.
+ *
  * Pure and deterministic: what chance there is (which wing goes, how a
  * piece tumbles) comes from a seed carried in the damage itself, so the
  * same flight breaks the same way every time.
@@ -98,6 +102,15 @@ const AIRFRAME_AT_ONCE_S = 2.5;
 /** How often it is the tail that flutter takes, and not a wing. */
 const FLUTTER_TAIL = 0.45;
 
+/** Where a surface that can flutter off is on an aircraft: `trailing` are the parts that only held it, gone with it. */
+export interface SurfacePlace {
+  part: string;
+  centre: Vec3;
+  side: -1 | 0 | 1;
+  out?: "spoilers" | "flaps";
+  trailing?: readonly string[];
+}
+
 /**
  * Each surface that can flutter off (`LostSurface`): its part on the model
  * (model.ts, by the name the model's file gives it), which the renderer
@@ -106,7 +119,7 @@ const FLUTTER_TAIL = 0.45;
  * the air's way when it is out: the spoilers standing up, the flaps and the
  * slats let down.
  */
-export const SURFACES: Record<LostSurface, { part: string; centre: Vec3; side: -1 | 0 | 1; out?: "spoilers" | "flaps" }> = {
+export const SURFACES: Readonly<Record<LostSurface, SurfacePlace>> = {
   leftAileron: { part: "aileron.left", centre: [-3.8, -14.8, -0.35], side: -1 },
   rightAileron: { part: "aileron.right", centre: [-3.8, 14.8, -0.35], side: 1 },
   leftElevator: { part: "elevator.left", centre: [-18.3, -3.6, -1.3], side: -1 },
@@ -119,7 +132,6 @@ export const SURFACES: Record<LostSurface, { part: string; centre: Vec3; side: -
   leftSlat: { part: "slat.leftOuter", centre: [-0.4, -11.2, 0], side: -1, out: "flaps" },
   rightSlat: { part: "slat.rightOuter", centre: [-0.4, 11.2, 0], side: 1, out: "flaps" },
 };
-const EVERY_SURFACE = Object.keys(SURFACES) as LostSurface[];
 /** The surfaces the controls move: with these gone the airframe has nothing left to take its shaking. */
 const PRIMARY: readonly LostSurface[] = ["leftAileron", "rightAileron", "leftElevator", "rightElevator", "rudder"];
 /**
@@ -164,6 +176,14 @@ const ENGINE: Vec3 = [4.1, 6.2, 3.35];
 const FIN_TOP: Vec3 = [-18.5, 0, -8];
 const POD_STRIKE = 16;
 
+/** See `PIECES`. */
+export interface PiecePlace {
+  centre: Vec3;
+  root: Vec3;
+  terminal: number;
+  kick: Vec3;
+}
+
 /**
  * Each piece: about where its weight is, which it tumbles round (a wing's
  * is well inboard, where its engine and its fuel are); where it broke off
@@ -171,7 +191,7 @@ const POD_STRIKE = 16;
  * the air has stopped it, m/s; and which way it is thrown as it leaves, m/s
  * in the hull's frame.
  */
-const PIECES: Record<AircraftPiece, { centre: Vec3; root: Vec3; terminal: number; kick: Vec3 }> = {
+const PIECES: Record<AircraftPiece, PiecePlace> = {
   leftWing: { centre: [0.3, -6.5, 0.9], root: [-0.5, -BREAKS.wingRoot, 0.9], terminal: 48, kick: [-3, -5, -4] },
   rightWing: { centre: [0.3, 6.5, 0.9], root: [-0.5, BREAKS.wingRoot, 0.9], terminal: 48, kick: [-3, 5, -4] },
   tail: { centre: [-17, 0, -1.4], root: [BREAKS.tail, 0, -0.4], terminal: 40, kick: [-5, 0, -5] },
@@ -202,7 +222,7 @@ const FIRE_M = { wreck: 8, aft: 5, stump: 5, wing: 3.5, engine: 3, slid: 7 };
  * blows up where it hits; under it, it slides.
  */
 const VIOLENT_SINK_MS = 40;
-const VIOLENT_SPEED_MS = [80, 400];
+const VIOLENT_SPEED_MS = [80, 400] as const;
 export const BLAST_FROM = 0.35;
 /** Of the speed a hull had as it blew up, its pieces keep this share for their own, and no more than this, m/s. */
 const THROWN_ON = 0.12;
@@ -210,6 +230,45 @@ const THROWN_ON_MS = 15;
 /** A slide this violent tears a wing off on the way; this violent, the tail too, and the fuel goes up once it has stopped. */
 const SLIDE_SHEDS = 0.1;
 const SLIDE_BURNS = 0.2;
+
+/** An aircraft as what breaks it sees it: `AIRLINER_STRUCTURE` where none is said, each number written at its own constant above. */
+export interface Structure {
+  weightN: number;
+  wingM2: number;
+  cySlip: number;
+  loadLimit: Readonly<Record<"clean" | "flaps", readonly [number, number]>>;
+  loadUltimate: Readonly<Record<"clean" | "flaps", readonly [number, number]>>;
+  /** The fastest it may fly; where flutter begins, where it is certain, and where the airframe itself goes: m/s indicated and Mach. */
+  vmoMs: number;
+  flutter: readonly [number, number];
+  certain: readonly [number, number];
+  breakup: readonly [number, number];
+  finLimitG: number;
+  flapLimitMs: readonly number[];
+  gearLimitMs: number;
+  surfaces: Readonly<Partial<Record<LostSurface, SurfacePlace>>>;
+  /** Where it would touch the ground first: a wing's tip, an engine under it (none where none hangs there), the top of the fin. */
+  wingTip: Vec3;
+  engine: Vec3 | null;
+  finTop: Vec3;
+  pieces: Readonly<Record<AircraftPiece, PiecePlace>>;
+  lyingM: number;
+  /** Whether it carries what burns. */
+  burns: boolean;
+  /** What makes a crash a violent one: `VIOLENT_SINK_MS`, `VIOLENT_SPEED_MS`, and the speed into a slope that is all of it. */
+  violent: { sink: number; speed: readonly [number, number]; slope: number };
+}
+
+/** Into a slope this fast, m/s, is as hard as it gets. */
+const SLOPE_SPEED_MS = 160;
+
+export const AIRLINER_STRUCTURE: Structure = {
+  weightN: WEIGHT_N, wingM2: WING_M2, cySlip: CY_SLIP, loadLimit: LOAD_LIMIT, loadUltimate: LOAD_ULTIMATE, vmoMs: VMO_MS,
+  flutter: [FLUTTER_MS, FLUTTER_MACH], certain: [FLUTTER_CERTAIN_MS, FLUTTER_CERTAIN_MACH], breakup: [BREAKUP_MS, BREAKUP_MACH],
+  finLimitG: FIN_LIMIT_G, flapLimitMs: FLAP_LIMIT_MS, gearLimitMs: GEAR_LIMIT_MS, surfaces: SURFACES,
+  wingTip: WING_TIP, engine: ENGINE, finTop: FIN_TOP, pieces: PIECES, lyingM: LYING_M, burns: true,
+  violent: { sink: VIOLENT_SINK_MS, speed: VIOLENT_SPEED_MS, slope: SLOPE_SPEED_MS },
+};
 
 const RADIANS = Math.PI / 180;
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
@@ -398,14 +457,15 @@ function below(state: Pick<AircraftState, "pitch" | "roll">, [x, y, z]: Vec3): n
  * banked so far that the wheels would not have met it first; the tail,
  * where the fin is.
  */
-export function struck(state: Pick<AircraftState, "pitch" | "roll">, over: number): AircraftPiece[] {
+export function struck(state: Pick<AircraftState, "pitch" | "roll">, over: number, craft: Structure = AIRLINER_STRUCTURE): AircraftPiece[] {
   const pieces: AircraftPiece[] = [];
   for (const [piece, side] of [["leftWing", -1], ["rightWing", 1]] as const) {
-    const tip = below(state, [WING_TIP[0], WING_TIP[1] * side, WING_TIP[2]]);
-    const engine = below(state, [ENGINE[0], ENGINE[1] * side, ENGINE[2]]);
+    const onSide = ([x, y, z]: Vec3) => below(state, [x, y * side, z]);
+    const tip = onSide(craft.wingTip);
+    const engine = craft.engine ? onSide(craft.engine) : -Infinity;
     if (tip > over || (engine > over && state.roll * side > POD_STRIKE)) pieces.push(piece);
   }
-  if (below(state, FIN_TOP) > over) pieces.push("tail");
+  if (below(state, craft.finTop) > over) pieces.push("tail");
   return pieces;
 }
 
@@ -413,28 +473,33 @@ export function struck(state: Pick<AircraftState, "pitch" | "roll">, over: numbe
  * How far past its limit load the structure is, with the flaps where they
  * are: 0 at the limit, 1 at the ultimate, more beyond; nothing short of it.
  */
-export function overload(loadFactor: number, flaps: number): number {
+export function overload(loadFactor: number, flaps: number, craft: Structure = AIRLINER_STRUCTURE): number {
   const config = flaps > 0.5 ? "flaps" : "clean";
-  const [low, high] = LOAD_LIMIT[config];
-  const [least, most] = LOAD_ULTIMATE[config];
+  const [low, high] = craft.loadLimit[config];
+  const [least, most] = craft.loadUltimate[config];
   return Math.max(0, (loadFactor - high) / (most - high), (low - loadFactor) / (low - least));
 }
 
+/** How far a speed is from one pair of limits to the next, indicated or Mach, whichever is further; nothing short of the first. */
+const beyond = (ias: number, mach: number, from: readonly [number, number], to: readonly [number, number]) => (
+  Math.max(0, (ias - from[0]) / (to[0] - from[0]), (mach - from[1]) / (to[1] - from[1]))
+);
+
 /** How far into flutter a speed is: 0 where it begins, 1 where something comes off at once; nothing short of it. */
-export function fluttering(ias: number, mach: number): number {
-  return Math.max(0, (ias - FLUTTER_MS) / (FLUTTER_CERTAIN_MS - FLUTTER_MS), (mach - FLUTTER_MACH) / (FLUTTER_CERTAIN_MACH - FLUTTER_MACH));
+export function fluttering(ias: number, mach: number, craft: Structure = AIRLINER_STRUCTURE): number {
+  return beyond(ias, mach, craft.flutter, craft.certain);
 }
 
 /** How far past flutter being certain a speed is: 0 there, 1 where the wings and the tail go at once; nothing short of it. */
-export function overstrained(ias: number, mach: number): number {
-  return Math.max(0, (ias - FLUTTER_CERTAIN_MS) / (BREAKUP_MS - FLUTTER_CERTAIN_MS), (mach - FLUTTER_CERTAIN_MACH) / (BREAKUP_MACH - FLUTTER_CERTAIN_MACH));
+export function overstrained(ias: number, mach: number, craft: Structure = AIRLINER_STRUCTURE): number {
+  return beyond(ias, mach, craft.certain, craft.breakup);
 }
 
 /** The surfaces still on that the air can take, the aircraft set as it is: those that stand out only where they are out. */
-function exposed(damage: Damage, state: AircraftState): LostSurface[] {
+function exposed(damage: Damage, state: AircraftState, craft: Structure): LostSurface[] {
   const gone = surfacesLost(damage);
-  return EVERY_SURFACE.filter((surface) => {
-    const { out, side } = SURFACES[surface];
+  return (Object.keys(craft.surfaces) as LostSurface[]).filter((surface) => {
+    const { out, side } = craft.surfaces[surface]!;
     if (gone.includes(surface)) return false;
     // What was on a wing or the tail that has come off went with it.
     if (side < 0 && damage.lost.leftWing && !surface.endsWith("Elevator")) return false;
@@ -448,9 +513,9 @@ function exposed(damage: Damage, state: AircraftState): LostSurface[] {
  * Take a surface off: it is gone from the airframe with a bang and a puff of
  * smoke where it was, flung up and out, tumbling; and the aircraft jolts.
  */
-function shedSurface(damage: Damage, surface: LostSurface, state: AircraftState): void {
+function shedSurface(damage: Damage, surface: LostSurface, state: AircraftState, craft: Structure): void {
   damage.lost = { ...damage.lost, surfaces: [...surfacesLost(damage), surface] };
-  const { centre, side } = SURFACES[surface];
+  const { centre, side } = craft.surfaces[surface]!;
   const hull = rotation(state);
   const jitter = () => (chance(damage) - 0.5) * 2;
   const push = apply(hull, [jitter() * 2, (side || jitter()) * SURFACE_KICK_MS * (0.5 + chance(damage)), -SURFACE_KICK_MS * chance(damage)]);
@@ -459,8 +524,10 @@ function shedSurface(damage: Damage, surface: LostSurface, state: AircraftState)
     surface, at: apply(hull, centre), velocity: [going[0] + push[0], going[1] + push[1], going[2] + push[2]],
     turn: hull, spin: apply(hull, [jitter() * SURFACE_SPIN, jitter() * SURFACE_SPIN, jitter() * SURFACE_SPIN]), born: damage.clock,
   }];
-  damage.blasts = [...damage.blasts, { at: centre, size: SURFACE_BLAST_M * (0.8 + 0.4 * chance(damage)), born: damage.clock, aloft: true }];
-  damage.fires = [...damage.fires, { on: "hull", at: centre, ...SURFACE_SMOKE, born: damage.clock }];
+  if (craft.burns) {
+    damage.blasts = [...damage.blasts, { at: centre, size: SURFACE_BLAST_M * (0.8 + 0.4 * chance(damage)), born: damage.clock, aloft: true }];
+    damage.fires = [...damage.fires, { on: "hull", at: centre, ...SURFACE_SMOKE, born: damage.clock }];
+  }
   // Off a wing it rolls the aircraft towards the side it left; off the tail it pitches it, either way, and rolls it a little.
   const tail = surface === "rudder" || surface.endsWith("Elevator");
   const sign = side || (chance(damage) < 0.5 ? -1 : 1);
@@ -477,11 +544,11 @@ function shedSurface(damage: Damage, surface: LostSurface, state: AircraftState)
  * not a landing: into a slope is into a wall, and one that came down in
  * pieces did not come down gently.
  */
-export function violenceOf(state: AircraftState): number {
+export function violenceOf(state: AircraftState, { violent }: Structure = AIRLINER_STRUCTURE): number {
   const came = state.touchdown;
   const speed = came?.tas ?? state.tas;
-  const plain = clamp((came?.sink ?? 0) / VIOLENT_SINK_MS + Math.max(0, speed - VIOLENT_SPEED_MS[0]) / VIOLENT_SPEED_MS[1], 0, 1);
-  if (state.crash === "terrain") return Math.max(plain, clamp(speed / 160, 0.25, 1));
+  const plain = clamp((came?.sink ?? 0) / violent.sink + Math.max(0, speed - violent.speed[0]) / violent.speed[1], 0, 1);
+  if (state.crash === "terrain") return Math.max(plain, clamp(speed / violent.slope, 0.25, 1));
   if (state.crash === "breakup") return Math.max(plain, 0.4);
   return plain;
 }
@@ -492,12 +559,14 @@ export function violenceOf(state: AircraftState): number {
  * that went before the flight was over; a wreck's pieces have none. It is
  * pushed `thrown` times as hard as a piece that only lets go.
  */
-function tear(damage: Damage, piece: AircraftPiece, state: AircraftState, cause: Cause | null, thrown = 1, onward = 0): void {
+function tear(
+  damage: Damage, piece: AircraftPiece, state: AircraftState, craft: Structure, cause: Cause | null, thrown = 1, onward = 0,
+): void {
   if (damage.lost[piece]) return;
   damage.lost = { ...damage.lost, [piece]: true };
   damage.cause ??= cause;
   const hull = rotation(state);
-  const { centre, root, kick } = PIECES[piece];
+  const { centre, root, kick } = craft.pieces[piece];
   const jitter = () => (chance(damage) - 0.5) * 2;
   const push = apply(hull, [kick[0] * thrown + jitter() * 2, kick[1] * thrown + jitter() * 2, kick[2] * thrown + jitter() * 2]);
   // What the hull is doing now, and `onward`, m/s: what a hull the ground has just stopped was doing, which its pieces still are.
@@ -509,7 +578,7 @@ function tear(damage: Damage, piece: AircraftPiece, state: AircraftState, cause:
     piece, at: apply(hull, centre), velocity: [speed[0] + push[0], speed[1] + push[1], speed[2] + push[2]],
     turn: hull, spin: apply(hull, about), born: damage.clock, resting: false,
   }];
-  if (piece !== "tail") {
+  if (piece !== "tail" && craft.burns) {
     damage.fires = [
       ...damage.fires,
       { on: "hull", at: root, size: FIRE_M.stump, strength: 0.85, born: damage.clock },
@@ -519,15 +588,15 @@ function tear(damage: Damage, piece: AircraftPiece, state: AircraftState, cause:
 }
 
 /** The structure in the air, a step on: what load, speed and the ground do to it. */
-function strain(damage: Damage, state: AircraftState, flight: Flight, dt: number, events: DamageEvent[]): void {
+function strain(damage: Damage, state: AircraftState, flight: Flight, dt: number, events: DamageEvent[], craft: Structure): void {
   const wings = ALL.filter((piece) => piece !== "tail" && !damage.lost[piece]);
   const went = (piece: AircraftPiece, cause: Cause, strength: number) => {
-    tear(damage, piece, state, cause);
+    tear(damage, piece, state, craft, cause);
     events.push({ kind: "torn", piece, strength });
   };
 
   // The wings under load: what each still carries is its own share of it, however many are left.
-  const past = wings.length ? overload((state.loadFactor * 2) / wings.length, state.flaps) : 0;
+  const past = wings.length ? overload((state.loadFactor * 2) / wings.length, state.flaps, craft) : 0;
   if (past > 0) {
     damage.stress = Math.min(1, damage.stress + (past * past * dt) / OVERSTRESS_S);
     if (damage.stress >= 1) {
@@ -540,8 +609,8 @@ function strain(damage: Damage, state: AircraftState, flight: Flight, dt: number
   }
 
   // Flutter: it builds past its speed, and dies away again short of it. It takes the surfaces, one at a time, any of them.
-  const shaking = fluttering(flight.ias, flight.mach);
-  const open = exposed(damage, state);
+  const shaking = fluttering(flight.ias, flight.mach, craft);
+  const open = exposed(damage, state, craft);
   if (shaking > 0 && open.length) {
     const pace = surfacesLost(damage).length
       ? (1 + SURFACE_AGAIN_FASTER * Math.min(shaking, 1.5)) / SURFACE_AGAIN_S
@@ -549,7 +618,7 @@ function strain(damage: Damage, state: AircraftState, flight: Flight, dt: number
     damage.flutter = Math.min(1, damage.flutter + dt * pace);
     if (damage.flutter >= 1) {
       const surface = open[Math.min(open.length - 1, Math.floor(chance(damage) * open.length))];
-      shedSurface(damage, surface, state);
+      shedSurface(damage, surface, state, craft);
       events.push({ kind: "shed", surface, strength: 0.2 });
       damage.flutter = SURFACE_AGAIN * chance(damage);
     }
@@ -558,10 +627,11 @@ function strain(damage: Damage, state: AircraftState, flight: Flight, dt: number
   }
 
   // Far past it the wings and the tail themselves: at once well past, or over seconds with what damps them gone.
-  const beyond = overstrained(flight.ias, flight.mach);
-  const bare = PRIMARY.filter((surface) => surfacesLost(damage).includes(surface)).length / PRIMARY.length;
-  if (beyond >= 1) damage.airframe += dt / AIRFRAME_AT_ONCE_S;
-  else if (beyond > 0) damage.airframe += (dt * beyond * (beyond + bare)) / AIRFRAME_S;
+  const strained = overstrained(flight.ias, flight.mach, craft);
+  const primary = PRIMARY.filter((surface) => surface in craft.surfaces);
+  const bare = primary.filter((surface) => surfacesLost(damage).includes(surface)).length / primary.length;
+  if (strained >= 1) damage.airframe += dt / AIRFRAME_AT_ONCE_S;
+  else if (strained > 0) damage.airframe += (dt * strained * (strained + bare)) / AIRFRAME_S;
   else damage.airframe = Math.max(0, damage.airframe - dt / FLUTTER_DIES_S);
   if (damage.airframe >= 1) {
     const left = ALL.filter((piece) => !damage.lost[piece]);
@@ -573,29 +643,30 @@ function strain(damage: Damage, state: AircraftState, flight: Flight, dt: number
   }
   // What is left buffets in the air going past it: the flutter's own shaking, and the stubs and gaps of what has gone.
   const gone = surfacesLost(damage).length;
-  damage.buffet = clamp(0.6 * Math.min(1, shaking) + BUFFET_PER_SURFACE * gone * Math.min(1.3, flight.ias / VMO_MS), 0, 1);
+  damage.buffet = clamp(0.6 * Math.min(1, shaking) + BUFFET_PER_SURFACE * gone * Math.min(1.3, flight.ias / craft.vmoMs), 0, 1);
 
   // The fin, with the hull sideways to a fast air.
   if (!damage.lost.tail) {
-    const sideways = (dynamicPressure(state.altitude, state.tas) * WING_M2 * CY_SLIP * Math.abs(Math.sin(state.slip * RADIANS))) / WEIGHT_N;
-    damage.fin = sideways > FIN_LIMIT_G ? damage.fin + dt / FIN_S : 0;
+    const sideways = (dynamicPressure(state.altitude, state.tas) * craft.wingM2 * craft.cySlip * Math.abs(Math.sin(state.slip * RADIANS))) / craft.weightN;
+    damage.fin = sideways > craft.finLimitG ? damage.fin + dt / FIN_S : 0;
     if (damage.fin >= 1) went("tail", "load", 0.7);
   }
 
   // The flaps and the gear, hung out in far more air than they are for.
-  const notch = Math.min(Math.ceil(clamp(state.flaps, 0, FLAP_LIMIT_MS.length - 1) - 1e-6), FLAP_LIMIT_MS.length - 1);
+  const mostFlaps = craft.flapLimitMs.length - 1;
+  const notch = Math.min(Math.ceil(clamp(state.flaps, 0, mostFlaps) - 1e-6), mostFlaps);
   const jams = (strain: number, stuck: boolean, out: boolean, limit: number): [number, boolean] => {
     if (stuck || !out || flight.ias <= limit) return [stuck ? 1 : Math.max(0, strain - dt / JAM_S), stuck];
     const next = strain + dt / JAM_S;
     if (next >= 1) events.push({ kind: "jammed", strength: 0.3 });
     return [Math.min(1, next), next >= 1];
   };
-  [damage.flapStrain, damage.flapsStuck] = jams(damage.flapStrain, damage.flapsStuck, state.flaps > 0.2, FLAP_LIMIT_MS[notch] * JAM_FROM.flaps);
-  [damage.gearStrain, damage.gearStuck] = jams(damage.gearStrain, damage.gearStuck, flight.gear > 0.05, GEAR_LIMIT_MS * JAM_FROM.gear);
+  [damage.flapStrain, damage.flapsStuck] = jams(damage.flapStrain, damage.flapsStuck, state.flaps > 0.2, craft.flapLimitMs[notch] * JAM_FROM.flaps);
+  [damage.gearStrain, damage.gearStuck] = jams(damage.gearStrain, damage.gearStuck, flight.gear > 0.05, craft.gearLimitMs * JAM_FROM.gear);
 
   // A wing or the fin in the ground: it stays there.
   if (flight.over !== null) {
-    for (const piece of struck(state, flight.over)) {
+    for (const piece of struck(state, flight.over, craft)) {
       if (damage.lost[piece]) continue;
       went(piece, "ground", 0.9);
     }
@@ -603,15 +674,15 @@ function strain(damage: Damage, state: AircraftState, flight: Flight, dt: number
 }
 
 /** The aircraft has just met the ground for good: what happens there. */
-function impact(damage: Damage, state: AircraftState, flight: Flight, events: DamageEvent[]): void {
-  const violence = violenceOf(state);
+function impact(damage: Damage, state: AircraftState, flight: Flight, events: DamageEvent[], craft: Structure): void {
+  const violence = violenceOf(state, craft);
   damage.violence = violence;
   const came = state.touchdown;
   // A wing that was in the ground as it came down has come off, whatever else happens.
   if (came && flight.over !== null) {
-    for (const piece of struck(came, flight.over)) {
+    for (const piece of struck(came, flight.over, craft)) {
       if (damage.lost[piece]) continue;
-      tear(damage, piece, state, "ground", 0.5);
+      tear(damage, piece, state, craft, "ground", 0.5);
       events.push({ kind: "torn", piece, strength: 0.9 });
     }
   }
@@ -619,9 +690,14 @@ function impact(damage: Damage, state: AircraftState, flight: Flight, events: Da
   if (violence >= BLAST_FROM) {
     // Hard: it goes up where it hits, and what was still on it is thrown clear.
     const size = BLAST_M[0] + ((BLAST_M[1] - BLAST_M[0]) * (violence - BLAST_FROM)) / (1 - BLAST_FROM);
-    damage.blasts = [...damage.blasts, { at: under, size, born: damage.clock }];
+    if (craft.burns) damage.blasts = [...damage.blasts, { at: under, size, born: damage.clock }];
     const carried = Math.min(THROWN_ON_MS, (came?.tas ?? 0) * THROWN_ON) * (0.6 + 0.8 * chance(damage));
-    for (const piece of ALL) tear(damage, piece, state, null, 1.5 + 2 * violence, carried);
+    for (const piece of ALL) tear(damage, piece, state, craft, null, 1.5 + 2 * violence, carried);
+    if (!craft.burns) {
+      // Nothing goes up: it only breaks, with a crunch for a bang.
+      events.push({ kind: "torn", piece: "tail", strength: 1 });
+      return;
+    }
     damage.fires = [
       ...damage.fires.filter((fire) => fire.on !== "hull"),
       { on: "hull", at: [1, 0, 0.6], size: FIRE_M.wreck, strength: 1, born: damage.clock },
@@ -633,8 +709,9 @@ function impact(damage: Damage, state: AircraftState, flight: Flight, events: Da
   // More gently, it slides: the engines drag along the ground and burn; hard enough, a wing tears off on the way, the
   // one it came down on first; harder still the tail goes too, and the fuel goes up once it has stopped.
   for (const side of [-1, 1]) {
-    if (damage.lost[side < 0 ? "leftWing" : "rightWing"]) continue;
-    damage.fires = [...damage.fires, { on: "hull", at: [ENGINE[0] - 2, ENGINE[1] * side, ENGINE[2] - 0.8], size: FIRE_M.engine, strength: 0.3 + violence, born: damage.clock }];
+    const engine = craft.engine;
+    if (!engine || !craft.burns || damage.lost[side < 0 ? "leftWing" : "rightWing"]) continue;
+    damage.fires = [...damage.fires, { on: "hull", at: [engine[0] - 2, engine[1] * side, engine[2] - 0.8], size: FIRE_M.engine, strength: 0.3 + violence, born: damage.clock }];
   }
   const lean = came?.roll ?? 0;
   const low: AircraftPiece = (Math.abs(lean) > 1 ? lean < 0 : chance(damage) < 0.5) ? "leftWing" : "rightWing";
@@ -642,18 +719,18 @@ function impact(damage: Damage, state: AircraftState, flight: Flight, events: Da
   if (sheds && !damage.lost[low]) damage.coming = [...damage.coming, { at: damage.clock + 0.35 + 0.4 * chance(damage), piece: low }];
   if (violence > SLIDE_BURNS) {
     if (!damage.lost.tail) damage.coming = [...damage.coming, { at: damage.clock + 0.8 + 0.5 * chance(damage), piece: "tail" }];
-    damage.coming = [...damage.coming, { at: damage.clock + 2.4 + chance(damage), blast: AFTER_BLAST_M }];
+    if (craft.burns) damage.coming = [...damage.coming, { at: damage.clock + 2.4 + chance(damage), blast: AFTER_BLAST_M }];
   }
 }
 
 /** What a wreck still had coming, as its time comes. */
-function unfold(damage: Damage, state: AircraftState, events: DamageEvent[]): void {
+function unfold(damage: Damage, state: AircraftState, events: DamageEvent[], craft: Structure): void {
   const due = damage.coming.filter((each) => each.at <= damage.clock);
   if (!due.length) return;
   damage.coming = damage.coming.filter((each) => each.at > damage.clock);
   for (const { piece, blast } of due) {
     if (piece && !damage.lost[piece]) {
-      tear(damage, piece, state, null, 0.6);
+      tear(damage, piece, state, craft, null, 0.6);
       events.push({ kind: "torn", piece, strength: 0.6 });
     }
     if (blast) {
@@ -667,16 +744,16 @@ function unfold(damage: Damage, state: AircraftState, events: DamageEvent[]): vo
 }
 
 /** The pieces that have come off, a step on: slowed by the air, falling, tumbling, and stopped by the ground. */
-function fall(damage: Damage, state: AircraftState, flight: Flight, dt: number): void {
+function fall(damage: Damage, state: AircraftState, flight: Flight, dt: number, craft: Structure): void {
   const hull = velocityOf(state);
-  const floor = flight.over === null ? Infinity : flight.over - LYING_M;
+  const floor = flight.over === null ? Infinity : flight.over - craft.lyingM;
   damage.debris = damage.debris.flatMap((piece) => {
     if (damage.clock - piece.born > DEBRIS_S || Math.hypot(...piece.at) > DEBRIS_M) return [];
     if (piece.resting) {
       // Lying where it stopped, as the hull slides on.
       return [{ ...piece, at: [piece.at[0] - hull[0] * dt, piece.at[1] - hull[1] * dt, floor] as Vec3 }];
     }
-    const drag = G / PIECES[piece.piece].terminal ** 2;
+    const drag = G / craft.pieces[piece.piece].terminal ** 2;
     let { at, velocity, turn, spin } = piece;
     let resting = false;
     for (let left = dt; left > 1e-6 && !resting; left -= 0.02) {
@@ -734,19 +811,21 @@ function fall(damage: Damage, state: AircraftState, flight: Flight, dt: number):
  * flight did to its structure, what the ground did, and where its pieces
  * have got to; and what happened on the way.
  */
-export function advance(before: Damage, state: AircraftState, flight: Flight, dt: number): { damage: Damage; events: DamageEvent[] } {
+export function advance(
+  before: Damage, state: AircraftState, flight: Flight, dt: number, craft: Structure = AIRLINER_STRUCTURE,
+): { damage: Damage; events: DamageEvent[] } {
   const damage: Damage = { ...before, clock: before.clock + Math.max(dt, 0) };
   const events: DamageEvent[] = [];
   if (dt <= 0) return { damage, events };
   if (state.crash) {
-    if (damage.violence === null) impact(damage, state, flight, events);
-    unfold(damage, state, events);
+    if (damage.violence === null) impact(damage, state, flight, events, craft);
+    unfold(damage, state, events, craft);
   } else if (!state.onGround) {
-    strain(damage, state, flight, dt, events);
+    strain(damage, state, flight, dt, events, craft);
   }
   // On the ground nothing buffets in the air going past.
   if (state.crash || state.onGround) damage.buffet = 0;
-  fall(damage, state, flight, dt);
+  fall(damage, state, flight, dt, craft);
   return { damage, events };
 }
 
@@ -776,19 +855,25 @@ function placed(inward: Mat3, piece: Pick<Debris, "at" | "turn">, centre: Vec3):
  * is whole and has nothing burning.
  */
 export function shown(
-  damage: Damage, state: AircraftState,
+  damage: Damage, state: AircraftState, craft: Structure = AIRLINER_STRUCTURE,
 ): {
   pieces: Partial<Record<AircraftPiece, number[] | null>>; lost: Record<string, number[] | null>; effects: AircraftEffects;
 } | null {
   if (!harmed(damage) && !damage.fires.length && !damage.blasts.length) return null;
   const inward = transpose(rotation(state));
-  const places = new Map(damage.debris.map((piece) => [piece.piece, placed(inward, piece, PIECES[piece.piece].centre)]));
+  const places = new Map(damage.debris.map((piece) => [piece.piece, placed(inward, piece, craft.pieces[piece.piece].centre)]));
   const pieces: Partial<Record<AircraftPiece, number[] | null>> = {};
   for (const piece of ALL) if (damage.lost[piece]) pieces[piece] = places.get(piece)?.matrix ?? null;
   // A surface that has come off: tumbling away for as long as it is in sight, and then nowhere; never on the airframe.
   const lost: Record<string, number[] | null> = {};
-  for (const surface of surfacesLost(damage)) lost[SURFACES[surface].part] = null;
-  for (const piece of damage.shed) lost[SURFACES[piece.surface].part] = placed(inward, piece, SURFACES[piece.surface].centre).matrix;
+  for (const surface of surfacesLost(damage)) {
+    const place = craft.surfaces[surface];
+    for (const part of place ? [place.part, ...place.trailing ?? []] : []) lost[part] = null;
+  }
+  for (const piece of damage.shed) {
+    const place = craft.surfaces[piece.surface];
+    if (place) lost[place.part] = placed(inward, piece, place.centre).matrix;
+  }
   const fires = damage.fires.map(({ on, at, size, strength, born, fades }) => {
     const place = on === "hull" ? null : places.get(on);
     const moved = place ? apply(place.turn, at).map((value, i) => value + place.shift[i]) as Vec3 : at;
