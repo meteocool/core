@@ -728,6 +728,8 @@ vec4 accumulated = vec4(0.0);
 bool wrote = false;
 // How far along its ray the sample being lit is, km: for a sky that fades with distance.
 float rayKm = 0.0;
+// And how high the eye is, km: the air is thicker low down.
+float eyeKm = 0.0;
 // The angle between this pixel's ray and its neighbour's: what a pixel covers, a kilometre away, in km.
 float pixelRad = 0.0;
 
@@ -1017,6 +1019,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
   float dt = (far - near) / count;
   float kmPerT = length(direction * uExtentKm);
   float stepKm = dt * kmPerT;
+  eyeKm = max(origin.z * uExtentKm.z, 0.0);
   float towardSun = dot(direction * uExtentKm / kmPerT, normalize(SUN));
 #ifdef VELOCITY
   bool tinted = false;

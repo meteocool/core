@@ -137,6 +137,19 @@ vec3 hazedSky(vec3 colour, float towardSun) {
   vec3 haze = uSkyHaze + uHazeGlow * pow(max(towardSun, 0.0), 4.0);
   return mix(colour, haze, 0.82 * (1.0 - exp(-rayKm / 150.0)));
 }
+#ifdef SKY_FINE
+/** How much of air that is thinner by e every \`scale\` km lies between two heights, against as much of it at the sea. */
+float airBetween(float low, float high, float scale) {
+  float apart = high - low;
+  return abs(apart) < 0.05 ? exp(-low / scale) : scale * (exp(-low / scale) - exp(-high / scale)) / apart;
+}
+/** The same by the air the ray comes through: the haze lies in the lowest kilometres, so a far storm's foot is lost in it and its top is clear. */
+vec3 airedSky(vec3 colour, float towardSun, float heightKm) {
+  vec3 haze = uSkyHaze + uHazeGlow * pow(max(towardSun, 0.0), 4.0);
+  float depth = rayKm * (0.0085 * airBetween(eyeKm, heightKm, 8.0) + 0.024 * airBetween(eyeKm, heightKm, 1.8));
+  return mix(colour, haze, 0.9 * (1.0 - exp(-depth)));
+}
+#endif
 `;
 
 const PAINTED_HAZE: Rgb = [0.66, 0.8, 1.05];

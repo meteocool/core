@@ -480,7 +480,7 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
     colour += vec3(0.78, 0.84, 1.0) * uGlow.w * 2.6 * exp(-dot(from, from) / 26.0);
   }
   // The air between: far clouds go the colour of the horizon.
-  return hazedSky(colour, towardSun);
+  return airedSky(colour, towardSun, heightKm);
 }
 #endif
 `;
