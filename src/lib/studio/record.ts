@@ -12,6 +12,7 @@
  * loaded before it starts (director.ts), so playing it is only drawing.
  */
 import type { Aspect } from "./store";
+import { roundRectPath } from "../canvasRoundRect";
 
 /** The longest side of a recording, in pixels: full HD. */
 const LONG_SIDE = 1920;
@@ -102,8 +103,7 @@ export function drawBadge(context: CanvasRenderingContext2D, badge: Badge, unit:
   context.shadowColor = "rgba(0, 0, 0, 0.35)";
   context.shadowBlur = unit * 1.2;
   context.fillStyle = "rgba(22, 22, 26, 0.62)";
-  context.beginPath();
-  context.roundRect(left, top, width, height, unit * 2.4);
+  roundRectPath(context, left, top, width, height, unit * 2.4);
   context.fill();
   context.shadowBlur = 0;
   if (badge.logo) context.drawImage(badge.logo, left + pad, top + pad, mark, mark);

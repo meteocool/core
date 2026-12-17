@@ -59,7 +59,14 @@
 
   var wanted = [];
   var match = /[?&]lang=([^&#]*)/.exec(window.location.search);
-  if (match) wanted.push(decodeURIComponent(match[1]));
+  if (match) {
+    try {
+      wanted.push(decodeURIComponent(match[1]));
+    } catch (e) {
+      void e;
+      wanted.push(match[1]);
+    }
+  }
   wanted = wanted.concat(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]);
   var lang = "en";
   for (var i = 0; i < wanted.length; i += 1) {
@@ -73,7 +80,8 @@
   document.documentElement.lang = lang;
 
   // The page's own colours (glass.css), which are not loaded yet and may never be.
-  var dark = Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  var media = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  var dark = Boolean(media && media.matches);
   var notice = document.createElement("div");
   notice.setAttribute("role", "alert");
   notice.style.cssText = "position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;"

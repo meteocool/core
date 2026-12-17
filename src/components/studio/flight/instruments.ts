@@ -7,6 +7,7 @@
  * engaged, amber for caution, magenta for what is flown at), which read at a
  * glance against the black of a screen.
  */
+import { roundRectPath } from "../../../lib/canvasRoundRect";
 import { ND_AHEAD } from "../../../lib/studio/flight/cockpit";
 import { wrap180, wrap360 } from "../../../lib/studio/flight/geo";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
@@ -96,8 +97,7 @@ export function drawPfd(
   // The attitude: the horizon turned by the bank and moved by the pitch, six pixels a degree.
   const perDeg = 5;
   context.save();
-  context.beginPath();
-  context.roundRect(attitude.left, top, attitude.right - attitude.left, bottom - top, 8);
+  roundRectPath(context, attitude.left, top, attitude.right - attitude.left, bottom - top, 8);
   context.clip();
   context.translate(centre, middle);
   context.rotate(-state.roll * RADIANS);
@@ -231,8 +231,7 @@ export function drawPfd(
   context.restore();
   context.fillStyle = "#05070a";
   context.strokeStyle = INK;
-  context.beginPath();
-  context.roundRect(centre - 20, headingTop + 4, 40, 22, 3);
+  roundRectPath(context, centre - 20, headingTop + 4, 40, 22, 3);
   context.fill();
   context.stroke();
   text(context, String(Math.round(state.heading) % 360).padStart(3, "0"), centre, headingTop + 15, { size: 13, weight: 700 });
@@ -273,8 +272,7 @@ function tape(
   context.fillStyle = "#05070a";
   context.strokeStyle = INK;
   context.lineWidth = 1;
-  context.beginPath();
-  context.roundRect(left, middle - 11, right - left, 22, 3);
+  roundRectPath(context, left, middle - 11, right - left, 22, 3);
   context.fill();
   context.stroke();
   text(context, String(Math.round(value)), (left + right) / 2, middle, { size: 13, weight: 700 });

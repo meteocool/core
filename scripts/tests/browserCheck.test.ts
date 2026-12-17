@@ -96,3 +96,15 @@ test("in the reader's language, ?lang= first, as the app chooses it", () => {
   assert.match(old("?lang=cs", ["de"]).text, /příliš starý/);
   assert.match(old("", ["ja"]).text, /too old/i);
 });
+
+test("malformed ?lang= percent-encoding does not throw and falls back to browser or English", () => {
+  const brokenDe = run({ missing: ["Object.hasOwn"], search: "?lang=%", languages: ["de-AT", "en"] });
+  assert.equal(brokenDe.flagged, true);
+  assert.equal(brokenDe.lang, "de");
+  assert.match(brokenDe.text, /zu alt/);
+
+  const brokenEn = run({ missing: ["Object.hasOwn"], search: "?lang=de%ZZ", languages: ["ja"] });
+  assert.equal(brokenEn.flagged, true);
+  assert.equal(brokenEn.lang, "en");
+  assert.match(brokenEn.text, /too old/i);
+});

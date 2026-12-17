@@ -13,6 +13,7 @@
  */
 import OlMap from "ol/Map";
 import View from "ol/View";
+import { roundRectPath } from "../../../lib/canvasRoundRect";
 import { AMBER, CYAN, DIM, FEET, FONT, GREEN, INK, KNOTS, MAGENTA, radarColour, tileKm } from "./instruments";
 import { drawAirports } from "./airportMarks";
 import { bearingDeg, distanceM, wrap180 } from "../../../lib/studio/flight/geo";
@@ -195,8 +196,7 @@ function label(
 }
 
 function rounded(context: CanvasRenderingContext2D, { x, y, width, height }: Rect, radius: number): void {
-  context.beginPath();
-  context.roundRect(x, y, width, height, radius);
+  roundRectPath(context, x, y, width, height, radius);
 }
 
 /** A button of the tablet's: a dark key with its sign; lit where what it does is in force. */

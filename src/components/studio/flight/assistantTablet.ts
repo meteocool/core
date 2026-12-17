@@ -8,6 +8,7 @@
  * A script played on a loop, worked out from the flight's clock alone:
  * the same moment is the same picture.
  */
+import { roundRectPath } from "../../../lib/canvasRoundRect";
 
 /** A line of the terminal: what kind it is, and what it says. */
 interface Row {
@@ -83,7 +84,7 @@ export function drawAssistantTablet(context: CanvasRenderingContext2D, width: nu
   context.fillRect(w - 32, 9, 15, 6);
 
   // The welcome box, in the assistant's orange.
-  roundRect(context, 12, 26, w - 24, 62, 8);
+  roundRectPath(context, 12, 26, w - 24, 62, 8);
   // Thick enough to read as the orange box from the other seat.
   context.strokeStyle = ORANGE;
   context.lineWidth = 2.5;
@@ -127,7 +128,7 @@ export function drawAssistantTablet(context: CanvasRenderingContext2D, width: nu
   }
 
   // The input box, its cursor blinking, and the hints under it.
-  roundRect(context, 12, h - 66, w - 24, 30, 6);
+  roundRectPath(context, 12, h - 66, w - 24, 30, 6);
   context.strokeStyle = "rgba(232, 230, 220, 0.35)";
   context.lineWidth = 1;
   context.stroke();
@@ -184,14 +185,4 @@ function fitText(context: CanvasRenderingContext2D, text: string, x: number, y: 
   let shown = text;
   while (shown.length && context.measureText(shown).width > width) shown = shown.slice(0, -1);
   context.fillText(shown, x, y);
-}
-
-function roundRect(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number): void {
-  context.beginPath();
-  context.moveTo(x + radius, y);
-  context.arcTo(x + width, y, x + width, y + height, radius);
-  context.arcTo(x + width, y + height, x, y + height, radius);
-  context.arcTo(x, y + height, x, y, radius);
-  context.arcTo(x, y, x + width, y, radius);
-  context.closePath();
 }
