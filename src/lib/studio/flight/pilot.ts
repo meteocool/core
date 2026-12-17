@@ -55,11 +55,12 @@ import type { SharedInspection } from "./inspection";
 import type { RouteSection } from "./routeSection";
 import type { StormMark } from "./marks";
 import { radarsOf, rayRuns } from "./radarRays";
-import { flightLight, lightOf, PAINTED_LIGHT, sunMoved } from "./light";
+import { flightLight, lightOf, PAINTED_LIGHT, SUN_STEP, sunMoved } from "./light";
+import { nightLightOf } from "./night";
 import { flightSettings } from "./settings";
 import { sunReaching } from "./shade";
-import type { SunPlace } from "./sun";
-import { sunBearing, sunNow } from "./sunNow";
+import { sunApart, type SunPlace } from "./sun";
+import { skyTime, sunBearing, sunNow } from "./sunNow";
 import type { RayPoint, RayRadar } from "./radarRays";
 import { cockpitEye, inAircraft, outsideEye, seenFrom } from "./view";
 import type { Attitude as FlightAttitude, Eye, Look, Vec3 } from "./view";
@@ -577,6 +578,8 @@ export class Pilot {
   private satelliteClouds = false;
   /** Whether the sun is the real one, and the clouds throw shadows (settings.ts). */
   private realSun = false;
+  /** And whether that sun is let set (night.ts). */
+  private realNight = false;
   private cloudShadows = false;
   /** Where the real sun stood when the light was last made for it; null for the painted one. */
   private litBy: SunPlace | null = null;
@@ -662,6 +665,7 @@ export class Pilot {
       if (!settings.satelliteClouds) this.cloudCover.rest();
       this.realSun = settings.realSun;
       this.cloudShadows = settings.cloudShadows;
+      this.realNight = settings.realNight;
       this.relight();
     });
     document.addEventListener("visibilitychange", this.hidden);
@@ -1895,7 +1899,7 @@ export class Pilot {
     const { lon, lat } = this.telemetry.state;
     this.litBy = this.realSun ? sunNow(lon, lat) : null;
     flightLight.now = {
-      ...(this.litBy ? lightOf(this.litBy) : PAINTED_LIGHT),
+      ...(!this.litBy ? PAINTED_LIGHT : this.realNight ? nightLightOf(this.litBy, lon, lat, skyTime()) : lightOf(this.litBy)),
       // The radar's colours on the ground are read off a legend, and no light is laid on them.
       litGround: !this.radarOnGround, shadows: this.cloudShadows && !this.radarOnGround,
     };
@@ -1905,7 +1909,10 @@ export class Pilot {
   /** The real sun goes on round with the scans, and with the aircraft under it; and whether it reaches the aircraft past the clouds. */
   private followSun(): void {
     const { lon, lat, altitude } = this.telemetry.state;
-    if (this.litBy && sunMoved(this.litBy, sunNow(lon, lat))) this.relight();
+    if (this.litBy) {
+      const sun = sunNow(lon, lat);
+      if (this.realNight ? sunApart(this.litBy, sun) >= SUN_STEP : sunMoved(this.litBy, sun)) this.relight();
+    }
     const perDegree = 111_195;
     const [north, east, down] = flightLight.now.world;
     this.shade = !this.cloudShadows ? 1 : sunReaching((x, y, up) => this.stage.reflectivityAt(

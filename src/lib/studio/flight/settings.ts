@@ -27,11 +27,18 @@ export interface FlightSettings {
    * fine billows (cloudscape.ts). A trial, with no switch of its own yet.
    */
   fineClouds: boolean;
+  /**
+   * The real sun let set, and what comes after it: twilight, the moon and
+   * the stars (night.ts). A trial, with no switch of its own yet; nothing
+   * without `realSun`.
+   */
+  realNight: boolean;
 }
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: false, realSun: false, cloudShadows: false, musicVolume: 1, soundVolume: 1, fineClouds: false,
+  realNight: false,
 };
 
 /** What the settings are kept under. */

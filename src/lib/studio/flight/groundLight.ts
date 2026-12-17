@@ -19,6 +19,7 @@ import { fogNear } from "../../../layers/flightGround";
 import { cameraOf } from "../../drawOrder";
 import { drapeAnchor } from "../../gpuBudget";
 import { flightLight } from "./light";
+import { townLights } from "./townLights";
 import { FLIGHT_WATER } from "./water";
 
 export const FLIGHT_GROUND_LIGHT = "flight-ground-light";
@@ -234,6 +235,7 @@ function makeGroundLight(): CustomLayerInterface {
 }
 
 function remove(gl: GlMap): void {
+  townLights.remove(gl);
   if (gl.getLayer(FLIGHT_GROUND_LIGHT)) gl.removeLayer(FLIGHT_GROUND_LIGHT);
 }
 
@@ -241,6 +243,17 @@ function remove(gl: GlMap): void {
 function add(gl: GlMap): void {
   remove(gl);
   gl.addLayer(makeGroundLight(), gl.getLayer(FLIGHT_WATER) ? FLIGHT_WATER : drapeAnchor(gl.getStyle().layers));
+  relight(gl);
 }
 
-export const groundLight = { add, remove };
+/** The towns' lights over it, as the flight's light now has them (townLights.ts). */
+function relight(gl: GlMap): void {
+  if (!gl.getLayer(FLIGHT_GROUND_LIGHT)) return;
+  // Not `getStyle`, which leaves out the layers the map did not draw itself.
+  const order = gl.getLayersOrder();
+  const over = order[order.indexOf(FLIGHT_GROUND_LIGHT) + 1];
+  const { night, litGround } = flightLight.now;
+  townLights.shine(gl, litGround ? night?.lamps ?? 0 : 0, over);
+}
+
+export const groundLight = { add, remove, relight };

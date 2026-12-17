@@ -74,6 +74,12 @@ export function daylightOf(cloud: number, dbz: number | null): { sun: number; sk
   return { sun: (1 - 0.92 * cloud) * (1 - 0.75 * storm), sky: 1 - 0.25 * cloud - 0.4 * storm };
 }
 
+/** How light cloud is under a sky that light: never under two fifths by day, however heavy the storm, and dark at night. */
+export function cloudLight(sky = 1): number {
+  const light = Math.min(Math.max(sky, 0), 1);
+  return (0.4 + 0.6 * light) * Math.min(1, light / 0.2);
+}
+
 /**
  * Cloud's colour as the sky lights it (`sky` from `daylightOf`, 0 to 1): near
  * white in daylight, a storm's grey where it is dark. Cloud round the eye and
@@ -81,8 +87,10 @@ export function daylightOf(cloud: number, dbz: number | null): { sun: number; sk
  * shows brighter than the cloud it is in.
  */
 export function cloudColour(sky = 1): [number, number, number] {
-  const light = 0.4 + 0.6 * Math.min(Math.max(sky, 0), 1);
-  return [0.86 * light, 0.89 * light, 0.92 * light];
+  const light = cloudLight(sky);
+  // By night what light there is comes from a blue sky.
+  const dark = 1 - Math.min(1, light / 0.4);
+  return [0.86 * light * (1 - 0.35 * dark), 0.89 * light * (1 - 0.12 * dark), 0.92 * light * (1 + 0.2 * dark)];
 }
 
 type Vec3 = [number, number, number];

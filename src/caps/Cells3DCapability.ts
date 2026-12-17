@@ -3613,7 +3613,9 @@ export default class Cells3DCapability extends Capability {
     const light = this.flightSupport?.light();
     if (!light) return;
     this.cloudsLayer?.setLight(light);
-    if (this.gl && this.styleReady) this.gl.setSky(light.sky);
+    if (!this.gl || !this.styleReady) return;
+    this.gl.setSky(light.sky);
+    this.flightSupport?.groundLight.relight(this.gl);
   }
 
   /** A flight's clouds begin this high: its sky is drawn again for it, where it has moved by enough to see. */

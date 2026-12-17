@@ -28,7 +28,7 @@
  */
 import { perspective } from "../lib/studio/flight/view";
 import type { Vec3 } from "../lib/studio/flight/view";
-import { cloudColour } from "../lib/studio/flight/glass";
+import { cloudColour, cloudLight } from "../lib/studio/flight/glass";
 
 /** One kind of thing falling past: how many, how long and thick a streak, what colour. */
 interface Fall {
@@ -355,7 +355,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
   };
 
   /** How bright the cloud is, as the sky lights it. */
-  const lightOf = (view: WeatherView) => 0.4 + 0.6 * Math.min(Math.max(view.sky ?? 1, 0), 1);
+  const lightOf = (view: WeatherView) => cloudLight(view.sky);
 
   /** A box of soft patches of cloud carried past by the air. */
   const patches = (view: WeatherView, modelView: Float32Array, projection: Float32Array, kind: typeof WISPS, centre: Vec3, alpha: number) => {

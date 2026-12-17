@@ -24,15 +24,16 @@
  * a camera opens up as the light goes (`EXPOSURE`), or five degrees would
  * be a quarter as bright as thirty.
  *
- * The sun is never let lower than `LOWEST_SUN`: what comes after, dusk and
- * night, wants the picture exposed by its own brightness, which it is not.
+ * The sun is never let lower than `LOWEST_SUN` here: what comes after, dusk
+ * and night, is night.ts's, for a flight that has asked for it.
  */
 import type { SkySpecification } from "maplibre-gl";
 import type { SkyLight } from "../../../layers/cellVolumeLayer";
 import { sunApart, sunward, type SunPlace } from "./sun";
+import type { NightSky } from "./night";
 import type { Vec3 } from "./view";
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 
 /** Where the sun stands where the reader has not asked for the real one, as the storm layer's own does: east, north and up. */
 export const SUN_DIRECTION: [number, number, number] = [-0.8, -0.25, 0.55];
@@ -43,7 +44,7 @@ export const LOWEST_SUN = 5;
 export const SUN_STEP = 0.9;
 
 /** How much of red, green and blue a clear sky takes out of light that falls straight down through all of it, as an optical depth. */
-const AIR: Rgb = [0.1, 0.17, 0.31];
+export const AIR: Rgb = [0.1, 0.17, 0.31];
 /** How high up the air is thinner by e, km. */
 const AIR_KM = 8;
 /** How much of a drop in light is made up for: 0 leaves it, 1 hides it. */
@@ -51,7 +52,7 @@ const EXPOSURE = 0.65;
 /** The same for the ground alone, on top of that. */
 const GROUND_OPENED = 0.4;
 /** How much of the light on level ground is the sky's, the sun at 33 degrees. */
-const SKY_SHARE = 0.216;
+export const SKY_SHARE = 0.216;
 /** The sky's own tint as the sun goes down, at `LOWEST_SUN`: deeper blue. */
 const SKY_LOW: Rgb = [0.92, 0.98, 1.12];
 
@@ -75,6 +76,8 @@ export interface FlightLight extends SkyLight {
   /** Whether the clouds throw shadows, and whether the ground takes any of this at all: not where it shows the radar's colours. */
   shadows: boolean;
   litGround: boolean;
+  /** Twilight, the moon and the stars (night.ts), for a flight that has them. */
+  night?: NightSky;
 }
 
 /** The sky's colours with the sun at 33 degrees and higher, and at `LOWEST_SUN`. */
@@ -85,9 +88,9 @@ const unit = (way: readonly [number, number, number]): [number, number, number] 
   const length = Math.hypot(...way);
   return [way[0] / length, way[1] / length, way[2] / length];
 };
-const each = (make: (channel: number) => number): Rgb => [make(0), make(1), make(2)];
-const channels = (hex: string): Rgb => each((at) => parseInt(hex.slice(1 + at * 2, 3 + at * 2), 16) / 255);
-const hexOf = (colour: Rgb) => `#${colour.map((part) => Math.round(Math.min(Math.max(part, 0), 1) * 255).toString(16).padStart(2, "0")).join("")}`;
+export const each = (make: (channel: number) => number): Rgb => [make(0), make(1), make(2)];
+export const channels = (hex: string): Rgb => each((at) => parseInt(hex.slice(1 + at * 2, 3 + at * 2), 16) / 255);
+export const hexOf = (colour: Rgb) => `#${colour.map((part) => Math.round(Math.min(Math.max(part, 0), 1) * 255).toString(16).padStart(2, "0")).join("")}`;
 const between = (a: Rgb, b: Rgb, share: number): Rgb => each((at) => a[at] + (b[at] - a[at]) * share);
 const brightness = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
@@ -100,7 +103,7 @@ export function airMass(elevation: number): number {
 }
 
 /** How much more air than at `PAINTED_SUN`: none for a higher sun, whose light is white already. */
-const moreAir = (elevation: number) => Math.max(0, airMass(elevation) - airMass(PAINTED_SUN));
+export const moreAir = (elevation: number) => Math.max(0, airMass(elevation) - airMass(PAINTED_SUN));
 
 /** The sky's own light against what it is at `PAINTED_SUN`. */
 const skyGives = (elevation: number) => Math.min(1, ((elevation + 2) / (PAINTED_SUN + 2)) ** 0.6);
@@ -109,7 +112,7 @@ const skyGives = (elevation: number) => Math.min(1, ((elevation + 2) / (PAINTED_
 const sunLeft = (elevation: number, pressure: number): Rgb => each((at) => Math.exp(-AIR[at] * moreAir(elevation) * pressure));
 
 /** How much the picture is brightened for the light that is left half way up a storm. */
-const opened = (elevation: number) => brightness(sunLeft(elevation, 0.6)) ** -EXPOSURE;
+export const opened = (elevation: number) => brightness(sunLeft(elevation, 0.6)) ** -EXPOSURE;
 
 /** A colour the cloud shader reads before it exposes it, from the one it is to come out as. */
 const unexposed = (shown: number) => -Math.log(1 - Math.min(shown, 0.98)) / 2.4;
@@ -123,8 +126,11 @@ uniform vec3 uSunAir;
 uniform vec3 uSkyTone;
 uniform vec3 uSkyHaze;
 uniform vec3 uHazeGlow;
+/** How high the earth's own shadow reaches, km, and how far over and under that it goes soft: below the ground by day. */
+uniform vec3 uEarthShade;
 vec3 sunlightAt(float heightKm) {
-  return SUNLIGHT * uSunGain * exp(-uSunAir * exp(-heightKm / ${AIR_KM}.0));
+  float over = smoothstep(-uEarthShade.y, uEarthShade.y, heightKm - uEarthShade.x);
+  return SUNLIGHT * uSunGain * over * exp(-uSunAir * exp(-heightKm / ${AIR_KM}.0));
 }
 /** A cloud so far off goes the colour of the horizon behind it. */
 vec3 hazedSky(vec3 colour, float towardSun) {
@@ -175,6 +181,7 @@ function lightFrom(sun: SunPlace, way: readonly [number, number, number] = sunwa
       uSkyTone: skyTone,
       uSkyHaze: each((at) => (PAINTED_HAZE[at] * unexposed(fog[at])) / unexposed(painted[at])),
       uHazeGlow: [0.34 * low, 0.13 * low, 0],
+      uEarthShade: [-10, 1, 0],
     },
     sky: {
       "sky-color": hexOf(overhead),

@@ -16,10 +16,12 @@ import {
   EARTH_CIRCUMFERENCE_M,
 } from "../lib/studio/flight/deckShape";
 import { flightLight } from "../lib/studio/flight/light";
+import type { NightLight } from "../lib/studio/flight/night";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
 import { apply, compile, depthRangeSet, invert, multiply, screenRect, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
+import { makeNightPass, type NightPass } from "./nightPass";
 import { VERTICAL_SCALE } from "./terrain";
 
 /*
@@ -983,6 +985,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
    */
   let aside: { framebuffer: WebGLFramebuffer; picture: WebGLTexture; depth: WebGLRenderbuffer; width: number; height: number } | false | null = null;
   let tried = false;
+  /** Twilight, the moon and the stars, made the first time a flight has them. */
+  let night: NightPass | null = null;
   /** Whether the clouds are being drawn into that picture now: between `begin` and `end`. */
   let begun = false;
   /**
@@ -1169,6 +1173,12 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         const length = Math.hypot(...ray) || 1;
         return ray.map((part) => part / length);
       });
+      if (flightLight.now.night) {
+        night ??= makeNightPass(context);
+        const { drawingBufferWidth: dots, canvas } = context;
+        night.draw(flightLight.now as NightLight, new Float32Array(rays), main, dots / ((canvas as HTMLCanvasElement).clientWidth || dots));
+        return;
+      }
       const { toward: [east, north, up], disc, band } = flightLight.now;
       const length = Math.hypot(east, north, up);
       context.useProgram(sunProgram);
@@ -1420,6 +1430,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (noise) context.deleteTexture(noise);
       noise = null;
       shadows.dispose();
+      night?.dispose();
       drop();
       context.deleteProgram(sunProgram);
       context.deleteProgram(layProgram);
