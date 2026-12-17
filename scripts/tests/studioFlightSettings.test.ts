@@ -32,10 +32,14 @@ test("a first flight has the satellite's clouds off, and they are kept once swit
   assert.equal(readSettings(JSON.stringify({ satelliteClouds: 1 })).satelliteClouds, false);
 });
 
-test("a first flight has the painted sun and no cloud shadows, each kept once switched on", () => {
-  for (const key of ["realSun", "cloudShadows"] as const) {
-    assert.equal(DEFAULT_SETTINGS[key], false);
-    assert.equal(readSettings(JSON.stringify({ satelliteClouds: true }))[key], false);
-    assert.equal(readSettings(JSON.stringify({ [key]: true }))[key], true);
-  }
+test("a first flight has the painted sun, kept once switched on", () => {
+  assert.equal(DEFAULT_SETTINGS.realSun, false);
+  assert.equal(readSettings(JSON.stringify({ satelliteClouds: true })).realSun, false);
+  assert.equal(readSettings(JSON.stringify({ realSun: true })).realSun, true);
+});
+
+test("a first flight has cloud shadows on, kept once switched off", () => {
+  assert.equal(DEFAULT_SETTINGS.cloudShadows, true);
+  assert.equal(readSettings(JSON.stringify({ satelliteClouds: true })).cloudShadows, true);
+  assert.equal(readSettings(JSON.stringify({ cloudShadows: false })).cloudShadows, false);
 });

@@ -43,7 +43,7 @@ export interface FlightSettings {
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
-  radarBeams: false, satelliteClouds: false, realSun: false, cloudShadows: false, musicVolume: 1, soundVolume: 1, fineClouds: false,
+  radarBeams: false, satelliteClouds: false, realSun: false, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
   realNight: false, reuseClouds: false,
 };
 
