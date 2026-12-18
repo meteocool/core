@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  CLOUD_RAYS_MOST, cloudPointShare,
   DESKTOP_RADAR_TILE_CACHE, HANDHELD_RADAR_TILES, HANDHELD_RADAR_TILE_CACHE, RADAR_TILE_BYTES, decodeAheadParallel, decodeWorkers,
   decodedTileBytes,
   drapeAnchor, frameTextureBytes, mapPixelRatio, radarTileCache, tileBytes, uploadAheadSteps, uploadsPerFrame,
@@ -77,4 +78,13 @@ test("the frame layer keeps less in textures on a phone than the radar layers ke
   assert.ok(uploadsPerFrame(true) < uploadsPerFrame(false));
   assert.equal(uploadAheadSteps(true), 1, "a phone's budget has room for one frame more than shown and asked for");
   assert.ok(uploadAheadSteps(false) > uploadAheadSteps(true));
+});
+
+test("a flight's clouds are drawn with no more rays than a 1440p screen has points", () => {
+  assert.equal(cloudPointShare(1512, 982), 1);
+  assert.equal(cloudPointShare(2560, 1440), 1);
+  const share = cloudPointShare(3840, 2160);
+  assert.ok(Math.abs(share - 2 / 3) < 1e-9);
+  assert.ok(Math.abs(3840 * share * 2160 * share - CLOUD_RAYS_MOST) < 1);
+  assert.equal(cloudPointShare(0, 0), 1);
 });

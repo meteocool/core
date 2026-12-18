@@ -282,3 +282,17 @@ export function volumeTextureBytes(
   const voxels = !volume.tile ? BOX_VOXELS : volume.tile[0] === 10 ? TILE_VOXELS : CORE_VOXELS;
   return voxels * bytesPerVoxel(quantity, volume.velocity_site);
 }
+
+/** The most rays a flight's clouds are marched with in a frame: a 2560 by 1440 screen's points. */
+export const CLOUD_RAYS_MOST = 2560 * 1440;
+
+/**
+ * The share of a screen's points, each way, that a flight's clouds are drawn
+ * at: all of them up to `CLOUD_RAYS_MOST`, and on a larger view as many as
+ * come to that. Cloud is soft, and a 4K screen at its own size asked for five
+ * times a laptop's rays to show little more.
+ */
+export function cloudPointShare(width: number, height: number): number {
+  const points = width * height;
+  return points > CLOUD_RAYS_MOST ? Math.sqrt(CLOUD_RAYS_MOST / points) : 1;
+}

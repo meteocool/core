@@ -38,7 +38,7 @@ import { darkTheme, lightTheme } from "../layers/base";
 import { volumeCollection, footprintCollection } from "../lib/cellExtrusions";
 import { loadCutaway, loadVelocity, VolumeGone } from "../lib/cellCutaway";
 import {
-  bytesPerVoxel, drapeAnchor, flightDrapeBytes, HANDHELD_DRAPE_SIZE, HANDHELD_TILE_CACHE_ZOOM_LEVELS, isHandheld,
+  bytesPerVoxel, cloudPointShare, drapeAnchor, flightDrapeBytes, HANDHELD_DRAPE_SIZE, HANDHELD_TILE_CACHE_ZOOM_LEVELS, isHandheld,
   mapPixelRatio, volumeTextureBytes,
 } from "../lib/gpuBudget";
 import { REFLECTIVITY, showsVelocity } from "../lib/volumeVelocity";
@@ -3822,7 +3822,9 @@ export default class Cells3DCapability extends Capability {
   private applyCloudDetail(): void {
     const veil = this.flightWeather?.veil ?? 0;
     // Their own picture: a screen's point across at full sharpness, two of them at the least, whatever the map's pixels are.
-    const points = 0.45 + 0.55 * this.flightQuality;
+    // And no more rays than a large screen needs (`cloudPointShare`).
+    const view = this.gl?.getContainer();
+    const points = (0.45 + 0.55 * this.flightQuality) * cloudPointShare(view?.clientWidth ?? 0, view?.clientHeight ?? 0);
     const scale = points / (this.gl?.getPixelRatio() ?? 1);
     this.cloudsLayer?.setDetail(veil > 0.94 ? 0 : (0.55 + 0.45 * this.flightQuality) * (1 - 0.45 * veil), scale);
   }
