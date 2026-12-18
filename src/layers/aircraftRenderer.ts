@@ -563,8 +563,9 @@ vec3 painted(vec3 base, vec3 lit, float alpha) {
   float fresnel = 0.04 + 0.96 * pow(1.0 - across, 5.0);
   float wet = uSkin.z;
   vec3 skin = base * (lit + uFlash);
-  // The sky in the paint, more of it the more it is wet and the more it is seen edge on.
-  skin = mix(skin, reflectedSky(reflect(-eye, n)), clamp((0.05 + 0.5 * wet) * paint + fresnel * paint * 0.6, 0.0, 0.85));
+  // The sky in the paint, more of it the more it is wet and the more it is seen edge on. Little of it dry: white paint is
+  // white, and with more of the sky in it the hull is blue.
+  skin = mix(skin, reflectedSky(reflect(-eye, n)), clamp((0.02 + 0.5 * wet) * paint + fresnel * paint * mix(0.28, 0.6, wet), 0.0, 0.85));
   // The sun's glint, sharper and fiercer on a hull that is dry.
   float shine = mix(70.0, 260.0, wet);
   float glint = pow(max(dot(n, normalize(normalize(uSunView) + eye)), 0.0), shine) * (shine + 8.0) / 60.0;
