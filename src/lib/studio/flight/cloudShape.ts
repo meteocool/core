@@ -16,6 +16,12 @@ export const CLOUD_SHAPE = {
   lidKm: 12.6,
   /** How far slow noise pushes the cloud to the side of its echo, km at most either way. */
   driftKm: 3.4,
+  /**
+   * How fast a storm's puffs well up, km a second: a puff takes some three
+   * minutes to rise its own height, which is seen only by watching. Faster
+   * and the cloud is smoke.
+   */
+  riseKmS: 0.014,
 } as const;
 
 /** A sky's lengths: either set. */
@@ -156,4 +162,18 @@ const float ANVIL_SPREAD_KM = ${shape.anvilSpreadKm.toFixed(2)};
 const float LID_KM = ${shape.lidKm.toFixed(2)};
 /** How far slow noise pushes the cloud to the side of its echo, km at most either way. */
 const float DRIFT_KM = ${shape.driftKm.toFixed(2)};
+/** How far into the flight it is, seconds (\`CloudsLayer.setDeckClock\`): 0 for a sky that stands still. */
+uniform float uSkyClock;
+/** How fast a storm's puffs well up, km a second. */
+const float RISE_KM_S = ${shape.riseKmS.toFixed(4)};
+/**
+ * A place in the world as the noise that shapes a cloud is read for it now:
+ * lower as the flight goes on, \`pace\` times as fast as the puffs rise, so
+ * that what is read there wells up. Only the made-up shape moves: the echo
+ * stays where the radar saw it, and the noise in the world's frame, so two
+ * scans of a storm still share theirs.
+ */
+vec3 welling(vec3 w, float pace) { return vec3(w.xy, w.z - RISE_KM_S * pace * uSkyClock); }
+/** How far the tops have heaved by now, in cells of the noise that says where they stand higher: one in some four minutes. */
+float heaved() { return 0.2 * RISE_KM_S * uSkyClock; }
 `;

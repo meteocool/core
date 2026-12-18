@@ -104,10 +104,14 @@ float scatter(vec3 p) {
   return min(sqrt(nearest), 1.0);
 }
 
-/** Puffs: 1 in the middle of one, 0 in the creases between. Three kilometres across, with ones of half that on them. */
+/**
+ * Puffs: 1 in the middle of one, 0 in the creases between. Three kilometres
+ * across, with ones of half that on them, welling up slowly and the small
+ * ones faster, so they are never the same cloud twice.
+ */
 float puffs(vec3 w) {
-  float large = 1.0 - scatter(w * vec3(0.32, 0.32, 0.42));
-  float small = 1.0 - scatter(w * vec3(0.62, 0.62, 0.8) + 11.0);
+  float large = 1.0 - scatter(welling(w, 1.0) * vec3(0.32, 0.32, 0.42));
+  float small = 1.0 - scatter(welling(w, 1.6) * vec3(0.62, 0.62, 0.8) + 11.0);
   return 0.64 * large + 0.36 * small;
 }
 
@@ -145,7 +149,7 @@ float skyDensity(vec3 p, vec2 field) {
   vec3 w = worldKm(p);
   // Where the cloud stands, pushed a kilometre or two this way and that by
   // slow noise, differently at each height: a wall of echo becomes bulges.
-  vec3 slow = w * vec3(0.17, 0.17, 0.3);
+  vec3 slow = welling(w, 0.3) * vec3(0.17, 0.17, 0.3);
   vec2 drift = vec2(noise3(slow + 3.1), noise3(slow + 17.7)) - 0.5;
   vec3 from = p - vec3(drift * DRIFT_KM, 0.0) / uExtentKm;
   // High up a storm's top has nowhere to go but out: an anvil, a sheet
@@ -179,13 +183,13 @@ float skyDensity(vec3 p, vec2 field) {
   float puff = puffs(w);
   lastPuff = puff;
   // Turrets: stretches a few kilometres across where the top stands higher, and lower between.
-  float turret = (noise3(vec3(w.xy * 0.13, 5.0)) - 0.5) * (1.0 - sheet);
+  float turret = (noise3(vec3(w.xy * 0.13, 5.0 + heaved())) - 0.5) * (1.0 - sheet);
   // The field read where the puff pushes it from: tops and sides stand out where a puff is, and sink in the creases.
   vec2 pushed = sampleField(from - (puff - 0.44 + 0.9 * turret) * swell);
   float body = smoothstep(uLow - 10.0, uHigh - 2.0, max(pushed.x, spread)) * max(pushed.y, sheet);
   if (body <= 0.0) return rain;
   // Its edge eaten by the creases, and a little by finer ones; its inside left whole.
-  float eaten = 0.6 * (1.0 - puff) + 0.1 * (1.0 - noise3(w * 1.7));
+  float eaten = 0.6 * (1.0 - puff) + 0.1 * (1.0 - noise3(welling(w, 1.0) * 1.7));
   // An anvil is drawn out, not heaped up: long fibres in place of puffs, and an edge that thins away.
   eaten = mix(eaten, 0.34 * (1.0 - noise3(vec3(w.x * 0.22, w.y * 0.9, 4.0))) + 0.16 * (1.0 - puff), sheet);
   // Weak echo is the thin part of a storm: a sheet of cloud, not a tower of it.
@@ -223,7 +227,7 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   // stands; and a puff has a side towards the sun and one away from it, told
   // by whether there is more of it that way: the relief of a cumulus.
   // (Told by a plain noise the size of the puffs, which is near enough and a quarter of the work of asking them again.)
-  vec3 here = worldKm(p) * vec3(0.32, 0.32, 0.42);
+  vec3 here = welling(worldKm(p), 1.0) * vec3(0.32, 0.32, 0.42);
   float away = noise3(here + sun * 0.22) - noise3(here);
   float crease = mix(0.18, 1.0, smoothstep(0.25, 0.78, lastPuff)) * clamp(1.0 - away * 3.4, 0.3, 1.15);
   vec3 colour = sunlightAt(heightKm) * sunlit * crease * (1.08 + 1.6 * rim) + ambient * (0.3 + 0.28 * crease);

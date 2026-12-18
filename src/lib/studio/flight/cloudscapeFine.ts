@@ -286,13 +286,16 @@ float scatter(vec3 p) { return textureLod(uNoise, p * ${SCATTER}, 0.0).g; }
  */
 float puffs(vec3 w) {
   // Round on top and sharp between, as heads of cauliflower are, and not cones: by the square of how far the middle is.
-  float large = scatter(w * vec3(0.32, 0.32, 0.48));
-  float small = scatter(w * vec3(0.62, 0.62, 0.93) + 11.0);
+  // Welling up slowly, the small ones faster than the large: never the same cloud twice.
+  float large = scatter(welling(w, 1.0) * vec3(0.32, 0.32, 0.48));
+  float small = scatter(welling(w, 1.6) * vec3(0.62, 0.62, 0.93) + 11.0);
   return 1.0 - 0.64 * large * large - 0.36 * small * small;
 }
 
 /** Fine billows, 0 in a crease to 1 in the middle of one: ${((DETAIL_KM / DETAIL_CELLS) * 1000).toFixed(0)} m across, with ones of a half and a quarter of that on them. */
-float skyDetail(vec3 w) {
+float skyDetail(vec3 at) {
+  // Carried up with the puffs they are on.
+  vec3 w = welling(at, 1.0);
   float billow = 1.0 - textureLod(uNoise, w * vec3(1.0, 1.0, 1.5) * ${DETAIL}, skyLod).b;
   float rounded = 1.0 - billow * billow;
   // Close by, smaller ones on those: the same, four times as fine, as much of them as a pixel shows.
@@ -357,10 +360,10 @@ float skyDensity(vec3 p, vec2 field) {
   vec3 w = worldKm(p);
   // Where the cloud stands, pushed a kilometre or two this way and that by
   // slow noise, differently at each height: a wall of echo becomes bulges.
-  vec2 drift = skyNoises(w * vec3(0.17, 0.17, 0.3) + 3.1) - 0.5;
+  vec2 drift = skyNoises(welling(w, 0.3) * vec3(0.17, 0.17, 0.3) + 3.1) - 0.5;
   vec3 from = p - vec3(drift * DRIFT_KM, 0.0) / uExtentKm;
   // And by a quicker one, a mile from bulge to bulge: an echo read between few beams stands in columns, the same from its foot to its top.
-  vec2 bulge = skyNoises(w * vec3(0.55, 0.55, 0.75) + 7.7) - 0.5;
+  vec2 bulge = skyNoises(welling(w, 0.6) * vec3(0.55, 0.55, 0.75) + 7.7) - 0.5;
   from.xy -= bulge * (${BULGE_KM} * (1.0 - skySheet(w.z))) / uExtentKm.xy;
   // How much of an anvil this height is, and how much anvil lies here: blown out from the echo, and worked out before.
   float sheet = skySheet(w.z);
@@ -390,7 +393,7 @@ float skyDensity(vec3 p, vec2 field) {
   if (low) {
     // The rain's outline as soft as the cloud's, and pushed about as it is: read as it was measured, it hangs in boxes.
     falling = skyFieldAt(from, skyLodOf(1.0));
-    lie = skyNoises(vec3(w.xy * 0.2, 1.7));
+    lie = skyNoises(vec3(w.xy * 0.2, 1.7 + heaved()));
     float base = BASE_KM + 0.3 * (lie.x - 0.5);
     above = smoothstep(base - 0.1, base + 0.45, w.z);
     if (above < 1.0) {
@@ -422,7 +425,7 @@ float skyDensity(vec3 p, vec2 field) {
 
   float puff = puffs(w);
   lastPuff = puff;
-  if (!low) lie = skyNoises(vec3(w.xy * 0.2, 1.7));
+  if (!low) lie = skyNoises(vec3(w.xy * 0.2, 1.7 + heaved()));
   // Turrets: stretches a few kilometres across where the top stands higher, and lower between.
   float turret = (lie.y - 0.5) * (1.0 - sheet);
   // The field read where the puff pushes it from: tops and sides stand out where a puff is, and sink in the creases.

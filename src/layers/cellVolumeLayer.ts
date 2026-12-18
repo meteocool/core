@@ -2111,7 +2111,7 @@ export interface CloudsLayer extends CustomLayerInterface {
    * in a flight, and even with no storm to draw.
    */
   setDeck(deck: CloudDeck | null, stationM: number): void;
-  /** How far into the flight it is, seconds: what the deck's shapes have drifted and billowed by. */
+  /** How far into the flight it is, seconds: what the deck's shapes have drifted and billowed by, and a scenic sky's puffs welled up (its `uSkyClock`). */
   setDeckClock(seconds: number): void;
   /**
    * March the clouds in this share of their usual steps, 1 down to a half
@@ -3362,7 +3362,7 @@ export function makeCloudsLayer(
     setDeckClock(seconds) {
       if (seconds === deckSeconds) return;
       deckSeconds = seconds;
-      if (deck && map?.getContainer().isConnected) map.triggerRepaint();
+      if ((deck || scenicSky !== null) && map?.getContainer().isConnected) map.triggerRepaint();
     },
 
     setDetail(share, scale = 0.5) {
@@ -3504,6 +3504,9 @@ export function makeCloudsLayer(
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
       context.uniform1i(at("uStyle"), STYLE_INDEX[style]);
       context.uniform4f(at("uGlow"), glow[0], glow[1], glow[2], glow[3]);
+      // How long a scenic sky's puffs have welled up, where it has them do so.
+      const clockAt = at("uSkyClock");
+      if (clockAt !== null) context.uniform1f(clockAt, deckSeconds);
       if (program === scenicProgram) {
         for (const [name, value] of [["uSkySun", skyLight.toward], ...Object.entries(skyLight.uniforms)] as const) {
           context.uniform3f(at(name), value[0], value[1], value[2]);

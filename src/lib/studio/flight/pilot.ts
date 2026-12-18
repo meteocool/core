@@ -2040,7 +2040,7 @@ export class Pilot {
     ), [east, north, -down], altitude, this.baseKm * 1000);
   }
 
-  /** How long the deck's shapes have drifted, seconds: none of it for a reader who asked for less motion. */
+  /** How long the deck's shapes have drifted and the storms' puffs welled up, seconds: none of it for a reader who asked for less motion. */
   private deckSeconds(): number {
     return this.reducedMotion ? 0 : this.telemetry.time;
   }
@@ -2424,7 +2424,7 @@ export class Pilot {
     this.glare = struck > 0 ? Math.max(lightning.glare, struck) : lightning.glare;
     this.telemetry.flash = this.reducedMotion ? 0 : this.glare;
     const { rain, hail, ice } = this.telemetry;
-    if (this.deck) this.stage.moveCloudDeck(this.deckSeconds());
+    this.stage.moveCloudDeck(this.deckSeconds());
     this.stage.setFlightWeather({
       modelView: eye.modelView, fov: this.fov, eye: eye.at, travel: this.travel, air,
       rain, hail, ice,
