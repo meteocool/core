@@ -71,8 +71,17 @@ import { toggleFullscreen } from "../../fullscreen";
 import { airAt, noise, roughAir } from "./weather";
 import { advance, BLAST_FROM, broken, harmed, intact, shown, shudder, surfacesLost } from "./damage";
 import type { Damage, DamageEvent } from "./damage";
-import { boltPaths, FLASH_S, flicker, glare, THUNDER_M, thunderDelay } from "./lightning";
-import { chargeOf, daylightOf, wetted } from "./glass";
+import {
+  boltBrightness, boltPaths, boltThickness, buriedOf, CHARGE_ABOVE_BASE_M, CLOUD_FLASH_GLASS, FLASH_S, flicker, glare, LEADER_S, leaderReach, nearEye,
+  THROUGH_M, THUNDER_M, thunderDelay,
+} from "./lightning";
+import type { BoltForm, Through } from "./lightning";
+import { airframe, flexOf, step as flexStep } from "./airframe";
+import { vapourOf } from "./vapour";
+import { blend, DRY, fallingOf } from "./precipitation";
+import type { CellFlags, Falling } from "./precipitation";
+import { precipitationClassAt } from "./precipitationNow";
+import { chargeOf, daylightOf, glassWeather, glazed, wetted } from "./glass";
 import { bestScore, FEATS, keepBest, landedScore, NO_SCORE, scored, synced } from "./score";
 import { Sharpness } from "./sharpness";
 import type { Feat, FlightScore } from "./score";
@@ -82,6 +91,7 @@ import { alarmsOf, alarmStep, NO_ALARMS, silence, silencedOf } from "./alarms";
 import type { AlarmMemory } from "./alarms";
 import type { AircraftScreen, TrafficPass } from "../../../layers/aircraftLayer";
 import { toneLevel } from "../../../layers/aircraftRenderer";
+import type { AircraftEffects } from "../../../layers/aircraftRenderer";
 import { controlAlong, onQuad, touchAlong } from "./cockpit";
 import type { CockpitControl, CockpitPick, ScreenTouch } from "./cockpit";
 import { chartStorms } from "./efb";
@@ -511,8 +521,16 @@ export class Pilot {
   private travel: [number, number, number] = [0, 0, 0];
   /** How far the engines' fans are shown turned, degrees, round and round. */
   private fanAngle = 0;
-  /** Lightning under way: where, when it began (seconds flown), and whether it reaches the ground. */
-  private flashes: Array<{ lon: number; lat: number; born: number; seed: number; ground: boolean }> = [];
+  /** Lightning under way: where, when it began (seconds flown), whether it reaches the ground, and whether it goes through the aircraft. */
+  private flashes: Array<{ lon: number; lat: number; born: number; seed: number; ground: boolean; through: boolean }> = [];
+  /** What is falling at the aircraft, smoothed over a moment (precipitation.ts), and what it is worked out from: the radar's class and the nearest cell. */
+  private falling: Falling = DRY;
+  /** How much clear ice freezing rain has built up on the glass, 0 to 1 (glass.ts `glazed`). */
+  private glaze = 0;
+  private klass: number | null = null;
+  private cellFlags: CellFlags | null = null;
+  /** What a close strike has left on the eye, 0 to 1: it fades over a few seconds. */
+  private dazzle = 0;
   /** The strikes already seen, by when each struck: a strike flashes once. Null before the first look. */
   private struck: Set<number> | null = null;
   private thunder: Array<ReturnType<typeof setTimeout>> = [];
@@ -561,6 +579,8 @@ export class Pilot {
   private keysShownAtTakeoff = true;
   private stopped = false;
   private readonly reducedMotion = prefersReducedMotion();
+  /** How a metal airframe gives and rings (airframe.ts): stepped with the flight, bent by in the renderer. */
+  private readonly structure = airframe();
   /** What the flight borrowed of Studio, to give back. */
   private readonly before: { style: CloudStyle; peel: number; manual: boolean; fov: number; scan: number | null };
   private readonly look: { lon: number; lat: number; bearing: number };
@@ -1547,6 +1567,13 @@ export class Pilot {
       : input;
     for (let left = flown; left > 1e-6; left -= MAX_DT) state = step(state, asked, Math.min(left, MAX_DT), env);
     this.strain(state, floor, flown);
+    // Metal gives under what the flight asks of it; wood and wire do not, to see.
+    if (this.craft.structure.gives) {
+      flexStep(this.structure, {
+        load: state.loadFactor, vertical: env.gust.vertical, roll: env.gust.roll, slip: state.slip, speed: state.tas,
+        stress: this.damage.stress, flutter: this.damage.flutter, buffet: this.damage.buffet, onGround: state.onGround, still: this.reducedMotion,
+      }, flown);
+    }
     if (this.stormHazards) this.stormsAct(state, outflow, state.altitude - floor - this.standM, flown);
     // An autopilot does not fly a stall, nor a landing, nor an aircraft that has lost anything.
     if ((state.stalled || state.onGround || harmed(this.damage)) && this.autopilot !== null) this.act("autopilot", false);
@@ -1588,7 +1615,13 @@ export class Pilot {
     telemetry.temperature = air.temperature;
     // Ice takes a couple of minutes to cover the glass, and goes nearly as slowly once the aircraft is out of what made it.
     telemetry.frost = Math.min(1, Math.max(0, telemetry.frost + (air.icing > 0.05 ? air.icing / 150 : -1 / 110) * flown));
-    telemetry.wet = wetted(telemetry.wet, { ...air, cloud: Math.max(air.cloud, deck.cloud), tas: state.tas }, dt);
+    // Sleet is half water, and wets the glass nearly as rain does.
+    const wetting = Math.max(air.rain, this.falling.rain + this.falling.drizzle * 0.6 + this.falling.sleet * 0.7);
+    telemetry.wet = wetted(telemetry.wet, {
+      ...air, rain: wetting, cloud: Math.max(air.cloud, deck.cloud), tas: state.tas, glaze: this.falling.glaze,
+    }, dt);
+    this.glaze = glazed(this.glaze, this.falling.glaze, Math.max(this.falling.rain, this.falling.drizzle), dt);
+    this.falling = blend(this.falling, fallingOf({ air, klass: this.klass, cell: this.cellFlags }), 1 - Math.exp(-dt / 0.4));
     // The charge builds over a couple of seconds and goes a little faster; the light changes as fast as the cloud does.
     const charge = chargeOf(air, telemetry.flash);
     telemetry.charge += (charge - telemetry.charge) * (1 - Math.exp(-dt / (charge > telemetry.charge ? 2 : 1.2)));
@@ -2042,6 +2075,9 @@ export class Pilot {
     const seated = this.craft.deck && get(flightStatus).view === "cockpit";
     const due = Math.abs(telemetry.time - this.sectionAt) >= SECTION_EVERY_S || telemetry.section === null;
     if (this.sectioning || (seated && due) || (!seated && telemetry.section !== null)) this.applySection();
+    // What the radar says falls here: its class under the aircraft (fetched in the background) and the nearest cell's flags.
+    this.klass = precipitationClassAt(telemetry.state.lon, telemetry.state.lat);
+    this.cellFlags = this.stage.cellFlagsNear(telemetry.state.lon, telemetry.state.lat);
     this.lookForLightning();
   }
 
@@ -2151,12 +2187,34 @@ export class Pilot {
   private flashAt(lon: number, lat: number, born: number, seed: number, ground: boolean): void {
     const { state } = this.telemetry;
     if (this.flashes.length >= 4) this.flashes.shift();
-    this.flashes.push({ lon, lat, born, seed, ground });
-    // Thunder, when the sound of it has had time to arrive; from too far, there is none to hear.
+    // A strike the data puts right on the aircraft is one that goes through it.
     const away = distanceM(state.lon, state.lat, lon, lat);
+    this.flashes.push({ lon, lat, born, seed, ground, through: ground && !state.onGround && away < THROUGH_M });
+    // Thunder, when the sound of it has had time to arrive (the leader comes first); from too far, there is none to hear.
     if (away < THUNDER_M) {
-      this.thunder.push(setTimeout(() => this.sound?.strikeNear(away), Math.min(thunderDelay(away), 25) * 1000));
+      this.thunder.push(setTimeout(() => this.sound?.strikeNear(away), (Math.min(thunderDelay(away), 25) + LEADER_S) * 1000));
     }
+  }
+
+  /**
+   * Where a bolt through the aircraft goes in and comes out, metres east,
+   * north and up of where it strikes: in at the nose, out at a wing tip or
+   * the top of the fin (which of them, from the seed). Worked out flat, from
+   * the heading alone: a few metres either way is not seen.
+   */
+  private throughAircraft(north: number, east: number, seed: number): Through {
+    const { state } = this.telemetry;
+    const { wingTip, finTop } = this.craft.structure;
+    const heading = (state.heading * Math.PI) / 180;
+    const [forward, right] = [[Math.cos(heading), Math.sin(heading)], [-Math.sin(heading), Math.cos(heading)]];
+    // The aircraft is at minus the offset from it to the strike.
+    const place = ([ahead, aside, down]: Vec3, side = 1): Vec3 => [
+      -east + forward[1] * ahead + right[1] * aside * side, -north + forward[0] * ahead + right[0] * aside * side,
+      state.altitude - down / VERTICAL_SCALE,
+    ];
+    const way = seed % 3;
+    // The nose is as far ahead of the middle as the fin is behind it, near enough.
+    return { nose: place([-finTop[0], 0, 0]), exit: way === 0 ? place(finTop) : place(wingTip, way === 1 ? -1 : 1) };
   }
 
   /**
@@ -2176,18 +2234,36 @@ export class Pilot {
       const brightness = flicker(time - flash.born);
       if (brightness <= 0.01) continue;
       const [north, east] = flatOffset(state.lon, state.lat, flash.lon, flash.lat);
-      onGlass = Math.max(onGlass, brightness * glare(Math.hypot(north, east)));
+      const away = Math.hypot(north, east);
+      // One that reaches the ground is a bolt down to it, or through the aircraft; one that does not, a flash along inside the cloud.
+      const form: BoltForm = flash.through ? "through" : flash.ground ? "ground" : "cloud";
+      // A flash inside the cloud is a glow in it (the clouds' own light), and the cloud round it keeps most of it off the glass.
+      onGlass = Math.max(onGlass, brightness * glare(away) * (form === "cloud" ? CLOUD_FLASH_GLASS : 1));
       // In the cloud, some way over its base: where the charge is.
       const km = this.baseKm + 3.5;
       if (!glow || brightness > glow.brightness) glow = { lon: flash.lon, lat: flash.lat, km, brightness };
-      if (!flash.ground) continue;
-      for (const path of boltPaths(flash.seed, (this.baseKm + 1.2) * 1000)) {
+      // A bolt to the ground comes from up in the charge, kilometres over the base: from below the cloud most of it is above the eye.
+      const top = this.baseKm * 1000 + (flash.ground ? CHARGE_ABOVE_BASE_M : 3500);
+      const reveal = leaderReach(time - flash.born);
+      const thickness = boltThickness(away, form);
+      const through = flash.through ? this.throughAircraft(north, east, flash.seed) : undefined;
+      // Broken finer where it passes the eye, which is where the strike is from the aircraft's side of it.
+      const eye: Vec3 = [-east, -north, state.altitude];
+      for (const path of boltPaths(flash.seed, top, form, through).map((whole) => nearEye(whole, eye, flash.seed))) {
         bolts.push({
-          brightness,
-          points: path.map(([pe, pn, up]) => inAircraft(pose, [north + pn, east + pe, -(up - state.altitude) * VERTICAL_SCALE])),
+          brightness: brightness * boltBrightness(away, form),
+          points: path.points.map(([pe, pn, up]) => inAircraft(pose, [north + pn, east + pe, -(up - state.altitude) * VERTICAL_SCALE])),
+          along: path.along,
+          generation: path.generation,
+          taper: path.taper,
+          buried: buriedOf(path.points.map((point) => point[2]), this.baseKm * 1000, form),
+          reveal,
+          thickness,
         });
       }
     }
+    // A strike close by leaves a dark blotch on the eye that fades over a few seconds; none for a reader who asked for less motion.
+    this.dazzle = this.reducedMotion ? 0 : Math.max(this.dazzle * Math.exp(-this.dt / 2.5), onGlass > 0.35 ? onGlass : 0);
     return { bolts, glow, glare: onGlass };
   }
 
@@ -2238,6 +2314,20 @@ export class Pilot {
     // What has come off the aircraft, each piece where it has got to, and what burns (damage.ts): nothing for a whole one.
     const wrecked = shown(this.damage, state, this.craft.structure);
     if (wrecked && this.reducedMotion) wrecked.effects.calm = true;
+    // A metal airframe gives, and makes the air round it visible where it is damp, while it is whole.
+    const metal = this.craft.structure.gives;
+    const up = inAircraft(pose, [0, 0, -1]);
+    const flex = metal
+      ? flexOf(this.structure, { load: state.loadFactor, stress: this.damage.stress, flutter: this.damage.flutter, still: this.reducedMotion })
+      : undefined;
+    const effects: AircraftEffects | undefined = wrecked?.effects ?? (metal && !broken(this.damage) ? {
+      time: this.damage.clock, fires: [], blasts: [], air: [0, 0, 0], up,
+      vapour: vapourOf({
+        load: state.loadFactor, mach: this.telemetry.mach, speed: state.tas, flaps: state.flaps / FLAPS_MOST, thrust: state.spool,
+        humidity: Math.min(1, cloud + this.telemetry.wet * 0.3), rain: this.telemetry.rain,
+        height: this.telemetry.radarAltitude ?? Infinity, onGround: state.onGround,
+      }),
+    } : undefined);
     this.stage.setFlightCamera(pose, eye);
     // The fans with the engines: turning as fast as an eye follows, and smeared over the rest; winding down in a wreck.
     const fan = fanSpeed(state.spool, state.spool / IDLE_SPOOL, this.craft.fans);
@@ -2262,8 +2352,10 @@ export class Pilot {
       lightning: this.telemetry.flash,
       // And on the windows, where there are any, water, hail, St Elmo's fire and ice; the fire flickers, and is none for a reader who asked for less motion.
       glass: outside || !this.craft.deck ? undefined : {
-        time, speed: state.tas, wet: this.telemetry.wet, hail: this.telemetry.hail, charge: this.reducedMotion ? 0 : this.telemetry.charge,
+        time, speed: state.tas, wet: this.telemetry.wet, hail: Math.max(this.telemetry.hail, this.falling.hail),
+        charge: this.reducedMotion ? 0 : this.telemetry.charge,
         frost: this.telemetry.frost, crack: cracked(this.hailMet),
+        ...glassWeather(this.falling, this.glaze),
         // A device the flight has had to draw coarser gets coarser water too: a phone starts there, and earns the rest.
         fine: this.sharpness.quality >= GLASS_FINE_QUALITY,
       },
@@ -2276,6 +2368,12 @@ export class Pilot {
       cockpit: this.levers,
       fans: { angle: this.fanAngle, sweep: fan * FAN_EXPOSURE_S },
       ...wrecked,
+      effects,
+      // What is still on the hull gives; the renderer draws what has come off rigid.
+      flex,
+      up,
+      wet: this.telemetry.wet,
+      ice: this.telemetry.frost,
       lamps: lamps ? lampsShown(lamps) : undefined,
     }, outside || !this.craft.deck ? [] : this.screensNow());
     const sight = this.sight ?? (this.sight = {
@@ -2328,6 +2426,7 @@ export class Pilot {
       bolts: this.reducedMotion ? [] : lightning.bolts,
       veil: cloud,
       flash: this.telemetry.flash,
+      afterimage: outside ? 0 : this.dazzle,
       sky: this.telemetry.sky * toneLevel(light.craft.sky),
       // Trails form where the air is cold enough to freeze the exhaust at once, and show against clear sky.
       trails: { from: this.craft.exhausts, strength: Math.min(1, Math.max(0, (-38 - this.telemetry.temperature) / 6)) * (1 - cloud) },

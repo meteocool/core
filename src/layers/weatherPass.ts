@@ -60,10 +60,22 @@ const SHREDS = { count: 64, box: [170, 110, 70] as Vec3, size: 17 };
 /** How long a condensation trail is drawn, metres: as far back as it reads as one from beside the aircraft. */
 const TRAIL_M = 620;
 
-/** A lightning bolt: where it runs, in the aircraft's frame, and how bright it is this frame, 0 to 1. */
+/** One line of a lightning bolt: where it runs, in the aircraft's frame, and how bright it is this frame, 0 to 1. */
 export interface Bolt {
   points: Vec3[];
   brightness: number;
+  /** How far down the whole bolt each point is, 0 to 1 (lightning.ts `BoltPath.along`); evenly along the line where not said. */
+  along?: number[];
+  /** How many forks deep this line is: 0 the channel, then thinner. */
+  generation?: number;
+  /** How much of the bolt the leader has reached, 0 to 1: all of it where not said. */
+  reveal?: number;
+  /** How thick it is drawn against the middle, from how near it is: 1 where not said. */
+  thickness?: number;
+  /** How wide it is at each point against the channel, 0 to 1 (lightning.ts `BoltPath.taper`): 1 where not said. */
+  taper?: number[];
+  /** How far inside the cloud each point is, 0 to 1 (lightning.ts `buriedOf`): a glow there, not a line. None where not said. */
+  buried?: number[];
 }
 
 /** The weather to draw this frame. */
@@ -88,6 +100,8 @@ export interface WeatherView {
   /** How far cloud round the eye hides the world, 0 to 1; and lightning on the glass, 0 to 1. */
   veil: number;
   flash: number;
+  /** What a close strike leaves on the eye, 0 to 1: a dark blotch, fading. None where not said. */
+  afterimage?: number;
   /** How light the sky is, 0 to 1 (lib/studio/flight/glass.ts): the cloud round the eye is a storm's grey, not white, where it is dark. All of it where not said. */
   sky?: number;
   /** Condensation trails: where each begins, in the aircraft's frame, and how much of one there is, 0 to 1. */
@@ -194,35 +208,132 @@ void main() {
   colour = vec4(uColour.rgb * alpha, alpha);
 }`;
 
+/**
+ * The floats of a vertex of a bolt: from (3), to (3), corner (2), how far down at each end (2), forks deep (1),
+ * reveal, thickness, brightness (3), width at each end (2), how buried at each end (2).
+ */
+export const BOLT_FLOATS = 18;
+
 /* A bolt is a line of points; each stretch between two is a strip, widened in
-   the camera's frame so that it is as wide on the screen near as far. */
+   the camera's frame so that it is as wide on the screen near as far. It is
+   drawn from its stepped leader to its return stroke and its re-strikes: a
+   white-hot core laid over everything, a blue glow added round it and a
+   violet haze round that, mostly added light with a little tint laid over,
+   which is what lets it be seen against white cloud at all. Thicker and
+   brighter the nearer it is, the branches thinning to their tips; what is
+   inside the cloud is the haze alone, wider, and the cloud and rain between
+   the eye and it take their share. */
 const BOLT_VERTEX = `#version 300 es
 layout(location = 0) in vec3 aFrom;
 layout(location = 1) in vec3 aTo;
 layout(location = 2) in vec2 aCorner;
+layout(location = 3) in vec2 aSpan;
+layout(location = 4) in float aGeneration;
+layout(location = 5) in vec3 aLook;
+layout(location = 6) in vec2 aTaper;
+layout(location = 7) in vec2 aBuried;
 uniform mat4 uModelView;
 uniform mat4 uProjection;
 uniform float uWidth;
+// How much wider this layer is where the bolt is buried in cloud: 0 for the core.
+uniform float uSpread;
+// How thick the cloud and rain are round the eye, 0 to 1: they hide what is far.
+uniform float uVeil;
 out float vAcross;
+out float vDown;
+out float vReveal;
+out float vBright;
+out float vBuried;
+out float vClear;
 void main() {
   vec3 from = (uModelView * vec4(aFrom, 1.0)).xyz;
   vec3 to = (uModelView * vec4(aTo, 1.0)).xyz;
   vec3 at = mix(from, to, aCorner.x);
   vec3 side = normalize(cross(to - from, at) + vec3(1e-6, 0.0, 0.0));
-  at += side * aCorner.y * uWidth * max(-at.z, 1.0);
+  float buried = mix(aBuried.x, aBuried.y, aCorner.x);
+  float taper = max(mix(aTaper.x, aTaper.y, aCorner.x), 0.05);
+  at += side * aCorner.y * uWidth * aLook.y * taper * (1.0 + uSpread * buried) * max(-at.z, 1.0);
   vAcross = aCorner.y;
+  vDown = mix(aSpan.x, aSpan.y, aCorner.x);
+  vReveal = aLook.x;
+  // A thin branch is fainter as well as thinner.
+  vBright = aLook.z * mix(0.45, 1.0, taper);
+  vBuried = buried;
+  // The veil hides a bolt over about 1.5 km at its thickest.
+  vClear = exp(-uVeil * length(at) / 1500.0);
   gl_Position = uProjection * vec4(at, 1.0);
 }`;
 
 const BOLT_FRAGMENT = `#version 300 es
 precision highp float;
 in float vAcross;
+in float vDown;
+in float vReveal;
+in float vBright;
+in float vBuried;
+in float vClear;
 uniform vec4 uColour;
+// 0 for a sharp channel, 1 for a glow that fades out like a haze.
+uniform float uSoft;
+// 1 for the core, which is not seen at all where the cloud hides it; 0 for the glow round it, which is dimmed there only.
+uniform float uCore;
+// How much of what is behind it this layer covers: 0 adds its light, 1 lays it over.
+uniform float uCover;
 out vec4 colour;
 void main() {
-  float core = 1.0 - abs(vAcross);
-  colour = vec4(uColour.rgb, 1.0) * uColour.a * core * core;
+  // The leader has reached only so far down; beyond it there is nothing yet.
+  float reached = 1.0 - smoothstep(vReveal, vReveal + 0.04, vDown);
+  float across = abs(vAcross);
+  // A flat white-hot middle with a quick edge, or a haze that fades out.
+  float sharp = smoothstep(1.0, 0.35, across);
+  float haze = exp(-across * across * 4.0) * (1.0 - across);
+  float hidden = mix(0.35 * vBuried, vBuried, uCore);
+  float k = min(mix(sharp, haze, uSoft) * uColour.a * vBright * reached * (1.0 - hidden) * vClear, 1.0);
+  colour = vec4(uColour.rgb * k, k * uCover);
 }`;
+
+/**
+ * How much of a far bolt the air round the eye hides, 0 to 1: the cloud's
+ * veil, or what is falling (rain and hail, 0 to 1 each), whichever is
+ * thicker. Rain hides a bolt a few kilometres off by half; a cloud, by much
+ * more.
+ */
+export function boltVeil(veil: number, rain: number, hail = 0): number {
+  return Math.min(Math.max(veil, Math.min(0.6, (Math.max(rain, 0) + Math.max(hail, 0) * 0.8) * 0.35)), 1);
+}
+
+/**
+ * The layers a bolt is drawn in, outermost first: how wide against the distance (radians either side), how much of what is
+ * there it covers (0 adds light to it, 1 lays the colour over it), how soft, whether it is the core, how much wider where
+ * buried, the colour and strength. A haze that covered more would darken a bright sky round the bolt.
+ */
+const BOLT_LAYERS: ReadonlyArray<{
+  width: number; cover: number; soft: number; core: number; spread: number; colour: Vec3; strength: number;
+}> = [
+  { width: 0.05, cover: 0.25, soft: 1, core: 0, spread: 2.5, colour: [0.5, 0.4, 1], strength: 0.4 },
+  { width: 0.012, cover: 0, soft: 1, core: 0, spread: 3, colour: [0.55, 0.62, 1], strength: 0.6 },
+  { width: 0.0028, cover: 1, soft: 0, core: 1, spread: 0, colour: [1, 0.99, 1], strength: 1 },
+];
+
+/** The vertices of every stretch of the bolts, six to a stretch, `BOLT_FLOATS` each. */
+export function boltStrips(bolts: readonly Bolt[]): Float32Array {
+  const corners = [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]];
+  const stretches = bolts.reduce((sum, bolt) => sum + Math.max(bolt.points.length - 1, 0), 0);
+  const out = new Float32Array(stretches * 6 * BOLT_FLOATS);
+  let at = 0;
+  for (const { points, along, generation = 0, reveal = 1, thickness = 1, brightness, taper, buried } of bolts) {
+    for (let i = 0; i + 1 < points.length; i += 1) {
+      const span = [along?.[i] ?? i / (points.length - 1), along?.[i + 1] ?? (i + 1) / (points.length - 1)];
+      const widths = [taper?.[i] ?? 1, taper?.[i + 1] ?? 1];
+      const hidden = [buried?.[i] ?? 0, buried?.[i + 1] ?? 0];
+      for (const [toward, across] of corners) {
+        out.set([...points[i], ...points[i + 1], toward, across, ...span, generation, reveal, thickness, brightness, ...widths, ...hidden], at);
+        at += BOLT_FLOATS;
+      }
+    }
+  }
+  return out;
+}
 
 /* A condensation trail: a ribbon back from an engine, a strip to each of its
    stretches, widening and thinning as the exhaust spreads into the air. */
@@ -339,6 +450,21 @@ void main() {
   colour = vec4(sum * uThick, 0.0);
 }`;
 
+/** What a bright flash leaves on the eye: a dark blotch with a faint violet rim, where it was looked at. */
+const AFTERIMAGE_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vAt;
+uniform float uAmount;
+uniform float uAspect;
+out vec4 colour;
+void main() {
+  vec2 p = (vAt - vec2(0.12, 0.06)) * vec2(uAspect, 1.0);
+  float r = length(p);
+  float blot = uAmount * (1.0 - smoothstep(0.1, 0.75, r));
+  vec3 rim = mix(vec3(0.0, 0.02, 0.03), vec3(0.2, 0.06, 0.26), smoothstep(0.12, 0.5, r));
+  colour = vec4(rim * blot, blot * 0.92);
+}`;
+
 function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
   const program = gl.createProgram()!;
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
@@ -356,23 +482,6 @@ function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
 /** A length in a box, wrapped into it: `travel` grows for as long as a flight lasts, and a float does not. */
 const wrapped = (travel: Vec3, box: Vec3): Vec3 => [0, 1, 2].map((axis) => ((travel[axis] % box[axis]) + box[axis]) % box[axis]) as Vec3;
 
-/** The vertices of every stretch of the bolts, six to a stretch: where it starts, where it ends, and which corner. */
-export function boltStrips(bolts: readonly Bolt[]): Float32Array {
-  const corners = [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]];
-  const stretches = bolts.reduce((sum, bolt) => sum + Math.max(bolt.points.length - 1, 0), 0);
-  const out = new Float32Array(stretches * 6 * 8);
-  let at = 0;
-  for (const { points } of bolts) {
-    for (let i = 0; i + 1 < points.length; i += 1) {
-      for (const [along, across] of corners) {
-        out.set([...points[i], ...points[i + 1], along, across], at);
-        at += 8;
-      }
-    }
-  }
-  return out;
-}
-
 export interface WeatherPass {
   /** What is beyond the aircraft: drawn before it. And from the cockpit, everything. */
   draw(view: WeatherView): void;
@@ -380,6 +489,7 @@ export interface WeatherPass {
    * From outside, what goes past round the eye: drawn after the aircraft,
    * through its `range` (the near and far its lens draws it with), and
    * behind it where `depth` says its depth is there to be tested against.
+   * From the cockpit, only what the eye itself sees: the blotch a flash leaves.
    */
   drawNear(view: WeatherView, range: [number, number], depth: boolean): void;
   dispose(): void;
@@ -390,6 +500,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
   const wisp = compile(gl, WISP_VERTEX, WISP_FRAGMENT);
   const bolt = compile(gl, BOLT_VERTEX, BOLT_FRAGMENT);
   const wash = compile(gl, FULL_VERTEX, WASH_FRAGMENT);
+  const blotch = compile(gl, FULL_VERTEX, AFTERIMAGE_FRAGMENT);
   const trail = compile(gl, TRAIL_VERTEX, TRAIL_FRAGMENT);
   /* Made when first needed: only a flight with its lights on, in cloud, in the dark, needs it. */
   let glow: WebGLProgram | null = null;
@@ -401,12 +512,11 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
   const boltBuffer = gl.createBuffer()!;
   gl.bindVertexArray(boltArray);
   gl.bindBuffer(gl.ARRAY_BUFFER, boltBuffer);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
-  gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
-  gl.enableVertexAttribArray(2);
-  gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+  const stride = BOLT_FLOATS * 4;
+  for (const [location, size, offset] of [[0, 3, 0], [1, 3, 3], [2, 2, 6], [3, 2, 8], [4, 1, 10], [5, 3, 11], [6, 2, 14], [7, 2, 16]] as const) {
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset * 4);
+  }
   gl.bindVertexArray(null);
   const locations = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   const uniform = (of: WebGLProgram, name: string) => {
@@ -515,27 +625,6 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
       const modelView = new Float32Array(view.modelView);
       const projection = new Float32Array(perspective(view.fov, aspect, 0.3, 60_000));
 
-      // Lightning first: the furthest thing here, behind the rain it lights.
-      if (lit.length) {
-        gl.blendFunc(gl.ONE, gl.ONE);
-        gl.useProgram(bolt);
-        gl.uniformMatrix4fv(uniform(bolt, "uModelView"), false, modelView);
-        gl.uniformMatrix4fv(uniform(bolt, "uProjection"), false, projection);
-        gl.bindVertexArray(boltArray);
-        gl.bindBuffer(gl.ARRAY_BUFFER, boltBuffer);
-        for (const each of lit) {
-          const strips = boltStrips([each]);
-          gl.bufferData(gl.ARRAY_BUFFER, strips, gl.DYNAMIC_DRAW);
-          // Its glow, wide and faint, and the bolt itself in it.
-          for (const [wide, strength, colour] of [[0.011, 0.22, [0.6, 0.7, 1]], [0.0022, 1, [0.95, 0.97, 1]]] as const) {
-            gl.uniform1f(uniform(bolt, "uWidth"), wide);
-            gl.uniform4f(uniform(bolt, "uColour"), colour[0], colour[1], colour[2], strength * each.brightness);
-            gl.drawArrays(gl.TRIANGLES, 0, strips.length / 8);
-          }
-        }
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      }
-
       gl.bindVertexArray(empty);
       if (trailing) {
         gl.useProgram(trail);
@@ -549,13 +638,35 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
           gl.drawArrays(gl.TRIANGLES, 0, TRAIL_STRETCHES * 6);
         }
       }
-      // Cloud round the eye, over the world and the lightning in it; what is nearer than that goes past in front of it.
+      // Cloud round the eye, over the world; what is nearer than that goes past in front of it.
       gl.useProgram(wash);
       const veil = cloudColour(view.sky);
-      for (const [colour, strength] of [[veil, view.veil * 0.96], [[1, 1, 1], view.flash * 0.6]] as const) {
+      for (const [colour, strength] of [[veil, view.veil * 0.96], [[0.86, 0.89, 1], Math.min(view.flash, 1) * 0.72]] as const) {
         if (strength <= 0.003) continue;
         gl.uniform4f(uniform(wash, "uColour"), colour[0] * strength, colour[1] * strength, colour[2] * strength, strength);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      // Lightning over the cloud round the eye, which hides it as far as it is thick, and behind the rain it lights.
+      if (lit.length) {
+        const strips = boltStrips(lit);
+        gl.useProgram(bolt);
+        gl.uniformMatrix4fv(uniform(bolt, "uModelView"), false, modelView);
+        gl.uniformMatrix4fv(uniform(bolt, "uProjection"), false, projection);
+        gl.uniform1f(uniform(bolt, "uVeil"), boltVeil(view.veil, rain, hail));
+        gl.bindVertexArray(boltArray);
+        gl.bindBuffer(gl.ARRAY_BUFFER, boltBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, strips, gl.DYNAMIC_DRAW);
+        // A violet haze tinting what is there, a blue glow added in it, and the white-hot channel laid over both.
+        for (const layer of BOLT_LAYERS) {
+          gl.uniform1f(uniform(bolt, "uCover"), layer.cover);
+          gl.uniform1f(uniform(bolt, "uWidth"), layer.width);
+          gl.uniform1f(uniform(bolt, "uSoft"), layer.soft);
+          gl.uniform1f(uniform(bolt, "uCore"), layer.core);
+          gl.uniform1f(uniform(bolt, "uSpread"), layer.spread);
+          gl.uniform4f(uniform(bolt, "uColour"), ...layer.colour, layer.strength);
+          gl.drawArrays(gl.TRIANGLES, 0, strips.length / BOLT_FLOATS);
+        }
+        gl.bindVertexArray(empty);
       }
       if (lamps) lampsGlow(view, lamps, thick, aspect);
       if (past) goingPast(view, modelView, projection);
@@ -565,21 +676,32 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     },
 
     drawNear(view, range, depth) {
-      if (!view.outside) return;
-      if (view.rain <= 0.01 && view.hail <= 0.01 && view.ice <= 0.01 && view.wisps <= 0.01 && view.shreds <= 0.01) return;
+      const amount = Math.min(Math.max(view.afterimage ?? 0, 0), 1);
+      const near = view.outside && (view.rain > 0.01 || view.hail > 0.01 || view.ice > 0.01 || view.wisps > 0.01 || view.shreds > 0.01);
+      if (!near && amount <= 0.01) return;
       const aspect = begin();
-      if (depth) {
-        gl.enable(gl.DEPTH_TEST);
-        gl.depthFunc(gl.LEQUAL);
+      if (near) {
+        if (depth) {
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LEQUAL);
+        }
+        goingPast(view, new Float32Array(view.modelView), new Float32Array(perspective(view.fov, aspect, range[0], range[1])));
+        gl.disable(gl.DEPTH_TEST);
       }
-      goingPast(view, new Float32Array(view.modelView), new Float32Array(perspective(view.fov, aspect, range[0], range[1])));
-      gl.disable(gl.DEPTH_TEST);
+      // The dark blotch a close flash leaves on the eye, over the whole picture.
+      if (amount > 0.01) {
+        gl.bindVertexArray(empty);
+        gl.useProgram(blotch);
+        gl.uniform1f(uniform(blotch, "uAmount"), amount);
+        gl.uniform1f(uniform(blotch, "uAspect"), aspect);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
       gl.bindVertexArray(null);
       gl.depthMask(true);
     },
 
     dispose() {
-      for (const program of [streak, wisp, bolt, wash, trail, glow]) if (program) gl.deleteProgram(program);
+      for (const program of [streak, wisp, bolt, wash, blotch, trail, glow]) if (program) gl.deleteProgram(program);
       glow = null;
       gl.deleteVertexArray(empty);
       gl.deleteVertexArray(boltArray);

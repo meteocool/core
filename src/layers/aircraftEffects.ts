@@ -18,7 +18,14 @@
  * aircraft where it is nearer (aircraftRenderer.ts). A flame gives light
  * rather than hiding what is behind it, and smoke hides it: one blend does
  * both, each sprite saying how much of it is which.
+ *
+ * Beside what burns, the same sprites draw the air made visible round the
+ * aircraft (lib/studio/flight/vapour.ts) and fuel streaming from a torn
+ * wing. A sprite's `heat` says what it is: 0 to 2 soot, flame and white
+ * heat; below zero a kind of matter (-1 mist, -2 water spray, -3 fuel, -4
+ * warm air).
  */
+import { seen } from "../lib/studio/flight/vapour";
 import type { AircraftEffects } from "./aircraftRenderer";
 
 type Vec3 = [number, number, number];
@@ -43,11 +50,18 @@ const SWELL_S = 0.13;
 const FLASH_S = 0.3;
 const GLARE_FULL_M = 15;
 const GRAVITY = 9.81;
+/** What matter a sprite is of that is neither smoke nor fire: its `heat`, below zero. */
+export const MIST = -1;
+export const SPRAY = -2;
+export const FUEL = -3;
+export const HAZE = -4;
 
 const clamp = (value: number, low = 0, high = 1) => Math.min(Math.max(value, low), high);
 const smooth = (t: number) => { const c = clamp(t); return c * c * (3 - 2 * c); };
 /** A number from 0 to 1 that is always the same for the same `n`, and unlike its neighbours'. */
 const chance = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+/** How far a cycle of `period` seconds has got at `time`, 0 to 1. */
+const cycle = (time: number, period: number) => { const c = time / period; return c - Math.floor(c); };
 
 /**
  * How far something light has gone after `age` seconds in air moving at
@@ -104,6 +118,7 @@ export function effectSprites(effects: AircraftEffects, out: Float32Array): numb
   writing = out;
   room = Math.min(MAX_SPRITES, Math.floor(out.length / SPRITE_FLOATS));
   count = 0;
+  vapourSprites(effects);
 
   for (let number = 0; number < effects.fires.length; number++) {
     const { at, size, strength: asked, born } = effects.fires[number];
@@ -217,7 +232,34 @@ export function effectSprites(effects: AircraftEffects, out: Float32Array): numb
       }
     }
   }
+  leakSprites(effects);
   return count;
+}
+
+/** Whether there is anything at all for `effectSprites` to make: a drawn aircraft with none of it spends nothing on it. */
+export function effectsShown(effects: AircraftEffects): boolean {
+  return effects.fires.length > 0 || effects.blasts.length > 0 || (effects.vapour !== undefined && seen(effects.vapour))
+    || (effects.leaks?.length ?? 0) > 0;
+}
+
+/**
+ * The strongest light the aircraft makes of its own at this moment: where, in
+ * the effects' frame, and how bright, 0 to 1 (the skin facing it is lit by it);
+ * nothing where nothing burns.
+ */
+export function ownLight(effects: AircraftEffects): { at: Vec3; strength: number } | null {
+  let best: { at: Vec3; strength: number } | null = null;
+  const offer = (at: Vec3, strength: number) => {
+    if (strength > (best?.strength ?? 0.02)) best = { at, strength };
+  };
+  for (const { at, size, strength, born } of effects.fires) {
+    if (effects.time >= born) offer(at, clamp(strength * 0.35 + size * 0.05) * 0.8);
+  }
+  for (const { at, size, born } of effects.blasts) {
+    const age = effects.time - born;
+    if (age >= 0 && age < 3) offer(at, Math.min(1, size / GLARE_FULL_M) * (1 - age / 3) ** 1.5 * 0.9);
+  }
+  return best;
 }
 
 /** Where `effectSprites` writes its sprites, how many fit, and how many it has written: kept here, so that `put` is made once. */
@@ -262,6 +304,120 @@ function direction(n: number): Readonly<Vec3> {
   directed[1] = flat * Math.sin(round);
   directed[2] = z;
   return directed;
+}
+
+/** The air made visible, on the model's wings and behind it: see lib/studio/flight/vapour.ts for how much of each there is. */
+function vapourSprites(effects: AircraftEffects): void {
+  const air = effects.vapour;
+  if (!air) return;
+  const { time } = effects;
+  const flicker = (i: number) => 0.8 + 0.2 * chance(Math.floor(time * 9) + i * 3.1);
+  const sides = [-1, 1];
+  if (air.veil > 0.01) {
+    const n = 5;
+    for (const side of sides) {
+      for (let i = 0; i < n; i++) {
+        const y = 3.5 + (9.5 * (i + chance(i * 1.3 + side))) / n;
+        put(-1.3 - 0.28 * (y - 3), side * y, -0.25, 1.5, 1.8, 0, 0, MIST, 0.32 * air.veil * flicker(i + side), chance(i + 7 * side), 1, 0.6);
+      }
+    }
+  }
+  if (air.tips > 0.01) {
+    const n = 10;
+    for (const side of sides) {
+      for (let i = 0; i < n; i++) {
+        // A helix that unwinds behind the tip as it goes, thickening and fading.
+        const u = i / n;
+        const turn = u * 16 + time * 9 * side;
+        const radius = 0.15 + 0.7 * u;
+        put(
+          -5 - 46 * u, side * (16.3 - 1.4 * u) + Math.cos(turn) * radius, -0.4 + Math.sin(turn) * radius,
+          0.3 + 0.7 * u, 2.2, 0, 0, MIST, 0.55 * air.tips * (1 - u) ** 0.9, chance(i + side), 0.7, 0.4,
+        );
+      }
+    }
+  }
+  if (air.flaps > 0.01) {
+    const n = 4;
+    for (const side of sides) {
+      for (const edge of [4.6, 9.4]) {
+        for (let i = 0; i < n; i++) {
+          const u = i / n;
+          const turn = u * 11 + time * 7 * side + edge;
+          put(
+            -6.4 - 0.28 * (edge - 3) - 24 * u, side * edge + Math.cos(turn) * 0.3 * u, 0.2 + Math.sin(turn) * 0.3 * u,
+            0.25 + 0.5 * u, 2, 0, 0, MIST, 0.4 * air.flaps * (1 - u), chance(i + edge), 0.7, 0.4,
+          );
+        }
+      }
+    }
+  }
+  if (air.cone > 0.01) {
+    // A ring of cloud round the rear fuselage, ragged and shifting: the air gone past the speed of sound there.
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const round = (i / n) * Math.PI * 2 + time * 0.8;
+      const along = -9.5 - 2.5 * chance(i * 1.9) + Math.sin(time * 5 + i) * 0.25;
+      put(along, Math.cos(round) * 2.5, Math.sin(round) * 2.5, 0.9, 2.6, 0, 0, MIST, 0.4 * air.cone, chance(i), 1, 0.5);
+    }
+  }
+  if (air.mist > 0.01) {
+    const n = 5;
+    for (const side of sides) {
+      for (let i = 0; i < n; i++) {
+        const u = cycle(time * 0.9 + i / n, 1);
+        const y = 4 + 10 * chance(i * 2.7 + side);
+        put(
+          -5.2 - 0.28 * (y - 3) - 22 * u, side * y, -0.1 - 0.4 * u, 0.7 + 2.2 * u, 3, 0, 0,
+          MIST, 0.24 * air.mist * (1 - u) * smooth(u / 0.1), chance(i + 5 * side), 1, 0.5,
+        );
+      }
+    }
+  }
+  if (air.haze > 0.01) {
+    const n = 4;
+    for (const side of sides) {
+      for (let i = 0; i < n; i++) {
+        const u = cycle(time * 1.4 + i / n, 1);
+        put(-1.2 - 18 * u, side * 5.6, 2.1 - 0.4 * u, 0.7 + 1.6 * u, 2.5, 0, 0, HAZE, 0.16 * air.haze * (1 - u), chance(i + side * 3), 1, 0.2);
+      }
+    }
+  }
+  if (air.spray > 0.01) {
+    const n = 6;
+    for (const side of sides) {
+      for (let i = 0; i < n; i++) {
+        const u = cycle(time * 1.6 + i / n, 1);
+        put(
+          -3 - 14 * u, side * 3.6 + side * 1.6 * u, 4.1 - 3.2 * Math.sin(u * Math.PI) * (0.6 + 0.4 * chance(i)),
+          0.5 + 1.8 * u, 3, 0, 0, SPRAY, 0.5 * air.spray * (1 - u) ** 1.2, chance(i + side), 1, 0.4,
+        );
+      }
+    }
+  }
+}
+
+/** Fuel streaming off a torn wing, in a mist that the air takes away. */
+function leakSprites(effects: AircraftEffects): void {
+  if (!effects.leaks) return;
+  const { time, air, up } = effects;
+  for (const { at, size, born } of effects.leaks) {
+    const age = time - born;
+    if (age < 0 || !(size > 0)) continue;
+    const n = 9;
+    for (let j = 0; j < n; j++) {
+      const turn = age * 1.4 + j / n;
+      const u = turn - Math.floor(turn);
+      if (u / 1.4 > age) continue;
+      const seed = chance(born * 3.1 + j * 7.3 + Math.floor(turn));
+      put(
+        at[0] + air[0] * u * 0.5 - up[0] * u * u * 3 + (seed - 0.5) * size * 0.4,
+        at[1] + air[1] * u * 0.5 - up[1] * u * u * 3 + (chance(seed * 9) - 0.5) * size * 0.4,
+        at[2] + air[2] * u * 0.5 - up[2] * u * u * 3,
+        size * (0.2 + 0.9 * u), air[0] * 0.04, air[1] * 0.04, air[2] * 0.04, FUEL, 0.5 * (1 - u), seed, 1, 0.3,
+      );
+    }
+  }
 }
 
 const VERTEX = `#version 300 es
@@ -330,6 +486,18 @@ void main() {
   // The grain as round on a sprite drawn out as on a round one.
   vec2 q = vec2(vAt.x * vLong, vAt.y);
   float grain = noise(q * 2.3 + vSeed * 37.0) * 0.65 + noise(q * 5.1 - vSeed * 11.0) * 0.35;
+  if (vHeat <= -0.5) {
+    // Matter that is not smoke or fire: mist, spray, fuel, warm air. Tinted, lit from the sun side, and lighter for it.
+    float code = -vHeat;
+    float thick = smoothstep(0.0, 0.6, body + vGrain * (grain - 0.55) * 0.9) * smoothstep(0.0, 0.12, body);
+    vec3 tint = code < 1.5 ? vec3(0.93, 0.95, 0.98)
+      : (code < 2.5 ? vec3(0.86, 0.9, 0.94)
+      : (code < 3.5 ? vec3(0.9, 0.88, 0.8) : vec3(1.0, 0.9, 0.8)));
+    float a = thick * vOpacity;
+    // Warm air is hardly there: a shimmer, not a cloud.
+    colour = vec4(tint * (0.75 + 0.3 * dot(vAcross, uSun)) * a, a * (code > 3.5 ? 0.3 : 1.0));
+    return;
+  }
   // Billows eat into the edge; a plain glow just falls away.
   float density = smoothstep(0.0, 0.6, body + vGrain * (grain - 0.62) * 0.9) * smoothstep(0.0, 0.12, body);
   float alpha = density * vOpacity;

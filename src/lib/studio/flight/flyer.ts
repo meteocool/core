@@ -73,7 +73,7 @@ export const FLYER_STRUCTURE: Structure = {
     },
   },
   wingTip: [0, 6.1, 0.4], engine: null, finTop: [-2.6, 0, -0.95],
-  pieces: PIECES, lyingM: 0.4, burns: false, violent: { sink: 12, speed: [18, 40], slope: 35 },
+  pieces: PIECES, lyingM: 0.4, burns: false, gives: false, violent: { sink: 12, speed: [18, 40], slope: 35 },
 };
 
 /** The pilot's eye: lying on the lower wing left of the engine, the head up, the elevator ahead. */

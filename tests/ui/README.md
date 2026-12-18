@@ -56,6 +56,10 @@ A run never reaches a backend. `test.ts` gives every spec a page that:
   (`/v3/radar/us`, `us/colmax`, `us/echotop18`, `us/vil`) with a 404,
   written by hand: the recording is from before a backend served them, and
   a page that finds none draws Europe alone;
+- answers the precipitation types (`/v3/radar/classification`) with the 404
+  a backend gives before their first frame, written by hand: a flight asks
+  for them for what falls on its glass, and with none goes by the echo
+  alone. `precip-types.spec.ts` answers them itself;
 - answers `/v3/status` from `fixtures/api/GET_v3_status.json`, written by
   hand: every component `ok` for the recorded views, its times the
   recording's. `status.spec.ts` serves its own variants;

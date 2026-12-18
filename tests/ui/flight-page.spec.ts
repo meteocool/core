@@ -115,6 +115,35 @@ test("a flight's link takes off at once from where it says, and once it is over 
   await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
 });
 
+test("seen from outside and from the seat, the aircraft, its glass and the weather round it are drawn without a shader failing", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
+  test.setTimeout(240_000);
+  await noGeocoder(page);
+  await emptyAircraft(page);
+  // A shader that does not compile or link is thrown from the frame that first wants it, or said by the browser.
+  const failures: string[] = [];
+  page.on("pageerror", (error) => failures.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && /shader|program|GLSL|WebGL/i.test(message.text())) failures.push(message.text());
+  });
+  await page.goto(`/meteoair.html?${VIEW}&fly=50.4000,9.6000&hdg=090&alt=FL120&spd=280kt&view=outside`);
+  const deck = page.getByRole("region", { name: "Flight deck" });
+  await expect(deck).toBeVisible({ timeout: 150_000 });
+  await expect(deck).toHaveClass(/view-outside/);
+  await curtainUp(page);
+  // The hull's painted, giving skin is the outside view's; the glass and what is on it, the seat's. A few frames of each.
+  const flown = () => page.evaluate(() => (window as any).flightPilot.telemetry.time as number);
+  const from = await flown();
+  await expect.poll(flown, { timeout: 60_000 }).toBeGreaterThan(from + 0.3);
+  // Outside, then with nothing of the aircraft, then the seat.
+  await page.keyboard.press("KeyV");
+  await page.keyboard.press("KeyV");
+  await expect(deck).toHaveClass(/view-cockpit/);
+  const seated = await flown();
+  await expect.poll(flown, { timeout: 60_000 }).toBeGreaterThan(seated + 0.3);
+  expect(failures).toEqual([]);
+});
+
 test("a moment shared with a storm cut open opens on that storm cut open, the cut where it stood", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
   // Two flights, each with the 3D map's first bring-up.

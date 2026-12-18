@@ -17,7 +17,7 @@
  *
  * Pure: what chance there is comes in as numbers, so the tests can say.
  */
-import { flicker } from "./lightning";
+import { flicker, LEADER_S } from "./lightning";
 
 /** In the most charged air, a strike about this often, seconds. */
 export const STRIKE_EVERY_S = 120;
@@ -48,7 +48,8 @@ function chance(seed: number, n: number): number {
  */
 export function strikeNow(age: number, seed: number): { flash: number; dark: boolean } {
   if (!(age >= 0)) return { flash: 0, dark: false };
-  const flash = age < 0.05 ? 1 : flicker(age - 0.05);
+  // It has struck already: no leader to wait for, only the strokes after it.
+  const flash = age < 0.05 ? 1 : flicker(age - 0.05 + LEADER_S);
   if (age >= SCREENS_OUT_S) return { flash, dark: false };
   const slot = Math.floor(age * 12);
   const darkness = 0.95 * (1 - age / SCREENS_OUT_S) ** 1.5;

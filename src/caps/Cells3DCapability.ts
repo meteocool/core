@@ -1,6 +1,7 @@
 import { Map as OlMap } from "ol";
 import { toLonLat, fromLonLat } from "ol/proj";
 import { circular as circularPolygon } from "ol/geom/Polygon";
+import type { CellFlags } from "../lib/studio/flight/precipitation";
 import type Point from "ol/geom/Point";
 import type BaseLayer from "ol/layer/Base";
 import type {
@@ -3753,6 +3754,20 @@ export default class Cells3DCapability extends Capability {
       speed: cell.speed_kmh === null || cell.speed_kmh === undefined ? null : cell.speed_kmh / 3.6,
       hail: cell.hail_flag > 0,
     }));
+  }
+
+  cellFlagsNear(lon: number, lat: number): CellFlags | null {
+    const support = this.flightSupport;
+    if (!support) return null;
+    let best: CellFlags | null = null;
+    for (const cell of this.cells) {
+      const distanceKm = support.distanceM(lon, lat, cell.lon, cell.lat) / 1000;
+      // The weather of a cell reaches a little past its ellipse, and never less than a few km.
+      const reachKm = Math.max(((cell.ellipse_major_km ?? 0) / 2) * 1.3, 5);
+      if (distanceKm > reachKm * 2 || (best !== null && distanceKm / reachKm >= best.distanceKm / best.reachKm)) continue;
+      best = { hail: cell.hail_flag, heavyRain: cell.heavy_rain_flag > 0, gustKmh: cell.gust_kmh ?? 0, distanceKm, reachKm };
+    }
+    return best;
   }
 
   stormTiles(): StormTileInfo[] {

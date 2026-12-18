@@ -15,6 +15,7 @@ import { currentLocale, t } from "../../locale/t";
 import {
   keyframeAt, orbitScene, pairsOf, sample, SCAN_SECONDS, scansOf, timelapseScene, withKeyframe, withoutKeyframe,
 } from "./scene";
+import type { CellFlags } from "./flight/precipitation";
 import type { Moment, Scene, SceneState, StudioCamera } from "./scene";
 import { viewCamera } from "./camera";
 import type { ViewName } from "./camera";
@@ -215,6 +216,8 @@ export interface Stage {
   groundElevation(lon: number, lat: number): number | null;
   /** Every listed volume, for the flight to aim at and chart. */
   stormTiles(): StormTileInfo[];
+  /** The tracked storm cell whose weather the place is most in, with its flags (hail, heavy rain, gusts); null where none reaches it. */
+  cellFlagsNear(lon: number, lat: number): CellFlags | null;
   /** The reflectivity at a point from the volumes held, dBZ; null where none reaches. */
   reflectivityAt(lon: number, lat: number, altitude: number): number | null;
   /** When the newest strike within `km` of a point struck, ms since the epoch; null with none recent. */

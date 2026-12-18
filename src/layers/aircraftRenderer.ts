@@ -28,11 +28,13 @@
  */
 import { BREAKS, cockpitDrives, multiplyInto, parseModel, PartPoser, pieceOf, PIECES, piecesOf, spins, VERTEX_BYTES, WARP_PAST } from "../lib/studio/flight/model";
 import type { AircraftModel, CockpitDrive, CockpitPose, PartPositions } from "../lib/studio/flight/model";
-import { blastGlare, makeEffectsPass } from "./aircraftEffects";
+import { blastGlare, effectsShown, makeEffectsPass, ownLight } from "./aircraftEffects";
 import type { EffectsPass } from "./aircraftEffects";
 import { perspectiveInto } from "../lib/studio/flight/view";
 import { cloudColour, windowPanes } from "../lib/studio/flight/glass";
 import type { WindowPane } from "../lib/studio/flight/glass";
+import type { Flex } from "../lib/studio/flight/airframe";
+import type { Vapour } from "../lib/studio/flight/vapour";
 import type { Vec3 } from "../lib/studio/flight/view";
 import { fetchAsset, forgetAsset } from "../lib/studio/flight/assets";
 import type { AircraftFiles } from "../lib/studio/flight/assets";
@@ -124,6 +126,17 @@ export interface AircraftView {
    * round it. None where not said.
    */
   lamps?: LampsShown;
+  /**
+   * How a metal airframe gives, in the aircraft's frame
+   * (lib/studio/flight/airframe.ts); rigid where not said, and for what has
+   * come off.
+   */
+  flex?: Flex;
+  /** Which way is up in the aircraft's frame, a unit vector: what the paint reflects the sky from. Straight up where not said. */
+  up?: Vec3;
+  /** How wet the hull is, and how iced its leading edges, 0 to 1 each; dry and clear where not said. */
+  wet?: number;
+  ice?: number;
 }
 
 /**
@@ -142,6 +155,13 @@ export interface CockpitGlass {
   frost?: number;
   /** How cracked the windshield's outer pane is from hail (lib/studio/flight/hazards.ts), 0 to 1; whole where not said. */
   crack?: number;
+  /** Snow stuck to the glass, and rain frozen on it, 0 to 1 each; none where not said. */
+  snow?: number;
+  glaze?: number;
+  /** The hail's stones across, millimetres: how large its bursts are; 10 where not said. */
+  hailMm?: number;
+  /** How large the drops are against rain's: under 1 for drizzle's fine ones, over 1 for heavy rain's; 1 where not said. */
+  drop?: number;
   /** Water drawn in full, or more cheaply for a device that is short of frames; in full where not said. */
   fine?: boolean;
 }
@@ -166,6 +186,10 @@ export interface AircraftEffects {
   up: Vec3;
   /** Without a blast's flash, on the picture and on the aircraft: for a reader who has asked for less motion. With it where not said. */
   calm?: boolean;
+  /** The air made visible round it (lib/studio/flight/vapour.ts). None where not said. */
+  vapour?: Vapour;
+  /** Fuel streaming from where a wing has torn, until it takes light: where, how much (metres across) and since when. */
+  leaks?: Array<{ at: Vec3; size: number; born: number }>;
 }
 
 /** A live screen: a picture, and the four corners it is stretched over, in the aircraft's frame. */
@@ -210,9 +234,53 @@ out vec2 vUv;
 out float vFar;
 // Where the point is on the model as it was built.
 out vec3 vPlace;
-#if defined(BROKEN) || defined(GLASS)
+#if defined(BROKEN) || defined(GLASS) || defined(SKIN)
 // And from the eye.
 out vec3 vSeen;
+#endif
+#ifdef FLEX
+// A metal airframe's give (lib/studio/flight/airframe.ts): how far the left and right wingtips are up, the twist at them and how
+// far they are drawn aft; then the engines' nod, how far the tailplane's tips are up and the fin's top is to the right.
+uniform vec4 uFlex;
+uniform vec4 uAux;
+// The airliner's points moved by its airframe, and the normal turned with them. The wing is a cantilever: the bend grows as the
+// square of the way out it, the twist and the sweep with it; the engines nod about their pylons, the tailplane's tips flap
+// and the fin leans, each more the further it is from where it is held.
+vec3 flexed(vec3 p, inout vec3 n) {
+  float side = p.y < 0.0 ? -1.0 : 1.0;
+  float reach = abs(p.y);
+  vec3 moved = p;
+  // Forward of the tail, outboard of the fuselage's side: the wing, with what hangs on it.
+  float wing = smoothstep(-10.0, -8.0, p.x) * smoothstep(1.9, 2.3, reach);
+  float s = clamp((reach - 2.15) / 14.2, 0.0, 1.0);
+  float shape = s * s * (3.0 - s) * 0.5;
+  float slope = (3.0 * s - 1.5 * s * s) / 14.2 * side;
+  float tip = side < 0.0 ? uFlex.x : uFlex.y;
+  moved.z -= wing * tip * shape;
+  moved.x -= wing * uFlex.w * shape;
+  moved.z -= wing * (p.x + 1.0) * uFlex.z * s;
+  n.y -= wing * (-tip * slope) * n.z;
+  // An engine nods on its pylon, and goes with the wing it hangs from.
+  vec3 pivot = vec3(1.5, side * 5.6, 0.6);
+  vec3 r = p - pivot;
+  float held = 1.0 - smoothstep(2.4, 3.6, length(r * vec3(0.8, 1.0, 1.0)));
+  moved.x += wing * held * r.z * uAux.x;
+  moved.z -= wing * held * r.x * uAux.x;
+  // The normal turned by the same nod, from what it was before it.
+  vec2 nodded = vec2(n.x + n.z * uAux.x, n.z - n.x * uAux.x);
+  n.xz = mix(n.xz, nodded, wing * held);
+  // The tail: behind the wing, the tailplane low (the model has it a metre or so over the hull's axis) and the fin high.
+  float rear = 1.0 - smoothstep(-12.5, -10.5, p.x);
+  float plane = rear * smoothstep(-2.6, -2.1, p.z) * smoothstep(0.7, 1.2, reach);
+  float t = clamp((reach - 0.9) / 5.4, 0.0, 1.0);
+  moved.z -= plane * uAux.y * t * t;
+  n.y -= plane * (-uAux.y * 2.0 * t / 5.4 * side) * n.z;
+  float fin = rear * smoothstep(-2.0, -3.0, p.z);
+  float h = clamp((-p.z - 1.7) / 6.4, 0.0, 1.0);
+  moved.y += fin * uAux.z * h * h;
+  n.z += fin * uAux.z * 2.0 * h / 6.4 * n.y;
+  return moved;
+}
 #endif
 void main() {
   vNormal = aNormal;
@@ -228,13 +296,88 @@ void main() {
     vec2 lean = vec2(side * share.x / (uWarp.z - uWarp.w), -uWarped * share.y / (uWarp.y - uWarp.x)) * step(vec2(0.0), over.yx);
     vNormal = normalize(aNormal - vec3(lean * aNormal.z, 0.0));
   }
+#ifdef FLEX
+  vec3 given = vNormal;
+  bent.xyz = flexed(bent.xyz, given);
+  vNormal = normalize(given);
+#endif
   vec4 seen = uModelView * bent;
   vFar = length(seen.xyz);
   vPlace = place.xyz;
-#if defined(BROKEN) || defined(GLASS)
+#if defined(BROKEN) || defined(GLASS) || defined(SKIN)
   vSeen = seen.xyz;
 #endif
   gl_Position = uProjection * seen;
+}`;
+
+/**
+ * Hail striking the glass, for the glass's shader. Each stone is a smack: a
+ * white-hot core the size of the stone and a flash round it, gone within a
+ * twentieth of a second; then the ice it broke into, a splash of fragments
+ * thrown out from the point and carried off by the air over the glass, and a
+ * smear of slush sliding off after them, all gone within half a second.
+ * (The cracks a hard hail leaves for good are the glass's own, below.) Each
+ * cell of the glass, 9 cm across, takes a stone now and then on a clock of
+ * its own, the oftener the denser the hail. Needs `hash`, `uTime` and
+ * `uFine` from the shader; `p` is metres over the glass, `pixel` how far
+ * over it a pixel goes, `way` the way the air drives what is on it and
+ * `blow` how hard, 0 to 1. Gives the light added (`glow`) and the ice laid
+ * over the glass (`ice`, premultiplied).
+ */
+export const HAIL_HITS = `
+void hailHits(vec2 p, float pixel, vec2 way, float hail, float mm, float blow, out vec3 glow, out vec4 ice) {
+  glow = vec3(0.0);
+  ice = vec4(0.0);
+  const float CELL = 0.09;
+  // A stone across, metres.
+  float stone = clamp(mm, 3.0, 70.0) * 0.001;
+  vec2 home = floor(p / CELL);
+  // In full, the cells round the point too: a splash reaches out of its own.
+  int reach = uFine ? 1 : 0;
+  int specks = uFine ? 7 : 4;
+  for (int i = -reach; i <= reach; i += 1) {
+    for (int j = -reach; j <= reach; j += 1) {
+      vec2 cell = home + vec2(float(i), float(j));
+      // A stone a moment, or none: a moment is half a second to a second and a half.
+      float period = mix(0.5, 1.4, hash(cell + 71.0));
+      float clock = uTime / period + hash(cell + 73.0) * 13.0;
+      float moment = mod(floor(clock), 997.0);
+      vec2 key = cell + vec2(moment * 0.618, moment * 0.347);
+      if (hash(key + 75.0) >= hail * 0.45) continue;
+      // Seconds since it struck, how large it is, and where.
+      float t = fract(clock) * period;
+      float size = stone * (0.6 + 0.8 * hash(key + 77.0));
+      vec2 at = (cell + 0.2 + 0.6 * vec2(hash(key + 79.0), hash(key + 81.0))) * CELL;
+      vec2 d = p - at;
+      float r = length(d);
+      // The smack: a white-hot core and a flash round it.
+      float smack = exp(-t / 0.035);
+      float core = smoothstep(size * 0.5 + pixel, max(size * 0.5 - pixel, 0.0), r);
+      glow += vec3(1.0, 1.0, 0.97) * smack * (core * 2.2 + exp(-r * r / (size * size * 5.0)) * 0.9);
+      if (t >= 0.55) continue;
+      // How far the air has carried what it broke into, metres: faster the harder it blows, picking up speed.
+      vec2 slide = way * (0.04 + 0.5 * blow) * t * t;
+      float fading = 1.0 - smoothstep(0.15, 0.55, t);
+      // The slush: a smear drawn out the way it slides.
+      vec2 s = d - slide * 0.7;
+      float a = dot(s, way) / (size * 1.1 + length(slide) * 0.8);
+      float b = (s.x * way.y - s.y * way.x) / (size * 0.7);
+      float smear = smoothstep(1.0, 0.4, a * a + b * b) * fading * smoothstep(0.0, 0.03, t);
+      ice += vec4(vec3(0.82, 0.87, 0.92), 1.0) * 0.22 * smear * (1.0 - ice.a);
+      // The fragments, thrown out round the point and slowing, then carried off.
+      for (int k = 0; k < 7; k += 1) {
+        if (k >= specks) break;
+        float fk = float(k);
+        float turn = fk * 6.2832 / float(specks) + hash(key + fk * 3.1) * 0.9;
+        float thrown = size * (0.9 + 1.6 * hash(key + fk * 5.3)) * (1.0 - exp(-t / 0.06));
+        vec2 bit = at + vec2(cos(turn), sin(turn)) * thrown + slide * (0.8 + 0.4 * hash(key + fk * 7.7));
+        float radius = max(size * (0.06 + 0.1 * hash(key + fk * 9.1)) * fading, pixel * 0.7 * fading);
+        float there = smoothstep(radius + pixel, max(radius - pixel * 0.5, 0.0), length(p - bit)) * step(0.02, t);
+        ice += vec4(vec3(0.95, 0.97, 1.0), 1.0) * 0.7 * there * (1.0 - ice.a);
+        glow += vec3(0.9, 0.95, 1.0) * there * 0.35 * exp(-t / 0.15);
+      }
+    }
+  }
 }`;
 
 /**
@@ -371,7 +514,7 @@ uniform vec4 uLampAt[MAX_LAMPS];
 uniform vec3 uLampColour[MAX_LAMPS];
 uniform vec4 uLampFace[MAX_LAMPS];
 in vec3 vPlace;
-#if defined(BROKEN) || defined(GLASS)
+#if defined(BROKEN) || defined(GLASS) || defined(SKIN)
 in vec3 vSeen;
 uniform mat4 uModelView;
 float hash(vec2 p) {
@@ -386,6 +529,56 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 #endif
+#ifdef SKIN
+// The sun and what is up, from the eye; then how much of the sun reaches the aircraft, how light the sky is, how wet and how iced the
+// hull is; then how much the skin wrinkles. And the strongest fire or blast, from the eye, and how strongly it lights.
+uniform vec3 uSunView;
+uniform vec3 uUpView;
+uniform vec4 uSkin;
+uniform float uWrinkle;
+uniform vec4 uFire;
+// The sky as a painted hull has it in its flanks: a gradient from the horizon up to blue, and the ground's dull colour below; as
+// light as the sky is, and its colour.
+vec3 reflectedSky(vec3 dir) {
+  float h = dot(dir, uUpView);
+  vec3 up = mix(vec3(0.78, 0.86, 0.95), vec3(0.28, 0.5, 0.88), pow(max(h, 0.0), 0.5));
+  vec3 down = mix(vec3(0.62, 0.66, 0.7), vec3(0.2, 0.2, 0.18), smoothstep(0.0, 0.4, -h));
+  return (h > 0.0 ? up : down) * uSkyTone * (0.04 + 0.96 * uSkin.y);
+}
+// The painted metal of the hull, lit: Fresnel and the sky in its flanks, the sun's glint, a sheen of wet, ice on the leading edges,
+// skin that wrinkles, and a fire's light on it.
+vec3 painted(vec3 base, vec3 lit, float alpha) {
+  vec3 model = normalize(vNormal);
+  float wing = smoothstep(-10.0, -8.0, vPlace.x) * smoothstep(1.9, 2.3, abs(vPlace.y));
+  // Skin wrinkles at the wing's root and along the fuselage behind it, as a wing in a hard pull gives them.
+  float root = uWrinkle * wing * exp(-(abs(vPlace.y) - 2.3) / 2.5);
+  model = normalize(model + root * 0.55 * vec3(
+    noise(vPlace.xy * 7.0) - 0.5, noise(vPlace.yz * 6.0 + 3.0) - 0.5, noise(vPlace.zx * 8.0 + 7.0) - 0.5));
+  vec3 n = normalize(mat3(uModelView) * model);
+  vec3 eye = normalize(-vSeen);
+  if (dot(n, eye) < 0.0) n = -n;
+  // Paint is what is light and opaque: not the tyres, the fans' dark, or the glass.
+  float paint = smoothstep(0.25, 0.7, dot(base, vec3(0.3, 0.59, 0.11))) * min(alpha * 1.4, 1.0);
+  float across = max(dot(n, eye), 0.0);
+  float fresnel = 0.04 + 0.96 * pow(1.0 - across, 5.0);
+  float wet = uSkin.z;
+  vec3 skin = base * (lit + uFlash);
+  // The sky in the paint, more of it the more it is wet and the more it is seen edge on.
+  skin = mix(skin, reflectedSky(reflect(-eye, n)), clamp((0.05 + 0.5 * wet) * paint + fresnel * paint * 0.6, 0.0, 0.85));
+  // The sun's glint, sharper and fiercer on a hull that is dry.
+  float shine = mix(70.0, 260.0, wet);
+  float glint = pow(max(dot(n, normalize(normalize(uSunView) + eye)), 0.0), shine) * (shine + 8.0) / 60.0;
+  skin += uSunTone * vec3(1.0, 0.96, 0.88) * glint * uSkin.x * paint * step(0.0, dot(n, normalize(uSunView)));
+  // Ice on whatever faces forward on the wing and its engines.
+  float ice = uSkin.w * wing * smoothstep(0.3, 0.75, model.x) * (0.75 + 0.25 * noise(vPlace.yz * 9.0));
+  skin = mix(skin, vec3(0.86, 0.9, 0.95) * (lit + 0.2 * uSkyTone * uSkin.y), 0.85 * ice);
+  // What burns lights what faces it.
+  vec3 toFire = uFire.xyz - vSeen;
+  float away = length(toFire);
+  skin += vec3(1.0, 0.45, 0.12) * base * uFire.w * max(dot(n, toFire / max(away, 0.01)), 0.0) / (1.0 + away * away * 0.01);
+  return skin;
+}
+#endif
 #ifdef GLASS
 // A clock, s; the airspeed, m/s.
 uniform float uTime;
@@ -396,6 +589,11 @@ uniform float uHail;
 uniform float uCharge;
 // How cracked the outer pane is, 0 to 1.
 uniform float uCrack;
+// Snow stuck to the glass and rain frozen on it, 0 to 1 each; the hail's stones across, mm; how large the drops are against rain's, 1 for rain.
+uniform float uSnow;
+uniform float uGlaze;
+uniform float uHailMm;
+uniform float uDrop;
 // How much of the sun gets to the glass, how light the sky is, and lightning on it, 0 to 1 each.
 uniform float uSun;
 uniform float uDay;
@@ -451,10 +649,12 @@ vec3 beadFrom(vec2 p, vec2 home, float seed, float amount, float blow, vec2 way)
   float pace = (0.015 + 0.11 * pow(hash(cell + 3.1), 2.5)) * (1.0 + 2.5 * blow);
   float life = fract(uTime * pace + hash(cell) * 7.0);
   // Mostly small ones, now and then a large one.
-  float largest = 0.07 + 0.27 * pow(hash(cell + 5.7), 2.0);
+  // Drizzle's are fine and many, heavy rain's fat (uDrop).
+  float largest = min((0.07 + 0.27 * pow(hash(cell + 5.7), 2.0)) * uDrop, 0.46);
   float grows = 0.05 + 0.55 * hash(cell + 6.3);
   // How long it takes to go, seconds: most within a second or two, some in a blink, some drying away over several; sooner when blown off.
-  float going = mix(0.08, 7.0, pow(hash(cell + 7.9), 2.2)) * (1.0 - 0.7 * blow);
+  // Rain that freezes on the glass stays where it falls.
+  float going = mix(0.08, 7.0, pow(hash(cell + 7.9), 2.2)) * (1.0 - 0.7 * blow) * (1.0 + 8.0 * uGlaze);
   float gone = smoothstep(1.0 - min(0.85, going * pace), 1.0, life);
   // Drying, it shrinks slowly at first and then is gone; one that goes in a blink just goes.
   float size = largest * (0.35 + 0.65 * smoothstep(0.0, grows, life)) * smoothstep(0.0, 0.03, life) * sqrt(max(1.0 - gone, 0.0));
@@ -462,7 +662,7 @@ vec3 beadFrom(vec2 p, vec2 home, float seed, float amount, float blow, vec2 way)
   // Standing, only the big ones run, and slowly.
   float runs = blow + (1.0 - blow) * 0.25 * smoothstep(0.24, 0.3, size);
   // How far it goes before it is gone, cells: some hardly move, some run a long way; picking up speed as it goes.
-  float travel = runs * mix(0.05, 2.0, pow(hash(cell + 15.0), 1.6)) * mix(life, life * life, 0.5);
+  float travel = runs * mix(0.05, 2.0, pow(hash(cell + 15.0), 1.6)) * mix(life, life * life, 0.5) * (1.0 - 0.85 * uGlaze);
   // Drawn coarse, no cell but its own is looked in: none runs out of it.
   if (!uFine) travel = min(travel, 0.3);
   vec2 centre = home + 0.5 + (vec2(hash(cell + 1.3), hash(cell + 2.9)) - 0.5) * max(0.0, 0.9 - 2.0 * largest) + way * travel;
@@ -498,6 +698,7 @@ vec3 bead(vec2 p, float seed, float amount, float blow, vec2 way) {
   return nearest;
 }
 ${ST_ELMO}
+${HAIL_HITS}
 #endif
 #ifdef BROKEN
 // The pieces this draw is of, a bit each (hull, left wing, right wing, tail); all four for a mesh that is not cut.
@@ -555,7 +756,12 @@ void main() {
   float alpha = base.a * uOpacity;
   // Never quite gone: a shape in the cloud, which is how an aircraft in one is seen from close behind.
   float fogged = min(1.0 - exp(-vFar * uFog.w), 0.93);
-  colour = vec4(mix(base.rgb * (lit + uFlash), uFog.rgb, fogged) * alpha, alpha);
+#ifdef SKIN
+  vec3 shown = painted(base.rgb, lit, alpha);
+#else
+  vec3 shown = base.rgb * (lit + uFlash);
+#endif
+  colour = vec4(mix(shown, uFog.rgb, fogged) * alpha, alpha);
 #ifdef GLASS
   vec3 n = normalize(vNormal);
   // Metres over the glass: across and up the windshield, along and up a side window (down is positive, as the model has it).
@@ -582,8 +788,8 @@ void main() {
     float rings = smoothstep(0.7, 0.95, noise(vec2(turn * 45.0, length(off) * 350.0))) * smoothstep(3.14, 2.9, abs(turn));
     light += uSunTone * vec3(1.0, 0.97, 0.9) * rings * noise(onGlass * 500.0) * pow(toward, 60.0) * 0.6 * uSun;
   }
-  // A flash lights what is on the glass, and the glass itself a little.
-  light += sky * uBolt * 0.06;
+  // A flash lights what is on the glass, and the glass itself: the dirt and the haze on it catch a close one hard.
+  light += sky * uBolt * 0.06 + vec3(0.8, 0.84, 1.0) * uBolt * uBolt * 0.22;
 
   vec4 water = vec4(0.0);
   if (uWet > 0.01) {
@@ -625,7 +831,7 @@ void main() {
       float across = fract(lane) - 0.5 - (hash(vec2(id, 1.7)) - 0.5) * 0.4 + 0.08 * sin(q.y * 60.0 + id);
       float edge = min(fwidth(across / thick) * 1.5, 0.5);
       float stream = step(hash(vec2(id, floor(along))), uWet * 0.35) * smoothstep(1.0, 1.0 - edge, abs(across) / thick)
-        * smoothstep(0.0, 0.6, s) * smoothstep(1.0, 0.94, s) * blow;
+        * smoothstep(0.0, 0.6, s) * smoothstep(1.0, 0.94, s) * blow * (1.0 - 0.9 * uGlaze);
       if (stream > cover) {
         cover = stream;
         bend = -vec2(driven.y, -driven.x) * across * 0.008 * 4.0;
@@ -642,23 +848,44 @@ void main() {
       through = texture(uScene, (gl_FragCoord.xy + shift) / uViewport).rgb;
     }
     vec3 seen = through * (1.04 - 0.75 * rim) + sky * 0.03;
+    // Frozen, a bead is milky: the world through it scattered, white at its rim.
+    seen = mix(seen, mix(through, vec3(0.9, 0.94, 0.98) * (0.4 + 0.6 * uDay) * uSkyTone, 0.55 + 0.4 * rim), uGlaze);
     water = vec4(seen * cover, cover);
     light += glint * cover * (sky * 0.35 + uSunTone * vec3(1.0, 0.97, 0.9) * uSun * pow(toward, 2.0) * 1.2 + vec3(0.9, 0.93, 1.0) * uBolt * 0.7);
   }
 
-  // Hail striking the glass: a white burst that is gone again at once.
+  // Hail striking the glass: a smack, and a splash of ice carried off by the air (HAIL_HITS).
+  float pixel = length(fwidth(onGlass));
+  vec4 hailIce = vec4(0.0);
   if (uHail > 0.01) {
-    vec2 g = onGlass / 0.06;
-    vec2 cell = floor(g);
-    float beat = fract(uTime * (0.6 + hash(cell + 33.0)) + hash(cell + 31.0) * 5.0);
-    vec2 d = fract(g) - 0.5 - (vec2(hash(cell + 35.0), hash(cell + 37.0)) - 0.5) * 0.5;
-    float spikes = 0.6 + 0.4 * sin(atan(d.y, d.x) * 7.0 + hash(cell) * 20.0);
-    light += vec3(0.95) * 0.8 * step(hash(cell + 39.0), uHail * 0.5) * (1.0 - smoothstep(0.0, 0.2, beat))
-      * smoothstep(0.1 * spikes + 0.02, 0.0, length(d));
+    vec3 hailGlow;
+    hailHits(onGlass, pixel, way, uHail, uHailMm, blow, hailGlow, hailIce);
+    light += hailGlow * (0.6 + 0.4 * uDay);
+    hailIce.rgb *= (0.45 + 0.55 * uDay) * uSkyTone;
+  }
+
+  // Snow settling on the glass: soft white clumps that grow, slide a little down the way the air takes them, and are swept off.
+  vec4 snow = vec4(0.0);
+  if (uSnow > 0.01) {
+    float stuck = 0.0;
+    int clumps = uFine ? 2 : 1;
+    for (int layer = 0; layer < clumps; layer += 1) {
+      float size = layer == 0 ? 0.03 : 0.017;
+      vec2 g = onGlass / size + float(layer) * 7.3;
+      vec2 cell = floor(g);
+      float age = fract(uTime * (0.03 + 0.05 * hash(cell + 51.0)) + hash(cell + 53.0));
+      // Each clump is there only in a share of its cycle; the more snow, the larger the share.
+      float there = step(hash(cell + 55.0), uSnow * 0.8);
+      vec2 d = fract(g) - 0.5 - (vec2(hash(cell + 57.0), hash(cell + 59.0)) - 0.5) * 0.4 - way * 0.35 * age * age;
+      float grown = smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(0.85, 1.0, age));
+      float lump = (0.18 + 0.3 * hash(cell + 61.0)) * grown * (0.6 + 0.4 * uSnow) * (0.85 + 0.3 * noise(g * 3.0));
+      stuck = max(stuck, there * smoothstep(lump, lump * 0.4, length(d)));
+    }
+    vec3 white = vec3(0.92, 0.95, 1.0) * (0.45 + 0.55 * uDay) * uSkyTone + vec3(0.85, 0.9, 1.0) * uBolt * 0.5;
+    snow = vec4(white * stuck * 0.9, stuck * 0.9);
   }
 
   // St Elmo's fire: short violet discharges finding their way over the glass; a few in a little charge, many in a lot.
-  float pixel = length(fwidth(onGlass));
   if (uCharge > 0.01) light += stElmo(onGlass, pixel, uCharge);
 
   // Cracks in the outer pane where hail struck it hardest: a star of cracks from each strike, wandering a little as glass breaks,
@@ -696,8 +923,29 @@ void main() {
     colour = vec4(caught * a + colour.rgb * (1.0 - a), a + colour.a * (1.0 - a));
   }
 
-  // The water over the glass.
+  // The water over the glass, then the snow and what the hail leaves.
   colour = vec4(water.rgb + colour.rgb * (1.0 - water.a), water.a + colour.a * (1.0 - water.a));
+  colour = vec4(snow.rgb + colour.rgb * (1.0 - snow.a), snow.a + colour.a * (1.0 - snow.a));
+  colour = vec4(hailIce.rgb + colour.rgb * (1.0 - hailIce.a), hailIce.a + colour.a * (1.0 - hailIce.a));
+  if (uGlaze > 0.01) {
+    // Clear ice: rain frozen as it ran, in ridges along the way the air drove it. It bends the world behind it in waves across
+    // the ridges, catches the light along their crests, and is dulled a little where it is thin and uneven.
+    vec2 runs = vec2(way.y * onGlass.x - way.x * onGlass.y, dot(onGlass, way));
+    float ridges = noise(runs * vec2(70.0, 9.0)) * 0.65 + noise(runs * vec2(190.0, 22.0) + 3.7) * 0.35;
+    if (uRefract) {
+      vec2 bend = vec2(way.y, -way.x) * (ridges - 0.5) * 0.012 * uGlaze;
+      vec2 shift = abs(determinant(perPixel)) > 1e-14 ? inverse(perPixel) * bend : vec2(0.0);
+      shift *= min(1.0, 40.0 / max(length(shift), 1e-3));
+      vec3 behind = texture(uScene, (gl_FragCoord.xy + shift) / uViewport).rgb;
+      float clear = min(0.85, uGlaze * 0.9);
+      colour = vec4(behind * clear + colour.rgb * (1.0 - clear), clear + colour.a * (1.0 - clear));
+    }
+    float crest = smoothstep(0.62, 0.8, ridges) * uGlaze;
+    light += (vec3(0.85, 0.9, 0.97) * (0.15 + 0.35 * uDay) * uSkyTone + uSunTone * vec3(1.0, 0.97, 0.9) * uSun * pow(toward, 3.0)
+      + vec3(0.9, 0.93, 1.0) * uBolt) * crest * 0.3;
+    float film = uGlaze * (0.06 + 0.12 * noise(onGlass * 40.0));
+    colour = vec4(vec3(0.85, 0.9, 0.95) * (0.4 + 0.6 * uDay) * uSkyTone * film + colour.rgb * (1.0 - film), film + colour.a * (1.0 - film));
+  }
 
   // Ice: grown in from the edges of each window, further in the more of it there is; on the pane, so it stays where it is on its
   // window however the head turns. Thick and white at the frame, and beyond that crystals: needles growing in from the edge with
@@ -779,7 +1027,12 @@ void main() {
 /** The most lamps of its own an aircraft is drawn with. */
 const MAX_LAMPS = 12;
 const WHOLE = `#version 300 es\n#define MAX_LAMPS ${MAX_LAMPS}\n`;
-const BROKEN = `#version 300 es\n#define MAX_LAMPS ${MAX_LAMPS}\n#define BROKEN\n`;
+/**
+ * The hull's own shaders: in pieces or whole; of metal, whose airframe gives
+ * (`FLEX`); and painted, with the sky in its flanks (`SKIN`).
+ */
+const hullShader = (broken: boolean, metal: boolean, painted: boolean): string =>
+  `${WHOLE}${metal ? "#define FLEX\n" : ""}${painted ? "#define SKIN\n" : ""}${broken ? "#define BROKEN\n" : ""}`;
 /** The most windows ice is drawn on, and the most edges of them all. */
 const MAX_PANES = 8;
 const MAX_EDGES = 64;
@@ -1073,6 +1326,9 @@ void main() {
   gl_Position = uProjection * seen;
 }`;
 
+/** Straight up in the aircraft's frame, where its attitude is not said: z is down. */
+const DOWN_IS_UP: Vec3 = [0, 0, -1];
+
 /** What draws the aircraft into one WebGL picture. */
 export interface AircraftRenderer {
   /** Hand over the model, once it is loaded. */
@@ -1094,11 +1350,24 @@ export interface AircraftRenderer {
 }
 
 export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftRenderer {
-  const program = compile(context, WHOLE + VERTEX, WHOLE + FRAGMENT);
   const veil = compile(context, VEIL_VERTEX, VEIL_FRAGMENT);
   const screen = compile(context, WHOLE + SCREEN_VERTEX, WHOLE + FRAGMENT);
-  /* Made when first needed, and by most flights never: the shader of an aircraft in pieces, and what burns. */
-  let torn: WebGLProgram | null = null;
+  /*
+   * The hull's shader for what is drawn: whole or in pieces, of metal or not,
+   * painted or plain. Each made once, when first wanted: by most flights the
+   * one in pieces never. And what burns.
+   */
+  const bodies = new Map<string, WebGLProgram>();
+  function body(broken: boolean, metal: boolean, painted: boolean): WebGLProgram {
+    const key = `${broken}-${metal}-${painted}`;
+    let made = bodies.get(key);
+    if (!made) {
+      const head = hullShader(broken, metal, painted);
+      made = compile(context, head + VERTEX, head + FRAGMENT);
+      bodies.set(key, made);
+    }
+    return made;
+  }
   let glass: WebGLProgram | null = null;
   let lampProgram: WebGLProgram | null = null;
   const lampVao = context.createVertexArray()!;
@@ -1341,6 +1610,17 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
   const drawing = {
     view: null as unknown as AircraftView, broken: false, glare: 0, flash: 0, fogLight: 1, sweep: 0, calls: 0, enclosed: false,
     lampView: new Float32Array(16),
+    // What a painted hull is seen by (see `painted`): the sun and up from the eye; the sun, the sky, the wet and the ice; the fire.
+    sunView: [0, 0, 1] as Vec3,
+    upView: [0, 0, 1] as Vec3,
+    skin: [1, 1, 0, 0],
+    fire: [0, 0, 0, 0],
+    // A metal airframe's give (see `flexed`), and how much its skin wrinkles.
+    flex: [0, 0, 0, 0],
+    aux: [0, 0, 0],
+    wrinkle: 0,
+    // Whether the shader has the give as it is (true) or none (for what has come off).
+    bent: true,
   };
 
   // What every mesh is drawn with alike, for whichever shader draws it.
@@ -1367,6 +1647,57 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       webgl.uniform3fv(uniform(using, "uLampColour"), lampColour);
       webgl.uniform4fv(uniform(using, "uLampFace"), lampFace);
     }
+    // Where the shader has them: only a metal hull's gives, and only a painted one's shines.
+    const { sunView, upView, skin, fire, flex, aux } = drawing;
+    webgl.uniform3f(uniform(using, "uSunView"), sunView[0], sunView[1], sunView[2]);
+    webgl.uniform3f(uniform(using, "uUpView"), upView[0], upView[1], upView[2]);
+    webgl.uniform4f(uniform(using, "uSkin"), skin[0], skin[1], skin[2], skin[3]);
+    webgl.uniform1f(uniform(using, "uWrinkle"), drawing.wrinkle);
+    webgl.uniform4f(uniform(using, "uFire"), fire[0], fire[1], fire[2], fire[3]);
+    webgl.uniform4f(uniform(using, "uFlex"), flex[0], flex[1], flex[2], flex[3]);
+    webgl.uniform4f(uniform(using, "uAux"), aux[0], aux[1], aux[2], 0);
+    drawing.bent = true;
+  }
+
+  /*
+   * The airframe's give is the hull's: a piece that has come off, or a
+   * surface that has, is drawn rigid, as it was built. Set only when it
+   * changes, which is once or twice a frame for a broken aircraft.
+   */
+  function bend(using: WebGLProgram, bent: boolean): void {
+    if (drawing.bent === bent) return;
+    const { flex, aux } = drawing;
+    const k = bent ? 1 : 0;
+    context.uniform4f(uniform(using, "uFlex"), flex[0] * k, flex[1] * k, flex[2] * k, flex[3] * k);
+    context.uniform4f(uniform(using, "uAux"), aux[0] * k, aux[1] * k, aux[2] * k, 0);
+    drawing.bent = bent;
+  }
+
+  /** What a painted hull and a metal airframe's give are drawn by this frame: from `view`, into `drawing`. */
+  function paintedBy(view: AircraftView): void {
+    const m = view.modelView;
+    const upWay = view.up ?? DOWN_IS_UP;
+    for (let i = 0; i < 3; i++) {
+      drawing.sunView[i] = m[i] * view.light[0] + m[4 + i] * view.light[1] + m[8 + i] * view.light[2];
+      drawing.upView[i] = m[i] * upWay[0] + m[4 + i] * upWay[1] + m[8 + i] * upWay[2];
+    }
+    const unit = (value: number | undefined, fallback: number) => Math.min(Math.max(value ?? fallback, 0), 1);
+    drawing.skin = [unit(view.sunlight, 1), unit(view.daylight, 1), unit(view.wet, 0), unit(view.ice, 0)];
+    // The strongest of what burns, from the eye: it lights the skin that faces it.
+    const burning = view.effects ? ownLight(view.effects) : null;
+    drawing.fire = burning
+      ? [
+        m[0] * burning.at[0] + m[4] * burning.at[1] + m[8] * burning.at[2] + m[12],
+        m[1] * burning.at[0] + m[5] * burning.at[1] + m[9] * burning.at[2] + m[13],
+        m[2] * burning.at[0] + m[6] * burning.at[1] + m[10] * burning.at[2] + m[14],
+        burning.strength,
+      ]
+      : [0, 0, 0, 0];
+    // A broken aircraft's hull still gives (what has come off is drawn rigid, see `bend`).
+    const flex = view.flex;
+    drawing.flex = flex ? [flex.left, flex.right, flex.twist, flex.lead] : [0, 0, 0, 0];
+    drawing.aux = flex ? [flex.nod, flex.tail, flex.fin] : [0, 0, 0];
+    drawing.wrinkle = flex?.wrinkle ?? 0;
   }
 
   /** The lamps of `view` into the arrays the shaders take. */
@@ -1454,6 +1785,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       const away = chunk.part !== undefined ? loose.get(chunk.part) : undefined;
       if (away !== undefined) {
         if (away) {
+          bend(shader, false);
           webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, away.modelView);
           webgl.uniform3f(uniform(shader, "uLight"), away.light[0], away.light[1], away.light[2]);
           if (broken) webgl.uniform1i(uniform(shader, "uKeep"), EVERY_PIECE);
@@ -1469,6 +1801,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
         if (!through || done & (1 << piece)) continue;
         const keep = keptOf(chunk.pieces, through);
         done |= keep;
+        bend(shader, through === hull);
         const moved = chunk.part ? through.poser.posed.get(chunk.part) : undefined;
         const light = moved?.light ?? through.light;
         webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, moved?.modelView ?? through.modelView);
@@ -1510,6 +1843,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       if (!through || done & (1 << piece)) continue;
       const keep = keptOf(chunk.pieces, through);
       done |= keep;
+      bend(shader, through === frames[0]);
       if (broken) webgl.uniform1i(uniform(shader, "uKeep"), allKept(chunk.pieces, keep) ? EVERY_PIECE : keep);
       const smeared = through.poser.smeared.get(chunk.part!);
       if (smeared) {
@@ -1558,12 +1892,15 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     perspectiveInto(projection, view.fov, width / Math.max(height, 1), near, far);
     const off = view.pieces;
     const broken = off !== undefined && ("leftWing" in off || "rightWing" in off || "tail" in off);
-    if (broken) torn ??= compile(context, BROKEN + VERTEX, BROKEN + FRAGMENT);
-    const shader = broken && torn ? torn : program;
     // A blast lights what is round it for as long as it flashes.
     const glare = view.effects ? blastGlare(view.effects) : 0;
     const enclosed = view.inside && !open;
     drawing.enclosed = enclosed;
+    // What is not wood and cloth in the open is metal: its airframe gives, and seen from outside its paint shines. From the
+    // seat the paint would fill the picture for nothing seen, so the plain one.
+    const metal = !open;
+    const shader = body(broken, metal, metal && !view.inside);
+    paintedBy(view);
     packLamps(view);
     skyLighting(enclosed ? INSIDE_LIGHTING : OUTSIDE_LIGHTING, view.sunlight, view.daylight, lighting);
     const flash = Math.min(Math.max(view.lightning ?? 0, 0), 1) * (enclosed ? LIGHTNING_INSIDE : LIGHTNING_OUTSIDE);
@@ -1633,6 +1970,10 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       webgl.uniform1f(uniform(glass, "uHail"), onGlass.hail);
       webgl.uniform1f(uniform(glass, "uCharge"), onGlass.charge);
       webgl.uniform1f(uniform(glass, "uCrack"), onGlass.crack ?? 0);
+      webgl.uniform1f(uniform(glass, "uSnow"), Math.min(Math.max(onGlass.snow ?? 0, 0), 1));
+      webgl.uniform1f(uniform(glass, "uGlaze"), Math.min(Math.max(onGlass.glaze ?? 0, 0), 1));
+      webgl.uniform1f(uniform(glass, "uHailMm"), onGlass.hailMm ?? 10);
+      webgl.uniform1f(uniform(glass, "uDrop"), onGlass.drop ?? 1);
       webgl.uniform1f(uniform(glass, "uSun"), view.sunlight ?? 1);
       webgl.uniform1f(uniform(glass, "uDay"), view.daylight ?? 1);
       webgl.uniform1f(uniform(glass, "uBolt"), view.lightning ?? 0);
@@ -1659,7 +2000,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     pass(false, clear);
     drawLamps(view, height);
     // What burns, over the aircraft and behind whatever of it is nearer.
-    if (view.effects && (view.effects.fires.length || view.effects.blasts.length)) {
+    if (view.effects && effectsShown(view.effects)) {
       effects ??= makeEffectsPass(context, (vertex, fragment) => compile(context, vertex, fragment));
       effects.draw(view.effects, view.modelView, projection, view.light, view.inside ? INSIDE_FADE : OUTSIDE_FADE);
       drawing.calls++;
@@ -1701,7 +2042,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       if (!drawn.length) return false;
       // From the seat, with water on the glass, the world behind it as it is now, for the water to show bent.
       // And with ice on it, for the ice to scatter.
-      const wet = view.inside && ((view.glass?.wet ?? 0) > 0.01 || (view.glass?.frost ?? 0) > 0.01);
+      const wet = view.inside && ((view.glass?.wet ?? 0) > 0.01 || (view.glass?.frost ?? 0) > 0.01 || (view.glass?.glaze ?? 0) > 0.01);
       if (wet) copyBehind(width, height);
       // Dry again: its memory back.
       else forgetBehind();
@@ -1734,9 +2075,9 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       screenTextures.clear();
       for (const buffer of screenBuffers) context.deleteBuffer(buffer);
       context.deleteVertexArray(screenVao);
-      for (const each of [program, veil, screen, torn, glass, lampProgram]) if (each) context.deleteProgram(each);
+      for (const each of [...bodies.values(), veil, screen, glass, lampProgram]) if (each) context.deleteProgram(each);
+      bodies.clear();
       context.deleteVertexArray(lampVao);
-      torn = null;
       glass = null;
       lampProgram = null;
       forgetBehind();
