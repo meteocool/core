@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { everyOf, FramePace } from "../../src/lib/studio/flight/framePace.ts";
+import { everyAt, everyOf, FramePace } from "../../src/lib/studio/flight/framePace.ts";
 
 /** Frames drawn a second on a screen of `hz`, whose frames come `jitter` ms early or late, once the pace has settled. */
 function drawnAt(hz: number, jitter = 0): number {
@@ -49,4 +49,9 @@ test("a gap far too short to be the screen's does not slow a flight below sixty"
   let drawn = 0;
   for (let i = 1; i <= 120; i += 1) drawn += pace.draws(3 + (i * 1000) / 60) ? 1 : 0;
   assert.equal(drawn, 120);
+});
+
+test("a flight limited to thirty a second is every second frame of a sixty a second screen, and unlimited every one of any", () => {
+  assert.deepEqual([60, 120, 144].map((hz) => everyAt(hz, 30)), [2, 4, 5]);
+  assert.deepEqual([60, 144, 240].map((hz) => everyAt(hz, Infinity)), [1, 1, 1]);
 });

@@ -13,7 +13,8 @@
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { _ } from "svelte-i18n";
 import { flightSettings, setFlightSetting } from "../../../lib/studio/flight/settings";
-import type { FlightSettings } from "../../../lib/studio/flight/settings";
+import { CLOUD_QUALITY_LEAST, FOV_RANGE, FRAME_LIMITS, RENDER_SCALE_LEAST } from "../../../lib/studio/flight/settings";
+import type { FlightSettings, FrameLimit } from "../../../lib/studio/flight/settings";
 import Icon from "../../Icon.svelte";
 
 /** Put the card away, as its button on the deck does. */
@@ -22,11 +23,60 @@ export let close: () => void;
 type Switch = { [Name in keyof FlightSettings]: FlightSettings[Name] extends boolean ? Name : never }[keyof FlightSettings];
 type Level = { [Name in keyof FlightSettings]: FlightSettings[Name] extends number ? Name : never }[keyof FlightSettings];
 
-/** The settings in the order the card lists them. */
-const SETTINGS: Switch[] = ["radarBeams", "satelliteClouds", "realSun", "cloudShadows", "fineClouds", "puffShadows", "cloudWisps", "stormAnatomy", "reuseClouds"];
-/** Those that are something only with the finer clouds on. */
-const FINER: Switch[] = ["puffShadows", "cloudWisps", "stormAnatomy"];
-const LEVELS: Level[] = ["musicVolume", "soundVolume"];
+/**
+ * A setting as the card shows it: a switch, which may be something only with
+ * another one on (`needs`); a level slid between two numbers, shown as
+ * `shown` makes of the 0 to 1 it is kept as; or one of a few choices.
+ */
+type Row =
+  | { kind: "switch"; name: Switch; needs?: Switch }
+  | { kind: "level"; name: Level; least: number; most: number; step: number; unit: string; shown: (kept: number) => number; kept: (shown: number) => number }
+  | { kind: "choice"; name: "frameLimit"; options: readonly FrameLimit[] };
+
+const percent = (name: Level, least = 0): Row => ({
+  kind: "level", name, least: least * 100, most: 100, step: 5, unit: "%", shown: (kept) => Math.round(kept * 100), kept: (shown) => shown / 100,
+});
+const [narrow, wide] = FOV_RANGE;
+
+/** The settings in the order the card lists them, by what they are about. */
+type Section = { id: string; rows: Row[] };
+const SOUND: Section = { id: "sound", rows: [percent("musicVolume"), percent("soundVolume")] };
+const REST: Section[] = [
+  {
+    id: "sky",
+    rows: [
+      { kind: "switch", name: "radarBeams" }, { kind: "switch", name: "satelliteClouds" },
+      { kind: "switch", name: "realSun" }, { kind: "switch", name: "cloudShadows" },
+    ],
+  },
+  {
+    id: "clouds",
+    rows: [
+      { kind: "switch", name: "fineClouds" },
+      { kind: "switch", name: "puffShadows", needs: "fineClouds" },
+      { kind: "switch", name: "cloudWisps", needs: "fineClouds" },
+      { kind: "switch", name: "stormAnatomy", needs: "fineClouds" },
+    ],
+  },
+  {
+    id: "graphics",
+    rows: [
+      percent("renderScale", RENDER_SCALE_LEAST),
+      percent("cloudQuality", CLOUD_QUALITY_LEAST),
+      {
+        kind: "level", name: "fieldOfView", least: narrow, most: wide, step: 5, unit: "°",
+        shown: (kept) => Math.round(narrow + (wide - narrow) * kept), kept: (shown) => (shown - narrow) / (wide - narrow),
+      },
+      { kind: "choice", name: "frameLimit", options: FRAME_LIMITS },
+      { kind: "switch", name: "autoQuality" },
+      { kind: "switch", name: "reuseClouds" },
+    ],
+  },
+];
+
+const [SKY, CLOUDS, GRAPHICS] = REST;
+/** Side by side where the card is wide enough for two columns, each about as long as the other; one under the other where it is not. */
+const COLUMNS: Section[][] = [[SOUND, GRAPHICS], [SKY, CLOUDS]];
 
 function flip(name: Switch, event: Event): void {
   const input = event.currentTarget as HTMLInputElement;
@@ -34,9 +84,15 @@ function flip(name: Switch, event: Event): void {
   input.blur();
 }
 
-/** A level as it is slid, in percent; the focus given back once it is let go. */
-function slide(name: Level, event: Event): void {
-  setFlightSetting(name, Number((event.currentTarget as HTMLInputElement).value) / 100);
+/** A level as it is slid; the focus is given back once it is let go. */
+function slide(row: Extract<Row, { kind: "level" }>, event: Event): void {
+  setFlightSetting(row.name, row.kept(Number((event.currentTarget as HTMLInputElement).value)));
+}
+
+function choose(name: "frameLimit", event: Event): void {
+  const select = event.currentTarget as HTMLSelectElement;
+  setFlightSetting(name, select.value as FrameLimit);
+  select.blur();
 }
 </script>
 
@@ -46,36 +102,66 @@ function slide(name: Level, event: Event): void {
     on:click={close}>
     <Icon icon={faXmark} />
   </button>
-  <ul>
-    {#each LEVELS as name (name)}
-      <li class="level">
-        <label>
-          <span class="name">{$_(`studio.flight.settings.${name}`)}</span>
-          <output>{Math.round($flightSettings[name] * 100)}%</output>
-          <input type="range" min="0" max="100" step="5" tabindex="-1" value={Math.round($flightSettings[name] * 100)}
-            on:input={(event) => slide(name, event)} on:change={(event) => event.currentTarget.blur()} />
-        </label>
-      </li>
+  <div class="sections">
+    {#each COLUMNS as column, index (index)}
+      <div class="column">
+      {#each column as section (section.id)}
+      <section class="group">
+        <h3>{$_(`studio.flight.settings.section.${section.id}`)}</h3>
+        <ul>
+          {#each section.rows as row (row.name)}
+            {#if row.kind === "level"}
+              <li class="level">
+                <label>
+                  <span class="name">{$_(`studio.flight.settings.${row.name}`)}</span>
+                  <output>{row.shown($flightSettings[row.name])}{row.unit}</output>
+                  <input type="range" min={row.least} max={row.most} step={row.step} tabindex="-1" value={row.shown($flightSettings[row.name])}
+                    on:input={(event) => slide(row, event)} on:change={(event) => event.currentTarget.blur()} />
+                  {#if row.name !== "musicVolume" && row.name !== "soundVolume"}
+                    <span class="hint">{$_(`studio.flight.settings.${row.name}_hint`)}</span>
+                  {/if}
+                </label>
+              </li>
+            {:else if row.kind === "choice"}
+              <li>
+                <label>
+                  <span class="name">{$_(`studio.flight.settings.${row.name}`)}</span>
+                  <select tabindex="-1" value={$flightSettings[row.name]} on:change={(event) => choose(row.name, event)}>
+                    {#each row.options as option (option)}
+                      <option value={option}>{$_(`studio.flight.settings.${row.name}_${option}`)}</option>
+                    {/each}
+                  </select>
+                  <span class="hint">{$_(`studio.flight.settings.${row.name}_hint`)}</span>
+                </label>
+              </li>
+            {:else}
+              <li>
+                <label>
+                  <span class="name">{$_(`studio.flight.settings.${row.name}`)}</span>
+                  <input type="checkbox" role="switch" class="switch" tabindex="-1" checked={$flightSettings[row.name]}
+                    disabled={row.needs !== undefined && !$flightSettings[row.needs]}
+                    on:change={(event) => flip(row.name, event)} />
+                  <span class="hint">{$_(`studio.flight.settings.${row.name}_hint`)}</span>
+                </label>
+              </li>
+            {/if}
+          {/each}
+        </ul>
+      </section>
+      {/each}
+      </div>
     {/each}
-    {#each SETTINGS as name (name)}
-      <li>
-        <label>
-          <span class="name">{$_(`studio.flight.settings.${name}`)}</span>
-          <input type="checkbox" role="switch" class="switch" tabindex="-1" checked={$flightSettings[name]}
-            disabled={FINER.includes(name) && !$flightSettings.fineClouds}
-            on:change={(event) => flip(name, event)} />
-          <span class="hint">{$_(`studio.flight.settings.${name}_hint`)}</span>
-        </label>
-      </li>
-    {/each}
-  </ul>
+  </div>
 </section>
 
 <style>
   /* Where it stands is the deck's to say (FlightDeck.svelte). */
   .settings {
     position: relative;
-    width: 300px;
+    width: 640px;
+    /* Longer than a short window is high: it scrolls, where the deck gives it a height (FlightDeck.svelte). */
+    overflow-y: auto;
+    overscroll-behavior: contain;
     max-width: 100%;
     box-sizing: border-box;
     padding: 14px 16px 14px;
@@ -108,6 +194,31 @@ function slide(name: Level, event: Event): void {
   .close:focus-visible {
     color: var(--mc-text);
     background: var(--mc-tint-hover);
+  }
+  /* Two columns of them, each group whole in one; a card too narrow for two has one. */
+  .sections {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 0 24px;
+    align-items: start;
+  }
+  .group { margin: 0 0 14px; }
+  h3 {
+    margin: 0 0 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--mc-tint-hover);
+    color: var(--mc-text-2);
+    font: 600 11px/1.2 var(--mc-font);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  select {
+    padding: 3px 6px;
+    border: 1px solid var(--mc-tint-hover);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
   }
   ul {
     display: grid;

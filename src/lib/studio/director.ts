@@ -173,6 +173,12 @@ export interface Stage {
    * quarter: fewer pixels and coarser clouds, for a machine that cannot keep up.
    */
   setFlightQuality(share: number): void;
+  /**
+   * And at the most this share of the screen's points each way, its clouds
+   * marched in this share of their steps: what the reader set, which the
+   * sharpness above only takes from (flight/settings.ts).
+   */
+  setFlightRender(scale: number, clouds: number): void;
   /** The flight's light has changed (flight/light.ts): its clouds and its sky lit by it from here on. */
   relight(): void;
   /** Have the clouds of a flight begin this high, kilometres above the sea (flight/cloudBase.ts). */

@@ -58,7 +58,7 @@ import { radarsOf, rayRuns } from "./radarRays";
 import { flightLight, lightOf, PAINTED_LIGHT, SUN_STEP, sunMoved } from "./light";
 import { nightLightOf } from "./night";
 import { beamOverGround, darkness, groundBeam, lampsInCloud, lampsNow, lampsShown } from "./aircraftLights";
-import { flightSettings } from "./settings";
+import { CLOUD_QUALITY_LEAST, flightSettings, fovOf, framesMost, RENDER_SCALE_LEAST } from "./settings";
 import { FlightWind, overGround, type Wind } from "./wind";
 import { sunReaching } from "./shade";
 import { sunApart, type SunPlace } from "./sun";
@@ -593,6 +593,10 @@ export class Pilot {
   private distance: number;
   /** The lens from the seat, degrees: the wheel narrows it, to look closely at the panel. */
   private zoomed = FLIGHT_FOV;
+  /** How wide the view is from outside, and at its widest from the seat, degrees (settings.ts `fieldOfView`). */
+  private wide = FLIGHT_FOV;
+  /** Whether the flight's sharpness is left to how fast it is drawn (settings.ts `autoQuality`). */
+  private autoQuality = true;
   /** The lens this frame is drawn with: the seat's own, the flight's from outside. */
   private fov = FLIGHT_FOV;
   /** What the surfaces the stick and pedals move stand at, -1 to 1: they follow what is asked of them at their own pace. */
@@ -729,6 +733,22 @@ export class Pilot {
       this.cloudShadows = settings.cloudShadows;
       this.realNight = settings.realNight;
       // The other sky, at once; the first time is the sky the flight took off with.
+      // What the reader set of how it is drawn: its points and its clouds' steps, its frames, its lens.
+      this.stage.setFlightRender(Math.max(settings.renderScale, RENDER_SCALE_LEAST), Math.max(settings.cloudQuality, CLOUD_QUALITY_LEAST));
+      this.pace.most = framesMost(settings);
+      if (settings.autoQuality !== this.autoQuality) {
+        this.autoQuality = settings.autoQuality;
+        // Off, all of its sharpness at once; on again, it finds its own way from there.
+        if (!this.autoQuality) this.sharpen(1);
+        this.sharpness = new Sharpness(this.autoQuality ? this.sharpness.quality : 1);
+      }
+      const wide = fovOf(settings);
+      if (wide !== this.wide) {
+        // The seat's lens follows where it stood at its widest, and is never wider than that.
+        this.zoomed = this.zoomed >= this.wide ? wide : Math.min(this.zoomed, wide);
+        this.wide = wide;
+        if (this.paused) this.refresh();
+      }
       const sky = [settings.fineClouds, settings.puffShadows, settings.cloudWisps, settings.stormAnatomy].join();
       if (this.fineClouds !== null && sky !== this.fineClouds) this.stage.resky();
       this.fineClouds = sky;
@@ -1261,7 +1281,7 @@ export class Pilot {
   zoomBy(steps: number): void {
     const { view } = get(flightStatus);
     if (view === "outside") this.distance = clamp(this.distance * 1.12 ** steps, this.craft.look.range);
-    else if (view === "cockpit") this.zoomed = clamp(this.zoomed * 1.1 ** steps, COCKPIT_FOV_RANGE);
+    else if (view === "cockpit") this.zoomed = clamp(this.zoomed * 1.1 ** steps, [COCKPIT_FOV_RANGE[0], this.wide]);
     else return;
     if (this.paused) this.refresh();
   }
@@ -1274,7 +1294,7 @@ export class Pilot {
     this.head = { ...cockpit };
     this.orbit = { ...outside };
     this.distance = distance;
-    this.zoomed = FLIGHT_FOV;
+    this.zoomed = this.wide;
     if (this.paused) this.refresh();
   }
 
@@ -2282,7 +2302,12 @@ export class Pilot {
   private keepUp(elapsed: number): void {
     const quality = this.sharpness.frame(elapsed);
     this.telemetry.fps = this.sharpness.fps;
-    if (quality === null) return;
+    // Counted either way, for the frames it shows; followed only where the reader has left the sharpness to it.
+    if (quality === null || !this.autoQuality) return;
+    this.sharpen(quality);
+  }
+
+  private sharpen(quality: number): void {
     settledQuality = quality;
     this.telemetry.quality = quality;
     this.stage.setFlightQuality(quality);
@@ -2301,7 +2326,7 @@ export class Pilot {
     const pose ={ lon: state.lon, lat: state.lat, altitude: state.altitude, heading: state.heading, pitch: state.pitch, roll: state.roll };
     const outside = view === "outside";
     // The seat's lens is the wheel's; the map's camera is given the same one, so the two pictures stay one.
-    this.fov = view === "cockpit" ? this.zoomed : FLIGHT_FOV;
+    this.fov = view === "cockpit" ? Math.min(this.zoomed, this.wide) : this.wide;
     if (get(studioFov) !== this.fov) studioFov.set(this.fov);
     this.moveSurfaces();
     this.moveLevers();

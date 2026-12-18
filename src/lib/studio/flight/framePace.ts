@@ -21,10 +21,16 @@ const ROUNDED_UP_FROM = 0.7;
 
 /** Of how many of a screen's frames one is a flight's, where the screen draws `hz` a second. */
 export function everyOf(hz: number): number {
-  return Math.max(1, Math.floor(hz / FRAMES_MOST + 1 - ROUNDED_UP_FROM));
+  return everyAt(hz, FRAMES_MOST);
+}
+/** The same for a flight drawn at `most` a second at the most: every one of them where there is no most. */
+export function everyAt(hz: number, most: number): number {
+  return Math.max(1, Math.floor(hz / most + 1 - ROUNDED_UP_FROM));
 }
 
 export class FramePace {
+  /** What the flight is drawn at, at the most, frames a second (settings.ts `frameLimit`): Infinity for every frame the screen has. */
+  most = FRAMES_MOST;
   /** How long the screen takes over a frame, ms, as far as has been seen: the shortest gap between two calls. */
   private screenMs = 1000 / FRAMES_MOST;
   private asked: number | null = null;
@@ -38,7 +44,7 @@ export class FramePace {
       // The shortest seen, let go of slowly: a screen can be changed for a slower one, or the window moved to it.
       this.screenMs = gap < this.screenMs ? gap : this.screenMs + (Math.min(gap, 100) - this.screenMs) * 0.002;
     }
-    const every = everyOf(1000 / this.screenMs);
+    const every = everyAt(1000 / this.screenMs, this.most);
     // Half a frame of the screen's early is on time: its frames do not come to the millisecond.
     if (this.drawn !== null && now - this.drawn < (every - 0.5) * this.screenMs) return false;
     this.drawn = now;

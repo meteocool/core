@@ -111,7 +111,42 @@ export interface FlightSettings {
    * trial; nothing without `fineClouds`.
    */
   stormAnatomy: boolean;
+  /**
+   * How many of the screen's points the flight is drawn with, each way: all
+   * of them at 1, down to `RENDER_SCALE_LEAST`. The map's and the clouds'.
+   */
+  renderScale: number;
+  /** How finely the clouds are marched, 1 down to `CLOUD_QUALITY_LEAST` of their usual steps. */
+  cloudQuality: number;
+  /** How wide the view is, from outside and at its widest from the seat: 0 to 1 over `FOV_RANGE` (`fovOf`). */
+  fieldOfView: number;
+  /** The most frames a second a flight is drawn at (framePace.ts): 30, 60, or as many as the screen shows. */
+  frameLimit: FrameLimit;
+  /**
+   * The flight drawn less sharply while the machine cannot keep it moving,
+   * and sharply again once it can (sharpness.ts). Off, it is drawn as the
+   * settings above have it, however slowly.
+   */
+  autoQuality: boolean;
 }
+
+/** What `frameLimit` can be. */
+export const FRAME_LIMITS = ["30", "60", "screen"] as const;
+export type FrameLimit = (typeof FRAME_LIMITS)[number];
+/** What a setting that is one of a few choices can be. */
+const CHOICES: Partial<Record<keyof FlightSettings, readonly string[]>> = { frameLimit: FRAME_LIMITS };
+
+/** The least of the screen's points a flight is asked to be drawn with, each way, and the least of the clouds' steps. */
+export const RENDER_SCALE_LEAST = 0.5;
+export const CLOUD_QUALITY_LEAST = 0.4;
+/** The narrowest and the widest view a flight can be set to, degrees. */
+export const FOV_RANGE = [45, 90] as const;
+/** The view's width as a setting has it, degrees. */
+export const fovOf = (settings: Pick<FlightSettings, "fieldOfView">): number =>
+  FOV_RANGE[0] + (FOV_RANGE[1] - FOV_RANGE[0]) * Math.min(1, Math.max(0, settings.fieldOfView));
+/** And the frames a second its limit is, none for the screen's own. */
+export const framesMost = (settings: Pick<FlightSettings, "frameLimit">): number =>
+  settings.frameLimit === "screen" ? Infinity : Number(settings.frameLimit);
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
@@ -119,6 +154,8 @@ export const DEFAULT_SETTINGS: FlightSettings = {
   realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
   wetGround: false, aurora: false, sunRays: false, eyeAdapts: false, anvilPouches: false,
   puffShadows: false, cloudWisps: false, stormAnatomy: false,
+  // A third of the way from 45 to 90 degrees is the 60 a flight has always had.
+  renderScale: 1, cloudQuality: 1, fieldOfView: 1 / 3, frameLimit: "60", autoQuality: true,
 };
 
 /** What the settings are kept under. */
@@ -140,7 +177,7 @@ export function keptSettings(settings: FlightSettings): string {
 /**
  * The settings as they were kept: each one that was kept as it should be,
  * the rest as a first flight has them. A setting added since is as a first
- * flight has it, a volume out of range is held to it, and
+ * flight has it, a volume out of range is held to it, a choice that is not one of its own is dropped, and
  * one that has been taken out is forgotten, and one kept before its
  * first-flight choice changed for everyone is as a first flight has it.
  */
@@ -162,6 +199,8 @@ export function readSettings(kept: string | null): FlightSettings {
     if (wanted === "boolean" && typeof value === "boolean") (settings[name] as boolean) = value;
     else if (wanted === "number" && typeof value === "number" && Number.isFinite(value)) {
       (settings[name] as number) = Math.min(1, Math.max(0, value));
+    } else if (wanted === "string" && typeof value === "string" && CHOICES[name]?.includes(value)) {
+      (settings[name] as string) = value;
     }
   }
   return settings;

@@ -1341,6 +1341,7 @@ const WARNINGS = {
   }
   .popups > :global(*) { flex: none; max-width: 100%; }
   .flight-deck:not(.touch) .popups > :global(.board-card) { max-height: calc(100cqh - var(--mc-safe-top) - var(--popups-top, 56px) - 120px); }
+  .flight-deck:not(.touch) .popups > :global(section.settings) { max-height: calc(100cqh - var(--mc-safe-top) - var(--popups-top, 56px) - 24px); }
   .flight-deck.touch .popups { display: contents; }
   /* Its top is the touch layout's, as are those for a storm looked into above: in the column, it has none. */
   .alerts {
@@ -1598,7 +1599,7 @@ const WARNINGS = {
      where the screen is too low for all of it above the strip. */
   .flight-deck.touch .popups > :global(section.settings) {
     position: absolute;
-    width: min(300px, calc(100% - 28px));
+    width: min(640px, calc(100% - 28px));
     top: calc(var(--deck-top) + 46px);
     right: auto;
     left: 50%;

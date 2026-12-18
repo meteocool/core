@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_SETTINGS, keptSettings, readSettings } from "../../src/lib/studio/flight/settings.ts";
+import { DEFAULT_SETTINGS, fovOf, framesMost, keptSettings, readSettings } from "../../src/lib/studio/flight/settings.ts";
 
 test("a first flight has the radar beams off", () => {
   assert.equal(DEFAULT_SETTINGS.radarBeams, false);
@@ -102,4 +102,14 @@ test("a first flight's eye does not adapt, and one switched to it keeps it", () 
   assert.equal(DEFAULT_SETTINGS.eyeAdapts, false);
   assert.equal(readSettings(JSON.stringify({ radarBeams: true })).eyeAdapts, false);
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, eyeAdapts: true })).eyeAdapts, true);
+});
+
+test("how a flight is drawn is set as it has always been drawn, and a choice kept wrong is dropped", () => {
+  assert.equal(fovOf(DEFAULT_SETTINGS), 60);
+  assert.equal(framesMost(DEFAULT_SETTINGS), 60);
+  assert.equal(framesMost({ frameLimit: "screen" }), Infinity);
+  assert.deepEqual([DEFAULT_SETTINGS.renderScale, DEFAULT_SETTINGS.cloudQuality, DEFAULT_SETTINGS.autoQuality], [1, 1, true]);
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, frameLimit: "30" })).frameLimit, "30");
+  assert.equal(readSettings(JSON.stringify({ frameLimit: "500", version: 3 })).frameLimit, "60");
+  assert.equal(readSettings(JSON.stringify({ frameLimit: 30, renderScale: "half", version: 3 })).renderScale, 1);
 });

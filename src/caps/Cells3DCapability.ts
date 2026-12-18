@@ -1147,6 +1147,8 @@ export default class Cells3DCapability extends Capability {
   private flightWeather: WeatherView | null = null;
   /** The share of its full sharpness a flight is drawn at; see `setFlightQuality`. */
   private flightQuality = 1;
+  /** The most of the screen's points a flight is drawn with, each way, and the share of their steps its clouds are marched in; see `setFlightRender`. */
+  private flightRender = { scale: 1, clouds: 1 };
 
   /** Whether a scene is moving the camera, frame by frame; see `setDirected`. */
   private directed = false;
@@ -3492,6 +3494,7 @@ export default class Cells3DCapability extends Capability {
     this.flightWeather = null;
     this.trafficPass = null;
     this.cloudsLayer?.setGlow(null);
+    this.setFlightRender(1, 1);
     this.setFlightQuality(1);
     studioFlying.set(false);
     if (gl) {
@@ -3810,7 +3813,20 @@ export default class Cells3DCapability extends Capability {
     const next = this.flight ? Math.min(Math.max(share, 0.1), 1) : 1;
     if (next === this.flightQuality) return;
     this.flightQuality = next;
-    const full = mapPixelRatio(window.devicePixelRatio, isHandheld(), get(fullResolution3d));
+    this.applyFlightQuality();
+  }
+
+  /** No more of the screen's points than this share each way, and the clouds in this share of their steps: all of both again on landing. */
+  setFlightRender(scale: number, clouds: number): void {
+    const next = this.flight ? { scale: Math.min(Math.max(scale, 0.25), 1), clouds: Math.min(Math.max(clouds, 0.25), 1) } : { scale: 1, clouds: 1 };
+    if (next.scale === this.flightRender.scale && next.clouds === this.flightRender.clouds) return;
+    this.flightRender = next;
+    this.applyFlightQuality();
+  }
+
+  private applyFlightQuality(): void {
+    const next = this.flightQuality;
+    const full = mapPixelRatio(window.devicePixelRatio, isHandheld(), get(fullResolution3d)) * this.flightRender.scale;
     // The clouds give up their sharpness first (`applyCloudDetail`): the map
     // keeps all of its own until that has not been enough, and then loses
     // pixels by the root, a share of the work being that share of the pixels:
@@ -3832,9 +3848,9 @@ export default class Cells3DCapability extends Capability {
     // Their own picture: a screen's point across at full sharpness, two of them at the least, whatever the map's pixels are.
     // And no more rays than a large screen needs (`cloudPointShare`).
     const view = this.gl?.getContainer();
-    const points = (0.45 + 0.55 * this.flightQuality) * cloudPointShare(view?.clientWidth ?? 0, view?.clientHeight ?? 0);
+    const points = (0.45 + 0.55 * this.flightQuality) * this.flightRender.scale * cloudPointShare(view?.clientWidth ?? 0, view?.clientHeight ?? 0);
     const scale = points / (this.gl?.getPixelRatio() ?? 1);
-    this.cloudsLayer?.setDetail(veil > 0.94 ? 0 : (0.55 + 0.45 * this.flightQuality) * (1 - 0.45 * veil), scale);
+    this.cloudsLayer?.setDetail(veil > 0.94 ? 0 : (0.55 + 0.45 * this.flightQuality) * this.flightRender.clouds * (1 - 0.45 * veil), scale);
   }
 
   /** Every strike in the flat map's buffer within reach of a place, each by when it struck, which is also its name there. */
