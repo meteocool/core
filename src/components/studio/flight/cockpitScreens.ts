@@ -15,7 +15,8 @@
  * from the model's own picture of them lit, and are shown or not.
  */
 import { isHandheld } from "../../../lib/gpuBudget";
-import { drawNd, drawPfd } from "./instruments";
+import { drawNd, drawPfd, ndArc, RINGS_NM } from "./instruments";
+import { WeatherRadar } from "./weatherRadar";
 import { drawLowerEcam, drawUpperEcam } from "./ecam";
 import type { EngineReadout } from "./ecam";
 import { drawBar, drawBaro, drawFcu, drawIsis, drawMcdu } from "./panel";
@@ -88,6 +89,8 @@ export interface CockpitInputs {
   brakes: { autobrake: boolean; parking: boolean };
   /** The radar's palette, for the weather ahead on the navigation display. */
   colormap: string;
+  /** The radar's frames the map drapes on the ground (`Pilot.radarTiles`), which the navigation display's radar paints. */
+  radarTiles: () => string[];
   /** Other aircraft heard of, for the tablet's map; none where not said. */
   others?: ReadonlyArray<EfbOther>;
 }
@@ -105,6 +108,8 @@ export class CockpitScreens {
   private next: { late: number; run: () => void } | null = null;
   /** The captain's tablet: its storm map, and what a hand has done on it. */
   private readonly efb = new EfbChart();
+  /** The navigation display's weather radar: the map's rain round the aircraft, laid a few times a second at most. */
+  private readonly radar = new WeatherRadar();
   private readonly atlas = sheet(ROWS.width, ROWS.height + BAR.height, Infinity);
   /** Each light's screens, and the parts of the lights' picture it shows lit and unlit (null: not drawn). */
   private readonly lights = new Map<CockpitLightName, { screens: AircraftScreen[]; lit: UvRect | null; unlit: UvRect | null }>();
@@ -187,6 +192,7 @@ export class CockpitScreens {
     if (this.image) this.image.onload = null;
     this.image = null;
     this.efb.dispose();
+    this.radar.dispose();
   }
 
   /** Draw what is due this frame, from the telemetry. */
@@ -222,7 +228,10 @@ export class CockpitScreens {
       autopilot: status.autopilot, warp: status.warp, recording: status.recording, brake: telemetry.brake,
       pullUp: status.warnings.includes("terrain"), windshear: status.warnings.includes("windshear"),
     }));
-    this.redraw("nd", telemetry.time, (context, { width, height }) => drawNd(context, width, height, telemetry, status.clearSky, inputs.colormap));
+    this.redraw("nd", telemetry.time, (context, { width, height }) => {
+      const radar = this.radar.update(state.lon, state.lat, ndArc(width, height).perNm, RINGS_NM[RINGS_NM.length - 1], inputs.radarTiles, now);
+      drawNd(context, width, height, telemetry, status.clearSky, inputs.colormap, radar);
+    });
     this.redraw("isis", telemetry.time, (context, { width }) => drawIsis(context, width, telemetry));
 
     const engine: EngineReadout = {

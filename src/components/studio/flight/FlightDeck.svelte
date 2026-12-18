@@ -78,6 +78,8 @@ const { deck: flightDeck } = pilot.craft;
 /* The cockpit's screens and lights: never in the page, only on the model. */
 const cockpit = flightDeck ? new CockpitScreens() : null;
 if (cockpit) pilot.setScreens(cockpit.screens);
+/* The radar's frames on the ground, which the navigation display paints: asked for by the screens, once a second. */
+const radarTiles = () => pilot.radarTiles();
 
 let fade: HTMLDivElement | null = null;
 /* The map of the flight, which the view from outside has, where there is no navigation display to look at, and a seat without one. */
@@ -390,7 +392,7 @@ function frame(telemetry: Telemetry): void {
   const { state } = telemetry;
   if (fade) fade.style.opacity = String(telemetry.fade);
   if (status.view === "clean") return;
-  if (status.view === "cockpit") cockpit?.draw(telemetry, { status, scan: $cloudsTime.shown ?? $cloudsTime.newest, brakes: pilot.brakes, others: board?.traffic?.traffic.list, colormap: $radarColormap });
+  if (status.view === "cockpit") cockpit?.draw(telemetry, { status, scan: $cloudsTime.shown ?? $cloudsTime.newest, brakes: pilot.brakes, others: board?.traffic?.traffic.list, colormap: $radarColormap, radarTiles });
   write(throttle, `${Math.round(state.throttle * 100)}%`);
   write(readouts.speed, `${Math.round(telemetry.ias * KNOTS)} kt${flightDeck ? ` · M${telemetry.mach.toFixed(2)}` : ""}`);
   const feet = state.altitude * FEET;

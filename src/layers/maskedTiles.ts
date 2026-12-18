@@ -4,6 +4,7 @@ import { overlaps, tileExtent } from "./tileMask";
 import { pageCanvas, tileValues } from "./tileValues";
 import { paintValues, rvp6Table } from "../lib/rvp6";
 import type { MaskPath } from "./tileMask";
+import type { Rgba } from "../colormaps";
 import type { TileIndex } from "../lib/tileIndex";
 import { timedFetch } from "../lib/timedFetch";
 
@@ -75,9 +76,11 @@ const EMPTY = { data: null };
  * Answer one tile request. Exported for the protocol and for the test.
  *
  * A 404 is an empty tile rather than an error: frames from before the index
- * existed have no other way to say which tiles they lack.
+ * existed have no other way to say which tiles they lack. `table` paints it
+ * in colours of the caller's own instead of the frame's palette, as an
+ * aircraft's weather radar has its own.
  */
-export async function loadMaskedTile(url: string, signal?: AbortSignal): Promise<{ data: ImageBitmap | null }> {
+export async function loadMaskedTile(url: string, signal?: AbortSignal, table?: Rgba[]): Promise<{ data: ImageBitmap | null }> {
   const match = REQUEST.exec(url);
   if (!match) throw new Error(`Not a masked tile: ${url}`);
   const spec = registry.get(match[1]);
@@ -109,7 +112,7 @@ export async function loadMaskedTile(url: string, signal?: AbortSignal): Promise
   const tile = await tileValues(await response.arrayBuffer(), from, extent, erase, keep, pageCanvas);
   if (!tile) throw new Error("no canvas to cut a tile on");
   const { size, values, coverage } = tile;
-  const painted = paintValues(values, coverage, rvp6Table(spec.palette ?? "classic"));
+  const painted = paintValues(values, coverage, table ?? rvp6Table(spec.palette ?? "classic"));
   return { data: await createImageBitmap(new ImageData(painted, size, size)) };
 }
 

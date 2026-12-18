@@ -36,7 +36,7 @@ const inputs = {
     warnings: [], alarms: [], silenced: false, autopilot: false, warp: false, recording: false, flaps: 0, spoilers: "in", reverse: false,
     alphaFloor: false, thrustLocked: false, clearSky: true,
   },
-  scan: null, brakes: { autobrake: false, parking: false }, colormap: "classic",
+  scan: null, brakes: { autobrake: false, parking: false }, colormap: "classic", radarTiles: () => [],
 } as unknown as CockpitInputs;
 
 /** How many times each picture was redrawn, a frame each, over so many seconds at sixty a second; the first frame left out. */

@@ -12,7 +12,9 @@ import { ND_AHEAD } from "../../../lib/studio/flight/cockpit";
 import { wrap180, wrap360 } from "../../../lib/studio/flight/geo";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
 import { overGround, windReadout } from "../../../lib/studio/flight/wind";
+import { flatOffset } from "../../../lib/studio/flight/marks";
 import { drawSection } from "./sectionChart";
+import type { RadarPicture } from "./weatherRadar";
 
 export const KNOTS = 1.943844;
 export const FEET = 3.28084;
@@ -303,18 +305,29 @@ export function stormPicture(storms: Telemetry["storms"]): Telemetry["storms"] {
 /** The ranges the rings stand at, NM; the outermost is the edge of the display. */
 export const RINGS_NM = [20, 40, 80];
 
-/** The navigation display: a heading-up arc with the weather radar's picture and the storm flown at. */
+/** Where the navigation display's arc stands on a screen: the aircraft at its foot, its rim, and how many pixels a mile is. */
+export function ndArc(width: number, height: number): { cx: number; cy: number; radius: number; perNm: number } {
+  const cx = width / 2;
+  const cy = height - 22;
+  const radius = Math.min(cy - 14, width / 2 / Math.sin(60 * RADIANS) - 4);
+  return { cx, cy, radius, perNm: radius / RINGS_NM[RINGS_NM.length - 1] };
+}
+
+/**
+ * The navigation display: a heading-up arc with the weather radar's picture
+ * and the storm flown at. The radar's picture is the rain the map has, laid
+ * round the aircraft north up (weatherRadar.ts) and turned here with the
+ * heading; where the map has none, the listed storms, a square each.
+ */
 export function drawNd(
   context: CanvasRenderingContext2D, width: number, height: number, telemetry: Telemetry, clearSky: boolean, colormap: string,
+  radar: RadarPicture | null = null,
 ): void {
   const { state } = telemetry;
   const ground = overGround(state, telemetry.wind);
   context.fillStyle = "#05070a";
   context.fillRect(0, 0, width, height);
-  const cx = width / 2;
-  const cy = height - 22;
-  const radius = Math.min(cy - 14, width / 2 / Math.sin(60 * RADIANS) - 4);
-  const perNm = radius / RINGS_NM[RINGS_NM.length - 1];
+  const { cx, cy, radius, perNm } = ndArc(width, height);
   const place = (bearing: number, metres: number): [number, number] => {
     const off = wrap180(bearing - state.heading) * RADIANS;
     const r = (metres / NM) * perNm;
@@ -328,7 +341,19 @@ export function drawNd(
   context.arc(cx, cy, radius, (-90 - 60) * RADIANS, (-90 + 60) * RADIANS);
   context.closePath();
   context.clip();
-  for (const storm of stormPicture(telemetry.storms)) {
+  if (radar) {
+    // North up as it was laid: turned back by the heading, and moved by the way flown since.
+    const [north, east] = flatOffset(state.lon, state.lat, radar.lon, radar.lat);
+    const scale = perNm / radar.perNm;
+    const side = radar.size * scale;
+    context.save();
+    context.translate(cx, cy);
+    context.rotate(-state.heading * RADIANS);
+    context.imageSmoothingEnabled = true;
+    context.drawImage(radar.canvas, (east / NM) * perNm - side / 2, (-north / NM) * perNm - side / 2, side, side);
+    context.restore();
+  }
+  for (const storm of radar ? [] : stormPicture(telemetry.storms)) {
     const colour = radarColour(storm.peakDbz ?? 0);
     if (!colour) continue;
     const dLon = (storm.lon - state.lon) * Math.cos(state.lat * RADIANS) * 111_195;
