@@ -55,8 +55,8 @@ test("the moon lights the night it is full, from where it stands, and puts out t
 
 test("every colour of every hour is one", () => {
   for (const light of [...evening(2026, 11, 9), ...evening(2026, 11, 23), ...evening(2026, 5, 21)]) {
-    const { ground, deck, craft, glitter, disc } = light;
-    const all = [...Object.values(light.uniforms).flat(), ...ground.lit, ...ground.shaded, ...deck.tone, ...craft.sun, ...glitter, ...disc];
+    const { ground, craft, glitter, disc } = light;
+    const all = [...Object.values(light.uniforms).flat(), ...ground.lit, ...ground.shaded, ...craft.sun, ...glitter, ...disc];
     assert.ok(all.every(Number.isFinite));
     assert.ok([...ground.lit, ...ground.shaded].every((part) => part >= 0 && part <= 1));
     for (const name of ["sky-color", "horizon-color", "fog-color"] as const) assert.match(String(light.sky[name]), /^#[0-9a-f]{6}$/);

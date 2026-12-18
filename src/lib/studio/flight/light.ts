@@ -67,8 +67,8 @@ export interface FlightLight extends SkyLight {
   /** The sun's colour as the water throws it back, and how strongly: a low sun is thrown back so much more that its glitter would be one white blot. */
   glitter: Rgb;
   glint: number;
-  /** The satellite's deck: what its shades of grey are multiplied by, and the haze it goes into. */
-  deck: { tone: Rgb; haze: Rgb };
+  /** The satellite's deck: the haze it goes into. Its light is the storms', from `uniforms`. */
+  deck: { haze: Rgb };
   /** What the sun's light on the aircraft is multiplied by, and the sky's. */
   craft: { sun: Rgb; sky: Rgb };
   /** What the ground's picture is multiplied by in the sun, and where a cloud has taken the sun away. */
@@ -117,23 +117,34 @@ export const opened = (elevation: number) => brightness(sunLeft(elevation, 0.6))
 /** A colour the cloud shader reads before it exposes it, from the one it is to come out as. */
 const unexposed = (shown: number) => -Math.log(1 - Math.min(shown, 0.98)) / 2.4;
 
-/** GLSL for a flight's skies: what they are lit by, set from `FlightLight.uniforms`. */
-export const SKY_LIGHT_GLSL = `
+/**
+ * GLSL for all a flight's clouds, the storms and the satellite's deck alike:
+ * the sun's light and the sky's against the day they were painted for, set
+ * from `FlightLight.uniforms`. Lit by the one, a storm and the layer it
+ * stands in are the same colour under a low sun.
+ */
+export const SUN_TONE_GLSL = `
 /** What is left of the sun's light at sea level is exp(-uSunAir) of uSunGain, and all of it above the air. */
 uniform vec3 uSunGain;
 uniform vec3 uSunAir;
-/** The sky's own light, against the day it was painted for; the haze far clouds go into, and how much warmer that is under the sun. */
+/** The sky's own light, against the day it was painted for. */
 uniform vec3 uSkyTone;
-uniform vec3 uSkyHaze;
-uniform vec3 uHazeGlow;
 /** How high the earth's own shadow reaches, km, and how far over and under that it goes soft: below the ground by day. */
 uniform vec3 uEarthShade;
+vec3 sunToneAt(float heightKm) {
+  float over = smoothstep(-uEarthShade.y, uEarthShade.y, heightKm - uEarthShade.x);
+  return uSunGain * over * exp(-uSunAir * exp(-heightKm / ${AIR_KM}.0));
+}
+`;
+
+/** GLSL for a flight's skies: what they are lit by, set from `FlightLight.uniforms`. */
+export const SKY_LIGHT_GLSL = `${SUN_TONE_GLSL}
+/** The haze far clouds go into, and how much warmer that is under the sun. */
+uniform vec3 uSkyHaze;
+uniform vec3 uHazeGlow;
 /** How much of the rainbow and the glory a sun makes: none for the painted one, which stands where no sun is, nor for the moon. */
 uniform vec3 uSunBows;
-vec3 sunlightAt(float heightKm) {
-  float over = smoothstep(-uEarthShade.y, uEarthShade.y, heightKm - uEarthShade.x);
-  return SUNLIGHT * uSunGain * over * exp(-uSunAir * exp(-heightKm / ${AIR_KM}.0));
-}
+vec3 sunlightAt(float heightKm) { return SUNLIGHT * sunToneAt(heightKm); }
 /** A cloud so far off goes the colour of the horizon behind it. */
 vec3 hazedSky(vec3 colour, float towardSun) {
   vec3 haze = uSkyHaze + uHazeGlow * pow(max(towardSun, 0.0), 4.0);
@@ -212,7 +223,7 @@ function lightFrom(sun: SunPlace, way: readonly [number, number, number] = sunwa
     band: [0.3 * low, 0.13 * low, 0.02 * low],
     glitter: each((at) => [1, 0.96, 0.88][at] * sunTone(0.9)[at]),
     glint: Math.min(1, steep) ** 1.5,
-    deck: { tone: between([1, 1, 1], [0.93, 0.81, 0.75], low), haze: low > 0 ? horizon : [0.843, 0.902, 0.957] },
+    deck: { haze: low > 0 ? horizon : [0.843, 0.902, 0.957] },
     craft: { sun: sunTone(0.4), sky: skyTone },
     ground: { lit: each((at) => shown(inSun[at])), shaded: each((at) => shown(fromSky[at] * [0.92, 1, 1.16][at])) },
     shadows: false,

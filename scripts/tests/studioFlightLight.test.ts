@@ -51,7 +51,6 @@ test("without the real sun everything is lit as it was painted", () => {
   same(band, [0, 0, 0]);
   same(glitter, [1, 0.96, 0.88]);
   near(PAINTED_LIGHT.glint, 1, 1e-9);
-  same(deck.tone, [1, 1, 1]);
   same(deck.haze, [0.843, 0.902, 0.957]);
   same(craft.sun, [1, 1, 1]);
   same(craft.sky, [1, 1, 1]);

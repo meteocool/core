@@ -16,7 +16,7 @@ import {
   DECK_NEAR_EASE, DECK_NEAR_M, DECK_REPEAT_M, DECK_SHAPE_GLSL, deckAcrossM, deckDrift, deckNoiseBytes,
   EARTH_CIRCUMFERENCE_M,
 } from "../lib/studio/flight/deckShape";
-import { flightLight } from "../lib/studio/flight/light";
+import { flightLight, SUN_TONE_GLSL } from "../lib/studio/flight/light";
 import type { NightLight } from "../lib/studio/flight/night";
 import { flightSettings } from "../lib/studio/flight/settings";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
@@ -309,6 +309,8 @@ const DECK = {
   blurDeck: 3, blurVeil: 10,
   // How far off cloud is two thirds of the way into the haze, which is the flight's sky at its horizon (light.ts).
   hazeM: 70000,
+  // How much of a shade's light is the sun's: of what the sun does not reach, where cloud is thick over it, and the rest of it for what it does.
+  sunShare: ["0.15", "0.62"],
   // How far off two thirds of what cloud hides is seen through: far off, it is gone into the haze.
   fadeM: 150000,
   /* Near, the deck is cut into its shapes (flight/deckShape.ts), stepped
@@ -447,7 +449,7 @@ uniform float uSteps;
 uniform float uTexelM;
 uniform vec3 uSun;
 uniform vec3 uHaze;   // the flight's sky at its horizon
-uniform vec3 uTone;   // and what its light is against the day the deck was painted for
+${SUN_TONE_GLSL}
 // The deck's usual cirrus height, metres above the sea: the sheet's where no top says otherwise; 0 with no cirrus.
 uniform float uCirrus;
 layout(location = 0) out vec4 colour;
@@ -584,6 +586,20 @@ float inBlock(vec2 uv) {
 }
 
 /*
+ * A shade of grey of the deck, painted for one afternoon, in the light there
+ * is: the sun's at that height for as much of it as the sun lights
+ * (sunned), the sky's for the rest. They are the storms' sun and sky, so a
+ * layer is the colour of the storm standing in it: orange where a low sun
+ * is on it and blue-grey in its shade, and not one pale tint all over.
+ * Brightened and darkened as the storms are, along the curve they are
+ * exposed by, which leaves the grey as it is in the painted light.
+ */
+vec3 inLight(float shade, float heightM, float sunned) {
+  vec3 light = mix(uSkyTone, sunToneAt(heightM / 1000.0), ${DECK.sunShare[0]} + ${DECK.sunShare[1]} * clamp(sunned, 0.0, 1.0));
+  return 1.0 - pow(vec3(1.0 - clamp(shade, 0.0, 0.995)), light);
+}
+
+/*
  * What is far off is seen through the air between: its colour turns to the
  * haze of the flight's sky at its horizon, as the ground's does to its fog,
  * and further off it is gone into it, hiding nothing. Unfaded, the
@@ -591,8 +607,8 @@ float inBlock(vec2 uv) {
  * pale sky; and only recoloured, the deck ended in a line where it ended,
  * hundreds of kilometres off, against whatever was under it there.
  */
-vec3 hazed(float shade, float far) {
-  return mix(shade * uTone, uHaze, 1.0 - exp(-far / ${DECK.hazeM}.0));
+vec3 hazed(float shade, float far, float heightM, float sunned) {
+  return mix(inLight(shade, heightM, sunned), uHaze, 1.0 - exp(-far / ${DECK.hazeM}.0));
 }
 float faded(float far) {
   return exp(-far / ${DECK.fadeM}.0);
@@ -801,7 +817,7 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit, inout
           float shaped = mix(${DECK.under} - 0.12, lit, sided);
           float own = (1.0 - slab) * (0.3 + 0.7 * form.heaped);
           // What the sun does not reach is lit by the sky, and is a little blue.
-          solidColour = hazed(mix(shade, shaped, own), d) - own * (1.0 - sided) * vec3(0.05, 0.02, -0.02);
+          solidColour = hazed(mix(shade, shaped, own), d, h, mix(smoothstep(0.0, 1.0, up), sided, own)) - own * (1.0 - sided) * vec3(0.05, 0.02, -0.02);
         }
       }
     }
@@ -819,7 +835,7 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit, inout
         float amount = cirrusShare(deckTop(both.ba)) * frayed(here.y, (h - sheet) / HALF_VEIL_M, both.a) * thin * edge;
         float ring = halo(way, kinds.ba);
         veil = 1.0 - pow(1.0 - min(amount * (1.0 + ${DECK.halo.more} * ring), 0.95), over * stride / ${DECK.veilM.toFixed(1)});
-        veilColour = hazed(${DECK.veil}, d) + vec3(0.03, 0.01, -0.02) * ring;
+        veilColour = hazed(${DECK.veil}, d, sheet, 1.0) + vec3(0.03, 0.01, -0.02) * ring;
       }
     }
     entered = solid > 0.0 ? solidHit : vec3(-2.0);
@@ -945,7 +961,7 @@ void main() {
             float into = clamp(h0, base, crown) + (toM - fromM) / max(stepM, 1.0) * 2.0 * ${DECK.solidM}.0;
             float up = clamp((into - base) / max(crown - base, 1.0), 0.0, 1.0);
             float standing = 0.5 * (begins.standing + ends.standing);
-            vec3 shade = hazed(mix(${DECK.under}, lit, smoothstep(0.0, 1.0, up)) + 0.06 * standing, mix(was, t, 0.5 * (u0 + u1)) * perT);
+            vec3 shade = hazed(mix(${DECK.under}, lit, smoothstep(0.0, 1.0, up)) + 0.06 * standing, mix(was, t, 0.5 * (u0 + u1)) * perT, into, smoothstep(0.0, 1.0, up));
             if (solidAt > 1.0) {
               solidAt = u0;
               solidHit = mix(from, to, u0);
@@ -992,7 +1008,7 @@ void main() {
         // How many times through the whole of it the step's part in it comes to: seen edgewise, more, nearly white at the horizon.
         float through = layerMean(fromM, toM, sheet - ${(DECK.veilM / 2).toFixed(1)}, sheet + ${(DECK.veilM / 2).toFixed(1)}, veilSoft) * stepM / ${DECK.veilM.toFixed(1)};
         veil = (1.0 - pow(1.0 - amount, min(through, ${DECK.veilMost}))) * faded(away);
-        veilColour = hazed(${DECK.veil}, away) + vec3(0.03, 0.01, -0.02) * ring;
+        veilColour = hazed(${DECK.veil}, away, sheet, 1.0) + vec3(0.03, 0.01, -0.02) * ring;
       }
     }
 
@@ -1564,7 +1580,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       const length = Math.hypot(sunEast, sunNorth, sunUp);
       context.uniform3f(at("uSun"), sunEast / length, sunNorth / length, sunUp / length);
       context.uniform3f(at("uHaze"), ...lit.haze);
-      context.uniform3f(at("uTone"), ...lit.tone);
+      for (const name of ["uSunGain", "uSunAir", "uSkyTone", "uEarthShade"] as const) context.uniform3f(at(name), ...flightLight.now.uniforms[name]);
       // Over the ground's depths and writing none, as the clouds are drawn after it; blended as they are, for cirrus.
       context.enable(context.BLEND);
       context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);

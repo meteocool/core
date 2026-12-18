@@ -163,7 +163,6 @@ export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number
   const shown = (light: number) => Math.min(1, (light * lifted) ** (1 / 2.2));
 
   const high = sunTone(0.35, 8);
-  const highBefore = each((at) => gain * Math.exp(-AIR[at] * moreAir(LOWEST_SUN) * 0.35));
   const direct = each((at) => high[at] + moonOn[at]);
   const disc = each((at) => Math.exp(-air[at] * 0.5));
   const toward = moonlit ? sunward({ elevation: Math.max(place.elevation, LOWEST_SUN), azimuth: place.azimuth }) : day.toward;
@@ -186,10 +185,7 @@ export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number
     band: each((at) => day.band[at] * Math.max(0, elevation / LOWEST_SUN)),
     glitter: moonlit ? each((at) => 2.2 * moonOn[at]) : each((at) => [1, 0.96, 0.88][at] * atSea[at]),
     glint: moonlit ? 0.5 : day.glint * Math.max(0, elevation / LOWEST_SUN),
-    deck: {
-      tone: each((at) => (day.deck.tone[at] * (0.5 * skyTone[at] + 0.5 * direct[at])) / (0.5 * day.uniforms.uSkyTone[at] + 0.5 * highBefore[at])),
-      haze: horizon,
-    },
+    deck: { haze: horizon },
     craft: { sun: direct, sky: skyTone },
     ground: { lit: each((at) => shown(inSun[at])), shaded: each((at) => shown(fromSky[at] * [0.92, 1, 1.16][at])) },
   };
