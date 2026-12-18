@@ -177,6 +177,8 @@ export interface Stage {
   relight(): void;
   /** Have the clouds of a flight begin this high, kilometres above the sea (flight/cloudBase.ts). */
   setCloudBase(km: number): void;
+  /** Which sky a flight's clouds are drawn with has changed (flight/cloudscape.ts): drawn with that one from here on. */
+  resky(): void;
   /**
    * The satellite's cloud deck round a flight, drawn under its clouds with
    * its credit shown while it is (flight/cloudCover.ts); none for null. Gone

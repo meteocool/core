@@ -3622,6 +3622,14 @@ export default class Cells3DCapability extends Capability {
     this.flightSupport?.groundLight.relight(this.gl);
   }
 
+  resky(): void {
+    const support = this.flightSupport;
+    if (!this.flight || !support) return;
+    // As on taking off: a faint tile next to a storm is wanted by the finer sky; see `besideStorm`.
+    if (support.blowsAnvils()) this.faint.clear();
+    this.cloudsLayer?.setScenic(support.cloudscape(this.cloudBaseKm), support.makeScenicPass);
+  }
+
   /** A flight's clouds begin this high: its sky is drawn again for it, where it has moved by enough to see. */
   setCloudBase(km: number): void {
     if (Math.abs(km - this.cloudBaseKm) < 0.05) return;

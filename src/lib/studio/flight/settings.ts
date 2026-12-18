@@ -24,7 +24,7 @@ export interface FlightSettings {
   soundVolume: number;
   /**
    * The clouds drawn finer: their edges marched in short steps and eaten by
-   * fine billows (cloudscape.ts). A trial, with no switch of its own yet.
+   * fine billows (cloudscape.ts). A trial, and more work for the graphics card.
    */
   fineClouds: boolean;
   /**
