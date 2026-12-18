@@ -337,7 +337,7 @@
         "cloudShadows": "Cloud shadows",
         "cloudShadows_hint": "Storms shade the ground, the water and your aircraft. Not drawn while the radar is painted on the ground. Experimental.",
         "fineClouds": "Finer clouds",
-        "fineClouds_hint": "Cloud edges drawn in finer detail, with small billows. More work for your graphics card. Experimental.",
+        "fineClouds_hint": "Cloud edges drawn in finer detail, with small billows. Switch off if the flight stutters: it is more work for your graphics card.",
         "puffShadows": "Cloud self-shadows",
         "puffShadows_hint": "Each billow shades the next, with a bright lining on thin edges against the sun. Needs finer clouds. Experimental.",
         "cloudWisps": "Wispy cloud edges",

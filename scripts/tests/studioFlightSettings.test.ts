@@ -52,6 +52,15 @@ test("a first flight has no pouches under the anvils, and one switched to them k
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, anvilPouches: true })).anvilPouches, true);
 });
 
+test("a first flight has the finer clouds, and one kept before they were for everyone gets them once", () => {
+  assert.equal(DEFAULT_SETTINGS.fineClouds, true);
+  // Kept off only because every setting is kept with the one that was changed: not a choice, before version 4.
+  assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, fineClouds: false, version: 3 })).fineClouds, true);
+  assert.equal(readSettings(JSON.stringify({ fineClouds: false })).fineClouds, true);
+  // Switched off since, it stays off.
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, fineClouds: false })).fineClouds, false);
+});
+
 test("a setting kept is read back as it was kept", () => {
   assert.equal(readSettings(JSON.stringify({ radarBeams: true })).radarBeams, true);
 });

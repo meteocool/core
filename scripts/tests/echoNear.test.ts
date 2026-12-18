@@ -3,7 +3,7 @@ import test from "node:test";
 import { echoNear, echoOf, NEAR_BLOCK, type EchoReach } from "../../src/lib/echoNear.ts";
 import { echoReachOf } from "../../src/layers/cellVolumeLayer.ts";
 import { CLOUD_SHAPE } from "../../src/lib/studio/flight/cloudShape.ts";
-import { cloudscape } from "../../src/lib/studio/flight/cloudscape.ts";
+import { plainCloudscape } from "../../src/lib/studio/flight/cloudscape.ts";
 
 const DIMS: [number, number, number] = [30, 26, 14];
 const EXTENT_KM: [number, number, number] = [9, 7.8, 14];
@@ -89,12 +89,12 @@ function blockOf(p: readonly number[], size: readonly number[]): number {
 }
 
 const reachOfSky = (): EchoReach => {
-  const reach = echoReachOf(cloudscape(BASE_KM));
-  assert.ok(reach, "the flight's sky says how far it looks");
+  const reach = echoReachOf(plainCloudscape(BASE_KM));
+  assert.ok(reach, "the sky without finer clouds says how far it looks");
   return reach;
 };
 
-test("the flight's sky says how far it looks for its echo, from its own lengths", () => {
+test("the sky without finer clouds says how far it looks for its echo, from its own lengths", () => {
   assert.deepEqual(reachOfSky(), {
     asideKm: CLOUD_SHAPE.driftKm / 2, highFromKm: CLOUD_SHAPE.anvilKm, highAsideKm: CLOUD_SHAPE.driftKm / 2 + CLOUD_SHAPE.anvilSpreadKm,
     belowKm: Number((0.9 * CLOUD_SHAPE.swellKm).toFixed(2)), rainFromKm: BASE_KM + 0.6,

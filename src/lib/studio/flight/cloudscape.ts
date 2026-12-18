@@ -81,7 +81,7 @@ const SCATTER = (1 / SCATTER_CELLS).toFixed(5);
  * says where that is). Another base is another shader: it changes with the
  * weather, not with the frame.
  */
-const plainCloudscape = (baseKm: number): string => `
+export const plainCloudscape = (baseKm: number): string => `
 #define SKY_WOVEN 1
 ${echoNearGlsl(baseKm)}
 ${cloudShapeGlsl(baseKm)}
@@ -240,8 +240,8 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
 `;
 
 /**
- * That sky, or the finer one on trial for whoever has turned it on
- * (settings.ts, cloudscapeFine.ts).
+ * The finer sky a first flight has (cloudscapeFine.ts), or that one for
+ * whoever has turned the finer off (settings.ts).
  */
 export const cloudscape = (baseKm: number): string => {
   const { fineClouds, anvilPouches, puffShadows, cloudWisps, stormAnatomy } = get(flightSettings);

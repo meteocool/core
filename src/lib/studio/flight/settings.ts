@@ -24,7 +24,8 @@ export interface FlightSettings {
   soundVolume: number;
   /**
    * The clouds drawn finer: their edges marched in short steps and eaten by
-   * fine billows (cloudscape.ts). A trial, and more work for the graphics card.
+   * fine billows (cloudscapeFine.ts). More work for the graphics card than
+   * the sky without (cloudscape.ts), which is what switching it off gives.
    */
   fineClouds: boolean;
   /**
@@ -150,7 +151,7 @@ export const framesMost = (settings: Pick<FlightSettings, "frameLimit">): number
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
-  radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
+  radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
   realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
   wetGround: false, aurora: false, sunRays: false, eyeAdapts: false, anvilPouches: false,
   puffShadows: false, cloudWisps: false, stormAnatomy: false,
@@ -166,8 +167,8 @@ export const SETTINGS_KEY = "meteoairSettings";
  * choice was changed for everyone names the version that did it: a value
  * kept before then is dropped once, for the new choice.
  */
-export const SETTINGS_VERSION = 3;
-const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3 };
+export const SETTINGS_VERSION = 4;
+const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4 };
 
 /** The settings as they are kept, with their version. */
 export function keptSettings(settings: FlightSettings): string {

@@ -2,8 +2,8 @@
  * The sky of a flight drawn finer: the same clouds as cloudscape.ts makes
  * of the radar's field, the same assumptions of what is cloud and what is
  * rain, with an edge that is a surface and billows on it down to a couple
- * of hundred metres. A trial beside that one (settings.ts `fineClouds`),
- * and a copy of it where the two do not differ: read that file first.
+ * of hundred metres. The sky a first flight has (settings.ts `fineClouds`),
+ * and a copy of that one where the two do not differ: read that file first.
  *
  * What is different:
  *
