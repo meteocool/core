@@ -119,6 +119,9 @@
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from "maplibre-gl";
 import { drawnPart, echoPart, holdsAny, overlap, tilePart } from "../lib/volumeBox";
+import { NEAR_BLOCK, reachKey } from "../lib/echoNear";
+import type { EchoNear, EchoReach } from "../lib/echoNear";
+import { echoNearOf } from "../lib/echoNearJobs";
 import type { BoxPart } from "../lib/volumeBox";
 import { cameraOf, farToNear } from "../lib/drawOrder";
 import { stormsOf, tileEdges, type TileEdges } from "../lib/tileStorms";
@@ -200,6 +203,28 @@ function reachOf(sky: string | null): [number, number, number, number] {
   const [x, y] = SCENIC_REACH.km;
   return said?.length === 4 && said.every((km) => Number.isFinite(km) && km >= 0) ? [said[0], said[1], said[2], said[3]] : [x, x, y, y];
 }
+/**
+ * A sky that looks for its echo no further from a point than it says, in a
+ * line of its own, has the air that is clear as far as that passed over
+ * unasked (lib/echoNear.ts): `#define SKY_ECHO_NEAR_KM vec4(aside, highFrom,
+ * highAside, below)`, km to either side, from how high up further and how
+ * far then, and below; and where it draws rain, the height the rain under it
+ * is read at, in another, `#define SKY_RAIN_FROM_KM 2.10`. It must draw
+ * nothing where the strongest echo that near is `SCENIC_REACH.dbz` under the
+ * style's floor or weaker. Read here, and by the shader only as a switch.
+ */
+const SKY_ECHO_NEAR = /^#define SKY_ECHO_NEAR_KM vec4\(([^)]*)\)/m;
+const SKY_RAIN_FROM = /^#define SKY_RAIN_FROM_KM ([0-9.]+)/m;
+export function echoReachOf(sky: string | null): EchoReach | null {
+  const said = sky?.match(SKY_ECHO_NEAR)?.[1].split(",").map(Number);
+  if (said?.length !== 4 || !said.every((km) => Number.isFinite(km) && km >= 0)) return null;
+  const rain = Number(sky?.match(SKY_RAIN_FROM)?.[1]);
+  return { asideKm: said[0], highFromKm: said[1], highAsideKm: said[2], belowKm: said[3], rainFromKm: Number.isFinite(rain) ? rain : null };
+}
+/** The unit the echo near each block of a cloud is read from, past every other. */
+const ECHO_NEAR_UNIT = 10;
+/** A cloud whose blocks are not worked out yet: one block, with the strongest echo there is near it, so nothing is passed over. */
+const ALL_NEAR: EchoNear = { size: [1, 1, 1], block: NEAR_BLOCK, most: new Uint8Array([255]) };
 /** The styles, as the raymarcher numbers them; `points` is not one of its own, see cloudPoints.ts. */
 const STYLE_INDEX: Record<CloudStyle, number> = { cloud: 0, glow: 1, shells: 2, sky: 3, tinted: 4, points: 0 };
 /**
@@ -632,7 +657,14 @@ float wayOf(float kept) { return (exp2(12.0 * kept) - 1.0) / 4.0; }`;
 
 /** Whether a sky is one that is marched in two kinds of step; see `marchSky`. */
 const isFine = (sky: string): boolean => /^#define SKY_FINE\b/m.test(sky);
-const WEAVE_GLSL = `/*
+/**
+ * Whether a sky's clouds can be drawn a quarter at a time (layers/rayWeave.ts):
+ * the finer one, and any other that says so in a line of its own, `#define
+ * SKY_WOVEN 1`. Not the map's own, which is never drawn into a picture apart.
+ */
+const isWoven = (sky: string): boolean => isFine(sky) || /^#define SKY_WOVEN\b/m.test(sky);
+const WEAVE_GLSL = `#define WOVEN 1
+/*
  * Where this picture is one of four that are woven into one of twice its
  * size (layers/rayWeave.ts): which of each two by two points of that one its
  * own are, and how many of them go to one of its own each way, 1 for none of
@@ -676,7 +708,7 @@ uniform vec4 uWorld;       // the cube's corner and size on the ground, in km of
 uniform vec4 uGlow;        // a light inside the clouds: where, in that frame and km up, and how bright; see setGlow
 
 layout(location = 0) out vec4 fragColour;
-${isFine(sky) ? WEAVE_GLSL : ""}
+${isWoven(sky) ? WEAVE_GLSL : ""}
 
 #ifdef VELOCITY
 ${VELOCITY_GLSL}
@@ -786,7 +818,7 @@ float weighed(float alpha) {
 }
 
 void lay(vec3 colour, float alpha) {
-${isFine(sky) ? "  waySum += (1.0 - accumulated.a) * alpha * wayAlong;" : ""}
+${isWoven(sky) ? "  waySum += (1.0 - accumulated.a) * alpha * wayAlong;" : ""}
   accumulated.rgb += (1.0 - accumulated.a) * colour * alpha;
   accumulated.a += (1.0 - accumulated.a) * alpha;
 }
@@ -1025,6 +1057,19 @@ vec2 skyLit(vec3 p) {
 ${ANVIL_READ}
 
 ${sky}
+#ifdef SKY_ECHO_NEAR_KM
+/*
+ * The strongest echo this sky could be shown anywhere in the block of the
+ * cloud a point is in, dBZ (lib/echoNear.ts): worked out once a cloud, and
+ * never less than the sky itself would find from there.
+ */
+uniform highp sampler3D uNear;
+uniform vec3 uNearCells;   // how many blocks the cube is, each way; nought before a cloud's are worked out
+float echoNear(vec3 p) {
+  ivec3 block = clamp(ivec3(floor(p * uNearCells)), ivec3(0), textureSize(uNear, 0) - 1);
+  return texelFetch(uNear, block, 0).r * 255.0 / uDbzScale + uDbzFloor;
+}
+#endif
 /** The strongest echo in the column over this point of the ground, in dBZ. */
 float columnMax(vec3 p) {
   return texture(uColumn, p.xy).r * 255.0 / uDbzScale + uDbzFloor;
@@ -1197,6 +1242,11 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
   float dt = (far - near) / count;
   float stepKm = dt * length(direction * uExtentKm);
   float towardSun = dot(normalize(direction * uExtentKm), normalize(SUN));
+#ifdef WOVEN
+  // How deep in the picture the ray begins, and how much deeper it gets on its way.
+  vec3 deeper = vec3(uForward[0].w, uForward[1].w, uForward[2].w);
+  float deep = dot(deeper, origin) + uForward[3].w, deepens = dot(deeper, direction);
+#endif
 #ifdef VELOCITY
   // The tint is the column's strongest echo, which says nothing about the
   // wind: a white hull, coloured by the wind only where it is cut.
@@ -1210,6 +1260,10 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     float part = min(count - i, 1.0);
     float t = near + dt * (i + dither * part);
     vec3 p = origin + direction * t;
+#ifdef SKY_ECHO_NEAR_KM
+    // Clear air, as far as this sky looks from here: one lookup says so, where the sky would take several and its noise.
+    if (!(cutFace && i < 1.0) && echoNear(p) < uLow - ${SCENIC_REACH.dbz}.25) continue;
+#endif
     vec2 field = sampleField(p);
     if (cutFace && i < 1.0) {
       // The face of a cut is the radar's, as in every style: it is what a cut is for.
@@ -1226,6 +1280,9 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       continue;
     }
     rayKm = t * stepKm / dt;
+#ifdef WOVEN
+    wayAlong = wayKept((deep + deepens * t) * uWayKm);
+#endif
     float density = skyDensity(p, field);
     if (density <= 0.002) continue;
     if (!wrote) {
@@ -1285,7 +1342,7 @@ void main() {
   // Where in its first step each ray starts, so the steps do not band: interleaved gradient noise, not a hash's white
   // noise. Its neighbours differ evenly, so what is left of the steps is a fine, even weave that the picture's
   // stretch over the map (scenicPass.ts) smooths away, not grain in clumps.
-#ifdef SKY_FINE
+#ifdef WOVEN
   // Where every fourth ray is drawn, each two by two start a quarter step apart, or the weave of every other point
   // runs in stripes; and elsewhere each time, as their pictures are added up: what is left of it goes with that.
   float stagger = uStagger + dot(uWeave.xy, vec2(0.5, 0.75));
@@ -1301,7 +1358,7 @@ void main() {
   // Premultiplied: a storm the radars did not see well enough to
   // open is drawn fainter whole, so the map says which storms have a picture.
   fragColour = accumulated * uDim;
-#ifdef SKY_FINE
+#ifdef WOVEN
   fragWay = vec4(waySum, accumulated.a, 0.0, accumulated.a) * uDim;
 #endif
 }`;
@@ -1765,6 +1822,13 @@ interface Cloud {
   /** The strongest echo in each of its columns, for `tinted`; made the first time that style draws it. */
   column: WebGLTexture | null;
   /**
+   * The strongest echo near each of its blocks (lib/echoNear.ts), for a sky
+   * that passes over clear air by it, and the reach it was worked out for:
+   * asked for the first time such a sky draws it, and there a little later.
+   */
+  near: WebGLTexture | null;
+  nearFor: string;
+  /**
    * Its velocity plane on the GPU, held only while velocity is shown and
    * only once its volume's velocity has come (`Cutaway.velocity`); see
    * `uploadVelocity`. Without it the cloud is drawn grey.
@@ -2122,6 +2186,13 @@ export function makeCloudsLayer(
   let makeScenicPass: ((context: WebGL2RenderingContext, map: GlMap | null) => ScenicPass) | null = null;
   let scenicScale = 0.5;
   let scenicSky: string | null = null;
+  /** How far that sky looks for its echo, where it says (`echoReachOf`), as one word too; and what a cloud reads before its blocks are there. */
+  let echoReach: EchoReach | null = null;
+  let echoKey = "";
+  let noNear: WebGLTexture | null = null;
+  const repaintSoon = (): void => {
+    if (map?.getContainer().isConnected) map.triggerRepaint();
+  };
   let rampTexture: WebGLTexture | null = null;
   const clouds = new Map<string, Cloud>();
   let cutKey: string | null = null;
@@ -2291,6 +2362,51 @@ export function makeCloudsLayer(
     context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.LINEAR);
     context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, context.LINEAR);
     return texture;
+  }
+
+  /** The echo near each block of a storm as a texture, on the unit that is active. */
+  function uploadNear(context: WebGL2RenderingContext, near: EchoNear): WebGLTexture {
+    const texture = context.createTexture()!;
+    context.bindTexture(context.TEXTURE_3D, texture);
+    context.pixelStorei(context.UNPACK_ALIGNMENT, 1);
+    context.texImage3D(context.TEXTURE_3D, 0, context.R8, near.size[0], near.size[1], near.size[2], 0,
+      context.RED, context.UNSIGNED_BYTE, near.most);
+    for (const axis of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T, context.TEXTURE_WRAP_R]) {
+      context.texParameteri(context.TEXTURE_3D, axis, context.CLAMP_TO_EDGE);
+    }
+    context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MIN_FILTER, context.NEAREST);
+    context.texParameteri(context.TEXTURE_3D, context.TEXTURE_MAG_FILTER, context.NEAREST);
+    return texture;
+  }
+
+  /** Let go of a storm's blocks, if it has them. */
+  function dropNear(context: WebGL2RenderingContext | null, cloud: Cloud | undefined): void {
+    if (context && cloud?.near) context.deleteTexture(cloud.near);
+    if (cloud) cloud.near = null;
+  }
+
+  /**
+   * Bind what says where a cloud's air is clear, for a sky that reads it
+   * (`echoReachOf`), and say how its blocks lie: the cloud's own once they
+   * are worked out, and until then one that passes over nothing.
+   */
+  function bindNear(context: WebGL2RenderingContext, at: (name: string) => WebGLUniformLocation | null, cloud: Cloud): void {
+    context.activeTexture(context.TEXTURE0 + ECHO_NEAR_UNIT);
+    if (echoReach && cloud.nearFor !== echoKey) {
+      const near = echoNearOf(cloud.cutaway, echoReach, repaintSoon);
+      if (near) {
+        dropNear(context, cloud);
+        cloud.near = uploadNear(context, near);
+        cloud.nearFor = echoKey;
+      }
+    }
+    const own = echoReach && cloud.nearFor === echoKey ? cloud.near : null;
+    noNear ??= uploadNear(context, ALL_NEAR);
+    context.bindTexture(context.TEXTURE_3D, own ?? noNear);
+    const { nx, ny, nz } = cloud.cutaway.header;
+    if (own) context.uniform3f(at("uNearCells"), nx / NEAR_BLOCK[0], ny / NEAR_BLOCK[1], nz / NEAR_BLOCK[2]);
+    else context.uniform3f(at("uNearCells"), 0, 0, 0);
+    context.activeTexture(context.TEXTURE0);
   }
 
   /** Let go of a storm's column texture, if it has one. */
@@ -3082,6 +3198,7 @@ export function makeCloudsLayer(
         if (wanted.has(key)) continue;
         if (gl && cloud.texture) gl.deleteTexture(cloud.texture);
         dropColumn(gl, cloud);
+        dropNear(gl, cloud);
         dropLight(gl, cloud);
         dropVelocity(gl, cloud);
         clouds.delete(key);
@@ -3100,6 +3217,7 @@ export function makeCloudsLayer(
         }
         if (kept?.texture && gl) gl.deleteTexture(kept.texture);
         dropColumn(gl, kept);
+        dropNear(gl, kept);
         dropLight(gl, kept);
         dropVelocity(gl, kept);
         // Steps are counted on the tile, so a step is the same length in every box.
@@ -3128,6 +3246,8 @@ export function makeCloudsLayer(
           within,
           texture: gl ? upload(gl, cutaway) : null,
           column: null,
+          near: null,
+          nearFor: "",
           wide: null,
           wideFrom: "",
           bare: [0, 0, 0, 0],
@@ -3188,6 +3308,8 @@ export function makeCloudsLayer(
       scenicSky = sky;
       ownWind = windOf(sky);
       ownOut = outOf(sky);
+      echoReach = echoReachOf(sky);
+      echoKey = echoReach ? reachKey(echoReach) : "";
       const reaching = reachNow();
       if (reaching.some((km, side) => km !== reach[side])) {
         reach = [reaching[0], reaching[1], reaching[2], reaching[3]];
@@ -3370,6 +3492,9 @@ export function makeCloudsLayer(
       // A unit of its own whether or not the style reads it: two samplers of
       // different kinds on one unit fail the draw.
       context.uniform1i(at("uColumn"), 2);
+      // And a sky's blocks of clear air, where it reads them: bound a cloud at a time (`bindNear`).
+      const nearAt = at("uNear");
+      if (nearAt !== null) context.uniform1i(nearAt, ECHO_NEAR_UNIT);
       context.uniform2f(at("uViewport"), width, height);
       context.uniform3f(at("uWeave"), woven?.turn[0] ?? 0, woven?.turn[1] ?? 0, woven ? 2 : 1);
       context.uniform1f(at("uWayKm"), woven?.wayKm ?? 0);
@@ -3549,6 +3674,7 @@ export function makeCloudsLayer(
         context.enable(context.SCISSOR_TEST);
         context.scissor(rect[0], rect[1], rect[2], rect[3]);
 
+        if (nearAt !== null) bindNear(context, at, cloud);
         context.activeTexture(context.TEXTURE0);
         context.bindTexture(context.TEXTURE_3D, cloud.texture);
         if (soft) {
@@ -3622,8 +3748,12 @@ export function makeCloudsLayer(
         if (cloud.texture) context.deleteTexture(cloud.texture);
         cloud.texture = null;
         dropColumn(context, cloud);
+        dropNear(context, cloud);
+        cloud.nearFor = "";
         dropLight(context, cloud);
       }
+      if (noNear) context.deleteTexture(noNear);
+      noNear = null;
       if (softSampler) context.deleteSampler(softSampler);
       softSampler = null;
       dropLighting(context);

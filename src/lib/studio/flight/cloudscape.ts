@@ -46,7 +46,7 @@
 import { get } from "svelte/store";
 import { cloudShapeGlsl } from "./cloudShape";
 import type { SkyWind } from "../../../layers/cellVolumeLayer";
-import { anvilBlownBy, anvilWindFrom, type WindAloft } from "./cloudShape";
+import { anvilBlownBy, anvilWindFrom, CLOUD_SHAPE, type CloudShape, type WindAloft } from "./cloudShape";
 import { SCAN_SECONDS } from "../scene";
 import { fineCloudscape, fineSkyWind } from "./cloudscapeFine";
 import { SKY_LIGHT_GLSL } from "./light";
@@ -56,11 +56,29 @@ import { flightSettings } from "./settings";
 const SHADOW_PER_KM = "1.15";
 
 /**
+ * How far from a point `skyDensity` below looks for the echo it draws
+ * there, for the storm layer to pass over the air that is clear as far as
+ * that (its `echoReachOf`): half the drift to either side, the anvil's
+ * spread as well from where anvils begin, nine tenths of a swell below, and
+ * under the base the echo just inside it. With `skyDensity` it stands and
+ * falls: whatever that reads of the field must lie within this.
+ */
+const echoNearGlsl = (baseKm: number, shape: CloudShape = CLOUD_SHAPE): string => {
+  const aside = shape.driftKm / 2;
+  return `#define SKY_ECHO_NEAR_KM vec4(${aside.toFixed(2)}, ${shape.anvilKm.toFixed(2)}, ${(aside + shape.anvilSpreadKm).toFixed(2)}, ${(0.9 * shape.swellKm).toFixed(2)})
+#define SKY_RAIN_FROM_KM ${(baseKm + RAIN_FROM_KM).toFixed(2)}`;
+};
+/** How far over the base the rain under it is read from, and below which a point has any, km. */
+const RAIN_FROM_KM = 0.6;
+
+/**
  * The sky with its clouds beginning `baseKm` above the sea (cloudBase.ts
  * says where that is). Another base is another shader: it changes with the
  * weather, not with the frame.
  */
 const plainCloudscape = (baseKm: number): string => `
+#define SKY_WOVEN 1
+${echoNearGlsl(baseKm)}
 ${cloudShapeGlsl(baseKm)}
 ${SKY_LIGHT_GLSL}
 vec3 hash33(vec3 p) {

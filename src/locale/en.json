@@ -316,7 +316,9 @@
         "realSun": "Real sun",
         "realSun_hint": "The sun where it stood when the radar looked, and its light: low and golden in the evening. At night it stays just above the horizon. Experimental.",
         "cloudShadows": "Cloud shadows",
-        "cloudShadows_hint": "Storms shade the ground, the water and your aircraft. Not drawn while the radar is painted on the ground. Experimental."
+        "cloudShadows_hint": "Storms shade the ground, the water and your aircraft. Not drawn while the radar is painted on the ground. Experimental.",
+        "reuseClouds": "Lighter clouds",
+        "reuseClouds_hint": "Draws a quarter of the clouds each frame and keeps the rest from the frames before. Much less work for your graphics card; clouds coming into view are soft for a moment. Experimental."
       },
       "ray": {
         "detail": "{distance} NM from it · beam {level}"

@@ -84,6 +84,7 @@ import { precipitationClassAt } from "./precipitationNow";
 import { chargeOf, daylightOf, glassWeather, glazed, wetted } from "./glass";
 import { bestScore, FEATS, keepBest, landedScore, NO_SCORE, scored, synced } from "./score";
 import { Sharpness } from "./sharpness";
+import { FramePace } from "./framePace";
 import type { Feat, FlightScore } from "./score";
 import type { Bolt } from "../../../layers/weatherPass";
 import { FlightSound } from "./sound";
@@ -536,6 +537,8 @@ export class Pilot {
   private thunder: Array<ReturnType<typeof setTimeout>> = [];
   /** How sharply the flight is drawn, kept to what the machine can draw fast enough (sharpness.ts). */
   private sharpness = new Sharpness(1);
+  /** Which of the screen's frames are the flight's: no more than it is worth drawing (framePace.ts). */
+  private pace = new FramePace();
   /** When the cloud base was last asked for, seconds flown; see `findBase`. */
   private baseAt = 0;
   /** The satellite's cloud cover round the aircraft, drawn as a deck under the radar's clouds. */
@@ -1474,6 +1477,8 @@ export class Pilot {
 
   private tick(now: number): void {
     this.frame = requestAnimationFrame((next) => this.tick(next));
+    // A faster screen's frames in between are not drawn: nothing moves, so the map draws nothing either.
+    if (!this.pace.draws(now)) return;
     const elapsed = this.last === null ? 0 : (now - this.last) / 1000;
     const dt = Math.min(elapsed, 0.1);
     this.last = now;

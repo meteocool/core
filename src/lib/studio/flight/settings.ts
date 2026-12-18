@@ -34,9 +34,9 @@ export interface FlightSettings {
    */
   realNight: boolean;
   /**
-   * The fine clouds drawn a quarter at a time, the rest from the frames
-   * before (layers/rayWeave.ts). A trial, with no switch of its own yet;
-   * nothing without `fineClouds`.
+   * The clouds drawn a quarter at a time, the rest from the frames before
+   * (layers/rayWeave.ts): about a quarter of what they cost the graphics
+   * card, and a cloud that has just come into view soft for a few frames.
    */
   reuseClouds: boolean;
   /**
