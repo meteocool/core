@@ -47,6 +47,7 @@ test("a first flight has no sun rays, and one switched to them keeps them", () =
 
 test("a first flight has no pouches under the anvils, and one switched to them keeps them", () => {
   assert.equal(DEFAULT_SETTINGS.anvilPouches, false);
+  for (const name of ["puffShadows", "cloudWisps", "stormAnatomy"] as const) assert.equal(DEFAULT_SETTINGS[name], false);
   assert.equal(readSettings(JSON.stringify({ radarBeams: true })).anvilPouches, false);
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, anvilPouches: true })).anvilPouches, true);
 });

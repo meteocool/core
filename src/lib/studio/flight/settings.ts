@@ -94,6 +94,23 @@ export interface FlightSettings {
    * without `fineClouds`.
    */
   anvilPouches: boolean;
+  /**
+   * One puff's shadow on the next, and a brighter lining on thin edges
+   * against the sun (cloudscapeFine.ts). A trial; nothing without `fineClouds`.
+   */
+  puffShadows: boolean;
+  /**
+   * Cloud edges torn into wisps close to the aircraft, where they were round
+   * billows (cloudscapeFine.ts). A trial; nothing without `fineClouds`.
+   */
+  cloudWisps: boolean;
+  /**
+   * What a strong storm has under its base, by rule: a shelf along its
+   * leading edge, a lowered base under its strongest updraft, ragged scud,
+   * and light rain that does not reach the ground (cloudscapeFine.ts). A
+   * trial; nothing without `fineClouds`.
+   */
+  stormAnatomy: boolean;
 }
 
 /** As a first flight has them. */
@@ -101,6 +118,7 @@ export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: false,
   realNight: false, reuseClouds: false, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
   wetGround: false, aurora: false, sunRays: false, eyeAdapts: false, anvilPouches: false,
+  puffShadows: false, cloudWisps: false, stormAnatomy: false,
 };
 
 /** What the settings are kept under. */

@@ -77,6 +77,9 @@ const BULGE_KM = "1.50";
  */
 const LIGHT_SKIN_KM = "0.25";
 
+/** How far a swirl carries a billow close by, km at most: what tears it into wisps (\`SKY_WISPS\`). */
+const WISP_KM = "0.30";
+
 /** And how far out in front of a surface its light is read, km. */
 const LIGHT_OUT_KM = "0.9";
 
@@ -92,10 +95,18 @@ const FINE_DETAIL = (4 / DETAIL_KM).toFixed(5);
 export interface FineSkyRules {
   /** Pouches hanging from the underside of an anvil, mammatus. */
   pouches?: boolean;
+  /** One puff's shadow on the next, and a lining on thin edges against the sun (settings.ts \`puffShadows\`). */
+  shadows?: boolean;
+  /** Edges torn into wisps close by (settings.ts \`cloudWisps\`). */
+  wisps?: boolean;
+  /** A shelf, a lowered base, scud and virga under a strong storm (settings.ts \`stormAnatomy\`). */
+  anatomy?: boolean;
 }
 
 /** The lines that turn those on in the sky's GLSL: none for none, so a sky without them is the same text as before there were any. */
-export const fineSkyRuleDefines = ({ pouches = false }: FineSkyRules): string => (pouches ? "#define SKY_POUCHES 1\n" : "");
+export const fineSkyRuleDefines = ({ pouches = false, shadows = false, wisps = false, anatomy = false }: FineSkyRules): string =>
+  (pouches ? "#define SKY_POUCHES 1\n" : "") + (shadows ? "#define SKY_PUFF_SHADE 1\n" : "")
+  + (wisps ? "#define SKY_WISPS 1\n" : "") + (anatomy ? "#define SKY_ANATOMY 1\n" : "");
 
 /** What the storm layer is told for this sky's anvils to be blown another way than its own. */
 export const fineSkyWind = (toward: AnvilWind, outKm: AnvilOut = ANVIL_OUT): SkyWind => ({ toward, outKm, reachKm: anvilReachKm(REACH_KM, toward, outKm) });
@@ -121,6 +132,10 @@ uniform vec3 uSkyOut;
 const float FLARE_KM = 2.20;
 /** How far the strongest updraft goes through the lid, km. */
 const float DOME_KM = 1.60;
+/** How far under the base a wall cloud hangs, a shelf's thick end, and the lowest scud, km (\`SKY_ANATOMY\`). */
+const float WALL_KM = 0.55;
+const float SHELF_KM = 0.80;
+const float SCUD_KM = 0.60;
 /** The sky's noise (cloudNoise.ts), and the radar's field with smaller copies of itself: the layer gives both to a sky that asks. */
 uniform highp sampler3D uNoise;
 uniform highp sampler3D uVolumeSoft;
@@ -296,13 +311,29 @@ float puffs(vec3 w) {
 float skyDetail(vec3 at) {
   // Carried up with the puffs they are on.
   vec3 w = welling(at, 1.0);
-  float billow = 1.0 - textureLod(uNoise, w * vec3(1.0, 1.0, 1.5) * ${DETAIL}, skyLod).b;
-  float rounded = 1.0 - billow * billow;
   // Close by, smaller ones on those: the same, four times as fine, as much of them as a pixel shows.
   float near = 1.0 - smoothstep(0.8, 2.8, skyLod);
+#ifdef SKY_WISPS
+  // And close by they are torn: read from where a slow swirl, some hundreds of metres across and turning over as
+  // the tops heave, has carried them from, so a round billow is drawn out into shreds. Far off it is the billow it was.
+  if (near > 0.0) {
+    vec2 one = skyNoises(w * 1.7 + vec3(5.3, 1.1, heaved() * 3.0)) - 0.5;
+    vec2 other = skyNoises(w.zxy * 1.7 + vec3(9.1, heaved() * 3.0, 2.7)) - 0.5;
+    w += near * ${WISP_KM} * vec3(one.x + other.y, one.y - other.x, 0.6 * (other.y - one.x));
+  }
+#endif
+  float billow = 1.0 - textureLod(uNoise, w * vec3(1.0, 1.0, 1.5) * ${DETAIL}, skyLod).b;
+  float rounded = 1.0 - billow * billow;
   if (near > 0.0) {
     float small = 1.0 - textureLod(uNoise, w.yzx * ${FINE_DETAIL} + 0.37, skyLod + 2.0).b;
+#ifdef SKY_WISPS
+    // The shreds eat deeper than the small billows did, and have finer ones on them, where a pixel is fine enough to show those.
+    float shred = 1.0 - textureLod(uNoise, w.zxy * (2.0 * ${FINE_DETAIL}) + 0.61, skyLod + 3.0).b;
+    small = mix(small, max(small, shred), 0.6 * (1.0 - smoothstep(0.0, 1.2, skyLod)));
+    rounded -= near * 0.52 * (small * small - 0.3) * (0.4 + 0.6 * rounded);
+#else
     rounded -= near * 0.38 * (small * small - 0.3) * (0.4 + 0.6 * rounded);
+#endif
   }
   return clamp(rounded, 0.0, 1.0);
 }
@@ -318,12 +349,19 @@ float lastInside = -0.4;
 float lastFirm = 0.0;
 /** And how heavy the rain there, 0 to 1, where it was under the base: a heavier shaft is darker. */
 float lastShaft = 0.0;
+/** And how much of it is cloud that hangs under the base, 0 to 1 (\`SKY_ANATOMY\`): lit as cloud in shade, not as rain. */
+float lastHung = 0.0;
 
 /** Rain under the base: a shaft as heavy as its echo is strong, in streaks that run down it. */
 float rainShaft(vec3 w, vec2 field, float above) {
   float heavy = smoothstep(uLow - 4.0, uHigh + 12.0, field.x) * field.y;
   lastShaft = heavy;
   float streak = 0.5 + 0.5 * skyNoises(vec3(w.xy * 1.7, w.z * 0.12)).x;
+#ifdef SKY_ANATOMY
+  // Light rain does not reach the ground: it is gone a kilometre or so under the base, in streaks of its own length. Heavy rain does.
+  float fallsKm = mix(0.7, BASE_KM + 1.0, smoothstep(0.12, 0.4, heavy)) * (0.7 + 0.6 * streak);
+  streak *= smoothstep(BASE_KM - fallsKm, BASE_KM - 0.45 * fallsKm, w.z);
+#endif
   return heavy * sqrt(heavy) * streak * (1.0 - above) * 0.3;
 }
 
@@ -390,15 +428,50 @@ float skyDensity(vec3 p, vec2 field) {
   vec2 lie = vec2(0.5);
   float above = 1.0;
   vec2 falling = field;
+  // Cloud that hangs under the base (SKY_ANATOMY): how much, and how far inside its surface the point is.
+  float hung = 0.0;
+  lastHung = 0.0;
   if (low) {
     // The rain's outline as soft as the cloud's, and pushed about as it is: read as it was measured, it hangs in boxes.
     falling = skyFieldAt(from, skyLodOf(1.0));
     lie = skyNoises(vec3(w.xy * 0.2, 1.7 + heaved()));
     float base = BASE_KM + 0.3 * (lie.x - 0.5);
+#ifdef SKY_ANATOMY
+    // Under the strongest updraft the base is lower: a wall cloud. Told, as the dome on the storm's top is, by echo still strong high up.
+    base -= WALL_KM * smoothstep(uLow + 16.0, uLow + 30.0, skyShape(vec3(from.xy, (ANVIL_KM - 1.5) / uExtentKm.z)).x);
+#endif
     above = smoothstep(base - 0.1, base + 0.45, w.z);
     if (above < 1.0) {
       // Under the base, what falls out of the cloud above it: the echo just inside the base, a little weaker for the way down.
       vec2 inside = skyFieldAt(vec3(from.xy, (BASE_KM + 0.6) / uExtentKm.z), skyLodOf(1.0));
+#ifdef SKY_ANATOMY
+      float here = max(inside.x, falling.x);
+      if (w.z > BASE_KM - SHELF_KM - 0.2) {
+        // A shelf along the storm's leading edge: where heavy rain stands a few kilometres back the way the storm came
+        // from and little falls yet, the air it pushes out lifts a smooth wedge of cloud, thick and low by the rain and
+        // thinning away from it, its top level with the base.
+        vec2 back = vec2(ANVIL_WIND.x, -ANVIL_WIND.y) / uExtentKm.xy;
+        float inKm = (BASE_KM + 0.6) / uExtentKm.z;
+        float close = smoothstep(uLow + 12.0, uLow + 24.0, skyFieldAt(vec3(from.xy - back * 1.6, inKm), skyLodOf(1.0)).x);
+        float far = smoothstep(uLow + 12.0, uLow + 24.0, skyFieldAt(vec3(from.xy - back * 4.0, inKm), skyLodOf(1.0)).x);
+        float ahead = max(close, 0.75 * far) * (1.0 - smoothstep(uLow + 4.0, uLow + 14.0, here));
+        if (ahead > 0.0) {
+          // Its underside, in long rolls along the edge and lower by the rain; its top a little under where the base is.
+          float under = base - SHELF_KM * (0.35 + 0.65 * close) * ahead * (0.8 + 0.4 * lie.y);
+          hung = ahead * min(smoothstep(under, under + 0.22, w.z), 1.0 - smoothstep(base - 0.05, base + 0.3, w.z));
+        }
+      }
+      if (w.z > BASE_KM - SCUD_KM - 0.1 && w.z < BASE_KM + 0.2) {
+        // Scud: shreds of cloud hanging in the damp air where rain has begun to fall, ragged and never the same for long.
+        float damp = smoothstep(uLow + 2.0, uLow + 12.0, here) * (1.0 - 0.6 * smoothstep(uLow + 22.0, uLow + 34.0, here));
+        if (damp > 0.0) {
+          vec3 drifted = welling(w, -0.5);
+          float shreds = skyNoises(drifted * vec3(1.1, 1.1, 2.2) + 13.3).y;
+          float reach = clamp((w.z - (BASE_KM - SCUD_KM * (0.4 + 0.6 * lie.y))) / 0.25, 0.0, 1.0) * (1.0 - smoothstep(BASE_KM - 0.1, BASE_KM + 0.2, w.z));
+          hung = max(hung, 0.7 * damp * reach * smoothstep(0.52, 0.72, shreds + 0.25 * (skyDetail(drifted) - 0.5)));
+        }
+      }
+#endif
       if (inside.x - 4.0 > falling.x) falling = vec2(inside.x - 4.0, inside.y);
     }
   }
@@ -409,7 +482,7 @@ float skyDensity(vec3 p, vec2 field) {
   // is where a long one found some.
   if (!skyFinePhase) {
     float reach = max(max(max(field.x, skyShape(from).x), skyShape(from - 0.9 * swell).x), falling.x);
-    if (reach <= uLow - 13.0 && anvil <= 0.0) return 0.0;
+    if (reach <= uLow - 13.0 && anvil <= 0.0 && hung <= 0.0) return 0.0;
   }
 
   // Let down to nothing over the last of a tile with none next to it: its cloud and its rain go no further, and are not cut off.
@@ -421,7 +494,16 @@ float skyDensity(vec3 p, vec2 field) {
   }
   // Under the base it is rain, where it falls.
   float rain = above < 1.0 ? rainShaft(w, falling, above) * letDown : 0.0;
+  // What hangs under the base is cloud in its own right, thin at its edge: seen whether or not there is more above it.
+  hung *= letDown;
+  if (hung > 0.0) {
+    lastHung = smoothstep(0.0, 0.3, hung);
+    lastInside = hung;
+    lastFirm = smoothstep(0.2, 0.6, hung);
+    rain = max(rain, smoothstep(0.0, 0.35, hung) * 1.1);
+  }
   if (above <= 0.0) return rain;
+  float hungInside = lastInside, hungFirm = lastFirm;
 
   float puff = puffs(w);
   lastPuff = puff;
@@ -482,7 +564,15 @@ float skyDensity(vec3 p, vec2 field) {
   float edge = clamp(0.7 * skyStepKm, 0.03, 0.4);
   lastInside = (body - eaten) / (1.0 - eaten);
   lastFirm = smoothstep(0.35, 0.8, thick);
-  return max(smoothstep(0.0, edge, lastInside) * thick * mix(0.5, 2.5, smoothstep(0.3, 1.0, thick)) * above, rain);
+  float cloud = smoothstep(0.0, edge, lastInside) * thick * mix(0.5, 2.5, smoothstep(0.3, 1.0, thick)) * above;
+  // Where what hangs under the base is more of a cloud than the cloud is there, the surface is its own.
+  if (hung > 0.0 && rain > cloud) {
+    lastInside = hungInside;
+    lastFirm = hungFirm;
+  } else {
+    lastHung *= 1.0 - above;
+  }
+  return max(cloud, rain);
 }
 
 /**
@@ -494,8 +584,12 @@ float skyDensity(vec3 p, vec2 field) {
  */
 bool skyFaced = false;
 vec3 skyFacing = vec3(0.0, 0.0, 1.0);
+#ifdef SKY_PUFF_SHADE
+/** How many kilometres of this cloud's own puffs stand between that surface and the sun, within two kilometres of it. */
+float skyShadeKm = 0.0;
+#endif
 void faceSky(vec3 p) {
-  float puff = lastPuff, detail = lastDetail, rough = lastRough, shaft = lastShaft, here = lastInside, firm = lastFirm;
+  float puff = lastPuff, detail = lastDetail, rough = lastRough, shaft = lastShaft, here = lastInside, firm = lastFirm, hang = lastHung;
   float reach = max(${FACE_KM}, 1.5 * pixelRad * rayKm);
   vec3 up;
   for (int axis = 0; axis < 3; axis += 1) {
@@ -506,7 +600,31 @@ void faceSky(vec3 p) {
   }
   skyFacing = length(up) > 0.001 ? normalize(up) : vec3(0.0, 0.0, 1.0);
   skyFaced = true;
-  lastPuff = puff; lastDetail = detail; lastRough = rough; lastShaft = shaft; lastInside = here; lastFirm = firm;
+#ifdef SKY_PUFF_SHADE
+  // And what of the cloud stands towards the sun from just outside it: the puff next to this one, which the cloud's
+  // kept light is too coarse to know of. Three looks, further apart as they go, each for the stretch up to it; asked as
+  // a long step asks, blurred, which is what a shadow is. Once for a surface, as its facing is.
+  {
+    bool phase = skyFinePhase;
+    float lod = skyLod;
+    skyFinePhase = false;
+    skyLod = lod + 1.0;
+    vec3 outside = p + skyFacing * (0.12 / uExtentKm);
+    vec3 sunward = normalize(SUN) / uExtentKm;
+    float shade = 0.0, last = 0.0;
+    for (int k = 1; k <= 3; k += 1) {
+      float at = 0.22 * float(k * k);
+      vec3 q = outside + sunward * at;
+      skyDensity(q, sampleField(q));
+      shade += smoothstep(0.0, 0.35, lastInside) * lastFirm * (at - last);
+      last = at;
+    }
+    skyShadeKm = shade;
+    skyFinePhase = phase;
+    skyLod = lod;
+  }
+#endif
+  lastPuff = puff; lastDetail = detail; lastRough = rough; lastShaft = shaft; lastInside = here; lastFirm = firm; lastHung = hang;
 }
 
 /** A band of colour so many degrees off its middle, and as wide. */
@@ -556,6 +674,9 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   if (!skyFaced && lastFirm > 0.0) faceSky(p);
   vec2 lit = skyLit(p + skyFacing * (lastFirm * ${LIGHT_OUT_KM}) / uExtentKm);
   float depth = max(lit.x - ${LIGHT_SKIN_KM}, 0.0) * ${SHADOW_PER_KM};
+#ifdef SKY_PUFF_SHADE
+  if (skyFaced) depth += 0.85 * skyShadeKm * ${SHADOW_PER_KM};
+#endif
   float direct = exp(-depth);
   // Light scattered many times goes deeper than the first bounce: a shadowed side is blue-grey, not black.
   float sunlit = 0.74 * direct + 0.26 * exp(-0.17 * depth);
@@ -565,6 +686,11 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   vec3 ambient = uSkyTone * mix(vec3(0.33, 0.38, 0.47), SKYLIGHT, 0.3 + 0.7 * lift) * (0.28 + 0.72 * open);
   // Looking into the sun, the thin edge it shines through is the brightest thing in the sky.
   float rim = pow(max(towardSun, 0.0), 10.0) * direct;
+#ifdef SKY_PUFF_SHADE
+  // A lining: the last of an edge, and a veil, pass the sun's light on forwards, over a wider way round it than the rim.
+  float thin = 1.0 - smoothstep(0.0, 0.45, lastInside) * lastFirm;
+  rim = rim * (1.0 + 1.6 * thin) + 0.3 * pow(max(towardSun, 0.0), 4.0) * direct * thin;
+#endif
   // The cloud's own relief. It is so thick that light leaves it within a
   // couple of hundred metres of where it went in: lit as a wall of snow is,
   // by how squarely each face of it meets the sun, and a little round the
@@ -607,7 +733,8 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
       colour += sunshine * glory(deg) * (0.25 * bows * (1.0 - under) * (1.0 - smoothstep(6.5, 7.5, heightKm)));
     }
   }
-  colour = mix(colour, rain, under * 0.9);
+  // But what hangs under the base is cloud: in the shade of all that is over it, and grey for that, not for being rain.
+  colour = mix(colour, rain, under * 0.9 * (1.0 - 0.75 * lastHung));
   // Lightning: a light inside the cloud, where it is, for as long as it flickers.
   if (uGlow.w > 0.0) {
     vec3 from = vec3(w.xy, heightKm) - uGlow.xyz;

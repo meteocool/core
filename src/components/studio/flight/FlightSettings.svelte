@@ -23,7 +23,9 @@ type Switch = { [Name in keyof FlightSettings]: FlightSettings[Name] extends boo
 type Level = { [Name in keyof FlightSettings]: FlightSettings[Name] extends number ? Name : never }[keyof FlightSettings];
 
 /** The settings in the order the card lists them. */
-const SETTINGS: Switch[] = ["radarBeams", "satelliteClouds", "realSun", "cloudShadows", "fineClouds", "reuseClouds"];
+const SETTINGS: Switch[] = ["radarBeams", "satelliteClouds", "realSun", "cloudShadows", "fineClouds", "puffShadows", "cloudWisps", "stormAnatomy", "reuseClouds"];
+/** Those that are something only with the finer clouds on. */
+const FINER: Switch[] = ["puffShadows", "cloudWisps", "stormAnatomy"];
 const LEVELS: Level[] = ["musicVolume", "soundVolume"];
 
 function flip(name: Switch, event: Event): void {
@@ -60,6 +62,7 @@ function slide(name: Level, event: Event): void {
         <label>
           <span class="name">{$_(`studio.flight.settings.${name}`)}</span>
           <input type="checkbox" role="switch" class="switch" tabindex="-1" checked={$flightSettings[name]}
+            disabled={FINER.includes(name) && !$flightSettings.fineClouds}
             on:change={(event) => flip(name, event)} />
           <span class="hint">{$_(`studio.flight.settings.${name}_hint`)}</span>
         </label>
@@ -155,6 +158,7 @@ function slide(name: Level, event: Event): void {
     transition: transform var(--mc-motion-fast) var(--mc-ease);
   }
   .switch:checked { background: var(--mc-accent); }
+  .switch:disabled { opacity: 0.4; }
   .switch:checked::after { transform: translateX(18px); }
   /* A level: its name and how much, the slider the card's width under them. */
   .level output {

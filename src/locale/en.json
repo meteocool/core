@@ -319,6 +319,12 @@
         "cloudShadows_hint": "Storms shade the ground, the water and your aircraft. Not drawn while the radar is painted on the ground. Experimental.",
         "fineClouds": "Finer clouds",
         "fineClouds_hint": "Cloud edges drawn in finer detail, with small billows. More work for your graphics card. Experimental.",
+        "puffShadows": "Cloud self-shadows",
+        "puffShadows_hint": "Each billow shades the next, with a bright lining on thin edges against the sun. Needs finer clouds. Experimental.",
+        "cloudWisps": "Wispy cloud edges",
+        "cloudWisps_hint": "Cloud edges close to you are torn into wisps. Needs finer clouds. Experimental.",
+        "stormAnatomy": "Storm features",
+        "stormAnatomy_hint": "Strong storms get a shelf cloud, a lowered base, ragged scud and rain that fades before the ground. Drawn by rule, not measured. Needs finer clouds. Experimental.",
         "reuseClouds": "Lighter clouds",
         "reuseClouds_hint": "Draws a quarter of the clouds each frame and keeps the rest from the frames before. Much less work for your graphics card; clouds coming into view are soft for a moment. Experimental."
       },

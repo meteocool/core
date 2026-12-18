@@ -619,7 +619,7 @@ export class Pilot {
   /** And whether that sun is let set (night.ts). */
   private realNight = false;
   private cloudShadows = false;
-  private fineClouds: boolean | null = null;
+  private fineClouds: string | null = null;
   /** Whether the aircraft's own lights come on in the dark (aircraftLights.ts). */
   private aircraftLights = false;
   /** Where the real sun stood when the light was last made for it; null for the painted one. */
@@ -729,8 +729,9 @@ export class Pilot {
       this.cloudShadows = settings.cloudShadows;
       this.realNight = settings.realNight;
       // The other sky, at once; the first time is the sky the flight took off with.
-      if (this.fineClouds !== null && settings.fineClouds !== this.fineClouds) this.stage.resky();
-      this.fineClouds = settings.fineClouds;
+      const sky = [settings.fineClouds, settings.puffShadows, settings.cloudWisps, settings.stormAnatomy].join();
+      if (this.fineClouds !== null && sky !== this.fineClouds) this.stage.resky();
+      this.fineClouds = sky;
       this.aircraftLights = settings.aircraftLights;
       // Switched off, the aircraft flies in still air again at once.
       this.realWind = settings.realWind;
