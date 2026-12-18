@@ -1147,7 +1147,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   const shadows = makeCloudShadows(context, map);
   /** The ground wet under their rain, where the reader has it (wetGround.ts). */
   const wet = makeWetGround(context);
-  /** The noise a finer sky is shaped by (cloudNoise.ts), made the first time one asks. */
+  /** The noise a flight's sky is shaped by (cloudNoise.ts), made the first time one asks. */
   let noise: WebGLTexture | null = null;
   /** The sun's rays through the haze (sunRays.ts), made the first time a flight has them, and what this frame's sun was drawn with. */
   let rays: SunRays | null = null;

@@ -125,6 +125,8 @@ test("seen from outside and from the seat, the aircraft, its glass and the weath
   page.on("pageerror", (error) => failures.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && /shader|program|GLSL|WebGL/i.test(message.text())) failures.push(message.text());
+    // The sky's own shaders are tried apart, and one that fails is a warning: the flight goes on with the map's cloud.
+    if (message.type() === "warning" && /would not (compile|link)/.test(message.text())) failures.push(message.text());
   });
   await page.goto(`/meteoair.html?${VIEW}&fly=50.4000,9.6000&hdg=090&alt=FL120&spd=280kt&view=outside`);
   const deck = page.getByRole("region", { name: "Flight deck" });

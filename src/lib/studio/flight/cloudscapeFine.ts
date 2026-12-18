@@ -5,16 +5,15 @@
  * of hundred metres. A trial beside that one (settings.ts `fineClouds`),
  * and a copy of it where the two do not differ: read that file first.
  *
- * What is different, and why it costs about the same:
+ * What is different:
  *
  * - It defines SKY_FINE, and the storm layer marches it in two kinds of
  *   step (cellVolumeLayer.ts `marchSky`): long ones that only look for
  *   cloud, and short ones through its edge, which is all of a cloud that is
  *   seen. The long ones ask with `skyFinePhase` false and get the cloud
  *   without the tips of its billows; the short ones get all of it.
- * - Its noise is read from a texture (cloudNoise.ts) where that file works
- *   it out, a read where there were eight hashes, and two noises to a read
- *   where they will do. That pays for the short steps.
+ * - Of the noise both read from a texture (cloudNoise.ts), it takes the
+ *   fine billows as well: three sizes of them summed, for one read.
  * - The field a shape is made from is read half as fine (`skyField`): with
  *   a hard edge, the radar's own columns, a voxel wide, stood on the cloud
  *   as curtains and spires.

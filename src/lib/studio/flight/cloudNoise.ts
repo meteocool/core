@@ -1,6 +1,6 @@
 /**
- * The noise a flight's finer clouds are shaped by, worked out once and kept
- * in a texture (cloudscape.ts reads it, scenicPass.ts holds it).
+ * The noise a flight's clouds are shaped by, worked out once and kept in a
+ * texture (cloudscape.ts and cloudscapeFine.ts read it, scenicPass.ts holds it).
  *
  * The clouds' shader otherwise works its noise out for every sample of every
  * ray, eight hashes to a lookup; a texture gives the same for one read, and

@@ -44,6 +44,7 @@
  */
 
 import { get } from "svelte/store";
+import { SCATTER_CELLS, VALUE_CELLS } from "./cloudNoise";
 import { cloudShapeGlsl } from "./cloudShape";
 import type { SkyWind } from "../../../layers/cellVolumeLayer";
 import { anvilBlownBy, anvilWindFrom, CLOUD_SHAPE, type CloudShape, type WindAloft } from "./cloudShape";
@@ -71,6 +72,10 @@ const echoNearGlsl = (baseKm: number, shape: CloudShape = CLOUD_SHAPE): string =
 /** How far over the base the rain under it is read from, and below which a point has any, km. */
 const RAIN_FROM_KM = 0.6;
 
+/** What a cell of the sky's noise is of its texture (cloudNoise.ts): of its smooth noise, and of its scatter. */
+const VALUE = (1 / VALUE_CELLS).toFixed(5);
+const SCATTER = (1 / SCATTER_CELLS).toFixed(5);
+
 /**
  * The sky with its clouds beginning `baseKm` above the sea (cloudBase.ts
  * says where that is). Another base is another shader: it changes with the
@@ -81,28 +86,18 @@ const plainCloudscape = (baseKm: number): string => `
 ${echoNearGlsl(baseKm)}
 ${cloudShapeGlsl(baseKm)}
 ${SKY_LIGHT_GLSL}
-vec3 hash33(vec3 p) {
-  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yxz + 33.33);
-  return fract((p.xxy + p.yxx) * p.zyx);
-}
-
 /**
- * How far to the nearest of a scatter of points, one to a cell: 0 on one,
- * towards 1 between them. Looked for in the eight cells round the point,
- * which is where it nearly always is; the points keep to the middle of
- * their cells so that it is.
+ * The sky's noise (cloudNoise.ts), which the storm layer gives to a sky
+ * that asks. Read, not worked out: a sample of a ray asks for a dozen of
+ * them, each eight hashes or more worked out, and that was most of what
+ * the clouds cost the graphics card.
  */
-float scatter(vec3 p) {
-  vec3 base = floor(p - 0.5);
-  float nearest = 4.0;
-  for (int k = 0; k < 8; k += 1) {
-    vec3 cell = base + vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
-    vec3 away = cell + 0.5 + (hash33(cell) - 0.5) * 0.8 - p;
-    nearest = min(nearest, dot(away, away));
-  }
-  return min(sqrt(nearest), 1.0);
-}
+uniform highp sampler3D uNoise;
+/** Smooth noise, 0 to 1, a cell a unit across; and two at once, apart from each other, for one read. */
+float skyNoise(vec3 p) { return textureLod(uNoise, p * ${VALUE}, 0.0).r; }
+vec2 skyNoises(vec3 p) { return textureLod(uNoise, p * ${VALUE}, 0.0).ra; }
+/** How far to the nearest of a scatter of points, one to a cell: 0 on one, towards 1 between them. */
+float scatter(vec3 p) { return textureLod(uNoise, p * ${SCATTER}, 0.0).g; }
 
 /**
  * Puffs: 1 in the middle of one, 0 in the creases between. Three kilometres
@@ -117,7 +112,7 @@ float puffs(vec3 w) {
 
 /** How much of the way up from rain to cloud a height is: the base, level and a little uneven. */
 float aboveBase(vec3 w) {
-  float base = BASE_KM + 0.3 * (noise3(vec3(w.xy * 0.2, 1.7)) - 0.5);
+  float base = BASE_KM + 0.3 * (skyNoise(vec3(w.xy * 0.2, 1.7)) - 0.5);
   return smoothstep(base - 0.1, base + 0.45, w.z);
 }
 
@@ -141,7 +136,7 @@ float rainShaft(vec3 w, vec2 field, float above) {
   float heavy = smoothstep(uLow - 4.0, uHigh + 12.0, field.x) * field.y;
   lastShaft = heavy;
   // Streaks: fine across, long down.
-  float streak = 0.5 + 0.5 * noise3(vec3(w.xy * 1.7, w.z * 0.12));
+  float streak = 0.5 + 0.5 * skyNoise(vec3(w.xy * 1.7, w.z * 0.12));
   return heavy * sqrt(heavy) * streak * (1.0 - above) * 0.3;
 }
 
@@ -149,8 +144,7 @@ float skyDensity(vec3 p, vec2 field) {
   vec3 w = worldKm(p);
   // Where the cloud stands, pushed a kilometre or two this way and that by
   // slow noise, differently at each height: a wall of echo becomes bulges.
-  vec3 slow = welling(w, 0.3) * vec3(0.17, 0.17, 0.3);
-  vec2 drift = vec2(noise3(slow + 3.1), noise3(slow + 17.7)) - 0.5;
+  vec2 drift = skyNoises(welling(w, 0.3) * vec3(0.17, 0.17, 0.3) + 3.1) - 0.5;
   vec3 from = p - vec3(drift * DRIFT_KM, 0.0) / uExtentKm;
   // High up a storm's top has nowhere to go but out: an anvil, a sheet
   // reaching past the echo that feeds it. How much of one this height is.
@@ -183,15 +177,15 @@ float skyDensity(vec3 p, vec2 field) {
   float puff = puffs(w);
   lastPuff = puff;
   // Turrets: stretches a few kilometres across where the top stands higher, and lower between.
-  float turret = (noise3(vec3(w.xy * 0.13, 5.0 + heaved())) - 0.5) * (1.0 - sheet);
+  float turret = (skyNoise(vec3(w.xy * 0.13, 5.0 + heaved())) - 0.5) * (1.0 - sheet);
   // The field read where the puff pushes it from: tops and sides stand out where a puff is, and sink in the creases.
   vec2 pushed = sampleField(from - (puff - 0.44 + 0.9 * turret) * swell);
   float body = smoothstep(uLow - 10.0, uHigh - 2.0, max(pushed.x, spread)) * max(pushed.y, sheet);
   if (body <= 0.0) return rain;
   // Its edge eaten by the creases, and a little by finer ones; its inside left whole.
-  float eaten = 0.6 * (1.0 - puff) + 0.1 * (1.0 - noise3(welling(w, 1.0) * 1.7));
+  float eaten = 0.6 * (1.0 - puff) + 0.1 * (1.0 - skyNoise(welling(w, 1.0) * 1.7));
   // An anvil is drawn out, not heaped up: long fibres in place of puffs, and an edge that thins away.
-  eaten = mix(eaten, 0.34 * (1.0 - noise3(vec3(w.x * 0.22, w.y * 0.9, 4.0))) + 0.16 * (1.0 - puff), sheet);
+  eaten = mix(eaten, 0.34 * (1.0 - skyNoise(vec3(w.x * 0.22, w.y * 0.9, 4.0))) + 0.16 * (1.0 - puff), sheet);
   // Weak echo is the thin part of a storm: a sheet of cloud, not a tower of it.
   float thick = mix(0.3, 1.0, smoothstep(uLow - 4.0, uLow + 14.0, pushed.x));
   // Thin, and flat on top, where the air above will not let it higher.
@@ -228,7 +222,7 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   // by whether there is more of it that way: the relief of a cumulus.
   // (Told by a plain noise the size of the puffs, which is near enough and a quarter of the work of asking them again.)
   vec3 here = welling(worldKm(p), 1.0) * vec3(0.32, 0.32, 0.42);
-  float away = noise3(here + sun * 0.22) - noise3(here);
+  float away = skyNoise(here + sun * 0.22) - skyNoise(here);
   float crease = mix(0.18, 1.0, smoothstep(0.25, 0.78, lastPuff)) * clamp(1.0 - away * 3.4, 0.3, 1.15);
   vec3 colour = sunlightAt(heightKm) * sunlit * crease * (1.08 + 1.6 * rim) + ambient * (0.3 + 0.28 * crease);
   // Rain is grey whatever the sun does, and the heavier the darker.
