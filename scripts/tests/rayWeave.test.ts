@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { apply, invert, multiply } from "../../src/layers/cellVolumeLayer";
-import { deepOf, turned, TURNS } from "../../src/layers/rayWeave";
+import { deepOf, turned, TURNS, wovenScale } from "../../src/layers/rayWeave";
 
 /** A lens looking down the y axis from a place, with the world's z up, as deep as `far`. */
 function lens(eye: readonly [number, number, number], near: number, far: number): Float64Array {
@@ -13,6 +13,10 @@ const near = (got: number, want: number, by = 1e-9) => assert.ok(Math.abs(got - 
 
 test("four frames in a row draw each of two by two points once", () => {
   assert.equal(new Set(TURNS.map(String)).size, 4);
+});
+
+test("a frame draws a quarter of the rays the picture drawn whole would have, and four frames all of them", () => {
+  for (const scale of [0.2, 0.5, 1]) near(wovenScale(scale) ** 2 * TURNS.length, scale ** 2);
 });
 
 test("a ray of the small picture is the one through its own point of the whole one", () => {

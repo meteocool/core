@@ -23,6 +23,12 @@ import { compile, invert, multiply, WEAVE_WAY_GLSL, type Mat4, type WovenRays } 
 /** Which of each two by two points a frame draws: across and then back, so that two frames in a row share no side. */
 export const TURNS = [[0, 0], [1, 1], [1, 0], [0, 1]] as const;
 const EARTH_KM = 40075;
+/**
+ * The share of the map's size a frame's rays are drawn at, where the whole picture is at `scale`: half as many each
+ * way of a picture no larger than one drawn whole, which is a quarter of its rays. Drawn larger, for a sharper
+ * picture, it gave back most of what it saved: at half as large again each way, more than half the rays.
+ */
+export const wovenScale = (scale: number): number => scale / 2;
 /** How much of a point drawn again is what is drawn now. */
 const FRESH = "0.2";
 /** How much further on a ray's steps start each round: as even a spread as there is, however many rounds are counted. */
