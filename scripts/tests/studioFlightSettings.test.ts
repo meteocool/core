@@ -61,6 +61,17 @@ test("a first flight has the finer clouds, and one kept before they were for eve
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, fineClouds: false })).fineClouds, false);
 });
 
+test("a first flight reuses its clouds between frames, and one kept before that was for everyone does so once", () => {
+  assert.equal(DEFAULT_SETTINGS.reuseClouds, true);
+  // Kept off only because every setting is kept with the one that was changed: not a choice, before version 5.
+  assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, reuseClouds: false, version: 4 })).reuseClouds, true);
+  assert.equal(readSettings(JSON.stringify({ reuseClouds: false })).reuseClouds, true);
+  // The finer clouds switched off at version 4 were a choice, and stay off.
+  assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, fineClouds: false, version: 4 })).fineClouds, false);
+  // Switched off since, it stays off.
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, reuseClouds: false })).reuseClouds, false);
+});
+
 test("a setting kept is read back as it was kept", () => {
   assert.equal(readSettings(JSON.stringify({ radarBeams: true })).radarBeams, true);
 });

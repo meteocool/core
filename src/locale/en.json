@@ -345,7 +345,7 @@
         "stormAnatomy": "Storm features",
         "stormAnatomy_hint": "Strong storms get a shelf cloud, a lowered base, ragged scud and rain that fades before the ground. Drawn by rule, not measured. Needs finer clouds. Experimental.",
         "reuseClouds": "Lighter clouds",
-        "reuseClouds_hint": "Draws a quarter of the clouds each frame and keeps the rest from the frames before. Much less work for your graphics card; clouds coming into view are soft for a moment. Experimental."
+        "reuseClouds_hint": "Draws a quarter of the clouds each frame and keeps the rest from the frames before: much less work for your graphics card. Switch off if clouds look smeared as you turn."
       },
       "ray": {
         "detail": "{distance} NM from it · beam {level}"
