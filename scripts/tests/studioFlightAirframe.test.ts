@@ -4,7 +4,7 @@ import { airframe, flexOf, flexing, FLUTTER_TIP, permanentSet, restingBend, step
 import type { AirframeLoad } from "../../src/lib/studio/flight/airframe.ts";
 
 const cruise: AirframeLoad = {
-  load: 1, vertical: 0, roll: 0, slip: 0, speed: 230, stress: 0, flutter: 0, buffet: 0, onGround: false,
+  load: 1, vertical: 0, roll: 0, rolling: 0, slip: 0, speed: 230, stress: 0, flutter: 0, buffet: 0, onGround: false,
 };
 
 /** Steps an airframe for `seconds` at 30 frames a second under `load`, which may change with the time. */
@@ -25,22 +25,25 @@ test("a wing carrying more load bends further up, and a wing on the ground droop
 });
 
 test("steady flight settles the wings at the bend of one g", () => {
-  const { of } = run(12, cruise);
+  const { of } = run(20, cruise);
   assert.ok(Math.abs(of.bend.x - restingBend(1, false)) < 0.01);
   assert.ok(Math.abs(of.bend.v) < 0.01);
 });
 
 test("a gust sets the wings ringing, and the ringing dies away", () => {
-  const settled = run(10, cruise).of;
+  const settled = run(20, cruise).of;
   const struck = run(1 / 3, { ...cruise, vertical: 12 }, settled).of;
   const swing = run(1.5, cruise, struck).peaks;
   assert.ok(swing.length > 0);
   assert.ok(Math.max(...swing) - Math.min(...swing) > 0.15, "it rings");
-  const later = run(14, cruise, struck).peaks.slice(-60);
+  // Still swinging a little ten seconds on, and done in twenty-five.
+  const lingering = run(8, cruise, struck).peaks.slice(-60);
+  assert.ok(Math.max(...lingering) - Math.min(...lingering) > 0.02, "it lingers");
+  const later = run(16, cruise, struck).peaks.slice(-60);
   assert.ok(Math.max(...later) - Math.min(...later) < 0.02, "and stops");
 });
 
-test("the ringing runs at the wing's own rate of about a cycle and a half a second", () => {
+test("the ringing runs at the wing's own rate of a little over a cycle a second", () => {
   const struck = run(0.3, { ...cruise, vertical: 20 }, run(8, cruise).of);
   const { peaks } = run(6, cruise, struck.of);
   const mean = peaks.reduce((a, b) => a + b, 0) / peaks.length;
@@ -48,6 +51,54 @@ test("the ringing runs at the wing's own rate of about a cycle and a half a seco
   for (let i = 1; i < peaks.length; i++) if ((peaks[i - 1]! - mean) * (peaks[i]! - mean) < 0) crossings++;
   // Two crossings of the mean a cycle, in the six seconds before it has all but gone.
   assert.ok(crossings >= 6 && crossings <= 22, `${crossings} crossings`);
+});
+
+/** The roll rate `t` seconds after the stick is put hard over, as the controls bring it up (physics.ts): degrees a second. */
+const rollingAt = (t: number, most = 25) => most * (1 - Math.exp(-t / 0.3));
+
+test("a roll begun sharply swings one tip against the other, the wing the ailerons lift first, and the swing rings on", () => {
+  const of = run(20, cruise).of;
+  let most = 0;
+  let first = 0;
+  for (let t = 0; t < 2; t += 1 / 60) {
+    step(of, { ...cruise, rolling: rollingAt(t) }, 1 / 60);
+    if (first === 0 && Math.abs(of.asym.x) > 0.05) first = of.asym.x;
+    most = Math.max(most, Math.abs(of.asym.x));
+  }
+  // Rolling right, the left tip goes up first.
+  assert.ok(first > 0, `${first}`);
+  assert.ok(most > 0.3 && most < 1.2, `${most} m`);
+  // At a steady rate nothing holds them apart: they swing about level, and go on swinging.
+  let high = -Infinity;
+  let low = Infinity;
+  for (let t = 0; t < 1.5; t += 1 / 60) {
+    step(of, { ...cruise, rolling: 25 }, 1 / 60);
+    high = Math.max(high, of.asym.x);
+    low = Math.min(low, of.asym.x);
+  }
+  assert.ok(high > 0.1 && low < -0.1, `${low} to ${high}`);
+  const flex = flexOf(of, { load: 1, stress: 0, flutter: 0, still: false });
+  assert.ok(Math.abs((flex.left + flex.right) / 2 - restingBend(1, false)) < 0.02, "and both together stay where the load has them");
+});
+
+test("a slow roll, a roll on the ground and a wreck stopped dead do not throw the tips about", () => {
+  const slow = run(20, cruise).of;
+  let most = 0;
+  for (let t = 0; t < 6; t += 1 / 60) {
+    step(slow, { ...cruise, rolling: Math.min(25, t * 5) }, 1 / 60);
+    most = Math.max(most, Math.abs(slow.asym.x));
+  }
+  assert.ok(most < 0.08, `${most} m`);
+  const parked = airframe();
+  for (let t = 0; t < 1; t += 1 / 60) step(parked, { ...cruise, onGround: true, speed: 0, rolling: rollingAt(t) }, 1 / 60);
+  assert.equal(parked.asym.x, 0);
+  const stopped = run(20, { ...cruise, rolling: 400 }).of;
+  let thrown = 0;
+  for (let t = 0; t < 2; t += 1 / 60) {
+    step(stopped, cruise, 1 / 60);
+    thrown = Math.max(thrown, Math.abs(stopped.asym.x));
+  }
+  assert.ok(thrown < 0.4, `${thrown} m`);
 });
 
 test("a long step is taken in pieces and does not blow the spring up", () => {

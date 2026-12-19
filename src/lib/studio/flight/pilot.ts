@@ -1601,7 +1601,7 @@ export class Pilot {
     // Metal gives under what the flight asks of it; wood and wire do not, to see.
     if (this.craft.structure.gives) {
       flexStep(this.structure, {
-        load: state.loadFactor, vertical: env.gust.vertical, roll: env.gust.roll, slip: state.slip, speed: state.tas,
+        load: state.loadFactor, vertical: env.gust.vertical, roll: env.gust.roll, rolling: state.rollRate, slip: state.slip, speed: state.tas,
         stress: this.damage.stress, flutter: this.damage.flutter, buffet: this.damage.buffet, onGround: state.onGround, still: this.reducedMotion,
       }, flown);
     }

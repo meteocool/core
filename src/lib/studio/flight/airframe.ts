@@ -5,8 +5,11 @@
  *
  * A wing is a spring with a mass at its tip. Load bends it up (more of the
  * lift is carried by the tip the more of it there is), and a gust or a
- * sudden pull sets it ringing at about a cycle and a half a second, dying
- * away over a few cycles, as a real one's first bending mode does. The
+ * sudden pull sets it ringing at a little over a cycle a second, dying
+ * away over a few cycles, as a real one's first bending mode does. A roll
+ * begun or stopped sharply swings one tip against the other, the wing the
+ * ailerons lift going up first, and that swing is the looser of the two:
+ * it is the pilot's own doing, and is let ring on. The
  * engines hang from it on a softer spring of their own and nod after it;
  * the tailplane and the fin work in rough air and in the buffet of what is
  * left of a damaged aircraft. As the margin to flutter is used up a faster
@@ -25,6 +28,8 @@ export interface AirframeLoad {
   /** The air's rise, m/s (up positive), and the roll a gust asks of the aircraft, degrees a second. */
   vertical: number;
   roll: number;
+  /** The roll rate the aircraft's own controls have reached, degrees a second, right wing down positive. */
+  rolling: number;
   /** How far the nose is slipped off the flight path, degrees, and how fast the aircraft goes, m/s. */
   slip: number;
   speed: number;
@@ -58,6 +63,8 @@ export interface Airframe {
   fin: Mode;
   /** What the wings stay bent by after an overstress, metres at the tip; it never goes. */
   set: number;
+  /** The roll rate it was last stepped at, degrees a second: what the next step's is quicker or slower than. */
+  rolling: number;
 }
 
 /** How the airframe is, drawn: all in the aircraft's frame (x forward, y right, z down), metres unless said. */
@@ -77,12 +84,15 @@ export interface Flex {
   wrinkle: number;
 }
 
-/** The wing's first bending mode: a cycle and a half a second, lightly damped. */
-const WING_HZ = 1.5;
-const WING_DAMPING = 0.07;
+/** The wing's first bending mode: a little over a cycle a second, lightly damped. */
+const WING_HZ = 1.3;
+const WING_DAMPING = 0.055;
+/** One tip against the other: a little faster, and barely damped, so a roll's knock is still in it eight seconds on. */
+const ASYM_HZ = 1.4;
+const ASYM_DAMPING = 0.04;
 /** The engine on its pylon: softer, and a little slower. */
 const NOD_HZ = 2.6;
-const NOD_DAMPING = 0.12;
+const NOD_DAMPING = 0.08;
 /** The tailplane, stiff and short, and the fin, taller and softer. */
 const TAIL_HZ = 4.2;
 const TAIL_DAMPING = 0.1;
@@ -92,13 +102,22 @@ const FIN_DAMPING = 0.09;
 const FLUTTER_HZ = 5;
 
 /** Wing tip rise per g carried, and the most it is let rise, metres. */
-const TIP_PER_G = 0.55;
-const TIP_MOST = 2.4;
+const TIP_PER_G = 0.6;
+const TIP_MOST = 2.6;
 /** The load a wing on the ground rests as: it hangs on its own weight a little, drooping. */
 const DROOP = -0.15;
 /** Tip rise per m/s of the air's rise a gust throws it by, and per degree a second of roll it asks of one against the other. */
-const TIP_PER_GUST = 0.05;
+const TIP_PER_GUST = 0.055;
 const ASYM_PER_ROLL = 0.035;
+/**
+ * Tip rise, one against the other, per degree a second squared the
+ * aircraft's own roll quickens by: the ailerons lift one wing's tip and
+ * push the other's down before the aircraft has begun to turn about its
+ * length, and let go as it comes up to its rate. And the most quickening
+ * that is believed, which a wreck stopped dead is beyond.
+ */
+const ASYM_PER_ROLL_GAIN = 0.007;
+const ROLL_GAIN_MOST = 120;
 /**
  * The most a flutter swings a tip, metres, and the twist it comes with,
  * radians: a tremor on the tips that says the wing is about to go, not a
@@ -125,7 +144,7 @@ const MOST_TIME = 0.25;
 /** An airframe at rest. */
 export function airframe(): Airframe {
   const rest = (): Mode => ({ x: 0, v: 0 });
-  return { time: 0, bend: rest(), asym: rest(), nod: rest(), tail: rest(), fin: rest(), set: 0 };
+  return { time: 0, bend: rest(), asym: rest(), nod: rest(), tail: rest(), fin: rest(), set: 0, rolling: 0 };
 }
 
 /** A smooth wobble, -1 to 1, of a few incommensurate sines: no two seeds alike, none of it repeating soon. */
@@ -157,6 +176,10 @@ export function step(of: Airframe, load: AirframeLoad, dt: number): Airframe {
   const span = Math.min(Math.max(dt, 0), MOST_TIME);
   const wanted = restingBend(load.load, load.onGround);
   of.set = Math.max(of.set, permanentSet(load.stress));
+  // How fast the aircraft's own roll quickens, over this step: nothing on the ground, where the wheels hold it.
+  const gain = span > 0 && !load.onGround
+    ? Math.min(ROLL_GAIN_MOST, Math.max(-ROLL_GAIN_MOST, (load.rolling - of.rolling) / span)) : 0;
+  of.rolling = load.rolling;
   if (load.still) {
     // A pose and no motion: the bend follows the load, and nothing swings.
     of.time += span;
@@ -178,7 +201,7 @@ export function step(of: Airframe, load: AirframeLoad, dt: number): Airframe {
     const gust = load.vertical * TIP_PER_GUST * dynamic;
     const knock = load.buffet * BUFFET_WING * wobble(t * 9, 1);
     spring(of.bend, wanted + gust, knock, WING_HZ, WING_DAMPING, h);
-    spring(of.asym, load.roll * ASYM_PER_ROLL * dynamic, knock * 0.4 * wobble(t * 7, 2), WING_HZ * 1.15, WING_DAMPING, h);
+    spring(of.asym, (load.roll * ASYM_PER_ROLL + gain * ASYM_PER_ROLL_GAIN) * dynamic, knock * 0.4 * wobble(t * 7, 2), ASYM_HZ, ASYM_DAMPING, h);
     // The engine is shaken by the wing's own motion, and nods against it.
     spring(of.nod, -0.004 * (load.load - 1), -of.bend.v * 0.05 + knock * 0.02, NOD_HZ, NOD_DAMPING, h);
     spring(of.tail, 0, (load.vertical * 0.5 + load.buffet * BUFFET_TAIL * wobble(t * 11, 3)) * dynamic, TAIL_HZ, TAIL_DAMPING, h);
