@@ -678,7 +678,7 @@ layout(location = 1) out vec4 fragWay;
 float wayAlong = 0.0, waySum = 0.0;
 ${WEAVE_WAY_GLSL}`;
 
-const fragment = (sky: string) => `#version 300 es
+const fragment = (sky: string): string => `#version 300 es
 precision highp float;
 precision highp sampler3D;
 
@@ -1168,10 +1168,22 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     vec2 field = sampleField(p);
     rayKm = t * kmPerT;
     wayAlong = wayKept((deep + deepens * t) * uWayKm);
-    if (!fine) {
-      skyFinePhase = false;
+    // The sky is asked in one place, for a long step and a short one alike. A graphics card works neighbouring rays
+    // through the shader together, and all of them through whatever any one of them runs: asked in two places, the
+    // rays at a cloud's edge, some looking and some drawing, each waited out both. The long steps keep each ray's
+    // own start for all that: taken at the same places by every ray, a wisp thinner than a long step is found by a
+    // whole patch of them or by none, and stands in shards where it stood in grain.
+    skyFinePhase = fine;
+    if (fine) {
+      skyStepKm = fineDt * kmPerT;
+      // Detail no finer than shows: a little more than a pixel's width, or what two steps tell apart.
+      skyLod = log2(max(max(1.2 * pixelRad * rayKm, 0.5 * fineDt * kmPerT) / ${SKY_FINE.texelKm}, 1.0));
+    } else {
       skyLod = seekLod;
-      if (skyDensity(p, field) <= 0.002) {
+    }
+    float density = skyDensity(p, field);
+    if (!fine) {
+      if (density <= 0.002) {
         came = false;
         sought = t;
         t += dt;
@@ -1183,11 +1195,6 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       t = max(sought, done) + fineDt * dither;
       continue;
     }
-    skyFinePhase = true;
-    skyStepKm = fineDt * kmPerT;
-    // Detail no finer than shows: a little more than a pixel's width, or what two steps tell apart.
-    skyLod = log2(max(max(1.2 * pixelRad * rayKm, 0.5 * fineDt * kmPerT) / ${SKY_FINE.texelKm}, 1.0));
-    float density = skyDensity(p, field);
     float part = min(fineDt, far - t);
     done = t + part;
     t = done;
@@ -1362,6 +1369,9 @@ void main() {
   fragWay = vec4(waySum, accumulated.a, 0.0, accumulated.a) * uDim;
 #endif
 }`;
+
+/** The shader a sky is marched by, with that sky in it: as the layer links it, for what is tested of its text. */
+export const marchShader = (sky: string): string => fragment(sky);
 
 /** How much of its opacity a storm keeps when its coverage is below the floor for opening. */
 export const DIM_UNOPENABLE = 0.45;
