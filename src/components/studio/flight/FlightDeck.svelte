@@ -39,6 +39,7 @@ import TouchControls from "./TouchControls.svelte";
 import FlightMinimap from "./FlightMinimap.svelte";
 import FlightHorizon from "./FlightHorizon.svelte";
 import FlightProfile from "./FlightProfile.svelte";
+import PauseBanner from "./PauseBanner.svelte";
 import CloseDisc from "../../CloseDisc.svelte";
 import Segmented from "../../Segmented.svelte";
 import type { InspectMode } from "../../../lib/studio/director";
@@ -355,6 +356,14 @@ onMount(() => {
 onDestroy(() => sidesObserver?.disconnect());
 
 $: status = $flightStatus;
+/*
+ * Paused by the reader (P, the strip's button, the page out of sight): the
+ * view with nothing over it but the way on and whether to pause away, the
+ * licences at the foot, and on the flight's own page a banner with the way
+ * back to the radar map. Not while the flight is only held for a question
+ * or for the licences' card.
+ */
+$: pauseScreen = status.paused && !pausedForLicences && !status.leaving && !status.asking;
 /* The weather along the track, large: drawn at once as it comes up, since a paused flight has no frame coming. */
 $: profileUp = status.section && status.view !== "clean" && !status.landing;
 $: profile?.draw(pilot.telemetry);
@@ -579,7 +588,7 @@ const WARNINGS = {
 } as const;
 </script>
 
-<div class="flight-deck view-{status.view}" class:inspecting={status.inspecting !== null} class:cutting={(status.cut !== null || status.peel !== null) && status.view !== "clean"} class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen}
+<div class="flight-deck view-{status.view}" class:inspecting={status.inspecting !== null} class:cutting={(status.cut !== null || status.peel !== null) && status.view !== "clean"} class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen} class:paused={pauseScreen}
   style:--corner-room={`${cornerRoom}px`} style:--nw-top={`${nwTop}px`} style:--ne-top={`${neTop}px`} style:--ne-right={`${neRight}px`}
   style:--se-width={`${seWidth}px`} style:--muted-top={`${mutedTop}px`} style:--popups-top={`${popupsTop}px`}
   bind:this={deck} bind:clientWidth={deckWidth} aria-label={$_("studio.flight.aria")} role="region">
@@ -830,12 +839,8 @@ const WARNINGS = {
         {/key}
       {/if}
       {#if status.paused && !$touchControls}
-        <p class="note">{$_("studio.flight.paused")}</p>
+        <p class="note paused-note">{$_("studio.flight.paused")}</p>
         <AwayPauseOption />
-      {/if}
-      {#if status.keys && $touchControls && status.view !== "clean"}
-        <!-- Under a finger the help is shown, not written: this one line is the keys' card's, said here instead. -->
-        <p class="note">{$_("studio.flight.keys.disclaimer")}</p>
       {/if}
       {#if board && status.view !== "clean"}
         <svelte:component this={board.Note} {board} />
@@ -880,8 +885,11 @@ const WARNINGS = {
     </div>
   {/if}
 
-  <!-- The credits are owed, not read while flying: a small way to them, as the map has. -->
-  {#if !$touchControls}
+  {#if pauseScreen && $studioFlightOnly}
+    <PauseBanner />
+  {/if}
+  <!-- The credits are owed, not read while flying: a small way to them, as the map has; paused, under a finger too. -->
+  {#if !$touchControls || pauseScreen}
     <div class="credits">
       <button type="button" class="licences-link" tabindex="-1" aria-haspopup="dialog" aria-expanded={licencesOpen}
         on:click={() => (licencesOpen ? closeLicences() : openLicences())}>{$_("studio.flight.licences")}</button>
@@ -929,6 +937,10 @@ const WARNINGS = {
     font: 13px/1.3 var(--mc-font);
   }
   .flight-deck > :global(*) { pointer-events: none; }
+  /* The pause screen (`pauseScreen`): the rest hidden, not taken out, so nothing measured for where it stands moves. */
+  .flight-deck.paused > :global(:not(.look, .popups, .credits, .licences-scrim, .ask, .fade, .inset-probe, .touch, .pause-banner)) { visibility: hidden; }
+  .flight-deck.paused .popups > :global(:not(.alerts, .board-check)) { display: none; }
+  .flight-deck.paused .alerts > :global(:not(.paused-note, .away)) { display: none; }
   .fade {
     position: absolute;
     inset: 0;

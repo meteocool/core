@@ -128,7 +128,6 @@ onMount(() => {
       </dl>
     {/if}
   {/if}
-  <p class="disclaimer">{$_("studio.flight.keys.disclaimer")}</p>
 </section>
 
 <style>
@@ -219,11 +218,5 @@ onMount(() => {
     padding: 0 0 0 16px;
     color: var(--mc-text-2);
     font: 12.5px/1.35 var(--mc-font);
-  }
-  /* What the flight is not, said once where the reader learns to fly it. */
-  .disclaimer {
-    margin: 12px 0 0;
-    color: var(--mc-text-2);
-    font: 12px/1.35 var(--mc-font);
   }
 </style>

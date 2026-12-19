@@ -513,7 +513,7 @@ onDestroy(() => {
 </script>
 
 <!-- Always there, for the view's fingers to be heard through; filled once there are touch controls to show. -->
-<div class="touch" class:clean role="group" aria-label={$_("studio.flight.touch.aria")} hidden={!$touchControls} bind:this={root}
+<div class="touch" class:clean class:paused={status.paused && !status.leaving && !status.asking} role="group" aria-label={$_("studio.flight.touch.aria")} hidden={!$touchControls} bind:this={root}
   on:contextmenu|preventDefault>
   {#if $touchControls}
     <div class="left">
@@ -1057,6 +1057,8 @@ onDestroy(() => {
   }
   .handle :global(svg) { width: 16px; height: 16px; }
   .touch.clean :is(.lever, .rudder, .stick, .hold) { opacity: 0; transition: opacity 0.2s; }
+  /* Paused, the way on and whether to pause away, and nothing else (FlightDeck.svelte's pause screen). */
+  .touch.paused > :global(:not(.resume, .away)) { visibility: hidden; }
   .touch.clean :is(.lever, .rudder, .stick, .hold).held { opacity: 0.4; }
 
   /* A tablet's thumbs are no larger, but there is room to find the controls by. */

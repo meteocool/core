@@ -701,6 +701,8 @@ function keydown(event: KeyboardEvent): void {
         {$_("studio.flight.licences_map")} {@html chartCredits.join(" · ")} · <ModelCredit aircraft={aircraft.id} /> ·
         <a href={IMPRINT_DATA} target="_blank" rel="noopener">{$_("studio.flight.licences_data")}</a>
       </p>
+      <!-- What the flight is not: said once, here before take-off, not over the flight. -->
+      <p class="disclaimer">{$_("studio.flight.keys.disclaimer")}</p>
     </section>
   </div>
 
@@ -1132,6 +1134,7 @@ function keydown(event: KeyboardEvent): void {
     text-shadow: 0 0 3px rgba(0, 0, 0, 0.85), 0 1px 2px rgba(0, 0, 0, 0.7);
   }
   .credits p { margin: 0; }
+  .credits .disclaimer { margin-top: 3px; }
   .credits :global(a) { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .credits :global(a:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
 
