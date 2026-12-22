@@ -55,8 +55,9 @@ export const noaaAttribution = `${link("https://www.weather.gov/disclaimer", "NO
 /**
  * A satellite's cloud cover, in the words its source's licence asks for,
  * which come with the data (EUMETSAT's for Meteosat: the data named, that
- * it was modified, who processed it and the year, and CC BY 4.0). Shown
- * only while the cover is drawn; the imprint links the licence.
+ * it was modified, who processed it and the year, and CC BY 4.0); the type
+ * of cloud's after the tops', where the deck is drawn with it. Shown only
+ * while the cover is drawn; the imprint links the licence.
  */
 export const satelliteAttribution = (credit: string): string => (
   credit.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")

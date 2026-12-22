@@ -455,6 +455,34 @@
         "landed": "Landed",
         "butter": "Butter landing"
       },
+      "cloud": {
+        "sort": {
+          "stratus": "Stratus or fog",
+          "stratocumulus": "Stratocumulus",
+          "cumulus": "Cumulus",
+          "altostratus": "Altostratus",
+          "altocumulus": "Altocumulus",
+          "cirrus": "Cirrus",
+          "cirrostratus": "Cirrostratus"
+        },
+        "thick": "Thick high cloud",
+        "type": {
+          "very_low": "Very low cloud",
+          "low": "Low cloud",
+          "medium": "Medium-height cloud",
+          "high": "High, thick cloud",
+          "very_high": "Very high, thick cloud",
+          "thin_veil": "Thin high veil",
+          "mean_veil": "High veil",
+          "thick_veil": "Thick high veil",
+          "veil_over_cloud": "High veil over lower cloud",
+          "fractional": "Broken cloud"
+        },
+        "top": "Top at {metres} m ({feet} ft)",
+        "top_hidden": "Top hidden by the veil above",
+        "measured": "Kind measured by EUMETSAT; name estimated",
+        "estimated": "Estimated from the shape of the cloud tops"
+      },
       "traffic": {
         "pin_title": "Who is flying this aircraft",
         "rank": "Rank {rank} today · {points} points",

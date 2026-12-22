@@ -39,6 +39,7 @@ import TouchControls from "./TouchControls.svelte";
 import FlightMinimap from "./FlightMinimap.svelte";
 import FlightHorizon from "./FlightHorizon.svelte";
 import FlightProfile from "./FlightProfile.svelte";
+import CloudCard from "./CloudCard.svelte";
 import PauseBanner from "./PauseBanner.svelte";
 import CloseDisc from "../../CloseDisc.svelte";
 import Segmented from "../../Segmented.svelte";
@@ -53,6 +54,7 @@ import { drawRays } from "./rays";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
 import { kindOf, masterLights } from "../../../lib/studio/flight/alarms";
 import type { CockpitPick } from "../../../lib/studio/flight/cockpit";
+import type { PickedCloud } from "../../../lib/studio/flight/cloudPick";
 import { flightStatus, studioFlightOnly } from "../../../lib/studio/store";
 import { fullscreen, fullscreenSupported } from "../../../lib/fullscreen";
 import { shareAvailable, shareIcon } from "../../../lib/shareSupport";
@@ -449,6 +451,10 @@ let pressed: { x: number; y: number; moved: number; holding: boolean } | null = 
 let pointer: { x: number; y: number } | null = null;
 let over: CockpitPick | null = null;
 let note: HTMLElement | null = null;
+/** The satellite's cloud last clicked on, and where in the view: its card (CloudCard.svelte). */
+let pickedCloud: (PickedCloud & { x: number; y: number }) | null = null;
+/* The clean view has no card, and one left from before it would come back over another sky. */
+$: if (status.view === "clean") pickedCloud = null;
 /** A press that goes no further than this is a click, CSS pixels. */
 const CLICK_PX = 4;
 
@@ -493,7 +499,11 @@ function pointerup(event: PointerEvent): void {
     press.moved += Math.abs(x - press.x) + Math.abs(y - press.y);
   }
   if (press?.holding) pilot.release();
-  else if (press && !turning && press.moved <= CLICK_PX && event.type === "pointerup") pilot.press(press.x, press.y);
+  else if (press && !turning && press.moved <= CLICK_PX && event.type === "pointerup") {
+    pilot.press(press.x, press.y);
+    const cloud = pilot.cloudAt(press.x, press.y);
+    pickedCloud = cloud && { ...cloud, x: press.x, y: press.y };
+  }
   turning = false;
   // A finger lifted is over nothing; a mouse is still where it was.
   if (event.pointerType !== "mouse") pointer = null;
@@ -635,6 +645,7 @@ const WARNINGS = {
       <!-- The callsigns over the other aircraft near, from the board's airspace. -->
       <svelte:component this={board.Labels} {board} {pilot} keepClear={KEEP_CLEAR} />
     {/if}
+    <CloudCard picked={pickedCloud} close={() => { pickedCloud = null; }} />
     <dl class="readouts">
       <div class="corner-nw" bind:clientWidth={nwWidth} bind:clientHeight={nwHeight}>
         <dt>{$_("studio.flight.readout.speed")}</dt><dd bind:this={readouts.speed}></dd>

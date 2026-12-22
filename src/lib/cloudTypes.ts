@@ -1,0 +1,76 @@
+/**
+ * What kind of cloud a satellite saw, a class a byte (`values.encoding`
+ * `cloud-type-u8`), and what each class says of the deck a flight draws
+ * (cloudDeck.ts `deckKinds`).
+ *
+ * The one place the classes' numbers are written. A byte keeps its class for
+ * good; one not listed here is taken as not classified. The classes are
+ * heights and thicknesses and not names of clouds: which of them is a cumulus
+ * or a stratus the tops' shape says, but for `FRACTIONAL`, broken cloud.
+ */
+
+/** `values.encoding` of a frame whose tiles hold these classes. */
+export const CLOUD_TYPE_ENCODING = "cloud-type-u8";
+
+export const CLOUD_TYPE = {
+  NONE: 0,
+  CLEAR_LAND: 1,
+  CLEAR_SEA: 2,
+  SNOWY_LAND: 3,
+  ICY_SEA: 4,
+  VERY_LOW: 5,
+  LOW: 6,
+  MEDIUM: 7,
+  HIGH: 8,
+  VERY_HIGH: 9,
+  THIN_VEIL: 10,
+  MEAN_VEIL: 11,
+  THICK_VEIL: 12,
+  /** A veil with low or medium cloud under it. */
+  VEIL_OVER_CLOUD: 13,
+  /** Broken cloud smaller than the satellite's cell. */
+  FRACTIONAL: 14,
+  DUST_IN_CLOUD: 15,
+  DUST: 16,
+  ASH_IN_CLOUD: 17,
+  ASH: 18,
+} as const;
+
+/** Cloud the satellite saw through, high up: cirrus of some sort, wherever its top was put. */
+export const isVeil = (type: number): boolean => type >= CLOUD_TYPE.THIN_VEIL && type <= CLOUD_TYPE.VEIL_OVER_CLOUD;
+/** High cloud, thick or a veil: its top is no low or middle cloud's, though it may be in the deck's layer of water. */
+export const isHigh = (type: number): boolean => type === CLOUD_TYPE.HIGH || type === CLOUD_TYPE.VERY_HIGH || isVeil(type);
+
+/**
+ * What a class says of the two amounts `deckKinds` makes, each 0 to 1: how
+ * `heaped` the cloud is (in the layer of ice, how streaked); how much of a
+ * cloudy place the cloud `covers`, where that is not all of it; and how far
+ * it is a veil that `closes` over the gaps the tops have. What it leaves out,
+ * the tops' shape says.
+ */
+export interface CloudLook {
+  heaped?: number;
+  covers?: number;
+  closes?: number;
+}
+
+/** A look by its class's byte; a class not here leaves the deck as the tops have it. */
+export type CloudLooks = Readonly<Partial<Record<number, CloudLook>>>;
+
+/**
+ * Of the deck's layer of water: broken cloud is cumulus. The opaque classes
+ * tell only how high the top is, which the top itself says better.
+ */
+export const WATER_LOOKS: CloudLooks = {
+  [CLOUD_TYPE.FRACTIONAL]: { heaped: 1, covers: 0.5 },
+};
+
+/** Of its layer of ice: from thin, fibrous cirrus to the even veil of cirrostratus, which has the halo. */
+export const ICE_LOOKS: CloudLooks = {
+  [CLOUD_TYPE.THIN_VEIL]: { heaped: 1 },
+  [CLOUD_TYPE.MEAN_VEIL]: { heaped: 0.5, closes: 0.5 },
+  [CLOUD_TYPE.THICK_VEIL]: { heaped: 0, closes: 1 },
+};
+
+/** How far a class is believed over the tops' shape, where a place is all of it. */
+export const TYPE_TRUST = 0.8;

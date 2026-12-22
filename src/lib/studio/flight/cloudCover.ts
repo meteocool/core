@@ -19,6 +19,13 @@
  * another day's: where the listing for its moment would not come, its sky
  * is the radar's alone until it is asked again.
  *
+ * With the tops comes what kind of cloud they are of, where the satellite's
+ * type is there, which is made some minutes after them: the newest tops have
+ * the type of the picture before until their own comes, and the deck is made
+ * again then. Without one, or with a tile of it that would not come, the
+ * deck is drawn from the tops alone there; and where its tiles are slow, until
+ * they are there.
+ *
  * Only while the reader has it switched on (settings.ts `satelliteClouds`):
  * the flight asks through `near` then, and says `rest` when it is off.
  */
@@ -29,11 +36,14 @@ import { tileBaseUrl } from "../../../urls";
 import { decodeValuePng, type ValueRaster } from "../../valuePng";
 import { timedFetch } from "../../timedFetch";
 import {
-  deckBlock, deckBounds, deckFrame, deckMosaic, deckTiles, deckZoom, type CloudDeck, type DeckBlock,
+  deckBlock, deckBounds, deckCredit, deckFrame, deckMosaic, deckTiles, deckType, deckZoom, type CloudDeck, type DeckBlock,
 } from "../../cloudDeck";
+import type { TileIndex } from "../../tileIndex";
 
 /** How often the listing is asked for again, seconds flown. */
 const ASK_AGAIN_S = 120;
+/** How long tops that have come wait for their type before they are drawn without it, so that most decks are made once. */
+const TYPE_WAIT_MS = 1000;
 /** How soon a listing that would not come is asked for again, seconds flown. */
 const RETRY_S = 20;
 
@@ -107,11 +117,14 @@ export class CloudCover {
     }
     const block = deckBlock(lon, lat, deckZoom(frame.top.tiles));
     const tiles = frame.top.values?.tile_id ?? frame.top.tile_id;
-    const key = `${tiles}/${block.z}/${block.x}/${block.y}`;
+    const kind = deckType(frame);
+    const types = kind?.type.values?.tile_id ?? null;
+    const key = `${tiles}/${types}/${block.z}/${block.x}/${block.y}`;
     if (key === this.drawn) return;
     this.drawn = key;
     this.busy = true;
-    void this.build(frame, tiles, block, step).finally(() => { this.busy = false; });
+    const type = kind && types ? { id: types, tiles: kind.type.tiles, credit: kind.credit } : null;
+    void this.build(key, frame, tiles, type, block, step).finally(() => { this.busy = false; });
   }
 
   /** Switched off: the deck goes, and the listing is asked afresh when `near` is next called. */
@@ -155,23 +168,51 @@ export class CloudCover {
     }
   }
 
-  /** The block's tiles of a frame, as one deck, if `step` is still the moment flown once they are in. */
-  private async build(frame: CloudCoverFrame, tiles: string, block: DeckBlock, step: number | null): Promise<void> {
-    const pictures = await Promise.all(deckTiles(block, frame.top.tiles).map(async (tile) => {
+  /**
+   * The block's tiles of a frame, and of its type where it has one, as one
+   * deck, if `step` is still the moment flown once they are in. A type slower than `TYPE_WAIT_MS` does not hold the tops back: the
+   * deck is made again when it comes, if it is still the one drawn.
+   */
+  private async build(
+    key: string, frame: CloudCoverFrame, tiles: string, type: { id: string; tiles?: TileIndex | null; credit: string } | null, block: DeckBlock,
+    step: number | null,
+  ): Promise<void> {
+    const coming = type && this.fetchBlock(type.id, type.tiles, block);
+    const pictures = await this.fetchBlock(tiles, frame.top.tiles, block);
+    const types = coming && await Promise.race([coming, new Promise<null>((resolve) => { setTimeout(resolve, TYPE_WAIT_MS, null); })]);
+    this.draw(key, step, frame, block, pictures, type, types);
+    if (!coming || types) return;
+    void coming.then((late) => {
+      if (late.some((picture) => picture)) this.draw(key, step, frame, block, pictures, type, late);
+    });
+  }
+
+  /** Show the deck these tiles make, unless it is no longer the one to draw. */
+  private draw(
+    key: string, step: number | null, frame: CloudCoverFrame, block: DeckBlock, pictures: Array<ValueRaster | null>,
+    type: { credit: string } | null, types: Array<ValueRaster | null> | null,
+  ): void {
+    if (this.stopped || this.resting || step !== this.moment || this.drawn !== key) return;
+    const size = pictures.find((picture) => picture)?.width ?? 0;
+    const bytes = (of: Array<ValueRaster | null>) => of.map((picture) => (
+      picture && picture.width === size && picture.height === size ? picture.values : null
+    ));
+    const mosaic = deckMosaic(bytes(pictures), size, types ? bytes(types) : undefined);
+    const credit = deckCredit(frame.credit, type && mosaic.classes ? type.credit : null);
+    this.show(mosaic.highestM > 0 ? { ...mosaic, bounds: deckBounds(block), credit } : null);
+  }
+
+  /** The block's tiles of one tile set, in `deckTiles`' order; null for one that is not there or would not come. */
+  private fetchBlock(id: string, index: TileIndex | null | undefined, block: DeckBlock): Promise<Array<ValueRaster | null>> {
+    return Promise.all(deckTiles(block, index).map(async (tile) => {
       if (!tile) return null;
       try {
-        return await this.sources.tile(tiles, tile.z, tile.x, tile.tmsY);
+        return await this.sources.tile(id, tile.z, tile.x, tile.tmsY);
       } catch (error) {
         console.warn("A tile of the satellite's cloud cover would not come", error);
         this.failed = true;
         return null;
       }
     }));
-    if (this.stopped || this.resting || step !== this.moment) return;
-    const size = pictures.find((picture) => picture)?.width ?? 0;
-    const mosaic = deckMosaic(pictures.map((picture) => (
-      picture && picture.width === size && picture.height === size ? picture.values : null
-    )), size);
-    this.show(mosaic.highestM > 0 ? { ...mosaic, bounds: deckBounds(block), credit: frame.credit } : null);
   }
 }

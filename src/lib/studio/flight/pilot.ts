@@ -39,6 +39,7 @@ import type { Approach } from "./spawn";
 import { USUAL_BASE_KM } from "./cloudBase";
 import { cloudBaseAt } from "./stationAir";
 import { CloudCover } from "./cloudCover";
+import { pickCloud, type PickedCloud } from "./cloudPick";
 import { CLEAR_DECK, deckAirAt } from "./deckShape";
 import { throughWindows } from "./cockpit";
 import { flightSupport } from "./support";
@@ -191,6 +192,8 @@ const HAND_FULL_PX = 90;
 /** The mouse moved no further than this on the tablet is a tap, CSS pixels; and a second click this soon after one is another, ms. */
 const TOUCH_STILL_PX = 4;
 const TOUCH_TWICE_MS = 500;
+/** From how strong an echo on a storm's cloud is taken to hide what is behind it from a click, dBZ: well inside where its cloud is drawn (weather.ts). */
+const STORM_HIDES_DBZ = 15;
 
 const clamp = (value: number, [low, high]: readonly [number, number]) => Math.min(Math.max(value, low), high);
 
@@ -464,6 +467,8 @@ export class Pilot {
     return this.damage;
   }
 
+  /** Where the eye was this frame, for what a click is on (`cloudAt`); null before the first. */
+  private eye: Eye | null = null;
   /** How the eye sees the world this frame; null before the first. */
   sight: Sight | null = null;
 
@@ -1366,6 +1371,26 @@ export class Pilot {
     // A lever's forward half moves it forward, its aft half aft.
     if (press) this.act(typeof press === "string" ? press : press[pick.down < 0.5 ? 0 : 1]);
     return pick;
+  }
+
+  /**
+   * The satellite's cloud at a point of the view, CSS pixels from its top
+   * left (cloudPick.ts): null where there is none, where the ground or a
+   * storm is in front of it, where the flight deck is, and in the clean view.
+   */
+  cloudAt(x: number, y: number): PickedCloud | null {
+    const { eye, deck } = this;
+    const { view } = get(flightStatus);
+    if (!eye || !deck || view === "clean" || this.touchAt(x, y) || this.controlAt(x, y)) return null;
+    const canvas = this.stage.canvas();
+    const [width, height] = [canvas?.clientWidth || 1, canvas?.clientHeight || 1];
+    const way = lookedAlong(eye, x / width, y / height, this.fov, width / height);
+    const { state } = this.telemetry;
+    if (this.seenView() === "cockpit" && this.craft.deck && !throughWindows(inAircraft(state, way))) return null;
+    // The eye's own place from the aircraft, some hundred metres at the most, is nothing against a cloud's.
+    return pickCloud(deck, state, way, this.baseKm * 1000, this.deckSeconds(), (lon, lat, altitude) => (
+      altitude < Math.max(this.stage.groundElevation(lon, lat) ?? 0, 0) || (this.stage.reflectivityAt(lon, lat, altitude) ?? -Infinity) >= STORM_HIDES_DBZ
+    ));
   }
 
   /**
@@ -2354,6 +2379,7 @@ export class Pilot {
     const eye = orbit
       ? outsideEye(pose, orbit, orbit.distance)
       : cockpitEye(shaken, this.head, this.craft.seat);
+    this.eye = eye;
     // What has come off the aircraft, each piece where it has got to, and what burns (damage.ts): nothing for a whole one.
     const wrecked = shown(this.damage, state, this.craft.structure);
     if (wrecked && this.reducedMotion) wrecked.effects.calm = true;

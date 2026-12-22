@@ -4,8 +4,9 @@ import { crc32, deflateSync } from "node:zlib";
 import {
   cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_CIRRUS, DECK_STEP_M, deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
   deckKinds, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_UNDER_ICE,
-  deckTiles, deckZoom,
+  deckCredit, deckTiles, deckType, deckZoom,
 } from "../../src/lib/cloudDeck.ts";
+import { CLOUD_TYPE, ICE_LOOKS, TYPE_TRUST, WATER_LOOKS } from "../../src/lib/cloudTypes.ts";
 import { decodeValuePng } from "../../src/lib/valuePng.ts";
 
 /**
@@ -252,4 +253,120 @@ test("a deck's ranges hold every top a texel stands for and those round it, at e
   assert.deepEqual(at(4, 0, 0), [40, 9]);
   assert.deepEqual(at(2, 0, 0), [40, 40]);
   assert.deepEqual(at(2, 3, 3), [9, 9]);
+});
+
+/** One tile of tops, some low, some high, some clear, `size` square, the same every time. */
+function mixedSky(size: number): Uint8Array {
+  return new Uint8Array(size * size).map((_, at) => {
+    const [x, y] = [at % size, Math.floor(at / size)];
+    if ((x * 7 + y * 3) % 11 < 3) return 0;
+    return x < size / 2 ? 20 + ((x * y) % 9) : 130 + ((x + y) % 7);
+  });
+}
+
+test("without a type, or where it has no class, the deck is what its tops alone make it, to the byte", () => {
+  const size = 32;
+  const tops = [mixedSky(size), null, mixedSky(size), null];
+  const alone = deckMosaic(tops, size);
+  assert.equal(alone.classes, null);
+  assert.deepEqual(deckMosaic(tops, size, [null, null, null, null]), alone);
+  const { classes, ...unclassified } = deckMosaic(tops, size, [new Uint8Array(size * size), null, null, null]);
+  assert.ok(classes);
+  assert.deepEqual({ ...unclassified, classes: null }, alone);
+  // Nor by a class that says nothing the tops do not: clear, opaque, dust, or one not known here.
+  for (const type of [CLOUD_TYPE.CLEAR_SEA, CLOUD_TYPE.LOW, CLOUD_TYPE.MEDIUM, CLOUD_TYPE.VERY_HIGH, CLOUD_TYPE.DUST, CLOUD_TYPE.ASH, 77]) {
+    const typed = deckMosaic(tops, size, tops.map((tile) => tile && new Uint8Array(size * size).fill(type)));
+    assert.deepEqual({ ...typed, classes: null }, alone, `${type}`);
+  }
+});
+
+test("a class takes the deck's sort of cloud towards its own, as far as it is believed", () => {
+  const size = 48;
+  const kindAt = (step: number, type: number, looks: typeof WATER_LOOKS) => {
+    const texels = new Uint8Array(size * size * 2).map((_, at) => (at % 2 ? 255 : step));
+    const { kinds, kindSize } = deckKinds(texels, size, undefined, { classes: new Uint8Array(size * size).fill(type), looks });
+    const at = (kindSize / 2) * (kindSize + 1) * 2;
+    return { heaped: kinds[at] / 255, covered: kinds[at + 1] / 255 };
+  };
+  const near = (value: number, to: number) => assert.ok(Math.abs(value - to) < 0.005, `${value} ${to}`);
+  // A smooth, closed low top is a sheet, but of broken cloud it is heaps apart.
+  const broken = kindAt(20, CLOUD_TYPE.FRACTIONAL, WATER_LOOKS);
+  near(broken.heaped, TYPE_TRUST);
+  near(broken.covered, 1 - TYPE_TRUST / 2);
+  // A smooth, closed high one runs from fibres to an even veil, by how thick it is.
+  near(kindAt(150, CLOUD_TYPE.THIN_VEIL, ICE_LOOKS).heaped, TYPE_TRUST);
+  near(kindAt(150, CLOUD_TYPE.MEAN_VEIL, ICE_LOOKS).heaped, TYPE_TRUST / 2);
+  assert.deepEqual(kindAt(150, CLOUD_TYPE.THICK_VEIL, ICE_LOOKS), { heaped: 0, covered: 1 });
+});
+
+test("a thick veil closes over the gaps its tops have", () => {
+  const size = 48;
+  const texels = new Uint8Array(size * size * 2);
+  for (let at = 0; at < size * size; at += 1) if (at % 3) texels.set([150, 255], at * 2);
+  const of = (type: number) => deckKinds(texels, size, undefined, { classes: new Uint8Array(size * size).fill(type), looks: ICE_LOOKS }).kinds;
+  const [plain, thick] = [of(CLOUD_TYPE.NONE), of(CLOUD_TYPE.THICK_VEIL)];
+  assert.ok(thick[1] > plain[1] && thick[0] < plain[0], `${thick.slice(0, 2)} ${plain.slice(0, 2)}`);
+});
+
+test("under a veil with cloud below it the lower deck goes on, as high as the low cloud nearest, a closed sheet", () => {
+  const size = 64;
+  // Low cloud 1.3 km up on the west edge, cirrus over the rest: with lower cloud under it in the north half only.
+  const tops = new Uint8Array(size * size).map((_, at) => (at % size < 4 ? 20 : 150));
+  const types = new Uint8Array(size * size).map((_, at) => (
+    at % size < 4 ? CLOUD_TYPE.LOW : at < (size * size) / 2 ? CLOUD_TYPE.VEIL_OVER_CLOUD : CLOUD_TYPE.THICK_VEIL
+  ));
+  const { texels, ice, kinds, kindSize, size: width } = deckMosaic([tops, null, null, null], size, [types, null, null, null]);
+  const lower = (x: number, y: number) => [...texels.slice((y * width + x) * 2, (y * width + x) * 2 + 2)];
+  assert.deepEqual(lower(50, 10), [20, 255]);
+  assert.deepEqual(lower(50, 50), [0, 0]);
+  assert.equal(ice[(10 * width + 50) * 2], 150, "the veil stays over it");
+  const kind = (Math.floor(10 / DECK_KIND_TEXELS) * kindSize + Math.floor(50 / DECK_KIND_TEXELS)) * 2;
+  assert.deepEqual([...kinds.slice(kind, kind + 2)], [0, 255]);
+});
+
+test("high cloud with its top in the layer of water is not taken for the low cloud under a veil", () => {
+  const size = 64;
+  const filled = (byte: number) => new Uint8Array(size * size).fill(byte);
+  // A veil at 9 km whose west edge has its top at 6.8 km, and stratus at 1.3 km in the tile east of it.
+  const tops = filled(140).map((step, at) => (at % size < 6 ? 106 : step));
+  const veil = filled(CLOUD_TYPE.VEIL_OVER_CLOUD);
+  const lower = (types: Uint8Array[], x: number) => {
+    const { texels, size: width } = deckMosaic([tops, filled(20), null, null], size, [...types, null, null]);
+    return [...texels.slice((20 * width + x) * 2, (20 * width + x) * 2 + 2)];
+  };
+  // The edge is itself veil, or thick high cloud beside it.
+  for (const edge of [CLOUD_TYPE.VEIL_OVER_CLOUD, CLOUD_TYPE.THIN_VEIL, CLOUD_TYPE.HIGH]) {
+    const types = [veil.map((type, at) => (at % size < 6 ? edge : type)), filled(CLOUD_TYPE.LOW)];
+    for (const x of [12, 20, 40, 55]) assert.deepEqual(lower(types, x), [20, 255], `${edge} ${x}`);
+    // What was measured of the edge stays as it is.
+    assert.deepEqual(lower(types, 2), [106, 255]);
+  }
+  // With no low cloud anywhere there is nothing to go by, and none is made up.
+  const { texels, size: width } = deckMosaic([tops, null, null, null], size, [veil, null, null, null]);
+  assert.equal(texels[(20 * width + 40) * 2 + 1], 0);
+});
+
+test("with no lower top measured anywhere, none is made up under a veil", () => {
+  const veil = new Uint8Array(256).fill(150);
+  const { texels } = deckMosaic([veil, null, null, null], 16, [new Uint8Array(256).fill(CLOUD_TYPE.VEIL_OVER_CLOUD), null, null, null]);
+  assert.ok(texels.every((byte) => byte === 0));
+});
+
+test("a frame's type goes with its tops only in the encoding this reads and at their zoom", () => {
+  const index = (zoom: string) => ({ [zoom]: { x: 0, y: 0, w: 1, h: 1, bits: "gA==" } });
+  const kind = (zoom: string, encoding = "cloud-type-u8") => ({ credit: "", type: { tile_id: "t", tiles: index(zoom), values: { tile_id: "t", encoding } } });
+  const top = { tiles: index("5") };
+  const typed = kind("5");
+  assert.equal(deckType({ top, kind: typed }), typed);
+  assert.equal(deckType({ top, kind: kind("4") }), null);
+  assert.equal(deckType({ top, kind: kind("5", "cloud-phase-u8") }), null);
+  assert.equal(deckType({ top, kind: null }), null);
+  // A listing from before there was a type.
+  assert.equal(deckType({ top }), null);
+});
+
+test("a deck drawn with the type credits both sources, and the tops' alone without it", () => {
+  assert.equal(deckCredit("tops 2026", "type 2026"), "tops 2026; type 2026");
+  assert.equal(deckCredit("tops 2026", null), "tops 2026");
+  assert.equal(deckCredit("same", "same"), "same");
 });
