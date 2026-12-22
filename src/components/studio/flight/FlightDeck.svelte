@@ -60,6 +60,7 @@ import { flightMuted } from "../../../lib/studio/flight/sound";
 import MusicIcon from "./MusicIcon.svelte";
 import { touchCapable, touchControls } from "../../../lib/studio/flight/touch";
 import { frameDelta, pointWithin } from "../../../lib/sideways";
+import { isHandheld } from "../../../lib/gpuBudget";
 import type { BoardDeck } from "./board/meteoairBoard";
 
 export let pilot: Pilot;
@@ -178,6 +179,8 @@ function drawBeams(telemetry: Telemetry): void {
   // Nothing to do while no storm is looked into, once the last beams have been cleared away.
   if (!rays || (!telemetry.rays && !beamsDrawn)) return;
   beamsDrawn = telemetry.rays !== null;
+  // Out of the page while it is empty: a canvas the size of the view is laid over the map every frame, drawn on or not.
+  rays.hidden = !beamsDrawn;
   const box = rays.getBoundingClientRect();
   const index = telemetry.marks.findIndex((seen) => seen.inspected);
   const seen = telemetry.marks[index];
@@ -592,7 +595,7 @@ const WARNINGS = {
 } as const;
 </script>
 
-<div class="flight-deck view-{status.view}" class:inspecting={status.inspecting !== null} class:cutting={(status.cut !== null || status.peel !== null) && status.view !== "clean"} class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen} class:paused={pauseScreen}
+<div class="flight-deck view-{status.view}" class:inspecting={status.inspecting !== null} class:cutting={(status.cut !== null || status.peel !== null) && status.view !== "clean"} class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen} class:paused={pauseScreen} class:solid={isHandheld()}
   style:--corner-room={`${cornerRoom}px`} style:--nw-top={`${nwTop}px`} style:--ne-top={`${neTop}px`} style:--ne-right={`${neRight}px`}
   style:--se-width={`${seWidth}px`} style:--muted-top={`${mutedTop}px`} style:--popups-top={`${popupsTop}px`}
   bind:this={deck} bind:clientWidth={deckWidth} aria-label={$_("studio.flight.aria")} role="region">
@@ -617,7 +620,7 @@ const WARNINGS = {
   {#if status.view !== "clean"}
     <div class="marks" bind:clientWidth={marksWidth} bind:clientHeight={marksHeight}>
       <!-- Drawn every frame, and nothing to point at: what is under it is the storms' marks and the map. -->
-      <canvas class="rays" bind:this={rays} aria-hidden="true"></canvas>
+      <canvas class="rays" bind:this={rays} aria-hidden="true" hidden></canvas>
       {#each RADARS as index (index)}
         <div class="radar" bind:this={radars[index]} aria-hidden="true"><i></i><span></span><span></span></div>
       {/each}
@@ -939,6 +942,13 @@ const WARNINGS = {
     pointer-events: none;
     color: #f2f4f7;
     font: 13px/1.3 var(--mc-font);
+  }
+  /* On a phone the glass is solid: over a picture that is new every frame each pane is blurred anew every frame, which
+     kept the phone's compositor busier than the flight itself, and a warm phone slows all of it down for that. */
+  .flight-deck.solid {
+    --mc-glass-backdrop: none;
+    --mc-glass-fill: var(--mc-glass-fill-solid);
+    --mc-glass-fill-strong: var(--mc-glass-fill-solid);
   }
   .flight-deck > :global(*) { pointer-events: none; }
   /* The pause screen (`pauseScreen`): the rest hidden, not taken out, so nothing measured for where it stands moves. */
