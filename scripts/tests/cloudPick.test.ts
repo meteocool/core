@@ -67,7 +67,9 @@ test("cloud under a veil has no top measured", () => {
   const deck: CloudDeck = { ...deckMosaic([tops, null, null, null], size, [types, null, null, null]), bounds: [0, 0, 1, 1], credit: "" };
   const at = [40.5 / deck.size, 20.5 / deck.size] as const;
   assert.deepEqual(cloudOf(deck, ...at, 9000)?.topM, 150 * DECK_STEP_M);
-  assert.deepEqual(cloudOf(deck, ...at, 1200), { type: "veil_over_cloud", sort: "stratus", topM: null });
+  // Out of sight of the sheet measured it is the sort such cloud is guessed to be; beside the sheet, that sheet going on.
+  assert.deepEqual(cloudOf(deck, ...at, 1200), { type: "veil_over_cloud", sort: "stratocumulus", topM: null });
+  assert.deepEqual(cloudOf(deck, 10.5 / deck.size, 20.5 / deck.size, 1200), { type: "veil_over_cloud", sort: "stratus", topM: null });
   assert.equal(cloudOf(deck, 0.75, 0.75, 1200), null);
 });
 

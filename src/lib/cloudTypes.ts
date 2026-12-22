@@ -90,5 +90,15 @@ export const DRAWN_LOOKS: Readonly<Partial<Record<number, CloudDrawn>>> = {
   [CLOUD_TYPE.VERY_HIGH]: { thick: 1, anvil: 1 },
 };
 
+/**
+ * Cloud the satellite saw through a veil over it (`VEIL_OVER_CLOUD`) has no
+ * top and no shape of its own measured. It is drawn as the low cloud measured
+ * beside it is; with none near, as this: how heaped and how covering, as
+ * `deckKinds` has them, a sheet of heaps grown together with gaps in it, and
+ * how high its top is, metres above the sea, between low cloud and middle.
+ * A guess, as all of that layer is.
+ */
+export const UNDER_VEIL = { heaped: 0.5, covers: 0.8, topM: 2600 } as const;
+
 /** How far a class is believed over the tops' shape, where a place is all of it. */
 export const TYPE_TRUST = 0.8;

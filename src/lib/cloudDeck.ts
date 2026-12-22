@@ -17,7 +17,7 @@
  * is; the tops still say where there is cloud and how high. Drawing it is layers/scenicPass.ts,
  * fetching it lib/studio/flight/cloudCover.ts.
  */
-import { CLOUD_TYPE, CLOUD_TYPE_ENCODING, DRAWN_LOOKS, ICE_LOOKS, isHigh, TYPE_TRUST, WATER_LOOKS, type CloudLooks } from "./cloudTypes";
+import { CLOUD_TYPE, CLOUD_TYPE_ENCODING, DRAWN_LOOKS, ICE_LOOKS, isHigh, TYPE_TRUST, UNDER_VEIL, WATER_LOOKS, type CloudLooks } from "./cloudTypes";
 import { deepestZoom, hasTile, type TileIndex } from "./tileIndex";
 
 /** The tiles' encoding this reads: a frame in another is not drawn. */
@@ -324,15 +324,17 @@ function classMosaic(types: ReadonlyArray<Uint8Array | null>, size: number): Uin
 
 /** How many texels each way one place of `lowerTops` sums up: some 25 km. */
 const LOWER_TEXELS = 16;
+/** How many times a place is doubled in looking for low cloud to go by, the widest with those beside it: further off it says nothing of the cloud here. */
+const LOWER_WIDER = 2;
 
 /**
  * How high the cloud under a veil is taken to be, place by place, `across`
  * square, in `DECK_STEP_M` steps: the mean top of the water cloud measured
  * there or, where there is none, over the nearest wider square that has
- * some. The satellite saw that there is cloud under the veil and not how
- * high it is. High cloud with its top in the layer of water is left out: the
- * veil's own lower parts would put the cloud under it right against it. Null where no veil has cloud under it, or no lower top was
- * measured in the whole deck to go by.
+ * some, as far as `LOWER_WIDER` and the squares beside that one; with none so near, 0, for a top that is a
+ * guess (`UNDER_VEIL`). The satellite saw that there is cloud under the veil
+ * and not how high it is. High cloud with its top in the layer of water is left out: the
+ * veil's own lower parts would put the cloud under it right against it. Null where no veil has cloud under it.
  */
 function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, width: number): { tops: Float32Array; across: number } | null {
   let across = Math.max(1, Math.ceil(width / LOWER_TEXELS));
@@ -349,9 +351,9 @@ function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, wid
       } else if (classes[at] === CLOUD_TYPE.VEIL_OVER_CLOUD && ice[at * 2 + 1] > 0) veiled = true;
     }
   }
-  if (!veiled || !count.some((one) => one > 0)) return null;
+  if (!veiled) return null;
   const levels = [{ sum, count, across }];
-  while (across > 1) {
+  while (across > 1 && levels.length <= LOWER_WIDER) {
     const [finer, was] = [levels[levels.length - 1], across];
     across = Math.ceil(across / 2);
     [sum, count] = [new Float32Array(across * across), new Float32Array(across * across)];
@@ -366,21 +368,39 @@ function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, wid
   const tops = new Float32Array(own.sum.length);
   for (let at = 0; at < tops.length; at += 1) {
     const [row, column] = [Math.floor(at / own.across), at % own.across];
-    levels.some((level, up) => {
+    const found = levels.some((level, up) => {
       const from = (row >> up) * level.across + (column >> up);
       if (!level.count[from]) return false;
       tops[at] = level.sum[from] / level.count[from];
       return true;
     });
+    if (found) continue;
+    // The widest square's edge may be right beside the place: what is on the other side of it is as near.
+    const [widest, up] = [levels[levels.length - 1], levels.length - 1];
+    let [sum, count] = [0, 0];
+    for (let r = Math.max((row >> up) - 1, 0); r <= Math.min((row >> up) + 1, widest.across - 1); r += 1) {
+      for (let c = Math.max((column >> up) - 1, 0); c <= Math.min((column >> up) + 1, widest.across - 1); c += 1) {
+        sum += widest.sum[r * widest.across + c];
+        count += widest.count[r * widest.across + c];
+      }
+    }
+    if (count) tops[at] = sum / count;
   }
   return { tops, across: own.across };
 }
 
-/** Let the layer of water go on under every veil the satellite saw lower cloud through, as high as `lowerTops` has it, smoothed between its places. */
+/**
+ * Let the layer of water go on under every veil the satellite saw lower cloud
+ * through, as high as `lowerTops` has it, smoothed between its places; where
+ * that has nothing, as high as such cloud is guessed to be (`UNDER_VEIL`),
+ * which is well under any veil's own depth.
+ */
 function underVeil(
-  texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, width: number, { tops, across }: { tops: Float32Array; across: number },
+  texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, width: number, { tops: measured, across }: { tops: Float32Array; across: number },
 ): void {
   const last = across - 1;
+  const guessed = UNDER_VEIL.topM / DECK_STEP_M;
+  const tops = measured.map((top) => top || guessed);
   for (let y = 0, at = 0; y < width; y += 1) {
     const down = Math.min(Math.max((y + 0.5) / LOWER_TEXELS - 0.5, 0), last);
     const [r, v] = [Math.floor(down), down - Math.floor(down)];
@@ -463,7 +483,9 @@ export const DECK_UNEVEN_M = [40, 220] as const;
  * layer (cloudTypes.ts). The amounts go from the shape's towards the
  * classes', as far as the cloud there is of a class with something to say
  * (`TYPE_TRUST`); with none, they are the shape's to the byte. And cloud seen
- * through a veil over it, which has no top of its own, is a closed sheet.
+ * through a veil over it, which has no top of its own, is as heaped as the
+ * cloud measured round it and covers no less than `UNDER_VEIL` does; with
+ * none measured round it, it is what `UNDER_VEIL` is.
  */
 export function deckKinds(
   texels: Uint8Array, size: number, over?: Uint8Array, typed?: { classes: Uint8Array; looks: CloudLooks },
@@ -546,8 +568,8 @@ export function deckKinds(
       }
       if (veiled) {
         const share = veiled / (veiled + seen);
-        heaped *= 1 - share;
-        covers += (1 - covers) * share;
+        if (!cloudy) heaped += (UNDER_VEIL.heaped - heaped) * share;
+        covers += (Math.max(UNDER_VEIL.covers, covers) - covers) * share;
       }
       kinds[into] = Math.round(255 * heaped);
       kinds[into + 1] = Math.round(255 * covers);
