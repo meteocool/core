@@ -497,6 +497,20 @@ const DECK_WAY_UNIT = 5;
 const DECK_LOOK_UNIT = 13;
 /** Over how much either side of how far off a storm is the deck goes from in front of it to behind it: of how far that is, and km. */
 const MEETS = { share: "0.04", km: "0.15" } as const;
+/**
+ * How a storm goes into the deck round and over it, which is one cloud with
+ * it and was drawn from another picture: cut off level where the deck's
+ * underside begins, its puffs in full sun stood under a grey ceiling like a
+ * wall. Over how many metres under that underside it turns into the deck's
+ * own colour, and over how many above the deck's top it is itself again; how
+ * much higher and lower that begins from place to place, and how far apart
+ * those places are, metres; how much of its own light and shade it keeps on
+ * the way; and how much of the sun a deck between the two takes from it,
+ * looked for so many metres towards the sun at the most. The deck is looked
+ * for at the storm and so many metres in front of it, less the further: where
+ * it hangs lower there, that is what the storm goes up behind.
+ */
+const JOINS = { underM: 1700, overM: 700, raggedM: 1000, patchM: 3500, relief: "0.7", shades: "0.6", sunwardM: 30000, before: [0, 5000, 12000, 22000], fades: 40000 } as const;
 const DECK_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler3D;
@@ -762,6 +776,87 @@ Slab slabAt(vec2 uv, float lod, float away) {
   float cover = cell.g * inBlock(uv) * faded(away);
   float standing = clamp((crown - around) / 600.0, -1.0, 1.0);
   return Slab(span.x, span.y, base, cover, top, standing);
+}
+
+/*
+ * How far a storm so high up at a place is in a layer from base to top, 0 to
+ * 1: some way under it already, and hardly over it.
+ */
+float joined(float h, float base, float top, float ragged) {
+  return smoothstep(base - ${JOINS.underM}.0, base, h + ragged) * (1.0 - smoothstep(top, top + ${JOINS.overM}.0, h));
+}
+/*
+ * The storm where this ray meets it, at a place (p) so far off (away, metres),
+ * as it is with the deck round and over it (JOINS): the colour of the deck's
+ * underside where it goes up into that, so that there is no line where the
+ * one hides the other, and out of the sun where the deck is over it that way.
+ * lit is how bright the deck's top is. True where that changed anything.
+ */
+bool joinStorm(vec3 p, vec3 way, float away, float lit) {
+  if (min(p.x, p.y) < 0.0 || max(p.x, p.y) > 1.0) return false;
+  float h = metres(p);
+  vec2 across = 1.0 / (vec2(textureSize(uDeck, 0)) * uTexelM);
+  vec2 patchAt = p.xy / across / ${JOINS.patchM}.0;
+  float ragged = ${JOINS.raggedM}.0 * (0.65 * noise(patchAt + h / ${JOINS.patchM}.0) + 0.35 * noise(patchAt * 2.7 - h / 1300.0 + 11.0));
+  vec3 own = storm.rgb / storm.a;
+  vec3 sunWay = normalize(vec3(uSun.x, -uSun.y, uSun.z));
+  Slab slab = slabAt(p.xy, 0.0, 0.0);
+  float around = 0.0;
+  float sheet = uCirrus > 0.0 ? sheetM(p.xy, around) : 0.0;
+
+  // Out of the sun, where the light would have to come through either layer.
+  float open = 1.0;
+  if (slab.cover > 0.0 && h < slab.crown) {
+    vec2 there = p.xy + sunWay.xy * min((slab.crown - h) / max(sunWay.z, 0.02), ${JOINS.sunwardM}.0) * across;
+    open *= 1.0 - smoothstep(0.4, 1.0, splineAt(there, 0.0).g) * inBlock(there);
+  }
+  if (uCirrus > 0.0 && h < sheet) {
+    vec2 there = p.xy + sunWay.xy * min((sheet - h) / max(sunWay.z, 0.02), ${JOINS.sunwardM}.0) * across;
+    open *= 1.0 - lookAt(there, 0.0).r * smoothstep(0.3, 0.9, splineAt(there, ${DECK.sheetLod}.0).a) * inBlock(there);
+  }
+  vec3 sunless = min(hazed(${DECK.under}, away, h, 0.0) / max(hazed(lit, away, h, 1.0), vec3(0.01)), vec3(1.0));
+  vec3 colour = own * mix(vec3(1.0), sunless, ${JOINS.shades} * (1.0 - open));
+
+  // How bright this place of it is against the deck's underside: what is left of its puffs on the way.
+  float relief = clamp(dot(colour, vec3(0.33)) / max(dot(hazed(${DECK.under}, away, h, 0.3), vec3(0.33)), 0.01), 0.75, 1.15);
+
+  // Into the deck of water, lit as that is: near the eye as a heap in it is, a little way in (nearCloud), and beyond as its slab.
+  const float BEFORE[${JOINS.before.length}] = float[](${JOINS.before.map(f).join(", ")});
+  float into = 0.0, deckH = h, deckAway = away;
+  for (int k = 0; k < ${JOINS.before.length}; k += 1) {
+    if (BEFORE[k] > 0.8 * away) break;
+    vec3 q = p - way * BEFORE[k];
+    if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) break;
+    float qh = metres(q);
+    Slab there = slabAt(q.xy, 0.0, 0.0);
+    float share = joined(qh, there.floor, there.crown, ragged) * there.cover * (1.0 - BEFORE[k] / ${JOINS.fades}.0);
+    if (share > into) {
+      into = share;
+      slab = there;
+      deckH = qh;
+      deckAway = away - BEFORE[k];
+    }
+  }
+  if (into > 0.0) {
+    float up = clamp((deckH - slab.floor) / max(slab.crown - slab.floor, 1.0), 0.0, 1.0);
+    float shaped = (1.0 - smoothstep(${f(DECK_NEAR_M * DECK_NEAR_EASE)}, ${f(DECK_NEAR_M)}, deckAway)) * (0.3 + 0.7 * deckHeaped(texture(uKind, p.xy).rg));
+    float sided = clamp(0.62 + 0.3 * up, 0.0, 1.0);
+    vec3 deck = hazed(mix(mix(${DECK.under}, lit, smoothstep(0.0, 1.0, up)), mix(${DECK.under} - 0.12, lit, sided), shaped),
+      deckAway, clamp(deckH, slab.floor, slab.crown), mix(smoothstep(0.0, 1.0, up), sided, shaped)) - shaped * (1.0 - sided) * vec3(0.05, 0.02, -0.02);
+    colour = mix(colour, deck * mix(1.0, relief, ${JOINS.relief} * (1.0 - into)), into);
+  }
+  // And into the thick high cloud.
+  if (around > 0.0) {
+    vec4 look = lookAt(p.xy, 0.0);
+    float deeper = deeperBy(look, around);
+    float base = sheet - HALF_VEIL_M - deeper;
+    float up = clamp((h - base) / (2.0 * HALF_VEIL_M + deeper), 0.0, 1.0);
+    into = joined(h, base, sheet + HALF_VEIL_M, ragged);
+    vec3 deck = hazed(thickShade(look, up, lit, 1.0, around), away, clamp(h, base, sheet + HALF_VEIL_M), smoothstep(0.0, 1.0, up));
+    colour = mix(colour, deck * mix(1.0, relief, ${JOINS.relief} * (1.0 - into)), into * look.r * smoothstep(0.3, 0.9, around) * inBlock(p.xy));
+  }
+  storm.rgb = colour * storm.a;
+  return any(greaterThan(abs(colour - own), vec3(0.002)));
 }
 
 /*
@@ -1094,6 +1189,13 @@ void main() {
   // How bright the deck's top is, lit by the sun from above it.
   float shift = shifted();
   float lit = min(${DECK.top} + ${DECK.sunlit} * max(uSun.z, 0.0), 1.0);
+  // The storm this ray meets, where it is: as far along the ray as it says it is off.
+  bool joins = false;
+  if (storm.a > 0.0 && meets.x > 0.0) {
+    float eyeW = (uForward * vec4(origin, 1.0)).w, rayW = (uForward * vec4(ray, 0.0)).w;
+    float at = (0.5 * (meets.x + meets.y) / uWayKm - eyeW) / rayW;
+    joins = joinStorm(origin + ray * at, ray / length(rayM), at * length(rayM), lit);
+  }
   // The cloud near the eye first, in its shapes; then the deck from where that ends.
   float perNear = length(rayM);
   float reach = min(far, ${f(DECK_NEAR_M)} / perNear);
@@ -1345,8 +1447,11 @@ void main() {
     fromM = toM;
     fromKm = toKm;
   }
-  // None of it: the storms stay as they are.
-  if (deckHides() <= 0.0) discard;
+  // None of it: the storms stay as they are, or are only the deck's colour, where the ground has let them be drawn already.
+  if (deckHides() <= 0.0) {
+    if (!joins) discard;
+    gl_FragDepth = uDepthRange.x;
+  }
   colour = nearer.paint + (1.0 - nearer.paint.a) * (storm + (1.0 - storm.a) * beyond.paint);
   float waySum = nearer.way + (1.0 - nearer.paint.a) * (stormWay + (1.0 - storm.a) * beyond.way);
   way = vec4(waySum, colour.a, 0.0, colour.a);
