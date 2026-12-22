@@ -465,7 +465,8 @@
           "cirrus": "Cirrus",
           "cirrostratus": "Cirrostratus",
           "anvil": "Storm top or anvil",
-          "dust": "Dust haze"
+          "dust": "Dust haze",
+          "ash": "Volcanic ash"
         },
         "thick": "Thick high cloud",
         "type": {
@@ -480,7 +481,9 @@
           "veil_over_cloud": "High veil over lower cloud",
           "fractional": "Broken cloud",
           "dust_in_cloud": "Cloud with dust in it",
-          "dust": "Dust, no cloud"
+          "dust": "Dust, no cloud",
+          "ash_in_cloud": "Cloud with volcanic ash in it",
+          "ash": "Ash plume, no cloud"
         },
         "top": "Top at {metres} m ({feet} ft)",
         "top_hidden": "Top hidden by the veil above",

@@ -78,13 +78,14 @@ export const ICE_LOOKS: CloudLooks = {
  * `thick`, with no seeing through it, and how far that is an `anvil`, a
  * storm's top spread out flat with its edge drawn into fibres. Thick and no
  * anvil is an even, dense layer of high cloud. And how much `dust` there is
- * in the air, which is drawn as a haze in a layer of its own and as a tint
- * on the cloud it is in.
+ * in the air, or a volcano's `ash`, each drawn as a haze in a layer of its
+ * own and as a tint on the cloud it is in.
  */
 export interface CloudDrawn {
   thick?: number;
   anvil?: number;
   dust?: number;
+  ash?: number;
 }
 
 /** What is drawn so by its class's byte; of a class not here, nothing is. */
@@ -93,10 +94,12 @@ export const DRAWN_LOOKS: Readonly<Partial<Record<number, CloudDrawn>>> = {
   [CLOUD_TYPE.VERY_HIGH]: { thick: 1, anvil: 1 },
   [CLOUD_TYPE.DUST_IN_CLOUD]: { dust: 0.4 },
   [CLOUD_TYPE.DUST]: { dust: 1 },
+  [CLOUD_TYPE.ASH_IN_CLOUD]: { ash: 0.4 },
+  [CLOUD_TYPE.ASH]: { ash: 1 },
 };
 
 /** What the satellite saw is no cloud, whatever top was put there: the deck has none of it. */
-export const isCloudless = (type: number): boolean => type === CLOUD_TYPE.DUST;
+export const isCloudless = (type: number): boolean => type === CLOUD_TYPE.DUST || type === CLOUD_TYPE.ASH;
 
 /**
  * Cloud the satellite saw through a veil over it (`VEIL_OVER_CLOUD`) has no

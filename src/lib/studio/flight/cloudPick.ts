@@ -9,7 +9,7 @@
  * (cloudTypes.ts). What it would be called is the sort the deck draws there
  * (cloudDeck.ts `deckKinds`), which is an estimate either way.
  */
-import { DECK_DUST, DECK_STEP_M, deckDepthM, type CloudDeck } from "../../cloudDeck";
+import { DECK_ASH, DECK_DUST, DECK_STEP_M, deckDepthM, type CloudDeck } from "../../cloudDeck";
 import { CLOUD_TYPE, isVeil } from "../../cloudTypes";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
 import { deckAirAt } from "./deckShape";
@@ -26,13 +26,13 @@ const PICKED_FROM = { cloud: 0.1, ice: 0.15 } as const;
 const HAZE_PICKED_FROM = 0.3;
 
 /** What the deck's sorts of cloud are called (deckShape.ts). */
-export type CloudSort = "stratus" | "stratocumulus" | "cumulus" | "altostratus" | "altocumulus" | "cirrus" | "cirrostratus" | "anvil" | "dust";
+export type CloudSort = "stratus" | "stratocumulus" | "cumulus" | "altostratus" | "altocumulus" | "cirrus" | "cirrostratus" | "anvil" | "dust" | "ash";
 /** A sort that is no cloud but a haze: it has no top of its own to tell. */
-export const isHaze = (sort: CloudSort | null): boolean => sort === "dust";
+export const isHaze = (sort: CloudSort | null): boolean => sort === "dust" || sort === "ash";
 
 /** The satellite's classes of cloud a card names; the rest say nothing of a cloud a top was measured of. */
 export type CloudClass = "very_low" | "low" | "medium" | "high" | "very_high" | "thin_veil" | "mean_veil" | "thick_veil" | "veil_over_cloud" | "fractional"
-  | "dust_in_cloud" | "dust";
+  | "dust_in_cloud" | "dust" | "ash_in_cloud" | "ash";
 const CLASS_NAMES: Readonly<Partial<Record<number, CloudClass>>> = {
   [CLOUD_TYPE.VERY_LOW]: "very_low",
   [CLOUD_TYPE.LOW]: "low",
@@ -45,6 +45,7 @@ const CLASS_NAMES: Readonly<Partial<Record<number, CloudClass>>> = {
   [CLOUD_TYPE.VEIL_OVER_CLOUD]: "veil_over_cloud",
   [CLOUD_TYPE.FRACTIONAL]: "fractional",
   [CLOUD_TYPE.DUST_IN_CLOUD]: "dust_in_cloud",
+  [CLOUD_TYPE.ASH_IN_CLOUD]: "ash_in_cloud",
 };
 
 export interface PickedCloud {
@@ -102,10 +103,10 @@ export function cloudOf(deck: CloudDeck, u: number, v: number, altitude: number)
   };
 }
 
-/** How much dust the deck has in the air at a place and a height, 0 to 1 (`deckLooks`, `DECK_DUST`). */
-function dustAt(deck: CloudDeck, u: number, v: number, altitude: number): number {
-  if (!deck.looks || !deck.dustM || altitude > deck.dustM || altitude < deck.dustM - DECK_DUST.depthM || u < 0 || u >= 1 || v < 0 || v >= 1) return 0;
-  return deck.looks[(Math.floor(v * deck.kindSize) * deck.kindSize + Math.floor(u * deck.kindSize)) * 4 + 2] / 255;
+/** How much of a haze the deck has in the air at a place and a height, 0 to 1: the byte of its looks that is that haze's, in a layer so deep under topM. */
+function hazeAt(deck: CloudDeck, byte: number, topM: number, depthM: number, u: number, v: number, altitude: number): number {
+  if (!deck.looks || !topM || altitude > topM || altitude < topM - depthM || u < 0 || u >= 1 || v < 0 || v >= 1) return 0;
+  return deck.looks[(Math.floor(v * deck.kindSize) * deck.kindSize + Math.floor(u * deck.kindSize)) * 4 + byte] / 255;
 }
 
 /**
@@ -113,8 +114,8 @@ function dustAt(deck: CloudDeck, u: number, v: number, altitude: number): number
  * and down in the world as it is drawn, any length), with the stations' base
  * at `stationM` and the flight `seconds` old, as the deck is drawn. Null for
  * none within `PICK_REACH_M`, or where `hidden` says something else is in the
- * way first: the ground, a storm. Dust is what was clicked on where the ray
- * has gone through enough of it before any cloud.
+ * way first: the ground, a storm. Dust or ash is what was clicked on where
+ * the ray has gone through enough of it before any cloud.
  */
 export function pickCloud(
   deck: CloudDeck, from: { lon: number; lat: number; altitude: number }, way: Vec3, stationM: number, seconds: number,
@@ -127,7 +128,7 @@ export function pickCloud(
   const across = EARTH_RADIUS_M * Math.cos(from.lat * radians);
   const mercator = Math.log(Math.tan(Math.PI / 4 + (from.lat * radians) / 2));
   const [west, top, right, bottom] = deck.bounds;
-  let dust = 0;
+  let [dust, ash] = [0, 0];
   let step: number = PICK_STEP.m;
   for (let far = PICK_STEP.m; far < PICK_REACH_M; far += step) {
     step = Math.max(PICK_STEP.m, far * PICK_STEP.share);
@@ -141,7 +142,9 @@ export function pickCloud(
     const u = ((lon + 180) / 360 - west) / (right - west);
     const v = ((1 - y / Math.PI) / 2 - top) / (bottom - top);
     if (air.cloud < PICKED_FROM.cloud && air.ice < PICKED_FROM.ice) {
-      dust += (dustAt(deck, u, v, altitude) * step) / DECK_DUST.seenM;
+      dust += (hazeAt(deck, 2, deck.dustM, DECK_DUST.depthM, u, v, altitude) * step) / DECK_DUST.seenM;
+      ash += (hazeAt(deck, 3, deck.ashM, DECK_ASH.depthM, u, v, altitude) * step) / DECK_ASH.seenM;
+      if (1 - Math.exp(-ash) >= HAZE_PICKED_FROM) return { type: "ash", sort: "ash", topM: null };
       if (1 - Math.exp(-dust) >= HAZE_PICKED_FROM) return { type: "dust", sort: "dust", topM: null };
       continue;
     }

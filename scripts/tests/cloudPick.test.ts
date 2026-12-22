@@ -102,15 +102,18 @@ test("every class and sort a card can show has its words", () => {
     if (picked?.type) assert.ok(type[picked.type], picked.type);
     if (picked?.sort) assert.ok(sort[picked.sort], picked.sort);
   }
-  assert.ok(type.dust && sort.dust);
-  assert.deepEqual(Object.keys(sort).length, 9);
+  assert.ok(type.dust && sort.dust && type.ash && sort.ash);
+  assert.deepEqual(Object.keys(sort).length, 10);
 });
 
-test("a click into dust finds the haze, with no top of its own; cloud with dust in it is that cloud", () => {
+test("a click into dust or ash finds the haze, with no top of its own; cloud with either in it is that cloud", () => {
   // Dust put at 3.2 km: looked along from inside its layer, and from over it.
   const dust = deckOf(50, CLOUD_TYPE.DUST);
   assert.deepEqual(pickCloud(dust, from(2500), [1, 0, 0], 900, 0, seen), { type: "dust", sort: "dust", topM: null });
   assert.equal(pickCloud(dust, from(6000), [1, 0, 0], 900, 0, seen), null, "over it there is none");
-  assert.ok(isHaze("dust") && !isHaze("stratus") && !isHaze(null));
+  assert.ok(isHaze("dust") && isHaze("ash") && !isHaze("stratus") && !isHaze(null));
+  // Ash put at 8 km, and far denser: a short way into it is enough.
+  assert.deepEqual(pickCloud(deckOf(125, CLOUD_TYPE.ASH), from(7000), [1, 0, 0], 900, 0, seen), { type: "ash", sort: "ash", topM: null });
+  assert.equal(cloudOf(deckOf(24, CLOUD_TYPE.ASH_IN_CLOUD), 0.5, 0.5, 1200)?.type, "ash_in_cloud");
   assert.deepEqual(cloudOf(deckOf(24, CLOUD_TYPE.DUST_IN_CLOUD), 0.5, 0.5, 1200), { type: "dust_in_cloud", sort: "stratus", topM: 24 * DECK_STEP_M });
 });
