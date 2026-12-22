@@ -164,6 +164,7 @@ import SectionManager, { sectionsThrough } from "./lib/SectionManager";
 import { DeviceDetect as dd } from "./lib/DeviceDetect";
 import { labelsOnly } from "./layers/vector";
 import PrecipitationTypesCapability from "./caps/PrecipitationTypesCapability";
+import CloudsCapability from "./caps/CloudsCapability";
 import Cells3DCapability from "./caps/Cells3DCapability";
 import { radolanOverlay } from "./layers/dwd";
 import { dropEarlierFrames, forgetEarlierFrames } from "./layers/valueTiles";
@@ -1064,6 +1065,15 @@ const lm = new LayerManager({
       additionalLayers: [labelsOnly(), radolanOverlay()],
       options: {
         nanobar: nb,
+      },
+    },
+    {
+      name: "clouds",
+      capability: CloudsCapability,
+      additionalLayers: [labelsOnly()],
+      options: {
+        nanobar: nb,
+        screenshot,
       },
     }].filter((descriptor) => capabilityEnabled(descriptor.name))
     // A screenshot is of the radar map. Without the 3D one, MapLibre and the

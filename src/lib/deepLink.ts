@@ -82,7 +82,7 @@ export interface LinkView {
 }
 
 export interface LinkState {
-  /** The capability on screen: `radar`, `lightning`, `cells3d`, `precipTypes`. */
+  /** The capability on screen: `radar`, `lightning`, `cells3d`, `precipTypes`, `clouds`. */
   layer?: string;
   view?: LinkView;
   /** The 3D map's tilt, degrees from straight down. */

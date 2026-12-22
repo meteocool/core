@@ -10,10 +10,14 @@
   import { DeviceDetect as dd } from "../lib/DeviceDetect";
   import {
     capDescription,
+    cloudMapProduct,
     sharedActiveCap,
     bottomToolbarMode,
   } from "../stores";
   import StepScaleLine from "./scales/StepScaleLine.svelte";
+  import ScaleLine from "./scales/ScaleLine.svelte";
+  import Segmented from "./Segmented.svelte";
+  import { CLOUD_MAP_PRODUCTS, CLOUD_TYPE_LEGEND, cloudTopLegend } from "../lib/cloudMap";
   import Appendix from "./Appendix.svelte";
   import LightningScaleLine from "./scales/LightningScaleLine.svelte";
   import LightningChart from "./LightningChart.svelte";
@@ -59,6 +63,14 @@
   $: showsBar = (activeCap || layerManager.startingCapability()) !== "cells3d";
 
   onDestroy(() => subscriptions.forEach((unsubscribe) => unsubscribe()));
+
+  /* The clouds' map: which of its two pictures, and the heights' legend, each number under its colour. */
+  $: cloudProducts = CLOUD_MAP_PRODUCTS.map((value) => ({ value, label: $_(`chrome.clouds.${value}`) }));
+  const cloudTop = cloudTopLegend();
+  const cloudTopTicks = cloudTop.ticks.map(({ value, at }, i, all) => ({
+    at,
+    html: i === all.length - 1 ? `${value}<span class="scale-unit">km</span>` : `${value}`,
+  }));
 
 </script>
 
@@ -148,6 +160,24 @@
         text-align: center;
     }
 
+    /* The clouds' map: its picker beside its legend, over it where the tray is narrow. */
+    .palette.clouds {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .cloudScale {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    @media only screen and (max-width: 620px) {
+        .palette.clouds {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 6px;
+        }
+    }
+
     .palette {
         flex: 1 1 50%;
         min-width: 0;
@@ -217,6 +247,21 @@
                 <StepScaleLine steps="{precipTypeNames}" valueFormat={$_} title={$_("chrome.scales.precipitation_types")} />
             </div>
         {/if}
+        {#if activeCap === "clouds"}
+            <div class="palette clouds">
+                <Segmented compact options={cloudProducts} bind:value={$cloudMapProduct} label={$_("chrome.clouds.pick")} />
+                <div class="cloudScale">
+                    {#if $cloudMapProduct === "type"}
+                        <StepScaleLine steps={CLOUD_TYPE_LEGEND} valueFormat={(group) => $_(`chrome.scales.cloud_type.${group}`)} />
+                    {:else}
+                        <ScaleLine
+                            palette={cloudTop.palette}
+                            ticks={cloudTopTicks}
+                            hint={$_("chrome.scales.cloud_top", { values: { min: cloudTop.min, max: cloudTop.max } })} />
+                    {/if}
+                </div>
+            </div>
+        {/if}
         {#if activeCap === "lightning" && $bottomToolbarMode === "collapsed"}
             <div class="palette">
                 <LightningScaleLine/>
@@ -225,7 +270,7 @@
         <div class="break"></div>
         <div class="center">
             <!-- Not the radar's: its product picker says how old each product is. -->
-            {#if activeCap === "precipTypes" && $bottomToolbarMode === "collapsed" }
+            {#if (activeCap === "precipTypes" || activeCap === "clouds") && $bottomToolbarMode === "collapsed" }
                 <LastUpdated/>
             {/if}
         </div>

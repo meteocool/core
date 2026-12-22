@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Rain and thunderstorms",
   "precipitation_types": "Precipitation types",
+  "clouds": "Clouds",
   "storm_cells_3d": "3D storm cells",
   "preparing_3d": "Preparing the 3D map…",
   "loading_3d_words": ["Scanning", "Sweeping", "Pinging", "Pulsing", "Beaming", "Echoing", "Ranging", "Tilting", "Rotating", "Backscattering", "Polarizing", "Doppler-shifting", "Dealiasing", "Decluttering", "Calibrating", "Gridding", "Compositing", "Interpolating", "Voxelizing", "Raymarching", "Nowcasting", "Draining battery"],
@@ -1310,6 +1311,11 @@
       "offset_hours_minutes": "{sign}{hours}h{minutes}m",
       "timeline": "Radar timeline"
     },
+    "clouds": {
+      "pick": "What the clouds are coloured by",
+      "type": "Type",
+      "height": "Height"
+    },
     "radar_product": {
       "title": "Radar product",
       "choose": "Choose the radar product",
@@ -1390,6 +1396,18 @@
     },
     "scales": {
       "precipitation_types": "Precipitation<br />types",
+      "cloud_top": "Cloud top above sea level ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "very_high": "Very high",
+        "veil": "Veil",
+        "veil_over_cloud": "Veil over cloud",
+        "broken": "Broken",
+        "dust": "Dust",
+        "ash": "Ash"
+      },
       "colormap": "Colour map: {name} ({min} – {max} dBZ)",
       "echotop": "Echo top above sea level ({min} – {max} km)",
       "vil": "Vertically integrated liquid ({min} – {max} kg/m²)",

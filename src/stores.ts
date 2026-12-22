@@ -10,6 +10,7 @@ import { DEFAULT_PRODUCT, OBSERVED_PRODUCTS, type NewestScans, type ObservedProd
 import { RVP6_ENCODING } from "./lib/rvp6";
 import { showsForecastStep } from "./lib/freshness";
 import { DEFAULT_CLOUD_STYLE, type CloudStyle } from "./lib/cloudStyle";
+import type { CloudMapProduct } from "./lib/cloudMap";
 import { defaultPeel } from "./lib/peel";
 import { stationsOfferedAt } from "./lib/germany";
 import { DEFAULT_STATION_CHOICE, type ShownStation, type StationChoice } from "./lib/stations";
@@ -40,6 +41,8 @@ export const openStripCount = writable(0);
 export const openHintCount = writable(0);
 export const capDescription = writable<string>("Meteorology for everyone");
 export const capLastUpdated = writable<Date | null>(null);
+/** Which picture the clouds' map draws (caps/CloudsCapability.ts): the kind of cloud, or how high its top is. */
+export const cloudMapProduct = writable<CloudMapProduct>("type");
 /**
  * The frame on screen, and the newest observation the radar grid holds, as the
  * same unix-second steps the grid keys them by, or 0 before any grid has

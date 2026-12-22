@@ -36,7 +36,7 @@ function goToMainMap() {
  * hint is about, so only where there is a logo, which $logoStyle already
  * decides (not in the apps, not in a screenshot).
  */
-$: hinted = $sharedActiveCap === "precipTypes" || $sharedActiveCap === "lightning";
+$: hinted = $sharedActiveCap === "precipTypes" || $sharedActiveCap === "lightning" || $sharedActiveCap === "clouds";
 /** Tapped or clicked: what the primary pointer is, as the hint words it. */
 const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
 

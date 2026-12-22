@@ -31,6 +31,7 @@
     { layer: "meteoair", label: `✈️ meteoair`, needs: "cells3d", page: true },
     { layer: "precipTypes", label: `💧 ${$_("precipitation_types")}` },
     { layer: "lightning", label: `⚡️ ${$_("lightning")}` },
+    { layer: "clouds", label: `☁️ ${$_("clouds")}` },
   ].filter((tile) => capabilityEnabled(tile.needs ?? tile.layer)
     // meteoair's tile only where this build offers the flight (features.ts).
     && (tile.layer !== "meteoair" || FEATURES.meteoair));
