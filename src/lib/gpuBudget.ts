@@ -30,6 +30,15 @@ const HANDHELD_PIXEL_RATIO = 2;
 export const HANDHELD_DRAPE_SIZE = 1024;
 
 /**
+ * How many squares across a terrain tile is drawn in for its depth on a
+ * handheld device (layers/terrain.ts), which only says whether a hill hides
+ * a place's name. MapLibre draws it in the ground's own 128, a hundred
+ * thousand corners to a tile, every frame the camera moves: a flight's ten
+ * tiles were as many corners again as the ground itself.
+ */
+export const HANDHELD_DEPTH_MESH = 64;
+
+/**
  * How many zoom levels of tiles MapLibre keeps off screen on a handheld
  * device. Its default, 5, keeps up to 30 tiles per source at a phone's
  * viewport, for each of the basemap, the terrain and every radar network.

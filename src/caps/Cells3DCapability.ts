@@ -38,7 +38,7 @@ import { darkTheme, lightTheme } from "../layers/base";
 import { volumeCollection, footprintCollection } from "../lib/cellExtrusions";
 import { loadCutaway, loadVelocity, VolumeGone } from "../lib/cellCutaway";
 import {
-  bytesPerVoxel, cloudPointShare, drapeAnchor, flightDrapeBytes, HANDHELD_DRAPE_SIZE, HANDHELD_TILE_CACHE_ZOOM_LEVELS, isHandheld,
+  bytesPerVoxel, cloudPointShare, drapeAnchor, flightDrapeBytes, HANDHELD_DEPTH_MESH, HANDHELD_DRAPE_SIZE, HANDHELD_TILE_CACHE_ZOOM_LEVELS, isHandheld,
   mapPixelRatio, volumeTextureBytes,
 } from "../lib/gpuBudget";
 import { REFLECTIVITY, showsVelocity } from "../lib/volumeVelocity";
@@ -1215,7 +1215,7 @@ export default class Cells3DCapability extends Capability {
     this.unsubscribeTerrain = terrain3dVisible.subscribe((wanted) => {
       this.terrainWanted = wanted;
       // Before the style is up, `applyData` adds it once it is.
-      if (this.gl && this.styleReady) applyTerrain(this.gl, this.terrainShown, this.dark, this.drapeSize());
+      if (this.gl && this.styleReady) applyTerrain(this.gl, this.terrainShown, this.dark, this.drapeSize(), this.depthMesh());
     });
     // Settings: full resolution or the handheld cap, redrawn at once.
     this.unsubscribeResolution = fullResolution3d.subscribe((full) => {
@@ -3463,7 +3463,7 @@ export default class Cells3DCapability extends Capability {
         gl.setSky(support.light().sky);
         this.ensureAircraft(gl);
         this.flightSupport?.peaks.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
-        if (!this.terrainWanted) applyTerrain(gl, true, this.dark, this.drapeSize());
+        if (!this.terrainWanted) applyTerrain(gl, true, this.dark, this.drapeSize(), this.depthMesh());
         this.applyFlightLod(gl);
         support.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality);
         support.groundLight.add(gl);
@@ -3502,7 +3502,7 @@ export default class Cells3DCapability extends Capability {
       this.aircraftLayer = null;
       had?.peaks.remove(gl);
       if (this.styleReady) gl.setSky(undefined as unknown as SkySpecification);
-      if (this.styleReady && !this.terrainWanted) applyTerrain(gl, false, this.dark, this.drapeSize());
+      if (this.styleReady && !this.terrainWanted) applyTerrain(gl, false, this.dark, this.drapeSize(), this.depthMesh());
       if (this.styleReady) this.applyFlightLod(gl);
       budgetDrapes(gl, null);
       flightFog(gl, false);
@@ -4487,7 +4487,7 @@ export default class Cells3DCapability extends Capability {
     // Nothing to do yet: `style.load` calls this again once there is.
     if (!gl || !this.styleReady) return;
 
-    applyTerrain(gl, this.terrainShown, this.dark, this.drapeSize());
+    applyTerrain(gl, this.terrainShown, this.dark, this.drapeSize(), this.depthMesh());
     this.ensureRadar(gl);
     this.ensureNetworks(gl);
     this.ensureCells(gl);
@@ -4778,6 +4778,11 @@ export default class Cells3DCapability extends Capability {
   /** The terrain's drape size on a handheld device; MapLibre's own elsewhere. See gpuBudget.ts. */
   private drapeSize(): number | undefined {
     return isHandheld() ? HANDHELD_DRAPE_SIZE : undefined;
+  }
+
+  /** How finely the terrain's depth is drawn on a handheld device; MapLibre's own elsewhere. See gpuBudget.ts. */
+  private depthMesh(): number | undefined {
+    return isHandheld() ? HANDHELD_DEPTH_MESH : undefined;
   }
 
   /**

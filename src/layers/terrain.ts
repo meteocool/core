@@ -163,9 +163,10 @@ function hillshade(dark: boolean): HillshadeLayerSpecification {
  * away with everything else added on top of the basemap.
  *
  * `drapeSize`, when given, is the side in pixels of the texture each terrain
- * tile is draped with, in place of MapLibre's own; see `gpuBudget.ts`.
+ * tile is draped with, and `depthMesh` how many squares across its depth is
+ * drawn in, in place of MapLibre's own; see `gpuBudget.ts`.
  */
-export function applyTerrain(gl: GlMap, wanted: boolean, dark: boolean, drapeSize?: number): void {
+export function applyTerrain(gl: GlMap, wanted: boolean, dark: boolean, drapeSize?: number, depthMesh?: number): void {
   const present = Boolean(gl.getSource(TERRAIN_SOURCE));
   if (!wanted) {
     if (!present) return;
@@ -186,6 +187,7 @@ export function applyTerrain(gl: GlMap, wanted: boolean, dark: boolean, drapeSiz
   gl.addLayer(hillshade(dark), hillshadeBefore(gl));
   gl.setTerrain({ source: TERRAIN_SOURCE, exaggeration: VERTICAL_SCALE });
   if (drapeSize) setDrapeSize(gl, drapeSize);
+  if (depthMesh) coarsenDepth(gl, depthMesh);
 }
 
 /**
@@ -197,4 +199,46 @@ function setDrapeSize(gl: GlMap, size: number): void {
   const drapes = (gl as unknown as { painter?: { renderToTexture?: { rttSize?: number } | null } })
     .painter?.renderToTexture;
   if (drapes && typeof drapes.rttSize === "number") drapes.rttSize = size;
+}
+
+/** What of MapLibre's terrain says how finely it is drawn: the squares across a tile, and the meshes made of them. */
+interface Meshed {
+  meshSize: number;
+  _meshCache: Record<string, unknown>;
+}
+type DrawDepth = (painter: unknown, terrain: Meshed) => void;
+const coarsened = new WeakSet<object>();
+
+/**
+ * Have the ground's depth drawn in `mesh` squares across a tile, the ground
+ * itself as finely as ever. MapLibre has no option for it either: both are
+ * drawn from the one mesh its terrain keeps, so for as long as the depth is
+ * drawn the terrain is handed another. That is kept among its own as well,
+ * under a name it never asks for, to be freed with them. A MapLibre without
+ * these is left as it is.
+ */
+export function coarsenDepth(gl: GlMap, mesh: number): void {
+  const draws = (gl as unknown as { painter?: { drawFunctions?: { terrainDepth?: DrawDepth } } }).painter?.drawFunctions;
+  const own = draws?.terrainDepth;
+  if (!draws || typeof own !== "function" || coarsened.has(draws)) return;
+  coarsened.add(draws);
+  const coarse = new WeakMap<Meshed, Record<string, unknown>>();
+  draws.terrainDepth = (painter, terrain) => {
+    const { meshSize, _meshCache: fine } = terrain;
+    if (!fine || !(meshSize > mesh)) {
+      own(painter, terrain);
+      return;
+    }
+    const kept = coarse.get(terrain) ?? {};
+    coarse.set(terrain, kept);
+    terrain.meshSize = mesh;
+    terrain._meshCache = kept;
+    try {
+      own(painter, terrain);
+    } finally {
+      terrain.meshSize = meshSize;
+      terrain._meshCache = fine;
+      for (const key in kept) fine[`depth ${key}`] = kept[key];
+    }
+  };
 }

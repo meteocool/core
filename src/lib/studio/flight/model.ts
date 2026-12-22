@@ -672,6 +672,21 @@ export const PIECES: readonly ModelPiece[] = ["hull", "leftWing", "rightWing", "
  */
 export const BREAKS: Readonly<ModelBreaks> = { wingRoot: 2.15, tail: -13.8, ragged: 0.15 };
 
+/**
+ * The airliner's flight deck, corner to corner, metres in the aircraft's
+ * frame: what a chunk wholly in it has is its seats, panels and switches,
+ * four fifths of the aircraft's triangles.
+ */
+const FLIGHT_DECK: readonly [Vec3, Vec3] = [[13.2, -1.7, -1.8], [16, 1.7, 0.45]];
+/** A chunk there as wide as this is the deck's own walls and floor: what is dark behind its windows, from outside. */
+const FLIGHT_DECK_WIDE_M = 3;
+
+/** Whether a chunk is what stands inside the airliner's flight deck, its walls apart: not made out from outside. */
+export function onFlightDeck({ min, size }: Pick<ModelChunk, "min" | "size">): boolean {
+  return size[1] < FLIGHT_DECK_WIDE_M
+    && min.every((least, axis) => least >= FLIGHT_DECK[0][axis] && least + size[axis] <= FLIGHT_DECK[1][axis]);
+}
+
 /** Which piece a point of the model is of, as the model has it (before any part has moved). */
 export function pieceOf([forward, right]: Vec3 | readonly number[], breaks: Readonly<ModelBreaks> = BREAKS): ModelPiece {
   if (forward < breaks.tail) return "tail";

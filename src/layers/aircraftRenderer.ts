@@ -26,7 +26,7 @@
  *
  * Over it all, what burns and bursts (aircraftEffects.ts).
  */
-import { BREAKS, cockpitDrives, multiplyInto, parseModel, PartPoser, pieceOf, PIECES, piecesOf, spins, VERTEX_BYTES, WARP_PAST } from "../lib/studio/flight/model";
+import { BREAKS, cockpitDrives, multiplyInto, onFlightDeck, parseModel, PartPoser, pieceOf, PIECES, piecesOf, spins, VERTEX_BYTES, WARP_PAST } from "../lib/studio/flight/model";
 import type { AircraftModel, CockpitDrive, CockpitPose, PartPositions } from "../lib/studio/flight/model";
 import { blastGlare, effectsShown, makeEffectsPass, ownLight } from "./aircraftEffects";
 import type { EffectsPass } from "./aircraftEffects";
@@ -1268,6 +1268,8 @@ interface Drawn {
   size: Vec3;
   uvMin: [number, number];
   uvSize: [number, number];
+  /** Whether it is the inside of a closed aircraft's flight deck (`onFlightDeck`): drawn from in there only. */
+  indoors: boolean;
   /** The moving part it belongs to; see `posedParts`. */
   part?: string;
   /** Whether that part spins, and is of a fan's blades: drawn only as their smear while it is smeared. */
@@ -1523,6 +1525,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       return {
         vao, buffers: [vertices, indices], count: chunk.indices.length, material: chunk.material,
         min: chunk.min, size: chunk.size, uvMin: chunk.uvMin, uvSize: chunk.uvSize, part: chunk.part,
+        indoors: !open && onFlightDeck(chunk),
         spins: chunk.part !== undefined && spins(model.parts[chunk.part]),
         bladed: chunk.part !== undefined && spins(model.parts[chunk.part]) && (model.parts[chunk.part].blades ?? 0) > 0,
         pieces: (chunk.part ? [pieceOf(middle, breaks)] : piecesOf(chunk.min, chunk.size, breaks)).map((piece) => PIECES.indexOf(piece)),
@@ -1765,6 +1768,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     const { view, broken } = drawing;
     const hull = frames[0]!;
     for (const chunk of drawn) {
+      if (chunk.indoors && !view.inside && !broken) continue;
       const material = materials[chunk.material];
       // A part smeared as it spins: a fan's blades only as their smear, over what is behind them; a round part whole, its smear over it.
       const smearing = chunk.spins && hull.poser.smeared.has(chunk.part!) && !loose.has(chunk.part!);
