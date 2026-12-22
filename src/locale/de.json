@@ -170,6 +170,8 @@
     "late": "Verspätet auf dieser Karte",
     "all_arriving": "Alles auf dieser Karte kommt an.",
     "all_arriving_radar": "Alles auf dieser Karte kommt an. Das neueste Radarbild ist {minutes} Min. alt.",
+    "newest_radar": "Das neueste Radarbild ist {minutes} Min. alt.",
+    "stations_silent": "Keine neuen Messwerte aus: {countries}.",
     "radar_behind": "Das Radar auf dieser Karte ist veraltet. Neuere Daten werden geladen.",
     "where": "{what}, {place}",
     "europe": "Europa",
@@ -1231,6 +1233,8 @@
     "sheet": {
       "place": "{state} · {height} m · gemessen {time}",
       "measured": "gemessen {time}",
+      "silent": "Diese Station meldet derzeit nichts.",
+      "silent_since": "Letzte Messung: {time}.",
       "latest": "Neueste Werte",
       "source": "Daten: Deutscher Wetterdienst (CC BY 4.0)",
       "sourceEumetnet": "Daten: EUMETNET (CC BY 4.0)"

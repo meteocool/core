@@ -8,6 +8,7 @@ import Text from "ol/style/Text";
 import Fill from "ol/style/Fill";
 import Stroke from "ol/style/Stroke";
 import CircleStyle from "ol/style/Circle";
+import RegularShape from "ol/style/RegularShape";
 import { fromLonLat } from "ol/proj";
 import type { FeatureLike } from "ol/Feature";
 import { dwdAttribution } from "./attributions";
@@ -20,6 +21,8 @@ import {
 import type { ObservedProperties, PlacedStation, StationChoice } from "../lib/stations";
 import { dbz2color } from "../lib/cmap_utils";
 import { currentLocale } from "../locale/t";
+import { measures } from "../lib/stationOutage";
+import type { StationFeature } from "../lib/stationOutage";
 import type { ObservedFeature } from "../api";
 
 /**
@@ -57,6 +60,8 @@ export interface StationLayer {
   layer: VectorLayer<VectorSource>;
   /** Draw the stations of an answer, for a choice; none clears the map. */
   show(stations: ObservedFeature[], choice: StationChoice): void;
+  /** The stations that are down, a faint cross at each that measures the choice, so it can be tapped; none clears them. */
+  showSilent(stations: readonly StationFeature[]): void;
   /** Thin the stations for the map at this zoom. */
   thin(zoom: number): void;
   /** Rain is drawn in the radar's palette. */
@@ -72,6 +77,9 @@ export interface StationLayer {
 
 /** How faint the stations are while greyed. */
 const STALE_OPACITY = 0.45;
+
+/** How faint the mark of a station that is down is. */
+const SILENT_OPACITY = 0.6;
 
 /** Draw a barb (or the calm circle) into a canvas of its own, the station in its middle. */
 function drawBarb(shape: BarbShape, palette: Palette, ratio: number): HTMLCanvasElement {
@@ -174,8 +182,20 @@ export default function makeStationLayer(): StationLayer {
     return dryGauge;
   };
 
-  const style = (feature: FeatureLike): Style | undefined => {
+  /** A station that is down: a small cross, fainter than any value. */
+  let silentCross: Style[] | null = null;
+  const silentStyle = (): Style[] => {
+    silentCross ??= ([[palette.casing, 3.5], [palette.ink, 1.5]] as const).map(([color, width]) => {
+      const image = new RegularShape({ points: 4, radius: 4, radius2: 0, angle: Math.PI / 4, stroke: new Stroke({ color, width }) });
+      image.setOpacity(SILENT_OPACITY);
+      return new Style({ image });
+    });
+    return silentCross;
+  };
+
+  const style = (feature: FeatureLike): Style | Style[] | undefined => {
     if (feature.get("thinned")) return undefined;
+    if (feature.get("silent")) return silentStyle();
     const station = feature.get("observed") as ObservedProperties;
     if (isWind(choice)) {
       const wind = windOf(choice, station);
@@ -209,6 +229,7 @@ export default function makeStationLayer(): StationLayer {
     barbs.clear();
     labels.clear();
     dryGauge = null;
+    silentCross = null;
     layer.changed();
   };
 
@@ -229,6 +250,11 @@ export default function makeStationLayer(): StationLayer {
       const station = feature.get("observed") as ObservedProperties;
       // Only what is drawn takes a cell: a wind station with no direction
       // would otherwise leave a gap where its neighbour could have been.
+      if (feature.get("silent")) {
+        // Never in the place of one that reports.
+        placed.push({ id: String(feature.getId()), x: x / resolution, y: -y / resolution, rank: -1 });
+        continue;
+      }
       const drawn = isWind(choice) ? windOf(choice, station) !== null : valueOf(choice, station) !== null;
       if (!drawn) continue;
       // By how hard it rained, so an hour's amount does not outrank ten minutes' of a heavier shower.
@@ -241,18 +267,38 @@ export default function makeStationLayer(): StationLayer {
     layer.changed();
   };
 
+  /** What is on the map: the answer's stations, and those that are down. */
+  let reporting: ObservedFeature[] = [];
+  let silent: readonly StationFeature[] = [];
+
+  const redraw = () => {
+    const place = (station: ObservedFeature | StationFeature, down: boolean) => {
+      const [lon, lat] = station.geometry.coordinates;
+      const feature = new Feature({ geometry: new Point(fromLonLat([lon, lat])), observed: station.properties, silent: down });
+      feature.setId(station.id);
+      return feature;
+    };
+    // One that has come back since is in the answer first.
+    const back = new Set(reporting.map(({ id }) => id));
+    source.clear(true);
+    source.addFeatures([
+      ...reporting.map((station) => place(station, false)),
+      ...silent.filter(({ id, properties }) => !back.has(id) && measures(choice, properties)).map((station) => place(station, true)),
+    ]);
+    applyThinning();
+  };
+
   return {
     layer,
     show(stations, nextChoice) {
       choice = nextChoice;
-      source.clear(true);
-      source.addFeatures(stations.map((station) => {
-        const [lon, lat] = station.geometry.coordinates;
-        const feature = new Feature({ geometry: new Point(fromLonLat([lon, lat])), observed: station.properties });
-        feature.setId(station.id);
-        return feature;
-      }));
-      applyThinning();
+      reporting = stations;
+      redraw();
+    },
+    showSilent(stations) {
+      if (stations === silent || (!stations.length && !silent.length)) return;
+      silent = stations;
+      redraw();
     },
     thin(zoom) {
       if (zoom === thinnedFor) return;

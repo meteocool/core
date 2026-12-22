@@ -160,6 +160,8 @@
     "late": "Opóźnione na tej mapie",
     "all_arriving": "Wszystkie dane na tej mapie docierają.",
     "all_arriving_radar": "Wszystkie dane na tej mapie docierają. Najnowszy obraz radarowy ma {minutes} min.",
+    "newest_radar": "Najnowszy obraz radarowy ma {minutes} min.",
+    "stations_silent": "Brak nowych pomiarów z krajów: {countries}.",
     "radar_behind": "Radar na tej mapie jest nieaktualny. Trwa pobieranie nowszych danych.",
     "where": "{what}, {place}",
     "europe": "Europa",
@@ -1205,6 +1207,8 @@
     "sheet": {
       "place": "{state} · {height} m · pomiar {time}",
       "measured": "pomiar {time}",
+      "silent": "Ta stacja obecnie nie przesyła danych.",
+      "silent_since": "Ostatni pomiar: {time}.",
       "latest": "Najnowsze wartości",
       "source": "Dane: Deutscher Wetterdienst (CC BY 4.0)",
       "sourceEumetnet": "Dane: EUMETNET (CC BY 4.0)"

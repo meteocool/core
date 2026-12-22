@@ -160,6 +160,8 @@
     "late": "Forsinket på dette kartet",
     "all_arriving": "Alt på dette kartet kommer inn.",
     "all_arriving_radar": "Alt på dette kartet kommer inn. Det nyeste radarbildet er {minutes} min gammelt.",
+    "newest_radar": "Det nyeste radarbildet er {minutes} min gammelt.",
+    "stations_silent": "Ingen nye målinger fra: {countries}.",
     "radar_behind": "Radaren på dette kartet er utdatert. Nyere data hentes.",
     "where": "{what}, {place}",
     "europe": "Europa",
@@ -1109,6 +1111,8 @@
     "sheet": {
       "place": "{state} · {height} m · målt {time}",
       "measured": "målt {time}",
+      "silent": "Denne stasjonen melder ikke noe nå.",
+      "silent_since": "Siste måling: {time}.",
       "latest": "Siste verdier",
       "source": "Data: Deutscher Wetterdienst (CC BY 4.0)",
       "sourceEumetnet": "Data: EUMETNET (CC BY 4.0)"

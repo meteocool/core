@@ -160,6 +160,8 @@
     "late": "Vėluoja šiame žemėlapyje",
     "all_arriving": "Visi šio žemėlapio duomenys gaunami.",
     "all_arriving_radar": "Visi šio žemėlapio duomenys gaunami. Naujausias radaro vaizdas yra {minutes} min. senumo.",
+    "newest_radar": "Naujausias radaro vaizdas yra {minutes} min. senumo.",
+    "stations_silent": "Nėra naujų matavimų iš šių šalių: {countries}.",
     "radar_behind": "Šio žemėlapio radaro vaizdas pasenęs. Kraunami naujesni duomenys.",
     "where": "{what}, {place}",
     "europe": "Europa",
@@ -1109,6 +1111,8 @@
     "sheet": {
       "place": "{state} · {height} m · išmatuota {time}",
       "measured": "išmatuota {time}",
+      "silent": "Ši stotis šiuo metu neperduoda duomenų.",
+      "silent_since": "Paskutinis matavimas: {time}.",
       "latest": "Naujausios reikšmės",
       "source": "Duomenys: Deutscher Wetterdienst (CC BY 4.0)",
       "sourceEumetnet": "Duomenys: EUMETNET (CC BY 4.0)"

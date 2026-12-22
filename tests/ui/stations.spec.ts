@@ -1,5 +1,6 @@
 import type { Page, Request } from "@playwright/test";
 import { expect, test } from "./test";
+import { SILENT_AFTER_MINUTES } from "../../src/lib/stationOutage";
 import { noGeocoder, openRadar, overlaps, playButton, settled, stationPicker, stationToggle, timeline } from "./app";
 
 /**
@@ -16,7 +17,11 @@ const GERMANY_VIEW = "/?layer=radar&latLonZ=50.50000,10.00000,8.00";
 const toggle = stationToggle;
 const picker = stationPicker;
 const status = (page: Page) => page.locator(".stationPicker .status");
-const asksFor = (request: Request) => new URL(request.url()).pathname === "/stations/observations";
+/** A question for the map's own stations, not the one that tells which are down (lib/stationOutageFeed.ts). */
+const asksFor = (request: Request) => {
+  const url = new URL(request.url());
+  return url.pathname === "/stations/observations" && url.searchParams.get("max_age_minutes") !== String(SILENT_AFTER_MINUTES);
+};
 const parameters = (request: Request) => new URL(request.url()).searchParams.getAll("parameter");
 const askedAt = (request: Request) => new URL(request.url()).searchParams.get("at");
 
@@ -202,6 +207,32 @@ test("tapping a station opens its name, its state, height and when it measured, 
   await expect(panel.getByText(/^\d+\.\d m\/s$/).first()).toBeVisible();
   await expect(panel.getByText(/^\d+ kt$/).first()).toBeVisible();
   await expect(panel.getByText("Data: Deutscher Wetterdienst (CC BY 4.0)")).toBeVisible();
+});
+
+test("a station that is down is marked, and its sheet says so and when it last measured", async ({ page }) => {
+  await page.route(/\/stations$/, (route) => route.fulfill({ json: {
+    type: "FeatureCollection",
+    features: [{
+      type: "Feature", id: "09999", geometry: { type: "Point", coordinates: [10, 50.5] },
+      properties: { station: "09999", name: "Silent", state: "Hessen", elevation_m: 400, source: "dwd", country: "DE", interval_minutes: 10, datasets: ["wind"] },
+    }],
+  } }));
+  await openWithStations(page);
+  const mark = () => page.evaluate(() => {
+    const map = (window as any).lm.getCurrentMap();
+    const feature = map.getAllLayers().find((layer: any) => layer.getZIndex() === 150).getSource().getFeatureById("09999");
+    if (!feature) return null;
+    const rect = map.getViewport().getBoundingClientRect();
+    const [x, y] = map.getPixelFromCoordinate(feature.getGeometry().getCoordinates());
+    return { x: rect.left + x, y: rect.top + y };
+  });
+  await expect.poll(mark, { timeout: 10_000 }).not.toBeNull();
+  const at = (await mark())!;
+  await page.mouse.click(at.x, at.y);
+  const panel = page.getByRole("region", { name: "Silent" });
+  await expect(panel).toContainText("This station is not reporting.");
+  await expect(panel).toContainText(/Last measurement: .*\d\d:\d\d\./);
+  await expect(panel.locator(".stats")).toHaveCount(0);
 });
 
 test("a station's sheet charts what it measured, summed up, over the period chosen", async ({ page }) => {

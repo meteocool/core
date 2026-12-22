@@ -160,6 +160,8 @@
     "late": "Te laat op deze kaart",
     "all_arriving": "Alles op deze kaart komt binnen.",
     "all_arriving_radar": "Alles op deze kaart komt binnen. Het nieuwste radarbeeld is {minutes} min oud.",
+    "newest_radar": "Het nieuwste radarbeeld is {minutes} min oud.",
+    "stations_silent": "Geen nieuwe metingen uit: {countries}.",
     "radar_behind": "De radar op deze kaart is verouderd. Nieuwere gegevens worden opgehaald.",
     "where": "{what}, {place}",
     "europe": "Europa",
@@ -1205,6 +1207,8 @@
     "sheet": {
       "place": "{state} · {height} m · gemeten {time}",
       "measured": "gemeten {time}",
+      "silent": "Dit station meldt momenteel niets.",
+      "silent_since": "Laatste meting: {time}.",
       "latest": "Nieuwste waarden",
       "source": "Gegevens: Deutscher Wetterdienst (CC BY 4.0)",
       "sourceEumetnet": "Gegevens: EUMETNET (CC BY 4.0)"

@@ -77,6 +77,44 @@ test("Poland's radar down says nothing over Bavaria", async ({ page }) => {
   await expect(statusSheet(page).getByRole("list", { name: "Late on this map" })).toHaveCount(0);
 });
 
+/** Three Swiss stations listed, none of which has reported. */
+async function serveSilentStations(page: Page): Promise<void> {
+  const features = [["06601", 7.58, 47.54], ["06610", 6.94, 46.81], ["06660", 8.57, 47.38]].map(([id, lon, lat]) => ({
+    type: "Feature", id: `0-20000-0-${id}`, geometry: { type: "Point", coordinates: [lon, lat] },
+    properties: { station: `0-20000-0-${id}`, name: `S${id}`, source: "esoh", country: "CH", interval_minutes: 60, datasets: ["air_temperature", "wind_speed"] },
+  }));
+  await page.route(/\/stations$/, (route) => route.fulfill({ json: { type: "FeatureCollection", features } }));
+}
+
+test("a country whose weather stations have stopped is named in the sheet, and the pill still says Latest", async ({ page }) => {
+  await serveSilentStations(page);
+  await openRadar(page, GERMANY_VIEW);
+  await statusPill(page).click();
+  await expect(statusSheet(page)).toContainText("No new measurements from: Switzerland.");
+  // None of them on this map, so what is on it is still arriving.
+  await expect(statusSheet(page)).toContainText("Everything on this map is arriving");
+  await expect(statusPill(page)).toHaveText("Latest");
+});
+
+test("over silent stations the sheet does not say everything is arriving, and the pill still says Latest", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("layerStations", "true"));
+  await serveSilentStations(page);
+  await openRadar(page, "/?layer=radar&latLonZ=47.20000,7.90000,8.00");
+  await statusPill(page).click();
+  await expect(statusSheet(page)).toContainText("No new measurements from: Switzerland.");
+  await expect(statusSheet(page)).not.toContainText("Everything on this map is arriving");
+  await expect(statusPill(page)).toHaveText("Latest");
+});
+
+test("with every weather station reporting, the sheet says nothing of them", async ({ page }) => {
+  await openRadar(page, GERMANY_VIEW);
+  const answered = page.waitForResponse(/\/stations$/);
+  await statusPill(page).click();
+  await answered;
+  await expect(statusSheet(page)).toContainText("Radar networks");
+  await expect(statusSheet(page)).not.toContainText("No new measurements from");
+});
+
 /**
  * Estonia in the middle of the map above the tray: close in, and with most of
  * Europe around it, where half a tray is a degree and a half of latitude.

@@ -863,6 +863,15 @@ export function fetchStationObservations(
 }
 
 /**
+ * Every weather station there is, where it stands and what it measures,
+ * without its values: those that have stopped reporting are listed for days
+ * more. `optional` for the same reason as their values.
+ */
+export function fetchStations(nanobar?: Progress) {
+  return request(nanobar, "/stations", () => dataClient.GET("/stations", {}), { optional: true });
+}
+
+/**
  * One weather station's ten-minute observations from `since` to `until` (now
  * where null), oldest first: its charts in the station's sheet. A week at
  * most, which the service holds; `optional` for the same reason as the map's.

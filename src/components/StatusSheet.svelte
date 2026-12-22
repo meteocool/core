@@ -6,6 +6,9 @@
  * (offline, slow, degraded with its reasons, the socket gone); one row per
  * thing late on screen, as the backend judges it (lib/status.ts), worst
  * first; and when nothing is, one line saying everything is arriving. Then
+ * the countries whose weather stations have stopped reporting
+ * (lib/stationOutage.ts), which the pill says nothing of: the map is as
+ * current as ever without them. Then
  * each radar network's newest scan and how long it took to reach the map
  * (lib/networkLatency.ts), the one under the middle of the screen first. The diagnostics panel
  * (ConnectionInfo) is behind the last row, unchanged.
@@ -22,12 +25,16 @@ import { faChevronRight } from "@fortawesome/free-solid-svg-icons/faChevronRight
 import Icon from "./Icon.svelte";
 import CloseDisc from "./CloseDisc.svelte";
 import Flag from "./Flag.svelte";
-import { connectionStatus, degradedStatus, mapExtent4326, networkStatus, radarStale, serverStatus, socketDown } from "../stores";
+import {
+  connectionStatus, degradedStatus, mapExtent4326, networkStatus, radarStale, serverStatus, socketDown, stationLayerVisible,
+} from "../stores";
 import { hasOpenModal } from "../lib/modalDialog";
 import { shouldShowNetworkBanner } from "../lib/networkBanner";
 import { statusVerdict } from "../lib/statusFeed";
 import { atCentre, type Extent4326, type StatusComponent } from "../lib/status";
 import { delayMinutes, networkRows, type NetworkFrame } from "../lib/networkLatency";
+import { silentInView, type StationOutage } from "../lib/stationOutage";
+import { stationOutage } from "../lib/stationOutageFeed";
 import { STATUS_COVERAGE } from "../layers/statusCoverage";
 import type RadarCapability from "../caps/RadarCapability";
 
@@ -112,6 +119,17 @@ $: networks = networkRows(
   $serverStatus?.status.components, frames, (domain) => place(domain, $locale), (domain) => rank(domain, $mapExtent4326),
 );
 
+/** The weather stations that are down, once asked for; null before, and where it cannot be told. */
+let outage: StationOutage | null = null;
+$: silentCountries = (outage?.countries ?? [])
+  .map((country) => place(country, $locale))
+  .sort((a, b) => a.localeCompare(b, $locale ?? "en"));
+/** A map with silent stations on it is not one where everything is arriving. */
+$: stationsMissing = outage !== null && $stationLayerVisible && $mapExtent4326 !== null && silentInView(outage, $mapExtent4326);
+
+/** Names as the reader's language lists them. */
+const list = (names: string[], language: string | null | undefined) => new Intl.ListFormat(language ?? "en", { type: "conjunction" }).format(names);
+
 /*
  * Capture phase, as GlassPanel does, so this runs before the map's own
  * Escape handlers and marks the key as taken.
@@ -136,7 +154,10 @@ onMount(() => {
   window.addEventListener("pointerdown", onPointerDown, true);
   const ticker = window.setInterval(() => { now = Date.now(); }, 15_000);
   panel?.focus({ preventScroll: true });
+  let gone = false;
+  void stationOutage().then((answer) => { if (!gone) outage = answer; });
   return () => {
+    gone = true;
     window.removeEventListener("keydown", onKeydown, true);
     window.removeEventListener("pointerdown", onPointerDown, true);
     window.clearInterval(ticker);
@@ -349,6 +370,12 @@ onMount(() => {
           {/each}
         </ul>
       </section>
+    {:else if verdict && stationsMissing}
+      {#if radarAge !== null}
+        <section>
+          <p>{$_("status.newest_radar", { values: { minutes: radarAge } })}</p>
+        </section>
+      {/if}
     {:else if verdict}
       <section>
         <p>{radarAge !== null
@@ -359,6 +386,13 @@ onMount(() => {
       <!-- No verdict from the backend: the map's own rule found the radar behind. -->
       <section>
         <p>{$_("status.radar_behind")}</p>
+      </section>
+    {/if}
+
+    {#if silentCountries.length}
+      <section class="stations">
+        <h3>{$_("status.kind.stations")}</h3>
+        <p>{$_("status.stations_silent", { values: { countries: list(silentCountries, $locale) } })}</p>
       </section>
     {/if}
 

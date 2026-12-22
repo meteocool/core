@@ -160,6 +160,8 @@
     "late": "Oneskorené na tejto mape",
     "all_arriving": "Všetko na tejto mape prichádza.",
     "all_arriving_radar": "Všetko na tejto mape prichádza. Najnovší radarový snímok je starý {minutes} min.",
+    "newest_radar": "Najnovší radarový snímok je starý {minutes} min.",
+    "stations_silent": "Žiadne nové merania z týchto krajín: {countries}.",
     "radar_behind": "Radar na tejto mape je zastaraný. Načítavajú sa novšie údaje.",
     "where": "{what}, {place}",
     "europe": "Európa",
@@ -1205,6 +1207,8 @@
     "sheet": {
       "place": "{state} · {height} m · merané {time}",
       "measured": "merané {time}",
+      "silent": "Táto stanica momentálne nič nehlási.",
+      "silent_since": "Posledné meranie: {time}.",
       "latest": "Najnovšie hodnoty",
       "source": "Údaje: Deutscher Wetterdienst (CC BY 4.0)",
       "sourceEumetnet": "Údaje: EUMETNET (CC BY 4.0)"

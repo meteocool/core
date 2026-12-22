@@ -12,7 +12,7 @@ import { showsForecastStep } from "./lib/freshness";
 import { DEFAULT_CLOUD_STYLE, type CloudStyle } from "./lib/cloudStyle";
 import { defaultPeel } from "./lib/peel";
 import { stationsOfferedAt } from "./lib/germany";
-import { DEFAULT_STATION_CHOICE, type ObservedProperties, type StationChoice } from "./lib/stations";
+import { DEFAULT_STATION_CHOICE, type ShownStation, type StationChoice } from "./lib/stations";
 import { derived, readable, writable } from "svelte/store";
 import type { CellTrackProperties, Storm, StormGroup } from "./api";
 import type { Section } from "./lib/section";
@@ -699,8 +699,8 @@ export const stationChoice = writable<StationChoice>(DEFAULT_STATION_CHOICE);
  * and the newest time any of them is from. Null before the first answer.
  */
 export const stationView = writable<{ count: number; observedAt: Date | null } | null>(null);
-/** The station tapped on the radar map, with the values the newest answer has for it; null when none is. */
-export const selectedStation = writable<ObservedProperties | null>(null);
+/** The station tapped on the radar map, with the values the newest answer has for it, or none where it is down; null when none is. */
+export const selectedStation = writable<ShownStation | null>(null);
 
 /**
  * The cross-section's line on the flat map (lib/SectionManager.ts): where it

@@ -11,6 +11,8 @@ import {
 } from "./stations";
 import type { StationChoice } from "./stations";
 import { StationAnswers, measuredTime, timesToLoad } from "./stationAnswers";
+import { stationOutage } from "./stationOutageFeed";
+import type { StationFeature } from "./stationOutage";
 import { whenVisible } from "./wakeup";
 import { windowStep } from "./archive";
 
@@ -25,6 +27,10 @@ import { windowStep } from "./archive";
  * while the page is visible, on a wake, and when the choice or the
  * timeline's frame changes. An empty answer, or a backend without stations,
  * is an empty overlay and nothing more.
+ *
+ * With the newest it also marks the stations that are down
+ * (lib/stationOutage.ts), so one can be tapped and say so; not in the past,
+ * whose silent stations are not known.
  *
  * Once the reader moves through the timeline (`stationSteps`), the chosen
  * parameter is loaded for every past step ahead of the needle and kept
@@ -125,9 +131,16 @@ export default class StationManager {
    * one is, so it is for the parameter on show, else from the one drawn.
    * Before the first answer (on load the stations are only asked for once
    * the radar map is up), from that one, waiting `patienceMs` at most. Null
-   * for one that is not in it. What a link to a station's sheet opens.
+   * for one that is not in it. What a link to a station's sheet opens: one
+   * that is down as well, which is in no answer.
    */
-  find(id: string, patienceMs = 15_000): Promise<ObservedFeature | null> {
+  async find(id: string, patienceMs = 15_000): Promise<ObservedFeature | StationFeature | null> {
+    const reporting = await this.findReporting(id, patienceMs);
+    if (reporting || this.at) return reporting;
+    return (await stationOutage())?.silent.find((station) => station.properties.station === id) ?? null;
+  }
+
+  private findReporting(id: string, patienceMs: number): Promise<ObservedFeature | null> {
     return new Promise((resolve) => {
       const look = () => resolve(this.answer?.find((station) => station.properties.station === id) ?? null);
       if (!this.asking && this.answer !== null) {
@@ -171,6 +184,7 @@ export default class StationManager {
 
   /** The stations of the time now on screen: those held at once, and asked for where there are none or they may have moved on. */
   private showAt() {
+    void this.markSilent();
     const held = this.answers.get(this.at);
     if (held) {
       // Whatever is still out is for a time left behind.
@@ -221,6 +235,17 @@ export default class StationManager {
     await Promise.all(Array.from({ length: PRELOAD_PARALLEL }, next));
   }
 
+  /** Mark the stations that are down, beside the newest alone. */
+  private async markSilent() {
+    if (this.at) {
+      this.layer.showSilent([]);
+      return;
+    }
+    const outage = await stationOutage();
+    // One that cannot be told keeps what is marked.
+    if (outage && this.shown && !this.at) this.layer.showSilent(outage.silent);
+  }
+
   private async fetch() {
     const generation = ++this.generation;
     const { choice, at } = this;
@@ -237,6 +262,8 @@ export default class StationManager {
     this.asking = false;
     if (stations === null) this.waiting.splice(0).forEach((look) => look());
     else this.draw(stations, choice);
+    // After the stations themselves, which the reader is waiting for.
+    void this.markSilent();
   }
 
   private draw(stations: ObservedFeature[], choice: StationChoice) {

@@ -160,6 +160,8 @@
     "late": "Myöhässä tällä kartalla",
     "all_arriving": "Kaikki tämän kartan tiedot saapuvat.",
     "all_arriving_radar": "Kaikki tämän kartan tiedot saapuvat. Uusin tutkakuva on {minutes} min vanha.",
+    "newest_radar": "Uusin tutkakuva on {minutes} min vanha.",
+    "stations_silent": "Ei uusia mittauksia näistä maista: {countries}.",
     "radar_behind": "Tämän kartan tutkakuva on vanhentunut. Uudempia tietoja haetaan.",
     "where": "{what}, {place}",
     "europe": "Eurooppa",
@@ -1109,6 +1111,8 @@
     "sheet": {
       "place": "{state} · {height} m · mitattu {time}",
       "measured": "mitattu {time}",
+      "silent": "Tämä asema ei lähetä tietoja juuri nyt.",
+      "silent_since": "Viimeisin mittaus: {time}.",
       "latest": "Uusimmat arvot",
       "source": "Tiedot: Deutscher Wetterdienst (CC BY 4.0)",
       "sourceEumetnet": "Tiedot: EUMETNET (CC BY 4.0)"

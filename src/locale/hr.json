@@ -160,6 +160,8 @@
     "late": "Kasni na ovoj karti",
     "all_arriving": "Sve na ovoj karti stiže.",
     "all_arriving_radar": "Sve na ovoj karti stiže. Najnovija radarska slika stara je {minutes} min.",
+    "newest_radar": "Najnovija radarska slika stara je {minutes} min.",
+    "stations_silent": "Nema novih mjerenja iz ovih zemalja: {countries}.",
     "radar_behind": "Radar na ovoj karti je zastario. Učitavaju se noviji podaci.",
     "where": "{what}, {place}",
     "europe": "Europa",
@@ -1109,6 +1111,8 @@
     "sheet": {
       "place": "{state} · {height} m · izmjereno {time}",
       "measured": "izmjereno {time}",
+      "silent": "Ova postaja trenutačno ne javlja podatke.",
+      "silent_since": "Zadnje mjerenje: {time}.",
       "latest": "Najnovije vrijednosti",
       "source": "Podaci: Deutscher Wetterdienst (CC BY 4.0)",
       "sourceEumetnet": "Podaci: EUMETNET (CC BY 4.0)"

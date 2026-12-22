@@ -13,6 +13,9 @@ import { toKnots } from "./windBarb";
 /** What one station reported, as `/stations/observations` answers it. */
 export type ObservedProperties = components["schemas"]["ObservedProperties"];
 
+/** A station as its sheet shows it: without `observed_at`, and without values, it is one that is down (lib/stationOutage.ts). */
+export type ShownStation = Omit<ObservedProperties, "observed_at"> & { observed_at?: string };
+
 /** A parameter `/stations/observations?parameter=` takes: every optional number a station can report. */
 export type StationParameter = {
   [K in keyof ObservedProperties]-?: NonNullable<ObservedProperties[K]> extends number ? K : never

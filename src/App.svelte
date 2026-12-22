@@ -179,7 +179,7 @@ import StationManager from "./lib/StationManager";
 import { startStationDefault } from "./lib/StationDefault";
 import makeMotionArrowLayer from "./layers/motionArrows";
 import MotionArrowManager from "./lib/MotionArrowManager";
-import type { ObservedProperties } from "./lib/stations";
+import type { ShownStation } from "./lib/stations";
 const loadStationDetails = () => import("./components/StationDetails.svelte");
 const loadStationSheet = () => Promise.all([loadCellSheet(), loadStationDetails()]);
 
@@ -1457,7 +1457,7 @@ lm.forEachMap((map) => {
     if (!code && stationLayer.layer.getVisible()) {
       const station = map.forEachFeatureAtPixel(
         event.pixel,
-        (feature) => feature.get("observed") as ObservedProperties | undefined,
+        (feature) => feature.get("observed") as ShownStation | undefined,
         { layerFilter: (layer) => layer === stationLayer.layer, hitTolerance: 10 },
       );
       selectedStation.set(station ?? null);

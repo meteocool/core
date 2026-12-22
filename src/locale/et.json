@@ -160,6 +160,8 @@
     "late": "Hilinenud sellel kaardil",
     "all_arriving": "Kõik sellel kaardil saabub.",
     "all_arriving_radar": "Kõik sellel kaardil saabub. Uusim radaripilt on {minutes} min vana.",
+    "newest_radar": "Uusim radaripilt on {minutes} min vana.",
+    "stations_silent": "Uusi mõõtmisi pole järgmistest riikidest: {countries}.",
     "radar_behind": "Selle kaardi radar on aegunud. Uuemaid andmeid laaditakse.",
     "where": "{what}, {place}",
     "europe": "Euroopa",
@@ -1109,6 +1111,8 @@
     "sheet": {
       "place": "{state} · {height} m · mõõdetud {time}",
       "measured": "mõõdetud {time}",
+      "silent": "See jaam ei saada praegu andmeid.",
+      "silent_since": "Viimane mõõtmine: {time}.",
       "latest": "Viimased väärtused",
       "source": "Andmed: Deutscher Wetterdienst (CC BY 4.0)",
       "sourceEumetnet": "Andmed: EUMETNET (CC BY 4.0)"
