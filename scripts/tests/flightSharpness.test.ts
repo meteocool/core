@@ -71,19 +71,19 @@ const onPhone = (atFull: number) => (quality: number) => Math.min(60, atFull / q
 const PHONE = 0.45;
 
 test("a phone gives up its clouds' sharpness for smooth frames, and none of the map's", () => {
-  const sharpness = new Sharpness(1, PHONE);
+  const sharpness = new Sharpness(1, [PHONE]);
   // Forty a second at all of it: enough on a desk, not in a hand.
   fly(sharpness, 20, onPhone(40));
   assert.ok(sharpness.quality < 0.8 && sharpness.quality >= PHONE, `settled at ${sharpness.quality}`);
   assert.ok(sharpness.fps >= 50);
   // Forty whatever is given up: as far as the clouds go, and no further.
-  const slow = new Sharpness(0.75, PHONE);
+  const slow = new Sharpness(0.75, [PHONE]);
   fly(slow, 60, () => 40);
   assert.equal(slow.quality, PHONE);
 });
 
 test("a phone that flies into more than it can draw is smooth again in under two seconds", () => {
-  const sharpness = new Sharpness(PHONE, PHONE);
+  const sharpness = new Sharpness(PHONE, [PHONE]);
   // Clear air, where it is given all of its sharpness; then a cloud, thirty frames a second at that and sixty at what it began with.
   fly(sharpness, 60, () => 60);
   assert.equal(sharpness.quality, 1);
@@ -99,7 +99,7 @@ test("a phone that flies into more than it can draw is smooth again in under two
 
 test("one long frame costs a phone none of its sharpness", () => {
   for (const hitch of [0.1, 0.25, 0.5, 2]) {
-    const sharpness = new Sharpness(PHONE, PHONE);
+    const sharpness = new Sharpness(PHONE, [PHONE]);
     fly(sharpness, 60, () => 60);
     sharpness.frame(hitch);
     fly(sharpness, 5, () => 60);
@@ -108,13 +108,13 @@ test("one long frame costs a phone none of its sharpness", () => {
 });
 
 test("a phone as slow at any sharpness is given back what it starts with, not all of it", () => {
-  const sharpness = new Sharpness(1, PHONE);
+  const sharpness = new Sharpness(1, [PHONE]);
   const seen = fly(sharpness, 120, () => 20);
   assert.ok(Math.max(...seen.slice(seen.findIndex((quality) => quality < 1))) <= PHONE);
 });
 
 test("a phone too slow to keep moving still goes under that", () => {
-  const sharpness = new Sharpness(PHONE, PHONE);
+  const sharpness = new Sharpness(PHONE, [PHONE]);
   fly(sharpness, 60, onPhone(9));
   assert.ok(sharpness.quality < PHONE);
 });
@@ -123,7 +123,7 @@ test("a phone too slow to keep moving still goes under that", () => {
 const WARM = 0.3;
 
 test("a warm phone gives up some of what it starts with, and only that, for smooth frames", () => {
-  const sharpness = new Sharpness(PHONE, WARM, PHONE);
+  const sharpness = new Sharpness(PHONE, [PHONE, WARM]);
   // Thirty-six a second at what it starts with, as measured, and fifty-four at a third less.
   const seen = fly(sharpness, 20, onPhone(36 * PHONE));
   assert.equal(sharpness.quality, WARM);
@@ -132,14 +132,25 @@ test("a warm phone gives up some of what it starts with, and only that, for smoo
 });
 
 test("a phone that is smooth at what it starts with goes no further down than that", () => {
-  const sharpness = new Sharpness(1, WARM, PHONE);
+  const sharpness = new Sharpness(1, [PHONE, WARM]);
   const seen = fly(sharpness, 20, (quality) => (quality > PHONE + 0.01 ? 30 : 60));
   assert.equal(Math.min(...seen), PHONE);
   assert.deepEqual([...new Set(seen)].slice(0, 2), [1, PHONE]);
 });
 
+test("a phone goes from stop to stop, no further than it needs", () => {
+  const seen = (work: number) => {
+    const sharpness = new Sharpness(PHONE, [PHONE, WARM, 0.2]);
+    return [...new Set(fly(sharpness, 20, onPhone(work)))];
+  };
+  // Fifty-three a second: enough, and not so many that it is given more.
+  assert.deepEqual(seen(53 * PHONE), [PHONE]);
+  assert.deepEqual(seen(53 * WARM), [PHONE, WARM]);
+  assert.deepEqual(seen(38 * WARM), [PHONE, WARM, 0.2]);
+});
+
 test("new storms coming in, a few long frames in a row, do not cost a warm phone what it has left", () => {
-  const sharpness = new Sharpness(WARM, WARM, PHONE);
+  const sharpness = new Sharpness(WARM, [PHONE, WARM]);
   fly(sharpness, 10, () => 58);
   for (const hitch of [0.6, 1.1, 1.1, 0.6]) sharpness.frame(hitch);
   fly(sharpness, 5, () => 58);
@@ -147,13 +158,13 @@ test("new storms coming in, a few long frames in a row, do not cost a warm phone
 });
 
 test("a phone at forty frames whatever is given up keeps the rest", () => {
-  const sharpness = new Sharpness(1, WARM, PHONE);
+  const sharpness = new Sharpness(1, [PHONE, WARM]);
   fly(sharpness, 60, () => 40);
   assert.equal(sharpness.quality, WARM);
 });
 
 test("a step up that has to be taken back is tried again less and less often", () => {
-  const sharpness = new Sharpness(PHONE, PHONE);
+  const sharpness = new Sharpness(PHONE, [PHONE]);
   // Sixty at where it starts, forty-four one step up.
   const seen = fly(sharpness, 600, (quality) => (quality > PHONE + 0.01 ? 44 : 60));
   const raises = seen.filter((quality, i) => i > 0 && quality > seen[i - 1]).length;
@@ -162,8 +173,8 @@ test("a step up that has to be taken back is tried again less and less often", (
 });
 
 test("a flight held to thirty frames a second is not slow for having them", () => {
-  for (const smoothAbove of [null, PHONE]) {
-    const sharpness = new Sharpness(0.6, smoothAbove);
+  for (const stops of [[], [PHONE]]) {
+    const sharpness = new Sharpness(0.6, stops);
     sharpness.most = 30;
     const seen = fly(sharpness, 120, () => 30);
     assert.ok(Math.min(...seen) >= 0.6);

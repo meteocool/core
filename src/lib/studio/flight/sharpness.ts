@@ -5,10 +5,10 @@
  * plenty for a while. Thirty a second is the least a flight should have.
  *
  * A phone is asked for more. The first of the sharpness is only the clouds',
- * and the next a fifth of the map's points each way, and either is hardly
- * seen on a small screen, where forty frames a second are: as long as there
+ * and the next two a fifth of the map's points each way, and none of it is
+ * much seen on a small screen, where forty frames a second are: as long as there
  * is some of that to give up, fifty is the least. A phone that has grown
- * warm needs the second as well: it draws the same frame at half the speed.
+ * warm needs those as well: it draws the same frame at half the speed.
  * And each is given up at once, not step by step: a phone's sharpness is
  * raised until it is a little too much, which is mostly found out inside a
  * cloud, and four steps down again were six seconds at thirty frames.
@@ -26,7 +26,7 @@ export const FPS_PLENTY = 47;
 /** The same while there is sharpness over `smoothAbove` to give up: next to all of a screen's sixty. */
 export const FPS_SMOOTH = 50;
 export const FPS_SMOOTH_PLENTY = 55;
-/** With fewer than this in a phone's hand, all of the sharpness over where it starts goes in one step, and all of the rest over `smoothAbove` in another. */
+/** With fewer than this in a phone's hand, all of the sharpness down to its next stop goes in one step. */
 export const FPS_ROUGH = 42;
 /** How long frames have to be too few before sharpness is given up, seconds; and how long over `smoothAbove`. */
 const SLOW_S = 1.5;
@@ -67,7 +67,7 @@ export class Sharpness {
   /** The most frames a second the flight is drawn at (settings.ts `frameLimit`): that many are enough, however few. */
   most = Infinity;
   private readonly smoothAbove: number | null;
-  private readonly usual: number;
+  private readonly stops: readonly number[];
   private drawn = 0;
   private tooSlow = 0;
   private plenty = 0;
@@ -81,13 +81,13 @@ export class Sharpness {
   private holdS = HOLD_S;
 
   /**
-   * `smoothAbove`: the sharpness over which smooth frames come first, as on a phone; null for a flight that is only
-   * kept moving. `usual`: where on the way there it stops first.
+   * `stops`: where a phone's way down halts to see whether that has been enough, the highest first; smooth frames come
+   * first over the last of them (`smoothAbove`). None for a flight that is only kept moving.
    */
-  constructor(quality: number, smoothAbove: number | null = null, usual = smoothAbove ?? 0) {
+  constructor(quality: number, stops: readonly number[] = []) {
     this.quality = quality;
-    this.smoothAbove = smoothAbove;
-    this.usual = usual;
+    this.stops = stops;
+    this.smoothAbove = stops.at(-1) ?? null;
   }
 
   /** Whether there is sharpness that is only given for smooth frames. */
@@ -135,7 +135,7 @@ export class Sharpness {
         this.descent = descent;
         // A long way short of enough is made up in one step, not in six.
         // For smoothness alone, no further than where that ends: what is under it is only for keeping the flight moving.
-        const floor = !smooth ? QUALITY_LEAST : this.quality > this.usual + 1e-6 ? this.usual : this.smoothAbove!;
+        const floor = this.stops.find((stop) => stop < this.quality - 1e-6) ?? QUALITY_LEAST;
         const step = smooth && this.fps < Math.min(FPS_ROUGH, least) ? 1 : this.fps < least * 0.625 ? 0.3 : 0.15;
         this.quality = Math.max(floor, this.quality - step);
         this.raiseS = this.sinceRaised < RAISE_TRIED_S ? Math.min(RAISE_MOST_S, this.raiseS * 2) : RAISE_S;
