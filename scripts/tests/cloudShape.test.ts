@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  anvilBlownBy, anvilOutKm, anvilReachKm, anvilWind, anvilWindFrom, CLOUD_SHAPE_FINE,
+  anvilBlownBy, anvilOutKm, anvilReachKm, anvilWind, anvilWindFrom, CLOUD_SHAPE, CLOUD_SHAPE_FINE,
 } from "../../src/lib/studio/flight/cloudShape.ts";
+import { DECK_DRIFT } from "../../src/lib/studio/flight/deckShape.ts";
 
 const degrees = ([east, north]: readonly [number, number]) => ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
 const toward = (deg: number): [number, number] => [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
@@ -93,4 +94,9 @@ test("a longer anvil stands out further", () => {
   const [, short] = anvilReachKm(6.5, toward(90), anvilOutKm(10));
   const [, long] = anvilReachKm(6.5, toward(90), anvilOutKm(40));
   assert.ok(long > short + 10, `${long} against ${short}`);
+});
+
+test("a storm's puffs drift with the wind the satellite's deck drifts with", () => {
+  assert.equal(CLOUD_SHAPE.windEastKmS, DECK_DRIFT.east / 1000);
+  assert.equal(CLOUD_SHAPE.windSouthKmS, DECK_DRIFT.south / 1000);
 });
