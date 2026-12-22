@@ -274,8 +274,8 @@ test("without a type, or where it has no class, the deck is what its tops alone 
   const { classes, ...unclassified } = deckMosaic(tops, size, [new Uint8Array(size * size), null, null, null]);
   assert.ok(classes);
   assert.deepEqual({ ...unclassified, classes: null }, alone);
-  // Nor by a class that says nothing the tops do not: clear, opaque, dust, or one not known here.
-  for (const type of [CLOUD_TYPE.CLEAR_SEA, CLOUD_TYPE.LOW, CLOUD_TYPE.MEDIUM, CLOUD_TYPE.HIGH, CLOUD_TYPE.DUST, CLOUD_TYPE.ASH, 77]) {
+  // Nor by a class that says nothing the tops do not: clear, low or medium and opaque, dust, or one not known here.
+  for (const type of [CLOUD_TYPE.CLEAR_SEA, CLOUD_TYPE.LOW, CLOUD_TYPE.MEDIUM, CLOUD_TYPE.DUST, CLOUD_TYPE.ASH, 77]) {
     const typed = deckMosaic(tops, size, tops.map((tile) => tile && new Uint8Array(size * size).fill(type)));
     assert.deepEqual({ ...typed, classes: null }, alone, `${type}`);
   }
@@ -301,6 +301,9 @@ test("a storm's top the satellite could not see through is thick ice cloud and a
   // A place with no ice cloud takes what the ice cloud beside it is: smoothed between the two, the cloud's edge is as thick as its middle.
   assert.deepEqual(at(4, 1), [255, 255, 0, 0]);
   assert.deepEqual(at(6, 1), [0, 0, 0, 0]);
+  // High cloud it could not see through is as thick, and no anvil.
+  const high = deckLooks(classes.map((type) => (type === CLOUD_TYPE.VERY_HIGH ? CLOUD_TYPE.HIGH : type)), ice, size)!;
+  assert.deepEqual([...high.slice((kindSize + 1) * 4, (kindSize + 1) * 4 + 4)], [255, 0, 0, 0]);
   // Of a class that has no look, or with no ice cloud for one to be of, there is nothing to look up.
   assert.equal(deckLooks(new Uint8Array(size * size).fill(CLOUD_TYPE.THICK_VEIL), ice, size), null);
   assert.equal(deckLooks(classes, new Uint8Array(size * size * 2), size), null);

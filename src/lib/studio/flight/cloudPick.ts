@@ -46,8 +46,8 @@ export interface PickedCloud {
   type: CloudClass | null;
   /**
    * What it is drawn as, or cirrus where its class is a veil's however low its top. An anvil where the satellite saw very high
-   * cloud it could not see through, which is drawn as one; null for other thick high cloud, which is drawn as a veil for want of
-   * anything nearer.
+   * cloud it could not see through, which is drawn as one; null for other high cloud it could not see through, drawn as a
+   * thick, even layer that none of the sorts' names is for.
    */
   sort: CloudSort | null;
   /** How high its top is, metres above the sea; null for cloud under a veil, whose top nothing measured. */

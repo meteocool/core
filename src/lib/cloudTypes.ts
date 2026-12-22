@@ -76,7 +76,8 @@ export const ICE_LOOKS: CloudLooks = {
  * What a class has drawn of its own, which the deck's two layers have no
  * look for (cloudDeck.ts `deckLooks`), each 0 to 1: how far high cloud is
  * `thick`, with no seeing through it, and how far that is an `anvil`, a
- * storm's top spread out flat with its edge drawn into fibres.
+ * storm's top spread out flat with its edge drawn into fibres. Thick and no
+ * anvil is an even, dense layer of high cloud.
  */
 export interface CloudDrawn {
   thick?: number;
@@ -85,6 +86,7 @@ export interface CloudDrawn {
 
 /** What is drawn so by its class's byte; of a class not here, nothing is. */
 export const DRAWN_LOOKS: Readonly<Partial<Record<number, CloudDrawn>>> = {
+  [CLOUD_TYPE.HIGH]: { thick: 1 },
   [CLOUD_TYPE.VERY_HIGH]: { thick: 1, anvil: 1 },
 };
 

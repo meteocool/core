@@ -50,7 +50,7 @@ test("a click away from the cloud, or on what is in front of it, finds none", ()
   assert.equal(pickCloud(deck, from(6000), [0, 0, 0], 900, 0, seen), null);
 });
 
-test("thick high cloud is not called cirrus, though it is drawn as a veil", () => {
+test("high cloud nothing is seen through is thick high cloud, by no sort's name", () => {
   assert.deepEqual(cloudOf(deckOf(150, CLOUD_TYPE.HIGH), 0.5, 0.5, 9000), { type: "high", sort: null, topM: 150 * DECK_STEP_M });
 });
 
