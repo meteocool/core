@@ -254,6 +254,18 @@ function withHeaders(response: Response, status: number, headers: Record<string,
   return page;
 }
 
+/**
+ * A static file, or a 404 nobody keeps. The caching rules of `public/_headers`
+ * go by path, so a missing file under `/assets/` came with a year of
+ * `immutable` too: a browser that asked for a new build's chunk while the
+ * deploy was still spreading kept the 404, and the page needing it never
+ * loaded again.
+ */
+async function staticFile(request: Request, env: Env): Promise<Response> {
+  const response = await env.ASSETS.fetch(request);
+  return response.status === 404 ? withHeaders(response, 404, { "Cache-Control": "no-store" }) : response;
+}
+
 const NOINDEX = { "X-Robots-Tag": "noindex" };
 
 /**
@@ -394,10 +406,10 @@ export default {
       // Asked for whole: the static assets ignore `Range`, which is cut here instead.
       const whole = new Request(request);
       whole.headers.delete("Range");
-      return withByteRange(request, await env.ASSETS.fetch(whole));
+      return withByteRange(request, await staticFile(whole, env));
     }
     if (pathname !== "/") {
-      return forSearch(await env.ASSETS.fetch(request), url, env);
+      return forSearch(await staticFile(request, env), url, env);
     }
 
     // `htmlHandling: "none"` in cloudflare.config.ts keeps /ios.html and

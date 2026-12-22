@@ -105,7 +105,8 @@ onDestroy(() => {
     box-shadow: var(--mc-glass-ring-lg);
     -webkit-backdrop-filter: var(--mc-glass-backdrop);
     backdrop-filter: var(--mc-glass-backdrop);
-    color: var(--mc-text);
+    /* It stands on the map, whose chrome can be dark while the page is light. */
+    color: var(--mc-chrome-text);
     white-space: nowrap;
   }
 
