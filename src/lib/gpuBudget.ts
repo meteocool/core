@@ -305,3 +305,17 @@ export function cloudPointShare(width: number, height: number): number {
   const points = width * height;
   return points > CLOUD_RAYS_MOST ? Math.sqrt(CLOUD_RAYS_MOST / points) : 1;
 }
+
+/** The sharpness of a flight at which its map begins to lose pixels: where a phone starts (flight/pilot.ts). */
+export const MAP_WHOLE_QUALITY = 0.45;
+
+/**
+ * The points of the screen, each way, a flight's clouds are drawn at for its
+ * sharpness. Under `MAP_WHOLE_QUALITY` they lose them faster than the map
+ * does: from in among the storms the clouds are half of a phone's frame, and
+ * they are soft, where the aircraft and the ground have edges.
+ */
+export function cloudPoints(quality: number): number {
+  const whole = 0.45 + 0.55 * quality;
+  return quality >= MAP_WHOLE_QUALITY ? whole : Math.max(0.45, whole * (quality / MAP_WHOLE_QUALITY) ** 0.7);
+}

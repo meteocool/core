@@ -138,6 +138,14 @@ test("a phone that is smooth at what it starts with goes no further down than th
   assert.deepEqual([...new Set(seen)].slice(0, 2), [1, PHONE]);
 });
 
+test("new storms coming in, a few long frames in a row, do not cost a warm phone what it has left", () => {
+  const sharpness = new Sharpness(WARM, WARM, PHONE);
+  fly(sharpness, 10, () => 58);
+  for (const hitch of [0.6, 1.1, 1.1, 0.6]) sharpness.frame(hitch);
+  fly(sharpness, 5, () => 58);
+  assert.equal(sharpness.quality, WARM);
+});
+
 test("a phone at forty frames whatever is given up keeps the rest", () => {
   const sharpness = new Sharpness(1, WARM, PHONE);
   fly(sharpness, 60, () => 40);

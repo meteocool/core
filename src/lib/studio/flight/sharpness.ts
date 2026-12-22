@@ -31,9 +31,12 @@ export const FPS_ROUGH = 42;
 /** How long frames have to be too few before sharpness is given up, seconds; and how long over `smoothAbove`. */
 const SLOW_S = 1.5;
 const SLOW_SMOOTH_S = 1.2;
-/** How much of that one long frame may count for, seconds, there and over `smoothAbove`: never enough alone. */
+/**
+ * How much of that one long frame may count for, seconds: never enough alone. Less on a phone, where new storms
+ * coming in are a few of a second each in a row, and took a smooth flight down to the least there is.
+ */
 const HITCH_S = 0.5;
-const HITCH_SMOOTH_S = 0.2;
+const HITCH_PHONE_S = 0.2;
 /** How long after a step down the next step up is, seconds; doubled each time one had to be taken back, up to the most. */
 export const RAISE_S = 25;
 export const RAISE_MOST_S = 400;
@@ -110,7 +113,7 @@ export class Sharpness {
     const slow = this.fps < least;
     const { smooth } = this;
     // One long frame is a hitch, not a slow flight: it counts for only so much of one.
-    this.tooSlow = slow ? this.tooSlow + Math.min(elapsed, smooth ? HITCH_SMOOTH_S : HITCH_S) : 0;
+    this.tooSlow = slow ? this.tooSlow + Math.min(elapsed, this.smoothAbove === null ? HITCH_S : HITCH_PHONE_S) : 0;
     const plenty = Math.min(this.smoothAbove === null ? FPS_PLENTY : FPS_SMOOTH_PLENTY, this.most * 0.95);
     this.plenty = this.fps > plenty ? this.plenty + elapsed : 0;
     this.enough = slow ? 0 : this.enough + elapsed;

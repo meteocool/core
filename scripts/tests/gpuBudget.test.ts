@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  CLOUD_RAYS_MOST, cloudPointShare,
+  CLOUD_RAYS_MOST, cloudPoints, cloudPointShare,
   DESKTOP_RADAR_TILE_CACHE, HANDHELD_RADAR_TILES, HANDHELD_RADAR_TILE_CACHE, RADAR_TILE_BYTES, decodeAheadParallel, decodeWorkers,
   decodedTileBytes,
   drapeAnchor, frameTextureBytes, mapPixelRatio, radarTileCache, tileBytes, uploadAheadSteps, uploadsPerFrame,
@@ -87,4 +87,14 @@ test("a flight's clouds are drawn with no more rays than a 1440p screen has poin
   assert.ok(Math.abs(share - 2 / 3) < 1e-9);
   assert.ok(Math.abs(3840 * share * 2160 * share - CLOUD_RAYS_MOST) < 1);
   assert.equal(cloudPointShare(0, 0), 1);
+});
+
+test("a flight's clouds give up their points faster once its map gives up any", () => {
+  assert.equal(cloudPoints(1), 1);
+  const [start, warm] = [cloudPoints(0.45), cloudPoints(0.3)];
+  assert.ok(start > 0.69 && start < 0.7, `${start}`);
+  // At what a warm phone is drawn at, less than half the rays of what it starts with, where the map keeps two thirds of its pixels.
+  assert.ok((warm / start) ** 2 < 0.5, `${(warm / start) ** 2}`);
+  assert.equal(cloudPoints(0.1), 0.45);
+  for (let q = 0.1; q < 1; q += 0.01) assert.ok(cloudPoints(q + 0.01) >= cloudPoints(q) - 1e-9);
 });

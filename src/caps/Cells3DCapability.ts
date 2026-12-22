@@ -38,8 +38,8 @@ import { darkTheme, lightTheme } from "../layers/base";
 import { volumeCollection, footprintCollection } from "../lib/cellExtrusions";
 import { loadCutaway, loadVelocity, VolumeGone } from "../lib/cellCutaway";
 import {
-  bytesPerVoxel, cloudPointShare, drapeAnchor, flightDrapeBytes, HANDHELD_DEPTH_MESH, HANDHELD_DRAPE_SIZE, HANDHELD_TILE_CACHE_ZOOM_LEVELS, isHandheld,
-  mapPixelRatio, volumeTextureBytes,
+  bytesPerVoxel, cloudPoints, cloudPointShare, drapeAnchor, flightDrapeBytes, HANDHELD_DEPTH_MESH, HANDHELD_DRAPE_SIZE, HANDHELD_TILE_CACHE_ZOOM_LEVELS,
+  isHandheld, MAP_WHOLE_QUALITY, mapPixelRatio, volumeTextureBytes,
 } from "../lib/gpuBudget";
 import { REFLECTIVITY, showsVelocity } from "../lib/volumeVelocity";
 import type { VolumePaint } from "../lib/volumeVelocity";
@@ -3833,7 +3833,7 @@ export default class Cells3DCapability extends Capability {
     // keeps all of its own until that has not been enough, and then loses
     // pixels by the root, a share of the work being that share of the pixels:
     // down to half a screen's points each way, where nothing else has kept it moving.
-    this.gl?.setPixelRatio(Math.max(Math.min(full, 0.5), full * Math.min(1, Math.sqrt(next / 0.45))));
+    this.gl?.setPixelRatio(Math.max(Math.min(full, 0.5), full * Math.min(1, Math.sqrt(next / MAP_WHOLE_QUALITY))));
     this.applyCloudDetail();
     if (this.gl) this.flightSupport?.water.quality(this.gl, next);
   }
@@ -3847,10 +3847,10 @@ export default class Cells3DCapability extends Capability {
    */
   private applyCloudDetail(): void {
     const veil = this.flightWeather?.veil ?? 0;
-    // Their own picture: a screen's point across at full sharpness, two of them at the least, whatever the map's pixels are.
+    // Their own picture: a screen's point across at full sharpness, about two of them at the least, whatever the map's pixels are.
     // And no more rays than a large screen needs (`cloudPointShare`).
     const view = this.gl?.getContainer();
-    const points = (0.45 + 0.55 * this.flightQuality) * this.flightRender.scale * cloudPointShare(view?.clientWidth ?? 0, view?.clientHeight ?? 0);
+    const points = cloudPoints(this.flightQuality) * this.flightRender.scale * cloudPointShare(view?.clientWidth ?? 0, view?.clientHeight ?? 0);
     const scale = points / (this.gl?.getPixelRatio() ?? 1);
     this.cloudsLayer?.setDetail(veil > 0.94 ? 0 : (0.55 + 0.45 * this.flightQuality) * this.flightRender.clouds * (1 - 0.45 * veil), scale);
   }
