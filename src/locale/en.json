@@ -464,7 +464,8 @@
           "altocumulus": "Altocumulus",
           "cirrus": "Cirrus",
           "cirrostratus": "Cirrostratus",
-          "anvil": "Storm top or anvil"
+          "anvil": "Storm top or anvil",
+          "dust": "Dust haze"
         },
         "thick": "Thick high cloud",
         "type": {
@@ -477,7 +478,9 @@
           "mean_veil": "High veil",
           "thick_veil": "Thick high veil",
           "veil_over_cloud": "High veil over lower cloud",
-          "fractional": "Broken cloud"
+          "fractional": "Broken cloud",
+          "dust_in_cloud": "Cloud with dust in it",
+          "dust": "Dust, no cloud"
         },
         "top": "Top at {metres} m ({feet} ft)",
         "top_hidden": "Top hidden by the veil above",

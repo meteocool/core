@@ -2,12 +2,12 @@
 /**
  * What the cloud clicked on in the view is (lib/studio/flight/cloudPick.ts),
  * beside where it was clicked: its sort, the satellite's class of it, how
- * high its top is, and whether the kind was measured or made out from the
+ * high its top is, unless it is a haze, and whether the kind was measured or made out from the
  * tops' shape. It goes by itself, and lets every press through to the view.
  */
 import { onDestroy } from "svelte";
 import { _ } from "svelte-i18n";
-import type { PickedCloud } from "../../../lib/studio/flight/cloudPick";
+import { isHaze, type PickedCloud } from "../../../lib/studio/flight/cloudPick";
 import { FEET } from "./instruments";
 
 /** The cloud, and where in the view it was clicked, CSS pixels; null for none. */
@@ -42,11 +42,13 @@ const round = (value: number) => metres.format(Math.round(value / 100) * 100);
     <section class="glass glass-tray" bind:clientWidth={width} bind:clientHeight={height} style:transform={`translate(${Math.round(left)}px, ${Math.round(top)}px)`}>
       <h2>{$_(picked.sort ? `studio.flight.cloud.sort.${picked.sort}` : "studio.flight.cloud.thick")}</h2>
       {#if picked.type}<p>{$_(`studio.flight.cloud.type.${picked.type}`)}</p>{/if}
-      <p>
-        {picked.topM === null
-          ? $_("studio.flight.cloud.top_hidden")
-          : $_("studio.flight.cloud.top", { values: { metres: round(picked.topM), feet: round(picked.topM * FEET) } })}
-      </p>
+      {#if !isHaze(picked.sort)}
+        <p>
+          {picked.topM === null
+            ? $_("studio.flight.cloud.top_hidden")
+            : $_("studio.flight.cloud.top", { values: { metres: round(picked.topM), feet: round(picked.topM * FEET) } })}
+        </p>
+      {/if}
       <p class="source">{$_(picked.type ? "studio.flight.cloud.measured" : "studio.flight.cloud.estimated")}</p>
     </section>
   {/if}

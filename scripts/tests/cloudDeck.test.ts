@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { crc32, deflateSync } from "node:zlib";
 import {
-  cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_CIRRUS, DECK_ICE_M, DECK_STEP_M, deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
+  cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_CIRRUS, DECK_DUST, DECK_ICE_M, DECK_STEP_M, deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
   deckKinds, deckLooks, deckMarks, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_UNDER_ICE,
   deckCredit, deckTiles, deckType, deckZoom,
 } from "../../src/lib/cloudDeck.ts";
@@ -274,13 +274,13 @@ test("without a type, or where it has no class, the deck is what its tops alone 
   const { classes, ...unclassified } = deckMosaic(tops, size, [new Uint8Array(size * size), null, null, null]);
   assert.ok(classes);
   assert.deepEqual({ ...unclassified, classes: null }, alone);
-  // Nor by a class that says nothing the tops do not: clear, low or medium and opaque, dust, or one not known here.
-  for (const type of [CLOUD_TYPE.CLEAR_SEA, CLOUD_TYPE.LOW, CLOUD_TYPE.MEDIUM, CLOUD_TYPE.DUST, CLOUD_TYPE.ASH, 77]) {
+  // Nor by a class that says nothing the tops do not: clear, low or medium and opaque, ash, or one not known here.
+  for (const type of [CLOUD_TYPE.CLEAR_SEA, CLOUD_TYPE.LOW, CLOUD_TYPE.MEDIUM, CLOUD_TYPE.ASH, 77]) {
     const typed = deckMosaic(tops, size, tops.map((tile) => tile && new Uint8Array(size * size).fill(type)));
     assert.deepEqual({ ...typed, classes: null }, alone, `${type}`);
   }
   // A class with a look of its own leaves the tops and the sorts as they are, and says where it is beside them.
-  for (const type of Object.keys(DRAWN_LOOKS).map(Number)) {
+  for (const type of [CLOUD_TYPE.HIGH, CLOUD_TYPE.VERY_HIGH]) {
     const typed = deckMosaic(tops, size, tops.map((tile) => tile && new Uint8Array(size * size).fill(type)));
     assert.ok(typed.looks, `${type}`);
     assert.deepEqual({ ...typed, classes: null, looks: null }, alone, `${type}`);
@@ -307,6 +307,28 @@ test("a storm's top the satellite could not see through is thick ice cloud and a
   // Of a class that has no look, or with no ice cloud for one to be of, there is nothing to look up.
   assert.equal(deckLooks(new Uint8Array(size * size).fill(CLOUD_TYPE.THICK_VEIL), ice, size), null);
   assert.equal(deckLooks(classes, new Uint8Array(size * size * 2), size), null);
+});
+
+test("dust is no cloud: the deck has none where the satellite saw only dust, and a layer of haze as high as the dust was put", () => {
+  const size = 32;
+  const filled = (byte: number) => new Uint8Array(size * size).fill(byte);
+  // Dust with its top at 4.5 km over the west tile, cloud with dust in it at 1.9 km over the east.
+  const deck = deckMosaic([filled(70), filled(30), null, null], size, [filled(CLOUD_TYPE.DUST), filled(CLOUD_TYPE.DUST_IN_CLOUD), null, null]);
+  const at = (x: number, y: number) => (y * deck.size + x) * 2;
+  assert.deepEqual([...deck.texels.slice(at(5, 5), at(5, 5) + 2), ...deck.ice.slice(at(5, 5), at(5, 5) + 2)], [0, 0, 0, 0]);
+  assert.deepEqual([...deck.texels.slice(at(40, 5), at(40, 5) + 2)], [30, 255]);
+  const look = (column: number, row: number) => [...deck.looks!.slice((row * deck.kindSize + column) * 4, (row * deck.kindSize + column) * 4 + 4)];
+  assert.deepEqual(look(1, 1), [0, 0, 255, 0]);
+  assert.deepEqual(look(10, 1), [0, 0, Math.round(255 * DRAWN_LOOKS[CLOUD_TYPE.DUST_IN_CLOUD]!.dust!), 0]);
+  assert.deepEqual(look(1, 10), [0, 0, 0, 0]);
+  assert.equal(deck.dustM, 70 * DECK_STEP_M);
+  assert.equal(deck.highestM, 70 * DECK_STEP_M, "the deck reaches as high as its dust");
+  // A top that is no dust layer's is not believed, and with none measured the layer is where dust usually is.
+  const high = (step: number) => deckMosaic([filled(step), null, null, null], size, [filled(CLOUD_TYPE.DUST), null, null, null]).dustM;
+  assert.equal(high(200), DECK_DUST.tops[1]);
+  assert.equal(high(10), DECK_DUST.tops[0]);
+  assert.equal(deckMosaic([filled(30), null, null, null], size, [filled(CLOUD_TYPE.DUST_IN_CLOUD), null, null, null]).dustM, DECK_DUST.topM);
+  assert.equal(deckMosaic([filled(30), null, null, null], size, [filled(CLOUD_TYPE.LOW), null, null, null]).dustM, 0);
 });
 
 test("a ray is told where the deck has looks, at every level, with all that a texel's range takes in", () => {

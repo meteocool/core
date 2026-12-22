@@ -17,7 +17,9 @@
  * is; the tops still say where there is cloud and how high. Drawing it is layers/scenicPass.ts,
  * fetching it lib/studio/flight/cloudCover.ts.
  */
-import { CLOUD_TYPE, CLOUD_TYPE_ENCODING, DRAWN_LOOKS, ICE_LOOKS, isHigh, TYPE_TRUST, UNDER_VEIL, WATER_LOOKS, type CloudLooks } from "./cloudTypes";
+import {
+  CLOUD_TYPE, CLOUD_TYPE_ENCODING, DRAWN_LOOKS, ICE_LOOKS, isCloudless, isHigh, TYPE_TRUST, UNDER_VEIL, WATER_LOOKS, type CloudLooks,
+} from "./cloudTypes";
 import { deepestZoom, hasTile, type TileIndex } from "./tileIndex";
 
 /** The tiles' encoding this reads: a frame in another is not drawn. */
@@ -222,6 +224,14 @@ export function deckType<T extends DeckType>(frame: { kind?: T | null; top: { ti
 export const deckCredit = (tops: string, type: string | null): string => (type && type !== tops ? `${tops}; ${type}` : tops);
 
 /** A deck to draw: one picture of the block, where it is, and whose data it is. */
+/**
+ * Dust in the air is a layer of haze of one height all over a deck: so deep
+ * under its top, metres; its top where none was measured of it, and between
+ * which heights a measured one is believed; and how far one sees in it at its
+ * thickest, metres (two thirds hidden over that).
+ */
+export const DECK_DUST = { depthM: 2500, topM: 3500, tops: [2500, 6000], seenM: 8000 } as const;
+
 export interface CloudDeck {
   /**
    * Two bytes a texel, `size` square, row by row from the north-west: the
@@ -246,6 +256,8 @@ export interface CloudDeck {
   classes: Uint8Array | null;
   /** What the classes have drawn of their own, place by place, `kindSize` square: `deckLooks`; null where they have nothing. */
   looks: Uint8Array | null;
+  /** How high its dust reaches, metres above the sea (`DECK_DUST`); 0 with none. */
+  dustM: number;
   /** What its sources' licences ask to be shown wherever it is drawn. */
   credit: string;
 }
@@ -268,7 +280,8 @@ export interface CloudDeck {
  *
  * `types` are the class tiles of the same block, in the same order and of the
  * same size; without any, or where they have no class, the deck is what its
- * tops alone make it.
+ * tops alone make it. Where the class says there is no cloud but dust, the
+ * deck has none, and the top put there is the dust's.
  */
 export function deckMosaic(
   tiles: ReadonlyArray<Uint8Array | null>, size: number, types?: ReadonlyArray<Uint8Array | null>,
@@ -278,6 +291,8 @@ export function deckMosaic(
   const ice = new Uint8Array(width * width * 2);
   let highest = 0;
   let [veil, veils] = [0, 0];
+  let [dust, dusts] = [0, 0];
+  const classes = types ? classMosaic(types, size) : null;
   tiles.forEach((tile, at) => {
     if (!tile) return;
     const [left, top] = [(at % DECK_TILES) * size, Math.floor(at / DECK_TILES) * size];
@@ -286,6 +301,11 @@ export function deckMosaic(
       for (let column = 0; column < size; column += 1) {
         const step = tile[row * size + column];
         if (step === 0 || step === 255) continue;
+        if (classes && isCloudless(classes[(top + row) * width + left + column])) {
+          dust += step;
+          dusts += 1;
+          continue;
+        }
         const topM = step * DECK_STEP_M;
         const layer = topM >= DECK_ICE_M ? ice : texels;
         layer[into + column * 2] = step;
@@ -298,7 +318,6 @@ export function deckMosaic(
       }
     }
   });
-  const classes = types ? classMosaic(types, size) : null;
   const { kinds, kindSize } = deckKinds(texels, width, ice, classes ? { classes, looks: WATER_LOOKS } : undefined);
   const iceKinds = deckKinds(ice, width, undefined, classes ? { classes, looks: ICE_LOOKS } : undefined).kinds;
   // Worked out before the water goes on under the ice: from the tops measured alone.
@@ -306,7 +325,12 @@ export function deckMosaic(
   underIce(texels, ice, width);
   if (classes && under) underVeil(texels, ice, classes, width, under);
   const looks = classes ? deckLooks(classes, ice, width) : null;
-  return { texels, ice, size: width, highestM: highest * DECK_STEP_M, cirrusM: veils ? veil / veils : 0, kinds, iceKinds, kindSize, classes, looks };
+  const dusty = looks?.some((byte, at) => at % 4 === 2 && byte > 0) ?? false;
+  const measured = dusts ? Math.min(Math.max((dust / dusts) * DECK_STEP_M, DECK_DUST.tops[0]), DECK_DUST.tops[1]) : DECK_DUST.topM;
+  const dustM = dusty ? measured : 0;
+  return {
+    texels, ice, size: width, highestM: Math.max(highest * DECK_STEP_M, dustM), cirrusM: veils ? veil / veils : 0, kinds, iceKinds, kindSize, classes, looks, dustM,
+  };
 }
 
 /** The class tiles put together as the tops are, a byte a texel; null where not one of them came. */
@@ -586,7 +610,8 @@ export function deckKinds(
  * is a storm's anvil. Both are shares of the square's ice cloud, not of the
  * square: at a cloud's edge it is as thick as inside it, and a square with
  * none takes what those round it have, so that smoothed between squares the
- * edge does not thin away. The last two are kept for what is no cloud.
+ * edge does not thin away. The third is how much dust there is in the air, as
+ * a share of all the square; the last is kept for what else is no cloud.
  *
  * Null where no class has anything to draw: the deck is then drawn as it was
  * without them, and nothing looks this up.
@@ -594,15 +619,16 @@ export function deckKinds(
 export function deckLooks(classes: Uint8Array, ice: Uint8Array, size: number): Uint8Array | null {
   if (!classes.some((type) => DRAWN_LOOKS[type] !== undefined)) return null;
   const kindSize = Math.max(1, Math.floor(size / DECK_KIND_TEXELS));
-  // Of each square: how thick its ice cloud is, how far an anvil, and how many texels of it there are.
-  const sums = new Float32Array(kindSize * kindSize * 3);
+  // Of each square: how thick its ice cloud is, how far an anvil, how many texels of it there are, and how much dust.
+  const sums = new Float32Array(kindSize * kindSize * 4);
   const covered = DECK_KIND_TEXELS * kindSize;
   for (let y = 0; y < covered; y += 1) {
     for (let x = 0; x < covered; x += 1) {
       const at = y * size + x;
-      if (ice[at * 2 + 1] === 0) continue;
-      const into = (Math.floor(y / DECK_KIND_TEXELS) * kindSize + Math.floor(x / DECK_KIND_TEXELS)) * 3;
       const drawn = DRAWN_LOOKS[classes[at]];
+      const into = (Math.floor(y / DECK_KIND_TEXELS) * kindSize + Math.floor(x / DECK_KIND_TEXELS)) * 4;
+      sums[into + 3] += drawn?.dust ?? 0;
+      if (ice[at * 2 + 1] === 0) continue;
       sums[into] += drawn?.thick ?? 0;
       sums[into + 1] += drawn?.anvil ?? 0;
       sums[into + 2] += 1;
@@ -612,12 +638,15 @@ export function deckLooks(classes: Uint8Array, ice: Uint8Array, size: number): U
   let any = false;
   for (let row = 0; row < kindSize; row += 1) {
     for (let column = 0; column < kindSize; column += 1) {
-      const own = (row * kindSize + column) * 3;
+      const own = (row * kindSize + column) * 4;
+      const into = own;
+      looks[into + 2] = Math.round((255 * sums[own + 3]) / (DECK_KIND_TEXELS * DECK_KIND_TEXELS));
+      any ||= looks[into + 2] > 0;
       let [thick, anvil, count] = [sums[own], sums[own + 1], sums[own + 2]];
       if (!count) {
         for (let r = Math.max(row - 1, 0); r <= Math.min(row + 1, kindSize - 1); r += 1) {
           for (let c = Math.max(column - 1, 0); c <= Math.min(column + 1, kindSize - 1); c += 1) {
-            const from = (r * kindSize + c) * 3;
+            const from = (r * kindSize + c) * 4;
             thick += sums[from];
             anvil += sums[from + 1];
             count += sums[from + 2];
@@ -625,7 +654,6 @@ export function deckLooks(classes: Uint8Array, ice: Uint8Array, size: number): U
         }
       }
       if (!count) continue;
-      const into = (row * kindSize + column) * 4;
       looks[into] = Math.round((255 * thick) / count);
       looks[into + 1] = Math.round((255 * anvil) / count);
       any ||= looks[into] > 0 || looks[into + 1] > 0;

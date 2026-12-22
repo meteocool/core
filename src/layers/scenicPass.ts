@@ -9,7 +9,7 @@
  */
 import type { Cutaway } from "../lib/cellCutaway";
 import {
-  DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_ICE_M, DECK_KIND_TEXELS, DECK_STEP_M, deckMarks, deckRanges, type CloudDeck,
+  DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_DUST, DECK_ICE_M, DECK_KIND_TEXELS, DECK_STEP_M, deckMarks, deckRanges, type CloudDeck,
 } from "../lib/cloudDeck";
 import { cameraOf } from "../lib/drawOrder";
 import { NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
@@ -380,6 +380,20 @@ float thickShade(vec4 look, float up, float lit, float fibres, float around) {
 }`;
 
 /**
+ * What is in the air and no cloud (cloudDeck.ts `deckLooks`): dust, a haze
+ * with no shapes in it, in a layer of one height all over the deck
+ * (`DECK_DUST`). Over how many metres its top and base fade; how bright it
+ * is in the light there is and what colour, a tan; how far it tints the
+ * cloud it is in towards that, where it is all dust; and how much of what is
+ * behind it a stretch of it hides at the most.
+ *
+ * It is no surface: the ground is not looked up here, so a ray's dust is all
+ * of it down to the sea, and a hill standing in it, nearer than the dust
+ * hides much, is behind as much of it as the land far off.
+ */
+const HAZE = { softM: 400, most: "0.985", dust: { shade: "0.88", tint: "vec3(1.0, 0.85, 0.62)", stains: "0.75" } } as const;
+
+/**
  * Cirrus's fibres and its frayed edges (`cirrus`), by where on its sheet a
  * ray meets it (`onSheet`), in metres, and how many metres of it a pixel
  * spans there.
@@ -517,6 +531,7 @@ uniform vec3 uHaze;   // the flight's sky at its horizon
 ${SUN_TONE_GLSL}
 // The deck's usual cirrus height, metres above the sea: the sheet's where no top says otherwise; 0 with no cirrus.
 uniform float uCirrus;
+uniform vec2 uHazeM;       // how high the deck's dust reaches, metres, 0 with none: lib/cloudDeck.ts DECK_DUST
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 way;
 ${WEAVE_WAY_GLSL}
@@ -769,6 +784,43 @@ void lay(inout Gathered onto, float a, vec3 aColour, float aAt, vec3 aHit, float
 }
 
 /*
+ * A haze over a stretch of a ray, from one place to another so high, so long
+ * and so far off, laid behind what the ray has gathered: so much of it (its
+ * looks there), in a layer under top as deep and as clear as kind says
+ * (metres deep, metres seen through, and its shade), of a colour. It is
+ * where the stretch comes into the layer, for the ground to hide it, where
+ * nothing nearer is.
+ */
+void layHaze(vec3 from, vec3 to, float fromM, float toM, float lengthM, float away, float amount, float top, vec3 kind, vec3 tint) {
+  if (amount <= 0.0 || top <= 0.0) return;
+  vec2 part = between(fromM, toM, top - kind.x - ${f(HAZE.softM)}, top + ${f(HAZE.softM)});
+  if (part.y <= part.x) return;
+  float through = layerMean(fromM, toM, top - kind.x, top, ${f(HAZE.softM)}) * lengthM;
+  float hides = min(1.0 - exp(-amount * through / kind.y), ${HAZE.most}) * faded(away);
+  if (hides <= 0.0) return;
+  vec3 hit = mix(from, to, part.x);
+  vec3 colour = mix(inLight(kind.z, clamp(mix(fromM, toM, part.x), top - kind.x, top), 1.0) * tint, uHaze, 1.0 - exp(-away / ${DECK.hazeM}.0));
+  float behind = behindStorm(kmTo(hit), kmTo(mix(from, to, part.y)));
+  vec4 clip = uForward * vec4(hit, 1.0);
+  if (deckHides() <= 0.0) gl_FragDepth = mix(uDepthRange.x, uDepthRange.y, clamp(0.5 + 0.5 * clip.z / clip.w, 0.0, 1.0));
+  float open = 1.0 - nearer.paint.a, share = shareOf(hides, 1.0 - behind);
+  nearer.way += open * share * wayKept(clip.w * uWayKm);
+  nearer.paint += open * share * vec4(colour, 1.0);
+  open = 1.0 - beyond.paint.a;
+  share = shareOf(hides, behind);
+  beyond.way += open * share * wayKept(clip.w * uWayKm);
+  beyond.paint += open * share * vec4(colour, 1.0);
+}
+// All the hazes of a stretch, by the deck's looks there.
+void layHazes(vec3 from, vec3 to, float fromM, float toM, float lengthM, float away, vec4 look) {
+  layHaze(from, to, fromM, toM, lengthM, away, look.b, uHazeM.x, vec3(${f(DECK_DUST.depthM)}, ${f(DECK_DUST.seenM)}, ${HAZE.dust.shade}), ${HAZE.dust.tint});
+}
+// What they tint the cloud they are in by.
+vec3 stained(vec4 look) {
+  return mix(vec3(1.0), ${HAZE.dust.tint}, ${HAZE.dust.stains} * look.b);
+}
+
+/*
  * How much more of an even veil of ice is seen in the ring it makes round
  * the sun: light bent by the crystals' faces, none of it by less than the
  * ring's inner edge, which is why that is the sharp one. And in the two
@@ -1017,7 +1069,35 @@ void main() {
   // The cloud near the eye first, in its shapes; then the deck from where that ends.
   float perNear = length(rayM);
   float reach = min(far, ${f(DECK_NEAR_M)} / perNear);
+  /* Dust near the eye: over the stretch the shapes are gathered on, in two
+     halves, one laid before them and one after, and their cloud tinted by
+     what the two have. Asked only in a deck that has any, and there only
+     where it is marked as near. */
+  bool hazy = false;
+  vec4 hazeLook[2];
+  vec3 hazeMid = origin;
+  float hazeFrom = near, hazeTo = 0.5 * (near + reach);
+  vec4 clearNearer = vec4(0.0), clearBeyond = vec4(0.0);
+  if (uHazeM.x > 0.0 && reach > near) topsAround(uEye.xy, ${f(DECK_NEAR_M / 2)}, hazy);
+  if (hazy) {
+    vec3 hazeStart = origin + ray * hazeFrom;
+    hazeMid = origin + ray * hazeTo;
+    float halfM = (hazeTo - hazeFrom) * perNear;
+    hazeLook[0] = lookAt(0.5 * (hazeStart.xy + hazeMid.xy), halfM) * inBlock(hazeStart.xy);
+    hazeLook[1] = lookAt((origin + ray * mix(hazeTo, reach, 0.5)).xy, halfM) * inBlock(hazeMid.xy);
+    layHazes(hazeStart, hazeMid, metres(hazeStart), metres(hazeMid), halfM, (hazeFrom + 0.5 * (hazeTo - hazeFrom)) * perNear, hazeLook[0]);
+    clearNearer = nearer.paint;
+    clearBeyond = beyond.paint;
+  }
   near = max(near, nearCloud(inMetres(start, uEye), rayM / perNear, reach * perNear, pixel, lit) / perNear);
+  if (hazy) {
+    vec3 stain = stained(0.5 * (hazeLook[0] + hazeLook[1]));
+    nearer.paint.rgb = clearNearer.rgb + (nearer.paint.rgb - clearNearer.rgb) * stain;
+    beyond.paint.rgb = clearBeyond.rgb + (beyond.paint.rgb - clearBeyond.rgb) * stain;
+    float hazeEnd = max(near, hazeTo);
+    vec3 hazeLast = origin + ray * hazeEnd;
+    layHazes(hazeMid, hazeLast, metres(hazeMid), metres(hazeLast), (hazeEnd - hazeTo) * perNear, 0.5 * (hazeTo + hazeEnd) * perNear, hazeLook[1]);
+  }
   float was = near;
   vec3 from = origin + ray * near;
   float fromM = metres(from);
@@ -1212,8 +1292,23 @@ void main() {
       }
     }
 
+    /* Dust, where the deck is marked as having looks and has dust at all: looked up once
+       for the step. It tints the step's cloud, and its layer is laid before
+       that for a ray going up, which meets it first, and after it for one
+       going down. */
+    vec4 hazeAfter = vec4(0.0);
+    if (marked && uHazeM.x > 0.0) {
+      vec4 look = lookAt(middle.xy, acrossM) * inBlock(middle.xy);
+      vec3 stain = stained(look);
+      solid.rgb *= stain;
+      solidBeyond.rgb *= stain;
+      veilColour *= stain;
+      if (toM > fromM) layHazes(from, to, fromM, toM, stepM, stepAway, look);
+      else hazeAfter = look;
+    }
     lay(nearer, solid.a, solid.rgb / max(solid.a, 1e-5), solidAt, solidHit, shareOf(veil, 1.0 - veilBehind), veilColour, veilAt, veilHit);
     lay(beyond, solidBeyond.a, solidBeyond.rgb / max(solidBeyond.a, 1e-5), solidAt, solidHit, shareOf(veil, veilBehind), veilColour, veilAt, veilHit);
+    if (hazeAfter.b > 0.0) layHazes(from, to, fromM, toM, stepM, stepAway, hazeAfter);
     lookFrom = lookTo;
     deepFrom = deepTo;
     was = t;
@@ -1848,6 +1943,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.uniform1f(at("uSteps"), Math.max(12, Math.round(DECK.steps * share)));
       context.uniform1f(at("uTexelM"), acrossM / deck.size);
       context.uniform1f(at("uCirrus"), deck.cirrusM);
+      context.uniform2f(at("uHazeM"), deck.dustM, 0);
       const { toward: [sunEast, sunNorth, sunUp], deck: lit } = flightLight.now;
       const length = Math.hypot(sunEast, sunNorth, sunUp);
       context.uniform3f(at("uSun"), sunEast / length, sunNorth / length, sunUp / length);
