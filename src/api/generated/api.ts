@@ -577,12 +577,17 @@ export interface paths {
          *
          *     Each frame is one slot of one satellite: its cloud-top heights, `top`,
          *     and how cloudy each place is, `cover`, each a tile set as every frame
-         *     here is, and the credit its source asks for wherever it is drawn. The
+         *     here is, and the credit its source asks for wherever it is drawn. Over
+         *     Europe `kind` says what kind of cloud it is, a source and a credit of its
+         *     own: made a few minutes after the tops, so for a while the newest tops
+         *     come with the kind seen ten minutes before them, by its own
+         *     `upstream_time`, and null if there is none that near. The
          *     newest is the newest seen in the last 45 minutes; with `at`, the newest
          *     seen at or before it, within 45 minutes. 404 if no domain has one. Kept
          *     as long as the radar's frames; refetched on the `network` socket event
-         *     (`cloudtop`), its past also in `/timeseries` with `products=cloudtop`
-         *     and `products=cloudcover`.
+         *     (`cloudtop`, and `cloudtype` once the kind is there), its past also in
+         *     `/timeseries` with `products=cloudtop`, `products=cloudcover`,
+         *     `products=cloudtype` and `products=cloudphase`.
          */
         get: operations["cloudcover_v3_radar_cloudcover_get"];
         put?: never;
@@ -1168,9 +1173,11 @@ export interface paths {
          *     `cappi5km` or `cappi8km`; or the United States' column maximum, 18 dBZ
          *     echo top or vertically integrated liquid from MRMS, `us_colmax`,
          *     `us_echotop18` or `us_vil`; or the satellite's cloud cover over Europe,
-         *     its cloud tops, `cloudtop`, or how cloudy each place is, `cloudcover`,
-         *     every ten minutes and each step given the slot nearest it (`/cloudcover`
-         *     says whose data it is). Asked for rather than always sent, since each
+         *     its cloud tops, `cloudtop`, how cloudy each place is, `cloudcover`,
+         *     what kind of cloud it is, `cloudtype`, or whether of water or ice,
+         *     `cloudphase`, every ten minutes, or over the United States, `us_cloudtop` and
+         *     `us_cloudcover`, every five; each step given the picture nearest it
+         *     (`/cloudcover` says whose data it is). Asked for rather than always sent, since each
          *     frame carries its tile index and most clients draw none of them. The
          *     chart is still read from HX and the networks,
          *     whichever is drawn; a column product's frames carry no reading.
@@ -1792,7 +1799,7 @@ export interface components {
          * @description One satellite's picture of the cloud: its cloud tops and how cloudy each place is, at one time.
          */
         CloudCoverFrame: {
-            /** @description How cloudy each place is, `fraction-u8`, from the same slot and moved the same way. */
+            /** @description How cloudy each place is, `fraction-u8`, from the same picture and moved the same way. */
             cover?: components["schemas"]["RadarFrame"] | null;
             /**
              * Credit
@@ -1801,19 +1808,46 @@ export interface components {
             credit: string;
             /**
              * Domain
-             * @description The area it covers: `eu`, Europe's, from Meteosat.
+             * @description The area it covers: `eu`, Europe's, from Meteosat; `us`, the contiguous United States', from GOES-19.
              */
             domain: string;
+            /** @description What kind of cloud it is, for the same moment or ten minutes before. Null where no such picture is at hand: always over the United States, and wherever the server does not have the source. North of about 67 N at the Greenwich meridian, 63 N at 30 E, no place has a class. */
+            kind?: components["schemas"]["CloudTypeLayer"] | null;
             /**
              * Source
-             * @description Which retrieval it was read from: `knmi-mtg-cpp`, KNMI's cloud physical properties from Meteosat-12. Another source may feed the same frames.
+             * @description Which retrieval it was read from: `knmi-mtg-cpp`, KNMI's cloud physical properties from Meteosat-12, or `noaa-goes19-abi`, NOAA's cloud-top height and clear sky mask from GOES-19. Another source may feed the same frames.
              */
             source: string;
             /** @description The cloud-top height, `height-64m-u8`, moved to where the cloud stands rather than where the satellite sees it, zooms 3 to 5. A place with no top is clear, or under cloud too thin to have one measured. */
             top: components["schemas"]["RadarFrame"];
             /**
              * Upstream Time
-             * @description When the satellite saw it, unix seconds: about when its scan crossed the domain, eight minutes into the ten-minute slot it is named by.
+             * @description When the satellite saw it, unix seconds: about when its scan crossed the domain. Over Europe eight minutes into the ten-minute slot it is named by, over the United States half way through its five-minute scan.
+             */
+            upstream_time: number;
+        };
+        /**
+         * CloudTypeLayer
+         * @description What kind of cloud a satellite saw: a class for each place, with the time and the source of its own.
+         */
+        CloudTypeLayer: {
+            /**
+             * Credit
+             * @description The words the source's licence asks to be shown wherever its data is drawn.
+             */
+            credit: string;
+            /** @description Whether that cloud is of water or ice, `cloud-phase-u8`, from the same picture. */
+            phase?: components["schemas"]["RadarFrame"] | null;
+            /**
+             * Source
+             * @description Which retrieval it was read from: `eumetsat-fci-ct`, EUMETSAT's cloud type from Meteosat-12.
+             */
+            source: string;
+            /** @description The cloud type, `cloud-type-u8`, zooms 3 to 5, moved as the cloud tops of the same moment were, so that a class lies on the top it describes. */
+            type: components["schemas"]["RadarFrame"];
+            /**
+             * Upstream Time
+             * @description When the satellite saw it, unix seconds: the cloud tops' own `upstream_time`, or ten minutes before while the type of the newest tops is still being made.
              */
             upstream_time: number;
         };
@@ -2305,10 +2339,10 @@ export interface components {
         NetworkRefresh: {
             /**
              * Network
-             * @description Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop` and how cloudy each place is, `cloudcover`
+             * @description Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop`, how cloudy each place is, `cloudcover`, what kind of cloud it is, `cloudtype`, and whether of water or ice, `cloudphase`, and over the United States, `us_cloudtop` and `us_cloudcover`
              * @enum {string}
              */
-            network: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "us" | "eu" | "dmax" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover";
+            network: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "us" | "eu" | "dmax" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover";
         };
         /**
          * NowcastRefresh
@@ -3157,10 +3191,10 @@ export interface components {
         ValueTiles: {
             /**
              * Encoding
-             * @description Single-band 8-bit greyscale PNG; 0 draws nothing. `rvp6-u8`: pixel = RVP6 = (dBZ + 32.5) * 2, clipped to 0..255, for reflectivity, the fixed heights (`cappi2km` to `cappi8km`) included. `height-250m-u8`, an echo top (`echotop18`, `echotop45`, `echotop50`): pixel * 250 m above sea level, 1..254, 0 where no echo reaches the threshold. `vil-0.5kg-u8`, vertically integrated liquid (`vil`): pixel * 0.5 kg m-2, 1..254, 0 under 0.25. `height-64m-u8`, the satellite's cloud-top height (`cloudtop`): pixel * 64 m above sea level, 1..254, 0 where there is no cloud top or the satellite does not see. `fraction-u8`, the satellite's cloud cover (`cloudcover`): pixel / 254 of the place cloudy, 0 clear or not seen.
+             * @description Single-band 8-bit greyscale PNG; 0 draws nothing. `rvp6-u8`: pixel = RVP6 = (dBZ + 32.5) * 2, clipped to 0..255, for reflectivity, the fixed heights (`cappi2km` to `cappi8km`) included. `height-250m-u8`, an echo top (`echotop18`, `echotop45`, `echotop50`): pixel * 250 m above sea level, 1..254, 0 where no echo reaches the threshold. `vil-0.5kg-u8`, vertically integrated liquid (`vil`): pixel * 0.5 kg m-2, 1..254, 0 under 0.25. `height-64m-u8`, the satellite's cloud-top height (`cloudtop`): pixel * 64 m above sea level, 1..254, 0 where there is no cloud top or the satellite does not see. `fraction-u8`, the satellite's cloud cover (`cloudcover`): pixel / 254 of the place cloudy, 0 clear or not seen. `cloud-type-u8`, what kind of cloud the satellite saw (`cloudtype`): pixel = a class, 1 clear land, 2 clear sea, 3 land with snow or ice, 4 sea with snow or ice, 5 very low opaque cloud, 6 low opaque, 7 medium opaque, 8 high opaque, 9 very high opaque, 10 high semi-transparent thin, 11 high semi-transparent of mean thickness, 12 high semi-transparent thick, 13 high semi-transparent above low or medium cloud, 14 fractional (broken cloud smaller than a cell), 15 dust-contaminated, 16 opaque dust, 17 ash-contaminated, 18 opaque ash; 0 not classified. `cloud-phase-u8`, what that cloud is made of (`cloudphase`): pixel = 1 water, 2 ice, 3 dust, 4 ash, 5 cloud of undefined phase; 0 clear or not classified, which `cloudtype` tells apart. Both are classes, never to be interpolated: a byte keeps its class, and a new class takes a new byte.
              * @enum {string}
              */
-            encoding: "rvp6-u8" | "height-250m-u8" | "vil-0.5kg-u8" | "height-64m-u8" | "fraction-u8";
+            encoding: "rvp6-u8" | "height-250m-u8" | "vil-0.5kg-u8" | "height-64m-u8" | "fraction-u8" | "cloud-type-u8" | "cloud-phase-u8";
             /**
              * Tile Id
              * @description The tile set, at the same place as `tile_id`'s.
@@ -4433,7 +4467,7 @@ export interface operations {
                 lat?: number;
                 lon?: number;
                 network?: ("ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "us") | null;
-                products?: ("dmax" | "merged" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "nowcast")[] | null;
+                products?: ("dmax" | "merged" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover" | "nowcast")[] | null;
                 threshold?: number | null;
                 lang?: components["schemas"]["Language"];
                 details?: boolean;

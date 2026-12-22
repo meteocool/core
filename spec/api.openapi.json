@@ -608,7 +608,7 @@
                 "type": "null"
               }
             ],
-            "description": "How cloudy each place is, `fraction-u8`, from the same slot and moved the same way."
+            "description": "How cloudy each place is, `fraction-u8`, from the same picture and moved the same way."
           },
           "credit": {
             "description": "The words the source's licence asks to be shown wherever its data is drawn.",
@@ -616,12 +616,23 @@
             "type": "string"
           },
           "domain": {
-            "description": "The area it covers: `eu`, Europe's, from Meteosat.",
+            "description": "The area it covers: `eu`, Europe's, from Meteosat; `us`, the contiguous United States', from GOES-19.",
             "title": "Domain",
             "type": "string"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CloudTypeLayer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of cloud it is, for the same moment or ten minutes before. Null where no such picture is at hand: always over the United States, and wherever the server does not have the source. North of about 67 N at the Greenwich meridian, 63 N at 30 E, no place has a class."
+          },
           "source": {
-            "description": "Which retrieval it was read from: `knmi-mtg-cpp`, KNMI's cloud physical properties from Meteosat-12. Another source may feed the same frames.",
+            "description": "Which retrieval it was read from: `knmi-mtg-cpp`, KNMI's cloud physical properties from Meteosat-12, or `noaa-goes19-abi`, NOAA's cloud-top height and clear sky mask from GOES-19. Another source may feed the same frames.",
             "title": "Source",
             "type": "string"
           },
@@ -630,7 +641,7 @@
             "description": "The cloud-top height, `height-64m-u8`, moved to where the cloud stands rather than where the satellite sees it, zooms 3 to 5. A place with no top is clear, or under cloud too thin to have one measured."
           },
           "upstream_time": {
-            "description": "When the satellite saw it, unix seconds: about when its scan crossed the domain, eight minutes into the ten-minute slot it is named by.",
+            "description": "When the satellite saw it, unix seconds: about when its scan crossed the domain. Over Europe eight minutes into the ten-minute slot it is named by, over the United States half way through its five-minute scan.",
             "title": "Upstream Time",
             "type": "integer"
           }
@@ -643,6 +654,49 @@
           "top"
         ],
         "title": "CloudCoverFrame",
+        "type": "object"
+      },
+      "CloudTypeLayer": {
+        "description": "What kind of cloud a satellite saw: a class for each place, with the time and the source of its own.",
+        "properties": {
+          "credit": {
+            "description": "The words the source's licence asks to be shown wherever its data is drawn.",
+            "title": "Credit",
+            "type": "string"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RadarFrame"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether that cloud is of water or ice, `cloud-phase-u8`, from the same picture."
+          },
+          "source": {
+            "description": "Which retrieval it was read from: `eumetsat-fci-ct`, EUMETSAT's cloud type from Meteosat-12.",
+            "title": "Source",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/RadarFrame",
+            "description": "The cloud type, `cloud-type-u8`, zooms 3 to 5, moved as the cloud tops of the same moment were, so that a class lies on the top it describes."
+          },
+          "upstream_time": {
+            "description": "When the satellite saw it, unix seconds: the cloud tops' own `upstream_time`, or ten minutes before while the type of the newest tops is still being made.",
+            "title": "Upstream Time",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "upstream_time",
+          "source",
+          "credit",
+          "type"
+        ],
+        "title": "CloudTypeLayer",
         "type": "object"
       },
       "CommuteSetting": {
@@ -1453,7 +1507,7 @@
         "description": "A nudge that one network's composite, or another frame with a route of its own, has been re-rendered.\n\nDeliberately not a `Poke`, for the reason `CellsRefresh` is not one: the\nfrontend's `poke` handler reloads DWD's whole radar timeseries, and a\nnetwork composite lands every minute or two. Clients refetch only that\none frame, and ignore a value they do not know.",
         "properties": {
           "network": {
-            "description": "Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop` and how cloudy each place is, `cloudcover`",
+            "description": "Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop`, how cloudy each place is, `cloudcover`, what kind of cloud it is, `cloudtype`, and whether of water or ice, `cloudphase`, and over the United States, `us_cloudtop` and `us_cloudcover`",
             "enum": [
               "ch",
               "fr",
@@ -1486,7 +1540,11 @@
               "us_echotop18",
               "us_vil",
               "cloudtop",
-              "cloudcover"
+              "cloudcover",
+              "cloudtype",
+              "cloudphase",
+              "us_cloudtop",
+              "us_cloudcover"
             ],
             "title": "Network",
             "type": "string"
@@ -3036,13 +3094,15 @@
         "description": "What a frame's tile set holds when it is values, not colours.",
         "properties": {
           "encoding": {
-            "description": "Single-band 8-bit greyscale PNG; 0 draws nothing. `rvp6-u8`: pixel = RVP6 = (dBZ + 32.5) * 2, clipped to 0..255, for reflectivity, the fixed heights (`cappi2km` to `cappi8km`) included. `height-250m-u8`, an echo top (`echotop18`, `echotop45`, `echotop50`): pixel * 250 m above sea level, 1..254, 0 where no echo reaches the threshold. `vil-0.5kg-u8`, vertically integrated liquid (`vil`): pixel * 0.5 kg m-2, 1..254, 0 under 0.25. `height-64m-u8`, the satellite's cloud-top height (`cloudtop`): pixel * 64 m above sea level, 1..254, 0 where there is no cloud top or the satellite does not see. `fraction-u8`, the satellite's cloud cover (`cloudcover`): pixel / 254 of the place cloudy, 0 clear or not seen.",
+            "description": "Single-band 8-bit greyscale PNG; 0 draws nothing. `rvp6-u8`: pixel = RVP6 = (dBZ + 32.5) * 2, clipped to 0..255, for reflectivity, the fixed heights (`cappi2km` to `cappi8km`) included. `height-250m-u8`, an echo top (`echotop18`, `echotop45`, `echotop50`): pixel * 250 m above sea level, 1..254, 0 where no echo reaches the threshold. `vil-0.5kg-u8`, vertically integrated liquid (`vil`): pixel * 0.5 kg m-2, 1..254, 0 under 0.25. `height-64m-u8`, the satellite's cloud-top height (`cloudtop`): pixel * 64 m above sea level, 1..254, 0 where there is no cloud top or the satellite does not see. `fraction-u8`, the satellite's cloud cover (`cloudcover`): pixel / 254 of the place cloudy, 0 clear or not seen. `cloud-type-u8`, what kind of cloud the satellite saw (`cloudtype`): pixel = a class, 1 clear land, 2 clear sea, 3 land with snow or ice, 4 sea with snow or ice, 5 very low opaque cloud, 6 low opaque, 7 medium opaque, 8 high opaque, 9 very high opaque, 10 high semi-transparent thin, 11 high semi-transparent of mean thickness, 12 high semi-transparent thick, 13 high semi-transparent above low or medium cloud, 14 fractional (broken cloud smaller than a cell), 15 dust-contaminated, 16 opaque dust, 17 ash-contaminated, 18 opaque ash; 0 not classified. `cloud-phase-u8`, what that cloud is made of (`cloudphase`): pixel = 1 water, 2 ice, 3 dust, 4 ash, 5 cloud of undefined phase; 0 clear or not classified, which `cloudtype` tells apart. Both are classes, never to be interpolated: a byte keeps its class, and a new class takes a new byte.",
             "enum": [
               "rvp6-u8",
               "height-250m-u8",
               "vil-0.5kg-u8",
               "height-64m-u8",
-              "fraction-u8"
+              "fraction-u8",
+              "cloud-type-u8",
+              "cloud-phase-u8"
             ],
             "title": "Encoding",
             "type": "string"
@@ -4109,7 +4169,7 @@
     },
     "/v3/radar/cloudcover": {
       "get": {
-        "description": "The satellite's newest cloud cover, or with `at`, unix seconds, the one for that time: a frame per domain.\n\nEach frame is one slot of one satellite: its cloud-top heights, `top`,\nand how cloudy each place is, `cover`, each a tile set as every frame\nhere is, and the credit its source asks for wherever it is drawn. The\nnewest is the newest seen in the last 45 minutes; with `at`, the newest\nseen at or before it, within 45 minutes. 404 if no domain has one. Kept\nas long as the radar's frames; refetched on the `network` socket event\n(`cloudtop`), its past also in `/timeseries` with `products=cloudtop`\nand `products=cloudcover`.",
+        "description": "The satellite's newest cloud cover, or with `at`, unix seconds, the one for that time: a frame per domain.\n\nEach frame is one slot of one satellite: its cloud-top heights, `top`,\nand how cloudy each place is, `cover`, each a tile set as every frame\nhere is, and the credit its source asks for wherever it is drawn. Over\nEurope `kind` says what kind of cloud it is, a source and a credit of its\nown: made a few minutes after the tops, so for a while the newest tops\ncome with the kind seen ten minutes before them, by its own\n`upstream_time`, and null if there is none that near. The\nnewest is the newest seen in the last 45 minutes; with `at`, the newest\nseen at or before it, within 45 minutes. 404 if no domain has one. Kept\nas long as the radar's frames; refetched on the `network` socket event\n(`cloudtop`, and `cloudtype` once the kind is there), its past also in\n`/timeseries` with `products=cloudtop`, `products=cloudcover`,\n`products=cloudtype` and `products=cloudphase`.",
         "operationId": "cloudcover_v3_radar_cloudcover_get",
         "parameters": [
           {
@@ -4675,7 +4735,7 @@
     },
     "/v3/radar/timeseries": {
       "get": {
-        "description": "Tile metadata for each timestep in a window, past and forecast.\n\n`start` and `end`, unix seconds, pick the window, both ends on the grid\nand included, at most 1,000 steps; without them, two hours behind now and\ntwo ahead. Observed frames and\ntheir tiles are kept a month (`/v3/archive` says how far back), so a\nwindow that ended before now is served as the live one is, with observed\nsteps only: no forecast run, no `nowcast_*`, and each network's last step\nmatched like every other.\n\nWith `lat` and `lon`, each frame also carries the dBZ at that point. With\n`network` as well, it is that network's reading wherever it has a composite\nfor the step -- which is every observed step, while its ingest is running\n-- and DWD's everywhere else, the forecast included. The client names the\nnetwork because it is the one that knows which draws where, and a point\nsampled from a network the map is not showing there would put bars under\nthe chart that nothing on the map agrees with.\n\n`products` adds another observed product's frames for the same steps, for\na client drawing that one instead: DWD's column maximum, `dmax`, the\nmerged composite, `merged`, the column maximum of every network,\n`colmax`, or one of that pass's column products: an echo top,\n`echotop18`, `echotop45` or `echotop50`, `vil`, or the reflectivity at a\nfixed height above sea level, `cappi2km`, `cappi3km`,\n`cappi5km` or `cappi8km`; or the United States' column maximum, 18 dBZ\necho top or vertically integrated liquid from MRMS, `us_colmax`,\n`us_echotop18` or `us_vil`; or the satellite's cloud cover over Europe,\nits cloud tops, `cloudtop`, or how cloudy each place is, `cloudcover`,\nevery ten minutes and each step given the slot nearest it (`/cloudcover`\nsays whose data it is). Asked for rather than always sent, since each\nframe carries its tile index and most clients draw none of them. The\nchart is still read from HX and the networks,\nwhichever is drawn; a column product's frames carry no reading.\n\n`products=nowcast` adds meteocool's own nowcast: each network's\nnewest complete run, under `nowcast_<domain>`, its steps keyed by the\nforecast steps they are valid at, shaped as WN's are in `frames`. With a\npoint and `network`, that network's steps carry the dBZ there, and the\n`headlines` are worded from them instead of WN's, up to the run's last\nlead. Germany's run is never served: WN is Germany's forecast.\n\n`threshold`, the dBZ the client counts as rain, adds what the chart comes\nto in words, `headlines`, in `lang`, with the peak's dBZ when `details`:\nthe same words and rules as the rain alerts and Live Activities, so that\nthe apps show text rather than work it out.",
+        "description": "Tile metadata for each timestep in a window, past and forecast.\n\n`start` and `end`, unix seconds, pick the window, both ends on the grid\nand included, at most 1,000 steps; without them, two hours behind now and\ntwo ahead. Observed frames and\ntheir tiles are kept a month (`/v3/archive` says how far back), so a\nwindow that ended before now is served as the live one is, with observed\nsteps only: no forecast run, no `nowcast_*`, and each network's last step\nmatched like every other.\n\nWith `lat` and `lon`, each frame also carries the dBZ at that point. With\n`network` as well, it is that network's reading wherever it has a composite\nfor the step -- which is every observed step, while its ingest is running\n-- and DWD's everywhere else, the forecast included. The client names the\nnetwork because it is the one that knows which draws where, and a point\nsampled from a network the map is not showing there would put bars under\nthe chart that nothing on the map agrees with.\n\n`products` adds another observed product's frames for the same steps, for\na client drawing that one instead: DWD's column maximum, `dmax`, the\nmerged composite, `merged`, the column maximum of every network,\n`colmax`, or one of that pass's column products: an echo top,\n`echotop18`, `echotop45` or `echotop50`, `vil`, or the reflectivity at a\nfixed height above sea level, `cappi2km`, `cappi3km`,\n`cappi5km` or `cappi8km`; or the United States' column maximum, 18 dBZ\necho top or vertically integrated liquid from MRMS, `us_colmax`,\n`us_echotop18` or `us_vil`; or the satellite's cloud cover over Europe,\nits cloud tops, `cloudtop`, how cloudy each place is, `cloudcover`,\nwhat kind of cloud it is, `cloudtype`, or whether of water or ice,\n`cloudphase`, every ten minutes, or over the United States, `us_cloudtop` and\n`us_cloudcover`, every five; each step given the picture nearest it\n(`/cloudcover` says whose data it is). Asked for rather than always sent, since each\nframe carries its tile index and most clients draw none of them. The\nchart is still read from HX and the networks,\nwhichever is drawn; a column product's frames carry no reading.\n\n`products=nowcast` adds meteocool's own nowcast: each network's\nnewest complete run, under `nowcast_<domain>`, its steps keyed by the\nforecast steps they are valid at, shaped as WN's are in `frames`. With a\npoint and `network`, that network's steps carry the dBZ there, and the\n`headlines` are worded from them instead of WN's, up to the run's last\nlead. Germany's run is never served: WN is Germany's forecast.\n\n`threshold`, the dBZ the client counts as rain, adds what the chart comes\nto in words, `headlines`, in `lang`, with the peak's dBZ when `details`:\nthe same words and rules as the rain alerts and Live Activities, so that\nthe apps show text rather than work it out.",
         "operationId": "timeseries_v3_radar_timeseries_get",
         "parameters": [
           {
@@ -4781,6 +4841,10 @@
                       "us_vil",
                       "cloudtop",
                       "cloudcover",
+                      "cloudtype",
+                      "cloudphase",
+                      "us_cloudtop",
+                      "us_cloudcover",
                       "nowcast"
                     ],
                     "type": "string"

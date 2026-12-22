@@ -663,7 +663,8 @@ export function fetchCappi(km: keyof typeof CAPPI_ROUTES, nanobar?: Progress) {
  * The satellites' newest cloud cover, a frame per satellite, or with `at`
  * (unix seconds) the one seen at or before it: where there is cloud, its
  * top's height (`height-64m-u8`), and the words its licence asks to be shown
- * with it. `optional`: 404 on a backend that does not make it, and before
+ * with it; and what kind of cloud it is, `kind`, where that is known, a
+ * source with a credit of its own. `optional`: 404 on a backend that does not make it, and before
  * it began.
  */
 export function fetchCloudCover(nanobar?: Progress, at?: number) {
