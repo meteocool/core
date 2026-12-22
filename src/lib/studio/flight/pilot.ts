@@ -122,14 +122,16 @@ const LIGHTNING_KM = 110;
  * frames have been plenty for a while, as any flight is.
  */
 const HANDHELD_QUALITY = 0.45;
+/** And how much of that it gives up again for smooth frames, once it is too warm to draw them at it (sharpness.ts). */
+const HANDHELD_SMOOTH_ABOVE = 0.3;
 /** From this sharpness up, the water on the windshield is drawn in full; below it, more cheaply (aircraftRenderer.ts). */
 const GLASS_FINE_QUALITY = 0.7;
 
 /** The sharpness the last flight settled at: the next one on this machine starts there, not at the top again. */
 let settledQuality = isHandheld() ? HANDHELD_QUALITY : 1;
 
-/** A flight's sharpness from `quality` on: a phone gives up what it has over its first flight's for smooth frames. */
-const sharpnessFrom = (quality: number): Sharpness => new Sharpness(quality, isHandheld() ? HANDHELD_QUALITY : null);
+/** A flight's sharpness from `quality` on: a phone gives up what it has over its first flight's for smooth frames, and some of that too. */
+const sharpnessFrom = (quality: number): Sharpness => isHandheld() ? new Sharpness(quality, HANDHELD_SMOOTH_ABOVE, HANDHELD_QUALITY) : new Sharpness(quality);
 
 /** How often the cloud base is asked for again, seconds flown: the aircraft has come to other air by then. */
 const BASE_S = 120;

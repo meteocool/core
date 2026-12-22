@@ -119,6 +119,31 @@ test("a phone too slow to keep moving still goes under that", () => {
   assert.ok(sharpness.quality < PHONE);
 });
 
+/** What a phone gives up once it is warm. */
+const WARM = 0.3;
+
+test("a warm phone gives up some of what it starts with, and only that, for smooth frames", () => {
+  const sharpness = new Sharpness(PHONE, WARM, PHONE);
+  // Thirty-six a second at what it starts with, as measured, and fifty-four at a third less.
+  const seen = fly(sharpness, 20, onPhone(36 * PHONE));
+  assert.equal(sharpness.quality, WARM);
+  assert.ok(sharpness.fps > 50);
+  assert.deepEqual([...new Set(seen)], [PHONE, WARM]);
+});
+
+test("a phone that is smooth at what it starts with goes no further down than that", () => {
+  const sharpness = new Sharpness(1, WARM, PHONE);
+  const seen = fly(sharpness, 20, (quality) => (quality > PHONE + 0.01 ? 30 : 60));
+  assert.equal(Math.min(...seen), PHONE);
+  assert.deepEqual([...new Set(seen)].slice(0, 2), [1, PHONE]);
+});
+
+test("a phone at forty frames whatever is given up keeps the rest", () => {
+  const sharpness = new Sharpness(1, WARM, PHONE);
+  fly(sharpness, 60, () => 40);
+  assert.equal(sharpness.quality, WARM);
+});
+
 test("a step up that has to be taken back is tried again less and less often", () => {
   const sharpness = new Sharpness(PHONE, PHONE);
   // Sixty at where it starts, forty-four one step up.
