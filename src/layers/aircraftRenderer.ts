@@ -30,6 +30,7 @@ import { BREAKS, cockpitDrives, multiplyInto, parseModel, PartPoser, pieceOf, PI
 import type { AircraftModel, CockpitDrive, CockpitPose, PartPositions } from "../lib/studio/flight/model";
 import { blastGlare, effectsShown, makeEffectsPass, ownLight } from "./aircraftEffects";
 import type { EffectsPass } from "./aircraftEffects";
+import { cockpitMask } from "./cockpitMask";
 import { perspectiveInto } from "../lib/studio/flight/view";
 import { cloudColour, windowPanes } from "../lib/studio/flight/glass";
 import type { WindowPane } from "../lib/studio/flight/glass";
@@ -2048,6 +2049,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       // Dry again: its memory back.
       else forgetBehind();
       drawAircraft(view, screens, width, height);
+      // Where the deck is, for the next frame's clouds to be left out behind it; not of one that is coming apart.
+      if (drawing.enclosed && !drawing.broken) cockpitMask(webgl).take(width, height, wet);
       return true;
     },
 
@@ -2068,6 +2071,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     },
 
     dispose() {
+      cockpitMask(context).dispose();
       for (const { vao, buffers } of drawn) {
         context.deleteVertexArray(vao);
         for (const buffer of buffers) context.deleteBuffer(buffer);

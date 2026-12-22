@@ -22,7 +22,8 @@ import { flightSettings } from "../lib/studio/flight/settings";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
 import { get } from "svelte/store";
-import { apply, compile, depthRangeSet, invert, multiply, screenRect, WEAVE_WAY_GLSL, type Mat4, type ScenicPass } from "./cellVolumeLayer";
+import { cockpitMask } from "./cockpitMask";
+import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, WEAVE_WAY_GLSL, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
 import { makeEyePass, type EyePass } from "./eyePass";
 import { makeNightPass, type NightPass } from "./nightPass";
@@ -417,6 +418,8 @@ float smoothed(float up, vec3 way) {
 /** A number as GLSL's floats are written. */
 const f = (value: number): string => (Number.isInteger(value) ? value.toFixed(1) : String(value));
 
+/** Where the deck looks for what is drawn over it, whether or not it is drawn last: a unit no other of its samplers is on. */
+const DECK_BEFORE_UNIT = 4;
 const DECK_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler3D;
@@ -438,6 +441,8 @@ uniform mat4 uForward;
 uniform vec2 uViewport;
 uniform vec3 uWeave;       // which rays of the picture these are, and how far off what they meet is, as the clouds have it
 uniform float uWayKm;
+uniform sampler2D uBefore; // what is drawn over the deck already, where it is drawn last
+uniform bool uNearFirst;
 uniform float uStagger;    // how much further on the samples start than the first time, where pictures are added up
 uniform vec2 uDepthRange;
 // The block's north edge and how far it reaches south, in Mercator; and its highest top, in its box.
@@ -854,6 +859,7 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit, inout
 }
 
 void main() {
+  if (uNearFirst && texelFetch(uBefore, ivec2(gl_FragCoord.xy), 0).a >= 1.0 - ${HIDDEN_GLSL}) discard;
   vec3 start = cornered(uStart, vAt);
   vec3 ray = cornered(uRay, vAt);
   vec3 origin = uEye + start;
@@ -1113,6 +1119,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   let aside: {
     framebuffer: WebGLFramebuffer; picture: WebGLTexture; way: WebGLTexture | null; depth: WebGLRenderbuffer; width: number; height: number;
   } | false | null = null;
+  /** A copy of it as far as it is drawn (`drawnSoFar`), as large. */
+  let sofar: WebGLTexture | null = null;
   /** The pictures before, where only some of a picture's rays are drawn each time, and whether this one's are. */
   const weave = makeRayWeave(context);
   let weaving = false;
@@ -1158,6 +1166,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.deleteTexture(over.picture);
     }
     over = null;
+    if (sofar) context.deleteTexture(sofar);
+    sofar = null;
     if (!aside) return;
     context.deleteFramebuffer(aside.framebuffer);
     context.deleteTexture(aside.picture);
@@ -1457,7 +1467,28 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (!asked) layWaiting();
     },
 
-    drawDeck(deck, stationM, seconds, main, width, height, share, woven) {
+    fillCockpit() {
+      // The sun's rays, and the eye, look at all of the clouds' picture, or of what they are laid over.
+      const { sunRays, eyeAdapts } = get(flightSettings);
+      return begun && !sunRays && !eyeAdapts && cockpitMask(context).fill();
+    },
+
+    drawnSoFar(unit) {
+      if (!aside) return;
+      const { width, height } = aside;
+      context.activeTexture(context.TEXTURE0 + unit);
+      if (!sofar) {
+        sofar = context.createTexture()!;
+        context.bindTexture(context.TEXTURE_2D, sofar);
+        context.texStorage2D(context.TEXTURE_2D, 1, context.RGBA8, width, height);
+        context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.NEAREST);
+        context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, context.NEAREST);
+      }
+      context.bindTexture(context.TEXTURE_2D, sofar);
+      context.copyTexSubImage2D(context.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+    },
+
+    drawDeck(deck, stationM, seconds, main, width, height, share, woven, before) {
       if (deckProgram === null) {
         try {
           deckProgram = link(context, LAY_VERTEX, DECK_FRAGMENT);
@@ -1564,6 +1595,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.uniform3f(at("uWeave"), woven?.turn[0] ?? 0, woven?.turn[1] ?? 0, apart);
       context.uniform1f(at("uStagger"), woven?.stagger ?? 0);
       context.uniform1f(at("uWayKm"), woven?.wayKm ?? 0);
+      context.uniform1i(at("uNearFirst"), before === undefined ? 0 : 1);
+      context.uniform1i(at("uBefore"), before ?? DECK_BEFORE_UNIT);
       const [depthNear, depthFar] = depthRangeSet(map, context);
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
       // Its highest top and the fade over it.
@@ -1580,7 +1613,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       for (const name of ["uSunGain", "uSunAir", "uSkyTone", "uEarthShade"] as const) context.uniform3f(at(name), ...flightLight.now.uniforms[name]);
       // Over the ground's depths and writing none, as the clouds are drawn after it; blended as they are, for cirrus.
       context.enable(context.BLEND);
-      context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
+      if (before === undefined) context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
+      else context.blendFunc(context.ONE_MINUS_DST_ALPHA, context.ONE);
       context.disable(context.SCISSOR_TEST);
       context.disable(context.CULL_FACE);
       context.enable(context.DEPTH_TEST);

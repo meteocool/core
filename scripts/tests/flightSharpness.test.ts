@@ -65,3 +65,44 @@ test("a flight that went down for its own drawing comes back up once frames are 
   fly(sharpness, 120, () => 100);
   assert.equal(sharpness.quality, 1);
 });
+
+/** A phone's flight: no more than sixty frames a second, however little there is to draw. */
+const onPhone = (atFull: number) => (quality: number) => Math.min(60, atFull / quality);
+const PHONE = 0.45;
+
+test("a phone gives up its clouds' sharpness for smooth frames, and none of the map's", () => {
+  const sharpness = new Sharpness(1, PHONE);
+  // Forty a second at all of it: enough on a desk, not in a hand.
+  fly(sharpness, 20, onPhone(40));
+  assert.ok(sharpness.quality < 0.8 && sharpness.quality >= PHONE, `settled at ${sharpness.quality}`);
+  assert.ok(sharpness.fps >= 50);
+  // Forty whatever is given up: as far as the clouds go, and no further.
+  const slow = new Sharpness(0.75, PHONE);
+  fly(slow, 60, () => 40);
+  assert.equal(slow.quality, PHONE);
+});
+
+test("a phone too slow to keep moving still goes under that", () => {
+  const sharpness = new Sharpness(PHONE, PHONE);
+  fly(sharpness, 60, onPhone(9));
+  assert.ok(sharpness.quality < PHONE);
+});
+
+test("a step up that has to be taken back is tried again less and less often", () => {
+  const sharpness = new Sharpness(PHONE, PHONE);
+  // Sixty at where it starts, forty-four one step up.
+  const seen = fly(sharpness, 600, (quality) => (quality > PHONE + 0.01 ? 44 : 60));
+  const raises = seen.filter((quality, i) => i > 0 && quality > seen[i - 1]).length;
+  // After 6 s of flight, then 50, 100, 200, 400 s apart: five, not twenty.
+  assert.ok(raises >= 3 && raises <= 5, `${raises} raises`);
+});
+
+test("a flight held to thirty frames a second is not slow for having them", () => {
+  for (const smoothAbove of [null, PHONE]) {
+    const sharpness = new Sharpness(0.6, smoothAbove);
+    sharpness.most = 30;
+    const seen = fly(sharpness, 120, () => 30);
+    assert.ok(Math.min(...seen) >= 0.6);
+    assert.equal(sharpness.quality, 1);
+  }
+});

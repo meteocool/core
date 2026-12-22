@@ -4,6 +4,10 @@
  * for a moment, a step less; more again, slowly, once there have been
  * plenty for a while. Thirty a second is the least a flight should have.
  *
+ * A phone is asked for more. The first of the sharpness is only the clouds'
+ * and is hardly seen on a small screen, where forty frames a second are: as
+ * long as there is some of that to give up, fifty is the least.
+ *
  * Less sharpness only helps when the flight's own drawing is what is slow.
  * Another tab or program can be using the GPU, and then a flight is as slow
  * at a tenth of its sharpness as at all of it: when half the work has been
@@ -14,6 +18,14 @@
 /** The fewest frames a second a flight should have, and how many are plenty. */
 export const FPS_LEAST = 30;
 export const FPS_PLENTY = 47;
+/** The same while there is sharpness over `smoothAbove` to give up: next to all of a screen's sixty. */
+export const FPS_SMOOTH = 50;
+export const FPS_SMOOTH_PLENTY = 55;
+/** How long after a step down the next step up is, seconds; doubled each time one had to be taken back, up to the most. */
+export const RAISE_S = 25;
+export const RAISE_MOST_S = 400;
+/** A step up followed by a step down within this long was one too many, seconds. */
+const RAISE_TRIED_S = 20;
 /** How long into a flight its frames begin to count, seconds drawn. */
 export const SETTLE_S = 6;
 /** The least sharpness a flight is drawn at. */
@@ -36,18 +48,31 @@ export class Sharpness {
   /** Frames a second, smoothed. */
   fps = 60;
   quality: number;
+  /** The most frames a second the flight is drawn at (settings.ts `frameLimit`): that many are enough, however few. */
+  most = Infinity;
+  private readonly smoothAbove: number | null;
   private drawn = 0;
   private tooSlow = 0;
   private plenty = 0;
   private enough = 0;
   private sinceLowered = Infinity;
+  private sinceRaised = Infinity;
+  private raiseS = RAISE_S;
   /** Where the way down under way began: the sharpness, and the frames there. */
   private descent: { quality: number; fps: number } | null = null;
   private held = 0;
   private holdS = HOLD_S;
 
-  constructor(quality: number) {
+  /** `smoothAbove`: the sharpness over which smooth frames come first, as on a phone; null for a flight that is only kept moving. */
+  constructor(quality: number, smoothAbove: number | null = null) {
     this.quality = quality;
+    this.smoothAbove = smoothAbove;
+  }
+
+  /** Fewer frames a second than this are too few at the sharpness there is now. */
+  private get least(): number {
+    const smooth = this.smoothAbove !== null && this.quality > this.smoothAbove;
+    return Math.min(smooth ? FPS_SMOOTH : FPS_LEAST + 2, this.most * 0.9);
   }
 
   /** A frame drawn, `elapsed` seconds after the last: the new sharpness when it changed, otherwise null. */
@@ -59,12 +84,15 @@ export class Sharpness {
     // The first seconds of a flight are the map fetching what it is about to draw, not how fast it draws it.
     this.drawn += elapsed;
     if (this.drawn < SETTLE_S) return null;
-    const slow = this.fps < FPS_LEAST + 2;
+    const least = this.least;
+    const slow = this.fps < least;
     // One long frame is a hitch, not a slow flight: it counts for no more than half a second of one.
     this.tooSlow = slow ? this.tooSlow + Math.min(elapsed, 0.5) : 0;
-    this.plenty = this.fps > FPS_PLENTY ? this.plenty + elapsed : 0;
+    const plenty = Math.min(this.smoothAbove === null ? FPS_PLENTY : FPS_SMOOTH_PLENTY, this.most * 0.95);
+    this.plenty = this.fps > plenty ? this.plenty + elapsed : 0;
     this.enough = slow ? 0 : this.enough + elapsed;
     this.sinceLowered += elapsed;
+    this.sinceRaised += elapsed;
     this.held = Math.max(0, this.held - elapsed);
     if (this.enough > DESCENT_DONE_S) this.descent = null;
     // Frames plenty for a while: whatever was in the way has gone.
@@ -80,12 +108,17 @@ export class Sharpness {
       } else {
         this.descent = descent;
         // A long way short of enough is made up in one step, not in six.
-        this.quality = Math.max(QUALITY_LEAST, this.quality - (this.fps < 20 ? 0.3 : 0.15));
+        // For smoothness alone, no further than where that ends: what is under it is only for keeping the flight moving.
+        const floor = this.smoothAbove !== null && this.quality > this.smoothAbove && this.fps >= FPS_LEAST + 2 ? this.smoothAbove : QUALITY_LEAST;
+        this.quality = Math.max(floor, this.quality - (this.fps < least * 0.625 ? 0.3 : 0.15));
+        this.raiseS = this.sinceRaised < RAISE_TRIED_S ? Math.min(RAISE_MOST_S, this.raiseS * 2) : RAISE_S;
+        this.sinceRaised = Infinity;
         this.sinceLowered = 0;
       }
-    } else if (this.plenty > 6 && this.quality < 1 && this.sinceLowered > 25) {
+    } else if (this.plenty > 6 && this.quality < 1 && this.sinceLowered > this.raiseS) {
       // Not straight back to where it was just too much: that only goes round again.
       this.quality = Math.min(1, this.quality + 0.15);
+      this.sinceRaised = 0;
     } else {
       return null;
     }

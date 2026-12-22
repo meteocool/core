@@ -128,6 +128,9 @@ const GLASS_FINE_QUALITY = 0.7;
 /** The sharpness the last flight settled at: the next one on this machine starts there, not at the top again. */
 let settledQuality = isHandheld() ? HANDHELD_QUALITY : 1;
 
+/** A flight's sharpness from `quality` on: a phone gives up what it has over its first flight's for smooth frames. */
+const sharpnessFrom = (quality: number): Sharpness => new Sharpness(quality, isHandheld() ? HANDHELD_QUALITY : null);
+
 /** How often the cloud base is asked for again, seconds flown: the aircraft has come to other air by then. */
 const BASE_S = 120;
 
@@ -702,7 +705,7 @@ export class Pilot {
     this.radarOnGround = this.flightPlan.radarOnGround;
     this.stage.setRadarOnGround(this.radarOnGround);
     this.status({ radarOnGround: this.radarOnGround });
-    this.sharpness = new Sharpness(settledQuality);
+    this.sharpness = sharpnessFrom(settledQuality);
     this.telemetry.quality = settledQuality;
     this.stage.setFlightQuality(settledQuality);
     this.findBase();
@@ -740,8 +743,9 @@ export class Pilot {
         this.autoQuality = settings.autoQuality;
         // Off, all of its sharpness at once; on again, it finds its own way from there.
         if (!this.autoQuality) this.sharpen(1);
-        this.sharpness = new Sharpness(this.autoQuality ? this.sharpness.quality : 1);
+        this.sharpness = sharpnessFrom(this.autoQuality ? this.sharpness.quality : 1);
       }
+      this.sharpness.most = this.pace.most;
       const wide = fovOf(settings);
       if (wide !== this.wide) {
         // The seat's lens follows where it stood at its widest, and is never wider than that.

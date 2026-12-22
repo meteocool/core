@@ -127,11 +127,11 @@ export function makeRayWeave(context: WebGL2RenderingContext): RayWeave {
   let before: Float64Array | null = null;
   let now: { main: Float64Array; rays: WovenRays } | null = null;
 
-  function texture(width: number, height: number, format: "RGBA8" | "RG8", filter: number): WebGLTexture {
+  function texture(width: number, height: number, filter: number): WebGLTexture {
     const made = context.createTexture()!;
     context.activeTexture(context.TEXTURE0);
     context.bindTexture(context.TEXTURE_2D, made);
-    context.texStorage2D(context.TEXTURE_2D, 1, context[format], width, height);
+    context.texStorage2D(context.TEXTURE_2D, 1, context.RGBA8, width, height);
     context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, filter);
     context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, filter);
     context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_S, context.CLAMP_TO_EDGE);
@@ -153,7 +153,8 @@ export function makeRayWeave(context: WebGL2RenderingContext): RayWeave {
     possible: () => !refused,
 
     wayOnto(framebuffer, width, height) {
-      const way = texture(width, height, "RG8", context.NEAREST);
+      // With an opacity of its own, as the picture beside it: clouds laid under each other are weighed by what the picture has already.
+      const way = texture(width, height, context.NEAREST);
       context.bindFramebuffer(context.FRAMEBUFFER, framebuffer);
       context.framebufferTexture2D(context.FRAMEBUFFER, context.COLOR_ATTACHMENT1, context.TEXTURE_2D, way, 0);
       context.drawBuffers([context.COLOR_ATTACHMENT0, context.COLOR_ATTACHMENT1]);
@@ -199,7 +200,7 @@ export function makeRayWeave(context: WebGL2RenderingContext): RayWeave {
         };
       }
       while (pictures.length < 2) {
-        const made = texture(width, height, "RGBA8", context.LINEAR);
+        const made = texture(width, height, context.LINEAR);
         const framebuffer = context.createFramebuffer()!;
         context.bindFramebuffer(context.FRAMEBUFFER, framebuffer);
         context.framebufferTexture2D(context.FRAMEBUFFER, context.COLOR_ATTACHMENT0, context.TEXTURE_2D, made, 0);

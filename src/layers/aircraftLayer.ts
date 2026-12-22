@@ -13,6 +13,7 @@ import { loadAircraft, makeAircraftRenderer, OUTSIDE_RANGE } from "./aircraftRen
 import type { AircraftRenderer, AircraftScreen, AircraftView } from "./aircraftRenderer";
 import type { AircraftFiles } from "../lib/studio/flight/assets";
 
+import { cockpitMask } from "./cockpitMask";
 import { layCoresLate } from "./scenicPass";
 import { makeWeatherPass } from "./weatherPass";
 import type { WeatherPass, WeatherView } from "./weatherPass";
@@ -62,6 +63,7 @@ export function makeAircraftLayer(id: string, files: AircraftFiles): AircraftLay
 
     setView(next) {
       view = next;
+      if (context) cockpitMask(context).look(next?.inside ? next : null);
     },
 
     setScreens(next) {

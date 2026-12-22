@@ -223,6 +223,17 @@ export function echoReachOf(sky: string | null): EchoReach | null {
 }
 /** The unit the echo near each block of a cloud is read from, past every other. */
 const ECHO_NEAR_UNIT = 10;
+/** What is drawn so far of a picture whose clouds are drawn nearest first. */
+const BEFORE_UNIT = 11;
+/**
+ * How much of a cloud's place in the picture must have been drawn on since
+ * that was last looked at, to look again; and how often a frame it is looked
+ * at at the most. Each time ends a pass of the graphics card's and costs as
+ * much as a small cloud, and the nearest few clouds hide nearly all that is
+ * ever hidden.
+ */
+const LOOK_AGAIN = 0.5;
+const LOOKS_MOST = 2;
 /** A cloud whose blocks are not worked out yet: one block, with the strongest echo there is near it, so nothing is passed over. */
 const ALL_NEAR: EchoNear = { size: [1, 1, 1], block: NEAR_BLOCK, most: new Uint8Array([255]) };
 /** The styles, as the raymarcher numbers them; `points` is not one of its own, see cloudPoints.ts. */
@@ -247,6 +258,8 @@ const PEEL_CORE_VOXELS = 300;
 const PEEL_BAND = DBZ_HIGH - DBZ_LOW;
 /** How opaque a ray gets before it stops: nothing behind that shows through. */
 const OPAQUE = 0.985;
+/** And how much of what is behind still shows there, as a shader has it: half a byte more, as a picture keeps its opacity in bytes. */
+export const HIDDEN_GLSL = (1 - OPAQUE + 0.5 / 255).toFixed(4);
 /** Opacity per kilometre of fully dense storm; see the shader's march. */
 const OPACITY_PER_KM = 0.62;
 /**
@@ -674,6 +687,12 @@ const WEAVE_GLSL = `#define WOVEN 1
 uniform vec3 uWeave;
 uniform float uWayKm;      // what one of clip space's w is worth, km
 uniform float uStagger;    // how much further on each ray's steps start this time than the first: see the dither in main
+/*
+ * What the clouds nearer the eye have drawn of this picture already, where
+ * they are drawn first; see "Nearest first" in the layer's render.
+ */
+uniform sampler2D uBefore;
+uniform bool uNearFirst;
 layout(location = 1) out vec4 fragWay;
 float wayAlong = 0.0, waySum = 0.0;
 ${WEAVE_WAY_GLSL}`;
@@ -799,6 +818,8 @@ float densityOf(vec2 field) {
 
 vec4 accumulated = vec4(0.0);
 bool wrote = false;
+// How opaque this ray gets before nothing behind can show: uOpaque, or less where cloud in front of this one hides some of it already.
+float opaqueAt = 1.0;
 // How far along its ray the sample being lit is, km: for a sky that fades with distance.
 float rayKm = 0.0;
 // And how high the eye is, km: the air is thicker low down.
@@ -877,7 +898,7 @@ void marchMedium(vec3 origin, vec3 direction, float near, float far, bool cutFac
       colour *= lambert;
     }
     lay(colour, alpha);
-    if (accumulated.a > uOpaque) break;
+    if (accumulated.a > opaqueAt) break;
   }
 }
 
@@ -977,14 +998,14 @@ void marchShells(vec3 origin, vec3 direction, float near, float far, float dithe
       vec3 p = origin + direction * mix(t0, t1, clamp((level - v0) / max(v1 - v0, 1e-4), 0.0, 1.0));
       layShell(level, p, light, toEye, dt, false);
       s0 = level;
-      if (accumulated.a > uOpaque) return;
+      if (accumulated.a > opaqueAt) return;
     }
     for (int crossed = 0; crossed < ${SHELL_TOP / SHELL_STEP + 1}; crossed += 1) {
       if (s0 <= s1 + 1e-3) break;
       if (hollow) {
         vec3 p = origin + direction * mix(t0, t1, clamp((v0 - s0) / max(v0 - v1, 1e-4), 0.0, 1.0));
         layShell(s0, p, light, toEye, dt, true);
-        if (accumulated.a > uOpaque) return;
+        if (accumulated.a > opaqueAt) return;
       }
       s0 = shellOutside(s0);
     }
@@ -1237,7 +1258,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     }
     colour = 1.0 - exp(-2.4 * colour);
     lay(colour, 1.0 - exp(-density * uWeight * part * kmPerT * ${SKY_OPACITY_PER_KM}));
-    if (accumulated.a > uOpaque) break;
+    if (accumulated.a > opaqueAt) break;
   }
 }
 #else
@@ -1307,12 +1328,21 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     colour = 1.0 - exp(-2.4 * colour);
     // Weighted here only: its shadows (skyLight) are the whole cloud's.
     lay(colour, 1.0 - exp(-density * uWeight * stepKm * part * ${SKY_OPACITY_PER_KM}));
-    if (accumulated.a > uOpaque) break;
+    if (accumulated.a > opaqueAt) break;
   }
 }
 #endif
 
 void main() {
+  opaqueAt = uOpaque;
+#ifdef WOVEN
+  if (uNearFirst) {
+    // Behind cloud as good as opaque: not marched at all.
+    float open = 1.0 - texelFetch(uBefore, ivec2(gl_FragCoord.xy), 0).a;
+    if (open <= ${HIDDEN_GLSL}) discard;
+    opaqueAt = min(uOpaque, 1.0 - ${HIDDEN_GLSL} / open);
+  }
+#endif
   vec2 ndc = (gl_FragCoord.xy / uViewport) * 2.0 - 1.0;
   vec3 origin = unproject(ndc, -1.0);
   vec3 direction = normalize(unproject(ndc, 1.0) - origin);
@@ -1475,6 +1505,15 @@ function cornersOf(box: { min: [number, number, number]; max: [number, number, n
   return CORNERS.map(([x, y, z]) => [
     x ? box.max[0] : box.min[0], y ? box.max[1] : box.min[1], z ? box.max[2] : box.min[2],
   ]);
+}
+
+/** A part of a picture, in its points: where it begins, and how many it is across and up. */
+type Rect = [number, number, number, number];
+/** How many points two parts of a picture share. */
+export function sharedPoints(a: Rect, b: Rect): number {
+  const across = Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]);
+  const up = Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]);
+  return Math.max(0, across) * Math.max(0, up);
 }
 
 /**
@@ -1968,11 +2007,25 @@ export interface ScenicPass {
    * out from `stationM`, metres above the sea, its shapes as they have
    * drifted `seconds` into the flight, and its rays stepped `share` as finely
    * as at full detail. Before the clouds, which are drawn over it, and of the
-   * same rays (`woven`).
+   * same rays (`woven`). Or after them, and under them: then `before` is
+   * the texture unit `drawnSoFar` has put the clouds at.
    */
   drawDeck(
     deck: CloudDeck, stationM: number, seconds: number, main: Mat4, width: number, height: number, share: number, woven: WovenRays | null,
+    before?: number,
   ): void;
+  /**
+   * What is drawn of the picture so far, bound to a texture unit for what is
+   * drawn next to read: a copy, since a picture cannot be read while it is
+   * drawn into. Between `begin` and `end`, and only where `begin` had a picture.
+   */
+  drawnSoFar?(unit: number): void;
+  /**
+   * Fill that picture where the cockpit will be drawn over it
+   * (layers/cockpitMask.ts), for no ray to be marched there: false where
+   * there is none, or where it is not known. Right after `begin`.
+   */
+  fillCockpit?(): boolean;
   /**
    * Keep the shadows these clouds throw up to date (layers/cloudShadow.ts),
    * for whatever else of the flight's is shaded by them: every frame, before
@@ -3453,8 +3506,20 @@ export function makeCloudsLayer(
       const main = woven?.main ?? whole;
       const width = apart ? apart.width : mapWidth;
       const height = apart ? apart.height : mapHeight;
-      // Under the clouds, which are drawn over it.
-      if (decked) scenicPass!.drawDeck(deck!, deckStationM, deckSeconds, main, width, height, detail, woven);
+      /*
+       * Nearest first, in a picture of their own: each cloud is laid under
+       * what is drawn already, and a ray that is hidden by it is not marched.
+       * Farthest first, every storm behind the nearest was marched in full
+       * and then painted over: among storms or inside of one, most of a
+       * frame. One looked into has styles that are only ever laid over.
+       */
+      const nearFirst = apart !== null && inspection === null && clouds.size > 0 && scenicPass?.drawnSoFar !== undefined
+        && uniformOf(context, program, "uBefore") !== null;
+      // Behind the flight deck, as behind a cloud.
+      const filled = nearFirst && (scenicPass!.fillCockpit?.() ?? false);
+      if (filled) scenicPass!.drawnSoFar!(BEFORE_UNIT);
+      // Under the clouds, which are drawn over it; or after them, where they are drawn nearest first.
+      if (decked && !nearFirst) scenicPass!.drawDeck(deck!, deckStationM, deckSeconds, main, width, height, detail, woven);
 
       // Far to near, down the tiles' quadtree from where the camera stands,
       // and by where each box's middle lands in clip space where it cannot
@@ -3465,7 +3530,7 @@ export function makeCloudsLayer(
       // how near its own scan the moment is; see "Between two scans". One of
       // no weight at all is not drawn.
       const weights = blend === null ? null : blendWeights(blend, style);
-      const ordered = farToNear([...clouds.entries()]
+      const farFirst = farToNear([...clouds.entries()]
         .filter(([, cloud]) => cloud.texture)
         .flatMap(([key, cloud]) => {
           const side = weights === null ? null : cloud.side;
@@ -3484,6 +3549,7 @@ export function makeCloudsLayer(
             };
           });
         }), camera);
+      const ordered = nearFirst ? farFirst.toReversed() : farFirst;
 
       // The wind's twin of the program while velocity is shown, and the
       // textures it reads; the rain's own program otherwise, or where the
@@ -3509,6 +3575,7 @@ export function makeCloudsLayer(
       context.uniform3f(at("uWeave"), woven?.turn[0] ?? 0, woven?.turn[1] ?? 0, woven ? 2 : 1);
       context.uniform1f(at("uWayKm"), woven?.wayKm ?? 0);
       context.uniform1f(at("uStagger"), woven?.stagger ?? 0);
+      context.uniform1i(at("uBefore"), BEFORE_UNIT);
       // Whatever MapLibre has set for this layer; see "Depth" above.
       const [depthNear, depthFar] = depthRangeSet(map, context);
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
@@ -3554,7 +3621,8 @@ export function makeCloudsLayer(
       }
 
       context.enable(context.BLEND);
-      context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
+      if (nearFirst) context.blendFunc(context.ONE_MINUS_DST_ALPHA, context.ONE);
+      else context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
       context.enable(context.DEPTH_TEST);
       context.depthFunc(context.LESS);
       // Tested but not written: translucent storms that wrote depth would erase
@@ -3579,6 +3647,10 @@ export function makeCloudsLayer(
         : inspected ? inspected.model[0] / inspected.cutaway.extentM[0] : 0;
       // Seen through, its clouds are drawn as the rest and kept for the pass that lays their cores over them all.
       const cores: StormCore[] = [];
+      // Where the picture has been drawn on since what is drawn of it was last looked at.
+      let unseen: Rect[] = [];
+      let hiding = filled;
+      let looks = 0;
 
       for (const { key, cloud, box, corners, part, model, weight, forward, rect } of ordered) {
         if (rect === null) continue;
@@ -3684,6 +3756,17 @@ export function makeCloudsLayer(
           continue;
         }
 
+        if (nearFirst) {
+          const drawnOn = unseen.reduce((sum, other) => sum + sharedPoints(rect, other), 0);
+          if (drawnOn > LOOK_AGAIN * rect[2] * rect[3] && looks < LOOKS_MOST) {
+            looks += 1;
+            scenicPass!.drawnSoFar!(BEFORE_UNIT);
+            unseen = [];
+            hiding = true;
+          }
+          unseen.push(rect);
+          context.uniform1i(at("uNearFirst"), hiding ? 1 : 0);
+        }
         context.enable(context.SCISSOR_TEST);
         context.scissor(rect[0], rect[1], rect[2], rect[3]);
 
@@ -3751,6 +3834,17 @@ export function makeCloudsLayer(
       }
       context.disable(context.SCISSOR_TEST);
       if (soft) context.bindSampler(SOFT_UNIT, null);
+      if (nearFirst) {
+        context.uniform1i(at("uNearFirst"), 0);
+        if (decked) {
+          scenicPass!.drawnSoFar!(BEFORE_UNIT);
+          scenicPass!.drawDeck(deck!, deckStationM, deckSeconds, main, width, height, detail, woven, BEFORE_UNIT);
+        }
+        context.activeTexture(context.TEXTURE0 + BEFORE_UNIT);
+        context.bindTexture(context.TEXTURE_2D, null);
+        context.activeTexture(context.TEXTURE0);
+        context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
+      }
       if (apart) scenicPass?.end(mapWidth, mapHeight);
       scenicPass?.expose?.(mapWidth, mapHeight);
       context.depthMask(true);
