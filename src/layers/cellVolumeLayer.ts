@@ -225,6 +225,8 @@ export function echoReachOf(sky: string | null): EchoReach | null {
 const ECHO_NEAR_UNIT = 10;
 /** What is drawn so far of a picture whose clouds are drawn nearest first. */
 const BEFORE_UNIT = 11;
+/** And how far off that is, for the satellite's deck to be laid among it. */
+const BEFORE_WAY_UNIT = 12;
 /**
  * How much of a cloud's place in the picture must have been drawn on since
  * that was last looked at, to look again; and how often a frame it is looked
@@ -1953,6 +1955,8 @@ export interface CloudPicture {
   width: number;
   height: number;
   woven: WovenRays | null;
+  /** What one of clip space's w is worth in it, km, by which each point of it says how far off its cloud is (`fragWay`); 0 where it does not. */
+  wayKm: number;
 }
 /**
  * Every fourth ray of a picture twice the size (layers/rayWeave.ts): what to
@@ -2007,19 +2011,22 @@ export interface ScenicPass {
    * out from `stationM`, metres above the sea, its shapes as they have
    * drifted `seconds` into the flight, and its rays stepped `share` as finely
    * as at full detail. Before the clouds, which are drawn over it, and of the
-   * same rays (`woven`). Or after them, and under them: then `before` is
-   * the texture unit `drawnSoFar` has put the clouds at.
+   * same rays (`woven`). Or after them, over what of them is further off
+   * than it and under the rest: then `before` is the texture units
+   * `drawnSoFar` has put the clouds and how far off they are at, and what
+   * that is told in (`CloudPicture.wayKm`; 0, and it is under them all).
    */
   drawDeck(
     deck: CloudDeck, stationM: number, seconds: number, main: Mat4, width: number, height: number, share: number, woven: WovenRays | null,
-    before?: number,
+    before?: { unit: number; wayUnit: number; wayKm: number },
   ): void;
   /**
    * What is drawn of the picture so far, bound to a texture unit for what is
    * drawn next to read: a copy, since a picture cannot be read while it is
    * drawn into. Between `begin` and `end`, and only where `begin` had a picture.
+   * With `wayUnit`, how far off it is as well, where the picture says.
    */
-  drawnSoFar?(unit: number): void;
+  drawnSoFar?(unit: number, wayUnit?: number): void;
   /**
    * Fill that picture where the cockpit will be drawn over it
    * (layers/cockpitMask.ts), for no ray to be marched there: false where
@@ -3518,7 +3525,7 @@ export function makeCloudsLayer(
       // Behind the flight deck, as behind a cloud.
       const filled = nearFirst && (scenicPass!.fillCockpit?.() ?? false);
       if (filled) scenicPass!.drawnSoFar!(BEFORE_UNIT);
-      // Under the clouds, which are drawn over it; or after them, where they are drawn nearest first.
+      // Under the clouds, which are drawn over it; or after them and among them, where they are drawn nearest first.
       if (decked && !nearFirst) scenicPass!.drawDeck(deck!, deckStationM, deckSeconds, main, width, height, detail, woven);
 
       // Far to near, down the tiles' quadtree from where the camera stands,
@@ -3573,7 +3580,7 @@ export function makeCloudsLayer(
       if (nearAt !== null) context.uniform1i(nearAt, ECHO_NEAR_UNIT);
       context.uniform2f(at("uViewport"), width, height);
       context.uniform3f(at("uWeave"), woven?.turn[0] ?? 0, woven?.turn[1] ?? 0, woven ? 2 : 1);
-      context.uniform1f(at("uWayKm"), woven?.wayKm ?? 0);
+      context.uniform1f(at("uWayKm"), apart?.wayKm ?? 0);
       context.uniform1f(at("uStagger"), woven?.stagger ?? 0);
       context.uniform1i(at("uBefore"), BEFORE_UNIT);
       // Whatever MapLibre has set for this layer; see "Depth" above.
@@ -3837,11 +3844,14 @@ export function makeCloudsLayer(
       if (nearFirst) {
         context.uniform1i(at("uNearFirst"), 0);
         if (decked) {
-          scenicPass!.drawnSoFar!(BEFORE_UNIT);
-          scenicPass!.drawDeck(deck!, deckStationM, deckSeconds, main, width, height, detail, woven, BEFORE_UNIT);
+          scenicPass!.drawnSoFar!(BEFORE_UNIT, BEFORE_WAY_UNIT);
+          scenicPass!.drawDeck(deck!, deckStationM, deckSeconds, main, width, height, detail, woven,
+            { unit: BEFORE_UNIT, wayUnit: BEFORE_WAY_UNIT, wayKm: apart?.wayKm ?? 0 });
         }
-        context.activeTexture(context.TEXTURE0 + BEFORE_UNIT);
-        context.bindTexture(context.TEXTURE_2D, null);
+        for (const unit of [BEFORE_WAY_UNIT, BEFORE_UNIT]) {
+          context.activeTexture(context.TEXTURE0 + unit);
+          context.bindTexture(context.TEXTURE_2D, null);
+        }
         context.activeTexture(context.TEXTURE0);
         context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
       }

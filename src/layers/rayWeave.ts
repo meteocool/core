@@ -99,6 +99,9 @@ export function deepOf(main: Mat4): [number, number] {
   return [main[14] - share * main[15], share];
 }
 
+/** What one of clip space's w is worth, km: how much it grows by a kilometre, straight ahead, where the map is drawn as large as half way to a pole. */
+export const wayKmOf = (main: Mat4): number => (EARTH_KM * 0.65) / Math.hypot(main[3], main[7], main[11]);
+
 export interface RayWeave {
   /** False once a machine would not have it. */
   possible(): boolean;
@@ -178,8 +181,7 @@ export function makeRayWeave(context: WebGL2RenderingContext): RayWeave {
       const turn = TURNS[frame % TURNS.length];
       const rays = {
         main: turned(main, turn, width, height), turn,
-        // Clip space's w grows by this much a kilometre, straight ahead, where the map is drawn as large as half way to a pole.
-        wayKm: (EARTH_KM * 0.65) / Math.hypot(main[3], main[7], main[11]),
+        wayKm: wayKmOf(main),
         stagger: (Math.floor(frame / TURNS.length) * STAGGER) % 1,
       };
       now = { main: new Float64Array(main), rays };
