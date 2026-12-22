@@ -82,6 +82,37 @@ test("a phone gives up its clouds' sharpness for smooth frames, and none of the 
   assert.equal(slow.quality, PHONE);
 });
 
+test("a phone that flies into more than it can draw is smooth again in under two seconds", () => {
+  const sharpness = new Sharpness(PHONE, PHONE);
+  // Clear air, where it is given all of its sharpness; then a cloud, thirty frames a second at that and sixty at what it began with.
+  fly(sharpness, 60, () => 60);
+  assert.equal(sharpness.quality, 1);
+  const cloud = (quality: number) => (quality > PHONE + 0.01 ? 30 : 60);
+  let slow = 0;
+  for (let t = 0; t < 20; t += 1 / cloud(sharpness.quality)) {
+    if (sharpness.quality > PHONE + 0.01) slow += 1 / cloud(sharpness.quality);
+    sharpness.frame(1 / cloud(sharpness.quality));
+  }
+  assert.equal(sharpness.quality, PHONE);
+  assert.ok(slow < 1.8, `${slow} s at thirty`);
+});
+
+test("one long frame costs a phone none of its sharpness", () => {
+  for (const hitch of [0.1, 0.25, 0.5, 2]) {
+    const sharpness = new Sharpness(PHONE, PHONE);
+    fly(sharpness, 60, () => 60);
+    sharpness.frame(hitch);
+    fly(sharpness, 5, () => 60);
+    assert.equal(sharpness.quality, 1, `lost some to a frame of ${hitch} s`);
+  }
+});
+
+test("a phone as slow at any sharpness is given back what it starts with, not all of it", () => {
+  const sharpness = new Sharpness(1, PHONE);
+  const seen = fly(sharpness, 120, () => 20);
+  assert.ok(Math.max(...seen.slice(seen.findIndex((quality) => quality < 1))) <= PHONE);
+});
+
 test("a phone too slow to keep moving still goes under that", () => {
   const sharpness = new Sharpness(PHONE, PHONE);
   fly(sharpness, 60, onPhone(9));

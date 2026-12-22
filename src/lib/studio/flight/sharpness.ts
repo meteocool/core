@@ -6,7 +6,10 @@
  *
  * A phone is asked for more. The first of the sharpness is only the clouds'
  * and is hardly seen on a small screen, where forty frames a second are: as
- * long as there is some of that to give up, fifty is the least.
+ * long as there is some of that to give up, fifty is the least. And it is
+ * given up at once, not step by step: a phone's sharpness is raised until it
+ * is a little too much, which is mostly found out inside a cloud, and four
+ * steps down again were six seconds at thirty frames.
  *
  * Less sharpness only helps when the flight's own drawing is what is slow.
  * Another tab or program can be using the GPU, and then a flight is as slow
@@ -21,6 +24,14 @@ export const FPS_PLENTY = 47;
 /** The same while there is sharpness over `smoothAbove` to give up: next to all of a screen's sixty. */
 export const FPS_SMOOTH = 50;
 export const FPS_SMOOTH_PLENTY = 55;
+/** With fewer than this in a phone's hand, all of the sharpness over `smoothAbove` goes in one step. */
+export const FPS_ROUGH = 42;
+/** How long frames have to be too few before sharpness is given up, seconds; and how long over `smoothAbove`. */
+const SLOW_S = 1.5;
+const SLOW_SMOOTH_S = 1.2;
+/** How much of that one long frame may count for, seconds, there and over `smoothAbove`: never enough alone. */
+const HITCH_S = 0.5;
+const HITCH_SMOOTH_S = 0.2;
 /** How long after a step down the next step up is, seconds; doubled each time one had to be taken back, up to the most. */
 export const RAISE_S = 25;
 export const RAISE_MOST_S = 400;
@@ -69,10 +80,14 @@ export class Sharpness {
     this.smoothAbove = smoothAbove;
   }
 
+  /** Whether there is sharpness that is only given for smooth frames. */
+  private get smooth(): boolean {
+    return this.smoothAbove !== null && this.quality > this.smoothAbove;
+  }
+
   /** Fewer frames a second than this are too few at the sharpness there is now. */
   private get least(): number {
-    const smooth = this.smoothAbove !== null && this.quality > this.smoothAbove;
-    return Math.min(smooth ? FPS_SMOOTH : FPS_LEAST + 2, this.most * 0.9);
+    return Math.min(this.smooth ? FPS_SMOOTH : FPS_LEAST + 2, this.most * 0.9);
   }
 
   /** A frame drawn, `elapsed` seconds after the last: the new sharpness when it changed, otherwise null. */
@@ -86,8 +101,9 @@ export class Sharpness {
     if (this.drawn < SETTLE_S) return null;
     const least = this.least;
     const slow = this.fps < least;
-    // One long frame is a hitch, not a slow flight: it counts for no more than half a second of one.
-    this.tooSlow = slow ? this.tooSlow + Math.min(elapsed, 0.5) : 0;
+    const { smooth } = this;
+    // One long frame is a hitch, not a slow flight: it counts for only so much of one.
+    this.tooSlow = slow ? this.tooSlow + Math.min(elapsed, smooth ? HITCH_SMOOTH_S : HITCH_S) : 0;
     const plenty = Math.min(this.smoothAbove === null ? FPS_PLENTY : FPS_SMOOTH_PLENTY, this.most * 0.95);
     this.plenty = this.fps > plenty ? this.plenty + elapsed : 0;
     this.enough = slow ? 0 : this.enough + elapsed;
@@ -97,11 +113,11 @@ export class Sharpness {
     if (this.enough > DESCENT_DONE_S) this.descent = null;
     // Frames plenty for a while: whatever was in the way has gone.
     if (this.plenty > 6) this.holdS = HOLD_S;
-    if (this.tooSlow > 1.5 && this.quality > QUALITY_LEAST && this.held === 0) {
+    if (this.tooSlow > (smooth ? SLOW_SMOOTH_S : SLOW_S) && this.quality > QUALITY_LEAST && this.held === 0) {
       const descent = this.descent ?? { quality: this.quality, fps: this.fps };
       if (this.quality <= descent.quality / 2 && this.fps < descent.fps * HELPED) {
-        // Half of it given up for nothing: all of it back.
-        this.quality = descent.quality;
+        // Half of it given up for nothing: all of it back, but for what a phone only has while its frames are smooth.
+        this.quality = Math.min(descent.quality, this.smoothAbove ?? 1);
         this.descent = null;
         this.held = this.holdS;
         this.holdS = Math.min(HOLD_MOST_S, this.holdS * 2);
@@ -109,8 +125,9 @@ export class Sharpness {
         this.descent = descent;
         // A long way short of enough is made up in one step, not in six.
         // For smoothness alone, no further than where that ends: what is under it is only for keeping the flight moving.
-        const floor = this.smoothAbove !== null && this.quality > this.smoothAbove && this.fps >= FPS_LEAST + 2 ? this.smoothAbove : QUALITY_LEAST;
-        this.quality = Math.max(floor, this.quality - (this.fps < least * 0.625 ? 0.3 : 0.15));
+        const floor = smooth ? this.smoothAbove! : QUALITY_LEAST;
+        const step = smooth && this.fps < Math.min(FPS_ROUGH, least) ? 1 : this.fps < least * 0.625 ? 0.3 : 0.15;
+        this.quality = Math.max(floor, this.quality - step);
         this.raiseS = this.sinceRaised < RAISE_TRIED_S ? Math.min(RAISE_MOST_S, this.raiseS * 2) : RAISE_S;
         this.sinceRaised = Infinity;
         this.sinceLowered = 0;
