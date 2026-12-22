@@ -109,6 +109,18 @@ export function radarTileCache(desktop = DESKTOP_RADAR_TILE_CACHE, handheld = is
 }
 
 /**
+ * How many clouds' surroundings and light are worked out again in one frame
+ * because a neighbour came in, went or was relit (cellVolumeLayer.ts): each
+ * is drawn by what it has until its turn. A dozen storms coming in ahead of
+ * a flight had a phone do them all in two or three frames, each of them a
+ * tenth of a second; three at a time it is over within a second or two, and
+ * no frame is long.
+ */
+export function cloudsRelit(handheld = isHandheld()): number {
+  return handheld ? 3 : 12;
+}
+
+/**
  * The most bytes of tiles decoded ahead of playback (lib/decodedTiles.ts).
  *
  * Each is the same allocation OpenLayers is handed, so a tile both hold

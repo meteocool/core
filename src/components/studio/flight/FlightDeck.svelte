@@ -943,8 +943,8 @@ const WARNINGS = {
     color: #f2f4f7;
     font: 13px/1.3 var(--mc-font);
   }
-  /* On a phone the glass is solid: over a picture that is new every frame each pane is blurred anew every frame, which
-     kept the phone's compositor busier than the flight itself, and a warm phone slows all of it down for that. */
+  /* On a phone the glass is solid: over a picture that is new every frame each pane is blurred anew every frame, and
+     hardly any of it is seen through panes this dark. */
   .flight-deck.solid {
     --mc-glass-backdrop: none;
     --mc-glass-fill: var(--mc-glass-fill-solid);

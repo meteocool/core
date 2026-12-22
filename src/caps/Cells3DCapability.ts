@@ -887,6 +887,8 @@ export default class Cells3DCapability extends Capability {
 
   /** The coarse tiles, by code, that stand large enough on screen to be drawn as their tiles; see `updateDetail`. */
   private fineTiles = new Set<string>();
+  /** What `levelled` last answered and what it went by, until the work under way is done. */
+  private levels: { by: readonly unknown[]; drawn: RadarVolume[] } | null = null;
 
 
   /** Which storm is open, by its volume's path, and which way its slice runs before the reader turns it. */
@@ -2609,8 +2611,14 @@ export default class Cells3DCapability extends Capability {
    * The listed volumes to draw: coarse tiles where they are small on screen,
    * fine ones where large. An earlier scan's coarse tile stays whole where
    * its fine tiles have not been found, or were not there.
+   *
+   * Loading storms asks this five times and more in one go, of a list a
+   * thousand long, and the answer is the same as long as nothing it goes by
+   * has changed: kept until the work under way is done, no longer.
    */
   private levelled(weak = this.fillSky): RadarVolume[] {
+    const by = [weak, this.clouds, this.fineTiles, this.fineTiles.size, this.past, this.pastFine.size, this.opened?.path, this.faint.size, this.givenUp()];
+    if (this.levels && by.every((value, i) => value === this.levels!.by[i])) return this.levels.drawn;
     const coarse = (tile: readonly number[]) => {
       const code = tileCode(tile[0], tile[1], tile[2]);
       return !this.fineTiles.has(code) || (this.past !== null && !this.pastFine.has(code));
@@ -2619,7 +2627,12 @@ export default class Cells3DCapability extends Capability {
     const covers = weak
       ? { covers: (cloud: RadarVolume) => !this.faint.has(cloud.path) && !this.retries.givenUp(cloud.path) }
       : null;
-    return atLevel(this.clouds, coarse, this.opened?.path ?? null, covers);
+    const levels = { by, drawn: atLevel(this.clouds, coarse, this.opened?.path ?? null, covers) };
+    this.levels = levels;
+    queueMicrotask(() => {
+      if (this.levels === levels) this.levels = null;
+    });
+    return levels.drawn;
   }
 
   /**

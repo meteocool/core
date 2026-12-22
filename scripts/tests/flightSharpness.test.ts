@@ -181,3 +181,30 @@ test("a flight held to thirty frames a second is not slow for having them", () =
     assert.equal(sharpness.quality, 1);
   }
 });
+
+test("a step up that was too much for a phone is taken back within a second, to the stop it came from", () => {
+  const sharpness = new Sharpness(WARM, [PHONE, WARM, 0.2]);
+  // Sixty at the stop it is at, forty at the next one up.
+  let [up, back, time] = [0, 0, 0];
+  for (; time < 60 && !back; ) {
+    const elapsed = 1 / (sharpness.quality > WARM ? 40 : 60);
+    time += elapsed;
+    const changed = sharpness.frame(elapsed);
+    if (changed === null) continue;
+    if (!up) {
+      assert.equal(changed, PHONE);
+      up = time;
+    } else {
+      assert.equal(changed, WARM);
+      back = time;
+    }
+  }
+  assert.ok(up > 0 && back > 0);
+  assert.ok(back - up < 1.1, `${back - up} s`);
+});
+
+test("a phone's way up halts at each stop as its way down does", () => {
+  const sharpness = new Sharpness(0.2, [PHONE, WARM, 0.2]);
+  const seen = [...new Set(fly(sharpness, 200, () => 60))];
+  assert.deepEqual(seen.slice(0, 3), [0.2, WARM, PHONE]);
+});

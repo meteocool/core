@@ -115,20 +115,21 @@ const STRIKES_LATELY_MS = 5 * 60_000;
 const LIGHTNING_KM = 110;
 
 /**
- * The sharpness a phone's or a tablet's first flight starts at: the clouds
- * coarser, the map at all of its pixels still. Its GPU and its memory are a
- * fraction of a desktop's (lib/gpuBudget.ts), and the first seconds of a
- * flight are when the most is asked of both; it is given more once its
- * frames have been plenty for a while, as any flight is.
+ * The sharpness a phone or a tablet is meant to have: the clouds coarser,
+ * the map at all of its pixels still. Its GPU and its memory are a fraction
+ * of a desktop's (lib/gpuBudget.ts); it is given more once its frames have
+ * been plenty for a while, as any flight is.
  */
 const HANDHELD_QUALITY = 0.45;
 /** And how much of that it gives up again for smooth frames, once it is too warm to draw them at it (sharpness.ts). */
 const HANDHELD_STOPS = [HANDHELD_QUALITY, 0.3, 0.2] as const;
+/** Where a phone's first flight begins: the way down from more was three seconds at half the frames on a warm one, and the way up is not seen. */
+const HANDHELD_START = HANDHELD_STOPS[1];
 /** From this sharpness up, the water on the windshield is drawn in full; below it, more cheaply (aircraftRenderer.ts). */
 const GLASS_FINE_QUALITY = 0.7;
 
 /** The sharpness the last flight settled at: the next one on this machine starts there, not at the top again. */
-let settledQuality = isHandheld() ? HANDHELD_QUALITY : 1;
+let settledQuality: number = isHandheld() ? HANDHELD_START : 1;
 
 /** A flight's sharpness from `quality` on: a phone gives up what it has over its first flight's for smooth frames, and some of that too. */
 const sharpnessFrom = (quality: number): Sharpness => new Sharpness(quality, isHandheld() ? HANDHELD_STOPS : []);

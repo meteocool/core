@@ -139,7 +139,10 @@ import {
   velocityTexture, withVelocity,
 } from "../lib/volumeVelocity";
 import type { VolumePaint } from "../lib/volumeVelocity";
+import { cloudsRelit } from "../lib/gpuBudget";
 import { VERTICAL_SCALE } from "./terrain";
+import { blendLayer, stripPlaces } from "./wideCopy";
+import type { StripPlaces } from "./wideCopy";
 import { pointGrid, POINTS_FRAGMENT, pointStride, pointsVertex } from "./cloudPoints";
 
 /**
@@ -366,14 +369,6 @@ const LIGHT_UNIT = 7;
 const ANVIL_UNIT = 8;
 /** The first of the units a cloud's neighbours' lights are read from while its own is worked out: one each. */
 const NEAR_UNIT = 9;
-/**
- * How many clouds' lights are worked out again in one frame because the
- * anvil map or a neighbour's light changed (a tile came in, or a new scan):
- * those are drawn by the light they have meanwhile. One with none yet that
- * is drawn this frame is not counted, and not put off.
- */
-const LIGHT_REBAKES = 12;
-
 /**
  * The anvil map: where the anvils of all the clouds held lie, in one
  * texture over all their tiles, for a sky that draws anvils
@@ -2165,7 +2160,7 @@ export interface CloudsLayer extends CustomLayerInterface {
   /**
    * Light a scenic sky by this: told with the sky, before it is drawn, and
    * whenever its sun has moved. Another place of the sun has every cloud's
-   * light worked out again (`LIGHT_REBAKES` a frame), so not every frame.
+   * light worked out again (`cloudsRelit` a frame), so not every frame.
    */
   setLight(light: SkyLight): void;
   /**
@@ -2621,37 +2616,30 @@ export function makeCloudsLayer(
     if (!mine || !theirs) return;
     const { header, voxels } = other.cutaway;
     const [ax, ay] = header.apron ?? [0, 0];
+    const { header: own } = cloud.cutaway;
     // From a place in the wide copy to a voxel of theirs, on either axis: which is below it, and how far on from that.
-    const across = (to: number, many: number, axis: 0 | 1) => {
-      const { header: own } = cloud.cutaway;
+    const across = (out: StripPlaces, to: number, many: number, axis: 0 | 1) => {
       const [n, apron, size, side] = axis ? [own.ny, own.apron?.[1] ?? 0, header.ny, ay] : [own.nx, own.apron?.[0] ?? 0, header.nx, ax];
       const [from, at] = axis ? [mine.y, theirs.y] : [mine.x, theirs.x];
-      const out: Array<{ place: number; low: number; share: number }> = [];
+      const start = to - wideApron(own) + 0.5;
+      out.count = 0;
       for (let i = 0; i < many; i += 1) {
-        const coarse = from + ((to + i - wideApron(own) + 0.5) / (n - 2 * apron)) * mine.size;
-        const along = (coarse - at) / theirs.size;
+        const along = (from + ((start + i) / (n - 2 * apron)) * mine.size - at) / theirs.size;
         if (along < 0 || along > 1) continue;
         const voxel = Math.min(Math.max(side + along * (size - 2 * side) - 0.5, 0), size - 1.001);
-        out.push({ place: to + i, low: Math.floor(voxel), share: voxel - Math.floor(voxel) });
+        out.place[out.count] = to + i;
+        out.low[out.count] = Math.floor(voxel);
+        out.share[out.count] = voxel - Math.floor(voxel);
+        out.count += 1;
       }
       return out;
     };
-    const [xs, ys] = [across(column.to, column.many, 0), across(row.to, row.many, 1)];
-    const { nz } = cloud.cutaway.header;
-    for (let z = 0; z < nz; z += 1) {
-      const layer = Math.min(Math.round(((z + 0.5) * cloud.cutaway.header.step_m[2]) / header.step_m[2] - 0.5), header.nz - 1);
-      for (const y of ys) {
-        for (const x of xs) {
-          const at = 2 * ((layer * header.ny + y.low) * header.nx + x.low);
-          const to = 2 * ((z * height + y.place) * width + x.place);
-          for (let channel = 0; channel < 2; channel += 1) {
-            const [a, b] = [voxels[at + channel], voxels[at + 2 + channel]];
-            const [c, d] = [voxels[at + 2 * header.nx + channel], voxels[at + 2 * header.nx + 2 + channel]];
-            const [south, north] = [a + (b - a) * x.share, c + (d - c) * x.share];
-            all[to + channel] = south + (north - south) * y.share;
-          }
-        }
-      }
+    const xs = across(stripPlaces(column.many), column.to, column.many, 0);
+    const ys = across(stripPlaces(row.many), row.to, row.many, 1);
+    if (!xs.count || !ys.count) return;
+    for (let z = 0; z < own.nz; z += 1) {
+      const layer = Math.min(Math.round(((z + 0.5) * own.step_m[2]) / header.step_m[2] - 0.5), header.nz - 1);
+      blendLayer(all, z * width * height, width, voxels, layer * header.nx * header.ny, header.nx, xs, ys);
     }
   }
 
@@ -2744,7 +2732,7 @@ export function makeCloudsLayer(
    * and map has a number, and a cloud's light keeps those it was made from
    * (`lightFrom`): when one of them comes in, goes or is made again, it no
    * longer matches, and the light is made again too, a few a frame
-   * (`LIGHT_REBAKES`), and on down the row. A cloud is marched as far as
+   * (`cloudsRelit`), and on down the row. A cloud is marched as far as
    * the other clouds' anvils reach into its tile, which is worked out with
    * its light.
    *
@@ -2819,6 +2807,7 @@ export function makeCloudsLayer(
     };
     // Each cloud's wide copy, where the tiles round it are not those it was made from: the ones drawn with none at once, the rest a few a frame.
     let widening = 0;
+    const most = cloudsRelit();
     for (const cloud of held) {
       const beside = [-1, 0, 1].flatMap((north) => [-1, 0, 1].map((east) => (east || north ? near(cloud, east, north) : cloud)));
       const mine = tilePlace(cloud.cutaway.header);
@@ -2834,7 +2823,7 @@ export function makeCloudsLayer(
       });
       const madeOf = beside.map((other, index) => (other ? named(other.cutaway) : others[index].map((far) => named(far.cutaway)).join("+"))).join(",");
       if (cloud.wideFrom === madeOf) continue;
-      if (widening >= LIGHT_REBAKES && (cloud.wide || !wanting.has(cloud))) {
+      if (widening >= most && (cloud.wide || !wanting.has(cloud))) {
         more = true;
         continue;
       }
@@ -3107,7 +3096,7 @@ export function makeCloudsLayer(
       if (!stale(cloud)) continue;
       // One this frame draws with no light at all has it now; the rest a few a frame.
       if (!(wanting.has(cloud) && !made(cloud))) {
-        if (again >= LIGHT_REBAKES) {
+        if (again >= most) {
           more = true;
           continue;
         }

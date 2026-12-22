@@ -42,6 +42,9 @@ export const RAISE_S = 25;
 export const RAISE_MOST_S = 400;
 /** A step up followed by a step down within this long was one too many, seconds. */
 const RAISE_TRIED_S = 20;
+/** Frames too few this long after a step up are its doing, seconds, and then for how long takes it back: seen as a stumble otherwise. */
+const RAISE_FELT_S = 5;
+const SLOW_RAISED_S = 0.4;
 /** How long into a flight its frames begin to count, seconds drawn. */
 export const SETTLE_S = 6;
 /** The least sharpness a flight is drawn at. */
@@ -123,7 +126,8 @@ export class Sharpness {
     if (this.enough > DESCENT_DONE_S) this.descent = null;
     // Frames plenty for a while: whatever was in the way has gone.
     if (this.plenty > 6) this.holdS = HOLD_S;
-    if (this.tooSlow > (smooth ? SLOW_SMOOTH_S : SLOW_S) && this.quality > QUALITY_LEAST && this.held === 0) {
+    const patience = smooth && this.sinceRaised < RAISE_FELT_S ? SLOW_RAISED_S : smooth ? SLOW_SMOOTH_S : SLOW_S;
+    if (this.tooSlow > patience && this.quality > QUALITY_LEAST && this.held === 0) {
       const descent = this.descent ?? { quality: this.quality, fps: this.fps };
       if (this.quality <= descent.quality / 2 && this.fps < descent.fps * HELPED) {
         // Half of it given up for nothing: all of it back, but for what a phone only has while its frames are smooth.
@@ -137,14 +141,17 @@ export class Sharpness {
         // For smoothness alone, no further than where that ends: what is under it is only for keeping the flight moving.
         const floor = this.stops.find((stop) => stop < this.quality - 1e-6) ?? QUALITY_LEAST;
         const step = smooth && this.fps < Math.min(FPS_ROUGH, least) ? 1 : this.fps < least * 0.625 ? 0.3 : 0.15;
-        this.quality = Math.max(floor, this.quality - step);
+        // On the stop itself where it comes to it, not a rounding over it.
+        this.quality = this.quality - step < floor + 1e-6 ? floor : this.quality - step;
         this.raiseS = this.sinceRaised < RAISE_TRIED_S ? Math.min(RAISE_MOST_S, this.raiseS * 2) : RAISE_S;
         this.sinceRaised = Infinity;
         this.sinceLowered = 0;
       }
     } else if (this.plenty > 6 && this.quality < 1 && this.sinceLowered > this.raiseS) {
       // Not straight back to where it was just too much: that only goes round again.
-      this.quality = Math.min(1, this.quality + 0.15);
+      // And no further than the next stop, where the way down would halt.
+      const ceiling = this.stops.findLast((stop) => stop > this.quality + 1e-6) ?? 1;
+      this.quality = ceiling - this.quality < 0.15 + 1e-6 ? ceiling : this.quality + 0.15;
       this.sinceRaised = 0;
     } else {
       return null;
