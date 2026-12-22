@@ -133,11 +133,15 @@ function overPicture(x: number, y: number, left: number, up: number, right: numb
 /** A distance, metres, in nautical miles: for an aircraft a storm's length from where it is going, to the tenth. */
 const miles = (metres: number) => `${(metres / 1852).toFixed(!flightDeck && metres < 18_520 ? 1 : 0)} NM`;
 
+/** The size of what the marks lie over, kept as it changes: asked for between two marks, it has the page laid out anew for each. */
+let marksWidth = 0;
+let marksHeight = 0;
+
 function drawMarks(telemetry: Telemetry): void {
   marks.forEach((element, index) => {
     if (!element) return;
     const seen = telemetry.marks[index];
-    if (!seen || overPicture(seen.x, seen.y, 6, 8, 170, 48, element.parentElement!.clientWidth, element.parentElement!.clientHeight)) {
+    if (!seen || overPicture(seen.x, seen.y, 6, 8, 170, 48, marksWidth, marksHeight)) {
       if (element.style.opacity !== "0") {
         element.style.opacity = "0";
         element.style.pointerEvents = "none";
@@ -146,7 +150,7 @@ function drawMarks(telemetry: Telemetry): void {
     }
     element.style.pointerEvents = "auto";
     const { mark } = seen;
-    element.style.transform = `translate(${(seen.x * element.parentElement!.clientWidth).toFixed(1)}px, ${(seen.y * element.parentElement!.clientHeight).toFixed(1)}px)`;
+    element.style.transform = `translate(${(seen.x * marksWidth).toFixed(1)}px, ${(seen.y * marksHeight).toFixed(1)}px)`;
     // Fainter the further off: the near ones are the ones to read.
     element.style.opacity = seen.inspected ? "1" : (0.92 - 0.5 * Math.min(1, seen.distance / 220_000)).toFixed(2);
     element.classList.toggle("target", seen.target);
@@ -611,7 +615,7 @@ const WARNINGS = {
   <p class="hand-note" bind:this={note} role="tooltip" hidden><b></b><span></span></p>
 
   {#if status.view !== "clean"}
-    <div class="marks">
+    <div class="marks" bind:clientWidth={marksWidth} bind:clientHeight={marksHeight}>
       <!-- Drawn every frame, and nothing to point at: what is under it is the storms' marks and the map. -->
       <canvas class="rays" bind:this={rays} aria-hidden="true"></canvas>
       {#each RADARS as index (index)}

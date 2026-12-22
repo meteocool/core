@@ -37,6 +37,11 @@
  *   all the page's work in a frame (November 2026), on the one thread the
  *   flight has. While flying the terrain tiles are indexed by where they are
  *   once a frame, and each answer is looked up.
+ * - Which tiles are in view. MapLibre works that out for every source every
+ *   time the camera has moved, which in flight is every frame: a sixth of
+ *   the page's work in one (December 2026). On a phone it is worked out ten
+ *   times a second instead (`TILES_EVERY_MS`), and at once when the eye has
+ *   turned far enough for ground to come into view.
  */
 import type { Map as GlMap } from "maplibre-gl";
 
@@ -391,5 +396,90 @@ export function indexDrapes(gl: GlMap, on: boolean): void {
       coords[key] = coord;
     }
     return coords;
+  };
+}
+
+/** Where the eye of a flight is and which way it looks: metres and degrees, its field of view included. */
+export interface TileEye { lon: number; lat: number; height: number; heading: number; pitch: number; roll: number; fov: number }
+
+/** How long a phone keeps to the tiles it last found in view, ms. */
+export const TILES_EVERY_MS = 100;
+/** Unless the eye has turned this far since, degrees: tiles reach further than that past the picture's edge. */
+const TURNED_DEG = 1;
+const ROLLED_DEG = 3;
+/** Or is somewhere else: further than a flight at four times its speed goes meanwhile, degrees of latitude and metres up. */
+const ELSEWHERE_DEG = 0.01;
+const ELSEWHERE_M = 200;
+
+/** Whether the tiles in view are to be worked out afresh for an eye here, `ms` after they were for one there. */
+export function tilesDue(eye: TileEye, was: TileEye | null, ms: number): boolean {
+  if (!was || !(ms >= 0 && ms < TILES_EVERY_MS)) return true;
+  const turn = Math.abs(((eye.heading - was.heading + 540) % 360) - 180);
+  return turn > TURNED_DEG || Math.abs(eye.pitch - was.pitch) > TURNED_DEG || Math.abs(eye.roll - was.roll) > ROLLED_DEG
+    || Math.abs(eye.fov - was.fov) > TURNED_DEG || Math.abs(eye.height - was.height) > ELSEWHERE_M
+    || Math.abs(eye.lat - was.lat) > ELSEWHERE_DEG || Math.abs(eye.lon - was.lon) > ELSEWHERE_DEG * 2;
+}
+
+interface TiledStyle {
+  _updateSources?(transform: unknown): void;
+  tileManagers?: Record<string, { transform?: unknown }>;
+}
+const restedStyles = new WeakMap<TiledStyle, { eye: TileEye; rest(): void }>();
+
+/**
+ * Work out which tiles are in view less often than every frame (see the top
+ * of this file), for an eye that is here now; or (null) every time again.
+ * Called every frame of a flight: a map given another style has it anew.
+ */
+export function restTiles(gl: GlMap, eye: TileEye | null): void {
+  const map = gl as unknown as { style?: TiledStyle; _sourcesDirty?: boolean; triggerRepaint(): void };
+  const { style } = map;
+  if (!style || typeof style._updateSources !== "function") return;
+  const rested = restedStyles.get(style);
+  if (!eye) {
+    rested?.rest();
+    restedStyles.delete(style);
+    return;
+  }
+  if (rested) {
+    rested.eye = eye;
+    return;
+  }
+  const own = style._updateSources;
+  const kept = { eye, rest };
+  let was: TileEye | null = null;
+  let at = 0;
+  let owed: ReturnType<typeof setTimeout> | null = null;
+  const settle = () => {
+    if (owed !== null) clearTimeout(owed);
+    owed = null;
+  };
+  /** MapLibre is told again that there is something to work out: a flight that has stopped draws no frame that would. */
+  function ask(): void {
+    settle();
+    was = null;
+    if (map.style !== style) return;
+    map._sourcesDirty = true;
+    map.triggerRepaint();
+  }
+  function rest(): void {
+    const left = owed !== null;
+    settle();
+    delete style!._updateSources;
+    if (left) ask();
+  }
+  restedStyles.set(style, kept);
+  style._updateSources = function (this: TiledStyle, transform: unknown) {
+    const now = performance.now();
+    if (tilesDue(kept.eye, was, now - at)) {
+      settle();
+      was = kept.eye;
+      at = now;
+      own.call(this, transform);
+      return;
+    }
+    // The tiles held are drawn from where the eye is now all the same.
+    for (const tiles of Object.values(this.tileManagers ?? {})) if (tiles.transform) tiles.transform = transform;
+    owed ??= setTimeout(ask, TILES_EVERY_MS);
   };
 }

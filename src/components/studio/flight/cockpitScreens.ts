@@ -10,9 +10,11 @@
  * changes. The captain's tablet (efbChart.ts) is a few times a second too,
  * and at once when a hand has done something on it; the first officer's
  * (assistantTablet.ts) eight times a second, for its spinner. A canvas not redrawn is not sent to the GPU again either (its
- * `version` stays). The lights are parts of one small picture, taken once
+ * `version` stays). A phone draws them less often and one a frame (`HANDHELD_EVERY`): it
+ * waits some milliseconds for each it sends to the GPU. The lights are parts of one small picture, taken once
  * from the model's own picture of them lit, and are shown or not.
  */
+import { isHandheld } from "../../../lib/gpuBudget";
 import { drawNd, drawPfd } from "./instruments";
 import { drawLowerEcam, drawUpperEcam } from "./ecam";
 import type { EngineReadout } from "./ecam";
@@ -52,16 +54,30 @@ interface Sheet {
   version: number;
 }
 
-function sheet(width: number, height: number, every: number): Sheet {
+/**
+ * A canvas of the cockpit's. With `kept`, one the page keeps in its own
+ * memory rather than the GPU's (`willReadFrequently`): Safari reads a canvas
+ * back to send it to a texture, and waits for the GPU's process to do it.
+ */
+function sheet(width: number, height: number, every: number, kept = false): Sheet {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  return { canvas, context: canvas.getContext("2d"), width, height, every, drawnAt: -Infinity, key: "", version: 0 };
+  return { canvas, context: canvas.getContext("2d", { willReadFrequently: kept }), width, height, every, drawnAt: -Infinity, key: "", version: 0 };
 }
 
 type UvRect = [number, number, number, number];
 
 type SheetName = "pfd" | "nd" | "upper" | "lower" | "isis" | "fcu" | "baro" | "mcduCaptain" | "mcduFo" | "efb" | "foEfb";
+
+/** How often each is redrawn, s: 0 for every frame. */
+const EVERY: Record<SheetName, number> = {
+  pfd: 0, nd: 0, upper: 0.1, lower: 0.5, isis: 1 / 30, fcu: 0.2, baro: 1, mcduCaptain: 0.5, mcduFo: 0.5, efb: 0.25, foEfb: 0.125,
+};
+/** The same on a phone, where the screens are a finger's width and take turns, one a frame. */
+const HANDHELD_EVERY: Record<SheetName, number> = {
+  ...EVERY, pfd: 1 / 25, nd: 1 / 15, upper: 0.25, lower: 1, isis: 1 / 10, fcu: 0.25, efb: 0.5, foEfb: 0.25,
+};
 
 /** What the screens take of the flight besides the telemetry. */
 export interface CockpitInputs {
@@ -83,20 +99,10 @@ const BAR = { top: 256, height: 16, width: 64 };
 export class CockpitScreens {
   /** What the map draws: every screen and light, the same objects throughout, changed in place; the tablet with its `touch`. */
   readonly screens: Array<AircraftScreen & { touch?: ScreenTouch }> = [];
-  private readonly sheets: Record<SheetName, Sheet> = {
-    // The two that every flight had already, at their size.
-    pfd: sheet(320, 320, 0),
-    nd: sheet(320, 320, 0),
-    upper: sheet(320, 286, 0.1),
-    lower: sheet(320, 286, 0.5),
-    isis: sheet(160, 160, 1 / 30),
-    fcu: sheet(860, 60, 0.2),
-    baro: sheet(132, 60, 1),
-    mcduCaptain: sheet(288, 272, 0.5),
-    mcduFo: sheet(288, 272, 0.5),
-    efb: sheet(EFB_WIDTH, EFB_HEIGHT, 0.25),
-    foEfb: sheet(EFB_WIDTH, EFB_HEIGHT, 0.125),
-  };
+  private readonly sheets: Record<SheetName, Sheet>;
+  private readonly turns: boolean;
+  /** Of the sheets due this frame, the one longest overdue, where they take turns. */
+  private next: { late: number; run: () => void } | null = null;
   /** The captain's tablet: its storm map, and what a hand has done on it. */
   private readonly efb = new EfbChart();
   private readonly atlas = sheet(ROWS.width, ROWS.height + BAR.height, Infinity);
@@ -113,18 +119,36 @@ export class CockpitScreens {
   private image: HTMLImageElement | null = null;
   private readonly reducedMotion = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  constructor() {
+  /** `turns`: the sheets take turns, one redrawn a frame, as on a phone. */
+  constructor(turns = isHandheld()) {
+    this.turns = turns;
+    const every = turns ? HANDHELD_EVERY : EVERY;
+    const make = (name: SheetName, width: number, height: number) => sheet(width, height, every[name], turns);
+    this.sheets = {
+      // The two that every flight had already, at their size.
+      pfd: make("pfd", 320, 320),
+      nd: make("nd", 320, 320),
+      upper: make("upper", 320, 286),
+      lower: make("lower", 320, 286),
+      isis: make("isis", 160, 160),
+      fcu: make("fcu", 860, 60),
+      baro: make("baro", 132, 60),
+      mcduCaptain: make("mcduCaptain", 288, 272),
+      mcduFo: make("mcduFo", 288, 272),
+      efb: make("efb", EFB_WIDTH, EFB_HEIGHT),
+      foEfb: make("foEfb", EFB_WIDTH, EFB_HEIGHT),
+    };
     const placed: Array<[CockpitScreen, SheetName]> = [
       ["pfd", "pfd"], ["nd", "nd"], ["foPfd", "pfd"], ["foNd", "nd"], ["upperEcam", "upper"], ["lowerEcam", "lower"],
       ["isis", "isis"], ["fcu", "fcu"], ["baroCaptain", "baro"], ["baroFo", "baro"], ["mcduCaptain", "mcduCaptain"], ["mcduFo", "mcduFo"],
       ["foEfb", "foEfb"],
     ];
     for (const [where, name] of placed) {
-      const screen: AircraftScreen = { source: this.sheets[name].canvas, corners: COCKPIT_SCREENS[where], version: 0 };
+      const screen: AircraftScreen = { source: this.sheets[name].canvas, corners: COCKPIT_SCREENS[where], version: 0, opaque: true };
       this.screens.push(screen);
       this.bound.push([screen, this.sheets[name]]);
     }
-    const tablet = { source: this.sheets.efb.canvas, corners: COCKPIT_SCREENS.efb, version: 0, touch: this.efb };
+    const tablet = { source: this.sheets.efb.canvas, corners: COCKPIT_SCREENS.efb, version: 0, opaque: true, touch: this.efb };
     this.screens.push(tablet);
     this.bound.push([tablet, this.sheets.efb]);
     const part = (rect: TexturePart | null): UvRect | null => rect && [
@@ -208,7 +232,7 @@ export class CockpitScreens {
     const titleShown = flashing || !ecam.masterWarning;
     const upperKey = `${ecam.warnings.map((line) => line.text).join()}|${ecam.memo.map((line) => line.text + line.colour).join()}|${titleShown}`;
     this.redraw("upper", telemetry.time, (context, { width, height }) => (
-      drawUpperEcam(context, width, height, [engine, engine], ecam.warnings, ecam.memo, titleShown)), { key: upperKey, urgent: true });
+      drawUpperEcam(context, width, height, [engine, engine], ecam.warnings, ecam.memo, titleShown)), { key: () => upperKey, urgent: true });
 
     const { sat, tat } = airTemperatures(state.altitude, telemetry.mach);
     const cabin = cabinOf(state.altitude, state.verticalSpeed);
@@ -217,26 +241,26 @@ export class CockpitScreens {
       deltaP: cabin.deltaP, sat, tat, utc: utc(now), grossWeight: GROSS_WEIGHT_KG,
     }));
 
-    const windows = fcuOf({
+    this.readout("fcu", telemetry.time, () => fcuOf({
       ias: telemetry.ias, mach: telemetry.mach, heading: state.heading, altitude: state.altitude,
       verticalSpeed: state.verticalSpeed, held: this.held,
-    });
-    this.redraw("fcu", telemetry.time, (context, { width, height }) => drawFcu(context, width, height, windows), { key: JSON.stringify(windows) });
-    const baro = baroOf(state.altitude);
-    this.redraw("baro", telemetry.time, (context, { width, height }) => drawBaro(context, width, height, baro), { key: baro });
+    }), drawFcu);
+    this.readout("baro", telemetry.time, () => baroOf(state.altitude), drawBaro);
 
     const groundSpeed = telemetry.wind ? overGround(state, telemetry.wind).speed : state.tas * Math.cos((state.flightPath * Math.PI) / 180);
     // The pages count in milliseconds, the scans in seconds.
     const scan = inputs.scan === null ? null : inputs.scan * 1000;
-    const plan = flightPlanPage({ altitude: state.altitude, ias: telemetry.ias, target: telemetry.target, now, scan });
-    this.redraw("mcduCaptain", telemetry.time, (context, { width, height }) => drawMcdu(context, width, height, plan), { key: JSON.stringify(plan) });
-    const progress = progressPage({ altitude: state.altitude, tas: state.tas, groundSpeed, mach: telemetry.mach, fuelUsed: this.fuelUsed });
-    this.redraw("mcduFo", telemetry.time, (context, { width, height }) => drawMcdu(context, width, height, progress), { key: JSON.stringify(progress) });
+    this.readout("mcduCaptain", telemetry.time, () => (
+      flightPlanPage({ altitude: state.altitude, ias: telemetry.ias, target: telemetry.target, now, scan })), drawMcdu);
+    this.readout("mcduFo", telemetry.time, () => (
+      progressPage({ altitude: state.altitude, tas: state.tas, groundSpeed, mach: telemetry.mach, fuelUsed: this.fuelUsed })), drawMcdu);
     this.redraw("efb", telemetry.time, (context) => this.efb.draw(context, telemetry, { warp: status.warp, scan, now, others: inputs.others, airports: airportWorld.charted }), {
-      key: String(this.efb.version), urgent: true,
+      key: () => String(this.efb.version), urgent: true,
     });
     // On the wall clock, not the flight's: the first officer types no faster at four times the speed.
     this.redraw("foEfb", telemetry.time, (context, { width, height }) => drawAssistantTablet(context, width, height, now / 1000));
+    this.next?.run();
+    this.next = null;
 
     // The lights: shown or not, nothing redrawn.
     const loaded = this.atlas.version > 0;
@@ -270,24 +294,47 @@ export class CockpitScreens {
     }
   }
 
+  /** Redraw a sheet of numbers at its turn, if they have changed: what `read` gives, which is asked for only then. */
+  private readout<T>(name: SheetName, time: number, read: () => T, paint: (context: CanvasRenderingContext2D, width: number, height: number, value: T) => void): void {
+    let value: T;
+    this.redraw(name, time, (context, { width, height }) => paint(context, width, height, value), { key: () => JSON.stringify(value = read()) });
+  }
+
   /**
    * Redraw a sheet when it is due, every `every` seconds of its own. With a
    * `key`, what the sheet shows in short: redrawn at once when that changes
-   * (`urgent`), or at its turn and then only if it changed.
+   * (`urgent`), or at its turn and then only if it changed. Where the sheets
+   * take turns, one that is due waits for the end of the frame's drawing,
+   * and is redrawn then if none is longer overdue.
    */
   private redraw(
     name: SheetName, time: number, paint: (context: CanvasRenderingContext2D, size: { width: number; height: number }) => void,
-    { key, urgent = false }: { key?: string; urgent?: boolean } = {},
+    { key, urgent = false }: { key?: () => string; urgent?: boolean } = {},
   ): void {
     const sheet = this.sheets[name];
+    const { context } = sheet;
+    const since = time - sheet.drawnAt;
     // A cut back to the start sets the flight's clock back too.
-    const due = time - sheet.drawnAt >= sheet.every || time < sheet.drawnAt;
-    const changed = key !== undefined && key !== sheet.key;
-    const wanted = key === undefined ? due : urgent ? due || changed : due && changed;
-    if (!wanted || !sheet.context) return;
-    sheet.drawnAt = time;
-    if (key !== undefined) sheet.key = key;
-    paint(sheet.context, sheet);
-    sheet.version += 1;
+    const due = since >= sheet.every || since < 0;
+    if (!context || (!due && !urgent)) return;
+    const shown = key?.() ?? "";
+    const changed = shown !== sheet.key;
+    if (key && !changed && !(urgent && due)) {
+      // Nothing new: looked at again at its next turn.
+      if (due) sheet.drawnAt = time;
+      return;
+    }
+    const run = () => {
+      sheet.drawnAt = time;
+      sheet.key = shown;
+      paint(context, sheet);
+      sheet.version += 1;
+    };
+    if (!this.turns || sheet.version === 0 || (urgent && changed)) {
+      run();
+      return;
+    }
+    const late = since < 0 ? Infinity : since / sheet.every;
+    if (!this.next || late > this.next.late) this.next = { late, run };
   }
 }

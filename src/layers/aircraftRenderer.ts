@@ -208,6 +208,8 @@ export interface AircraftScreen {
   version?: number;
   /** Not drawn this frame: a light that is off, which the model's own picture shows dark. */
   hidden?: boolean;
+  /** Nothing of the picture is see-through: it goes to the GPU as it is, where WebKit otherwise works over every pixel of it first. */
+  opaque?: boolean;
 }
 
 /*
@@ -1553,7 +1555,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const uploaded = new Set<HTMLCanvasElement>();
-    for (const { source, corners, uv, version, hidden } of screens) {
+    for (const { source, corners, uv, version, hidden, opaque } of screens) {
       if (hidden || !source.width || !source.height) continue;
       let held = screenTextures.get(source);
       if (!held) {
@@ -1571,8 +1573,10 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
         || held.width !== source.width || held.height !== source.height;
       if (stale && !uploaded.has(source)) {
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        // A canvas is kept premultiplied: asked for otherwise, it is divided by its alpha, pixel by pixel.
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, opaque === true);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         held.version = version;
         held.width = source.width;
         held.height = source.height;

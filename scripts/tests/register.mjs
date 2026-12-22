@@ -41,6 +41,8 @@ registerHooks({
    * empty production build's: nothing set, not DEV.
    */
   load(url, context, nextLoad) {
+    // Vite gives a picture's address for the picture.
+    if (/\.(svg|png|webp)$/.test(url)) return { format: "module", shortCircuit: true, source: `export default ${JSON.stringify(url)};` };
     const loaded = nextLoad(url, context);
     if (!url.includes("/src/") || loaded.source == null) return loaded;
     const source = String(loaded.source);

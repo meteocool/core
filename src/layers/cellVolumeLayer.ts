@@ -2304,6 +2304,8 @@ export function makeCloudsLayer(
   /** What a scenic sky is lit by, and a number for where its sun stands that no other place of it has had; see `setLight`. */
   let skyLight: SkyLight = { toward: SUN, uniforms: {} };
   let sunId = 0;
+  /** The clouds as they stood when the last of them had its light, and what it was made for; null while there is any to make. See `light`. */
+  let litFor: { band: number; reachId: number; sunId: number; clouds: Array<Pick<Cloud, "cutaway" | "texture" | "side">> } | null = null;
   let lightFrame: WebGLFramebuffer | null = null;
   let detail = 1;
   let colormap = initialColormap;
@@ -2403,6 +2405,7 @@ export function makeCloudsLayer(
     cloud.corners = fitted.corners;
     // Its light is worked out for its box, and widens it for what its neighbours blow in (`light`): again, then.
     cloud.lightFrom = "";
+    litFor = null;
   }
 
   function upload(context: WebGL2RenderingContext, cutaway: Cutaway): WebGLTexture {
@@ -2659,6 +2662,7 @@ export function makeCloudsLayer(
     cloud.light = null;
     cloud.lightFor = 0;
     cloud.lightFrom = "";
+    litFor = null;
     if (context && cloud.wide) context.deleteTexture(cloud.wide);
     cloud.wide = null;
     cloud.wideFrom = "";
@@ -2680,6 +2684,7 @@ export function makeCloudsLayer(
       context.deleteTexture(map.anvil);
     }
     anvilMaps.clear();
+    litFor = null;
   }
 
   /**
@@ -2749,6 +2754,20 @@ export function makeCloudsLayer(
   function light(context: WebGL2RenderingContext, wanting: ReadonlySet<Cloud>, low: number, high: number): void {
     if (scenicSky === null || lightProgram === false) return;
     const band = low * 1000 + high;
+    // As it was when nothing was left to make, as in most frames: working out as much again takes a phone a millisecond or two.
+    if (litFor && litFor.band === band && litFor.reachId === reachId && litFor.sunId === sunId && litFor.clouds.length === clouds.size) {
+      let index = 0;
+      let same = true;
+      for (const { cutaway, texture, side } of clouds.values()) {
+        const was = litFor.clouds[index];
+        index += 1;
+        if (was.cutaway === cutaway && was.texture === texture && was.side === side) continue;
+        same = false;
+        break;
+      }
+      if (same) return;
+    }
+    litFor = null;
     const now = performance.now();
     const held = [...clouds.values()].filter((cloud) => cloud.texture);
     let more = false;
@@ -2841,7 +2860,8 @@ export function makeCloudsLayer(
     };
     const stale = (cloud: Cloud) => !made(cloud) || cloud.lightFrom !== from(cloud);
     if (!making.length && !held.some(stale)) {
-      if (more && map?.getContainer().isConnected) map.triggerRepaint();
+      if (!more) litFor = { band, reachId, sunId, clouds: Array.from(clouds.values(), ({ cutaway, texture, side }) => ({ cutaway, texture, side })) };
+      else if (map?.getContainer().isConnected) map.triggerRepaint();
       return;
     }
     // From the sun's side on: a tile's number east and north, along the sun's way.

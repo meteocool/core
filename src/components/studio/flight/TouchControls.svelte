@@ -218,13 +218,18 @@ function gripShare(): number {
   return leverShare(lever ?? throttle);
 }
 
+/** The heights of the track and the grip, kept as they change: the lever is drawn every frame, and asking then has the page laid out anew. */
+let trackHeight = 0;
+let gripHeight = 0;
+
 function drawLever(): void {
-  if (!leverElement || !grip || !fill) return;
-  const travel = Math.max(1, leverElement.clientHeight - grip.offsetHeight);
+  if (!grip || !fill || !gripHeight) return;
+  const travel = Math.max(1, trackHeight - gripHeight);
   grip.style.transform = `translateY(${(-gripShare() * travel).toFixed(1)}px)`;
   // What the engines are asked for now, behind the grip: the lever leads it by a moment.
-  fill.style.height = `${(leverShare(throttle) * travel + grip.offsetHeight / 2).toFixed(1)}px`;
+  fill.style.height = `${(leverShare(throttle) * travel + gripHeight / 2).toFixed(1)}px`;
 }
+$: if (trackHeight && gripHeight) drawLever();
 
 function leverTo(share: number): void {
   const asked = leverAt(share);
@@ -518,14 +523,14 @@ onDestroy(() => {
   {#if $touchControls}
     <div class="left">
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="lever" class:held={leverFinger !== null} class:reverse={status.reverse} bind:this={leverElement}
+      <div class="lever" class:held={leverFinger !== null} class:reverse={status.reverse} bind:this={leverElement} bind:clientHeight={trackHeight}
         aria-label={$_("studio.flight.touch.throttle")}
         on:pointerdown={leverDown} on:pointermove={leverMove} on:pointerup={leverUp} on:pointercancel={leverUp} on:lostpointercapture={leverUp}>
         <i class="fill" bind:this={fill}></i>
         <i class="notch" style:bottom={`${LEVER_IDLE_REST * 100}%`}></i>
         <span class="idle" style:bottom={`${LEVER_IDLE_REST * 100}%`}>{$_("studio.flight.touch.idle")}</span>
         {#if flightDeck}<span class="rev">{$_("studio.flight.touch.reverse")}</span>{/if}
-        <b class="grip" bind:this={grip}>{$_("studio.flight.touch.throttle_short")}</b>
+        <b class="grip" bind:this={grip} bind:offsetHeight={gripHeight}>{$_("studio.flight.touch.throttle_short")}</b>
         {#if hinting && hintPhase === 1}
           <span class="lever-hint" aria-hidden="true" transition:fade={{ duration: 200 }}><i></i><i></i></span>
         {/if}

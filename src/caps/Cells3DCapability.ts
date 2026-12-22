@@ -32,7 +32,7 @@ import type { NetworkCode } from "../layers/networkHoles";
 import { forgetMaskedTiles, installMaskedProtocol, registerMaskedTiles } from "../layers/maskedTiles";
 import { maskPath } from "../layers/tileMask";
 import { applyTerrain, installTerrainProtocol, isMissingTerrain, VERTICAL_SCALE } from "../layers/terrain";
-import { budgetDrapes, flightFog, indexDrapes, lodCamera, lookedAtHeight } from "../layers/flightGround";
+import { budgetDrapes, flightFog, indexDrapes, lodCamera, lookedAtHeight, restTiles } from "../layers/flightGround";
 import type { TileIndex } from "../lib/tileIndex";
 import { darkTheme, lightTheme } from "../layers/base";
 import { volumeCollection, footprintCollection } from "../lib/cellExtrusions";
@@ -3507,6 +3507,7 @@ export default class Cells3DCapability extends Capability {
       budgetDrapes(gl, null);
       flightFog(gl, false);
       indexDrapes(gl, false);
+      restTiles(gl, null);
       had?.water.remove(gl);
       had?.groundLight.remove(gl);
       had?.airports.remove(gl);
@@ -3572,6 +3573,7 @@ export default class Cells3DCapability extends Capability {
     budgetDrapes(gl, flightDrapeBytes());
     flightFog(gl, true);
     indexDrapes(gl, true);
+    if (isHandheld()) restTiles(gl, { lon, lat, height, heading: looking.heading, pitch, roll: looking.roll, fov: gl.getVerticalFieldOfView() });
     // The map draws nothing nearer than a fiftieth of the way to what it
     // looks at, and a camera at the horizon looks kilometres off: low down
     // the ground under the aircraft would be cut away. Near the ground it

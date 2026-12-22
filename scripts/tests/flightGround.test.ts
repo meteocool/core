@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  LEAST_DRAPE_SIZE, LEAST_LOOK_DOWN_M, drapeBytes, drapeMatrix, drapeSizeWithin, drapesOver, fogDepthRow, fogNear, lodCamera, lookedAtHeight,
+  LEAST_DRAPE_SIZE, LEAST_LOOK_DOWN_M, TILES_EVERY_MS, drapeBytes, drapeMatrix, drapeSizeWithin, drapesOver, fogDepthRow, fogNear, lodCamera,
+  lookedAtHeight, restTiles, tilesDue,
   type TilePlace,
 } from "../../src/layers/flightGround.ts";
 
@@ -172,4 +173,37 @@ test("looking the drapes up finds what trying every one of them does", () => {
     }
   }
   assert.ok(found > 500);
+});
+
+const eye = { lon: 5, lat: 43, height: 4000, heading: 359.8, pitch: 0, roll: 0, fov: 60 };
+
+test("a phone keeps to the tiles in view for a moment, and not past a turn that brings ground into view", () => {
+  assert.ok(tilesDue(eye, null, 0));
+  assert.ok(!tilesDue({ ...eye, lon: 5.0005, heading: 0.2 }, eye, 50));
+  assert.ok(tilesDue(eye, eye, TILES_EVERY_MS));
+  assert.ok(tilesDue({ ...eye, heading: 2 }, eye, 16));
+  assert.ok(tilesDue({ ...eye, pitch: -1.5 }, eye, 16));
+  assert.ok(tilesDue({ ...eye, lat: 44 }, eye, 16));
+});
+
+test("the last look of a flight that stops is caught up with, and its map is left as it was", async () => {
+  let worked = 0;
+  let repaints = 0;
+  const own = function (): void { worked += 1; };
+  const tiles = { transform: "old" as unknown };
+  const style = Object.assign(Object.create({ _updateSources: own }) as { _updateSources(transform: unknown): void }, { tileManagers: { ground: tiles } });
+  const map = { style, _sourcesDirty: false, triggerRepaint: () => { repaints += 1; } };
+  const gl = map as unknown as Parameters<typeof restTiles>[0];
+  restTiles(gl, eye);
+  style._updateSources("one");
+  style._updateSources("two");
+  assert.equal(worked, 1);
+  assert.equal(tiles.transform, "two");
+  await new Promise((resolve) => { setTimeout(resolve, TILES_EVERY_MS + 40); });
+  assert.equal(repaints, 1);
+  assert.ok(map._sourcesDirty);
+  style._updateSources("two");
+  assert.equal(worked, 2);
+  restTiles(gl, null);
+  assert.equal(style._updateSources, own);
 });
