@@ -31,6 +31,7 @@ import type { Vec3 } from "../lib/studio/flight/view";
 import { cloudColour, cloudLight } from "../lib/studio/flight/glass";
 import { BEAM_GLSL, CLOUD_FLASHES } from "../lib/studio/flight/aircraftLights";
 import type { LampsInCloud } from "../lib/studio/flight/aircraftLights";
+import { makeSoftPicture } from "./softPicture";
 
 /** One kind of thing falling past: how many, how long and thick a streak, what colour. */
 interface Fall {
@@ -56,6 +57,8 @@ const ICE: Fall = { count: 3000, box: [60, 40, 30], exposure: 1 / 400, longest: 
 const WISPS = { count: 56, box: [640, 360, 240] as Vec3, size: 110 };
 /** And smaller ones, seen from outside, round the way from the eye to the aircraft: close enough to go past between them. */
 const SHREDS = { count: 64, box: [170, 110, 70] as Vec3, size: 17 };
+/** Both are drawn at this share of the map's size, each way, and laid over it (softPicture.ts). */
+const PATCHES_SHARE = 1 / 3;
 
 /** How long a condensation trail is drawn, metres: as far back as it reads as one from beside the aircraft. */
 const TRAIL_M = 620;
@@ -504,6 +507,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
   const trail = compile(gl, TRAIL_VERTEX, TRAIL_FRAGMENT);
   /* Made when first needed: only a flight with its lights on, in cloud, in the dark, needs it. */
   let glow: WebGLProgram | null = null;
+  const soft = makeSoftPicture(gl, PATCHES_SHARE);
   const flashAt = new Float32Array(CLOUD_FLASHES * 3);
   const flashColour = new Float32Array(CLOUD_FLASHES * 3);
   // Nothing in it: the streaks and the wisps are made from their numbers alone.
@@ -583,12 +587,17 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   };
 
-  /** What goes past the eye: shreds of cloud, and rain, ice and hail in streaks. */
-  const goingPast = (view: WeatherView, modelView: Float32Array, projection: Float32Array) => {
+  /** What goes past the eye: shreds of cloud, and rain, ice and hail in streaks; behind what stands there, where `depth`. */
+  const goingPast = (view: WeatherView, modelView: Float32Array, projection: Float32Array, depth = false) => {
     gl.bindVertexArray(empty);
+    const aside = (view.wisps > 0.01 || view.shreds > 0.01) && soft.begin(depth);
     if (view.wisps > 0.01) patches(view, modelView, projection, WISPS, view.eye, 0.34 * view.wisps);
     // Halfway from the eye to the aircraft, which is where the frame's origin is.
     if (view.shreds > 0.01) patches(view, modelView, projection, SHREDS, view.eye.map((at) => at / 2) as Vec3, 0.5 * view.shreds);
+    if (aside) {
+      soft.end();
+      if (depth) gl.enable(gl.DEPTH_TEST);
+    }
     const speed = Math.hypot(...view.air);
     if (speed > 1) {
       gl.useProgram(streak);
@@ -685,7 +694,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
           gl.enable(gl.DEPTH_TEST);
           gl.depthFunc(gl.LEQUAL);
         }
-        goingPast(view, new Float32Array(view.modelView), new Float32Array(perspective(view.fov, aspect, range[0], range[1])));
+        goingPast(view, new Float32Array(view.modelView), new Float32Array(perspective(view.fov, aspect, range[0], range[1])), depth);
         gl.disable(gl.DEPTH_TEST);
       }
       // The dark blotch a close flash leaves on the eye, over the whole picture.
@@ -703,6 +712,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     dispose() {
       for (const program of [streak, wisp, bolt, wash, blotch, trail, glow]) if (program) gl.deleteProgram(program);
       glow = null;
+      soft.dispose();
       gl.deleteVertexArray(empty);
       gl.deleteVertexArray(boltArray);
       gl.deleteBuffer(boltBuffer);
