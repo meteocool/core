@@ -72,5 +72,21 @@ export const ICE_LOOKS: CloudLooks = {
   [CLOUD_TYPE.THICK_VEIL]: { heaped: 0, closes: 1 },
 };
 
+/**
+ * What a class has drawn of its own, which the deck's two layers have no
+ * look for (cloudDeck.ts `deckLooks`), each 0 to 1: how far high cloud is
+ * `thick`, with no seeing through it, and how far that is an `anvil`, a
+ * storm's top spread out flat with its edge drawn into fibres.
+ */
+export interface CloudDrawn {
+  thick?: number;
+  anvil?: number;
+}
+
+/** What is drawn so by its class's byte; of a class not here, nothing is. */
+export const DRAWN_LOOKS: Readonly<Partial<Record<number, CloudDrawn>>> = {
+  [CLOUD_TYPE.VERY_HIGH]: { thick: 1, anvil: 1 },
+};
+
 /** How far a class is believed over the tops' shape, where a place is all of it. */
 export const TYPE_TRUST = 0.8;

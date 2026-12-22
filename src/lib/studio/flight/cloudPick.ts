@@ -24,7 +24,7 @@ const PICK_STEP = { m: 80, share: 0.012 } as const;
 const PICKED_FROM = { cloud: 0.1, ice: 0.15 } as const;
 
 /** What the deck's sorts of cloud are called (deckShape.ts). */
-export type CloudSort = "stratus" | "stratocumulus" | "cumulus" | "altostratus" | "altocumulus" | "cirrus" | "cirrostratus";
+export type CloudSort = "stratus" | "stratocumulus" | "cumulus" | "altostratus" | "altocumulus" | "cirrus" | "cirrostratus" | "anvil";
 
 /** The satellite's classes of cloud a card names; the rest say nothing of a cloud a top was measured of. */
 export type CloudClass = "very_low" | "low" | "medium" | "high" | "very_high" | "thin_veil" | "mean_veil" | "thick_veil" | "veil_over_cloud" | "fractional";
@@ -44,7 +44,11 @@ const CLASS_NAMES: Readonly<Partial<Record<number, CloudClass>>> = {
 export interface PickedCloud {
   /** The satellite's class, or null where it has none and the sort is all there is to say. */
   type: CloudClass | null;
-  /** What it is drawn as, or cirrus where its class is a veil's however low its top; null for thick high cloud, which is drawn as a veil for want of anything nearer. */
+  /**
+   * What it is drawn as, or cirrus where its class is a veil's however low its top. An anvil where the satellite saw very high
+   * cloud it could not see through, which is drawn as one; null for other thick high cloud, which is drawn as a veil for want of
+   * anything nearer.
+   */
   sort: CloudSort | null;
   /** How high its top is, metres above the sea; null for cloud under a veil, whose top nothing measured. */
   topM: number | null;
@@ -80,9 +84,13 @@ export function cloudOf(deck: CloudDeck, u: number, v: number, altitude: number)
   // Where there is ice the class is the ice's: of the cloud under it, it says something only where the satellite saw that too.
   const type = under && seen !== CLOUD_TYPE.VEIL_OVER_CLOUD ? null : CLASS_NAMES[seen] ?? null;
   const thick = type === "high" || type === "very_high";
+  const drawn = (): CloudSort | null => {
+    if (thick && ice) return type === "very_high" ? "anvil" : null;
+    return cloudSort(topM, [kinds[kind] / 255, kinds[kind + 1] / 255], ice || (!under && isVeil(seen)));
+  };
   return {
     type,
-    sort: thick && ice ? null : cloudSort(topM, [kinds[kind] / 255, kinds[kind + 1] / 255], ice || (!under && isVeil(seen))),
+    sort: drawn(),
     // Under a veil the layer below goes on as high as it is taken to be, not as it was measured.
     topM: under ? null : topM,
   };

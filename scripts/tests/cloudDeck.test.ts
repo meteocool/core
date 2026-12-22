@@ -3,10 +3,10 @@ import test from "node:test";
 import { crc32, deflateSync } from "node:zlib";
 import {
   cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_CIRRUS, DECK_STEP_M, deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
-  deckKinds, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_UNDER_ICE,
+  deckKinds, deckLooks, deckMarks, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_UNDER_ICE,
   deckCredit, deckTiles, deckType, deckZoom,
 } from "../../src/lib/cloudDeck.ts";
-import { CLOUD_TYPE, ICE_LOOKS, TYPE_TRUST, WATER_LOOKS } from "../../src/lib/cloudTypes.ts";
+import { CLOUD_TYPE, DRAWN_LOOKS, ICE_LOOKS, TYPE_TRUST, WATER_LOOKS } from "../../src/lib/cloudTypes.ts";
 import { decodeValuePng } from "../../src/lib/valuePng.ts";
 
 /**
@@ -269,15 +269,65 @@ test("without a type, or where it has no class, the deck is what its tops alone 
   const tops = [mixedSky(size), null, mixedSky(size), null];
   const alone = deckMosaic(tops, size);
   assert.equal(alone.classes, null);
+  assert.equal(alone.looks, null);
   assert.deepEqual(deckMosaic(tops, size, [null, null, null, null]), alone);
   const { classes, ...unclassified } = deckMosaic(tops, size, [new Uint8Array(size * size), null, null, null]);
   assert.ok(classes);
   assert.deepEqual({ ...unclassified, classes: null }, alone);
   // Nor by a class that says nothing the tops do not: clear, opaque, dust, or one not known here.
-  for (const type of [CLOUD_TYPE.CLEAR_SEA, CLOUD_TYPE.LOW, CLOUD_TYPE.MEDIUM, CLOUD_TYPE.VERY_HIGH, CLOUD_TYPE.DUST, CLOUD_TYPE.ASH, 77]) {
+  for (const type of [CLOUD_TYPE.CLEAR_SEA, CLOUD_TYPE.LOW, CLOUD_TYPE.MEDIUM, CLOUD_TYPE.HIGH, CLOUD_TYPE.DUST, CLOUD_TYPE.ASH, 77]) {
     const typed = deckMosaic(tops, size, tops.map((tile) => tile && new Uint8Array(size * size).fill(type)));
     assert.deepEqual({ ...typed, classes: null }, alone, `${type}`);
   }
+  // A class with a look of its own leaves the tops and the sorts as they are, and says where it is beside them.
+  for (const type of Object.keys(DRAWN_LOOKS).map(Number)) {
+    const typed = deckMosaic(tops, size, tops.map((tile) => tile && new Uint8Array(size * size).fill(type)));
+    assert.ok(typed.looks, `${type}`);
+    assert.deepEqual({ ...typed, classes: null, looks: null }, alone, `${type}`);
+  }
+});
+
+test("a storm's top the satellite could not see through is thick ice cloud and an anvil, as far as the ice cloud there is of it", () => {
+  const size = 32;
+  // Ice cloud at 9.6 km over the west half, low cloud over the east; the north half of both a storm's top by its class.
+  const ice = new Uint8Array(size * size * 2);
+  for (let at = 0; at < size * size; at += 1) if (at % size < size / 2) ice.set([150, 255], at * 2);
+  const classes = new Uint8Array(size * size).map((_, at) => (at < (size * size) / 2 ? CLOUD_TYPE.VERY_HIGH : CLOUD_TYPE.THIN_VEIL));
+  const looks = deckLooks(classes, ice, size)!;
+  const kindSize = size / DECK_KIND_TEXELS;
+  const at = (column: number, row: number) => [...looks.slice((row * kindSize + column) * 4, (row * kindSize + column) * 4 + 4)];
+  assert.deepEqual(at(1, 1), [255, 255, 0, 0]);
+  assert.deepEqual(at(1, 6), [0, 0, 0, 0], "a veil is drawn as a veil");
+  // A place with no ice cloud takes what the ice cloud beside it is: smoothed between the two, the cloud's edge is as thick as its middle.
+  assert.deepEqual(at(4, 1), [255, 255, 0, 0]);
+  assert.deepEqual(at(6, 1), [0, 0, 0, 0]);
+  // Of a class that has no look, or with no ice cloud for one to be of, there is nothing to look up.
+  assert.equal(deckLooks(new Uint8Array(size * size).fill(CLOUD_TYPE.THICK_VEIL), ice, size), null);
+  assert.equal(deckLooks(classes, new Uint8Array(size * size * 2), size), null);
+});
+
+test("a ray is told where the deck has looks, at every level, with all that a texel's range takes in", () => {
+  const size = 64;
+  const kindSize = size / DECK_KIND_TEXELS;
+  const looks = new Uint8Array(kindSize * kindSize * 4);
+  looks[(5 * kindSize + 9) * 4 + 1] = 200;
+  const marks = deckMarks(looks, kindSize, size);
+  assert.deepEqual(marks.map((level) => level.length), deckRanges(new Uint8Array(size * size * 2), size).map((level) => level.length / 2));
+  let width = size;
+  for (const level of marks) {
+    const wide = size / width;
+    for (let at = 0; at < width * width; at += 1) {
+      const [x, y] = [(at % width) * wide, Math.floor(at / width) * wide];
+      // How far the texel is from the square that has the look, in texels of the deck.
+      const [left, top] = [9 * DECK_KIND_TEXELS, 5 * DECK_KIND_TEXELS];
+      const off = Math.max(left - (x + wide - 1), x - (left + DECK_KIND_TEXELS - 1), top - (y + wide - 1), y - (top + DECK_KIND_TEXELS - 1), 0);
+      // Marked over the square, the squares beside it, and as far round those as a range reaches; nowhere well past that.
+      if (off <= DECK_KIND_TEXELS + DECK_RANGE_SPREAD * wide) assert.equal(level[at], 255, `${width} ${x} ${y}`);
+      if (off > DECK_KIND_TEXELS + (DECK_RANGE_SPREAD + 1) * wide * 2) assert.equal(level[at], 0, `${width} ${x} ${y}`);
+    }
+    width = Math.max(1, width >> 1);
+  }
+  assert.ok(deckMarks(new Uint8Array(kindSize * kindSize * 4), kindSize, size).every((level) => level.every((byte) => byte === 0)));
 });
 
 test("a class takes the deck's sort of cloud towards its own, as far as it is believed", () => {

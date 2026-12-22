@@ -463,7 +463,8 @@
           "altostratus": "Altostratus",
           "altocumulus": "Altocumulus",
           "cirrus": "Cirrus",
-          "cirrostratus": "Cirrostratus"
+          "cirrostratus": "Cirrostratus",
+          "anvil": "Storm top or anvil"
         },
         "thick": "Thick high cloud",
         "type": {

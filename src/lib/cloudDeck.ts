@@ -17,7 +17,7 @@
  * is; the tops still say where there is cloud and how high. Drawing it is layers/scenicPass.ts,
  * fetching it lib/studio/flight/cloudCover.ts.
  */
-import { CLOUD_TYPE, CLOUD_TYPE_ENCODING, ICE_LOOKS, isHigh, TYPE_TRUST, WATER_LOOKS, type CloudLooks } from "./cloudTypes";
+import { CLOUD_TYPE, CLOUD_TYPE_ENCODING, DRAWN_LOOKS, ICE_LOOKS, isHigh, TYPE_TRUST, WATER_LOOKS, type CloudLooks } from "./cloudTypes";
 import { deepestZoom, hasTile, type TileIndex } from "./tileIndex";
 
 /** The tiles' encoding this reads: a frame in another is not drawn. */
@@ -244,6 +244,8 @@ export interface CloudDeck {
   kindSize: number;
   /** The satellite's class at each texel (cloudTypes.ts), a byte each, 0 where it has none; null for a deck of tops alone. */
   classes: Uint8Array | null;
+  /** What the classes have drawn of their own, place by place, `kindSize` square: `deckLooks`; null where they have nothing. */
+  looks: Uint8Array | null;
   /** What its sources' licences ask to be shown wherever it is drawn. */
   credit: string;
 }
@@ -303,7 +305,8 @@ export function deckMosaic(
   const under = classes ? lowerTops(texels, ice, classes, width) : null;
   underIce(texels, ice, width);
   if (classes && under) underVeil(texels, ice, classes, width, under);
-  return { texels, ice, size: width, highestM: highest * DECK_STEP_M, cirrusM: veils ? veil / veils : 0, kinds, iceKinds, kindSize, classes };
+  const looks = classes ? deckLooks(classes, ice, width) : null;
+  return { texels, ice, size: width, highestM: highest * DECK_STEP_M, cirrusM: veils ? veil / veils : 0, kinds, iceKinds, kindSize, classes, looks };
 }
 
 /** The class tiles put together as the tops are, a byte a texel; null where not one of them came. */
@@ -551,6 +554,84 @@ export function deckKinds(
     }
   }
   return { kinds, kindSize };
+}
+
+/**
+ * What the satellite's classes have drawn of their own (cloudTypes.ts
+ * `DRAWN_LOOKS`): for each `DECK_KIND_TEXELS` square of the deck, four bytes.
+ * The first is how far the ice cloud there is thick, 0 a veil as its top
+ * alone has it and 255 cloud nothing is seen through; the second how far that
+ * is a storm's anvil. Both are shares of the square's ice cloud, not of the
+ * square: at a cloud's edge it is as thick as inside it, and a square with
+ * none takes what those round it have, so that smoothed between squares the
+ * edge does not thin away. The last two are kept for what is no cloud.
+ *
+ * Null where no class has anything to draw: the deck is then drawn as it was
+ * without them, and nothing looks this up.
+ */
+export function deckLooks(classes: Uint8Array, ice: Uint8Array, size: number): Uint8Array | null {
+  if (!classes.some((type) => DRAWN_LOOKS[type] !== undefined)) return null;
+  const kindSize = Math.max(1, Math.floor(size / DECK_KIND_TEXELS));
+  // Of each square: how thick its ice cloud is, how far an anvil, and how many texels of it there are.
+  const sums = new Float32Array(kindSize * kindSize * 3);
+  const covered = DECK_KIND_TEXELS * kindSize;
+  for (let y = 0; y < covered; y += 1) {
+    for (let x = 0; x < covered; x += 1) {
+      const at = y * size + x;
+      if (ice[at * 2 + 1] === 0) continue;
+      const into = (Math.floor(y / DECK_KIND_TEXELS) * kindSize + Math.floor(x / DECK_KIND_TEXELS)) * 3;
+      const drawn = DRAWN_LOOKS[classes[at]];
+      sums[into] += drawn?.thick ?? 0;
+      sums[into + 1] += drawn?.anvil ?? 0;
+      sums[into + 2] += 1;
+    }
+  }
+  const looks = new Uint8Array(kindSize * kindSize * 4);
+  let any = false;
+  for (let row = 0; row < kindSize; row += 1) {
+    for (let column = 0; column < kindSize; column += 1) {
+      const own = (row * kindSize + column) * 3;
+      let [thick, anvil, count] = [sums[own], sums[own + 1], sums[own + 2]];
+      if (!count) {
+        for (let r = Math.max(row - 1, 0); r <= Math.min(row + 1, kindSize - 1); r += 1) {
+          for (let c = Math.max(column - 1, 0); c <= Math.min(column + 1, kindSize - 1); c += 1) {
+            const from = (r * kindSize + c) * 3;
+            thick += sums[from];
+            anvil += sums[from + 1];
+            count += sums[from + 2];
+          }
+        }
+      }
+      if (!count) continue;
+      const into = (row * kindSize + column) * 4;
+      looks[into] = Math.round((255 * thick) / count);
+      looks[into + 1] = Math.round((255 * anvil) / count);
+      any ||= looks[into] > 0 || looks[into + 1] > 0;
+    }
+  }
+  return any ? looks : null;
+}
+
+/**
+ * Where the deck's looks are to be looked up at all: for each level of
+ * `deckRanges`, a byte a texel, 255 where a square of `deckLooks` the texel
+ * stands for, or one of those round it as far as its range reaches, has
+ * anything, and 0 elsewhere. A ray asks it where it asks for its range, and
+ * looks nothing more up where the answer is none.
+ */
+export function deckMarks(looks: Uint8Array, kindSize: number, size: number): Uint8Array[] {
+  const marked = new Uint8Array(size * size * 2);
+  for (let row = 0; row < kindSize; row += 1) {
+    for (let column = 0; column < kindSize; column += 1) {
+      const at = (row * kindSize + column) * 4;
+      if (!looks[at] && !looks[at + 1] && !looks[at + 2] && !looks[at + 3]) continue;
+      // And the squares beside it: smoothed, a look reaches into them.
+      const [top, left] = [Math.max(row - 1, 0) * DECK_KIND_TEXELS, Math.max(column - 1, 0) * DECK_KIND_TEXELS];
+      const [bottom, right] = [Math.min((row + 2) * DECK_KIND_TEXELS, size), Math.min((column + 2) * DECK_KIND_TEXELS, size)];
+      for (let y = top; y < bottom; y += 1) marked.fill(255, (y * size + left) * 2, (y * size + right) * 2);
+    }
+  }
+  return deckRanges(marked, size).map((level) => level.filter((_, at) => at % 2 === 0));
 }
 
 /** How many texels round each, at every level of `deckRanges`, its range takes in. */

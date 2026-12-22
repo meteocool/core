@@ -51,7 +51,13 @@ test("a click away from the cloud, or on what is in front of it, finds none", ()
 });
 
 test("thick high cloud is not called cirrus, though it is drawn as a veil", () => {
-  assert.deepEqual(cloudOf(deckOf(150, CLOUD_TYPE.VERY_HIGH), 0.5, 0.5, 9000), { type: "very_high", sort: null, topM: 150 * DECK_STEP_M });
+  assert.deepEqual(cloudOf(deckOf(150, CLOUD_TYPE.HIGH), 0.5, 0.5, 9000), { type: "high", sort: null, topM: 150 * DECK_STEP_M });
+});
+
+test("very high cloud the satellite could not see through is a storm's top or its anvil, as it is drawn", () => {
+  assert.deepEqual(cloudOf(deckOf(150, CLOUD_TYPE.VERY_HIGH), 0.5, 0.5, 9000), { type: "very_high", sort: "anvil", topM: 150 * DECK_STEP_M });
+  // With its top in the layer of water it is drawn as the cloud its top makes it, and called that.
+  assert.equal(cloudOf(deckOf(100, CLOUD_TYPE.VERY_HIGH), 0.5, 0.5, 6000)?.sort, "altostratus");
 });
 
 test("cloud under a veil has no top measured", () => {
@@ -93,5 +99,5 @@ test("every class and sort a card can show has its words", () => {
     if (picked.type) assert.ok(type[picked.type], picked.type);
     if (picked.sort) assert.ok(sort[picked.sort], picked.sort);
   }
-  assert.deepEqual(Object.keys(sort).length, 7);
+  assert.deepEqual(Object.keys(sort).length, 8);
 });
