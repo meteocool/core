@@ -24,7 +24,8 @@ export type CellsEvent = Schemas["CellsRefresh"];
  * `vil`, the reflectivity at a height `cappi2km` to `cappi8km`), the United States' own of those
  * (`us_colmax`, `us_echotop18`, `us_vil`), DWD's DMAX (`dmax`), or the satellite's cloud tops and
  * cover (`cloudtop`, `cloudcover`; the United States' `us_cloudtop`, `us_cloudcover`) and what kind of
- * cloud it is (`cloudtype`, `cloudphase`); refetch only that frame.
+ * cloud it is (`cloudtype`, `cloudphase`; the United States' `us_cloudtype`, `us_cloudphase`); refetch
+ * only that frame.
  */
 export type NetworkEvent = Schemas["NetworkRefresh"];
 /** What shares the `network` event without being a country's own composite: each one frame, refetched by its route. */
@@ -32,6 +33,7 @@ export const SHARED_NETWORK_EVENTS = [
   "eu", "colmax", "echotop18", "echotop45", "echotop50", "vil",
   "cappi2km", "cappi3km", "cappi5km", "cappi8km", "dmax", "us_colmax", "us_echotop18", "us_vil",
   "cloudtop", "cloudcover", "cloudtype", "cloudphase", "us_cloudtop", "us_cloudcover",
+  "us_cloudtype", "us_cloudphase",
 ] as const satisfies readonly NetworkEvent["network"][];
 /** One of the national networks with a composite of their own, the United States' included: none of `SHARED_NETWORK_EVENTS`. */
 export type CountryNetwork = Exclude<NetworkEvent["network"], (typeof SHARED_NETWORK_EVENTS)[number]>;

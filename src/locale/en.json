@@ -488,7 +488,7 @@
         },
         "top": "Top at {metres} m ({feet} ft)",
         "top_hidden": "Top hidden by the veil above",
-        "measured": "Kind measured by EUMETSAT; name estimated",
+        "measured": "Kind from satellite measurements; name estimated",
         "estimated": "Estimated from the shape of the cloud tops"
       },
       "traffic": {
