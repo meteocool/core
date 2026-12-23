@@ -1147,6 +1147,8 @@
       "photo_alt": "Radar {name}",
       "photo_credit": "Foto: {author}",
       "none": "Tento radar zatím nemá popis.",
+      "unavailable_title": "Tento radar nelze otevřít",
+      "unavailable": "meteocool nenabízí vlastní měření tohoto radaru: déšť a vítr, které měří v každé elevaci své antény. To, co vidí, může být přesto součástí radarové mapy.",
       "how": "Jak radar funguje",
       "how_sub": "Jak radary snímají oblohu a jak z toho meteocool vytváří své mapy",
       "sources": "Zdroje",

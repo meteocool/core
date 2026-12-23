@@ -1147,6 +1147,8 @@
       "photo_alt": "Le radar de {name}",
       "photo_credit": "Photo : {author}",
       "none": "Ce radar n'a pas encore de description.",
+      "unavailable_title": "Ce radar ne peut pas être ouvert",
+      "unavailable": "meteocool ne propose pas les balayages propres à ce radar : la pluie et le vent qu'il mesure à chaque élévation de son antenne. Ce qu'il voit peut tout de même faire partie de la carte radar.",
       "how": "Comment fonctionne le radar",
       "how_sub": "Comment les radars sondent le ciel et comment meteocool en tire ses cartes",
       "sources": "Sources",

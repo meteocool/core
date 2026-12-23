@@ -1147,6 +1147,8 @@
       "photo_alt": "Radar {name}",
       "photo_credit": "Zdjęcie: {author}",
       "none": "Ten radar nie ma jeszcze opisu.",
+      "unavailable_title": "Tego radaru nie można otworzyć",
+      "unavailable": "meteocool nie udostępnia własnych pomiarów tego radaru: deszczu i wiatru, które mierzy na każdej elewacji anteny. To, co widzi, może mimo to być częścią mapy radarowej.",
       "how": "Jak działa radar",
       "how_sub": "Jak radary skanują niebo i jak meteocool tworzy z tego swoje mapy",
       "sources": "Źródła",
