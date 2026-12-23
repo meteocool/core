@@ -18,7 +18,7 @@ import type { CountryNetwork } from "../api/events";
  * its MRMS mosaic. Iceland has none.
  */
 export const NOWCAST_DOMAINS: readonly CountryNetwork[] = [
-  "ch", "fr", "cz", "pl", "be", "sk", "lt", "ee", "hr", "dk", "nl", "fi", "se", "no", "ie", "hu", "mt", "at", "ro", "us",
+  "ch", "fr", "cz", "pl", "be", "sk", "lt", "ee", "hr", "dk", "nl", "fi", "se", "no", "ie", "hu", "mt", "at", "ro", "es", "us",
 ];
 
 /** The `products` value that asks for the runs. */

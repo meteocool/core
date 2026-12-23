@@ -36,10 +36,11 @@ const BUDAPEST_VIEW = "/?layer=radar&latLonZ=47.50000,19.04000,10.00";
 const REYKJAVIK_VIEW = "/?layer=radar&latLonZ=64.15000,-21.94000,10.00";
 const VALLETTA_VIEW = "/?layer=radar&latLonZ=35.90000,14.51000,10.00";
 const BUCHAREST_VIEW = "/?layer=radar&latLonZ=44.43000,26.10000,10.00";
+const MADRID_VIEW = "/?layer=radar&latLonZ=40.42000,-3.70000,10.00";
 
 for (const [where, view] of [
   ["Budapest", BUDAPEST_VIEW], ["Reykjavik", REYKJAVIK_VIEW], ["Valletta", VALLETTA_VIEW],
-  ["Bucharest", BUCHAREST_VIEW],
+  ["Bucharest", BUCHAREST_VIEW], ["Madrid", MADRID_VIEW],
 ] as const) {
   test(`over ${where}, nothing says there is no radar`, async ({ page }) => {
     await openRadar(page, view);

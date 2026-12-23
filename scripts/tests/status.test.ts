@@ -245,6 +245,15 @@ test("Romania's radar is on screen from Timișoara to Constanța, and no neighbo
   }
 });
 
+test("Spain's radar is on screen over Barcelona, Mallorca and Porto, and not over Lisbon", () => {
+  const spain = component("radar", "down", "es");
+  for (const [lat, lon, seen] of [[41.39, 2.17, true], [39.57, 2.65, true], [41.15, -8.61, true], [38.72, -9.3, false]] as const) {
+    const view: Extent4326 = [lon - 0.1, lat - 0.05, lon + 0.1, lat + 0.05];
+    assert.equal(inView(spain, view, STATUS_COVERAGE), seen, `${lat}, ${lon}`);
+    assert.equal(inView(component("radar", "down", "fr"), view, STATUS_COVERAGE), false, `France at ${lat}, ${lon}`);
+  }
+});
+
 test("a neighbour's radar down at the edge of the screen is no headline", () => {
   // Over 8°E to 10.8°E, Poland's ground is the eastern fifth of it.
   const view: Extent4326 = [6, 48, 10.8, 50];

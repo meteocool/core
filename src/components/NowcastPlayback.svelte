@@ -54,6 +54,7 @@ import {
   dwdCoverageInv,
   dwdRadarExtent4326,
   eeRadarExtent4326,
+  esRadarExtent4326,
   fiRadarExtent4326,
   frRadarExtent4326,
   hrRadarExtent4326,
@@ -285,6 +286,7 @@ const europeRadarExtents4326 = [
   mtRadarExtent4326,
   atRadarExtent4326,
   roRadarExtent4326,
+  esRadarExtent4326,
 ];
 $: radarExtents4326 = $unitedStatesServed ? [...europeRadarExtents4326, usRadarExtent4326] : europeRadarExtents4326;
 

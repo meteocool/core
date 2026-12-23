@@ -51,6 +51,7 @@ export const maltaMetAttribution = `© ${link("https://maltametoffice.com/", "Ma
 /** Austria's one radar, run by its weather service with the radar's maker. */
 export const geosphereAttribution = `© ${link("https://data.hub.geosphere.at/en/dataset/radar_volumen_hochficht-v1-5min", "GeoSphere Austria, Meteopress")}`;
 export const anmAttribution = `© ${link("https://www.meteoromania.ro/", "ANM")}`;
+export const aemetAttribution = `© ${link("https://www.aemet.es/", "AEMET")}`;
 /**
  * The United States and southern Canada: NOAA's NEXRAD radars, through the
  * National Weather Service, and NSSL's MRMS mosaic of them and of Environment
@@ -114,6 +115,7 @@ export const ATTRIBUTION_ORDER = [
   maltaMetAttribution,
   geosphereAttribution,
   anmAttribution,
+  aemetAttribution,
   noaaAttribution,
   blitzortungAttribution,
   imprintAttribution,

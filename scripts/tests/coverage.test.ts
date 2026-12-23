@@ -8,14 +8,15 @@ import {
   atBordersNearDwd, atExclusiveCoverage, atRadarExtent, beBordersNearDwd, beExclusiveCoverage, beRadarExtent,
   chBorders, chExclusiveCoverage, chRadarExtent, czBordersNearDwd, czExclusiveCoverage, czRadarExtent,
   dkBordersNearDwd, dkExclusiveCoverage, dkRadarExtent, dwdCoverageInv, eeBordersNearDwd, eeExclusiveCoverage,
-  eeRadarExtent, fiBordersNearDwd, fiExclusiveCoverage, fiRadarExtent, frBordersNearDwd, frExclusiveCoverage,
-  frRadarExtent, hrBordersNearDwd, hrExclusiveCoverage, hrRadarExtent, huBordersNearDwd, huExclusiveCoverage,
-  huRadarExtent, ieBordersNearDwd, ieExclusiveCoverage, ieRadarExtent, isBordersNearDwd, isExclusiveCoverage,
-  isRadarExtent, ltBordersNearDwd, ltExclusiveCoverage, ltRadarExtent, mtBordersNearDwd, mtExclusiveCoverage,
-  mtRadarExtent, nlBordersNearDwd, nlExclusiveCoverage, nlRadarExtent, noBordersNearDwd, noExclusiveCoverage,
-  noRadarExtent, plBordersNearDwd, plExclusiveCoverage, plRadarExtent, radarCoverageInv, roBordersNearDwd,
-  roExclusiveCoverage, roRadarExtent, seBordersNearDwd, seExclusiveCoverage, seRadarExtent, skBordersNearDwd,
-  skExclusiveCoverage, skRadarExtent, usBordersNearDwd, usExclusiveCoverage, usRadarExtent,
+  eeRadarExtent, esBordersNearDwd, esExclusiveCoverage, esRadarExtent, fiBordersNearDwd, fiExclusiveCoverage,
+  fiRadarExtent, frBordersNearDwd, frExclusiveCoverage, frRadarExtent, hrBordersNearDwd, hrExclusiveCoverage,
+  hrRadarExtent, huBordersNearDwd, huExclusiveCoverage, huRadarExtent, ieBordersNearDwd, ieExclusiveCoverage,
+  ieRadarExtent, isBordersNearDwd, isExclusiveCoverage, isRadarExtent, ltBordersNearDwd, ltExclusiveCoverage,
+  ltRadarExtent, mtBordersNearDwd, mtExclusiveCoverage, mtRadarExtent, nlBordersNearDwd, nlExclusiveCoverage,
+  nlRadarExtent, noBordersNearDwd, noExclusiveCoverage, noRadarExtent, plBordersNearDwd, plExclusiveCoverage,
+  plRadarExtent, radarCoverageInv, roBordersNearDwd, roExclusiveCoverage, roRadarExtent, seBordersNearDwd,
+  seExclusiveCoverage, seRadarExtent, skBordersNearDwd, skExclusiveCoverage, skRadarExtent, usBordersNearDwd,
+  usExclusiveCoverage, usRadarExtent,
 } from "../../src/layers/extents.ts";
 
 /**
@@ -43,6 +44,7 @@ const NETWORKS = [
   { code: "mt", extent: mtRadarExtent, coverage: mtExclusiveCoverage, hole: mtBordersNearDwd },
   { code: "at", extent: atRadarExtent, coverage: atExclusiveCoverage, hole: atBordersNearDwd },
   { code: "ro", extent: roRadarExtent, coverage: roExclusiveCoverage, hole: roBordersNearDwd },
+  { code: "es", extent: esRadarExtent, coverage: esExclusiveCoverage, hole: esBordersNearDwd },
   { code: "us", extent: usRadarExtent, coverage: usExclusiveCoverage, hole: usBordersNearDwd },
 ];
 
@@ -136,6 +138,7 @@ test("the wash is open over every network's radars and drawn where none reaches"
     Copenhagen: at(55.68, 12.57), Helsinki: at(60.17, 24.94), Tromsø: at(69.65, 18.96), Riga: at(56.95, 24.11),
     Zagreb: at(45.81, 15.98), Kiruna: at(67.86, 20.23), "the Baltic north-east of Gotland": at(57.68, 20.30),
     Budapest: at(47.50, 19.04), Linz: at(48.31, 14.29), "the Niedere Tauern": at(47.29, 13.93),
+    Madrid: at(40.42, -3.70), Palma: at(39.57, 2.65), Porto: at(41.15, -8.61), Tangier: at(35.77, -5.80),
     Bucharest: at(44.43, 26.10), Sibiu: at(45.80, 24.15), Chișinău: at(47.01, 28.86), Sofia: at(42.70, 23.32),
     Reykjavik: at(64.15, -21.94), Akureyri: at(65.68, -18.09), Höfn: at(64.25, -15.21),
     Valletta: at(35.90, 14.51), Catania: at(37.50, 15.09), Lampedusa: at(35.50, 12.61),
@@ -146,7 +149,7 @@ test("the wash is open over every network's radars and drawn where none reaches"
   for (const [name, point] of Object.entries(open)) assert.ok(!washed(point), `${name} is washed`);
   const none = {
     Manchester: at(53.48, -2.24), Birmingham: at(52.49, -1.89), Glasgow: at(55.86, -4.25),
-    Madrid: at(40.42, -3.70), Odesa: at(46.48, 30.72), Skopje: at(42.00, 21.43),
+    Lisbon: at(38.72, -9.14), Algiers: at(36.75, 3.06), "Las Palmas": at(28.10, -15.40), Odesa: at(46.48, 30.72), Skopje: at(42.00, 21.43),
     Tórshavn: at(62.01, -6.77), Palermo: at(38.12, 13.36), Tripoli: at(32.89, 13.19),
     // MRMS's grid reaches past its radars' circles, which are all the wash opens.
     "the middle of the Gulf": at(24.63, -87.50), "Mexico City": at(19.43, -99.13), Anchorage: at(61.22, -149.90),

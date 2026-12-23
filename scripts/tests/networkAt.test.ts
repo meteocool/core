@@ -134,6 +134,16 @@ const INSIDE: Place[] = [
   ["Cluj-Napoca", 46.77, 23.59, "ro", "Bobohalma 67"],
   ["Sibiu", 45.80, 24.15, "ro", "Bobohalma 63"],
   ["Satu Mare", 47.79, 22.88, "ro", "Napkor 77 is nearer, Oradea 105"],
+  ["Madrid", 40.42, -3.70, "es", "Torrejón de Velasco 27"],
+  ["Seville", 37.39, -5.98, "es", "El Castillo de las Guardas 46"],
+  ["Málaga", 36.72, -4.42, "es", "Alhaurín el Grande 24"],
+  ["Palma", 39.57, 2.65, "es", "Llucmajor 24"],
+  ["Barcelona", 41.39, 2.17, "es", "Gelida 24"],
+  ["Bilbao", 43.26, -2.93, "es", "Maruri-Jatabe 17"],
+  ["Zaragoza", 41.65, -0.89, "es", "Perdiguera 30"],
+  ["Valencia", 39.47, -0.38, "es", "Fortuna 151"],
+  ["A Coruña", 43.36, -8.41, "es", "Cerceda 23"],
+  ["Perpignan", 42.70, 2.90, "fr", "Opoul 24"],
 ];
 
 test("inside its own borders a network draws, though another's radar is nearer", () => {
@@ -185,9 +195,12 @@ const BEYOND: Place[] = [
   ["Douglas", 54.15, -4.48, "ie", "Dublin 141"],
   ["Liverpool", 53.41, -2.98, "ie", "Dublin 217"],
   ["Andorra la Vella", 42.51, 1.52, "fr", "Opoul and Toulouse 119"],
-  ["Barcelona", 41.39, 2.17, "fr", "Opoul 179; Spain is dormant"],
-  ["Bilbao", 43.26, -2.93, "fr", "Momuy 192"],
-  ["Zaragoza", 41.65, -0.89, "fr", "Momuy 221"],
+  ["Porto", 41.15, -8.61, "es", "Guadramiro 179"],
+  ["Coimbra", 40.21, -8.43, "es", "Guadramiro 187"],
+  ["Faro", 37.02, -7.93, "es", "El Castillo de las Guardas 160"],
+  ["Tangier", 35.77, -5.80, "es", "Alhaurín el Grande 139"],
+  ["Gibraltar", 36.14, -5.35, "es", "Alhaurín el Grande 81"],
+  ["Oran", 35.70, -0.63, "es", "Níjar 181"],
   ["Ragusa", 36.93, 14.73, "mt", "Gudja 122"],
   ["Catania", 37.50, 15.09, "mt", "Gudja 191"],
   ["Lampedusa", 35.50, 12.61, "mt", "Gudja 173"],
@@ -212,18 +225,15 @@ test("on a seam between two networks' radars the nearer one draws", () => {
   assert.deepEqual(drawnAt(SEAMS), expected(SEAMS));
 });
 
-/** Where no network draws: past every radar, or reached only by a dormant network's (Spain's). */
+/** Where no network draws: past every radar. */
 const NONE: Place[] = [
   ["Manchester", 53.48, -2.24, undefined, "Dublin 266"],
   ["Birmingham", 52.49, -1.89, undefined, "Dublin 311, Jabbeke 371"],
   ["Glasgow", 55.86, -4.25, undefined, "Dublin 300"],
   ["Cardiff", 51.48, -3.18, undefined, "Dublin 301, Plabennec 348"],
-  ["Madrid", 40.42, -3.70, undefined],
-  ["Seville", 37.39, -5.98, undefined],
-  ["Málaga", 36.72, -4.42, undefined],
-  ["Palma", 39.57, 2.65, undefined],
-  ["Gibraltar", 36.14, -5.35, undefined],
-  ["Tangier", 35.77, -5.80, undefined],
+  ["Lisbon", 38.72, -9.14, undefined, "Sierra de Fuentes 259"],
+  ["Algiers", 36.75, 3.06, undefined, "Llucmajor 293"],
+  ["Las Palmas", 28.10, -15.40, undefined],
   ["Odesa", 46.48, 30.72, undefined, "Bârnova 246"],
   ["Skopje", 42.00, 21.43, undefined, "Craiova 324"],
   ["Tórshavn", 62.01, -6.77, undefined, "Bjólfur 510"],
@@ -232,7 +242,7 @@ const NONE: Place[] = [
   ["Tunis", 36.81, 10.18, undefined, "Gudja 399"],
 ];
 
-test("where only a dormant network's radars reach, or none, no network draws", () => {
+test("where no radar reaches, no network draws", () => {
   assert.deepEqual(drawnAt(NONE), expected(NONE));
 });
 
@@ -267,11 +277,12 @@ test("Ireland's nowcast covers Ireland's ground", () => {
   }
 });
 
-test("the nowcast covers the ground of Hungary, Malta, Austria and Romania", () => {
+test("the nowcast covers the ground of Hungary, Malta, Austria, Romania and Spain", () => {
   for (const [, lat, lon, network] of [
     ["Budapest", 47.50, 19.04, "hu"], ["Szeged", 46.25, 20.15, "hu"],
     ["Valletta", 35.90, 14.51, "mt"], ["Ragusa", 36.93, 14.73, "mt"], ["Linz", 48.31, 14.29, "at"],
     ["Bucharest", 44.43, 26.10, "ro"], ["Chișinău", 47.01, 28.86, "ro"],
+    ["Madrid", 40.42, -3.70, "es"], ["Palma", 39.57, 2.65, "es"],
   ] as const) {
     assert.equal(networkAt(lat, lon), network);
     assert.equal(drawnByAny(NOWCAST_DOMAINS, fromLonLat([lon, lat])), true);

@@ -16,10 +16,10 @@ import type OlMap from "ol/Map";
 import { blitzortungAttribution, dwdAttribution } from "./attributions";
 import {
   atExclusiveCoverage, beExclusiveCoverage, chExclusiveCoverage, czExclusiveCoverage, dkExclusiveCoverage,
-  dwdCoverageInv, dwdRadarExtent, eeExclusiveCoverage, fiExclusiveCoverage, frExclusiveCoverage, hrExclusiveCoverage,
-  huExclusiveCoverage, ieExclusiveCoverage, isExclusiveCoverage, ltExclusiveCoverage, mtExclusiveCoverage,
-  nlExclusiveCoverage, noExclusiveCoverage, plExclusiveCoverage, radarCoverageInv, roExclusiveCoverage,
-  seExclusiveCoverage, skExclusiveCoverage, usExclusiveCoverage, usRadarExtent,
+  dwdCoverageInv, dwdRadarExtent, eeExclusiveCoverage, esExclusiveCoverage, fiExclusiveCoverage, frExclusiveCoverage,
+  hrExclusiveCoverage, huExclusiveCoverage, ieExclusiveCoverage, isExclusiveCoverage, ltExclusiveCoverage,
+  mtExclusiveCoverage, nlExclusiveCoverage, noExclusiveCoverage, plExclusiveCoverage, radarCoverageInv,
+  roExclusiveCoverage, seExclusiveCoverage, skExclusiveCoverage, usExclusiveCoverage, usRadarExtent,
 } from "./extents";
 import { nowcastCoverage, onForecastStep, unitedStatesServed } from "../stores";
 import type { CountryNetwork } from "../api/events";
@@ -185,6 +185,7 @@ const NOWCAST_GROUND: Record<CountryNetwork, number[][][]> = {
   mt: mtExclusiveCoverage,
   at: atExclusiveCoverage,
   ro: roExclusiveCoverage,
+  es: esExclusiveCoverage,
   us: usExclusiveCoverage,
 };
 

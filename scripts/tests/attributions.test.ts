@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  anmAttribution, ATTRIBUTION_ORDER, blitzortungAttribution, chmiAttribution, dhmzAttribution, dmiAttribution,
-  dwdAttribution, fmiAttribution, geosphereAttribution, hungaroMetAttribution, icelandicMetAttribution,
-  imgwAttribution, imprintAttribution, kaurAttribution, knmiAttribution, lhmtAttribution, maltaMetAttribution,
-  metEireannAttribution, meteoSwissAttribution, metNorwayAttribution, noaaAttribution, orderAttributions,
-  osmAttribution, protomapsAttribution, rmiVmmAttribution, satelliteAttribution, shmuAttribution, smhiAttribution,
+  aemetAttribution, anmAttribution, ATTRIBUTION_ORDER, blitzortungAttribution, chmiAttribution, dhmzAttribution,
+  dmiAttribution, dwdAttribution, fmiAttribution, geosphereAttribution, hungaroMetAttribution,
+  icelandicMetAttribution, imgwAttribution, imprintAttribution, kaurAttribution, knmiAttribution, lhmtAttribution,
+  maltaMetAttribution, metEireannAttribution, meteoSwissAttribution, metNorwayAttribution, noaaAttribution,
+  orderAttributions, osmAttribution, protomapsAttribution, rmiVmmAttribution, satelliteAttribution, shmuAttribution,
+  smhiAttribution,
 } from "../../src/layers/attributions.ts";
 
 /**
@@ -165,10 +166,19 @@ test("Romania's entry names ANM and both ways its data comes, and says it is cha
   assert.match(romania, /Modified/);
 });
 
-test("Hungary, Iceland, Malta, Austria and Romania are credited after MET Norway and before NOAA", () => {
+test("Spain's entry names AEMET and its terms, and says it is changed and not endorsed", () => {
+  const spain = radarEntry("Spain");
+  assert.match(spain, /AEMET \(Agencia Estatal de Meteorolog&iacute;a\)/);
+  assert.match(spain, /href="https:\/\/www\.aemet\.es\/es\/nota_legal"/);
+  assert.match(spain, /CC BY 4\.0/);
+  assert.match(spain, /Modified/);
+  assert.match(spain, /does not endorse/);
+});
+
+test("Hungary, Iceland, Malta, Austria, Romania and Spain are credited after MET Norway and before NOAA", () => {
   const inOrder = [
     metNorwayAttribution, hungaroMetAttribution, icelandicMetAttribution, maltaMetAttribution, geosphereAttribution,
-    anmAttribution, noaaAttribution,
+    anmAttribution, aemetAttribution, noaaAttribution,
   ];
   assert.deepEqual(orderAttributions(inOrder.toReversed()), inOrder);
 });

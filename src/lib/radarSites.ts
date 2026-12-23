@@ -42,7 +42,7 @@ const ESTONIAN = { lowestDeg: 0.5, rangeKm: 249.9 };
 // Met Éireann's sites do not share one reach either: Shannon's files stop at 248.5 km.
 const IRISH = { lowestDeg: 0.5 };
 const CROATIAN = { lowestDeg: 0.5, rangeKm: 249.8 };
-// AEMET's files run to 250 km, Llucmajor's and Sierra de Fuentes' to 249, and Maruri-Jatabe's Doppler sweeps to 120.
+// AEMET's files run to 250 km, Llucmajor's and Sierra de Fuentes' to 249. Maruri-Jatabe's lowest tilt is 1.4 degrees, to 120.
 const SPANISH = { lowestDeg: 0.5, rangeKm: 250 };
 // DMI's long-range task, the one drawn: 475 bins of 500 m.
 const DANISH = { lowestDeg: 0.5, rangeKm: 238 };
@@ -173,7 +173,7 @@ export const RADAR_SITES: Record<string, RadarSite> = {
   espdg: { name: "Perdiguera", lat: 41.73399, lon: -0.54594, heightM: 835.0, ...SPANISH },
   essft: { name: "Sierra de Fuentes", lat: 39.42883, lon: -6.28528, heightM: 667.0, ...SPANISH, rangeKm: 249 },
   essls: { name: "Salas", lat: 43.46252, lon: -6.3021, heightM: 932.0, ...SPANISH },
-  essse: { name: "Maruri-Jatabe", lat: 43.40333, lon: -2.84194, heightM: 625.0, ...SPANISH, rangeKm: 120 },
+  essse: { name: "Maruri-Jatabe", lat: 43.40333, lon: -2.84194, heightM: 625.0, ...SPANISH, lowestDeg: 1.4, rangeKm: 120 },
   estjv: { name: "Torrejón de Velasco", lat: 40.17592, lon: -3.71368, heightM: 717.0, ...SPANISH },
 
   dkbor: { name: "Bornholm", lat: 55.11275, lon: 14.887517, heightM: 171.0, ...DANISH },

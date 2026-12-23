@@ -22,6 +22,7 @@ const FLAGS: Record<string, Shape> = {
   de: { stripes: "h", colours: ["#000000", "#dd0000", "#ffce00"] },
   dk: { cross: "#ffffff", field: "#c8102e" },
   ee: { stripes: "h", colours: ["#0072ce", "#000000", "#ffffff"] },
+  es: { stripes: "h", colours: ["#aa151b", "#f1bf00", "#f1bf00", "#aa151b"] },
   fi: { cross: "#002f6c", field: "#ffffff" },
   fr: { stripes: "v", colours: ["#0055a4", "#ffffff", "#ef4135"] },
   hr: { stripes: "h", colours: ["#ff0000", "#ffffff", "#171796"] },

@@ -1,8 +1,8 @@
 import {
   atBordersNearDwd, beBordersNearDwd, chBorders, czBordersNearDwd, dkBordersNearDwd, eeBordersNearDwd,
-  fiBordersNearDwd, frBordersNearDwd, hrBordersNearDwd, huBordersNearDwd, ieBordersNearDwd, isBordersNearDwd,
-  ltBordersNearDwd, mtBordersNearDwd, nlBordersNearDwd, noBordersNearDwd, plBordersNearDwd, roBordersNearDwd,
-  seBordersNearDwd, skBordersNearDwd, usBordersNearDwd,
+  esBordersNearDwd, fiBordersNearDwd, frBordersNearDwd, hrBordersNearDwd, huBordersNearDwd, ieBordersNearDwd,
+  isBordersNearDwd, ltBordersNearDwd, mtBordersNearDwd, nlBordersNearDwd, noBordersNearDwd, plBordersNearDwd,
+  roBordersNearDwd, seBordersNearDwd, skBordersNearDwd, usBordersNearDwd,
 } from "./extents";
 import { maskPath } from "./tileMask";
 import type { NetworkEvent } from "../api/events";
@@ -56,6 +56,7 @@ export const HOLES = ([
   ["mt", mtBordersNearDwd],
   ["at", atBordersNearDwd],
   ["ro", roBordersNearDwd],
+  ["es", esBordersNearDwd],
   // Empty: the United States is an ocean from any DWD radar.
   ["us", usBordersNearDwd],
 ] as [NetworkCode, number[][][]][]).map(([code, rings]) => ({ code, ...maskPath(rings) }));

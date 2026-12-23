@@ -552,6 +552,16 @@ export function fetchRomanianRadar(nanobar?: Progress) {
   );
 }
 
+/** The most recent Spanish reflectivity composite; `optional` for the reason Switzerland's is. */
+export function fetchSpanishRadar(nanobar?: Progress) {
+  return request(
+    nanobar,
+    "/v3/radar/spain",
+    () => apiClient.GET("/v3/radar/spain", {}),
+    { optional: true },
+  );
+}
+
 /**
  * The most recent composite of the United States: NOAA's MRMS mosaic, a
  * frame every four minutes, its tiles to zoom 7. `optional` for the reason
