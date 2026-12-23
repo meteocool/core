@@ -487,7 +487,7 @@ onDestroy(() => observer?.disconnect());
           <span class="ends" bind:this={ends}>
             {@render tiltControl(view, chosenTilt)}
             {#if urgent}
-              {@const sentence = say($_, noteSentence(urgent.kind, dealiaser))}
+              {@const sentence = say($_, noteSentence(urgent.kind))}
               <button type="button" class="disc note" class:warn={urgent.warn}
                 aria-haspopup="dialog" aria-expanded={sheetOpen} title={sentence} aria-label={sentence}
                 on:click={(event) => openSheet(event.currentTarget)}>

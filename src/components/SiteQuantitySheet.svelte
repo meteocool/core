@@ -196,7 +196,7 @@ onMount(() => {
             {/if}
             {#if chosen}
               {#each notes as note (note.kind)}
-                {@const sentence = noteSentence(note.kind, view.dealiaser)}
+                {@const sentence = noteSentence(note.kind)}
                 <span class="note" class:warn={note.warn} id="{uid}-note-{note.kind}">{$_(sentence.key, { values: sentence.values })}</span>
               {/each}
             {/if}

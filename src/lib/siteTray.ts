@@ -118,7 +118,10 @@ export function noteBadge(kind: NoteKind, dealiaser: string | null): { text: Mes
   }
 }
 
-/** A note written out whole, as the sheet and a phone's disc say it. */
-export function noteSentence(kind: NoteKind, dealiaser: string | null): Message {
-  return noteBadge(kind, dealiaser).title;
+/**
+ * A note written out whole, as the sheet and a phone's disc say it. That a
+ * sweep was dealiased is said plainly; what dealiased it is the badge's title.
+ */
+export function noteSentence(kind: NoteKind): Message {
+  return noteBadge(kind, null).title;
 }

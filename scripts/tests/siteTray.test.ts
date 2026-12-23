@@ -108,9 +108,10 @@ test("a sweep still loading keeps the last one's notes, but not that there was n
 test("a badge says a note short and its title whole; the sheet says it whole", () => {
   assert.deepEqual(noteBadge("not_dealiased", null), { text: { key: "site.not_dealiased_badge" }, title: { key: "site.not_dealiased" } });
   assert.deepEqual(noteBadge("failed", null), { text: { key: "site.failed" }, title: { key: "site.failed" } });
-  assert.deepEqual(noteSentence("none", null), { key: "site.none" });
-  assert.deepEqual(noteSentence("dealiased", "an unfolder 1.0"), { key: "site.dealiased_by", values: { dealiaser: "an unfolder 1.0" } });
-  assert.deepEqual(noteSentence("dealiased", null), { key: "site.dealiased" });
+  assert.deepEqual(noteSentence("none"), { key: "site.none" });
+  // What dealiased a sweep is the badge's title, not the sheet's sentence.
+  assert.deepEqual(noteBadge("dealiased", "an unfolder 1.0").title, { key: "site.dealiased_by", values: { dealiaser: "an unfolder 1.0" } });
+  assert.deepEqual(noteSentence("dealiased"), { key: "site.dealiased" });
 });
 
 /** The English catalogue, looked up along the dots of a key. */
