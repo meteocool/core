@@ -1,7 +1,8 @@
 /**
- * The light round a storm a flight sees through: its core is laid over
- * whatever cloud is in front of it (scenicPass.ts), and this says that it is
- * shown there and does not stand there. A thin bright line along the core's
+ * The light round a storm a flight sees through, where it stands behind other
+ * cloud: its core is laid over whatever is in front of it (scenicPass.ts),
+ * and this says that it is shown there and does not stand there. A storm in
+ * plain sight has none, its core is where it is seen to be. A thin bright line along the core's
  * outline with a glow outside it, and a pulse that runs round it.
  *
  * Drawn from the picture the core is in, over the map, in three steps:
@@ -21,6 +22,12 @@
  * beginning and no end round a closed shape, so there is no seam in it; and
  * by that of the storm drawn out as wide as it is tall, or it would rush past
  * the far ends of one that is long and low.
+ *
+ * Whether it is behind other cloud is asked of the clouds' own picture, which
+ * says how much of each point is cloud well in front of the storm
+ * (cellVolumeLayer's `fragWay`): kept beside the shape and blurred with it,
+ * and added up over the whole of it, so the light is round all of the storm or
+ * none, and comes and goes smoothly as the storm goes behind and comes out.
  */
 import type { OutlineMoment, Surround } from "../lib/studio/flight/outline";
 import { compile } from "./cellVolumeLayer";
@@ -43,10 +50,43 @@ const SHAPE_FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vAt;
 uniform sampler2D uPicture;
+uniform sampler2D uFront;  // the clouds' own picture of how far off they are
+uniform bool uKnown;       // whether there is one
 out vec4 colour;
 void main() {
   // The core's own edge is thin and soft: all of it that is seen at all is in.
-  colour = vec4(smoothstep(0.03, 0.15, texture(uPicture, vAt).a), 0.0, 0.0, 1.0);
+  float shape = smoothstep(0.03, 0.15, texture(uPicture, vAt).a);
+  vec4 front = uKnown ? texture(uFront, vAt) : vec4(0.0, 0.0, 1.0, 0.0);
+  // The flight deck covers it there (cockpitMask.ts): nothing of it is seen, hidden or not.
+  float seen = front.a > 0.99 && front.r <= 0.0 ? 0.0 : shape;
+  // The core, how much of it is hidden, and how much of it that is known of.
+  colour = vec4(shape, seen * front.b, seen, 1.0);
+}`;
+
+/**
+ * How much of the storm is behind other cloud, 0 to 1, where the light begins to
+ * come up and where it is all there; and at how many places each way that is looked for.
+ */
+const HIDDEN_FROM = "0.35";
+const HIDDEN_ALL = "0.65";
+const PLACES = 24;
+
+const LIGHT_VERTEX = `#version 300 es
+precision highp float;
+uniform highp sampler2D uPicture;
+uniform vec4 uRound;
+out vec2 vAt;
+flat out float vHidden;
+void main() {
+  vAt = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(vAt * 2.0 - 1.0, 0.0, 1.0);
+  vec2 low = clamp(uRound.xy - 0.5 * uRound.zw, 0.0, 1.0), high = clamp(uRound.xy + 0.5 * uRound.zw, 0.0, 1.0);
+  vec2 sum = vec2(0.0);
+  for (int i = 0; i < ${PLACES * PLACES}; i += 1) {
+    vec2 at = (vec2(i % ${PLACES}, i / ${PLACES}) + 0.5) / ${PLACES}.0;
+    sum += textureLod(uPicture, mix(low, high, at), 0.0).gb;
+  }
+  vHidden = sum.y > 0.0 ? smoothstep(${HIDDEN_FROM}, ${HIDDEN_ALL}, sum.x / sum.y) : 0.0;
 }`;
 
 const BLUR_FRAGMENT = `#version 300 es
@@ -56,19 +96,21 @@ uniform sampler2D uPicture;
 uniform vec2 uStep;
 out vec4 colour;
 void main() {
-  float sum = 0.0, all = 0.0;
+  vec3 sum = vec3(0.0);
+  float all = 0.0;
   for (int i = -${BLUR * 3}; i <= ${BLUR * 3}; i += 1) {
     float weight = exp(-0.5 * float(i * i) / ${BLUR * BLUR}.0);
-    sum += weight * texture(uPicture, vAt + float(i) * uStep).r;
+    sum += weight * texture(uPicture, vAt + float(i) * uStep).rgb;
     all += weight;
   }
-  colour = vec4(sum / all, 0.0, 0.0, 1.0);
+  colour = vec4(sum / all, 1.0);
 }`;
 
 /** The glow is a deep blue and the line nearly white: the clouds behind are white by day and black by night, and it has to show on both. */
 const LIGHT_FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vAt;
+flat in float vHidden;
 uniform sampler2D uPicture;
 uniform vec4 uRound;    // the storm's middle, and how wide and tall it is, 0 to 1 across the picture
 uniform float uShown;
@@ -78,6 +120,7 @@ out vec4 colour;
 const vec3 GLOW = vec3(0.16, 0.62, 1.0);
 const vec3 LINE = vec3(0.89, 0.98, 1.0);
 void main() {
+  if (vHidden <= 0.0) discard;
   vec2 texel = 1.0 / vec2(textureSize(uPicture, 0));
   float at = texture(uPicture, vAt).r;
   if (at < 0.012) discard;
@@ -99,26 +142,28 @@ void main() {
   float glow = away > 0.0 ? pow(at / ${LINE_AT}, mix(1.5, 0.7, pulse)) : exp(away / mix(4.0, 9.0, pulse));
   glow *= mix(0.3, 0.95, pulse);
   float alpha = line + glow * (1.0 - line);
-  colour = vec4(LINE * line + GLOW * glow * (1.0 - line), alpha) * uShown;
+  colour = vec4(LINE * line + GLOW * glow * (1.0 - line), alpha) * uShown * vHidden;
 }`;
 
 export interface StormOutline {
   /**
    * Over the map, which is `width` by `height`: round what is in `picture`,
-   * as large as the map whatever its own size, where the storm is `round`.
+   * as large as the map whatever its own size, where the storm is `round`, as
+   * far as `front` has other cloud before it: the clouds' picture of how far
+   * off they are, null where there is none and the light is there regardless.
    * Leaves the map's framebuffer bound, and blending on as the clouds are laid.
    */
-  draw(picture: WebGLTexture, round: Surround, width: number, height: number, moment: OutlineMoment): void;
+  draw(picture: WebGLTexture, front: WebGLTexture | null, round: Surround, width: number, height: number, moment: OutlineMoment): void;
   dispose(): void;
 }
 
 /** Null where this machine will not have it: the core is there without. */
 export function makeStormOutline(context: WebGL2RenderingContext): StormOutline | null {
   const programs: WebGLProgram[] = [];
-  const link = (fragment: string): WebGLProgram => {
+  const link = (fragment: string, vertex = VERTEX): WebGLProgram => {
     const program = context.createProgram()!;
     programs.push(program);
-    context.attachShader(program, compile(context, context.VERTEX_SHADER, VERTEX));
+    context.attachShader(program, compile(context, context.VERTEX_SHADER, vertex));
     context.attachShader(program, compile(context, context.FRAGMENT_SHADER, fragment));
     context.linkProgram(program);
     if (!context.getProgramParameter(program, context.LINK_STATUS)) throw new Error(context.getProgramInfoLog(program) ?? "the outline would not link");
@@ -126,7 +171,7 @@ export function makeStormOutline(context: WebGL2RenderingContext): StormOutline 
   };
   let shape: WebGLProgram, blur: WebGLProgram, light: WebGLProgram;
   try {
-    [shape, blur, light] = [SHAPE_FRAGMENT, BLUR_FRAGMENT, LIGHT_FRAGMENT].map(link);
+    [shape, blur, light] = [link(SHAPE_FRAGMENT), link(BLUR_FRAGMENT), link(LIGHT_FRAGMENT, LIGHT_VERTEX)];
   } catch (error) {
     console.warn("The light round a storm would not compile", error);
     for (const program of programs) context.deleteProgram(program);
@@ -152,7 +197,7 @@ export function makeStormOutline(context: WebGL2RenderingContext): StormOutline 
     const made = [0, 1].map(() => {
       const texture = context.createTexture()!;
       context.bindTexture(context.TEXTURE_2D, texture);
-      context.texStorage2D(context.TEXTURE_2D, 1, context.R8, width, height);
+      context.texStorage2D(context.TEXTURE_2D, 1, context.RGBA8, width, height);
       for (const filter of [context.TEXTURE_MIN_FILTER, context.TEXTURE_MAG_FILTER]) context.texParameteri(context.TEXTURE_2D, filter, context.LINEAR);
       for (const axis of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T]) context.texParameteri(context.TEXTURE_2D, axis, context.CLAMP_TO_EDGE);
       const framebuffer = context.createFramebuffer()!;
@@ -167,7 +212,7 @@ export function makeStormOutline(context: WebGL2RenderingContext): StormOutline 
   };
 
   return {
-    draw(picture, round, width, height, moment) {
+    draw(picture, front, round, width, height, moment) {
       if (moment.shown <= 0) return;
       const { clientWidth, clientHeight } = context.canvas as HTMLCanvasElement;
       const [across, up] = [clientWidth || width, clientHeight || height];
@@ -184,7 +229,13 @@ export function makeStormOutline(context: WebGL2RenderingContext): StormOutline 
         context.uniform1i(uniform(program, "uPicture"), 0);
       };
       pass(shape, picture, into[0]);
+      context.activeTexture(context.TEXTURE1);
+      context.bindTexture(context.TEXTURE_2D, front);
+      context.uniform1i(uniform(shape, "uFront"), 1);
+      context.uniform1i(uniform(shape, "uKnown"), front ? 1 : 0);
       context.drawArrays(context.TRIANGLES, 0, 3);
+      context.bindTexture(context.TEXTURE_2D, null);
+      context.activeTexture(context.TEXTURE0);
       for (const [from, onto, step] of [[0, 1, [1 / wide, 0]], [1, 0, [0, 1 / tall]]] as const) {
         pass(blur, textures[from], into[onto]);
         context.uniform2f(uniform(blur, "uStep"), step[0], step[1]);

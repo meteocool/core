@@ -2,7 +2,7 @@
  * What a scenic sky draws besides its clouds' shape (cellVolumeLayer's
  * `ScenicPass`): its sun, the smaller picture its clouds are drawn in
  * before they are laid over the map, the core of a storm seen through,
- * over its cloud and with a light round it (stormOutline.ts), and the
+ * over its cloud and, where other cloud hides it, with a light round it (stormOutline.ts), and the
  * satellite's cloud deck they stand in.
  *
  * Studio's flight has such a sky and brings this with it: the storm layer
@@ -23,11 +23,12 @@ import { flightLight, SUN_TONE_GLSL } from "../lib/studio/flight/light";
 import type { NightLight } from "../lib/studio/flight/night";
 import { followed, outlineAt, surround, type Surround } from "../lib/studio/flight/outline";
 import { flightSettings } from "../lib/studio/flight/settings";
+import { STYLE_FIELD } from "../lib/cloudStyle";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
 import { get } from "svelte/store";
 import { cockpitMask } from "./cockpitMask";
-import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, WEAVE_WAY_GLSL, type Mat4, type ScenicPass } from "./cellVolumeLayer";
+import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, WEAVE_WAY_GLSL, CORE_FRONT_GLSL, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
 import { makeEyePass, type EyePass } from "./eyePass";
 import { makeNightPass, type NightPass } from "./nightPass";
@@ -154,6 +155,17 @@ void main() {
  */
 const CORE = { from: 40, band: 6, full: 14, perKm: "0.7", least: "0.25", most: "0.94" } as const;
 
+/**
+ * How far in front of a core the cloud it stands in reaches, looked for back
+ * along the ray from where that meets it: every `stepKm`, for `most` steps at
+ * the most, up to `clearKm` of air with no echo a cloud is drawn from. What is
+ * nearer than that is another cloud. A storm's rain can lie tens of kilometres
+ * deep before its core, and is no less the storm that is looked at. Its tile
+ * ends sooner than its cloud does now and then, and what is past that is not
+ * known: `beyondKm` more are taken to be its own.
+ */
+const OWN = { stepKm: "1.5", most: 40, clearKm: "4.5", beyondKm: "15.0" } as const;
+
 const CORE_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler3D;
@@ -174,7 +186,10 @@ uniform float uWeight;
 uniform vec2 uDepthRange;
 uniform vec2 uAt;
 uniform float uReach;
-out vec4 colour;
+uniform float uWayKm;      // what one of clip space's w is worth, km
+layout(location = 0) out vec4 colour;
+layout(location = 1) out vec4 way;   // how far off the cloud it stands in begins, as the clouds say it (fragWay)
+${WEAVE_WAY_GLSL}
 
 vec3 unproject(vec2 ndc, float z) {
   vec4 p = uInverse * vec4(ndc, z, 1.0);
@@ -243,6 +258,33 @@ void main() {
   float alpha = (1.0 - exp(-through * uWeight * ${CORE.perKm})) * mix(${CORE.least}, ${CORE.most}, strength);
   vec3 paint = texture(uRamp, vec2(clamp((strongest + 32.0) / 96.0, 0.0, 1.0), 0.5)).rgb;
   colour = vec4(paint * alpha, alpha);
+  if (uWayKm <= 0.0) {
+    way = vec4(0.0);
+    return;
+  }
+  float kmPerT = length(direction * uExtentKm);
+  float edge = first, clear = 0.0, more = 0.0;
+  for (int i = 1; i <= ${OWN.most}; i += 1) {
+    float t = first - float(i) * ${OWN.stepKm} / kmPerT;
+    vec3 p = origin + direction * t;
+    if (t <= 0.0) break;
+    if (p != clamp(p, 0.0, 1.0)) {
+      // Out of the tile, by its side or by its top: over that there is no more of it.
+      more = p.z > 1.0 ? 0.0 : ${OWN.beyondKm};
+      break;
+    }
+    vec2 raw = texture(uVolume, p).rg;
+    if (raw.g > 0.5 && raw.r * 255.0 / uDbzScale + uDbzFloor > ${STYLE_FIELD.sky.floor.toFixed(1)}) {
+      edge = t;
+      clear = 0.0;
+    } else {
+      clear += ${OWN.stepKm};
+      if (clear >= ${OWN.clearKm}) break;
+    }
+  }
+  // Told in clip space's w, which grows evenly along the ray.
+  float edgeW = (uForward * vec4(origin + direction * (edge - more / kmPerT), 1.0)).w;
+  way = vec4(wayKept(edgeW * uWayKm) * alpha, alpha, 0.0, alpha);
 }`;
 
 /*
@@ -566,6 +608,7 @@ const DECK_BEFORE_UNIT = 4;
 const DECK_WAY_UNIT = 5;
 /** And for its looks: one the storms have nothing on either. */
 const DECK_LOOK_UNIT = 13;
+const DECK_CORE_UNIT = 14;
 /** Over how much either side of how far off a storm is the deck goes from in front of it to behind it: of how far that is, and km. */
 const MEETS = { share: "0.04", km: "0.15" } as const;
 /**
@@ -625,6 +668,7 @@ uniform vec2 uHazeM;       // how high the deck's dust reaches, and its ash, met
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 way;
 ${WEAVE_WAY_GLSL}
+${CORE_FRONT_GLSL}
 /*
  * The storms this ray meets, premultiplied, and between how far off and how
  * far, km, the deck goes from in front of them to behind them. What the ray
@@ -633,10 +677,12 @@ ${WEAVE_WAY_GLSL}
  * end. With none met, all of it is in front.
  */
 vec4 storm = vec4(0.0);
-float stormWay = 0.0;
+float stormWay = 0.0, stormFront = 0.0;
+// Nearer than this, as wayKept has it, cloud is in front of the core of a storm seen through: how much is kept beside how far off it is.
+float frontAt = 0.0;
 vec2 meets = vec2(1e9, 2e9);
-struct Gathered { vec4 paint; float way; };
-Gathered nearer = Gathered(vec4(0.0), 0.0), beyond = Gathered(vec4(0.0), 0.0);
+struct Gathered { vec4 paint; float way; float front; };
+Gathered nearer = Gathered(vec4(0.0), 0.0, 0.0), beyond = Gathered(vec4(0.0), 0.0, 0.0);
 
 // How much of what is behind it the deck hides, storms or none.
 float deckHides() {
@@ -950,6 +996,7 @@ void lay(inout Gathered onto, float a, vec3 aColour, float aAt, vec3 aHit, float
   vec4 clip = uForward * vec4(a > 0.0 && (b <= 0.0 || aAt <= bAt) ? aHit : bHit, 1.0);
   float open = 1.0 - onto.paint.a;
   onto.way += open * both * wayKept(clip.w * uWayKm);
+  if (wayKept(clip.w * uWayKm) < frontAt) onto.front += open * both;
   if (deckHides() < 0.25) {
     gl_FragDepth = mix(uDepthRange.x, uDepthRange.y, clamp(0.5 + 0.5 * clip.z / clip.w, 0.0, 1.0));
   }
@@ -986,10 +1033,13 @@ void layHaze(vec3 from, vec3 to, float fromM, float toM, float lengthM, float aw
   if (deckHides() <= 0.0) gl_FragDepth = mix(uDepthRange.x, uDepthRange.y, clamp(0.5 + 0.5 * clip.z / clip.w, 0.0, 1.0));
   float open = 1.0 - nearer.paint.a, share = shareOf(hides, 1.0 - behind);
   nearer.way += open * share * wayKept(clip.w * uWayKm);
+  bool before = wayKept(clip.w * uWayKm) < frontAt;
+  if (before) nearer.front += open * share;
   nearer.paint += open * share * vec4(colour, 1.0);
   open = 1.0 - beyond.paint.a;
   share = shareOf(hides, behind);
   beyond.way += open * share * wayKept(clip.w * uWayKm);
+  if (before) beyond.front += open * share;
   beyond.paint += open * share * vec4(colour, 1.0);
 }
 // All the hazes of a stretch, by the deck's looks there.
@@ -1256,12 +1306,14 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
 }
 
 void main() {
+  frontAt = coreFront();
   if (uNearFirst) {
     storm = texelFetch(uBefore, ivec2(gl_FragCoord.xy), 0);
     if (storm.a > 0.0) {
       // Weighed by its opacity, which it has beside it; right at the eye where it is the cockpit (cockpitMask.ts), or where nobody can say.
       vec4 far = texelFetch(uBeforeWay, ivec2(gl_FragCoord.xy), 0);
       stormWay = far.r;
+      stormFront = far.b;
       float km = uWayKm > 0.0 && far.a > 0.0 ? wayOf(min(far.r / far.a, 1.0)) : 0.0;
       if (km <= 0.0 && storm.a >= 1.0 - ${HIDDEN_GLSL}) discard;
       float either = ${MEETS.share} * km + ${MEETS.km};
@@ -1596,7 +1648,8 @@ void main() {
   }
   colour = nearer.paint + (1.0 - nearer.paint.a) * (storm + (1.0 - storm.a) * beyond.paint);
   float waySum = nearer.way + (1.0 - nearer.paint.a) * (stormWay + (1.0 - storm.a) * beyond.way);
-  way = vec4(waySum, colour.a, 0.0, colour.a);
+  float frontSum = nearer.front + (1.0 - nearer.paint.a) * (stormFront + (1.0 - storm.a) * beyond.front);
+  way = vec4(waySum, colour.a, frontSum, colour.a);
   // Where the deck is as good as opaque, what is left of it is cloud like the last of it.
   if (deckHides() > 0.985) {
     way /= colour.a;
@@ -1712,9 +1765,11 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
    * cores of a storm seen through; `false` once a machine has refused it,
    * and they are drawn straight into the clouds' own.
    */
-  let over: { framebuffer: WebGLFramebuffer; picture: WebGLTexture } | false | null = null;
+  let over: { framebuffer: WebGLFramebuffer; picture: WebGLTexture; way: WebGLTexture | null } | false | null = null;
+  /** What one of clip space's w is worth in the picture begun, km; 0 where it does not say how far off its clouds are. */
+  let begunKm = 0;
   /** The map's size, while a frame's cores wait in that picture to be laid over it; see `layCoresLate`. */
-  let waiting: { width: number; height: number; round: Surround; pickedAt: number } | null = null;
+  let waiting: { width: number; height: number; round: Surround; pickedAt: number; front: WebGLTexture | null } | null = null;
   /** The light round them, made the first time there are any, null on a machine that will not have it; and who asks for less motion. */
   let outline: StormOutline | null | undefined;
   /** What its pulse runs round, as last drawn, of the storm picked when. */
@@ -1748,6 +1803,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     if (over) {
       context.deleteFramebuffer(over.framebuffer);
       context.deleteTexture(over.picture);
+      if (over.way) context.deleteTexture(over.way);
     }
     over = null;
     if (sofar) context.deleteTexture(sofar);
@@ -1844,7 +1900,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       const picture = pictureOf(apart.width, apart.height);
       const framebuffer = framed(picture, apart.depth);
       if (!framebuffer) context.deleteTexture(picture);
-      over = framebuffer ? { framebuffer, picture } : false;
+      over = framebuffer ? { framebuffer, picture, way: weave.possible() ? weave.wayOnto(framebuffer, apart.width, apart.height) : null } : false;
     }
     return over ? over.framebuffer : null;
   }
@@ -1865,7 +1921,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   /** The cores that are waiting, over the map: from wherever in the frame, so with nothing taken as set. */
   const layWaiting = () => {
     if (!waiting || !over) return;
-    const { width, height, round, pickedAt } = waiting;
+    const { width, height, round, pickedAt, front } = waiting;
     waiting = null;
     context.disable(context.SCISSOR_TEST);
     context.disable(context.STENCIL_TEST);
@@ -1877,7 +1933,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     if (outline === undefined) outline = makeStormOutline(context);
     if (!outline) return;
     const moment = outlineAt((performance.now() - pickedAt) / 1000, still?.matches ?? false);
-    outline.draw(over.picture, round, width, height, moment);
+    outline.draw(over.picture, front, round, width, height, moment);
     if (moment.moving) map?.triggerRepaint();
   };
   layLate = layWaiting;
@@ -1959,7 +2015,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.clearColor(0, 0, 0, 0);
       context.clear(context.COLOR_BUFFER_BIT);
       begun = true;
-      return { width, height, woven, wayKm: main && apart.way ? wayKmOf(main) : 0 };
+      begunKm = main && apart.way ? wayKmOf(main) : 0;
+      return { width, height, woven, wayKm: begunKm };
     },
 
     end(mapWidth, mapHeight) {
@@ -2022,6 +2079,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
       context.uniform1f(at("uLow"), low);
       context.uniform1f(at("uReach"), reachKm);
+      context.uniform1f(at("uWayKm"), among ? begunKm : 0);
       context.activeTexture(context.TEXTURE0);
       context.enable(context.SCISSOR_TEST);
       const outer: Array<[number, number]> = [];
@@ -2055,7 +2113,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         context.uniform2f(at("uAt"), where[0], where[1]);
         context.drawArrays(context.TRIANGLES, 0, 3);
       }
-      if (!own) return;
+      if (!own) return null;
       // Back to where the clouds are drawn, for what the layer does next.
       context.bindFramebuffer(context.FRAMEBUFFER, among ? among.framebuffer : null);
       if (!among) context.viewport(0, 0, mapWidth, mapHeight);
@@ -2063,10 +2121,12 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       const now = performance.now();
       const is = surround(outer);
       // Nothing of it in the picture: nothing to lay.
-      if (!is) return;
+      if (!is) return null;
+      const way = among?.way && begunKm > 0 && over ? over.way : null;
       ran = { round: ran?.pickedAt === pickedAt ? followed(ran.round, is, (now - ran.at) / 1000) : is, at: now, pickedAt };
-      waiting = { width: mapWidth, height: mapHeight, round: ran.round, pickedAt };
+      waiting = { width: mapWidth, height: mapHeight, round: ran.round, pickedAt, front: way && among ? among.way : null };
       if (!asked && !among) layWaiting();
+      return way;
     },
 
     fillCockpit() {
@@ -2227,6 +2287,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.uniform3f(at("uWeave"), woven?.turn[0] ?? 0, woven?.turn[1] ?? 0, apart);
       context.uniform1f(at("uStagger"), woven?.stagger ?? 0);
       context.uniform1f(at("uWayKm"), before?.wayKm ?? woven?.wayKm ?? 0);
+      context.uniform1i(at("uCored"), before?.coreUnit == null ? 0 : 1);
+      context.uniform1i(at("uCoreWay"), before?.coreUnit ?? DECK_CORE_UNIT);
       context.uniform1i(at("uNearFirst"), before === undefined ? 0 : 1);
       context.uniform1i(at("uBefore"), before?.unit ?? DECK_BEFORE_UNIT);
       context.uniform1i(at("uBeforeWay"), before?.wayUnit ?? DECK_WAY_UNIT);

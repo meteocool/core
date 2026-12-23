@@ -230,6 +230,8 @@ const ECHO_NEAR_UNIT = 10;
 const BEFORE_UNIT = 11;
 /** And how far off that is, for the satellite's deck to be laid among it. */
 const BEFORE_WAY_UNIT = 12;
+/** And how far off the core of a storm seen through is (`CORE_FRONT_GLSL`). */
+const CORE_WAY_UNIT = 14;
 /**
  * How much of a cloud's place in the picture must have been drawn on since
  * that was last looked at, to look again; and how often a frame it is looked
@@ -665,6 +667,23 @@ void main() {
 export const WEAVE_WAY_GLSL = `float wayKept(float km) { return clamp(log2(1.0 + 4.0 * max(km, 0.0)) / 12.0, 0.0, 1.0); }
 float wayOf(float kept) { return (exp2(12.0 * kept) - 1.0) / 4.0; }`;
 
+/** How much nearer than the cloud a storm's core stands in cloud has to be to be another's, km: that cloud is drawn a little outside its echo. */
+const OWN_CLOUD_KM = "5.0";
+
+/**
+ * Nearer than how far off, as `wayKept` has it, cloud is in front of the storm
+ * a flight sees through, at one point of the picture: by the cores' own
+ * picture, as large, of how far off the cloud they stand in begins
+ * (scenicPass.ts). 0 where there is none.
+ */
+export const CORE_FRONT_GLSL = `uniform sampler2D uCoreWay;
+uniform bool uCored;
+float coreFront() {
+  if (!uCored) return 0.0;
+  vec4 core = texelFetch(uCoreWay, ivec2(gl_FragCoord.xy), 0);
+  return core.a > 0.0 ? wayKept(wayOf(min(core.r / core.a, 1.0)) - ${OWN_CLOUD_KM}) : 0.0;
+}`;
+
 /** Whether a sky is one that is marched in two kinds of step; see `marchSky`. */
 const isFine = (sky: string): boolean => /^#define SKY_FINE\b/m.test(sky);
 /**
@@ -692,7 +711,10 @@ uniform sampler2D uBefore;
 uniform bool uNearFirst;
 layout(location = 1) out vec4 fragWay;
 float wayAlong = 0.0, waySum = 0.0;
-${WEAVE_WAY_GLSL}`;
+// How much of it is well in front of the core of a storm a flight sees through (stormOutline.ts), and nearer than what that is.
+float frontSum = 0.0, frontAt = 0.0;
+${WEAVE_WAY_GLSL}
+${CORE_FRONT_GLSL}`;
 
 const fragment = (sky: string): string => `#version 300 es
 precision highp float;
@@ -836,7 +858,8 @@ float weighed(float alpha) {
 }
 
 void lay(vec3 colour, float alpha) {
-${isWoven(sky) ? "  waySum += (1.0 - accumulated.a) * alpha * wayAlong;" : ""}
+${isWoven(sky) ? `  waySum += (1.0 - accumulated.a) * alpha * wayAlong;
+  if (wayAlong < frontAt) frontSum += (1.0 - accumulated.a) * alpha;` : ""}
   accumulated.rgb += (1.0 - accumulated.a) * colour * alpha;
   accumulated.a += (1.0 - accumulated.a) * alpha;
 }
@@ -1333,6 +1356,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
 void main() {
   opaqueAt = uOpaque;
 #ifdef WOVEN
+  frontAt = coreFront();
   if (uNearFirst) {
     // Behind cloud as good as opaque: not marched at all.
     float open = 1.0 - texelFetch(uBefore, ivec2(gl_FragCoord.xy), 0).a;
@@ -1393,7 +1417,7 @@ void main() {
   // open is drawn fainter whole, so the map says which storms have a picture.
   fragColour = accumulated * uDim;
 #ifdef WOVEN
-  fragWay = vec4(waySum, accumulated.a, 0.0, accumulated.a) * uDim;
+  fragWay = vec4(waySum, accumulated.a, frontSum, accumulated.a) * uDim;
 #endif
 }`;
 
@@ -1993,15 +2017,19 @@ export interface ScenicPass {
    * The storm a flight sees through (`CloudsLayer.setInspection`): what of
    * these clouds' echo is `low` dBZ or stronger and within `reachKm` of
    * where the storm is looked into, in the radar's colours (`ramp`), over
-   * the clouds as they have just been drawn, whatever cloud is in front of
-   * it there, with a light round it that has come up since `pickedAt`
+   * the clouds, whatever cloud is in front of it there, with a light round it
+   * where other cloud hides it, that has come up since `pickedAt`
    * (`performance.now`). Between `begin` and `end` where there is such a
-   * picture, and as small as one (`scale`) where there is not.
+   * picture, before the clouds are drawn into it: then it returns how far off
+   * the cloud the cores stand in begins, as `fragWay` says it, for the clouds
+   * to say what of them is in front (`CORE_FRONT_GLSL`), null where this machine cannot, and the
+   * light is there regardless. Where there is no such picture, as small as
+   * one (`scale`), after the clouds.
    */
   drawCores(
     cores: readonly StormCore[], low: number, reachKm: number, ramp: WebGLTexture,
     mapWidth: number, mapHeight: number, scale: number, pickedAt: number,
-  ): void;
+  ): WebGLTexture | null;
   /**
    * The satellite's cloud deck (`CloudsLayer.setDeck`), into whatever the
    * clouds are about to be drawn into, `width` by `height`: its bases worked
@@ -2011,11 +2039,12 @@ export interface ScenicPass {
    * same rays (`woven`). Or after them, over what of them is further off
    * than it and under the rest: then `before` is the texture units
    * `drawnSoFar` has put the clouds and how far off they are at, and what
-   * that is told in (`CloudPicture.wayKm`; 0, and it is under them all).
+   * that is told in (`CloudPicture.wayKm`; 0, and it is under them all), and
+   * `coreUnit`, the unit of how far off the cores of a storm seen through are, null for none.
    */
   drawDeck(
     deck: CloudDeck, stationM: number, seconds: number, main: Mat4, width: number, height: number, share: number, woven: WovenRays | null,
-    before?: { unit: number; wayUnit: number; wayKm: number },
+    before?: { unit: number; wayUnit: number; wayKm: number; coreUnit: number | null },
   ): void;
   /**
    * What is drawn of the picture so far, bound to a texture unit for what is
@@ -3574,6 +3603,70 @@ export function makeCloudsLayer(
             };
           });
         }), camera);
+      // The cut, on the map, carried into each cut tile's cube; see `carryCut`.
+      const opened = cutKey !== null && sections === null ? clouds.get(cutKey) : undefined;
+      const along = (cutHeading * Math.PI) / 180;
+      const cutThrough = opened && cutAt ? MercatorCoordinate.fromLngLat({ lng: cutAt[0], lat: cutAt[1] }, 0) : null;
+      const cutPoint = !opened ? null
+        : cutThrough ? [cutThrough.x, cutThrough.y, 0] as [number, number, number] : cutPointOf(opened.model, opened.cutaway);
+      const metre = opened ? opened.model[0] / opened.cutaway.extentM[0] : 0;
+      // The storm looked into, and where it stands: the clouds round it are drawn as it is.
+      const inspected = inspection ? clouds.get(inspection.key) : undefined;
+      // Told where it is, that is where: whichever of its tiles is held, and through the moment one takes another's place.
+      const inspectAt = inspection?.at && MercatorCoordinate.fromLngLat({ lng: inspection.at[0], lat: inspection.at[1] }, 0);
+      const inspectPoint = inspectAt ? [inspectAt.x, inspectAt.y, 0] as const
+        : inspected ? cutPointOf(inspected.model, inspected.cutaway) : null;
+      const inspectMetre = inspectAt ? inspectAt.meterInMercatorCoordinateUnits()
+        : inspected ? inspected.model[0] / inspected.cutaway.extentM[0] : 0;
+      const isLooked = (key: string, model: Mat4, box: Parameters<typeof kmFromCut>[1]) => inspection !== null && inspectPoint !== null
+        && (key === inspection.key || kmFromCut(model, box, inspectPoint, inspectMetre) <= CUT_REACH_KM);
+      /*
+       * The planes a cloud is cut by. The opened tile's, and every cloud's near
+       * enough to stand in front of its face; see `CUT_REACH_KM`. Or Studio's in
+       * this cloud's cube: where it stands now, so a storm moves through a plane
+       * that stays. One wholly on the side that is gone is not drawn at all.
+       */
+      const cutsOf = (key: string, cloud: Cloud, model: Mat4, box: BoxPart) => {
+        const plane = opened !== undefined && cutPoint !== null
+          && (key === cutKey || kmFromCut(model, box, cutPoint, metre) <= CUT_REACH_KM)
+          ? carryCut(model, opened.model, cutPoint, along)
+          : null;
+        return { plane, cuts: sections ? sections.map((section) => carryPlane(model, cloud.cutaway.extentM, section)) : plane ? [plane] : [] };
+      };
+      /*
+       * Seen through, a storm's clouds are drawn as the rest, and their cores
+       * laid over them all by the pass, from a picture of their own. That is
+       * drawn before the clouds where they have one too, for them to say what
+       * of them is in front of it; onto the map itself, after them.
+       */
+      const drawCores = (): WebGLTexture | null => {
+        if (!scenicPass || inspection?.style !== null) return null;
+        const cores: StormCore[] = [];
+        for (const { key, cloud, box, corners, part, model, weight, forward, rect } of farFirst) {
+          const inverse = rect && isLooked(key, model, box) ? invert(forward) : null;
+          if (!inverse || cutsOf(key, cloud, model, box).cuts.some((cut) => cutAway(corners, cut))) continue;
+          cores.push({
+            cutaway: cloud.cutaway, texture: cloud.texture!, forward, inverse, steps: cloud.steps * (hidden ? 0.5 : detail), weight,
+            at: [(inspectPoint![0] - model[12]) / model[0], (inspectPoint![1] - model[13]) / model[5]],
+            ...(part ? { part } : {}),
+          });
+        }
+        if (!cores.length) return null;
+        // One floor for every cloud of it, the opened one's: each to its own, their cores would not meet at a seam.
+        const core = !inspected ? Infinity : inspected.peels ? inspected.peelFloor : coreOf(inspected.cutaway);
+        context.enable(context.BLEND);
+        context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
+        context.enable(context.DEPTH_TEST);
+        context.depthFunc(context.LESS);
+        context.depthMask(false);
+        context.disable(context.CULL_FACE);
+        const low = peelLow(DBZ_LOW, core, inspection.peel);
+        return scenicPass.drawCores(cores, low, CUT_REACH_KM, rampTexture!, mapWidth, mapHeight, scenicScale, pickedAt);
+      };
+      const coreWay = apart ? drawCores() : null;
+      context.activeTexture(context.TEXTURE0 + CORE_WAY_UNIT);
+      context.bindTexture(context.TEXTURE_2D, coreWay);
+
       // The wind's twin of the program while velocity is shown, and the
       // textures it reads; the rain's own program otherwise, or where the
       // twin would not build.
@@ -3599,6 +3692,8 @@ export function makeCloudsLayer(
       context.uniform1f(at("uWayKm"), apart?.wayKm ?? 0);
       context.uniform1f(at("uStagger"), woven?.stagger ?? 0);
       context.uniform1i(at("uBefore"), BEFORE_UNIT);
+      context.uniform1i(at("uCoreWay"), CORE_WAY_UNIT);
+      context.uniform1i(at("uCored"), coreWay ? 1 : 0);
       // Whatever MapLibre has set for this layer; see "Depth" above.
       const [depthNear, depthFar] = depthRangeSet(map, context);
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
@@ -3653,61 +3748,22 @@ export function makeCloudsLayer(
       context.depthMask(false);
       context.disable(context.CULL_FACE);
 
-      // The cut, on the map, carried into each cut tile's cube; see `carryCut`.
-      const opened = cutKey !== null && sections === null ? clouds.get(cutKey) : undefined;
-      const along = (cutHeading * Math.PI) / 180;
-      const cutThrough = opened && cutAt ? MercatorCoordinate.fromLngLat({ lng: cutAt[0], lat: cutAt[1] }, 0) : null;
-      const cutPoint = !opened ? null
-        : cutThrough ? [cutThrough.x, cutThrough.y, 0] as [number, number, number] : cutPointOf(opened.model, opened.cutaway);
-      const metre = opened ? opened.model[0] / opened.cutaway.extentM[0] : 0;
-      // The storm looked into, and where it stands: the clouds round it are drawn as it is.
-      const inspected = inspection ? clouds.get(inspection.key) : undefined;
-      // Told where it is, that is where: whichever of its tiles is held, and through the moment one takes another's place.
-      const inspectAt = inspection?.at && MercatorCoordinate.fromLngLat({ lng: inspection.at[0], lat: inspection.at[1] }, 0);
-      const inspectPoint = inspectAt ? [inspectAt.x, inspectAt.y, 0] as const
-        : inspected ? cutPointOf(inspected.model, inspected.cutaway) : null;
-      const inspectMetre = inspectAt ? inspectAt.meterInMercatorCoordinateUnits()
-        : inspected ? inspected.model[0] / inspected.cutaway.extentM[0] : 0;
-      const isLooked = (key: string, model: Mat4, box: Parameters<typeof kmFromCut>[1]) => inspection !== null && inspectPoint !== null
-        && (key === inspection.key || kmFromCut(model, box, inspectPoint, inspectMetre) <= CUT_REACH_KM);
       // Peeled, its style says of no part of it how far off it is, so the satellite's deck is laid under it too.
       const ordered = nearFirst ? nearToFar(farFirst, ({ key, model, box }) => Boolean(inspection?.style) && isLooked(key, model, box)) : farFirst;
-      // Seen through, its clouds are drawn as the rest and kept for the pass that lays their cores over them all.
-      const cores: StormCore[] = [];
       // Where the picture has been drawn on since what is drawn of it was last looked at.
       let unseen: Rect[] = [];
       let hiding = filled;
       let looks = 0;
 
-      for (const { key, cloud, box, corners, part, model, weight, forward, rect } of ordered) {
+      for (const { key, cloud, box, corners, model, weight, forward, rect } of ordered) {
         if (rect === null) continue;
         const inverse = invert(forward);
         if (!inverse) continue;
         const { header, extentM } = cloud.cutaway;
 
-        // The opened tile, and every cloud near enough to stand in front of
-        // its face; see `CUT_REACH_KM`. One wholly on the side that is gone
-        // is not drawn at all.
-        const plane = opened !== undefined && cutPoint !== null
-          && (key === cutKey || kmFromCut(model, box, cutPoint, metre) <= CUT_REACH_KM)
-          ? carryCut(model, opened.model, cutPoint, along)
-          : null;
-        // Studio's planes in this cloud's cube, or the opened storm's one:
-        // where it stands now, so a storm moves through a plane that stays.
-        const cuts = sections
-          ? sections.map((section) => carryPlane(model, extentM, section))
-          : plane ? [plane] : [];
+        const { plane, cuts } = cutsOf(key, cloud, model, box);
         if (cuts.some((cut) => cutAway(corners, cut))) continue;
-
-        const looked = isLooked(key, model, box);
-        const lookedAs = looked ? inspection!.style : null;
-        if (looked && !lookedAs) {
-          cores.push({
-            cutaway: cloud.cutaway, texture: cloud.texture!, forward, inverse, steps: cloud.steps * (hidden ? 0.5 : detail), weight,
-            at: [(inspectPoint![0] - model[12]) / model[0], (inspectPoint![1] - model[13]) / model[5]],
-            ...(part ? { part } : {}),
-          });
-        }
+        const lookedAs = isLooked(key, model, box) ? inspection!.style : null;
         if (hidden) continue;
 
         const drawnAs = lookedAs ?? style;
@@ -3859,7 +3915,7 @@ export function makeCloudsLayer(
         if (decked) {
           scenicPass!.drawnSoFar!(BEFORE_UNIT, BEFORE_WAY_UNIT);
           scenicPass!.drawDeck(deck!, deckStationM, deckSeconds, main, width, height, detail, woven,
-            { unit: BEFORE_UNIT, wayUnit: BEFORE_WAY_UNIT, wayKm: apart?.wayKm ?? 0 });
+            { unit: BEFORE_UNIT, wayUnit: BEFORE_WAY_UNIT, wayKm: apart?.wayKm ?? 0, coreUnit: coreWay ? CORE_WAY_UNIT : null });
         }
         for (const unit of [BEFORE_WAY_UNIT, BEFORE_UNIT]) {
           context.activeTexture(context.TEXTURE0 + unit);
@@ -3868,13 +3924,12 @@ export function makeCloudsLayer(
         context.activeTexture(context.TEXTURE0);
         context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
       }
-      // Over the satellite's deck as well, which the clouds are among by now.
-      if (cores.length) {
-        // One floor for every cloud of it, the opened one's: each to its own, their cores would not meet at a seam.
-        const core = !inspected ? Infinity : inspected.peels ? inspected.peelFloor : coreOf(inspected.cutaway);
-        const low = peelLow(DBZ_LOW, core, inspection!.peel);
-        scenicPass?.drawCores(cores, low, CUT_REACH_KM, rampTexture!, mapWidth, mapHeight, scenicScale, pickedAt);
+      if (coreWay) {
+        context.activeTexture(context.TEXTURE0 + CORE_WAY_UNIT);
+        context.bindTexture(context.TEXTURE_2D, null);
+        context.activeTexture(context.TEXTURE0);
       }
+      if (!apart) drawCores();
       context.disable(context.SCISSOR_TEST);
       if (apart) scenicPass?.end(mapWidth, mapHeight);
       scenicPass?.expose?.(mapWidth, mapHeight);
