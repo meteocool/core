@@ -6,7 +6,7 @@
  * (components/meteoair/Landing.svelte). In the apps, no menu: the way back
  * is to the app's own map. Beside it the way on, where no thumb has its own
  * (TouchControls.svelte), and the link to this moment where it can be sent,
- * offered to a friend with the picture it is of.
+ * offered to a friend under a cloud and a heart: from one cloud lover to another.
  * It closes, for more of the view: until the flight is next paused.
  */
 import logo from "../../../assets/logo.svg";
@@ -15,6 +15,8 @@ import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDepar
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons/faArrowLeft";
 import { faPlay } from "@fortawesome/free-solid-svg-icons/faPlay";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
+import { faCloud } from "@fortawesome/free-solid-svg-icons/faCloud";
+import { faHeart } from "@fortawesome/free-solid-svg-icons/faHeart";
 import Icon from "../../Icon.svelte";
 import { DeviceDetect } from "../../../lib/DeviceDetect";
 import { radarMapHref } from "../../../lib/studio/flightPage";
@@ -24,8 +26,6 @@ import { shareIcon } from "../../../lib/shareSupport";
 export let resume: (() => void) | null = null;
 /** Send the link to this moment, from the control asked with; none where there is no way to. */
 export let share: ((anchor: Element | null) => void) | null = null;
-/** The paused view, small, as a data URL: what the link is of. None until it is read, or where it cannot be. */
-export let still: string | null = null;
 export let close: () => void;
 
 const inApp = DeviceDetect.isApp();
@@ -51,9 +51,9 @@ const mapHref = inApp ? radarMapHref() : "https://meteocool.com/";
     <span>{$_("studio.flight.plan.back")}</span>
   </a>
   {#if share}
-    <button type="button" class="share" class:pictured={still !== null} on:click={(event) => share?.(event.currentTarget)}
+    <button type="button" class="share" on:click={(event) => share?.(event.currentTarget)}
       title={$_("studio.flight.share.friend_title")}>
-      {#if still}<img class="still" src={still} alt="" />{/if}
+      <span class="lovers" aria-hidden="true"><Icon icon={faCloud} /><Icon icon={faHeart} /></span>
       <span>{$_("studio.flight.share.friend")}</span>
       <Icon icon={shareIcon()} />
     </button>
@@ -164,7 +164,7 @@ const mapHref = inApp ? radarMapHref() : "https://meteocool.com/";
   .resume:active { transform: translateY(0) scale(0.98); }
   .resume:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
-  /* The link to this moment, for a friend: the picture it is of, what it does, and the platform's share mark. */
+  /* The link to this moment, for a friend: a cloud and a heart, what it does, and the platform's share mark. */
   .share {
     display: inline-flex;
     align-items: center;
@@ -181,15 +181,20 @@ const mapHref = inApp ? radarMapHref() : "https://meteocool.com/";
     pointer-events: auto;
     transition: transform 0.12s ease, background-color 0.12s ease;
   }
-  .share.pictured { padding-left: 4px; }
-  .share .still {
-    width: 64px;
-    height: 36px;
-    border-radius: 999px 6px 6px 999px;
-    object-fit: cover;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  .share { padding-left: 12px; }
+  .share > :global(svg) { width: 14px; height: 14px; opacity: 0.85; }
+  /* The heart sits on the cloud's lower right, as a sticker would. */
+  .lovers { position: relative; display: inline-block; width: 30px; height: 22px; flex: none; }
+  .lovers :global(svg:first-child) { position: absolute; left: 0; top: 1px; width: 26px; height: 20px; color: #f4f6f8; }
+  .lovers :global(svg:last-child) {
+    position: absolute;
+    right: -1px;
+    bottom: -2px;
+    width: 13px;
+    height: 13px;
+    color: #ff375f;
+    filter: drop-shadow(0 0 1.5px rgba(7, 11, 17, 0.9));
   }
-  .share :global(svg) { width: 14px; height: 14px; opacity: 0.85; }
   .share:active { transform: scale(0.98); }
   .share:hover { background: rgba(255, 255, 255, 0.18); transform: translateY(-1px); }
   .share:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -245,7 +250,7 @@ const mapHref = inApp ? radarMapHref() : "https://meteocool.com/";
     .brand { display: none; }
   }
   @container mc-frame (max-width: 800px) {
-    .share span { display: none; }
+    .share > span:not(.lovers) { display: none; }
   }
   /* Over the licences' line, which it stands clear of, the width of the screen. */
   @container mc-frame (max-width: 700px) {
