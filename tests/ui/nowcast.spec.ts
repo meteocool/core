@@ -30,10 +30,10 @@ function recordedForecastSteps(): string[] {
 }
 
 /**
- * Answer the timeseries with a French run of `leads()` leads from the first
- * forecast step whenever it is asked for; returns each request's `products`.
+ * Answer the timeseries with a run of `leads()` leads from the first
+ * forecast step, France's or `network`'s, whenever it is asked for; returns each request's `products`.
  */
-async function answerWithRun(page: Page, leads = () => RUN_LEADS): Promise<string[][]> {
+async function answerWithRun(page: Page, leads = () => RUN_LEADS, network = "fr"): Promise<string[][]> {
   const asked: string[][] = [];
   await page.route("**/v3/radar/timeseries*", (route) => {
     const url = new URL(route.request().url());
@@ -51,8 +51,8 @@ async function answerWithRun(page: Page, leads = () => RUN_LEADS): Promise<strin
         .sort()
         .slice(0, leads());
       answer.products = {
-        nowcast_fr: Object.fromEntries(forecast.map((key, i) => [key, {
-          ...answer.frames[key], tile_id: `nowcast-fr-${i}`, source: "nowcast_phys",
+        [`nowcast_${network}`]: Object.fromEntries(forecast.map((key, i) => [key, {
+          ...answer.frames[key], tile_id: `nowcast-${network}-${i}`, source: "nowcast_phys",
         }])),
       };
     }
@@ -71,6 +71,29 @@ test("it is always asked for, and France has a forecast to its run's last lead",
   await expect(playButton(page)).toBeEnabled();
   // Past a run still being made, France is back to having none.
   await step(page, RUN_LEADS);
+  await expect(noForecastNotice(page)).toBeVisible();
+});
+
+for (const [network, where, view] of [
+  ["hu", "Budapest", "47.50000,19.04000,9.00"], ["mt", "Valletta", "35.90000,14.51000,8.00"],
+] as const) {
+  test(`${where} has a forecast to its run's last lead`, async ({ page }) => {
+    await answerWithRun(page, () => RUN_LEADS, network);
+    await openRadar(page, `/?layer=radar&latLonZ=${view}`);
+    await expect(playButton(page)).toBeEnabled();
+    await step(page, 3);
+    await expect(noForecastNotice(page)).toBeHidden();
+    await step(page, RUN_LEADS);
+    await expect(noForecastNotice(page)).toBeVisible();
+  });
+}
+
+test("Iceland has no forecast, whatever run another network has: play is off on now", async ({ page }) => {
+  await answerWithRun(page);
+  await openRadar(page, "/?layer=radar&latLonZ=65.68000,-18.09000,7.00");
+  await expect(page.getByText("No radar here yet")).toBeHidden();
+  await expect(playButton(page)).toBeDisabled();
+  await step(page, 1);
   await expect(noForecastNotice(page)).toBeVisible();
 });
 

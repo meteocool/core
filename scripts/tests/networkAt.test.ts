@@ -256,14 +256,20 @@ test("Ireland's nowcast covers Ireland's ground", () => {
   }
 });
 
-test("the nowcast covers the ground of Hungary, Iceland and Malta", () => {
+test("the nowcast covers the ground of Hungary and Malta", () => {
   for (const [, lat, lon, network] of [
     ["Budapest", 47.50, 19.04, "hu"], ["Szeged", 46.25, 20.15, "hu"],
-    ["Reykjavik", 64.15, -21.94, "is"], ["Akureyri", 65.68, -18.09, "is"],
     ["Valletta", 35.90, 14.51, "mt"], ["Ragusa", 36.93, 14.73, "mt"],
   ] as const) {
     assert.equal(networkAt(lat, lon), network);
     assert.equal(drawnByAny(NOWCAST_DOMAINS, fromLonLat([lon, lat])), true);
+  }
+});
+
+test("Iceland has radar and no nowcast", () => {
+  for (const [lat, lon] of [[64.15, -21.94], [65.68, -18.09]]) {
+    assert.equal(networkAt(lat, lon), "is");
+    assert.equal(drawnByAny(NOWCAST_DOMAINS, fromLonLat([lon, lat])), false);
   }
 });
 

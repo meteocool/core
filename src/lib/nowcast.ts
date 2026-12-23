@@ -15,10 +15,10 @@ import type { CountryNetwork } from "../api/events";
 
 /**
  * The networks with a nowcast of their own. The United States' is made from
- * its MRMS mosaic.
+ * its MRMS mosaic. Iceland has none.
  */
 export const NOWCAST_DOMAINS: readonly CountryNetwork[] = [
-  "ch", "fr", "cz", "pl", "be", "sk", "lt", "ee", "hr", "dk", "nl", "fi", "se", "no", "ie", "hu", "is", "mt", "us",
+  "ch", "fr", "cz", "pl", "be", "sk", "lt", "ee", "hr", "dk", "nl", "fi", "se", "no", "ie", "hu", "mt", "us",
 ];
 
 /** The `products` value that asks for the runs. */
