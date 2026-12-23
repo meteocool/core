@@ -1,0 +1,17 @@
+{
+  "athof": {
+    "operator": "GeoSphere Austria, Meteopress",
+    "system": "Meteopress",
+    "band": "C",
+    "dualPol": true,
+    "since": null,
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "https://data.hub.geosphere.at/en/dataset/radar_volumen_hochficht-v1-5min",
+      "https://www.dwd.de/EN/specialusers/research_education/met_applications_specials/wxrcalmon2025_presentations/presentation_downloads/f3.pdf?__blob=publicationFile&v=3",
+      "https://blog.meteopress.com/2021-v-meteopressu-covid-prinesl-c-band-radar/",
+      "https://de.wikipedia.org/wiki/Hochficht"
+    ]
+  }
+}
