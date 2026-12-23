@@ -1,0 +1,78 @@
+{
+  "hubud": {
+    "operator": "HungaroMet",
+    "system": "EEC DWSR",
+    "band": "C",
+    "dualPol": true,
+    "since": "2000",
+    "towerM": 23,
+    "photo": null,
+    "sources": [
+      "https://omsz.met.hu/ismertetok/radar_ismerteto.pdf",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "huhar": {
+    "operator": "HungaroMet",
+    "system": "EEC Defender C500",
+    "band": "C",
+    "dualPol": true,
+    "since": "2021",
+    "towerM": 20.5,
+    "photo": null,
+    "sources": [
+      "https://omsz.met.hu/ismertetok/radar_ismerteto.pdf",
+      "https://www.met.hu/rolunk/hirek/index.php?id=3103",
+      "https://www.met.hu/ismeret-tar/meteorologiai_hirek/index.php?id=3046",
+      "https://www.metnet.hu/hirek/uj-idojarasi-radarral-gazdagodik-hazank",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "hunap": {
+    "operator": "HungaroMet",
+    "system": "EEC DWSR",
+    "band": "C",
+    "dualPol": true,
+    "since": "2003",
+    "towerM": 13,
+    "photo": null,
+    "sources": [
+      "https://omsz.met.hu/ismertetok/radar_ismerteto.pdf",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "hupog": {
+    "operator": "HungaroMet",
+    "system": "EEC DWSR",
+    "band": "C",
+    "dualPol": true,
+    "since": "2004",
+    "towerM": 17,
+    "photo": null,
+    "sources": [
+      "https://omsz.met.hu/ismertetok/radar_ismerteto.pdf",
+      "https://hu.wikipedia.org/wiki/Pog%C3%A1nyv%C3%A1r_(Di%C3%B3sk%C3%A1l)",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "husze": {
+    "operator": "HungaroMet",
+    "system": "EEC DWSR",
+    "band": "C",
+    "dualPol": true,
+    "since": "2014",
+    "towerM": 31,
+    "photo": null,
+    "sources": [
+      "https://omsz.met.hu/ismertetok/radar_ismerteto.pdf",
+      "https://www.met.hu/rolunk/hirek/index.php?id=1223",
+      "https://www.met.hu/omsz/OMSZ_hirek/index.php?id=1257",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  }
+}
