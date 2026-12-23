@@ -103,6 +103,12 @@
    },
    {
     "kind": "radar",
+    "domain": "hu",
+    "state": "ok",
+    "newest": 1795622248
+   },
+   {
+    "kind": "radar",
     "domain": "is",
     "state": "ok",
     "newest": 1795622248

@@ -205,6 +205,14 @@ test("Germany's ground is DWD's reach, less the networks'", () => {
   assert.equal(inView(de, POLAND, STATUS_COVERAGE), false);
 });
 
+test("Hungary's radar is on screen over Budapest, and no neighbour's is", () => {
+  const budapest: Extent4326 = [18.8, 47.3, 19.3, 47.7];
+  assert.equal(inView(component("radar", "down", "hu"), budapest, STATUS_COVERAGE), true);
+  for (const domain of ["sk", "hr", "de"]) {
+    assert.equal(inView(component("radar", "down", domain), budapest, STATUS_COVERAGE), false, domain);
+  }
+});
+
 test("Iceland's radar is on screen over the whole island", () => {
   for (const [lat, lon] of [[64.15, -21.94], [66.07, -23.13], [65.27, -14.4]]) {
     const view: Extent4326 = [lon - 0.2, lat - 0.1, lon + 0.2, lat + 0.1];

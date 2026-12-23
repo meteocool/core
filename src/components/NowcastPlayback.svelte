@@ -56,6 +56,7 @@ import {
   fiRadarExtent4326,
   frRadarExtent4326,
   hrRadarExtent4326,
+  huRadarExtent4326,
   ieRadarExtent4326,
   isRadarExtent4326,
   ltRadarExtent4326,
@@ -277,6 +278,7 @@ const europeRadarExtents4326 = [
   fiRadarExtent4326,
   seRadarExtent4326,
   noRadarExtent4326,
+  huRadarExtent4326,
   isRadarExtent4326,
   mtRadarExtent4326,
 ];

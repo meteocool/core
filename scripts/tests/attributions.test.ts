@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   ATTRIBUTION_ORDER, blitzortungAttribution, chmiAttribution, dhmzAttribution, dmiAttribution, dwdAttribution,
-  fmiAttribution, icelandicMetAttribution, imgwAttribution, imprintAttribution, kaurAttribution, knmiAttribution,
-  lhmtAttribution, maltaMetAttribution, metEireannAttribution, meteoSwissAttribution, metNorwayAttribution,
-  noaaAttribution, orderAttributions, osmAttribution, protomapsAttribution, rmiVmmAttribution, satelliteAttribution,
-  shmuAttribution, smhiAttribution,
+  fmiAttribution, hungaroMetAttribution, icelandicMetAttribution, imgwAttribution, imprintAttribution, kaurAttribution,
+  knmiAttribution, lhmtAttribution, maltaMetAttribution, metEireannAttribution, meteoSwissAttribution,
+  metNorwayAttribution, noaaAttribution, orderAttributions, osmAttribution, protomapsAttribution, rmiVmmAttribution,
+  satelliteAttribution, shmuAttribution, smhiAttribution,
 } from "../../src/layers/attributions.ts";
 
 /**
@@ -130,6 +130,12 @@ function radarEntry(country: string): string {
   return (radar.split("<li>").find((li) => li.trim().startsWith(country)) ?? "").replace(/\s+/g, " ");
 }
 
+test("Hungary's entry cites HungaroMet's database as it asks, and says it is changed", () => {
+  const hungary = radarEntry("Hungary");
+  assert.match(hungary, /Database: Meteorological Database, HungaroMet Nonprofit Zrt\., with own elements added/);
+  assert.match(hungary, /Modified/);
+});
+
 test("Iceland's entry says when the data was downloaded, as its terms ask", () => {
   const iceland = radarEntry("Iceland");
   assert.match(iceland, /Icelandic Meteorological Office/);
@@ -143,9 +149,9 @@ test("Malta's entry names the Malta MET Office and its airport, and says the dat
   assert.match(malta, /Modified/);
 });
 
-test("Iceland and Malta are credited after MET Norway and before NOAA", () => {
-  const credits = [noaaAttribution, maltaMetAttribution, icelandicMetAttribution, metNorwayAttribution];
-  assert.deepEqual(orderAttributions(credits), [metNorwayAttribution, icelandicMetAttribution, maltaMetAttribution, noaaAttribution]);
+test("Hungary, Iceland and Malta are credited after MET Norway and before NOAA", () => {
+  const credits = [noaaAttribution, maltaMetAttribution, icelandicMetAttribution, hungaroMetAttribution, metNorwayAttribution];
+  assert.deepEqual(orderAttributions(credits), [metNorwayAttribution, hungaroMetAttribution, icelandicMetAttribution, maltaMetAttribution, noaaAttribution]);
 });
 
 /**

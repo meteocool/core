@@ -4,16 +4,16 @@ import { openRadar } from "./app";
 
 /**
  * The "No radar here yet" notice, which the player shows when the screen
- * misses every network's grid. Oradea, in Romania, is past the Czech and
- * Polish grids and in reach of only Slovakia's radars; Bucharest is in reach
- * of none.
+ * misses every network's grid. Oradea, in Romania, is in reach of Hungary's
+ * and Slovakia's radars; Bucharest is in reach of none, and a wide screen
+ * over it at zoom 10 would still meet the corner of Hungary's grid.
  */
 const ORADEA_VIEW = "/?layer=radar&latLonZ=47.07000,21.93000,10.00";
-const BUCHAREST_VIEW = "/?layer=radar&latLonZ=44.43000,26.10000,10.00";
+const BUCHAREST_VIEW = "/?layer=radar&latLonZ=44.43000,26.10000,11.00";
 
 const noRadarNotice = (page: Page) => page.getByText("No radar here yet");
 
-test("where only Slovakia's radars reach, nothing says there is no radar", async ({ page }) => {
+test("where only a neighbour's radars reach, nothing says there is no radar", async ({ page }) => {
   await openRadar(page, ORADEA_VIEW);
   // Long enough for the notice to have come up if it were going to.
   await page.waitForTimeout(1000);
@@ -33,10 +33,11 @@ test("over Ireland and northern Norway, nothing says there is no radar", async (
   }
 });
 
+const BUDAPEST_VIEW = "/?layer=radar&latLonZ=47.50000,19.04000,10.00";
 const REYKJAVIK_VIEW = "/?layer=radar&latLonZ=64.15000,-21.94000,10.00";
 const VALLETTA_VIEW = "/?layer=radar&latLonZ=35.90000,14.51000,10.00";
 
-for (const [where, view] of [["Reykjavik", REYKJAVIK_VIEW], ["Valletta", VALLETTA_VIEW]] as const) {
+for (const [where, view] of [["Budapest", BUDAPEST_VIEW], ["Reykjavik", REYKJAVIK_VIEW], ["Valletta", VALLETTA_VIEW]] as const) {
   test(`over ${where}, nothing says there is no radar`, async ({ page }) => {
     await openRadar(page, view);
     // Long enough for the notice to have come up if it were going to.

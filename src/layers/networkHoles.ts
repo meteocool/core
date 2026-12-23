@@ -1,7 +1,8 @@
 import {
   beBordersNearDwd, chBorders, czBordersNearDwd, dkBordersNearDwd, eeBordersNearDwd, fiBordersNearDwd,
-  frBordersNearDwd, hrBordersNearDwd, ieBordersNearDwd, isBordersNearDwd, ltBordersNearDwd, mtBordersNearDwd,
-  nlBordersNearDwd, noBordersNearDwd, plBordersNearDwd, seBordersNearDwd, skBordersNearDwd, usBordersNearDwd,
+  frBordersNearDwd, hrBordersNearDwd, huBordersNearDwd, ieBordersNearDwd, isBordersNearDwd, ltBordersNearDwd,
+  mtBordersNearDwd, nlBordersNearDwd, noBordersNearDwd, plBordersNearDwd, seBordersNearDwd, skBordersNearDwd,
+  usBordersNearDwd,
 } from "./extents";
 import { maskPath } from "./tileMask";
 import type { NetworkEvent } from "../api/events";
@@ -50,6 +51,7 @@ export const HOLES = ([
   ["fi", fiBordersNearDwd],
   ["se", seBordersNearDwd],
   ["no", noBordersNearDwd],
+  ["hu", huBordersNearDwd],
   ["is", isBordersNearDwd],
   ["mt", mtBordersNearDwd],
   // Empty: the United States is an ocean from any DWD radar.

@@ -502,6 +502,16 @@ export function fetchNorwegianRadar(nanobar?: Progress) {
   );
 }
 
+/** The most recent Hungarian reflectivity composite; `optional` for the reason Switzerland's is. */
+export function fetchHungarianRadar(nanobar?: Progress) {
+  return request(
+    nanobar,
+    "/v3/radar/hungary",
+    () => apiClient.GET("/v3/radar/hungary", {}),
+    { optional: true },
+  );
+}
+
 /** The most recent Icelandic reflectivity composite; `optional` for the reason Switzerland's is. */
 export function fetchIcelandicRadar(nanobar?: Progress) {
   return request(

@@ -43,6 +43,7 @@ export const fmiAttribution = `© ${link("https://en.ilmatieteenlaitos.fi/open-d
 export const smhiAttribution = `© ${link("https://www.smhi.se/", "SMHI")}`;
 /** MET Norway: NLOD 2.0 and CC BY 4.0 on its own terms, which this links; the imprint names both. */
 export const metNorwayAttribution = `© ${link("https://www.met.no/en/free-meteorological-data/Licensing-and-crediting", "MET Norway")}`;
+export const hungaroMetAttribution = `© ${link("https://www.met.hu/", "HungaroMet")}`;
 /** Veðurstofa Íslands, by the English name it publishes under. */
 export const icelandicMetAttribution = `© ${link("https://en.vedur.is/", "Icelandic Meteorological Office")}`;
 /** The Malta MET Office, a part of Malta International Airport. */
@@ -105,6 +106,7 @@ export const ATTRIBUTION_ORDER = [
   fmiAttribution,
   smhiAttribution,
   metNorwayAttribution,
+  hungaroMetAttribution,
   icelandicMetAttribution,
   maltaMetAttribution,
   noaaAttribution,

@@ -104,7 +104,7 @@
   "about_lede": "Wszystko na tej stronie pochodzi z jednego otwartego API, tego samego, z którego czyta mapa, i Ty też możesz z niego czytać: bez konta, bez klucza, bez opłat. Pogoda spada na nas wszystkich jednakowo; jej zapis powinien być równie otwarty.",
   "about_keeps": "Co zachowuje archiwum",
   "about_radar": "Radar, co pięć minut",
-  "about_radar_text": "Kompozyt odbiciowości każdej sieci radarowej na mapie, przechowywany przez miesiąc: Niemiec, Szwajcarii, Francji, Czech, Polski, Belgii, Słowacji, Litwy, Estonii, Irlandii, Chorwacji, Danii, Holandii, Finlandii, Szwecji, Norwegii, Islandii, Malty i Stanów Zjednoczonych.",
+  "about_radar_text": "Kompozyt odbiciowości każdej sieci radarowej na mapie, przechowywany przez miesiąc: Niemiec, Szwajcarii, Francji, Czech, Polski, Belgii, Słowacji, Litwy, Estonii, Irlandii, Chorwacji, Danii, Holandii, Finlandii, Szwecji, Norwegii, Węgier, Islandii, Malty i Stanów Zjednoczonych.",
   "about_products": "Zrobione z brył radarowych",
   "about_products_text": "W każdym kroku: maksimum w kolumnie, wierzchołki ech na 18, 45 i 50 dBZ, pionowo zintegrowana zawartość wody ciekłej i CAPPI na 2, 3, 5 i 8 km.",
   "about_sweeps": "Własne skany każdego radaru",

@@ -8,10 +8,10 @@ import { createEmpty, extend, getIntersection, isEmpty } from "ol/extent";
 import type { Map } from "ol";
 import type { Extent } from "ol/extent";
 import {
-  chmiAttribution, dhmzAttribution, dmiAttribution, dwdAttribution, fmiAttribution, icelandicMetAttribution,
-  imgwAttribution, kaurAttribution, knmiAttribution, lhmtAttribution, maltaMetAttribution, metEireannAttribution,
-  meteoFranceAttribution, meteoSwissAttribution, metNorwayAttribution, noaaAttribution, rmiVmmAttribution,
-  shmuAttribution, smhiAttribution,
+  chmiAttribution, dhmzAttribution, dmiAttribution, dwdAttribution, fmiAttribution, hungaroMetAttribution,
+  icelandicMetAttribution, imgwAttribution, kaurAttribution, knmiAttribution, lhmtAttribution, maltaMetAttribution,
+  metEireannAttribution, meteoFranceAttribution, meteoSwissAttribution, metNorwayAttribution, noaaAttribution,
+  rmiVmmAttribution, shmuAttribution, smhiAttribution,
 } from "./attributions";
 import {
   beExclusiveCoverage,
@@ -31,6 +31,8 @@ import {
   frRadarExtent,
   hrExclusiveCoverage,
   hrRadarExtent,
+  huExclusiveCoverage,
+  huRadarExtent,
   ieExclusiveCoverage,
   ieRadarExtent,
   isExclusiveCoverage,
@@ -61,9 +63,10 @@ import { NOWCAST_OPACITY } from "./ui";
 import {
   fetchBelgianRadar, fetchCappi, fetchCroatianRadar, fetchCzechRadar, fetchDanishRadar, fetchDutchRadar,
   fetchEchoTop18, fetchEchoTop45, fetchEchoTop50, fetchEstonianRadar, fetchEuropeColumnMaximum, fetchEuropeRadar,
-  fetchFinnishRadar, fetchFrenchRadar, fetchIcelandicRadar, fetchIrishRadar, fetchLithuanianRadar, fetchMalteseRadar,
-  fetchNorwegianRadar, fetchPolishRadar, fetchSlovakRadar, fetchSwedishRadar, fetchSwissRadar, fetchUsColumnMaximum,
-  fetchUsEchoTop18, fetchUsRadar, fetchUsVerticallyIntegratedLiquid, fetchVerticallyIntegratedLiquid,
+  fetchFinnishRadar, fetchFrenchRadar, fetchHungarianRadar, fetchIcelandicRadar, fetchIrishRadar, fetchLithuanianRadar,
+  fetchMalteseRadar, fetchNorwegianRadar, fetchPolishRadar, fetchSlovakRadar, fetchSwedishRadar, fetchSwissRadar,
+  fetchUsColumnMaximum, fetchUsEchoTop18, fetchUsRadar, fetchUsVerticallyIntegratedLiquid,
+  fetchVerticallyIntegratedLiquid,
 } from "../api";
 import type { Progress, RadarFrame } from "../api";
 import { CAPPI_HEIGHTS_KM, cappiAt, type CappiProduct } from "../lib/observedProduct";
@@ -211,6 +214,14 @@ export const NORWAY: Network = {
   coverage: noExclusiveCoverage,
 };
 
+export const HUNGARY: Network = {
+  code: "hu",
+  fetch: fetchHungarianRadar,
+  attribution: hungaroMetAttribution,
+  extent: huRadarExtent,
+  coverage: huExclusiveCoverage,
+};
+
 export const ICELAND: Network = {
   code: "is",
   fetch: fetchIcelandicRadar,
@@ -246,7 +257,7 @@ export const UNITED_STATES: Network = {
 /** The European networks, in the coverage document's priority order (`spec/coverage.json`), after DWD. */
 const EUROPEAN_NETWORKS: Network[] = [
   SWITZERLAND, FRANCE, CZECHIA, POLAND, BELGIUM, SLOVAKIA, LITHUANIA, ESTONIA, IRELAND, CROATIA, DENMARK, NETHERLANDS,
-  FINLAND, SWEDEN, NORWAY, ICELAND, MALTA,
+  FINLAND, SWEDEN, NORWAY, HUNGARY, ICELAND, MALTA,
 ];
 
 /** Every network with a composite of its own, in the coverage document's priority order: Europe's, then the United States. */

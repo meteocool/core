@@ -50,7 +50,9 @@ const DUTCH = { lowestDeg: 0.3, rangeKm: 250 };
 const FINNISH = { lowestDeg: 0.3, rangeKm: 250 };
 const SWEDISH = { lowestDeg: 0.5, rangeKm: 240 };
 const NORWEGIAN = { lowestDeg: 0.5, rangeKm: 240 };
-// The Icelandic sites' lowest tilts differ: level on Bjólfur's mountain, 0.5 and 0.2 degrees by the sea.
+// HungaroMet's lowest tilt differs by site: Budapest's is 0.8 degrees, its only one, Napkor's 0.5, Hármashegy's -0.2.
+const HUNGARIAN = { lowestDeg: 0.0, rangeKm: 240 };
+// The Icelandic sites' lowest tilts differ too: level on Bjólfur's mountain, 0.5 and 0.2 degrees by the sea.
 const ICELANDIC = { rangeKm: 240 };
 // Malta's one radar, an X-band one: 333 bins of 600.6 m.
 const MALTESE = { lowestDeg: 0.0, rangeKm: 200 };
@@ -200,6 +202,12 @@ export const RADAR_SITES: Record<string, RadarSite> = {
   norst: { name: "Røst", lat: 67.5307, lon: 12.0986, heightM: 17.0, ...NORWEGIAN },
   nosmn: { name: "Sømna", lat: 65.21989, lon: 11.9926, heightM: 315.0, ...NORWEGIAN },
   nosta: { name: "Stad", lat: 62.187076, lon: 5.127454, heightM: 508.0, ...NORWEGIAN },
+
+  hubud: { name: "Budapest", lat: 47.429401, lon: 19.1817, heightM: 161.0, ...HUNGARIAN, lowestDeg: 0.8 },
+  huhar: { name: "Hármashegy", lat: 46.177502, lon: 18.337231, heightM: 627.0, ...HUNGARIAN, lowestDeg: -0.2 },
+  hunap: { name: "Napkor", lat: 47.962219, lon: 21.886669, heightM: 153.0, ...HUNGARIAN, lowestDeg: 0.5 },
+  hupog: { name: "Pogányvár", lat: 46.660358, lon: 17.062441, heightM: 311.0, ...HUNGARIAN },
+  husze: { name: "Szentes", lat: 46.639671, lon: 20.432501, heightM: 124.0, ...HUNGARIAN },
 
   isbjo: { name: "Bjólfur", lat: 65.265877, lon: -14.061803, heightM: 1090.0, ...ICELANDIC, lowestDeg: 0.0 },
   iskef: { name: "Keflavík", lat: 64.025694, lon: -22.635361, heightM: 48.0, ...ICELANDIC, lowestDeg: 0.5 },
