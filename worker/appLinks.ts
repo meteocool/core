@@ -6,16 +6,19 @@
  * A shared link (src/lib/shareLink.ts) is always the site's root with the
  * map's state in the query, so that is claimed; and a flight's link
  * (src/lib/studio/flightLink.ts) is meteoair.html, which an app opens in its
- * own meteoair mode (`CLAIM_FLIGHT_LINKS`). The pages the apps load
- * themselves (ios.html, android.html), the API paths they call and the bare
- * root, which is the website, stay in the browser.
+ * own meteoair mode, on every host but one (`claimsFlightLinks`). The pages
+ * the apps load themselves (ios.html, android.html), the API paths they call
+ * and the bare root, which is the website, stay in the browser.
  *
- * Served on every hostname of every environment, but the apps claim only
- * app.meteocool.com (the iOS entitlement, the Android intent filter): a link
- * to next opens in the browser, where it shows the deployment it was made on.
+ * Served on every hostname of every environment. An app is handed only the
+ * hosts it claims itself: Android's intent filter and iOS up to 4.2.0 have
+ * app.meteocool.com alone, iOS from 4.3.0 next, meteocool.com and
+ * meteocool.de too (its entitlements). A link opens on the deployment the app
+ * is set to, whichever host it names.
  *
- * Both files must be answered directly, without a redirect, as JSON: Apple's
- * CDN and Android's verifier follow neither a redirect nor an HTML page.
+ * Both files must be answered directly, without a redirect, as JSON: Apple
+ * and Android both ask for that. (Apple's CDN does follow the redirect from
+ * meteocool.de and the www names to meteocool.com, so those have its file.)
  *
  * Kept free of Worker globals beyond Response, so the tests can run it under
  * Node.
@@ -36,14 +39,21 @@ const ANDROID_PACKAGE = "com.meteocool";
  */
 const ANDROID_CERT_FINGERPRINTS: string[] = [];
 
+/** The one host iOS apps from before flights claim. */
+const OLD_IOS_HOST = "app.meteocool.com";
+
 /**
- * Whether the iOS app is handed meteoair.html links, flights' and the page's
- * own. Off until an iOS release that opens them is out: this file is read
- * from here, not from the app, so an older app would be handed them too and
- * open the map, doing nothing with the flight. The Android app claims them
- * in its own manifest, release by release, and needs nothing here.
+ * Whether the iOS app is handed `hostname`'s meteoair.html links, flights' and
+ * the page's own. Not app.meteocool.com's, until iOS 4.3.0 is out and in use:
+ * this file is read from here, not from the app, so 4.2.0, which claims that
+ * host, would be handed them too and open the map, doing nothing with the
+ * flight. Every iOS app that claims another host opens flights. The Android
+ * app claims them in its own manifest, release by release, and needs nothing
+ * here.
  */
-export const CLAIM_FLIGHT_LINKS = false;
+export function claimsFlightLinks(hostname: string): boolean {
+  return hostname.toLowerCase() !== OLD_IOS_HOST;
+}
 
 /** What the iOS app claims: the map's root with a query; and with `flights`, meteoair.html, with or without one. */
 export function appLinkComponents(flights: boolean): Array<Record<string, string>> {
@@ -65,16 +75,19 @@ export function appLinkComponents(flights: boolean): Array<Record<string, string
 export const APPLE_APP_SITE_ASSOCIATION_PATH = "/.well-known/apple-app-site-association";
 export const ASSET_LINKS_PATH = "/.well-known/assetlinks.json";
 
-export const appleAppSiteAssociation = {
-  applinks: {
-    details: [
-      {
-        appIDs: [IOS_APP_ID],
-        components: appLinkComponents(CLAIM_FLIGHT_LINKS),
-      },
-    ],
-  },
-};
+/** Apple's file, as `hostname` answers it. */
+export function appleAppSiteAssociation(hostname: string) {
+  return {
+    applinks: {
+      details: [
+        {
+          appIDs: [IOS_APP_ID],
+          components: appLinkComponents(claimsFlightLinks(hostname)),
+        },
+      ],
+    },
+  };
+}
 
 export const assetLinks = [
   {
@@ -87,9 +100,9 @@ export const assetLinks = [
   },
 ];
 
-/** The response for one of the two files, or null for any other path. */
-export function appLinksResponse(pathname: string): Response | null {
-  const body = pathname === APPLE_APP_SITE_ASSOCIATION_PATH ? appleAppSiteAssociation
+/** The response for one of the two files on `hostname`, or null for any other path. */
+export function appLinksResponse(hostname: string, pathname: string): Response | null {
+  const body = pathname === APPLE_APP_SITE_ASSOCIATION_PATH ? appleAppSiteAssociation(hostname)
     : pathname === ASSET_LINKS_PATH ? assetLinks
     : null;
   if (body === null) return null;

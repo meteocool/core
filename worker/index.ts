@@ -411,7 +411,7 @@ export default {
     const url = new URL(request.url);
     const { searchParams, pathname } = url;
 
-    const appLinks = appLinksResponse(pathname);
+    const appLinks = appLinksResponse(url.hostname, pathname);
     if (appLinks) return appLinks;
     if (pathname === SITEMAP_PATH) return sitemap(url, env, ctx);
     const seoFile = await seoFileResponse(url, env.CANONICAL_ORIGIN);
