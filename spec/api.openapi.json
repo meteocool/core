@@ -317,7 +317,6 @@
           }
         },
         "required": [
-          "at",
           "lon",
           "lat"
         ],
@@ -1562,10 +1561,10 @@
         "type": "object"
       },
       "NowcastRefresh": {
-        "description": "A nudge that one network's run of meteocool's own nowcast is complete.\n\nDeliberately not a `Poke`, though WN's completed run is announced as one:\nevery client's `poke` handler reloads DWD's whole timeseries, and with\neighteen networks and the United States on their own clocks these land every\nminute or two. A client that shows the nowcast refetches `/v3/radar/timeseries` with `products=nowcast`;\none that does not ignores it. Germany's run is never announced: it is\nrecorded for scoring and never shown.",
+        "description": "A nudge that one network's run of meteocool's own nowcast is complete.\n\nDeliberately not a `Poke`, though WN's completed run is announced as one:\nevery client's `poke` handler reloads DWD's whole timeseries, and with\ntwenty networks and the United States on their own clocks these land every\nminute or two. A client that shows the nowcast refetches `/v3/radar/timeseries` with `products=nowcast`;\none that does not ignores it. Germany's run is never announced: it is\nrecorded for scoring and never shown.",
         "properties": {
           "domain": {
-            "description": "Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `is` the Icelandic Met Office, `mt` Malta, `us` the United States (NOAA's MRMS)",
+            "description": "Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `mt` Malta, `us` the United States (NOAA's MRMS)",
             "enum": [
               "ch",
               "fr",
@@ -1583,7 +1582,6 @@
               "no",
               "ie",
               "hu",
-              "is",
               "mt",
               "us"
             ],
@@ -1774,6 +1772,18 @@
       "PointForecast": {
         "description": "The radar series at one point as the rain alerts read it there, without tile metadata.",
         "properties": {
+          "alerts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The domain whose run alerts a phone at the point: `domain`, or where that network's own alerts are held back for now, the neighbour whose radars alert there meanwhile. Null where no alert is sent: outside every domain, and where only a network that alerts nobody reaches.",
+            "title": "Alerts"
+          },
           "domain": {
             "anyOf": [
               {
@@ -1783,7 +1793,7 @@
                 "type": "null"
               }
             ],
-            "description": "The domain whose readings these are, the one the map draws at the point and whose run alerts it: `de` for DWD's, a network's code such as `fr`, or null outside every domain, where every step is null.",
+            "description": "The domain whose readings these are, the one the map draws at the point: `de` for DWD's, a network's code such as `fr`, or null outside every domain, where every step is null.",
             "title": "Domain"
           },
           "frames": {
@@ -2168,7 +2178,6 @@
         },
         "required": [
           "kind",
-          "at",
           "best"
         ],
         "title": "RouteAdvice",
@@ -2226,7 +2235,6 @@
           }
         },
         "required": [
-          "at",
           "dbz",
           "wet",
           "peak",
@@ -2458,7 +2466,7 @@
             "title": "Domain"
           },
           "kind": {
-            "description": "`radar`: the domain's radar on the map. `forecast`: the domain's forecast on the timeline. `alerts`: the domain's rain alerts to phones. `lightning`: the strikes. `stations`: the weather stations' measurements. `storms`: the storm cells. A client ignores a kind it does not know.",
+            "description": "`radar`: the domain's radar on the map. `forecast`: the domain's forecast on the timeline. `alerts`: the domain's rain alerts to phones, from its neighbours' runs while its own are held back, and not listed where nobody is alerted. `lightning`: the strikes. `stations`: the weather stations' measurements. `storms`: the storm cells. A client ignores a kind it does not know.",
             "enum": [
               "radar",
               "forecast",
@@ -3179,7 +3187,7 @@
     "contact": {
       "email": "valentin@meteocool.com"
     },
-    "description": "\nWelcome to the meteocool backend. You are free to use our raw and aggregated\ndata for your private and server applications. If you are planning on releasing\na publicly available application, please cache these endpoints on your side\nrather than having your users hit them directly.\n\n## Compatibility\n\nWe cannot guarantee consistency or availability of these endpoints, but `/v3/`\nendpoints will not introduce breaking changes soon. Most are rate limited,\nespecially on error responses.\n\n## Attributions\n\nAlways attribute the original data sources. You, not us, are responsible to the\ncopyright holders if you fail to.\n\n* Radar, precipitation types and nowcast data: **DWD**\n* Radar outside Germany: the network that measured it, **MeteoSwiss**,\n  **M\u00e9t\u00e9o-France**, **\u010cHM\u00da**, **IMGW-PIB**, **RMI** and **VMM** (Belgium),\n  **SHM\u00da**, **LHMT**, **KAUR**, **Met \u00c9ireann**, **DHMZ**, **DMI**, **KNMI**,\n  **FMI**, **SMHI**, **MET Norway**, **HungaroMet**, the **Icelandic Met\n  Office** and the **Malta International Airport MetOffice**; in the United\n  States **NOAA/NSSL**'s MRMS\n* Lightning data: **\u00a9 Blitzortung.org**, CC BY-SA 4.0: name the\n  source and the licence, and pass it on under the same licence\n\nWe would appreciate an attribution to meteocool too.\n\n## Mobile endpoints\n\nEndpoints tagged `mobile` are documented for completeness; they need a valid\nAPNS or Firebase push token and are write-only, because the read channel is the\nnotification delivered to the device.\n",
+    "description": "\nWelcome to the meteocool backend. You are free to use our raw and aggregated\ndata for your private and server applications. If you are planning on releasing\na publicly available application, please cache these endpoints on your side\nrather than having your users hit them directly.\n\n## Compatibility\n\nWe cannot guarantee consistency or availability of these endpoints, but `/v3/`\nendpoints will not introduce breaking changes soon. Most are rate limited,\nespecially on error responses.\n\n## Attributions\n\nAlways attribute the original data sources. You, not us, are responsible to the\ncopyright holders if you fail to.\n\n* Radar, precipitation types and nowcast data: **DWD**\n* Radar outside Germany: the network that measured it, **MeteoSwiss**,\n  **M\u00e9t\u00e9o-France**, **\u010cHM\u00da**, **IMGW-PIB**, **RMI** and **VMM** (Belgium),\n  **SHM\u00da**, **LHMT**, **KAUR**, **Met \u00c9ireann**, **DHMZ**, **DMI**, **KNMI**,\n  **FMI**, **SMHI**, **MET Norway**, **HungaroMet**, the **Icelandic Met\n  Office**, the **Malta International Airport MetOffice**, **AEMET** (Spain),\n  **ANM** (Romania), and **GeoSphere Austria** with **Meteopress**; in the United States\n  **NOAA/NSSL**'s MRMS\n* Lightning data: **\u00a9 Blitzortung.org**, CC BY-SA 4.0: name the\n  source and the licence, and pass it on under the same licence\n\nWe would appreciate an attribution to meteocool too.\n\n## Mobile endpoints\n\nEndpoints tagged `mobile` are documented for completeness; they need a valid\nAPNS or Firebase push token and are write-only, because the read channel is the\nnotification delivered to the device.\n",
     "title": "meteocool Severe Weather API",
     "version": "4.0.0"
   },
@@ -3629,7 +3637,7 @@
     },
     "/v3/mobile/forecast": {
       "get": {
-        "description": "The chart at a point, read by the domain the map draws there, as its alerts are.\n\n`/v3/radar/timeseries` reads DWD's unless the client names a network,\nwhich an app cannot know: in Paris or Warsaw it charts nothing while the\nalerts come from that network's run. Here the point's domain decides,\nand the series is that domain's: a network's composites and its own\nnowcast, or DWD's HX and WN. `threshold`, `lang` and `details` add the\nheadlines and words as the timeseries does. Only with a push token in\n`X-Push-Token`, within its quota.",
+        "description": "The chart at a point, read by the domain the map draws there, as its alerts are.\n\n`/v3/radar/timeseries` reads DWD's unless the client names a network,\nwhich an app cannot know: in Paris or Warsaw it charts nothing while the\nalerts come from that network's run. Here the point's domain decides,\nand the series is that domain's: a network's composites and its own\nnowcast, or DWD's HX and WN. `alerts` names the domain whose run alerts\nthere, which is another while that network's own alerts are held back.\n`threshold`, `lang` and `details` add the\nheadlines and words as the timeseries does. Only with a push token in\n`X-Push-Token`, within its quota.",
         "operationId": "forecast_v3_mobile_forecast_get",
         "parameters": [
           {
@@ -4765,7 +4773,7 @@
     },
     "/v3/radar/sweden": {
       "get": {
-        "description": "The newest Swedish reflectivity composite -- one frame, not a timeseries.\n\nSMHI's ten radars, composited by meteocool from the lowest tilt of each;\nsee `/switzerland` for why this is a route of its own.",
+        "description": "The newest Swedish reflectivity composite -- one frame, not a timeseries.\n\nSMHI's twelve radars, composited by meteocool from the lowest tilt of each;\nsee `/switzerland` for why this is a route of its own.",
         "operationId": "sweden_v3_radar_sweden_get",
         "responses": {
           "200": {

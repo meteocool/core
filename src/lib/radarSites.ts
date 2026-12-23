@@ -34,7 +34,7 @@ const FRENCH = { lowestDeg: 0.4, rangeKm: 256.32 };
 const CZECH = { lowestDeg: 0.1, rangeKm: 260 };
 const POLISH = { lowestDeg: 0.5, rangeKm: 250 };
 // RMI's sites do not share one reach: Helchteren's files stop at 200 km,
-// Jabbeke's run to 299 and are read to 250, Wideumont's stop at 250.
+// Jabbeke's run to 299 and are read to 250, and Wideumont's 0.5 degree tilt stops at 125.
 const BELGIAN = { lowestDeg: 0.3 };
 const SLOVAK = { lowestDeg: 0.0, rangeKm: 240 };
 const LITHUANIAN = { lowestDeg: 0.5, rangeKm: 249.3 };
@@ -134,7 +134,7 @@ export const RADAR_SITES: Record<string, RadarSite> = {
 
   behel: { name: "Helchteren", lat: 51.0702, lon: 5.4054, heightM: 144.0, ...BELGIAN, rangeKm: 200 },
   bejab: { name: "Jabbeke", lat: 51.1917, lon: 3.0642, heightM: 50.0, ...BELGIAN, rangeKm: 250 },
-  bewid: { name: "Wideumont", lat: 49.9136, lon: 5.5044, heightM: 585.0, ...BELGIAN, rangeKm: 250 },
+  bewid: { name: "Wideumont", lat: 49.9136, lon: 5.5044, heightM: 585.0, ...BELGIAN, lowestDeg: 0.5, rangeKm: 125 },
 
   skjav: { name: "Malý Javorník", lat: 48.255636, lon: 17.152379, heightM: 600.0, ...SLOVAK },
   skkoj: { name: "Kojšovská hoľa", lat: 48.782727, lon: 20.987328, heightM: 1256.0, ...SLOVAK },
@@ -181,6 +181,7 @@ export const RADAR_SITES: Record<string, RadarSite> = {
   seang: { name: "Ängelholm", lat: 56.367451, lon: 12.851691, heightM: 209.0, ...SWEDISH },
   seatv: { name: "Åtvidaberg (Vilebo)", lat: 58.105907, lon: 15.936496, heightM: 222.0, ...SWEDISH },
   sebaa: { name: "Bålsta", lat: 59.611019, lon: 17.583338, heightM: 83.0, ...SWEDISH },
+  sehem: { name: "Hemse", lat: 57.30347, lon: 18.400082, heightM: 85.0, ...SWEDISH },
   sehuv: { name: "Hudiksvall", lat: 61.57711, lon: 16.714434, heightM: 389.0, ...SWEDISH },
   sekaa: { name: "Karlskrona", lat: 56.295544, lon: 15.610225, heightM: 132.0, ...SWEDISH },
   sekrn: { name: "Kiruna", lat: 67.708755, lon: 20.61779, heightM: 647.0, ...SWEDISH },
@@ -188,6 +189,7 @@ export const RADAR_SITES: Record<string, RadarSite> = {
   sella: { name: "Luleå (Rosvik)", lat: 65.430885, lon: 21.864992, heightM: 69.0, ...SWEDISH },
   seoer: { name: "Örnsköldsvik", lat: 63.639469, lon: 18.401882, heightM: 522.0, ...SWEDISH },
   seosd: { name: "Östersund", lat: 63.295078, lon: 14.759105, heightM: 466.0, ...SWEDISH },
+  sevax: { name: "Vara", lat: 58.255653, lon: 12.826024, heightM: 164.0, ...SWEDISH },
 
   noand: { name: "Andøya", lat: 69.24139, lon: 16.00297, heightM: 441.0, ...NORWEGIAN },
   nober: { name: "Berlevåg", lat: 70.510652, lon: 29.018384, heightM: 474.0, ...NORWEGIAN },

@@ -244,7 +244,9 @@ export interface paths {
          *     which an app cannot know: in Paris or Warsaw it charts nothing while the
          *     alerts come from that network's run. Here the point's domain decides,
          *     and the series is that domain's: a network's composites and its own
-         *     nowcast, or DWD's HX and WN. `threshold`, `lang` and `details` add the
+         *     nowcast, or DWD's HX and WN. `alerts` names the domain whose run alerts
+         *     there, which is another while that network's own alerts are held back.
+         *     `threshold`, `lang` and `details` add the
          *     headlines and words as the timeseries does. Only with a push token in
          *     `X-Push-Token`, within its quota.
          */
@@ -1171,7 +1173,7 @@ export interface paths {
          * Swedish reflectivity tile metadata.
          * @description The newest Swedish reflectivity composite -- one frame, not a timeseries.
          *
-         *     SMHI's ten radars, composited by meteocool from the lowest tilt of each;
+         *     SMHI's twelve radars, composited by meteocool from the lowest tilt of each;
          *     see `/switzerland` for why this is a route of its own.
          */
         get: operations["sweden_v3_radar_sweden_get"];
@@ -1681,7 +1683,7 @@ export interface components {
              * At
              * @description Unix seconds, on the five-minute grid. It may fall on the next UTC day: a storm born late in the day may peak after midnight.
              */
-            at: number;
+            at?: number;
             /**
              * Lat
              * @description Latitude, WGS84 degrees.
@@ -2423,7 +2425,7 @@ export interface components {
          *
          *     Deliberately not a `Poke`, though WN's completed run is announced as one:
          *     every client's `poke` handler reloads DWD's whole timeseries, and with
-         *     eighteen networks and the United States on their own clocks these land every
+         *     twenty networks and the United States on their own clocks these land every
          *     minute or two. A client that shows the nowcast refetches `/v3/radar/timeseries` with `products=nowcast`;
          *     one that does not ignores it. Germany's run is never announced: it is
          *     recorded for scoring and never shown.
@@ -2431,10 +2433,10 @@ export interface components {
         NowcastRefresh: {
             /**
              * Domain
-             * @description Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `is` the Icelandic Met Office, `mt` Malta, `us` the United States (NOAA's MRMS)
+             * @description Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `mt` Malta, `us` the United States (NOAA's MRMS)
              * @enum {string}
              */
-            domain: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "ie" | "hu" | "is" | "mt" | "us";
+            domain: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "ie" | "hu" | "mt" | "us";
             /**
              * Issued At
              * @description The run's issue time, unix seconds: the five-minute slot it starts from
@@ -2544,8 +2546,13 @@ export interface components {
          */
         PointForecast: {
             /**
+             * Alerts
+             * @description The domain whose run alerts a phone at the point: `domain`, or where that network's own alerts are held back for now, the neighbour whose radars alert there meanwhile. Null where no alert is sent: outside every domain, and where only a network that alerts nobody reaches.
+             */
+            alerts?: string | null;
+            /**
              * Domain
-             * @description The domain whose readings these are, the one the map draws at the point and whose run alerts it: `de` for DWD's, a network's code such as `fr`, or null outside every domain, where every step is null.
+             * @description The domain whose readings these are, the one the map draws at the point: `de` for DWD's, a network's code such as `fr`, or null outside every domain, where every step is null.
              */
             domain: string | null;
             /**
@@ -2713,7 +2720,7 @@ export interface components {
              * At
              * @description The departure the advice names, unix seconds.
              */
-            at: number | null;
+            at?: number | null;
             /**
              * Best
              * @description The least wet departure, the earliest of equals.
@@ -2737,7 +2744,7 @@ export interface components {
              * At
              * @description Unix seconds
              */
-            at: number;
+            at?: number;
             /**
              * Dbz
              * @description Per sample, the dBZ of the step it is passed in, to the nearest half; null if unknown.
@@ -2899,7 +2906,7 @@ export interface components {
             domain?: string | null;
             /**
              * Kind
-             * @description `radar`: the domain's radar on the map. `forecast`: the domain's forecast on the timeline. `alerts`: the domain's rain alerts to phones. `lightning`: the strikes. `stations`: the weather stations' measurements. `storms`: the storm cells. A client ignores a kind it does not know.
+             * @description `radar`: the domain's radar on the map. `forecast`: the domain's forecast on the timeline. `alerts`: the domain's rain alerts to phones, from its neighbours' runs while its own are held back, and not listed where nobody is alerted. `lightning`: the strikes. `stations`: the weather stations' measurements. `storms`: the storm cells. A client ignores a kind it does not know.
              * @enum {string}
              */
             kind: "radar" | "forecast" | "alerts" | "lightning" | "stations" | "storms";

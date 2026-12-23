@@ -988,7 +988,7 @@ export interface components {
          *
          *     Deliberately not a `Poke`, though WN's completed run is announced as one:
          *     every client's `poke` handler reloads DWD's whole timeseries, and with
-         *     eighteen networks and the United States on their own clocks these land every
+         *     twenty networks and the United States on their own clocks these land every
          *     minute or two. A client that shows the nowcast refetches `/v3/radar/timeseries` with `products=nowcast`;
          *     one that does not ignores it. Germany's run is never announced: it is
          *     recorded for scoring and never shown.
@@ -996,10 +996,10 @@ export interface components {
         NowcastRefresh: {
             /**
              * Domain
-             * @description Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `is` the Icelandic Met Office, `mt` Malta, `us` the United States (NOAA's MRMS)
+             * @description Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `mt` Malta, `us` the United States (NOAA's MRMS)
              * @enum {string}
              */
-            domain: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "ie" | "hu" | "is" | "mt" | "us";
+            domain: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "ie" | "hu" | "mt" | "us";
             /**
              * Issued At
              * @description The run's issue time, unix seconds: the five-minute slot it starts from
@@ -1153,7 +1153,7 @@ export interface components {
              * Format: date-time
              * @description The time asked for, UTC
              */
-            at: string;
+            at?: string;
             /** Features */
             features: components["schemas"]["ObservedFeature"][];
             /**

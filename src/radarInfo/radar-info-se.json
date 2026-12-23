@@ -45,6 +45,22 @@
       "https://www.saab.com/newsroom/press-releases/2012/saab-modernizes-the-swedish-weather-radar-network"
     ]
   },
+  "sehem": {
+    "operator": "SMHI",
+    "system": "EEC",
+    "band": "C",
+    "dualPol": true,
+    "since": "2017",
+    "towerM": 24,
+    "photo": null,
+    "sources": [
+      "https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/OPERA_RADARS_DB.json",
+      "https://wrd.mgm.gov.tr/Radar/Detail/V1JEMc7NgG2YgT9QsGAHcMZOcu2-JpSWUqBQgvgYJI8lPnwS",
+      "https://www.smhi.se/nyheter/nyheter/2021-09-23-vaderradarnatet-moderniserat---okar-kvaliteten-i-nederbordsprognoser",
+      "https://www.saab.com/newsroom/press-releases/2012/saab-modernizes-the-swedish-weather-radar-network",
+      "https://vadersverige.se/nyheter/smhi-radar/"
+    ]
+  },
   "sehuv": {
     "operator": "SMHI",
     "system": "EEC",
@@ -150,6 +166,22 @@
       "https://wrd.mgm.gov.tr/Radar/Detail/V1JEMVjjiliUa2cTbY4c6Is43VKksYAQirkF3q6VlYmhbdcu",
       "https://www.smhi.se/nyheter/nyheter/2021-09-23-vaderradarnatet-moderniserat---okar-kvaliteten-i-nederbordsprognoser",
       "https://www.saab.com/newsroom/press-releases/2012/saab-modernizes-the-swedish-weather-radar-network"
+    ]
+  },
+  "sevax": {
+    "operator": "SMHI",
+    "system": "EEC",
+    "band": "C",
+    "dualPol": true,
+    "since": "2016",
+    "towerM": 34,
+    "photo": null,
+    "sources": [
+      "https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/OPERA_RADARS_DB.json",
+      "https://wrd.mgm.gov.tr/Radar/Detail/V1JEMeBsC5lUgXGvTcRfraLG05mZxzZxmekSnul0A1uXLbDN",
+      "https://www.smhi.se/nyheter/nyheter/2021-09-23-vaderradarnatet-moderniserat---okar-kvaliteten-i-nederbordsprognoser",
+      "https://www.saab.com/newsroom/press-releases/2012/saab-modernizes-the-swedish-weather-radar-network",
+      "https://vadersverige.se/nyheter/smhi-radar/"
     ]
   }
 }

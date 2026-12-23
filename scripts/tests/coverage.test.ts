@@ -117,7 +117,6 @@ test("the no-radar wash has a hole for the continent and one each for Ireland, I
 const KNOWN_ISLANDS = {
   "the Niedere Tauern": at(47.29, 13.93),
   "the northern Apennines south-west of Bologna": at(44.26, 11.02),
-  "the Baltic between Gotland, Latvia and Estonia": at(57.68, 20.30),
   "the fells west of Arjeplog": at(66.16, 16.75),
 };
 
@@ -133,7 +132,7 @@ test("the wash is open over every network's radars and drawn where none reaches"
   const open = {
     Munich: at(48.14, 11.58), Dublin: at(53.35, -6.26), Belfast: at(54.60, -5.93), Amsterdam: at(52.37, 4.90),
     Copenhagen: at(55.68, 12.57), Helsinki: at(60.17, 24.94), Tromsø: at(69.65, 18.96), Riga: at(56.95, 24.11),
-    Zagreb: at(45.81, 15.98), Kiruna: at(67.86, 20.23),
+    Zagreb: at(45.81, 15.98), Kiruna: at(67.86, 20.23), "the Baltic north-east of Gotland": at(57.68, 20.30),
     Budapest: at(47.50, 19.04), "Cluj-Napoca": at(46.77, 23.59),
     Reykjavik: at(64.15, -21.94), Akureyri: at(65.68, -18.09), Höfn: at(64.25, -15.21),
     Valletta: at(35.90, 14.51), Catania: at(37.50, 15.09), Lampedusa: at(35.50, 12.61),

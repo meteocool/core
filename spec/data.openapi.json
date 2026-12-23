@@ -1263,10 +1263,10 @@
         "type": "object"
       },
       "NowcastRefresh": {
-        "description": "A nudge that one network's run of meteocool's own nowcast is complete.\n\nDeliberately not a `Poke`, though WN's completed run is announced as one:\nevery client's `poke` handler reloads DWD's whole timeseries, and with\neighteen networks and the United States on their own clocks these land every\nminute or two. A client that shows the nowcast refetches `/v3/radar/timeseries` with `products=nowcast`;\none that does not ignores it. Germany's run is never announced: it is\nrecorded for scoring and never shown.",
+        "description": "A nudge that one network's run of meteocool's own nowcast is complete.\n\nDeliberately not a `Poke`, though WN's completed run is announced as one:\nevery client's `poke` handler reloads DWD's whole timeseries, and with\ntwenty networks and the United States on their own clocks these land every\nminute or two. A client that shows the nowcast refetches `/v3/radar/timeseries` with `products=nowcast`;\none that does not ignores it. Germany's run is never announced: it is\nrecorded for scoring and never shown.",
         "properties": {
           "domain": {
-            "description": "Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `is` the Icelandic Met Office, `mt` Malta, `us` the United States (NOAA's MRMS)",
+            "description": "Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `mt` Malta, `us` the United States (NOAA's MRMS)",
             "enum": [
               "ch",
               "fr",
@@ -1284,7 +1284,6 @@
               "no",
               "ie",
               "hu",
-              "is",
               "mt",
               "us"
             ],
@@ -1650,7 +1649,6 @@
           }
         },
         "required": [
-          "at",
           "since",
           "features"
         ],
