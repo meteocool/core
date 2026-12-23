@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  aheadOf, describeReading, legendPosition, legendValue, MAX_AGE_S, offeredQuantities, settledMode, stepsWithSweep, sweepAt,
+  aheadOf, describeReading, legendPosition, legendValue, LONGEST_AGE_S, MAX_AGE_S, maxAgeS, offeredQuantities, settledMode, stepsWithSweep, sweepAt,
   SWEEP_LEGENDS, sweepLegendTicks, tiltNear, velocityTicks, withQuantity, withTilt,
 } from "../../src/lib/siteSweeps.ts";
 import type { ListedSite, SiteMode } from "../../src/lib/siteSweeps.ts";
@@ -22,6 +22,48 @@ test("a step shows the newest sweep scanned by then", () => {
 test("a step with nothing recent enough shows no sweep rather than old weather", () => {
   assert.equal(sweepAt(SCANS, step(15) + MAX_AGE_S + 1, false), null);
   assert.equal(sweepAt(SCANS, step(-1), false), null);
+});
+
+test("a tilt scanned every quarter of an hour has a sweep on every step between two scans", () => {
+  const quarterly = [at(0), at(15), at(30), at(45)];
+  assert.equal(maxAgeS(quarterly), 1800);
+  assert.equal(sweepAt(quarterly, step(14), false)?.path, "p0");
+  assert.equal(sweepAt(quarterly, step(29), false)?.path, "p15");
+  const steps = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45].map(step);
+  assert.deepEqual(stepsWithSweep(quarterly, steps, step(45)), steps);
+  // One missed scan is bridged, a second is not.
+  assert.equal(sweepAt(quarterly, step(45) + 1800, false)?.path, "p45");
+  assert.equal(sweepAt(quarterly, step(45) + 1801, false), null);
+});
+
+test("a tilt scanned every five minutes keeps to ten, and a silence in it does not stretch that", () => {
+  assert.equal(maxAgeS(SCANS), MAX_AGE_S);
+  assert.equal(maxAgeS([at(0)]), MAX_AGE_S);
+  assert.equal(maxAgeS([]), MAX_AGE_S);
+  const broken = [at(0), at(5), at(10), at(50), at(55)];
+  assert.equal(maxAgeS(broken), MAX_AGE_S);
+  assert.equal(sweepAt(broken, step(21), false), null);
+});
+
+test("no tilt's sweep is shown for longer than half an hour, however seldom it is scanned", () => {
+  assert.equal(maxAgeS([at(0), at(25), at(50)]), LONGEST_AGE_S);
+});
+
+test("a sweep listed twice under one minute does not shorten a tilt's cycle", () => {
+  assert.equal(maxAgeS([at(0), at(0), at(15), at(15), at(30), at(30)]), 1800);
+});
+
+test("shear is not offered at a tilt 0.2 degrees from the one it is listed for", () => {
+  const korpo = {
+    site: "fikor", network: "fi", lat: 60.1, lon: 21.6, newest: "",
+    reflectivity: [{ elevation_deg: 0.5, scans: [] }, { elevation_deg: 0.7, scans: [] }],
+    velocity: [{ elevation_deg: 0.5, scans: [] }, { elevation_deg: 0.7, scans: [] }],
+    shear: [{ elevation_deg: 0.7, scans: [] }],
+  } as ListedSite;
+  assert.equal(offeredQuantities(korpo, { site: "fikor", quantity: "velocity", elevation: 0.5 }).includes("shear"), false);
+  assert.equal(offeredQuantities(korpo, { site: "fikor", quantity: "velocity", elevation: 0.7 }).includes("shear"), true);
+  // Denmark's lowest wobbles by 0.165 from one listing to the next, and stays one tilt.
+  assert.equal(tiltNear([{ elevation_deg: 0.648, scans: [] }, { elevation_deg: 2.4, scans: [] }], 0.483)?.elevation_deg, 0.648);
 });
 
 test("the live step shows the newest sweep, whatever its stamp", () => {

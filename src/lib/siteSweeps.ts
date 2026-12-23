@@ -5,7 +5,7 @@
  * Sites scan on their own clocks: a German tilt is filed under its cycle's
  * minute, a French one under its own, a Polish volume under the minute it
  * began. So a step does not have "its" sweep; it shows the newest sweep
- * scanned by then, unless that is older than `MAX_AGE_S`, which is then "no
+ * scanned by then, unless that is older than `maxAgeS`, which is then "no
  * sweep" rather than old weather under a newer label.
  *
  * Pure: plain values in and out, so the unit tests can hold it.
@@ -85,11 +85,34 @@ export interface SiteMode {
   returnTo?: number;
 }
 
-/** A sweep this much older than the step it would be shown on is not shown: two cycles. */
+/** A sweep this much older than the step it would be shown on is not shown: two cycles of the usual five minutes. */
 export const MAX_AGE_S = 600;
 
-/** Two tilts this close are one: Meteo-France's lowest is 0.39 on one cycle and 0.4 on the next. */
-export const SAME_TILT_DEG = 0.2;
+/** However seldom a radar scans a tilt, a sweep older than this is not shown: two cycles of a quarter of an hour. */
+export const LONGEST_AGE_S = 1800;
+
+/**
+ * Two tilts this close are one: Meteo-France's lowest is 0.39 on one cycle
+ * and 0.4 on the next. Two that are 0.2 apart are not: Korpo in Finland
+ * scans 0.5 and 0.7.
+ */
+export const SAME_TILT_DEG = 0.18;
+
+/**
+ * How old a tilt's sweep may be on a step: two of the tilt's own cycles, the
+ * middle one of the gaps between its scans, within `MAX_AGE_S` and
+ * `LONGEST_AGE_S`. Dublin and Hungary scan their velocity every quarter of
+ * an hour, so the step before the next scan is up to fifteen minutes past
+ * the last. The middle gap, so an hour a radar was silent does not count as
+ * its cycle.
+ */
+export function maxAgeS(scans: ListedScan[]): number {
+  const times = scans.map((scan) => Date.parse(scan.scanned_at) / 1000).sort((a, b) => a - b);
+  const gaps = times.slice(1).map((time, i) => time - times[i]).filter((gap) => gap > 0).sort((a, b) => a - b);
+  if (!gaps.length) return MAX_AGE_S;
+  const cycle = gaps[Math.floor((gaps.length - 1) / 2)];
+  return Math.min(Math.max(2 * cycle, MAX_AGE_S), LONGEST_AGE_S);
+}
 
 /** The listing a quantity is drawn from: SRV is the velocity sweep, less the storm's motion. */
 export function listedFor(site: ListedSite, quantity: Quantity): ListedTilt[] {
@@ -186,7 +209,7 @@ export function tiltNear(tilts: ListedTilt[], elevation: number): ListedTilt | n
 
 /**
  * The sweep a timeline step shows: the newest scanned at or before it and not
- * older than `MAX_AGE_S`, or null. `stepS` is the step's unix seconds; the
+ * older than `maxAgeS`, or null. `stepS` is the step's unix seconds; the
  * live step is the newest observation's, and its sweep may be scanned a few
  * minutes after it -- a site files a cycle whole -- so on the live step the
  * newest sweep there is wins whatever its stamp.
@@ -203,7 +226,7 @@ export function sweepAt(scans: ListedScan[], stepS: number, live: boolean): List
     }
   }
   if (!best) return null;
-  if (!live && stepS - bestAt > MAX_AGE_S) return null;
+  if (!live && stepS - bestAt > MAX_AGE_S && stepS - bestAt > maxAgeS(scans)) return null;
   return best;
 }
 

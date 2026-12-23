@@ -593,6 +593,42 @@ test.describe("with the radars' marks on", () => {
     return Buffer.concat([head, json, object.subarray(12 + length)]);
   }
 
+  test("a velocity scanned every quarter of an hour has a sweep on every step from its first, none skipped or hatched", async ({ page }) => {
+    await noGeocoder(page);
+    // Borkum's velocity as Hungary's radars scan theirs: one in three of the
+    // listing's scans, each a minute off the timeline's steps, so the step
+    // before the next scan is fourteen minutes past the last.
+    const listing = recordedJson("/sweeps");
+    const borkum = (listing.sites as Record<string, any>[]).find((site) => site.site === "deasb")!;
+    const atS = (scan: { scanned_at: string }) => Date.parse(scan.scanned_at) / 1000;
+    for (const tilt of borkum.velocity) {
+      tilt.scans = tilt.scans.filter((scan: any) => atS(scan) % 900 === 300)
+        .map((scan: any) => ({ ...scan, scanned_at: new Date((atS(scan) + 60) * 1000).toISOString() }));
+    }
+    await page.route(/\/sweeps(\?|$)/, (route) => route.fulfill({ json: listing }));
+    await page.route("**/meteoradar/sweeps/**", (route) => route.fulfill({
+      status: 200, contentType: "application/octet-stream", body: sweepScannedAs(new URL(route.request().url()).pathname),
+    }));
+    await openRadar(page, EMDEN);
+    await expect.poll(() => markOf(page, "deasb"), { timeout: 20_000 }).not.toBeNull();
+    const at = (await markOf(page, "deasb"))!;
+    await page.mouse.click(at.x, at.y);
+    const tray = page.getByRole("group", { name: "Borkum radar" });
+    await settled(tray);
+    await choose(page, tray, "Velocity");
+    await expectChosen(page, tray, "Velocity");
+
+    // Hatched before its first scan and in the forecast, and nowhere between.
+    await expect(page.locator(".timeslider rect.no-sweep")).toHaveCount(2);
+    // The keys pass over steps with no sweep: here they stop on every one.
+    await timeline(page).focus();
+    const first = Math.ceil(Math.min(...borkum.velocity[0].scans.map(atS)) / 300) * 300;
+    for (let step = LIVE_S - 300; step >= first; step -= 300) {
+      await page.keyboard.press("ArrowLeft");
+      await expect(timeline(page)).toHaveAttribute("aria-valuetext", stepName(step));
+    }
+  });
+
   test("playing over the past, each step's sweep is drawn the first time round, only steps with one are played or scrubbed to, and the composites dim and grey only under one", async ({ page }) => {
     // Playback waits for its frames, which a busy machine draws slowly.
     test.setTimeout(90_000);
