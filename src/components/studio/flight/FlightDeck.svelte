@@ -375,6 +375,9 @@ $: status = $flightStatus;
  * or for the licences' card.
  */
 $: pauseScreen = status.paused && !pausedForLicences && !status.leaving && !status.asking;
+/* The banner closed for more of the view: back with the next pause. */
+let bannerClosed = false;
+$: if (!pauseScreen) bannerClosed = false;
 /* The weather along the track, large: drawn at once as it comes up, since a paused flight has no frame coming. */
 $: profileUp = status.section && status.view !== "clean" && !status.landing;
 $: profile?.draw(pilot.telemetry);
@@ -905,8 +908,9 @@ const WARNINGS = {
     </div>
   {/if}
 
-  {#if pauseScreen && $studioFlightOnly}
-    <PauseBanner />
+  {#if pauseScreen && $studioFlightOnly && !bannerClosed}
+    <PauseBanner close={() => { bannerClosed = true; }} share={share && $shareAvailable ? share : null}
+      resume={$touchControls ? null : () => pilot.act("pause")} />
   {/if}
   <!-- The credits are owed, not read while flying: a small way to them, as the map has; paused, under a finger too. -->
   {#if !$touchControls || pauseScreen}
