@@ -253,3 +253,14 @@ export const sunMoved = (from: SunPlace, to: SunPlace): boolean => sunApart(held
  * map's, is handed it (`CloudsLayer.setLight`).
  */
 export const flightLight: { now: FlightLight } = { now: PAINTED_LIGHT };
+
+/**
+ * What a contrail's white is multiplied by under the sun there is: ice in
+ * plain sunlight, so a low sun turns it as gold as the clouds, and dusk takes
+ * its light away. From the light on an aircraft (`craft`); none of it
+ * changed under the sun everything was painted for.
+ */
+export function trailTint(sun: readonly [number, number, number], sky: readonly [number, number, number]): Rgb {
+  const lit = (at: number) => Math.min(1, 0.6 * sun[at] + 0.4 * sky[at]);
+  return [lit(0), lit(1), lit(2)];
+}

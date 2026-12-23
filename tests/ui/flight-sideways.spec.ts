@@ -122,13 +122,12 @@ test.describe("a phone held upright, the page forced on its side", () => {
     ]))();
     await expect(level).toHaveValue(await level.getAttribute("max") ?? "");
 
-    // Off, and paused, for the controls to be read as they are held.
+    // Off, and flying: paused, the controls are out of sight and hear no finger.
     await flightPlan(page).getByRole("button", { name: "Take off" }).tap();
     await expect(deck(page)).toBeVisible({ timeout: 90_000 });
     // A finger on take-off's black reaches nothing under it.
     await curtainUp(page);
     expect(await turnOf(page)).toBe(90);
-    await page.evaluate(() => (window as any).flightPilot.paused || (window as any).flightPilot.act("pause"));
     // No word about turning the phone: it is turned.
     await expect(page.getByText("Turn your phone")).toHaveCount(0);
 
