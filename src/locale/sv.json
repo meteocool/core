@@ -1152,6 +1152,34 @@
   },
   "site": {
     "title": "Radarn {name}",
+    "quantity": {
+      "reflectivity_short": "Refl.",
+      "velocity_short": "Hast.",
+      "srv_short": "SRV",
+      "shear_short": "Skjuv.",
+      "divergence_short": "Div.",
+      "more": "Mer",
+      "more_label": "Mer att visa",
+      "more_chosen": "{quantity}: mer att visa"
+    },
+    "dealiased_by": "Vikningskorrigerat med {dealiaser}",
+    "sheet": {
+      "reflectivity": "Reflektivitet",
+      "reflectivity_hint": "Hur starkt ekot är, i dBZ: kraftigt regn och hagel är starkast",
+      "velocity": "Hastighet",
+      "velocity_hint": "Rörelse längs strålen: grönt mot radarn, rött från den",
+      "srv": "Åskvädersrelativ hastighet",
+      "srv_hint": "Hastigheten utan åskvädrets egen förflyttning, så att rotation framträder",
+      "rhohv": "Korrelationskoefficient (CC)",
+      "rhohv_hint": "Hur lika målen är: regn och snö nära 1, hagel lägre, uppvirvlad bråte lägst",
+      "zdr": "Differentiell reflektivitet (ZDR)",
+      "zdr_hint": "Droppform: stora tillplattade regndroppar högt, tumlande hagel nära 0",
+      "shear": "Azimutal skjuvning",
+      "shear_hint": "Vridning i hastigheten: starka värden visar rotation, positiv är cyklonal",
+      "divergence": "Radiell divergens",
+      "divergence_hint": "Luft som sprids ut (positiv, utflöde) eller strömmer samman (negativ)",
+      "lowest": "Bara lägsta vinkeln"
+    },
     "info": {
       "button": "Om den här radarn",
       "operator": "Operatör",

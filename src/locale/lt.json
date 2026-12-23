@@ -1152,6 +1152,34 @@
   },
   "site": {
     "title": "{name} radaras",
+    "quantity": {
+      "reflectivity_short": "Atsp.",
+      "velocity_short": "Greit.",
+      "srv_short": "SRV",
+      "shear_short": "Šlytis",
+      "divergence_short": "Div.",
+      "more": "Daugiau",
+      "more_label": "Ką dar rodyti",
+      "more_chosen": "{quantity}: ką dar rodyti"
+    },
+    "dealiased_by": "Išskleista: {dealiaser}",
+    "sheet": {
+      "reflectivity": "Atspindingumas",
+      "reflectivity_hint": "Koks stiprus aidas, dBZ: stipriausi – smarkus lietus ir kruša",
+      "velocity": "Greitis",
+      "velocity_hint": "Judėjimas išilgai spindulio: žalia – radaro link, raudona – nuo radaro",
+      "srv": "Greitis audros atžvilgiu",
+      "srv_hint": "Greitis be pačios audros judėjimo, kad išryškėtų sukimasis",
+      "rhohv": "Koreliacijos koeficientas (CC)",
+      "rhohv_hint": "Kiek panašūs taikiniai: lietus ir sniegas arti 1, kruša žemiau, nuolaužos žemiausiai",
+      "zdr": "Diferencinis atspindingumas (ZDR)",
+      "zdr_hint": "Lašų forma: dideli suplokštėję lietaus lašai – didelis, besivartanti kruša – apie 0",
+      "shear": "Azimutinė šlytis",
+      "shear_hint": "Sūkis greityje: stiprios vertės rodo sukimąsi, teigiama – cikloninė",
+      "divergence": "Radialinė divergencija",
+      "divergence_hint": "Oras skleidžiasi (teigiama, ištekėjimas) arba suteka (neigiama)",
+      "lowest": "Tik žemiausias kampas"
+    },
     "info": {
       "button": "Apie šį radarą",
       "operator": "Operatorius",

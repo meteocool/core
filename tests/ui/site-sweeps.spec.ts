@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, test } from "./test";
-import { flatPixel, noGeocoder, openRadar, playButton, radarMark, settled, timeline } from "./app";
-import type { Page } from "@playwright/test";
+import {
+  aboutRadar, flatPixel, noGeocoder, onPhone, openRadar, playButton, radarMark, radarSheet, radarSheetOpener, settled, stationToggle,
+  timeline,
+} from "./app";
+import type { Locator, Page } from "@playwright/test";
 import { fixtureFile, readRecording, type RecordedResponse } from "./offline";
 
 /** The player's product pill, which names an open radar and says when its sweep was scanned. */
@@ -52,6 +55,75 @@ const compositeOpacity = (page: Page) => page.evaluate(() => (window as any).rad
 /** Whether DWD's composite is drawn in grey: in an ink rather than its palette (layers/radarDrawing.ts). */
 const compositeGrey = (page: Page) => page.evaluate(() => (window as any).radar?.layer?.getLook().ink !== null);
 
+/** The quantities a phone's pill has segments for; the rest are in the sheet its last segment opens. */
+const PHONE_SEGMENTS = ["Reflectivity", "Velocity"];
+
+/** Every quantity by the name the pill gives it, and the whole name the sheet gives it. */
+const SHEET_NAMES: Record<string, string> = {
+  Reflectivity: "Reflectivity",
+  Velocity: "Velocity",
+  "Storm-relative": "Storm-relative velocity",
+  CC: "Correlation coefficient (CC)",
+  ZDR: "Differential reflectivity (ZDR)",
+  Shear: "Azimuthal shear",
+  Divergence: "Radial divergence",
+};
+
+/** The sheet of an open radar's tray. */
+const sheetOf = async (page: Page, tray: Locator) => radarSheet(page, (await tray.getAttribute("aria-label"))!);
+
+/**
+ * Choose what an open radar shows, by the name its pill gives it: its
+ * segment, or on a phone, where the pill has none for it, its row in the
+ * sheet, which goes with the choice.
+ */
+async function choose(page: Page, tray: Locator, name: string): Promise<void> {
+  if (!onPhone(page) || PHONE_SEGMENTS.includes(name)) {
+    await tray.getByRole("radio", { name, exact: true }).click();
+    return;
+  }
+  await radarSheetOpener(tray).click();
+  const sheet = await sheetOf(page, tray);
+  await sheet.getByRole("radio", { name: SHEET_NAMES[name], exact: true }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/** That a quantity is the one drawn: its segment checked, or on a phone the last segment naming it. */
+async function expectChosen(page: Page, tray: Locator, name: string): Promise<void> {
+  if (!onPhone(page) || PHONE_SEGMENTS.includes(name)) await expect(tray.getByRole("radio", { name, exact: true })).toBeChecked();
+  else await expect(radarSheetOpener(tray)).toHaveAccessibleName(`${name}: more to show`);
+}
+
+/**
+ * That the tray says something about its sweep, or (`said` false) does not:
+ * a badge on a wide screen; on a phone, whose pill shows only what must be
+ * known, a sentence under the chosen row of the sheet, which is opened to
+ * read it and put away again.
+ */
+async function expectNote(page: Page, tray: Locator, badge: string, sentence: string | RegExp, said = true): Promise<void> {
+  if (!onPhone(page)) {
+    const shown = tray.getByText(badge, { exact: true });
+    await (said ? expect(shown).toBeVisible({ timeout: 15_000 }) : expect(shown).toBeHidden());
+    return;
+  }
+  await radarSheetOpener(tray).click();
+  const sheet = await sheetOf(page, tray);
+  const written = sheet.getByRole("radio", { checked: true }).getByText(sentence);
+  await (said ? expect(written).toBeVisible({ timeout: 15_000 }) : expect(written).toHaveCount(0));
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+}
+
+/**
+ * That the radar is still open. Its tray alone does not say so: closed, it
+ * is still in view for the moment it takes to fly out. The page's root does,
+ * which says a radar is open (`site-open`) only while one is.
+ */
+async function stillOpen(page: Page, tray: Locator): Promise<void> {
+  await expect(page.locator("html")).toHaveClass(/\bsite-open\b/);
+  await expect(tray).toBeVisible();
+}
+
 test("the radars' marks are on by default", async ({ page }) => {
   await noGeocoder(page);
   await openRadar(page, CENTRAL_GERMANY);
@@ -96,8 +168,11 @@ test.describe("with the radars' marks on", () => {
     const tilts = tray.getByRole("combobox", { name: "Tilt" });
     await expect(tilts.locator("option")).toHaveCount(6);
     await expect(tilts.locator("option").first()).toHaveText(/^0\.5° · /);
-    // Nothing drawn over them, so nothing to dim them for.
-    await expect(tray.getByText("Couldn't load this sweep", { exact: true })).toBeVisible();
+    // Nothing drawn over them, so nothing to dim them for. The pill says so:
+    // a badge, or on a phone the disc for what must be known.
+    await expect(onPhone(page)
+      ? tray.getByRole("button", { name: "Couldn't load this sweep", exact: true })
+      : tray.getByText("Couldn't load this sweep", { exact: true })).toBeVisible();
     expect(await compositeOpacity(page)).toBeCloseTo(before, 5);
 
     // Velocity is offered, the site having published it.
@@ -163,7 +238,7 @@ test.describe("with the radars' marks on", () => {
     await noGeocoder(page);
     await openRadar(page, CENTRAL_GERMANY);
     const tray = await openOffenthal(page);
-    await tray.getByRole("button", { name: "About this radar" }).click();
+    await aboutRadar(page, tray);
     const info = page.getByRole("dialog", { name: "Offenthal radar" });
     await expect(info.getByRole("heading", { name: "Sources" })).toBeVisible();
     await expect(info.getByText("This radar can't be opened")).toHaveCount(0);
@@ -180,15 +255,17 @@ test.describe("with the radars' marks on", () => {
   }
 
   test("with no storm selected, SRV takes a motion set by hand on the dial, says so, and keeps it", async ({ page }) => {
+    // The map is loaded twice, and on a phone the sheet is gone through four times.
+    test.slow();
     await noGeocoder(page);
     await openRadar(page, CENTRAL_GERMANY);
     let tray = await openOffenthal(page);
-    await tray.getByRole("radio", { name: "Storm-relative", exact: true }).click();
+    await choose(page, tray, "Storm-relative");
 
     // Nothing set yet: standing still, so nothing is taken out, and the badge says so.
     let motion = tray.getByRole("button", { name: /^Motion: / });
     await expect(motion).toHaveText("Motion: manual · 0 km/h NE");
-    await expect(tray.getByText("No motion set", { exact: true })).toBeVisible();
+    await expectNote(page, tray, "No motion set", "Select a storm, or set its motion by hand");
     // A pill more over it, and still nothing in the player.
     await settled(tray);
     expect((await tray.boundingBox())!.height).toBeLessThanOrEqual(86);
@@ -229,13 +306,13 @@ test.describe("with the radars' marks on", () => {
     await expect(controls).toBeHidden();
     await expect(tray).toBeVisible();
     await expect(motion).toHaveText("Motion: manual · 30 km/h ENE");
-    await expect(tray.getByText("No motion set", { exact: true })).toBeHidden();
+    await expectNote(page, tray, "No motion set", "Select a storm, or set its motion by hand", false);
 
     // Kept in the settings, and there again after a reload.
     await expect.poll(() => page.evaluate(() => localStorage.getItem("srvMotion"))).toBe("75,30");
     await openRadar(page, CENTRAL_GERMANY);
     tray = await openOffenthal(page);
-    await tray.getByRole("radio", { name: "Storm-relative", exact: true }).click();
+    await choose(page, tray, "Storm-relative");
     motion = tray.getByRole("button", { name: /^Motion: / });
     await expect(motion).toHaveText("Motion: manual · 30 km/h ENE");
   });
@@ -274,7 +351,7 @@ test.describe("with the radars' marks on", () => {
     await expect.poll(drawn).toBe(true);
 
     await tray.getByRole("radio", { name: "Velocity", exact: true }).click();
-    await expect(tray.getByText("Dealiased", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expectNote(page, tray, "Dealiased", /^Dealiased/);
     // The legend's labels each have room of their own, on a phone too.
     const labels = await page.locator(".timeslider .scale-tick")
       .evaluateAll((ticks) => ticks.map((tick) => tick.getBoundingClientRect()).map(({ left, right }) => ({ left, right })));
@@ -318,8 +395,17 @@ test.describe("with the radars' marks on", () => {
     await page.mouse.click(at.x, at.y);
     const tray = page.getByRole("group", { name: "Borkum radar" });
     await settled(tray);
-    for (const name of ["Reflectivity", "Velocity", "Storm-relative", "CC", "ZDR", "Shear", "Divergence"]) {
-      await expect(tray.getByRole("radio", { name, exact: true })).toHaveCount(1);
+    // Every one offered: in the pill, or on a phone the two it has segments
+    // for there and every one in the sheet.
+    if (onPhone(page)) {
+      for (const name of PHONE_SEGMENTS) await expect(tray.getByRole("radio", { name, exact: true })).toHaveCount(1);
+      await radarSheetOpener(tray).click();
+      const sheet = await sheetOf(page, tray);
+      for (const name of Object.values(SHEET_NAMES)) await expect(sheet.getByRole("radio", { name, exact: true })).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+    } else {
+      for (const name of Object.keys(SHEET_NAMES)) await expect(tray.getByRole("radio", { name, exact: true })).toHaveCount(1);
     }
 
     // The reader is on the third tilt.
@@ -328,11 +414,11 @@ test.describe("with the radars' marks on", () => {
     await expect(tilt).toHaveValue("2.499");
 
     // CC takes them to the lowest, said rather than offered, and says it is unfiltered.
-    await tray.getByRole("radio", { name: "CC", exact: true }).click();
-    await expect(tray.getByRole("radio", { name: "CC", exact: true })).toBeChecked();
+    await choose(page, tray, "CC");
+    await expectChosen(page, tray, "CC");
     await expect(tilt).toHaveCount(0);
     await expect(tray.getByText(/^0\.5°/)).toBeVisible();
-    await expect(tray.getByText("Unfiltered", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expectNote(page, tray, "Unfiltered", "Unfiltered correlation coefficient");
     await expect(page.locator(".timeslider .scale-tick").filter({ hasText: /^0\.95$|^0\.9$/ }).first()).toBeAttached();
     await expect.poll(() => new URL(page.url()).searchParams.get("sweep")).toBe("rhohv");
 
@@ -353,14 +439,14 @@ test.describe("with the radars' marks on", () => {
     await page.keyboard.press("Escape");
 
     // ZDR is the same tilt, and leaving it gives the third back.
-    await tray.getByRole("radio", { name: "ZDR", exact: true }).click();
+    await choose(page, tray, "ZDR");
     await expect(tilt).toHaveCount(0);
-    await tray.getByRole("radio", { name: "Velocity", exact: true }).click();
+    await choose(page, tray, "Velocity");
     await expect(tilt).toHaveValue("2.499");
 
     // Shear keeps the tilt, and its legend is its own.
-    await tray.getByRole("radio", { name: "Shear", exact: true }).click();
-    await expect(tray.getByRole("radio", { name: "Shear", exact: true })).toBeChecked();
+    await choose(page, tray, "Shear");
+    await expectChosen(page, tray, "Shear");
     await expect(tilt).toHaveValue("2.499");
     await expect(page.locator(".timeslider .scale-tick").filter({ hasText: /^\+3$|^\+5$/ }).first()).toBeAttached();
   });
@@ -431,6 +517,32 @@ test.describe("with the radars' marks on", () => {
       await expect(tray).toBeHidden();
       await page.waitForTimeout(300);
     }
+  });
+
+  test.describe("to a reader outside Germany", () => {
+    test.use({ geolocation: { latitude: 48.21, longitude: 16.37 }, permissions: ["geolocation"] });
+
+    test("Escape puts the stations' note away before the radar", async ({ page }) => {
+      await noGeocoder(page);
+      await openRadar(page, CENTRAL_GERMANY);
+      await expect.poll(() => markOf(page, "deoft"), { timeout: 20_000 }).not.toBeNull();
+      const at = (await markOf(page, "deoft"))!;
+      await page.mouse.click(at.x, at.y);
+      const tray = page.getByRole("group", { name: "Offenthal radar" });
+      await settled(tray);
+
+      // Greyed, as the stations are to this reader; pressed, it says why.
+      await expect(stationToggle(page)).toHaveAttribute("aria-disabled", "true");
+      await stationToggle(page).click({ force: true });
+      const note = page.getByRole("alert").filter({ hasText: "only cover Germany" });
+      await expect(note).toBeVisible();
+
+      await page.keyboard.press("Escape");
+      await expect(note).toHaveCount(0);
+      await stillOpen(page, tray);
+      await page.keyboard.press("Escape");
+      await expect(tray).toBeHidden();
+    });
   });
 
   test("a link opens a radar and its time; one the radar has moved past opens on its newest", async ({ page }) => {
@@ -518,15 +630,19 @@ test.describe("with the radars' marks on", () => {
       const seen = { steps: [] as string[], played: [] as string[], scans: [] as string[], none: [] as string[] };
       (window as any).seen = seen;
       const pill = document.querySelector("button[aria-haspopup=dialog][aria-label$='Choose the radar product']")!;
+      // Said in a badge, or on a phone by the disc's label.
+      const none = () => element.textContent?.includes("No sweep at this time") || element.querySelector("[aria-label='No sweep at this time']");
       const note = () => {
         const step = slider.getAttribute("aria-valuetext");
         const time = pill.getAttribute("title")?.match(/^Scanned (.+)$/)?.[1];
         if (step && seen.played[seen.played.length - 1] !== step) seen.played.push(step);
         if (step && !seen.steps.includes(step)) seen.steps.push(step);
         if (time && !seen.scans.includes(time)) seen.scans.push(time);
-        if (step && element.textContent?.includes("No sweep at this time")) seen.none.push(step);
+        if (step && none()) seen.none.push(step);
       };
-      new MutationObserver(note).observe(element, { subtree: true, childList: true, characterData: true });
+      new MutationObserver(note).observe(element, {
+        subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-label"],
+      });
       new MutationObserver(note).observe(slider, { attributes: true, attributeFilter: ["aria-valuetext"] });
       new MutationObserver(note).observe(pill, { attributes: true, attributeFilter: ["title"] });
     });
@@ -571,5 +687,248 @@ test.describe("with the radars' marks on", () => {
     await expect(tray).toBeHidden();
     await expect.poll(() => compositeOpacity(page)).toBeCloseTo(before, 5);
     expect(await compositeGrey(page)).toBe(false);
+  });
+
+  /*
+   * A phone's pill is one row that never scrolls: segments for reflectivity
+   * and velocity, a last one that opens a sheet of everything the radar
+   * shows, the tilt, a disc for a note that must be known, and the way out.
+   */
+  test.describe("on a phone", () => {
+    test.beforeEach(async ({ page }) => {
+      test.skip(!onPhone(page), "A phone's pill and its sheet");
+    });
+
+    test("the pill is one row from 320 to 430 wide, its names whole or short and never cut, and its way out in reach", async ({ page }) => {
+      await noGeocoder(page);
+      await openRadar(page, CENTRAL_GERMANY);
+      const tray = await openOffenthal(page);
+      // Its sweep could not be loaded (the tiles are blank): a note's disc is on the pill too.
+      await expect(tray.getByRole("button", { name: "Couldn't load this sweep", exact: true })).toBeVisible();
+      const height = page.viewportSize()!.height;
+      for (const width of [320, 360, 375, 390, 430]) {
+        await page.setViewportSize({ width, height });
+        await settled(tray);
+        const out = (await tray.getByRole("button", { name: "Close the radar" }).boundingBox())!;
+        expect(out.x + out.width, `the way out at ${width}px`).toBeLessThanOrEqual(width);
+        expect((await tray.boundingBox())!.height, `one row at ${width}px`).toBeLessThanOrEqual(40);
+        const cut = await tray.evaluate((element) => [...element.querySelectorAll<HTMLElement>("[role='radio'], [aria-haspopup='dialog'] > span")]
+          .filter((node) => !node.closest("[aria-hidden='true']") && node.scrollWidth > node.clientWidth + 1)
+          .map((node) => node.textContent));
+        expect(cut, `names cut at ${width}px`).toEqual([]);
+      }
+      // The narrowest says the names short, and each is called by its short
+      // name and its whole one.
+      await page.setViewportSize({ width: 320, height });
+      await expect(tray.getByRole("radio", { name: "Refl.: Reflectivity", exact: true })).toHaveText("Refl.");
+      await expect(tray.getByRole("radio", { name: "Vel.: Velocity", exact: true })).toHaveText("Vel.");
+
+      // A name too long for the room even said short, as a language of
+      // longer words has them, is cut on the last segment alone: the two
+      // before it stay whole, and the way out where it was.
+      await radarSheetOpener(tray).locator("span").first().evaluate((label) => { label.firstChild!.nodeValue = "Storm-relative velocity"; });
+      const cut = await tray.evaluate((element) => [...element.querySelectorAll<HTMLElement>("[role='radio'], [aria-haspopup='dialog'] > span")]
+        .filter((node) => !node.closest("[aria-hidden='true']"))
+        .map((node) => node.scrollWidth > node.clientWidth + 1));
+      expect(cut).toEqual([false, false, true]);
+      const reach = (await tray.getByRole("button", { name: "Close the radar" }).boundingBox())!;
+      expect(reach.x + reach.width).toBeLessThanOrEqual(320);
+
+      // A pill wider than its controls, as storm-relative's row over them
+      // makes it in a language of longer words, keeps the way out at its
+      // right edge.
+      const pill = tray.locator(".float");
+      await pill.evaluate((element) => { element.style.minWidth = "100%"; });
+      const [edge, out] = [(await pill.boundingBox())!, (await tray.getByRole("button", { name: "Close the radar" }).boundingBox())!];
+      expect(edge.width).toBeGreaterThan(300);
+      expect(edge.x + edge.width - (out.x + out.width)).toBeLessThanOrEqual(6);
+    });
+
+    test("turned on its side, with less room over the player than its header takes, the sheet still shows its rows, and they scroll", async ({ page }) => {
+      await noGeocoder(page);
+      await openRadar(page, CENTRAL_GERMANY);
+      const tray = await openOffenthal(page);
+      // The smallest phone on its side: a phone's layout still.
+      await page.setViewportSize({ width: 568, height: 320 });
+      await settled(tray);
+      await radarSheetOpener(tray).click();
+      const sheet = radarSheet(page, "Offenthal radar");
+      await settled(sheet);
+      const box = (await sheet.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(320);
+      // The row drawn is in view whole, under a header that kept its place,
+      // and the last one is a scroll away inside the sheet. Whole to within
+      // a hairline: a scroller rests on whole pixels, and its rows do not.
+      const whole = { ratio: 0.95 };
+      await expect(sheet.getByRole("radio", { checked: true })).toBeInViewport(whole);
+      await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeInViewport(whole);
+      const rows = sheet.getByRole("radiogroup", { name: "What to show" });
+      expect(await rows.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+      const last = sheet.getByRole("radio", { name: "Radial divergence", exact: true });
+      await expect(last).not.toBeInViewport();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport(whole);
+      await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeInViewport(whole);
+      await last.click();
+      await expect(sheet).toBeHidden();
+      await expectChosen(page, tray, "Divergence");
+    });
+
+    test("its last segment opens a sheet of everything the radar shows, gone through with the keys, and a row chooses and puts it away", async ({ page }) => {
+      await noGeocoder(page);
+      await openRadar(page, CENTRAL_GERMANY);
+      const tray = await openOffenthal(page);
+      const opener = radarSheetOpener(tray);
+      await expect(opener).toHaveAccessibleName("More to show");
+      await expect(opener).toHaveAttribute("aria-expanded", "false");
+
+      await opener.click();
+      const sheet = radarSheet(page, "Offenthal radar");
+      // In the pill's place, over the player and inside the screen, once it has risen there.
+      await settled(sheet);
+      const [box, player] = [(await sheet.boundingBox())!, (await page.locator(".timeslider").boundingBox())!];
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(player.y);
+      // Every quantity by its whole name, the one drawn checked and with the
+      // focus, and what could not be loaded written out under it.
+      for (const name of Object.values(SHEET_NAMES)) await expect(sheet.getByRole("radio", { name, exact: true })).toHaveCount(1);
+      const reflectivity = sheet.getByRole("radio", { name: "Reflectivity", exact: true });
+      await expect(reflectivity).toBeChecked();
+      await expect(reflectivity).toBeFocused();
+      await expect(reflectivity).toHaveAccessibleDescription(/Couldn't load this sweep/);
+      await expect(sheet.getByRole("radio", { name: "Correlation coefficient (CC)", exact: true })).toHaveAccessibleDescription(/Lowest tilt only/);
+
+      // The arrows go from row to row without choosing; Tab goes round the sheet and stays in it.
+      const velocity = sheet.getByRole("radio", { name: "Velocity", exact: true });
+      await page.keyboard.press("ArrowDown");
+      await expect(velocity).toBeFocused();
+      await expect(reflectivity).toBeChecked();
+      await page.keyboard.press("Tab");
+      await expect(sheet.getByRole("button", { name: "About this radar" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(velocity).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+      // With the focus lost to the page, as when the row that had it is no
+      // longer offered, Tab comes back into the sheet, to the row drawn.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press("Tab");
+      await expect(reflectivity).toBeFocused();
+
+      // A row chooses: drawn, the sheet put away, and the last segment naming it with the focus back on it.
+      await sheet.getByRole("radio", { name: "Storm-relative velocity", exact: true }).click();
+      await expect(sheet).toBeHidden();
+      await expect.poll(() => new URL(page.url()).searchParams.get("sweep")).toBe("srv");
+      await expect(opener).toHaveAccessibleName("Storm-relative: more to show");
+      await expect(opener).toHaveAttribute("aria-expanded", "false");
+      await expect(opener).toBeFocused();
+
+      // Enter chooses the row the arrows went to.
+      await opener.click();
+      await expect(sheet.getByRole("radio", { name: "Storm-relative velocity", exact: true })).toBeFocused();
+      await page.keyboard.press("Home");
+      await page.keyboard.press("Enter");
+      await expect(sheet).toBeHidden();
+      await expectChosen(page, tray, "Reflectivity");
+      await expect(opener).toHaveAccessibleName("More to show");
+
+      // The note's disc opens the sheet as well, and has the focus back after it.
+      const disc = tray.getByRole("button", { name: "Couldn't load this sweep", exact: true });
+      await disc.click();
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+      await expect(disc).toBeFocused();
+    });
+
+    test("Escape, its close disc or a tap around it put the sheet away and leave the radar open, and its header opens the radar's page", async ({ page }) => {
+      await noGeocoder(page);
+      await page.route("**/meteoradar/sweeps/**", (route) => route.fulfill({
+        status: 200, contentType: "application/octet-stream", body: gunzipSync(readFileSync("tests/ui/fixtures/sweeps/DBZH.mcsw")),
+      }));
+      await openRadar(page, BORKUM);
+      await expect.poll(() => markOf(page, "deasb"), { timeout: 20_000 }).not.toBeNull();
+      const tray = page.getByRole("group", { name: "Borkum radar" });
+      const open = async () => {
+        const at = (await markOf(page, "deasb"))!;
+        await page.mouse.click(at.x, at.y);
+        await settled(tray);
+      };
+      const sheet = radarSheet(page, "Borkum radar");
+      const opener = radarSheetOpener(tray);
+
+      // Escape puts the sheet away first, with the focus back on what opened
+      // it, and leaves the radar open; the next one closes the radar.
+      await open();
+      await opener.click();
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+      await stillOpen(page, tray);
+      await expect(opener).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(tray).toBeHidden();
+
+      // A tap on the map past the radar's reach, in the gap between the sheet
+      // and the player, puts the sheet away and does nothing more; the next
+      // one there closes the radar, as it would have.
+      await open();
+      await opener.click();
+      await settled(sheet);
+      const [box, player] = [(await sheet.boundingBox())!, (await page.locator(".timeslider").boundingBox())!];
+      expect(player.y - (box.y + box.height)).toBeGreaterThanOrEqual(4);
+      const gap = { x: box.x + box.width / 2, y: (box.y + box.height + player.y) / 2 };
+      await page.mouse.click(gap.x, gap.y);
+      await expect(sheet).toBeHidden();
+      // A tap the map got would close the radar only once the map had waited
+      // out a second one, so there is nothing to wait for but that long.
+      await page.waitForTimeout(400);
+      await stillOpen(page, tray);
+      await page.mouse.click(gap.x, gap.y);
+      await expect(tray).toBeHidden();
+
+      // Its close disc puts it away and leaves the radar open.
+      await open();
+      await opener.click();
+      await sheet.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toBeHidden();
+      await stillOpen(page, tray);
+
+      // "About this radar" in its header: the radar's page takes its place,
+      // and Escape closes that before the radar.
+      await opener.click();
+      await sheet.getByRole("button", { name: "About this radar" }).click();
+      await expect(sheet).toBeHidden();
+      const how = page.getByRole("button", { name: /^How the radar works/ });
+      await expect(how).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(how).toBeHidden();
+      await stillOpen(page, tray);
+    });
+
+    // The sheet is in <body>, not in the tray: nothing of it may stay behind.
+    test("a radar closed under its sheet by the browser's Back takes the sheet with it, and the next one opens without it", async ({ page }) => {
+      await noGeocoder(page);
+      await openRadar(page, CENTRAL_GERMANY);
+      let tray = await openOffenthal(page);
+      // Opening it was a step in the browser's history, once the link says so.
+      await expect.poll(() => new URL(page.url()).searchParams.get("radar")).toBe("deoft");
+      await radarSheetOpener(tray).click();
+      const sheet = radarSheet(page, "Offenthal radar");
+      await expect(sheet).toBeVisible();
+
+      await page.goBack();
+      await expect(tray).toBeHidden();
+      await expect(sheet).toBeHidden();
+
+      tray = await openOffenthal(page);
+      await expect(radarSheetOpener(tray)).toBeVisible();
+      await expect(sheet).toBeHidden();
+    });
   });
 });

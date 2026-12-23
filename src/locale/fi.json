@@ -1152,6 +1152,34 @@
   },
   "site": {
     "title": "{name}-tutka",
+    "quantity": {
+      "reflectivity_short": "Heij.",
+      "velocity_short": "Nop.",
+      "srv_short": "SRV",
+      "shear_short": "Väänne",
+      "divergence_short": "Div.",
+      "more": "Lisää",
+      "more_label": "Lisää suureita",
+      "more_chosen": "{quantity}: lisää suureita"
+    },
+    "dealiased_by": "Laskostumat oiottu: {dealiaser}",
+    "sheet": {
+      "reflectivity": "Heijastavuus",
+      "reflectivity_hint": "Kaiun voimakkuus, dBZ: rankkasade ja rakeet ovat voimakkaimpia",
+      "velocity": "Nopeus",
+      "velocity_hint": "Liike säteen suunnassa: vihreä tutkaa kohti, punainen poispäin",
+      "srv": "Nopeus ukkosen suhteen",
+      "srv_hint": "Nopeus ilman ukkosen omaa liikettä, jolloin pyöriminen erottuu",
+      "rhohv": "Korrelaatiokerroin (CC)",
+      "rhohv_hint": "Kohteiden samankaltaisuus: vesi- ja lumisade lähellä yhtä, rakeet alempana, lentävä roska alimpana",
+      "zdr": "Differentiaalinen heijastavuus (ZDR)",
+      "zdr_hint": "Pisaroiden muoto: suuret litistyneet sadepisarat suuri, kieppuvat rakeet lähellä nollaa",
+      "shear": "Atsimutaalinen väänne",
+      "shear_hint": "Kierto nopeudessa: voimakkaat arvot kertovat pyörimisestä, positiivinen on syklonista",
+      "divergence": "Säteittäinen divergenssi",
+      "divergence_hint": "Ilma leviää (positiivinen, ulosvirtaus) tai virtaa yhteen (negatiivinen)",
+      "lowest": "Vain alin kulma"
+    },
     "info": {
       "button": "Tietoa tutkasta",
       "operator": "Ylläpitäjä",

@@ -351,6 +351,7 @@ onDestroy(() => {
       class:clock={state === "time"}
       class:dim
       title={$_("status.title")}
+      aria-haspopup="dialog"
       aria-expanded={open === "status"}
       bind:this={pillButton}
       on:click={activate}>

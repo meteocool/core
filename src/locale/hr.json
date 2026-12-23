@@ -1152,6 +1152,34 @@
   },
   "site": {
     "title": "Radar {name}",
+    "quantity": {
+      "reflectivity_short": "Refl.",
+      "velocity_short": "Brz.",
+      "srv_short": "SRV",
+      "shear_short": "Smic.",
+      "divergence_short": "Div.",
+      "more": "Više",
+      "more_label": "Više za prikaz",
+      "more_chosen": "{quantity}: više za prikaz"
+    },
+    "dealiased_by": "Odmotano: {dealiaser}",
+    "sheet": {
+      "reflectivity": "Reflektivnost",
+      "reflectivity_hint": "Koliko je odjek jak, u dBZ: najjači su jaka kiša i tuča",
+      "velocity": "Brzina",
+      "velocity_hint": "Gibanje duž snopa: zeleno prema radaru, crveno od radara",
+      "srv": "Brzina relativno na oluju",
+      "srv_hint": "Brzina bez vlastitog kretanja oluje, da se rotacija istakne",
+      "rhohv": "Koeficijent korelacije (CC)",
+      "rhohv_hint": "Koliko su mete slične: kiša i snijeg blizu 1, tuča niže, krhotine najniže",
+      "zdr": "Diferencijalna reflektivnost (ZDR)",
+      "zdr_hint": "Oblik kapi: velike spljoštene kišne kapi visoko, tuča koja se prevrće blizu 0",
+      "shear": "Azimutalno smicanje",
+      "shear_hint": "Vrtnja u brzini: jake vrijednosti označavaju rotaciju, pozitivno je ciklonalno",
+      "divergence": "Radijalna divergencija",
+      "divergence_hint": "Zrak se razilazi (pozitivno, istjecanje) ili se stječe (negativno)",
+      "lowest": "Samo najniža elevacija"
+    },
     "info": {
       "button": "O ovom radaru",
       "operator": "Operater",

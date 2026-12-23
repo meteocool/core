@@ -1152,6 +1152,34 @@
   },
   "site": {
     "title": "{name}-radaren",
+    "quantity": {
+      "reflectivity_short": "Refl.",
+      "velocity_short": "Hast.",
+      "srv_short": "SRV",
+      "shear_short": "Shear",
+      "divergence_short": "Div.",
+      "more": "Mere",
+      "more_label": "Mere at vise",
+      "more_chosen": "{quantity}: mere at vise"
+    },
+    "dealiased_by": "Dealiaseret med {dealiaser}",
+    "sheet": {
+      "reflectivity": "Reflektivitet",
+      "reflectivity_hint": "Hvor kraftigt ekkoet er, i dBZ: kraftig regn og hagl er kraftigst",
+      "velocity": "Hastighed",
+      "velocity_hint": "Bevægelse langs strålen: grøn mod radaren, rød væk fra den",
+      "srv": "Uvejrsrelativ hastighed",
+      "srv_hint": "Hastigheden uden uvejrets egen bevægelse, så rotation træder frem",
+      "rhohv": "Korrelationskoefficient (CC)",
+      "rhohv_hint": "Hvor ens målene er: regn og sne nær 1, hagl lavere, vragrester lavest",
+      "zdr": "Differentiel reflektivitet (ZDR)",
+      "zdr_hint": "Dråbeform: store, flade regndråber højt, tumlende hagl nær 0",
+      "shear": "Azimutal shear",
+      "shear_hint": "Drejning i hastigheden: kraftige værdier viser rotation, positiv er cyklonal",
+      "divergence": "Radial divergens",
+      "divergence_hint": "Luft, der spreder sig (positiv, udstrømning) eller strømmer sammen (negativ)",
+      "lowest": "Kun laveste vinkel"
+    },
     "info": {
       "button": "Om denne radar",
       "operator": "Operatør",

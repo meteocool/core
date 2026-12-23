@@ -1,9 +1,10 @@
 <script lang="ts">
 /**
  * One radar's page in a panel of its own, opened from the "i" in the open
- * radar's tray (SiteSweepTray), or from a greyed radar's mark, which has no
- * tray; what it says is RadarInfoBody's. Broad where there is a photo for
- * the facts to stand beside.
+ * radar's tray (SiteSweepTray), on a phone from "About this radar" in the
+ * sheet that tray opens (SiteQuantitySheet), or from a greyed radar's mark,
+ * which has no tray; what it says is RadarInfoBody's. Broad where there is a
+ * photo for the facts to stand beside.
  */
 import { createEventDispatcher } from "svelte";
 import { _ } from "svelte-i18n";

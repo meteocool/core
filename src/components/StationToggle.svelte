@@ -10,7 +10,9 @@
  * so in a note over itself rather than switching anything. The note goes on
  * the next press anywhere, on Escape, and with the pill, which moves to the
  * end of the row there and back as the map does (NowcastPlayback). Stations
- * already on stay on: their picker still has the way out.
+ * already on stay on: their picker still has the way out. The note says it
+ * is Escape's to put away (`data-closes-on-escape`), so an open radar's tray
+ * leaves that Escape to it rather than closing the radar too.
  */
 import { onDestroy, tick } from "svelte";
 import { fade } from "svelte/transition";
@@ -97,6 +99,7 @@ function portal(node: HTMLElement) {
     use:portal
     class="note glass glass-strong"
     role="alert"
+    data-closes-on-escape
     style:left={`${left}px`}
     style:bottom={`${bottom}px`}
     transition:fade={{ duration: 150 }}>

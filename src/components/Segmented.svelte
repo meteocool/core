@@ -15,8 +15,16 @@
  * The lens is a raised glass: a blurred, saturated fill with the same bevel
  * the trays and pills carry (--mc-glass-highlight), so it reads as part of
  * the same material as the rest of the chrome rather than a white slab.
+ *
+ * The last segment can open something rather than be chosen (`more`): the
+ * rest of the options, say, in a sheet. It is a button in the same capsule,
+ * after the options' radio group, and it never changes the value; the lens
+ * sits on it while the value is none of the options, as when one of those it
+ * opens is chosen.
  */
 import { createEventDispatcher, onDestroy, onMount, tick } from "svelte";
+import { faChevronUp } from "@fortawesome/free-solid-svg-icons/faChevronUp";
+import Icon from "./Icon.svelte";
 import { haptic } from "../lib/haptics";
 
 /**
@@ -39,12 +47,25 @@ export let compact = false;
  * sets a segmented control that heads a view; else as wide as its labels.
  */
 export let stretch = false;
+/**
+ * The last segment, opening something rather than chosen: what it reads,
+ * what it opens (for assistive tech and the tooltip), and whether that is
+ * open. A press dispatches `more`.
+ */
+export let more: { label: string; title: string; expanded: boolean } | null = null;
+/** That segment's button, for whatever it opens to hand the focus back to. */
+export let moreButton: HTMLButtonElement | undefined = undefined;
 
-const dispatch = createEventDispatcher<{ change: T }>();
+const dispatch = createEventDispatcher<{ change: T; more: void }>();
 
 let group: HTMLDivElement;
 let lens: HTMLDivElement;
-let buttons: HTMLButtonElement[] = [];
+/**
+ * The options' buttons, by index. A keyed each leaves the slots of options
+ * that went as null, and the array as long as it was: read up to
+ * `options.length`, and past a null.
+ */
+let buttons: (HTMLButtonElement | null)[] = [];
 
 /** Where the lens is: its left edge and width within the group's padding box. */
 let left = 0;
@@ -55,10 +76,12 @@ let dragging = false;
 let hovered: T | null = null;
 let animation: Animation | null = null;
 
-$: index = Math.max(0, options.findIndex((option) => option.value === value));
+$: chosen = options.findIndex((option) => option.value === value);
+/** Where the lens goes: the chosen option; else the opener (-1), if there is one; else the first. */
+$: index = chosen >= 0 ? chosen : more ? -1 : 0;
 
 function frameOf(i: number): { left: number; width: number } | null {
-  const button = buttons[i];
+  const button = i < 0 ? moreButton : buttons[i];
   if (!button) return null;
   return { left: button.offsetLeft, width: button.offsetWidth };
 }
@@ -71,6 +94,9 @@ function reduced(): boolean {
 function place(animate: boolean): void {
   const to = frameOf(index);
   if (!to || !lens) return;
+  // Already there, or on its way: a re-measure (a resize, the options built
+  // anew with the same labels) leaves a slide in flight alone.
+  if (to.left === left && to.width === width) return;
   animation?.cancel();
   animation = null;
   const from = { left, width };
@@ -93,12 +119,12 @@ function place(animate: boolean): void {
   animation.onfinish = () => { animation = null; };
 }
 
-/** Follow the chosen option, and re-measure when the options change. */
-function follow(_index: number, _options: unknown): void {
+/** Follow the chosen option, and re-measure when the options or the opener's label change. */
+function follow(_index: number, _options: unknown, _more: string | undefined): void {
   if (!ready) return;
   tick().then(() => place(!dragging));
 }
-$: follow(index, options);
+$: follow(index, options, more?.label);
 
 function choose(next: T): void {
   if (next === value) return;
@@ -119,7 +145,8 @@ let moved = false;
 function onPointerDown(event: PointerEvent): void {
   if (!(event.target instanceof HTMLElement)) return;
   const button = event.target.closest("button");
-  if (!button || buttons.indexOf(button) !== index) return;
+  // Not the opener: the lens on it is not a choice to carry anywhere.
+  if (!button || index < 0 || buttons.indexOf(button) !== index) return;
   pointerId = event.pointerId;
   downX = event.clientX;
   grab = event.clientX - group.getBoundingClientRect().left - left;
@@ -130,7 +157,8 @@ function nearest(lensLeft: number, lensWidth: number): number {
   const centre = lensLeft + lensWidth / 2;
   let best = index;
   let distance = Infinity;
-  buttons.forEach((button, i) => {
+  buttons.slice(0, options.length).forEach((button, i) => {
+    if (!button) return;
     const d = Math.abs(button.offsetLeft + button.offsetWidth / 2 - centre);
     if (d < distance) { distance = d; best = i; }
   });
@@ -148,7 +176,7 @@ function onPointerMove(event: PointerEvent): void {
     try { group.setPointerCapture(event.pointerId); } catch { /* already gone */ }
   }
   const pad = buttons[0]?.offsetLeft ?? 0;
-  const lastButton = buttons[buttons.length - 1];
+  const lastButton = buttons[options.length - 1];
   const max = lastButton ? lastButton.offsetLeft + lastButton.offsetWidth - width : left;
   const x = event.clientX - group.getBoundingClientRect().left - grab;
   left = Math.min(Math.max(x, pad), max);
@@ -186,11 +214,18 @@ function onClick(next: T): void {
   choose(next);
 }
 
+/* The arrows go from the option that has the focus, which is the chosen one
+   unless none is (the opener's lens): then the first, the one Tab lands on.
+   From the chosen one too where the capsule itself has the focus, as after
+   a press on its rim. A key on the opener is its own. */
 function onKey(event: KeyboardEvent): void {
   if (!options.length) return;
-  let next = index;
-  if (event.key === "ArrowRight" || event.key === "ArrowDown") next = Math.min(index + 1, options.length - 1);
-  else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = Math.max(index - 1, 0);
+  const focused = buttons.indexOf(event.target as HTMLButtonElement);
+  if (focused < 0 && event.target !== group) return;
+  const at = focused >= 0 ? focused : Math.max(chosen, 0);
+  let next = at;
+  if (event.key === "ArrowRight" || event.key === "ArrowDown") next = Math.min(at + 1, options.length - 1);
+  else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = Math.max(at - 1, 0);
   else if (event.key === "Home") next = 0;
   else if (event.key === "End") next = options.length - 1;
   else return;
@@ -337,15 +372,60 @@ onDestroy(() => {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  /* Beside an opener the options are a radio group of their own, a box that
+     gives way as the capsule does. */
+  .radios {
+    display: inline-flex;
+    min-width: 0;
+  }
+  /* The opener: a segment like the others, its label giving way before its
+     chevron, which says it opens upward. It gives way before the options
+     do, whose names a reader looks for first: its share of what the capsule
+     is short of is so much the greater that theirs rounds to nothing while
+     it has anything left to give. */
+  .more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex-shrink: 100000;
+  }
+  .more.on { cursor: pointer; }
+  .more .label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .more :global(svg.chevron) {
+    flex: none;
+    width: 8px;
+    height: 8px;
+  }
 </style>
+
+{#snippet radios()}
+  {#each options as option, i (option.value)}
+    <button
+      type="button"
+      role="radio"
+      class:on={dragging ? hovered === option.value : option.value === value}
+      aria-checked={option.value === value}
+      aria-label={accessibleLabel(option)}
+      title={option.title}
+      tabindex={option.value === value || (chosen < 0 && i === 0) ? 0 : -1}
+      bind:this={buttons[i]}
+      on:click={() => onClick(option.value)}>{option.label}</button>
+  {/each}
+{/snippet}
 
 <div
   class="segmented"
   class:dragging
   class:compact
   class:stretch
-  role="radiogroup"
-  aria-label={label}
+  role={more ? "group" : "radiogroup"}
+  aria-label={more ? undefined : label}
   tabindex="-1"
   bind:this={group}
   on:pointerdown={onPointerDown}
@@ -360,16 +440,22 @@ onDestroy(() => {
     style:width="{width}px"
     style:opacity={ready ? 1 : 0}
     aria-hidden="true"></div>
-  {#each options as option, i (option.value)}
+  {#if more}
+    <span class="radios" role="radiogroup" aria-label={label}>{@render radios()}</span>
     <button
       type="button"
-      role="radio"
-      class:on={dragging ? hovered === option.value : option.value === value}
-      aria-checked={option.value === value}
-      tabindex={option.value === value ? 0 : -1}
-      title={option.title}
-      aria-label={accessibleLabel(option)}
-      bind:this={buttons[i]}
-      on:click={() => onClick(option.value)}>{option.label}</button>
-  {/each}
+      class="more"
+      class:on={!dragging && index < 0}
+      aria-haspopup="dialog"
+      aria-expanded={more.expanded}
+      aria-label={more.title}
+      title={more.title}
+      bind:this={moreButton}
+      on:click={() => dispatch("more")}>
+      <span class="label">{more.label}</span>
+      <Icon icon={faChevronUp} class="chevron" />
+    </button>
+  {:else}
+    {@render radios()}
+  {/if}
 </div>

@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "./test";
-import { meetYouCool, noGeocoder, openRadar, overlaps, radarMark, settled, timeline, topCard, topRadar } from "./app";
+import { aboutRadar, meetYouCool, noGeocoder, openRadar, overlaps, radarMark, settled, timeline, topCard, topRadar } from "./app";
 
 /**
  * "meet you cool": the radars as profiles to swipe, opened only from
@@ -42,7 +42,7 @@ test("nothing in the app leads to it: not the map, a radar's tray or page, Setti
   const tray = page.getByRole("group", { name: "Offenthal radar" });
   await settled(tray);
   await noWayIn(page);
-  await tray.getByRole("button", { name: "About this radar" }).click();
+  await aboutRadar(page, tray);
   await expect(page.getByRole("heading", { name: "Sources" })).toBeVisible();
   await noWayIn(page);
   await page.keyboard.press("Escape");

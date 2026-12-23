@@ -1152,6 +1152,34 @@
   },
   "site": {
     "title": "{name} radar",
+    "quantity": {
+      "reflectivity_short": "Peeg.",
+      "velocity_short": "Kiirus",
+      "srv_short": "SRV",
+      "shear_short": "Nihe",
+      "divergence_short": "Div.",
+      "more": "Veel",
+      "more_label": "Veel näidatavat",
+      "more_chosen": "{quantity}: veel näidatavat"
+    },
+    "dealiased_by": "Lahti volditud: {dealiaser}",
+    "sheet": {
+      "reflectivity": "Peegelduvus",
+      "reflectivity_hint": "Kaja tugevus, dBZ: tugevaim on paduvihma ja rahe korral",
+      "velocity": "Kiirus",
+      "velocity_hint": "Liikumine piki kiirt: roheline radari poole, punane radarist eemale",
+      "srv": "Kiirus äikese suhtes",
+      "srv_hint": "Kiirus ilma äikese enda liikumiseta, et pöörlemine esile tuleks",
+      "rhohv": "Korrelatsioonikoefitsient (CC)",
+      "rhohv_hint": "Kui sarnased on sihtmärgid: vihm ja lumi 1 lähedal, rahe madalam, praht madalaim",
+      "zdr": "Diferentsiaalne peegelduvus (ZDR)",
+      "zdr_hint": "Piiskade kuju: suurtel lapikutel vihmapiiskadel kõrge, tiirleval rahel 0 lähedal",
+      "shear": "Asimuutnihe",
+      "shear_hint": "Pööre kiiruses: tugevad väärtused näitavad pöörlemist, positiivne on tsüklonaalne",
+      "divergence": "Radiaalne divergents",
+      "divergence_hint": "Õhk valgub laiali (positiivne, väljavool) või voolab kokku (negatiivne)",
+      "lowest": "Ainult madalaim tõusunurk"
+    },
     "info": {
       "button": "Radarist lähemalt",
       "operator": "Haldaja",

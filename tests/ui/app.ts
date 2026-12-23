@@ -125,6 +125,35 @@ export const radarMark = (page: Page, site: string): Promise<{ x: number; y: num
   return top && map.getViewport().contains(top) ? at : null;
 }, site);
 
+/**
+ * Whether the page is laid out for a phone (the app's `smallScreen`): an open
+ * radar's tray is one row there, with a sheet for everything it can show.
+ */
+export const onPhone = (page: Page): boolean => (page.viewportSize()?.width ?? Infinity) <= 620;
+
+/** What opens an open radar's sheet on a phone: its pill's last segment, "More" or the chosen quantity's name. */
+export const radarSheetOpener = (tray: Locator): Locator => tray.getByRole("button", { name: /more to show$/i });
+
+/**
+ * An open radar's sheet, named for the radar as its tray is ("Offenthal
+ * radar"). So is the radar's own page, which the sheet opens: the sheet is
+ * the one with the quantities in it.
+ */
+export const radarSheet = (page: Page, radar: string): Locator => page.getByRole("dialog", { name: radar, exact: true })
+  .filter({ has: page.getByRole("radiogroup", { name: "What to show" }) });
+
+/** Open the radar's own page from its tray: the "i" on a wide screen, "About this radar" in the sheet on a phone. */
+export async function aboutRadar(page: Page, tray: Locator): Promise<void> {
+  if (!onPhone(page)) {
+    await tray.getByRole("button", { name: "About this radar" }).click();
+    return;
+  }
+  await radarSheetOpener(tray).click();
+  const sheet = radarSheet(page, (await tray.getAttribute("aria-label"))!);
+  await sheet.getByRole("button", { name: "About this radar" }).click();
+  await expect(sheet).toBeHidden();
+}
+
 /** "meet you cool", the radars' dating screen. */
 export const meetYouCool = (page: Page): Locator => page.getByRole("dialog", { name: "meet you cool" });
 
