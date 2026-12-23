@@ -26,11 +26,11 @@ type Level = { [Name in keyof FlightSettings]: FlightSettings[Name] extends numb
 
 /**
  * A setting as the card shows it: a switch, which may be something only with
- * another one on (`needs`); a level slid between two numbers, shown as
+ * others on (`needs`, all of them); a level slid between two numbers, shown as
  * `shown` makes of the 0 to 1 it is kept as; or one of a few choices.
  */
 type Row =
-  | { kind: "switch"; name: Switch; needs?: Switch }
+  | { kind: "switch"; name: Switch; needs?: Switch[] }
   | { kind: "level"; name: Level; least: number; most: number; step: number; unit: string; shown: (kept: number) => number; kept: (shown: number) => number }
   | { kind: "choice"; name: "frameLimit"; options: readonly FrameLimit[] };
 
@@ -45,17 +45,28 @@ const SECTIONS: Array<{ id: string; rows: Row[] }> = [
   {
     id: "sky",
     rows: [
-      { kind: "switch", name: "radarBeams" }, { kind: "switch", name: "satelliteClouds" },
-      { kind: "switch", name: "realSun" }, { kind: "switch", name: "cloudShadows" },
+      { kind: "switch", name: "radarBeams" },
+      { kind: "switch", name: "satelliteClouds" },
+      { kind: "switch", name: "sundogs", needs: ["satelliteClouds"] },
+      { kind: "switch", name: "realSun" },
+      { kind: "switch", name: "realNight", needs: ["realSun"] },
+      { kind: "switch", name: "aircraftLights", needs: ["realSun", "realNight"] },
+      { kind: "switch", name: "aurora", needs: ["realSun", "realNight"] },
+      { kind: "switch", name: "sunRays" },
+      { kind: "switch", name: "cloudShadows" },
+      { kind: "switch", name: "wetGround" },
+      { kind: "switch", name: "realWind" },
+      { kind: "switch", name: "stormHazards" },
     ],
   },
   {
     id: "clouds",
     rows: [
       { kind: "switch", name: "fineClouds" },
-      { kind: "switch", name: "puffShadows", needs: "fineClouds" },
-      { kind: "switch", name: "cloudWisps", needs: "fineClouds" },
-      { kind: "switch", name: "stormAnatomy", needs: "fineClouds" },
+      { kind: "switch", name: "puffShadows", needs: ["fineClouds"] },
+      { kind: "switch", name: "cloudWisps", needs: ["fineClouds"] },
+      { kind: "switch", name: "stormAnatomy", needs: ["fineClouds"] },
+      { kind: "switch", name: "anvilPouches", needs: ["fineClouds"] },
     ],
   },
   {
@@ -68,6 +79,7 @@ const SECTIONS: Array<{ id: string; rows: Row[] }> = [
         shown: (kept) => Math.round(narrow + (wide - narrow) * kept), kept: (shown) => (shown - narrow) / (wide - narrow),
       },
       { kind: "choice", name: "frameLimit", options: FRAME_LIMITS },
+      { kind: "switch", name: "eyeAdapts" },
       { kind: "switch", name: "autoQuality" },
       { kind: "switch", name: "reuseClouds" },
     ],
@@ -132,7 +144,7 @@ function choose(name: "frameLimit", event: Event): void {
                 <label>
                   <span class="name">{$_(`studio.flight.settings.${row.name}`)}</span>
                   <input type="checkbox" role="switch" class="switch" tabindex="-1" checked={$flightSettings[row.name]}
-                    disabled={row.needs !== undefined && !$flightSettings[row.needs]}
+                    disabled={row.needs?.some((needed) => !$flightSettings[needed])}
                     on:change={(event) => flip(row.name, event)} />
                   <span class="hint">{$_(`studio.flight.settings.${row.name}_hint`)}</span>
                 </label>

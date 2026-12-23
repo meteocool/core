@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DEFAULT_SETTINGS, fovOf, framesMost, keptSettings, readSettings } from "../../src/lib/studio/flight/settings.ts";
 
@@ -132,4 +133,14 @@ test("how a flight is drawn is set as it has always been drawn, and a choice kep
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, frameLimit: "30" })).frameLimit, "30");
   assert.equal(readSettings(JSON.stringify({ frameLimit: "500", version: 3 })).frameLimit, "60");
   assert.equal(readSettings(JSON.stringify({ frameLimit: 30, renderScale: "half", version: 3 })).renderScale, 1);
+});
+
+test("every setting that is on or off has a switch on the card, with a name and a line saying what it shows", () => {
+  const card = readFileSync(new URL("../../src/components/studio/flight/FlightSettings.svelte", import.meta.url), "utf8");
+  const { settings } = JSON.parse(readFileSync(new URL("../../src/locale/en.json", import.meta.url), "utf8")).studio.flight;
+  for (const [name, value] of Object.entries(DEFAULT_SETTINGS)) {
+    if (typeof value !== "boolean") continue;
+    assert.ok(card.includes(`{ kind: "switch", name: "${name}"`), `${name} has no switch`);
+    assert.ok(settings[name] && settings[`${name}_hint`], `${name} has no words`);
+  }
 });

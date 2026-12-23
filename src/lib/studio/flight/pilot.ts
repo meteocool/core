@@ -773,7 +773,7 @@ export class Pilot {
         this.wide = wide;
         if (this.paused) this.refresh();
       }
-      const sky = [settings.fineClouds, settings.puffShadows, settings.cloudWisps, settings.stormAnatomy].join();
+      const sky = [settings.fineClouds, settings.puffShadows, settings.cloudWisps, settings.stormAnatomy, settings.anvilPouches].join();
       if (this.fineClouds !== null && sky !== this.fineClouds) this.stage.resky();
       this.fineClouds = sky;
       this.aircraftLights = settings.aircraftLights;

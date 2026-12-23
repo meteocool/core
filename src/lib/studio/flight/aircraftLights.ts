@@ -6,10 +6,10 @@
  * the landing lights: a pool of light on the ground ahead when low, and a
  * glow in the cloud or rain they shine into.
  *
- * A trial (settings.ts `aircraftLights`), with no switch of its own yet. It
- * goes by the same dark as the towns' lamps (night.ts `lamps`): nothing by
- * day, nothing without the real night, and nothing on an aircraft without
- * electric lights (the Flyer has no `lamps`).
+ * A trial (settings.ts `aircraftLights`). It goes by the same dark as the
+ * towns' lamps (night.ts `lamps`): nothing by day, nothing without the real
+ * night, and nothing on an aircraft without electric lights (the Flyer has
+ * no `lamps`).
  *
  * The numbers are worked out here; the aircraft's renderer draws the lamps
  * and the flood (layers/aircraftRenderer.ts), the weather's pass the glow in

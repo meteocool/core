@@ -30,8 +30,7 @@ export interface FlightSettings {
   fineClouds: boolean;
   /**
    * The real sun let set, and what comes after it: twilight, the moon and
-   * the stars (night.ts). A trial, with no switch of its own yet; nothing
-   * without `realSun`.
+   * the stars (night.ts). A trial; nothing without `realSun`.
    */
   realNight: boolean;
   /**
@@ -44,56 +43,54 @@ export interface FlightSettings {
   /**
    * The aircraft carried by the weather models' wind at its height
    * (wind.ts), so that its track and speed over the ground are no longer
-   * its heading and airspeed. A trial, with no switch of its own yet.
+   * its heading and airspeed. A trial; still air where no wind is to be had.
    */
   realWind: boolean;
   /**
    * Sundogs left and right of a low sun, where the satellite sees an even
-   * veil of ice round it. A trial, with no switch of its own yet.
+   * veil of ice round it. A trial; nothing without `satelliteClouds`, whose
+   * veil they are drawn in.
    */
   sundogs: boolean;
   /**
    * The aircraft's own lights once it is dark: the flight deck lit, the
    * navigation lights, the beacon and the strobes, the landing lights low
-   * down, and the other aircraft's lights (aircraftLights.ts). A trial,
-   * with no switch of its own yet; nothing without `realNight`.
+   * down, and the other aircraft's lights (aircraftLights.ts). A trial;
+   * nothing without `realNight`.
    */
   aircraftLights: boolean;
   /**
    * Storms that act on the flight as they look: a heavy core's downburst
    * and its outflow along the ground, with the windshear warning; lightning
    * striking the aircraft; hail damaging it (outflow.ts, hazards.ts). A
-   * trial, with no switch of its own yet.
+   * trial.
    */
   stormHazards: boolean;
   /**
    * The ground wet where the radar sees rain falling on it: darker, and
-   * shining towards the sun or the moon (layers/wetGround.ts). A trial,
-   * with no switch of its own yet.
+   * shining towards the sun or the moon (layers/wetGround.ts). A trial.
    */
   wetGround: boolean;
   /**
    * The aurora, where the K index of the hours flown puts it over the
-   * horizon (aurora.ts). A trial, with no switch of its own yet; nothing
-   * without `realNight`.
+   * horizon (aurora.ts). A trial; nothing without `realNight`, or where no
+   * index is to be had.
    */
   aurora: boolean;
   /**
    * Shafts of sunlight and shadow fanning out through the haze from a sun
-   * behind or at the edge of cloud (layers/sunRays.ts). A trial, with no
-   * switch of its own yet.
+   * behind or at the edge of cloud (layers/sunRays.ts). A trial.
    */
   sunRays: boolean;
   /**
    * The whole picture outside exposed as an eye adapts: opened up under a
    * storm's dark base, closed down over a sunlit deck, and eased to over a
-   * second or two (layers/eyePass.ts). A trial, with no switch of its own yet.
+   * second or two (layers/eyePass.ts). A trial.
    */
   eyeAdapts: boolean;
   /**
    * Pouches hanging from the underside of a storm's anvil, mammatus
-   * (cloudscapeFine.ts). A trial, with no switch of its own yet; nothing
-   * without `fineClouds`.
+   * (cloudscapeFine.ts). A trial; nothing without `fineClouds`.
    */
   anvilPouches: boolean;
   /**
