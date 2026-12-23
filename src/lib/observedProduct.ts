@@ -5,9 +5,9 @@
  *
  * - `hx`, the default: DWD's HX over Germany, the lowest scan of every radar,
  *   with each EUMETNET network's own lowest-tilt composite around it.
- * - `merged`: meteocool's composite of all sixteen networks' lowest scans on
+ * - `merged`: meteocool's composite of every network's lowest scans on
  *   one grid, drawn whole in place of HX and the networks' own composites.
- * - `colmax`: meteocool's column maximum of all sixteen networks, every tilt of
+ * - `colmax`: meteocool's column maximum of every network, every tilt of
  *   every radar evened out across them, drawn whole like `merged`. Built once
  *   a cycle when the slowest network's volume is in, so a cycle or two
  *   behind HX.
@@ -67,7 +67,7 @@ export type AlternativeProduct = Exclude<ObservedProduct, "hx">;
 
 /**
  * The picker's three kinds of picture. The first two each have DWD's own
- * first and meteocool's merge of all sixteen networks second: the lowest
+ * first and meteocool's merge of every network second: the lowest
  * scans, the rain nearest the ground, and the column maxima, the strongest
  * echo at any height. The third is meteocool's alone, read up the column
  * maximum's own tilts: how high the echo reaches and how much water the

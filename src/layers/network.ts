@@ -234,7 +234,7 @@ export const NETWORKS: Network[] = [...EUROPEAN_NETWORKS, UNITED_STATES];
 /**
  * Every network's lowest tilts on one grid, DWD's included: the merged
  * composite the backend builds. Not one of
- * `NETWORKS`: it is not cut to a country and it stands in for all sixteen
+ * `NETWORKS`: it is not cut to a country and it stands in for all their
  * products at once, on the live step, when the reader asks for it.
  */
 export const EUROPE: Network = {

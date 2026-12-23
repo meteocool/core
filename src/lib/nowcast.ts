@@ -1,8 +1,8 @@
 /**
  * meteocool's own nowcast outside Germany.
  *
- * Each network around DWD but Ireland's (`NOWCAST_DOMAINS`) has a run of its
- * own: up to 24 leads, five to 120 minutes, on the timeline's own steps.
+ * Each network around DWD (`NOWCAST_DOMAINS`) has a run of its own: up to 24
+ * leads, five to 120 minutes, on the timeline's own steps.
  * `/v3/radar/timeseries?products=nowcast` answers them under `products` as
  * `nowcast_<domain>`, each keyed by the step a lead is valid at and shaped as
  * WN's steps are in `frames`. A network without a fresh run is absent.
@@ -14,9 +14,8 @@
 import type { CountryNetwork } from "../api/events";
 
 /**
- * The networks with a nowcast of their own, in the order the map lists them.
- * Ireland's since Dublin's clutter map was rebuilt from two dry days; the
- * United States' from its MRMS mosaic.
+ * The networks with a nowcast of their own. The United States' is made from
+ * its MRMS mosaic.
  */
 export const NOWCAST_DOMAINS: readonly CountryNetwork[] = [
   "ch", "fr", "cz", "pl", "be", "sk", "lt", "ee", "hr", "dk", "nl", "fi", "se", "no", "ie", "us",
