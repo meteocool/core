@@ -61,6 +61,7 @@ import {
   usRadarExtent,
 } from "./extents";
 import { tileSourceUrl } from "./dwd";
+import { NETWORK_CODES, groundOf, networkAnswered, networkGround } from "./ground";
 import { maskPath } from "./tileMask";
 import { RVP6_ENCODING, drawnTileId, encodingOf } from "../lib/rvp6";
 import type { Ink } from "../lib/rvp6";
@@ -86,7 +87,7 @@ export interface Network {
   attribution: string;
   /** The composite grid's rectangle: a cheap first cut, not the coverage claim. */
   extent: Extent;
-  /** Where this network may draw; see `extents.ts` for who draws where. Null draws everywhere. */
+  /** Where this network may draw; see `extents.ts` for who draws where, and `coverageOf` for where it does now. Null draws everywhere. */
   coverage: number[][][] | null;
   /** The bucket its frames' tiles are in: `meteoradar` unless said otherwise. */
   bucket?: string;
@@ -95,6 +96,15 @@ export interface Network {
    * the map overzooms these rather than asking for tiles that do not exist.
    */
   maxZoom?: number;
+}
+
+/**
+ * Where a network draws now: a country's own ground as it stands
+ * (ground.ts), or the ground a product of several is cut to.
+ */
+export function coverageOf({ code, coverage }: Network): number[][][] | null {
+  const country = NETWORK_CODES.find((known) => known === code);
+  return coverage && country ? groundOf(country) : coverage;
 }
 
 /** The zoom the networks' tiles are cut to unless one says otherwise (`Network.maxZoom`). */
@@ -446,7 +456,10 @@ export default class NetworkRadarLayer {
   /** Faded further by the map it is drawn on, as the radar map fades it under an open storm (`setFade`). */
   private fade = 1;
 
-  private readonly unsubscribe: () => void;
+  private readonly unsubscribe: Array<() => void>;
+
+  /** The ground the layer on the map is cut to. */
+  private ground: number[][][] | null;
 
   constructor(map: Map, network: Network, onLiveFrame?: () => void, opacity = NOWCAST_OPACITY) {
     this.map = map;
@@ -454,10 +467,14 @@ export default class NetworkRadarLayer {
     this.latest = new LatestFrame(network.fetch);
     this.onLiveFrame = onLiveFrame;
     this.opacity = opacity;
-    this.unsubscribe = compositeDim.subscribe((value) => {
-      this.dim = value;
-      this.layer?.setOpacity(this.strength());
-    });
+    this.ground = coverageOf(network);
+    this.unsubscribe = [
+      compositeDim.subscribe((value) => {
+        this.dim = value;
+        this.layer?.setOpacity(this.strength());
+      }),
+      networkGround.subscribe(() => this.recut()),
+    ];
   }
 
   /** Fade it by `factor` of its own strength, 1 for none. */
@@ -476,6 +493,7 @@ export default class NetworkRadarLayer {
     if (!frame) return; // nothing composited yet, or the request failed
     // The environment serves the United States: its ground is radar's now.
     if (this.network.code === UNITED_STATES.code) unitedStatesServed.set(true);
+    networkAnswered(this.network.code);
 
     this.apply();
     this.onLiveFrame?.();
@@ -594,7 +612,7 @@ export default class NetworkRadarLayer {
     this.source = trackTileLoads(new ValueTileSource({
       url,
       index: frame.tiles,
-      keep: this.network.coverage ? maskPath(this.network.coverage) : null,
+      keep: this.ground ? maskPath(this.ground) : null,
       attributions: [this.network.attribution],
       minZoom: 3,
       maxZoom: this.network.maxZoom ?? NETWORK_MAX_ZOOM,
@@ -616,8 +634,20 @@ export default class NetworkRadarLayer {
     });
   }
 
+  /** Its ground has changed: the layer again, cut to the new one. */
+  private recut() {
+    const ground = coverageOf(this.network);
+    if (ground === this.ground) return;
+    this.ground = ground;
+    if (!this.layer) return;
+    this.layer.destroy();
+    this.layer = null;
+    this.source = null;
+    this.apply();
+  }
+
   destroy() {
-    this.unsubscribe();
+    this.unsubscribe.forEach((stop) => stop());
     this.layer?.destroy();
     this.layer = null;
     this.source = null;

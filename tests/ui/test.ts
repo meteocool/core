@@ -70,6 +70,8 @@ async function offline(page: Page, unrecorded: string[]): Promise<void> {
     if (url.protocol === "data:" || url.protocol === "blob:") return route.continue();
     if (isTile(url)) return fulfilBlankTile(route, url);
     if (isApi(url)) {
+      // Which networks the backend has, and where they draw: all the app knows, as the app has them.
+      if (url.pathname === "/v3/radar/coverage") return route.fulfill({ path: "spec/coverage.json" });
       const file = fixtureFile(request.method(), url);
       // A storm's own answer is not recorded: made from its list copy, see storms.ts.
       if (url.pathname.startsWith("/storms/") && !isStormGroups(url)) return answerStorms(route, url, storms);

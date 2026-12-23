@@ -25,12 +25,13 @@ import {
 } from "../layers/satellite";
 import { tileSourceUrl } from "../layers/dwd";
 import { drawnTileId } from "../lib/rvp6";
-import { NETWORKS, NETWORK_MAX_ZOOM } from "../layers/network";
+import { NETWORKS, NETWORK_MAX_ZOOM, coverageOf } from "../layers/network";
 import { SEVERITY_COLOURS } from "../layers/cells";
-import { HOLES } from "../layers/networkHoles";
+import { networkHoles } from "../layers/networkHoles";
 import type { NetworkCode } from "../layers/networkHoles";
 import { forgetMaskedTiles, installMaskedProtocol, registerMaskedTiles } from "../layers/maskedTiles";
 import { maskPath } from "../layers/tileMask";
+import type { MaskPath } from "../layers/tileMask";
 import { applyTerrain, installTerrainProtocol, isMissingTerrain, VERTICAL_SCALE } from "../layers/terrain";
 import { budgetDrapes, flightFog, indexDrapes, lodCamera, lookedAtHeight, restTiles } from "../layers/flightGround";
 import type { TileIndex } from "../lib/tileIndex";
@@ -785,7 +786,7 @@ export default class Cells3DCapability extends Capability {
   private radarIndex: TileIndex | null | undefined = undefined;
 
   /** The `masked://` registration of that frame; see `ensureRadar`. */
-  private radarMasks: Array<{ url: string; palette: string; key: string; tiles: string } | null> = [null, null];
+  private radarMasks: Array<{ url: string; palette: string; holes: MaskPath[]; key: string; tiles: string } | null> = [null, null];
 
   /** The scans the drape's two sets of layers show while Studio blends two; see `applyDrapeBlend`. */
   private drapeSlots: [Scan, Scan] | null = null;
@@ -800,7 +801,9 @@ export default class Cells3DCapability extends Capability {
   private networkFrames: Partial<Record<NetworkCode, RadarFrame>> = {};
 
   /** Each network's `masked://` registration, by the frame it was made for. */
-  private networkMasks: Array<Partial<Record<NetworkCode, { tileId: string; palette: string; key: string; tiles: string }>>> = [{}, {}];
+  private networkMasks: Array<Partial<Record<NetworkCode, {
+    tileId: string; palette: string; ground: number[][][] | null; key: string; tiles: string;
+  }>>> = [{}, {}];
 
   /**
    * The flat map's strike buffer, read rather than duplicated.
@@ -4549,15 +4552,17 @@ export default class Cells3DCapability extends Capability {
     }
 
     let mask = this.radarMasks[slot];
-    if (mask?.url !== url || mask.palette !== this.colormap) {
+    const holes = networkHoles();
+    if (mask?.url !== url || mask.palette !== this.colormap || mask.holes !== holes) {
       forgetMaskedTiles(mask?.key);
       mask = {
         url,
         palette: this.colormap,
+        holes,
         ...registerMaskedTiles({
           template: url,
           index: drape!.index,
-          erase: HOLES,
+          erase: holes,
           palette: this.colormap,
         }),
       };
@@ -4717,15 +4722,17 @@ export default class Cells3DCapability extends Capability {
 
       let mask = masks[code];
       const tileId = drawnTileId(frame);
-      if (mask?.tileId !== tileId || mask.palette !== this.colormap) {
+      const ground = coverageOf(network);
+      if (mask?.tileId !== tileId || mask.palette !== this.colormap || mask.ground !== ground) {
         forgetMaskedTiles(mask?.key);
         mask = {
           tileId,
           palette: this.colormap,
+          ground,
           ...registerMaskedTiles({
             template: tileSourceUrl("meteoradar", tileId),
             index: frame.tiles,
-            keep: network.coverage ? maskPath(network.coverage) : null,
+            keep: ground ? maskPath(ground) : null,
             palette: this.colormap,
           }),
         };

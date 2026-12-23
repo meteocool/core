@@ -3,7 +3,7 @@ import { archiveStep, radarColorScheme } from "../stores";
 import type RadarCapability from "../caps/RadarCapability";
 import { dwdLayerAt, releaseDwdLayer } from "./dwd";
 import NetworkRadarLayer, { NETWORKS } from "./network";
-import { ALL_NETWORKS } from "./networkHoles";
+import { ALL_NETWORKS, liveNetworks } from "./networkHoles";
 import type { NetworkCode } from "./networkHoles";
 import { releaseRadarFrames } from "./radarFrames";
 import type { RadarDrawing } from "./radarDrawing";
@@ -52,7 +52,7 @@ export class ChartRadar {
         this.dwd = { layer, source };
       }
       // Live, every network's ground is its own, frame or none; of a past step, only where it has one.
-      const cut: NetworkCode[] = now.live ? ALL_NETWORKS : ALL_NETWORKS.filter((code) => now.networks[code]);
+      const cut: NetworkCode[] = now.live ? liveNetworks() : ALL_NETWORKS.filter((code) => now.networks[code]);
       this.dwd.source.remember(now.url, now.tiles);
       this.dwd.source.setHoles(new globalThis.Map([[now.url, cut]]), now.url);
     }

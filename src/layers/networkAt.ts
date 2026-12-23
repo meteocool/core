@@ -2,42 +2,13 @@ import { fromLonLat } from "ol/proj";
 import { containsCoordinate } from "ol/extent";
 import type { Extent } from "ol/extent";
 import {
-  atExclusiveCoverage, atRadarExtent, beExclusiveCoverage, beRadarExtent, chExclusiveCoverage, chRadarExtent,
-  czExclusiveCoverage, czRadarExtent, dkExclusiveCoverage, dkRadarExtent, eeExclusiveCoverage, eeRadarExtent,
-  esExclusiveCoverage, esRadarExtent, fiExclusiveCoverage, fiRadarExtent, frExclusiveCoverage, frRadarExtent,
-  hrExclusiveCoverage, hrRadarExtent, huExclusiveCoverage, huRadarExtent, ieExclusiveCoverage, ieRadarExtent,
-  isExclusiveCoverage, isRadarExtent, ltExclusiveCoverage, ltRadarExtent, mtExclusiveCoverage, mtRadarExtent,
-  nlExclusiveCoverage, nlRadarExtent, noExclusiveCoverage, noRadarExtent, plExclusiveCoverage, plRadarExtent,
-  roExclusiveCoverage, roRadarExtent, seExclusiveCoverage, seRadarExtent, skExclusiveCoverage, skRadarExtent,
-  usExclusiveCoverage, usRadarExtent,
+  atRadarExtent, beRadarExtent, chRadarExtent, czRadarExtent, dkRadarExtent, eeRadarExtent, esRadarExtent,
+  fiRadarExtent, frRadarExtent, hrRadarExtent, huRadarExtent, ieRadarExtent, isRadarExtent, ltRadarExtent,
+  mtRadarExtent, nlRadarExtent, noRadarExtent, plRadarExtent, roRadarExtent, seRadarExtent, skRadarExtent,
+  usRadarExtent,
 } from "./extents";
+import { NETWORK_CODES, groundOf } from "./ground";
 import type { CountryNetwork } from "../api/events";
-
-/** Each network's coverage, as `network.ts`'s layers are clipped to it. */
-const COVERAGE: [CountryNetwork, number[][][]][] = [
-  ["ch", chExclusiveCoverage],
-  ["fr", frExclusiveCoverage],
-  ["cz", czExclusiveCoverage],
-  ["pl", plExclusiveCoverage],
-  ["be", beExclusiveCoverage],
-  ["sk", skExclusiveCoverage],
-  ["lt", ltExclusiveCoverage],
-  ["ee", eeExclusiveCoverage],
-  ["ie", ieExclusiveCoverage],
-  ["hr", hrExclusiveCoverage],
-  ["dk", dkExclusiveCoverage],
-  ["nl", nlExclusiveCoverage],
-  ["fi", fiExclusiveCoverage],
-  ["se", seExclusiveCoverage],
-  ["no", noExclusiveCoverage],
-  ["hu", huExclusiveCoverage],
-  ["is", isExclusiveCoverage],
-  ["mt", mtExclusiveCoverage],
-  ["at", atExclusiveCoverage],
-  ["ro", roExclusiveCoverage],
-  ["es", esExclusiveCoverage],
-  ["us", usExclusiveCoverage],
-];
 
 /**
  * Whether a point lies inside a set of rings, under the nonzero rule.
@@ -68,7 +39,7 @@ export function insideRings(rings: number[][][], [x, y]: number[]): boolean {
  */
 export function networkAt(lat: number, lon: number): CountryNetwork | undefined {
   const point = fromLonLat([lon, lat]);
-  return COVERAGE.find(([, rings]) => insideRings(rings, point))?.[0];
+  return NETWORK_CODES.find((network) => insideRings(groundOf(network), point));
 }
 
 /** Each network's grid rectangle, which its coverage lies inside: a cheap first test. */
@@ -80,13 +51,11 @@ const EXTENT: Record<CountryNetwork, Extent> = {
   us: usRadarExtent,
 };
 
-const RINGS = Object.fromEntries(COVERAGE) as Record<CountryNetwork, number[][][]>;
-
 /**
  * Whether one of these networks draws at a point, in EPSG:3857: inside the
  * ground its layers are cut to. Where meteocool's nowcast covers, for the
  * player's "no forecast here" (lib/nowcast.ts).
  */
 export function drawnByAny(networks: readonly CountryNetwork[], point: number[]): boolean {
-  return networks.some((network) => containsCoordinate(EXTENT[network], point) && insideRings(RINGS[network], point));
+  return networks.some((network) => containsCoordinate(EXTENT[network], point) && insideRings(groundOf(network), point));
 }

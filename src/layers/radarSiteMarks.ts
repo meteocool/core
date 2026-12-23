@@ -7,7 +7,8 @@ import Icon from "ol/style/Icon";
 import { fromLonLat } from "ol/proj";
 import type { FeatureLike } from "ol/Feature";
 import { isDarkBasemap, watchBasemap } from "./casing";
-import { RADAR_SITES } from "../lib/radarSites";
+import { RADAR_SITES, countryOf } from "../lib/radarSites";
+import { isAbsent } from "./ground";
 import type { ListedSite } from "../lib/siteSweeps";
 
 /**
@@ -148,7 +149,7 @@ export default function makeRadarSiteMarks(): RadarSiteMarks {
     setSites(sites, [west, south, east, north]) {
       bySite.clear();
       for (const site of sites) bySite.set(site.site, site);
-      unlisted = Object.entries(RADAR_SITES).filter(([code, site]) => !bySite.has(code)
+      unlisted = Object.entries(RADAR_SITES).filter(([code, site]) => !bySite.has(code) && !isAbsent(countryOf(code))
         && site.lon >= west && site.lon <= east && site.lat >= south && site.lat <= north);
       fill();
     },

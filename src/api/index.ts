@@ -309,6 +309,14 @@ export function fetchRadarTimeseries(
 }
 
 /**
+ * The networks the backend serves, and the ground each draws on
+ * (layers/ground.ts). `optional`: one from before this route answers 404.
+ */
+export function fetchRadarCoverage(nanobar?: Progress) {
+  return request(nanobar, "/v3/radar/coverage", () => apiClient.GET("/v3/radar/coverage", {}), { optional: true });
+}
+
+/**
  * The most recent snowfield vector tile set. `optional`: the backend answers
  * 404 until its first snowfield is in, which outside winter is for weeks.
  */

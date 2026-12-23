@@ -21,7 +21,8 @@ import NetworkRadarLayer, {
 } from "../layers/network";
 import LatestFrame from "../layers/latestFrame";
 import { networkAt } from "../layers/networkAt";
-import { ALL_NETWORKS } from "../layers/networkHoles";
+import { ALL_NETWORKS, liveNetworks } from "../layers/networkHoles";
+import { RECENT_NETWORKS, adoptGround, isServed, networkGround } from "../layers/ground";
 import type { NetworkCode } from "../layers/networkHoles";
 import type { Extent } from "ol/extent";
 import type { TileIndex } from "../lib/tileIndex";
@@ -72,7 +73,7 @@ import type { CapabilityOptions, RadarSocket } from "./options";
 import { isDry } from "../lib/dryness";
 import Capability from "./Capability";
 import { tileBaseUrl } from "../urls";
-import { NothingPublished, Refused, fetchColumnMaximum, fetchRadarTimeseries, fetchSnowOverlay } from "../api";
+import { NothingPublished, Refused, fetchColumnMaximum, fetchRadarCoverage, fetchRadarTimeseries, fetchSnowOverlay } from "../api";
 import { EMPTY_CADENCE } from "../lib/updateCadence";
 import { sameWindow, windowSteps } from "../lib/archive";
 import type { ArchiveWindow } from "../lib/archive";
@@ -336,6 +337,11 @@ export default class RadarCapability extends Capability {
 
   private unsubscribeUsServed: (() => void) | null = null;
 
+  private unsubscribeGround: (() => void) | null = null;
+
+  /** Whether the backend has been asked which networks it serves, and has not failed to say; see `learnGround`. */
+  private groundAsked = false;
+
 
   /** Mirror of the radarStale store, so the layer can be dimmed without a get(). */
   stale: boolean;
@@ -475,6 +481,14 @@ export default class RadarCapability extends Capability {
       if (!this.serverGrid || this.past) return;
       const products = productsKey(this.timeseriesRequest());
       if (products !== this.gridProducts || this.getPosition()?.network === UNITED_STATES.code) this.reloadRadar();
+    });
+    /* A network turned out to be served, or not to be: the ground may be
+       divided anew, and a point in it sampled from another network. */
+    this.unsubscribeGround = networkGround.subscribe(() => {
+      if (!this.serverGrid) return;
+      this.productsChanged();
+      this.notify("networks", this.liveNetworkFrames());
+      if (!this.sampledHere()) this.reloadRadar();
     });
     /* The networks follow the scrubber: their own newest frame on the live
        one, the grid's composite on any other past step, nothing on a forecast
@@ -671,7 +685,8 @@ export default class RadarCapability extends Capability {
             this.refreshUsColumn(usColumn);
             return;
           }
-          this.networks.find((layer) => layer.network.code === network)?.refresh(this.nanobar);
+          const country = this.networks.find((layer) => layer.network.code === network);
+          if (country) this.refreshNetwork(country);
         });
       };
       // One network's nowcast run is complete: the timeseries again, which
@@ -691,7 +706,7 @@ export default class RadarCapability extends Capability {
       this.socket_io.on("nowcast", this.nowcastHandler);
       this.loaded = Promise.allSettled([
         this.downloadCurrentRadar(),
-        ...this.networks.map((network) => network.refresh(this.nanobar)),
+        ...this.networks.map((network) => this.refreshNetwork(network)),
         ...Object.values(this.wholes).map((whole) => this.refreshWhole(whole)),
         ...Object.values(this.usColumns).map((layer) => this.refreshUsColumn(layer)),
         this.refreshColumnMaximum(),
@@ -1300,10 +1315,30 @@ export default class RadarCapability extends Capability {
     this.reloadRadar();
     // Every other product's newest frame is the live step's, which a past window does not have.
     if (this.past) return;
-    for (const network of this.networks) network.refresh(this.nanobar);
+    for (const network of this.networks) this.refreshNetwork(network);
     for (const whole of Object.values(this.wholes)) this.refreshWhole(whole);
     for (const layer of Object.values(this.usColumns)) this.refreshUsColumn(layer);
     this.refreshColumnMaximum();
+  }
+
+  /**
+   * One network's newest frame. When a recent network has none, the backend
+   * is asked whether it has that network at all: one that does not draws its
+   * neighbours on that ground.
+   */
+  private async refreshNetwork(layer: NetworkRadarLayer) {
+    await layer.refresh(this.nanobar);
+    const code = layer.network.code as CountryNetwork;
+    if (RECENT_NETWORKS.includes(code) && !isServed(code) && layer.answered()) await this.learnGround();
+  }
+
+  /** Which networks the backend has, and the ground they draw on (layers/ground.ts): asked for once, and again only after a failure. */
+  private async learnGround() {
+    if (this.groundAsked) return;
+    this.groundAsked = true;
+    const coverage = await fetchRadarCoverage(this.nanobar).catch(() => null);
+    if (coverage) adoptGround(coverage);
+    else this.groundAsked = false;
   }
 
   /** One of every network's products, newest frame, and whatever that changes (a frame or none). */
@@ -1383,8 +1418,9 @@ export default class RadarCapability extends Capability {
    * is the archive's and not a feed.
    */
   private refreshStalled(scans: NewestScans = this.newestScans()) {
-    // An environment that does not serve the United States has no feed of it to stop.
-    const fed = this.networks.filter((layer) => this.usServed || layer.network.code !== UNITED_STATES.code);
+    // A network the backend does not serve has no feed to stop.
+    const fed = this.networks.filter(({ network: { code } }) => (
+      isServed(code as CountryNetwork) && (this.usServed || code !== UNITED_STATES.code)));
     const feeds = fed.map((layer) => ({
       code: layer.network.code as CountryNetwork,
       newestScan: layer.current()?.upstream_time ?? null,
@@ -1502,7 +1538,7 @@ export default class RadarCapability extends Capability {
       }
       // Around DMAX the column maximum stands where every network would.
       const codes = (!this.past && step === newest) || this.aroundFrame(step)
-        ? ALL_NETWORKS
+        ? liveNetworks()
         : ALL_NETWORKS.filter((code) => this.networkGrid[code]?.[step]);
       // By the name the step's frame is drawn under, which tells DMAX's
       // newest apart on the live step and on its own; see `frameOnStep`.
@@ -1639,8 +1675,8 @@ export default class RadarCapability extends Capability {
     if (!at) return undefined;
     const [lat, lon] = at;
     const found = networkAt(lat, lon);
-    // The United States only once it is served: an API without it refuses the name.
-    const network = found === UNITED_STATES.code && !this.usServed ? undefined : found;
+    // One the API may not have only once it is served: an API without it refuses the name.
+    const network = !found || !isServed(found) || (found === UNITED_STATES.code && !this.usServed) ? undefined : found;
     return network ? { lat, lon, network } : { lat, lon };
   }
 
@@ -1717,7 +1753,9 @@ export default class RadarCapability extends Capability {
     // what was asked for first, so a product the API refused is not asked
     // for again and again.
     const wanted = productsKey(this.timeseriesRequest());
-    if (wanted && wanted !== productsKey(products)) this.reloadRadar();
+    // Nor is the point sampled from what the map draws there, where the network turned out to be served meanwhile.
+    const moved = !past && request === this.gridRequests && at !== this.positionKey();
+    if (moved || (wanted && wanted !== productsKey(products))) this.reloadRadar();
   }
 
   /**
@@ -1959,6 +1997,8 @@ export default class RadarCapability extends Capability {
     stalledNetworksStore.set([]);
     this.unsubscribeUsServed?.();
     this.unsubscribeUsServed = null;
+    this.unsubscribeGround?.();
+    this.unsubscribeGround = null;
     this.unsubscribeVerdict?.();
     this.unsubscribeVerdict = null;
     drawnEncoding.set(RVP6_ENCODING);

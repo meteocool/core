@@ -2,7 +2,7 @@ import DataTileSource from "ol/source/DataTile";
 import type { Options as DataTileOptions } from "ol/source/DataTile";
 import type { Extent as MapExtent } from "ol/extent";
 import { blankTile, fetchFrameTile, present } from "./indexedTiles";
-import { ALL_NETWORKS, HOLES, holesSignature } from "./networkHoles";
+import { holesSignature, liveNetworks, networkHoles } from "./networkHoles";
 import type { NetworkCode } from "./networkHoles";
 import { overlaps, tileExtent } from "./tileMask";
 import { packValueTile } from "./packTiles";
@@ -351,7 +351,7 @@ export default class ValueTileSource extends DataTileSource {
     // opaque; an unpacked one is RGBA.
     super({ ...rest, bandCount: 4 });
     this.keep = keep ?? null;
-    this.holes = new Map(holed ? [[url, ALL_NETWORKS]] : []);
+    this.holes = new Map(holed ? [[url, liveNetworks()]] : []);
     this.holesSignature = holesSignature(this.holes);
     this.url = url;
     this.setUrl(url, index);
@@ -397,7 +397,7 @@ export default class ValueTileSource extends DataTileSource {
     return {
       template: templateOf(url),
       gate: this.indexFor(url),
-      holes: HOLES.filter((hole) => codes.includes(hole.code)),
+      holes: networkHoles().filter((hole) => codes.includes(hole.code)),
       codes,
     };
   }

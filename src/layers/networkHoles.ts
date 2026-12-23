@@ -1,10 +1,8 @@
-import {
-  atBordersNearDwd, beBordersNearDwd, chBorders, czBordersNearDwd, dkBordersNearDwd, eeBordersNearDwd,
-  esBordersNearDwd, fiBordersNearDwd, frBordersNearDwd, hrBordersNearDwd, huBordersNearDwd, ieBordersNearDwd,
-  isBordersNearDwd, ltBordersNearDwd, mtBordersNearDwd, nlBordersNearDwd, noBordersNearDwd, plBordersNearDwd,
-  roBordersNearDwd, seBordersNearDwd, skBordersNearDwd, usBordersNearDwd,
-} from "./extents";
+import { get } from "svelte/store";
+import { NETWORK_CODES, isAbsent, networkGround } from "./ground";
+import type { NetworkGround } from "./ground";
 import { maskPath } from "./tileMask";
+import type { MaskPath } from "./tileMask";
 import type { NetworkEvent } from "../api/events";
 
 /**
@@ -33,36 +31,30 @@ export type NetworkCode = Exclude<NetworkEvent["network"], "dmax">;
  * loaded, so most of the grid costs nothing.
  */
 
-/** Every network's hole, with its bounding box for a cheap first test. Shared with the 3D map. */
-export const HOLES = ([
-  ["ch", chBorders],
-  ["fr", frBordersNearDwd],
-  ["cz", czBordersNearDwd],
-  ["pl", plBordersNearDwd],
-  ["be", beBordersNearDwd],
-  // Empty from here on, but Croatia's, Denmark's, the Netherlands', Sweden's and Austria's: no DWD radar reaches the others.
-  ["sk", skBordersNearDwd],
-  ["lt", ltBordersNearDwd],
-  ["ee", eeBordersNearDwd],
-  ["ie", ieBordersNearDwd],
-  ["hr", hrBordersNearDwd],
-  ["dk", dkBordersNearDwd],
-  ["nl", nlBordersNearDwd],
-  ["fi", fiBordersNearDwd],
-  ["se", seBordersNearDwd],
-  ["no", noBordersNearDwd],
-  ["hu", huBordersNearDwd],
-  ["is", isBordersNearDwd],
-  ["mt", mtBordersNearDwd],
-  ["at", atBordersNearDwd],
-  ["ro", roBordersNearDwd],
-  ["es", esBordersNearDwd],
-  // Empty: the United States is an ocean from any DWD radar.
-  ["us", usBordersNearDwd],
-] as [NetworkCode, number[][][]][]).map(([code, rings]) => ({ code, ...maskPath(rings) }));
+/** One network's hole: its rings, and their bounding box for a cheap first test. */
+export type NetworkHole = MaskPath & { code: NetworkCode };
 
-/** Every network: what the live frame is holed for. */
-export const ALL_NETWORKS: NetworkCode[] = HOLES.map((hole) => hole.code);
+let cut: NetworkHole[] = [];
+let cutFrom: NetworkGround["grounds"] | null = null;
+
+/**
+ * Every network's hole, the same objects until the ground itself changes.
+ * Shared with the 3D map. Empty for a network no DWD radar reaches.
+ */
+export function networkHoles(): NetworkHole[] {
+  const { grounds } = get(networkGround);
+  if (grounds !== cutFrom) {
+    cutFrom = grounds;
+    cut = NETWORK_CODES.map((code) => ({ code, ...maskPath(grounds[code].dwd_hole) }));
+  }
+  return cut;
+}
+
+/** Every network the app knows. */
+export const ALL_NETWORKS: NetworkCode[] = [...NETWORK_CODES];
+
+/** What the live frame is holed for: every network the backend has. */
+export const liveNetworks = (): NetworkCode[] => ALL_NETWORKS.filter((code) => !isAbsent(code));
 
 /** A frame-to-holes map as one string, so an unchanged one is noticed as unchanged. */
 export function holesSignature(holes: Map<string, NetworkCode[]>): string {

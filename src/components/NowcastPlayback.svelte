@@ -82,6 +82,7 @@ import type { PreloadMode } from "../lib/framePreload";
 import { holdsForTiles, playOrder, shouldAdvance, waitLeft } from "../lib/playbackGate";
 import { uploadAheadSteps } from "../lib/gpuBudget";
 import { drawnByAny } from "../layers/networkAt";
+import { networkGround } from "../layers/ground";
 import type { CountryNetwork } from "../api/events";
 import type { SectionLead } from "../stores";
 import { canPlay, nearestStep, nextFrame } from "../lib/playbackLoop";
@@ -263,32 +264,36 @@ function overlaps(
 
 /* Every network's grid, not just DWD's: a viewport over Brittany or Corsica
    misses DWD's box entirely and is covered all the same, by Meteo-France.
-   The United States' only where the backend serves it (`unitedStatesServed`). */
-const europeRadarExtents4326 = [
+   The United States' only where the backend serves it (`unitedStatesServed`),
+   and no country's the backend does not have (layers/ground.ts). */
+const NETWORK_GRIDS = {
+  ch: chRadarExtent4326,
+  fr: frRadarExtent4326,
+  cz: czRadarExtent4326,
+  pl: plRadarExtent4326,
+  be: beRadarExtent4326,
+  sk: skRadarExtent4326,
+  lt: ltRadarExtent4326,
+  ee: eeRadarExtent4326,
+  ie: ieRadarExtent4326,
+  hr: hrRadarExtent4326,
+  dk: dkRadarExtent4326,
+  nl: nlRadarExtent4326,
+  fi: fiRadarExtent4326,
+  se: seRadarExtent4326,
+  no: noRadarExtent4326,
+  hu: huRadarExtent4326,
+  is: isRadarExtent4326,
+  mt: mtRadarExtent4326,
+  at: atRadarExtent4326,
+  ro: roRadarExtent4326,
+  es: esRadarExtent4326,
+};
+$: radarExtents4326 = [
   dwdRadarExtent4326,
-  chRadarExtent4326,
-  frRadarExtent4326,
-  czRadarExtent4326,
-  plRadarExtent4326,
-  beRadarExtent4326,
-  skRadarExtent4326,
-  ltRadarExtent4326,
-  eeRadarExtent4326,
-  ieRadarExtent4326,
-  hrRadarExtent4326,
-  dkRadarExtent4326,
-  nlRadarExtent4326,
-  fiRadarExtent4326,
-  seRadarExtent4326,
-  noRadarExtent4326,
-  huRadarExtent4326,
-  isRadarExtent4326,
-  mtRadarExtent4326,
-  atRadarExtent4326,
-  roRadarExtent4326,
-  esRadarExtent4326,
+  ...Object.entries(NETWORK_GRIDS).filter(([code]) => !$networkGround.absent.some((absent) => absent === code)).map(([, extent]) => extent),
+  ...($unitedStatesServed ? [usRadarExtent4326] : []),
 ];
-$: radarExtents4326 = $unitedStatesServed ? [...europeRadarExtents4326, usRadarExtent4326] : europeRadarExtents4326;
 
 $: outOfCoverage = $sharedActiveCap === "radar"
   && $mapExtent4326 !== null

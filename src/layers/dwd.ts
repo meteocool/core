@@ -14,13 +14,9 @@ import { radarDrawing } from "./radarDrawing";
 import type { RadarDrawing } from "./radarDrawing";
 import type OlMap from "ol/Map";
 import { blitzortungAttribution, dwdAttribution } from "./attributions";
-import {
-  atExclusiveCoverage, beExclusiveCoverage, chExclusiveCoverage, czExclusiveCoverage, dkExclusiveCoverage,
-  dwdCoverageInv, dwdRadarExtent, eeExclusiveCoverage, esExclusiveCoverage, fiExclusiveCoverage, frExclusiveCoverage,
-  hrExclusiveCoverage, huExclusiveCoverage, ieExclusiveCoverage, isExclusiveCoverage, ltExclusiveCoverage,
-  mtExclusiveCoverage, nlExclusiveCoverage, noExclusiveCoverage, plExclusiveCoverage, radarCoverageInv,
-  roExclusiveCoverage, seExclusiveCoverage, skExclusiveCoverage, usExclusiveCoverage, usRadarExtent,
-} from "./extents";
+import { dwdCoverageInv, dwdRadarExtent, radarCoverageInv, usRadarExtent } from "./extents";
+import { NETWORK_CODES, groundOf, isAbsent, networkGround } from "./ground";
+import type { NetworkGround } from "./ground";
 import { nowcastCoverage, onForecastStep, unitedStatesServed } from "../stores";
 import type { CountryNetwork } from "../api/events";
 import { isDarkBasemap, watchBasemap } from "./casing";
@@ -161,42 +157,16 @@ watchBasemap(washFor, (colour) => {
   washLayers.forEach((layer) => layer.changed());
 });
 
-/**
- * The ground each network's nowcast is drawn on: its composite's, `network.ts`.
- */
-const NOWCAST_GROUND: Record<CountryNetwork, number[][][]> = {
-  ch: chExclusiveCoverage,
-  fr: frExclusiveCoverage,
-  cz: czExclusiveCoverage,
-  pl: plExclusiveCoverage,
-  be: beExclusiveCoverage,
-  sk: skExclusiveCoverage,
-  lt: ltExclusiveCoverage,
-  ee: eeExclusiveCoverage,
-  hr: hrExclusiveCoverage,
-  dk: dkExclusiveCoverage,
-  nl: nlExclusiveCoverage,
-  fi: fiExclusiveCoverage,
-  se: seExclusiveCoverage,
-  no: noExclusiveCoverage,
-  ie: ieExclusiveCoverage,
-  hu: huExclusiveCoverage,
-  is: isExclusiveCoverage,
-  mt: mtExclusiveCoverage,
-  at: atExclusiveCoverage,
-  ro: roExclusiveCoverage,
-  es: esExclusiveCoverage,
-  us: usExclusiveCoverage,
-};
-
 /** A scratch canvas the cut wash is drawn on before it is laid on the map's. */
 let scratch: HTMLCanvasElement | null = null;
 
 /**
- * The forecast step's wash with meteocool's nowcast cut out of it as well as
- * DWD's reach: the world, and each ground after it cut away from it one at a
- * time, all of a ground's rings at once, so its holes (another country's
- * islands in Denmark's sea) stay washed.
+ * A wash with the ground of each of a set of networks cut out of it as well as
+ * DWD's reach (the forecast step's with meteocool's nowcast on): the world,
+ * and each ground after it cut away from it one at a time, all of a ground's
+ * rings at once, so its holes (another country's islands in Denmark's sea)
+ * stay washed. `groups` says how many rings, after the world's, are each
+ * ground's.
  *
  * Not a plain fill. Each network's ground overlaps DWD's reach inside its own
  * borders, and under the nonzero rule two holes over one pixel count back to
@@ -205,7 +175,7 @@ let scratch: HTMLCanvasElement | null = null;
  * separately, and the result laid on the map. Hit detection draws nothing:
  * nothing asks the wash what was tapped.
  */
-const cutWash = new Style({
+const cutWash = (groups: number[]) => new Style({
   renderer(coordinates, state) {
     const rings = coordinates as number[][][];
     const { context } = state;
@@ -230,7 +200,7 @@ const cutWash = new Style({
     // Erased by an opaque fill: `destination-out` takes away as much as it is opaque.
     cut.globalCompositeOperation = "destination-out";
     cut.fillStyle = "#000";
-    groupRings(rings.slice(1), washGroups).forEach(trace);
+    groupRings(rings.slice(1), groups).forEach(trace);
     context.save();
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.drawImage(scratch, 0, 0);
@@ -239,23 +209,30 @@ const cutWash = new Style({
   hitDetectionRenderer() {},
 });
 
-/** The cut wash's geometry for a set of networks, and its rings' grouping, built once per set. */
-const cutGeometries = new Map<string, { geometry: Polygon; groups: number[] }>();
+/** A wash: its shape, and its style where the layer's plain fill is not enough. */
+interface Wash {
+  geometry: Polygon;
+  style?: Style;
+}
 
-function nowcastWashGeometry(networks: readonly CountryNetwork[]): { geometry: Polygon; groups: number[] } {
+/** The cut washes, built once per set of networks while the ground stays as it is. */
+const cutWashes = new Map<string, Wash>();
+let cutOn: NetworkGround["grounds"] | null = null;
+
+function washWithout(networks: readonly CountryNetwork[]): Wash {
   const key = networks.join();
-  let cut = cutGeometries.get(key);
+  let cut = cutWashes.get(key);
   if (!cut) {
     const geometry = dwdCoverageInv.clone();
     // DWD's reach, then each network's ground: one cut each, however many rings it has.
     const groups = [geometry.getLinearRingCount() - 1];
     for (const network of networks) {
-      const ground = NOWCAST_GROUND[network];
+      const ground = groundOf(network);
       for (const ring of ground) geometry.appendLinearRing(new LinearRing(ring));
       groups.push(ground.length);
     }
-    cut = { geometry, groups };
-    cutGeometries.set(key, cut);
+    cut = { geometry, style: cutWash(groups) };
+    cutWashes.set(key, cut);
   }
   return cut;
 }
@@ -291,26 +268,31 @@ const radarCoverageInvWithoutUs = (() => {
   return geometry;
 })();
 
-let observedGeometry: Polygon = radarCoverageInvWithoutUs;
-let washGeometry: Polygon = observedGeometry;
-let washStyle: Style | undefined;
-/** How many of the cut wash's rings, after the world's, `cutWash` erases together, ground by ground. */
-let washGroups: number[] = [];
+/** The wash over every network's ground: as generated, or cut to what a backend without some of them has. */
+function observedWash(ground: NetworkGround, usServed: boolean): Wash {
+  if (!ground.absent.length) return { geometry: usServed ? radarCoverageInv : radarCoverageInvWithoutUs };
+  return washWithout(NETWORK_CODES.filter((code) => !isAbsent(code) && (usServed || code !== "us")));
+}
+
+let observed: Wash = { geometry: radarCoverageInvWithoutUs };
+let wash: Wash = observed;
+
+const put = (features: Set<Feature>, { geometry, style }: Wash) => features.forEach((feature) => {
+  feature.setGeometry(geometry);
+  feature.setStyle(style);
+});
 
 derived(
-  [onForecastStep, nowcastCoverage, unitedStatesServed],
-  ([forecast, nowcast, served]) => ({ forecast, runs: nowcast?.shown ?? [], served }),
-).subscribe(({ forecast, runs, served }) => {
-  observedGeometry = served ? radarCoverageInv : radarCoverageInvWithoutUs;
-  const cut = forecast && runs.length > 0 ? nowcastWashGeometry(runs) : null;
-  washGeometry = !forecast ? observedGeometry : cut ? cut.geometry : dwdCoverageInv;
-  washGroups = cut?.groups ?? [];
-  washStyle = cut ? cutWash : undefined;
-  forecastWashes.forEach((feature) => {
-    feature.setGeometry(washGeometry);
-    feature.setStyle(washStyle);
-  });
-  observedWashes.forEach((feature) => feature.setGeometry(observedGeometry));
+  [onForecastStep, nowcastCoverage, unitedStatesServed, networkGround],
+  ([forecast, nowcast, served, ground]) => ({ forecast, runs: nowcast?.shown ?? [], served, ground }),
+).subscribe(({ forecast, runs, served, ground }) => {
+  if (ground.grounds !== cutOn) cutWashes.clear();
+  cutOn = ground.grounds;
+  observed = observedWash(ground, served);
+  if (!forecast) wash = observed;
+  else wash = runs.length > 0 ? washWithout(runs) : { geometry: dwdCoverageInv };
+  put(forecastWashes, wash);
+  put(observedWashes, observed);
 });
 
 /**
@@ -326,16 +308,10 @@ derived(
  * radar map was left on.
  */
 export const radolanOverlay = ({ networks = false, forecast = true } = {}) => {
-  const feature = new Feature({
-    geometry: !networks ? dwdCoverageInv : forecast ? washGeometry : observedGeometry,
-    name: "DarkOverlay",
-  });
-  if (networks && forecast) {
-    feature.setStyle(washStyle);
-    forecastWashes.add(feature);
-  } else if (networks) {
-    observedWashes.add(feature);
-  }
+  const { geometry, style } = !networks ? { geometry: dwdCoverageInv } : forecast ? wash : observed;
+  const feature = new Feature({ geometry, name: "DarkOverlay" });
+  feature.setStyle(style);
+  if (networks) (forecast ? forecastWashes : observedWashes).add(feature);
   const layer = new VectorLayer({
     zIndex: 1000,
     renderBuffer: 500,
