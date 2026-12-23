@@ -74,6 +74,12 @@ void main() {
   colour = vec4(uDisc * (disc * 1.3 + glare) + uBand * band, 0.0);
 }`;
 
+/** The map's depths as a texture, and what they are copied into it through. */
+interface Ground {
+  texture: WebGLTexture;
+  framebuffer: WebGLFramebuffer;
+}
+
 /*
  * A picture drawn somewhere else, laid over this one: the clouds, which are
  * drawn smaller and stretched.
@@ -1747,6 +1753,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
    */
   let aside: {
     framebuffer: WebGLFramebuffer; picture: WebGLTexture; way: WebGLTexture | null; depth: WebGLRenderbuffer; width: number; height: number;
+    ground: Ground | null;
   } | false | null = null;
   /** A copy of it as far as it is drawn (`drawnSoFar`), as large. */
   let sofar: WebGLTexture | null = null;
@@ -1756,6 +1763,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   const weave = makeRayWeave(context);
   let weaving = false;
   let tried = false;
+  /** The same of the depths a shader reads (`groundOf`). */
+  let triedGround = false;
   /** Twilight, the moon and the stars, made the first time a flight has them. */
   let night: NightPass | null = null;
   /** Whether the clouds are being drawn into that picture now: between `begin` and `end`. */
@@ -1815,7 +1824,40 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     context.deleteTexture(aside.picture);
     if (aside.way) context.deleteTexture(aside.way);
     context.deleteRenderbuffer(aside.depth);
+    dropGround(aside.ground);
     aside = null;
+  }
+
+  /**
+   * The map's depths once more, as a shader can read them: a texture, which
+   * the picture's own depths are not, and which could not be read while it is
+   * drawn over. The storms end their rays at the ground by it. Null where a
+   * machine will not have one.
+   */
+  function groundOf(width: number, height: number): Ground | null {
+    const texture = context.createTexture()!;
+    context.bindTexture(context.TEXTURE_2D, texture);
+    context.texStorage2D(context.TEXTURE_2D, 1, context.DEPTH24_STENCIL8, width, height);
+    context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.NEAREST);
+    context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, context.NEAREST);
+    context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_S, context.CLAMP_TO_EDGE);
+    context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_T, context.CLAMP_TO_EDGE);
+    context.bindTexture(context.TEXTURE_2D, null);
+    const framebuffer = context.createFramebuffer()!;
+    context.bindFramebuffer(context.FRAMEBUFFER, framebuffer);
+    context.framebufferTexture2D(context.FRAMEBUFFER, context.DEPTH_STENCIL_ATTACHMENT, context.TEXTURE_2D, texture, 0);
+    const whole = context.checkFramebufferStatus(context.FRAMEBUFFER) === context.FRAMEBUFFER_COMPLETE;
+    context.bindFramebuffer(context.FRAMEBUFFER, null);
+    const ground = { texture, framebuffer };
+    if (whole) return ground;
+    dropGround(ground);
+    return null;
+  }
+
+  function dropGround(ground: Ground | null): void {
+    if (!ground) return;
+    context.deleteFramebuffer(ground.framebuffer);
+    context.deleteTexture(ground.texture);
   }
 
   /** A texture to draw a picture into and stretch over the map after. */
@@ -1862,7 +1904,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       aside = false;
       return null;
     }
-    aside = { framebuffer, picture, way: withWay ? weave.wayOnto(framebuffer, width, height) : null, depth, width, height };
+    aside = { framebuffer, picture, way: withWay ? weave.wayOnto(framebuffer, width, height) : null, depth, width, height, ground: groundOf(width, height) };
+    triedGround = false;
     return aside;
   }
 
@@ -1890,6 +1933,19 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         aside = false;
         return null;
       }
+    }
+    if (apart.ground) {
+      // The same depths again, where a shader reads them.
+      context.bindFramebuffer(context.DRAW_FRAMEBUFFER, apart.ground.framebuffer);
+      context.blitFramebuffer(right, up, mapWidth + right, mapHeight + up, 0, 0, width, height, context.DEPTH_BUFFER_BIT, context.NEAREST);
+      if (!triedGround) {
+        triedGround = true;
+        if (context.getError() !== context.NO_ERROR) {
+          dropGround(apart.ground);
+          apart.ground = null;
+        }
+      }
+      context.bindFramebuffer(context.DRAW_FRAMEBUFFER, apart.framebuffer);
     }
     return apart;
   }
@@ -2016,7 +2072,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.clear(context.COLOR_BUFFER_BIT);
       begun = true;
       begunKm = main && apart.way ? wayKmOf(main) : 0;
-      return { width, height, woven, wayKm: begunKm };
+      return { width, height, woven, wayKm: begunKm, ground: apart.ground?.texture ?? null };
     },
 
     end(mapWidth, mapHeight) {

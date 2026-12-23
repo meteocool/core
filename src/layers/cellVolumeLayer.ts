@@ -232,6 +232,8 @@ const BEFORE_UNIT = 11;
 const BEFORE_WAY_UNIT = 12;
 /** And how far off the core of a storm seen through is (`CORE_FRONT_GLSL`). */
 const CORE_WAY_UNIT = 14;
+/** The ground's depths under a picture of clouds, past the deck's units too. */
+const GROUND_UNIT = 15;
 /**
  * How much of a cloud's place in the picture must have been drawn on since
  * that was last looked at, to look again; and how often a frame it is looked
@@ -739,6 +741,8 @@ uniform float uDim;        // how much of its opacity a storm keeps: less for on
 uniform float uWeight;     // how much of its density a cloud keeps between two scans; see "Between two scans"
 uniform float uOpaque;     // how opaque a ray gets before nothing behind can show: its weight's share of OPAQUE
 uniform vec2 uDepthRange;  // the near and far of glDepthRange, which gl_FragDepth is not mapped by
+uniform sampler2D uGround; // the ground's depths under each point of the picture, where it has them (uGrounded)
+uniform bool uGrounded;
 uniform vec3 uBoxMin;      // the part of the cube that is drawn: all of it, bar a tile's apron
 uniform vec3 uBoxMax;
 uniform sampler2D uColumn; // the strongest echo in each column, for tinted; see columnMax
@@ -1397,6 +1401,27 @@ void main() {
   }
   if (far <= near) discard;
 
+  // The ground ends a ray. Its depth is tested where a ray first meets cloud
+  // and nowhere after, so a cloud standing on far ground was drawn whole, the
+  // part behind the ground with it, or not at all, by whichever side of the
+  // ground its first step fell: a hazed ground under rain, and streaks along
+  // the horizon. Where the depths can be read, the ray stops there.
+  if (uGrounded) {
+    float deep = texelFetch(uGround, ivec2(gl_FragCoord.xy), 0).r;
+    // The open sky is as deep as depth goes, and ends nothing.
+    if (deep < 1.0) {
+      float level = 2.0 * (deep - uDepthRange.x) / (uDepthRange.y - uDepthRange.x) - 1.0;
+      vec4 from = uForward * vec4(origin, 1.0);
+      vec4 along = uForward * vec4(direction, 0.0);
+      float turns = along.z - level * along.w;
+      if (abs(turns) > 1e-9) {
+        float t = (level * from.w - from.z) / turns;
+        if (t > 0.0) far = min(far, t);
+      }
+      if (far <= near) discard;
+    }
+  }
+
   // Where in its first step each ray starts, so the steps do not band: interleaved gradient noise, not a hash's white
   // noise. Its neighbours differ evenly, so what is left of the steps is a fine, even weave that the picture's
   // stretch over the map (scenicPass.ts) smooths away, not grain in clumps.
@@ -1976,6 +2001,8 @@ export interface CloudPicture {
   woven: WovenRays | null;
   /** What one of clip space's w is worth in it, km, by which each point of it says how far off its cloud is (`fragWay`); 0 where it does not. */
   wayKm: number;
+  /** The ground's depths under each of its points, as a shader reads them, to end a ray at the ground; null where there are none to read. */
+  ground: WebGLTexture | null;
 }
 /**
  * Every fourth ray of a picture twice the size (layers/rayWeave.ts): what to
@@ -3694,6 +3721,13 @@ export function makeCloudsLayer(
       context.uniform1i(at("uBefore"), BEFORE_UNIT);
       context.uniform1i(at("uCoreWay"), CORE_WAY_UNIT);
       context.uniform1i(at("uCored"), coreWay ? 1 : 0);
+      context.uniform1i(at("uGround"), GROUND_UNIT);
+      context.uniform1i(at("uGrounded"), apart?.ground ? 1 : 0);
+      if (apart?.ground) {
+        context.activeTexture(context.TEXTURE0 + GROUND_UNIT);
+        context.bindTexture(context.TEXTURE_2D, apart.ground);
+        context.activeTexture(context.TEXTURE0);
+      }
       // Whatever MapLibre has set for this layer; see "Depth" above.
       const [depthNear, depthFar] = depthRangeSet(map, context);
       context.uniform2f(at("uDepthRange"), depthNear, depthFar);
