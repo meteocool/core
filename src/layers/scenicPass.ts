@@ -380,6 +380,74 @@ float thickShade(vec4 look, float up, float lit, float fibres, float around) {
 }`;
 
 /**
+ * A storm's body under its anvil, where the satellite's class is the only
+ * word of it: the anvil alone was a plate of cloud in the sky with clear air
+ * under it. From how high above the sea it stands, and over how many metres
+ * its base, top and sides fade; from how far an anvil the cloud round a place
+ * is, inwards, it stands there, so that the anvil overhangs it; between how
+ * far under and over the tops far round it (`wideLod`) its own top is for it
+ * to stand there at all, so that a wide anvil has towers under it and not one
+ * wall; how high its own top may stand over the anvil's, a dome; through how
+ * many metres of it two thirds of what is behind it is hidden; from how far
+ * an anvil it is looked for at all; how wide its bulges are, metres, how far
+ * they move its sides in and out, metres, and how much
+ * brighter and darker they are; how bright its foot is and its side under the anvil; and in how many
+ * pieces a step far off looks for it.
+ */
+const TOWER = {
+  baseM: 1400, softM: 320, core: ["0.72", "0.96"], stands: [-500, 300], ownLod: 1, wideLod: 5, domeM: 2500, solidM: 300,
+  within: "0.2", bulgeM: [11000, 3200], bulges: [9000, 2600], shaded: "0.3", foot: ["0.34", "0.6"], pieces: 6, nearKm: 25,
+} as const;
+const TOWER_GLSL = `
+/*
+ * How far a storm's body is pushed out of place at a place (metres) and a
+ * height, metres east and north: its bulges, of two sizes, another at each
+ * height, so that its sides are heaped and not a wall.
+ */
+vec2 bulge(vec2 metres, float h) {
+  vec2 wide = metres / ${TOWER.bulgeM[0]}.0, fine = metres / ${TOWER.bulgeM[1]}.0;
+  return ${TOWER.bulges[0]}.0 * (vec2(noise(wide + h / 5200.0), noise(wide + 31.0 - h / 4300.0)) - 0.5)
+    + ${TOWER.bulges[1]}.0 * (vec2(noise(fine + 7.0 + h / 1900.0), noise(fine + 53.0 - h / 1700.0)) - 0.5);
+}
+/*
+ * The storm's body at a place of the deck (uv) and a height, by the deck's
+ * looks there (near): how much of one there is (x), how high its top is,
+ * metres (y), and how far it bulges there, about nought (z). None where the
+ * cloud is not well inside an anvil.
+ */
+vec3 towerAt(vec2 uv, float h, vec4 near) {
+  if (near.g < ${TOWER.within}) return vec3(0.0);
+  vec2 size = vec2(textureSize(uDeck, 0)) * uTexelM;
+  vec2 out_ = bulge(uv * size, h);
+  vec2 at = uv + out_ / size;
+  vec4 look = textureLod(uLook, at, 0.0);
+  float around;
+  float top = sheetM(at, around) + HALF_VEIL_M;
+  float own = deckTop(textureLod(uDeck, at, ${TOWER.ownLod}.0).ba);
+  float wide = deckTop(textureLod(uDeck, at, ${TOWER.wideLod}.0).ba);
+  float core = smoothstep(${TOWER.core[0]}, ${TOWER.core[1]}, look.g)
+    * smoothstep(${THICK.rim[0]}, ${THICK.rim[1]}, around)
+    * smoothstep(${TOWER.stands[0]}.0, ${TOWER.stands[1]}.0, own - wide);
+  return vec3(core * look.r, top + look.g * clamp(own - top, 0.0, ${TOWER.domeM}.0), (out_.x + out_.y) / ${TOWER.bulges[0] + TOWER.bulges[1]}.0);
+}
+/*
+ * Its shade so far up it (0 to 1) under a top lit so bright: in its anvil's
+ * shadow from its foot nearly to its top, the darker the lower, and lit
+ * where it comes out on top; its bulges lighter and darker.
+ */
+float towerShade(float up, float lit, float out_) {
+  return mix(mix(${TOWER.foot[0]}, ${TOWER.foot[1]}, up), lit, smoothstep(0.86, 1.0, up)) + ${TOWER.shaded} * out_;
+}
+/*
+ * How far a stretch of it so far off (km) is taken as behind the storm the
+ * ray meets: where radar has the storm itself, that is drawn, and the body
+ * round it stands behind it and not over it.
+ */
+float towerBehind(float behind, float km) {
+  return storm.a > 0.0 && km > meets.x - ${TOWER.nearKm}.0 ? 1.0 : behind;
+}`;
+
+/**
  * What is in the air and no cloud (cloudDeck.ts `deckLooks`): dust, a haze
  * with no shapes in it, in a layer of one height all over the deck
  * (`DECK_DUST`), and a volcano's ash, another (`DECK_ASH`). Over how many
@@ -711,11 +779,13 @@ vec2 between(float h0, float h1, float low, float high) {
  * deckRanges a texel of which is longer than the stretch, so that the
  * texel and those round it hold all of it.
  */
+bool towered = false;
 vec2 topsAround(vec2 uv, float acrossM, out bool marked) {
   int level = int(clamp(ceil(log2(max(acrossM / uTexelM, 1.0))), 0.0, uRangeTop));
   ivec2 size = textureSize(uRange, level);
   vec3 range = texelFetch(uRange, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), level).rgb * 255.0;
   marked = range.b > 0.0;
+  towered = range.b > 200.0;
   return vec2(range.g, range.r) * ${DECK_STEP_M.toFixed(1)};
 }
 
@@ -723,6 +793,8 @@ vec2 topsAround(vec2 uv, float acrossM, out bool marked) {
 vec4 lookAt(vec2 uv, float acrossM) {
   return textureLod(uLook, uv, log2(max(acrossM / (${DECK_KIND_TEXELS}.0 * uTexelM), 1.0)));
 }
+
+${TOWER_GLSL}
 
 // Towards the block's edges the deck fades to nothing, so where the satellite's tiles end is no line on the horizon.
 float inBlock(vec2 uv) {
@@ -1006,6 +1078,9 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
   vec2 iceBand = vec2(${f(DECK_ICE_M - DECK_DEPTHS[DECK_DEPTHS.length - 1].depthM - 300)}, uBlock.z * ${f(DECK_CEILING_M)} + 250.0);
   // Thick cloud goes deeper under its top than a veil.
   if (marked) iceBand.x -= ${f(THICK.deeperM[0] + THICK.deeperM[1])};
+  // And a storm's body under an anvil stands from far under it.
+  bool towers = towered;
+  if (towers) iceBand.x = min(iceBand.x, ${f(TOWER.baseM - TOWER.softM)});
   if (!iced) iceBand = vec2(1e6, -1e6);
   vec2 band = vec2(min(wet.x, iceBand.x), max(wet.y, iceBand.y));
   if (band.y <= band.x) return reach;
@@ -1056,6 +1131,8 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
     if (both.a > 0.02 && h - sheet < ${f(DECK.veilM / 2 + DECK.veilSoftM)} + stride && sheet - h < ${f(DECK.veilM / 2 + DECK.veilSoftM)} + stride + deeper) {
       stride = min(stride, max(shortest * 3.0, 350.0));
     }
+    bool under = towers && look.g > ${TOWER.within} && h > ${f(TOWER.baseM - TOWER.softM)} - stride && h < sheet + ${f(DECK.veilM / 2 + TOWER.domeM + TOWER.softM)} + stride;
+    if (under) stride = min(stride, max(shortest * 3.0, 350.0));
     float edge = inBlock(p.xy) * faded(d);
 
     float solid = 0.0, thick = 0.0;
@@ -1148,8 +1225,25 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
     }
     entered = solid > 0.0 ? solidHit : vec3(-2.0);
     float behind = behindStorm(kmWas, km);
-    lay(nearer, shareOf(solid, 1.0 - behind), solidColour, 0.5, solidHit, shareOf(veil, 1.0 - behind), veilColour, 0.5, p);
-    lay(beyond, shareOf(solid, behind), solidColour, 0.5, solidHit, shareOf(veil, behind), veilColour, 0.5, p);
+    float veilBehind = behind;
+    if (under) {
+      // A storm's body under its anvil: cloud nothing is seen through, from its foot to its top.
+      vec3 tower = towerAt(p.xy, h, look);
+      float rise = 0.5 * stride * way.z;
+      float hides = tower.x > 0.0
+        ? (1.0 - exp(-tower.x * layerMean(h - rise, h + rise, ${f(TOWER.baseM)}, tower.y, ${f(TOWER.softM)}) * stride / ${f(TOWER.solidM)})) * edge : 0.0;
+      if (hides > 0.0) {
+        float up = clamp((h - ${f(TOWER.baseM)}) / max(tower.y - ${f(TOWER.baseM)}, 1.0), 0.0, 1.0);
+        vec3 colour = hazed(towerShade(up, lit, tower.z), d, h, smoothstep(0.86, 1.0, up));
+        float both_ = 1.0 - (1.0 - veil) * (1.0 - hides);
+        float share = (1.0 - veil) * hides / both_;
+        veilColour = mix(veilColour, colour, share);
+        veilBehind = mix(behind, towerBehind(behind, km), share);
+        veil = both_;
+      }
+    }
+    lay(nearer, shareOf(solid, 1.0 - behind), solidColour, 0.5, solidHit, shareOf(veil, 1.0 - veilBehind), veilColour, 0.5, p);
+    lay(beyond, shareOf(solid, behind), solidColour, 0.5, solidHit, shareOf(veil, veilBehind), veilColour, 0.5, p);
     was = d;
     kmWas = km;
     thickWas = thick;
@@ -1419,6 +1513,51 @@ void main() {
           float up = (into - sheet + HALF_VEIL_M + deep) / (${DECK.veilM.toFixed(1)} + deep);
           vec3 shade = hazed(thickShade(vec4(thick.rg / thick.b, 0.0, 0.0), up, lit, here.x, mix(deepFrom.y, deepTo.y, part.x)), away, into, smoothstep(0.0, 1.0, up));
           veilColour = mix(veilColour, shade, min(thick.b / amount, 1.0));
+        }
+      }
+    }
+
+    /* A storm's body under its anvil, where the deck is marked as having
+       one: looked for at a few places along the step's part between its
+       foot and the highest its top can be, not the same ones from one pixel
+       to the next, as cirrus is. */
+    if (towered && uCirrus > 0.0) {
+      float around;
+      vec2 part = between(fromM, toM, ${f(TOWER.baseM - TOWER.softM)}, sheetM(middle.xy, around) + ${f(DECK.veilM / 2 + TOWER.domeM + TOWER.softM)});
+      if (part.y > part.x) {
+        float pieceM = stepM * (part.y - part.x) / ${TOWER.pieces}.0;
+        float soft = ${f(TOWER.softM)} + ${DECK.blurVeil}.0 * pixel * stepAway;
+        float open = 1.0, first = 2.0, behindBody = 0.0;
+        vec3 body = vec3(0.0);
+        for (float k = 0.0; k < ${TOWER.pieces}.0; k += 1.0) {
+          float u = mix(part.x, part.y, (k + shift) / ${TOWER.pieces}.0);
+          vec3 at = mix(from, to, u);
+          float h = mix(fromM, toM, u);
+          vec3 tower = towerAt(at.xy, h, lookAt(at.xy, 0.0));
+          if (tower.x <= 0.0) continue;
+          float inside = smoothstep(${f(TOWER.baseM)} - soft, ${f(TOWER.baseM)} + soft, h) * (1.0 - smoothstep(tower.y - soft, tower.y + soft, h));
+          float away = mix(was, t, u) * perT;
+          float hides = (1.0 - exp(-tower.x * inside * pieceM / ${f(TOWER.solidM)})) * inBlock(at.xy) * faded(away);
+          if (hides <= 0.0) continue;
+          float up = clamp((h - ${f(TOWER.baseM)}) / max(tower.y - ${f(TOWER.baseM)}, 1.0), 0.0, 1.0);
+          body += open * hides * hazed(towerShade(up, lit, tower.z), away, h, smoothstep(0.86, 1.0, up));
+          float km = mix(fromKm, toKm, u);
+          behindBody += open * hides * towerBehind(behindStorm(km, km), km);
+          first = min(first, u);
+          open *= 1.0 - hides;
+        }
+        float hides = 1.0 - open;
+        if (hides > 0.0) {
+          float both_ = 1.0 - (1.0 - veil) * (1.0 - hides);
+          // Whichever the ray meets first hides the other.
+          float share = first < veilAt ? hides / both_ : (1.0 - veil) * hides / both_;
+          veilColour = mix(veilColour, body / hides, share);
+          veilBehind = mix(veilBehind, behindBody / hides, share);
+          if (first < veilAt) {
+            veilAt = first;
+            veilHit = mix(from, to, first);
+          }
+          veil = both_;
         }
       }
     }

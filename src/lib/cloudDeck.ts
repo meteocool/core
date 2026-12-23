@@ -678,18 +678,28 @@ export function deckLooks(classes: Uint8Array, ice: Uint8Array, size: number): U
  * `deckRanges`, a byte a texel, 255 where a square of `deckLooks` the texel
  * stands for, or one of those round it as far as its range reaches, has
  * anything, and 0 elsewhere. A ray asks it where it asks for its range, and
- * looks nothing more up where the answer is none.
+ * looks nothing more up where the answer is none. `DECK_MARK_ANVIL` where
+ * that is mostly a storm's anvil, which has more drawn under it, and
+ * `DECK_MARK` for the rest.
  */
+/** From how far an anvil a square's cloud is, of 255, it is marked as one: no more than a ray asks before it looks for what is under it. */
+const DECK_ANVIL_FROM = 40;
+export const DECK_MARK = 128;
+export const DECK_MARK_ANVIL = 255;
 export function deckMarks(looks: Uint8Array, kindSize: number, size: number): Uint8Array[] {
   const marked = new Uint8Array(size * size * 2);
   for (let row = 0; row < kindSize; row += 1) {
     for (let column = 0; column < kindSize; column += 1) {
       const at = (row * kindSize + column) * 4;
       if (!looks[at] && !looks[at + 1] && !looks[at + 2] && !looks[at + 3]) continue;
+      const mark = looks[at + 1] >= DECK_ANVIL_FROM ? DECK_MARK_ANVIL : DECK_MARK;
       // And the squares beside it: smoothed, a look reaches into them.
       const [top, left] = [Math.max(row - 1, 0) * DECK_KIND_TEXELS, Math.max(column - 1, 0) * DECK_KIND_TEXELS];
       const [bottom, right] = [Math.min((row + 2) * DECK_KIND_TEXELS, size), Math.min((column + 2) * DECK_KIND_TEXELS, size)];
-      for (let y = top; y < bottom; y += 1) marked.fill(255, (y * size + left) * 2, (y * size + right) * 2);
+      for (let y = top; y < bottom; y += 1) {
+        // Two bytes a texel, as `deckRanges` reads the deck: the mark, and that there is any.
+        for (let x = left; x < right; x += 1) marked.set([Math.max(marked[(y * size + x) * 2], mark), 255], (y * size + x) * 2);
+      }
     }
   }
   return deckRanges(marked, size).map((level) => level.filter((_, at) => at % 2 === 0));

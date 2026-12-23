@@ -373,6 +373,12 @@ test("a ray is told where the deck has looks, at every level, with all that a te
     width = Math.max(1, width >> 1);
   }
   assert.ok(deckMarks(new Uint8Array(kindSize * kindSize * 4), kindSize, size).every((level) => level.every((byte) => byte === 0)));
+  // Marked apart where it is a storm's anvil, which has a body drawn under it: thick cloud alone, dust or ash is not.
+  const plain = new Uint8Array(kindSize * kindSize * 4);
+  plain[(5 * kindSize + 9) * 4] = 255;
+  plain[(5 * kindSize + 9) * 4 + 2] = 255;
+  assert.deepEqual([...new Set(deckMarks(plain, kindSize, size)[0])].sort(), [0, 128]);
+  assert.deepEqual([...new Set(marks[0])].sort(), [0, 255]);
 });
 
 test("a class takes the deck's sort of cloud towards its own, as far as it is believed", () => {
