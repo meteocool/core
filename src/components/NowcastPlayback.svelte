@@ -57,6 +57,7 @@ import {
   frRadarExtent4326,
   hrRadarExtent4326,
   ieRadarExtent4326,
+  isRadarExtent4326,
   ltRadarExtent4326,
   mtRadarExtent4326,
   nlRadarExtent4326,
@@ -276,6 +277,7 @@ const europeRadarExtents4326 = [
   fiRadarExtent4326,
   seRadarExtent4326,
   noRadarExtent4326,
+  isRadarExtent4326,
   mtRadarExtent4326,
 ];
 $: radarExtents4326 = $unitedStatesServed ? [...europeRadarExtents4326, usRadarExtent4326] : europeRadarExtents4326;

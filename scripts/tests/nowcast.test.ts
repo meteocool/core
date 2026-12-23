@@ -32,7 +32,7 @@ test("the runs are read from their nowcast_ keys, and nothing else under product
   assert.deepEqual(domainsWithRun(runs), ["ch", "fr"]);
   assert.deepEqual(nowcastRuns(undefined), {});
   assert.deepEqual(NOWCAST_DOMAINS, [
-    "ch", "fr", "cz", "pl", "be", "sk", "lt", "ee", "hr", "dk", "nl", "fi", "se", "no", "ie", "mt", "us",
+    "ch", "fr", "cz", "pl", "be", "sk", "lt", "ee", "hr", "dk", "nl", "fi", "se", "no", "ie", "is", "mt", "us",
   ]);
 });
 

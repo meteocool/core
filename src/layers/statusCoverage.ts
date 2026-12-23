@@ -4,10 +4,11 @@ import {
   beExclusiveCoverage, beRadarExtent4326, chExclusiveCoverage, chRadarExtent4326, czExclusiveCoverage,
   czRadarExtent4326, dkExclusiveCoverage, dkRadarExtent4326, dwdCoverageInv, dwdRadarExtent4326, eeExclusiveCoverage,
   eeRadarExtent4326, fiExclusiveCoverage, fiRadarExtent4326, frExclusiveCoverage, frRadarExtent4326,
-  hrExclusiveCoverage, hrRadarExtent4326, ieExclusiveCoverage, ieRadarExtent4326, ltExclusiveCoverage,
-  ltRadarExtent4326, mtExclusiveCoverage, mtRadarExtent4326, nlExclusiveCoverage, nlRadarExtent4326,
-  noExclusiveCoverage, noRadarExtent4326, plExclusiveCoverage, plRadarExtent4326, seExclusiveCoverage,
-  seRadarExtent4326, skExclusiveCoverage, skRadarExtent4326, usExclusiveCoverage, usRadarExtent4326,
+  hrExclusiveCoverage, hrRadarExtent4326, ieExclusiveCoverage, ieRadarExtent4326, isExclusiveCoverage,
+  isRadarExtent4326, ltExclusiveCoverage, ltRadarExtent4326, mtExclusiveCoverage, mtRadarExtent4326,
+  nlExclusiveCoverage, nlRadarExtent4326, noExclusiveCoverage, noRadarExtent4326, plExclusiveCoverage,
+  plRadarExtent4326, seExclusiveCoverage, seRadarExtent4326, skExclusiveCoverage, skRadarExtent4326,
+  usExclusiveCoverage, usRadarExtent4326,
 } from "./extents";
 import { insideRings, networkAt } from "./networkAt";
 import type { Coverage, DomainCoverage, Extent4326 } from "../lib/status";
@@ -56,6 +57,7 @@ export const STATUS_COVERAGE: Coverage = {
   fi: ground(fiRadarExtent4326, fiExclusiveCoverage),
   se: ground(seRadarExtent4326, seExclusiveCoverage),
   no: ground(noRadarExtent4326, noExclusiveCoverage),
+  is: ground(isRadarExtent4326, isExclusiveCoverage),
   mt: ground(mtRadarExtent4326, mtExclusiveCoverage),
   us: ground(usRadarExtent4326, usExclusiveCoverage),
 };

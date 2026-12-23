@@ -18,7 +18,7 @@ import type { CountryNetwork } from "../api/events";
  * its MRMS mosaic.
  */
 export const NOWCAST_DOMAINS: readonly CountryNetwork[] = [
-  "ch", "fr", "cz", "pl", "be", "sk", "lt", "ee", "hr", "dk", "nl", "fi", "se", "no", "ie", "mt", "us",
+  "ch", "fr", "cz", "pl", "be", "sk", "lt", "ee", "hr", "dk", "nl", "fi", "se", "no", "ie", "is", "mt", "us",
 ];
 
 /** The `products` value that asks for the runs. */

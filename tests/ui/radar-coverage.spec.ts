@@ -33,9 +33,10 @@ test("over Ireland and northern Norway, nothing says there is no radar", async (
   }
 });
 
+const REYKJAVIK_VIEW = "/?layer=radar&latLonZ=64.15000,-21.94000,10.00";
 const VALLETTA_VIEW = "/?layer=radar&latLonZ=35.90000,14.51000,10.00";
 
-for (const [where, view] of [["Valletta", VALLETTA_VIEW]] as const) {
+for (const [where, view] of [["Reykjavik", REYKJAVIK_VIEW], ["Valletta", VALLETTA_VIEW]] as const) {
   test(`over ${where}, nothing says there is no radar`, async ({ page }) => {
     await openRadar(page, view);
     // Long enough for the notice to have come up if it were going to.

@@ -17,8 +17,8 @@ import { blitzortungAttribution, dwdAttribution } from "./attributions";
 import {
   beExclusiveCoverage, chExclusiveCoverage, czExclusiveCoverage, dkExclusiveCoverage, dwdCoverageInv, dwdRadarExtent,
   eeExclusiveCoverage, fiExclusiveCoverage, frExclusiveCoverage, hrExclusiveCoverage, ieExclusiveCoverage,
-  ltExclusiveCoverage, mtExclusiveCoverage, nlExclusiveCoverage, noExclusiveCoverage, plExclusiveCoverage,
-  radarCoverageInv, seExclusiveCoverage, skExclusiveCoverage, usExclusiveCoverage, usRadarExtent,
+  isExclusiveCoverage, ltExclusiveCoverage, mtExclusiveCoverage, nlExclusiveCoverage, noExclusiveCoverage,
+  plExclusiveCoverage, radarCoverageInv, seExclusiveCoverage, skExclusiveCoverage, usExclusiveCoverage, usRadarExtent,
 } from "./extents";
 import { nowcastCoverage, onForecastStep, unitedStatesServed } from "../stores";
 import type { CountryNetwork } from "../api/events";
@@ -179,6 +179,7 @@ const NOWCAST_GROUND: Record<CountryNetwork, number[][][]> = {
   se: seExclusiveCoverage,
   no: noExclusiveCoverage,
   ie: ieExclusiveCoverage,
+  is: isExclusiveCoverage,
   mt: mtExclusiveCoverage,
   us: usExclusiveCoverage,
 };

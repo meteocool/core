@@ -922,6 +922,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v3/radar/iceland": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Icelandic reflectivity tile metadata.
+         * @description The newest Icelandic reflectivity composite -- one frame, not a timeseries.
+         *
+         *     The Icelandic Met Office's three radars, composited by meteocool from the
+         *     lowest tilt of each volume; they reach the whole island and far out to
+         *     sea. See `/switzerland` for why this is a route of its own.
+         */
+        get: operations["iceland_v3_radar_iceland_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v3/radar/ireland": {
         parameters: {
             query?: never;
@@ -2364,10 +2388,10 @@ export interface components {
         NetworkRefresh: {
             /**
              * Network
-             * @description Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `mt` Malta, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop`, how cloudy each place is, `cloudcover`, what kind of cloud it is, `cloudtype`, and whether of water or ice, `cloudphase`, and over the United States, `us_cloudtop`, `us_cloudcover`, `us_cloudtype` and `us_cloudphase`
+             * @description Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `is` the Icelandic Met Office, `mt` Malta, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop`, how cloudy each place is, `cloudcover`, what kind of cloud it is, `cloudtype`, and whether of water or ice, `cloudphase`, and over the United States, `us_cloudtop`, `us_cloudcover`, `us_cloudtype` and `us_cloudphase`
              * @enum {string}
              */
-            network: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "mt" | "us" | "eu" | "dmax" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover" | "us_cloudtype" | "us_cloudphase";
+            network: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "is" | "mt" | "us" | "eu" | "dmax" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover" | "us_cloudtype" | "us_cloudphase";
         };
         /**
          * NowcastRefresh
@@ -2375,7 +2399,7 @@ export interface components {
          *
          *     Deliberately not a `Poke`, though WN's completed run is announced as one:
          *     every client's `poke` handler reloads DWD's whole timeseries, and with
-         *     sixteen networks and the United States on their own clocks these land every
+         *     seventeen networks and the United States on their own clocks these land every
          *     minute or two. A client that shows the nowcast refetches `/v3/radar/timeseries` with `products=nowcast`;
          *     one that does not ignores it. Germany's run is never announced: it is
          *     recorded for scoring and never shown.
@@ -2383,10 +2407,10 @@ export interface components {
         NowcastRefresh: {
             /**
              * Domain
-             * @description Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `mt` Malta, `us` the United States (NOAA's MRMS)
+             * @description Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `is` the Icelandic Met Office, `mt` Malta, `us` the United States (NOAA's MRMS)
              * @enum {string}
              */
-            domain: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "ie" | "mt" | "us";
+            domain: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "ie" | "is" | "mt" | "us";
             /**
              * Issued At
              * @description The run's issue time, unix seconds: the five-minute slot it starts from
@@ -4293,6 +4317,26 @@ export interface operations {
             };
         };
     };
+    iceland_v3_radar_iceland_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
     ireland_v3_radar_ireland_get: {
         parameters: {
             query?: never;
@@ -4511,7 +4555,7 @@ export interface operations {
                 end?: number;
                 lat?: number;
                 lon?: number;
-                network?: ("ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "mt" | "us") | null;
+                network?: ("ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "is" | "mt" | "us") | null;
                 products?: ("dmax" | "merged" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover" | "us_cloudtype" | "us_cloudphase" | "nowcast")[] | null;
                 threshold?: number | null;
                 lang?: components["schemas"]["Language"];

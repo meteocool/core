@@ -102,6 +102,13 @@ const INSIDE: Place[] = [
   ["Narvik", 68.44, 17.43, "no", "Andøya 106, Kiruna 156"],
   ["Kirkenes", 69.73, 30.05, "no", "Berlevåg 95"],
   ["Alta", 69.97, 23.27, "no", "Hasvik 77"],
+  ["Reykjavik", 64.15, -21.94, "is", "Keflavík 37"],
+  ["Akureyri", 65.68, -18.09, "is", "Skagi 107"],
+  ["Ísafjörður", 66.07, -23.13, "is", "Skagi 129"],
+  ["Egilsstaðir", 65.27, -14.40, "is", "Bjólfur 16"],
+  ["Höfn", 64.25, -15.21, "is", "Bjólfur 125"],
+  ["Vík", 63.42, -19.01, "is", "Keflavík 191"],
+  ["Grímsey", 66.54, -18.02, "is", "Skagi 114"],
   ["Valletta", 35.90, 14.51, "mt", "Gudja 6"],
   ["Victoria on Gozo", 36.04, 14.24, "mt", "Gudja 30"],
 ];
@@ -201,6 +208,7 @@ const NONE: Place[] = [
   ["Gibraltar", 36.14, -5.35, undefined],
   ["Tangier", 35.77, -5.80, undefined],
   ["Odesa", 46.48, 30.72, undefined],
+  ["Tórshavn", 62.01, -6.77, undefined, "Bjólfur 510"],
   ["Palermo", 38.12, 13.36, undefined, "Gudja 271"],
   ["Tripoli", 32.89, 13.19, undefined, "Gudja 350"],
   ["Tunis", 36.81, 10.18, undefined, "Gudja 399"],
@@ -241,8 +249,9 @@ test("Ireland's nowcast covers Ireland's ground", () => {
   }
 });
 
-test("the nowcast covers the ground of Malta", () => {
+test("the nowcast covers the ground of Iceland and Malta", () => {
   for (const [, lat, lon, network] of [
+    ["Reykjavik", 64.15, -21.94, "is"], ["Akureyri", 65.68, -18.09, "is"],
     ["Valletta", 35.90, 14.51, "mt"], ["Ragusa", 36.93, 14.73, "mt"],
   ] as const) {
     assert.equal(networkAt(lat, lon), network);

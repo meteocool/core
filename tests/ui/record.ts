@@ -112,7 +112,7 @@ async function visit(browser: Browser, baseURL: string | undefined, device: (typ
 const NEWEST: Record<string, string> = {
   switzerland: "ch", france: "fr", czechia: "cz", poland: "pl", belgium: "be", slovakia: "sk", lithuania: "lt", estonia: "ee",
   ireland: "ie", croatia: "hr", denmark: "dk", netherlands: "nl", finland: "fi", sweden: "se", norway: "no",
-  malta: "mt",
+  iceland: "is", malta: "mt",
 };
 
 test("record the backend's answers", async ({ browser, baseURL }) => {
