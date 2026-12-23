@@ -1,0 +1,117 @@
+{
+  "robar": {
+    "operator": "ANM",
+    "system": "Leonardo METEOR 1700SDP10",
+    "band": "S",
+    "dualPol": true,
+    "since": "2024",
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "https://www.meteoromania.ro/wp-content/uploads/inframeteo/Comunicat_de_Presa_radare%20Barnova%20si%20Medgidia.pdf",
+      "https://www.meteoromania.ro/despre-noi/proiecte/proiecte-europene-2/modernizarea-infrastructurii-de-monitorizare-si-avertizare-a-fenomenelor-hidro-meteorologice-severe-in-vederea-asigurarii-protectiei-vietii-si-a-bunurilor-materiale-inframeteo",
+      "https://iasitvlife.ro/our-video/un-nou-radar-meteorologic/",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "robob": {
+    "operator": "ANM",
+    "system": "Leonardo METEOR 1700SDP10",
+    "band": "S",
+    "dualPol": true,
+    "since": "2024",
+    "towerM": 36,
+    "photo": null,
+    "sources": [
+      "https://www.meteoromania.ro/wp-content/uploads/inframeteo/Comunicat_de_Presa_radare%20Carcea%20si%20Bobohalma.pdf",
+      "https://www.meteoromania.ro/despre-noi/proiecte/proiecte-europene-2/modernizarea-infrastructurii-de-monitorizare-si-avertizare-a-fenomenelor-hidro-meteorologice-severe-in-vederea-asigurarii-protectiei-vietii-si-a-bunurilor-materiale-inframeteo",
+      "https://www.tirnaveni.ro/modernizari-la-statia-meteorologica-tarnaveni-bobohalma/",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "robuc": {
+    "operator": "ANM",
+    "system": "Leonardo METEOR 1700SDP10",
+    "band": "S",
+    "dualPol": true,
+    "since": "2024",
+    "towerM": 35,
+    "photo": null,
+    "sources": [
+      "https://www.meteoromania.ro/despre-noi/proiecte/proiecte-europene-2/modernizarea-infrastructurii-de-monitorizare-si-avertizare-a-fenomenelor-hidro-meteorologice-severe-in-vederea-asigurarii-protectiei-vietii-si-a-bunurilor-materiale-inframeteo",
+      "https://www.rador.ro/2024/04/15/anm-municipiul-oradea-beneficiaza-de-un-nou-sistem-performant-radar-pentru-monitorizare-meteo/",
+      "https://www.tirnaveni.ro/modernizari-la-statia-meteorologica-tarnaveni-bobohalma/",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "rocra": {
+    "operator": "ANM",
+    "system": "Leonardo METEOR 1700SDP10",
+    "band": "S",
+    "dualPol": true,
+    "since": "2024",
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "https://www.meteoromania.ro/wp-content/uploads/inframeteo/Comunicat_de_Presa_radare%20Carcea%20si%20Bobohalma.pdf",
+      "https://www.meteoromania.ro/despre-noi/proiecte/proiecte-europene-2/modernizarea-infrastructurii-de-monitorizare-si-avertizare-a-fenomenelor-hidro-meteorologice-severe-in-vederea-asigurarii-protectiei-vietii-si-a-bunurilor-materiale-inframeteo",
+      "https://stiricraiova.ro/2022/07/26/anm-construieste-la-carcea-un-turn-cu-radar-pentru-depistarea-fenomenelor-meteo-periculoase/",
+      "https://www.tirnaveni.ro/modernizari-la-statia-meteorologica-tarnaveni-bobohalma/",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "romed": {
+    "operator": "ANM",
+    "system": "Leonardo METEOR 1700SDP10",
+    "band": "S",
+    "dualPol": true,
+    "since": "2024",
+    "towerM": 40,
+    "photo": null,
+    "sources": [
+      "https://www.meteoromania.ro/wp-content/uploads/inframeteo/Comunicat_de_Presa_radare%20Barnova%20si%20Medgidia.pdf",
+      "https://www.meteoromania.ro/despre-noi/proiecte/proiecte-europene-2/modernizarea-infrastructurii-de-monitorizare-si-avertizare-a-fenomenelor-hidro-meteorologice-severe-in-vederea-asigurarii-protectiei-vietii-si-a-bunurilor-materiale-inframeteo",
+      "https://www.tirnaveni.ro/modernizari-la-statia-meteorologica-tarnaveni-bobohalma/",
+      "https://ams.confex.com/ams/pdfpapers/70954.pdf",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "roora": {
+    "operator": "ANM",
+    "system": "Leonardo METEOR 1700SDP10",
+    "band": "S",
+    "dualPol": true,
+    "since": "2024",
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "https://www.meteoromania.ro/wp-content/uploads/inframeteo/Comunicat_de_Presa_radare%20Dealul%20Vantului-Oradea%20si%20Timisoara.pdf",
+      "https://www.meteoromania.ro/despre-noi/proiecte/proiecte-europene-2/modernizarea-infrastructurii-de-monitorizare-si-avertizare-a-fenomenelor-hidro-meteorologice-severe-in-vederea-asigurarii-protectiei-vietii-si-a-bunurilor-materiale-inframeteo",
+      "https://www.rador.ro/2024/04/15/anm-municipiul-oradea-beneficiaza-de-un-nou-sistem-performant-radar-pentru-monitorizare-meteo/",
+      "https://www.tirnaveni.ro/modernizari-la-statia-meteorologica-tarnaveni-bobohalma/",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "rotim": {
+    "operator": "ANM",
+    "system": "Leonardo METEOR 1700SDP10",
+    "band": "S",
+    "dualPol": true,
+    "since": "2024",
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "https://www.meteoromania.ro/wp-content/uploads/inframeteo/Comunicat_de_Presa_radare%20Dealul%20Vantului-Oradea%20si%20Timisoara.pdf",
+      "https://www.meteoromania.ro/despre-noi/proiecte/proiecte-europene-2/modernizarea-infrastructurii-de-monitorizare-si-avertizare-a-fenomenelor-hidro-meteorologice-severe-in-vederea-asigurarii-protectiei-vietii-si-a-bunurilor-materiale-inframeteo",
+      "https://www.tirnaveni.ro/modernizari-la-statia-meteorologica-tarnaveni-bobohalma/",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  }
+}
