@@ -43,6 +43,8 @@ export const fmiAttribution = `© ${link("https://en.ilmatieteenlaitos.fi/open-d
 export const smhiAttribution = `© ${link("https://www.smhi.se/", "SMHI")}`;
 /** MET Norway: NLOD 2.0 and CC BY 4.0 on its own terms, which this links; the imprint names both. */
 export const metNorwayAttribution = `© ${link("https://www.met.no/en/free-meteorological-data/Licensing-and-crediting", "MET Norway")}`;
+/** The Malta MET Office, a part of Malta International Airport. */
+export const maltaMetAttribution = `© ${link("https://maltametoffice.com/", "Malta MET Office")}`;
 /**
  * The United States and southern Canada: NOAA's NEXRAD radars, through the
  * National Weather Service, and NSSL's MRMS mosaic of them and of Environment
@@ -101,6 +103,7 @@ export const ATTRIBUTION_ORDER = [
   fmiAttribution,
   smhiAttribution,
   metNorwayAttribution,
+  maltaMetAttribution,
   noaaAttribution,
   blitzortungAttribution,
   imprintAttribution,

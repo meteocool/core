@@ -104,7 +104,7 @@
   "about_lede": "Everything on this page comes from one open API, the same one the map reads, and it is yours to read too: no account, no key, no fee. The weather falls on all of us alike; its record should be just as open.",
   "about_keeps": "What the archive keeps",
   "about_radar": "Radar, every five minutes",
-  "about_radar_text": "The reflectivity composite of every radar network on the map, kept for a month: Germany, Switzerland, France, Czechia, Poland, Belgium, Slovakia, Lithuania, Estonia, Ireland, Croatia, Denmark, the Netherlands, Finland, Sweden, Norway and the United States.",
+  "about_radar_text": "The reflectivity composite of every radar network on the map, kept for a month: Germany, Switzerland, France, Czechia, Poland, Belgium, Slovakia, Lithuania, Estonia, Ireland, Croatia, Denmark, the Netherlands, Finland, Sweden, Norway, Malta and the United States.",
   "about_products": "Made from the radar volumes",
   "about_products_text": "At every step: column maximum, echo tops at 18, 45 and 50 dBZ, vertically integrated liquid, and CAPPI at 2, 3, 5 and 8 km.",
   "about_sweeps": "Each radar's own sweeps",

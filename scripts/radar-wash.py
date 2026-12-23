@@ -6,9 +6,9 @@ simplified the same way, so the wash and the exclusive coverages in
 `spec/coverage.json` are drawn from the same circles. Run it with the
 backend's sources importable, passing the path of src/layers/extents.ts.
 
-The union is several parts that touch nowhere (the continent; Ireland,
-whose radars reach no other network's; and the United States, an ocean
-away from both), and a part may have islands inside
+The union is several parts that touch nowhere (the continent; Ireland and Malta,
+whose radars reach no other network's; and the United
+States, an ocean away from them all), and a part may have islands inside
 it that no radar reaches though radars ring them. Each part is one hole in
 the world, wound clockwise; each island a ring inside it, wound
 anticlockwise. OpenLayers winds every ring after the world's as a hole
@@ -60,15 +60,22 @@ def where(ring: LinearRing) -> str:
     return f"{lat:.2f}, {lon:.2f}"
 
 
+# The networks whose radars reach no other's, each a part of its own.
+ALONE = {
+    "Ireland, whose radars reach no other network's": openradar.IRELAND,
+    "Malta, whose one radar reaches no other network's": openradar.MALTA,
+}
+
+
 def name(part: Polygon) -> str:
     """What a part is, for the comment above its ring."""
-    ireland = [coverage.to_mercator(Point(site.lon, site.lat)) for site in openradar.IRELAND.sites.values()]
-    if any(part.contains(site) for site in ireland):
-        return "Ireland, whose radars reach no other network's"
+    for words, network in ALONE.items():
+        if any(part.contains(coverage.to_mercator(Point(site.lon, site.lat))) for site in network.sites.values()):
+            return words
     united_states = [coverage.to_mercator(Point(site.lon, site.lat)) for site in nexrad.all_sites().values()]
     if any(part.contains(site) for site in united_states):
         return "the United States, its radars an ocean away from every other network's"
-    return "the continent, every network but Ireland's"
+    return "the continent, every network but Ireland's and Malta's"
 
 
 def block(points: list[tuple[float, float]], comment: str) -> str:

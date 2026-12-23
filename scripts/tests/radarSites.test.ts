@@ -19,6 +19,7 @@ test("a radar is found by its node code, whichever network it reports through", 
   assert.equal(radarSite("fivih")?.name, "Vihti");
   assert.equal(radarSite("sebaa")?.name, "Bålsta");
   assert.equal(radarSite("nohur")?.name, "Hurum");
+  assert.equal(radarSite("mtgud")?.name, "Gudja");
 });
 
 test("each radar reaches as far as its own files do, read no further than 250 km", () => {
@@ -33,6 +34,7 @@ test("each radar reaches as far as its own files do, read no further than 250 km
   assert.equal(radarSite("fikau")?.rangeKm, 250);
   assert.equal(radarSite("sekrn")?.rangeKm, 240);
   assert.equal(radarSite("nosta")?.rangeKm, 240);
+  assert.equal(radarSite("mtgud")?.rangeKm, 200);
 });
 
 test("a Finnish radar's lowest tilt is its own site's", () => {

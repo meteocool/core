@@ -185,8 +185,11 @@ for (const [where, view] of [
 /** Every network's newest frame an hour old: the outage of 2026-11-12 as a backend without a status shows it. */
 async function networksStale(page: Page): Promise<void> {
   await page.route("**/v3/status", (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{\"detail\":\"Not Found\"}" }));
-  await page.route(/\/v3\/radar\/(switzerland|france|czechia|poland|belgium|slovakia|lithuania|estonia|ireland|croatia|denmark|netherlands|finland|sweden|norway|europe)$/, (route) => {
-    const answer = (JSON.parse(readFileSync(fixtureFile("GET", new URL(route.request().url())), "utf8")) as RecordedResponse).json as Record<string, number>;
+  await page.route(/\/v3\/radar\/(switzerland|france|czechia|poland|belgium|slovakia|lithuania|estonia|ireland|croatia|denmark|netherlands|finland|sweden|norway|malta|europe)$/, (route) => {
+    const recorded = JSON.parse(readFileSync(fixtureFile("GET", new URL(route.request().url())), "utf8")) as RecordedResponse;
+    // Nothing composited yet, for a network the recording is older than: as stopped as the rest.
+    if (recorded.status !== 200) return route.fallback();
+    const answer = recorded.json as Record<string, number>;
     return route.fulfill({
       status: 200, contentType: "application/json",
       body: JSON.stringify({ ...answer, upstream_time: answer.upstream_time - 3600, processed_time: answer.processed_time - 3600 }),

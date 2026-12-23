@@ -33,6 +33,17 @@ test("over Ireland and northern Norway, nothing says there is no radar", async (
   }
 });
 
+const VALLETTA_VIEW = "/?layer=radar&latLonZ=35.90000,14.51000,10.00";
+
+for (const [where, view] of [["Valletta", VALLETTA_VIEW]] as const) {
+  test(`over ${where}, nothing says there is no radar`, async ({ page }) => {
+    await openRadar(page, view);
+    // Long enough for the notice to have come up if it were going to.
+    await page.waitForTimeout(1000);
+    await expect(noRadarNotice(page)).toBeHidden();
+  });
+}
+
 test("where no network reaches, the player says there is no radar", async ({ page }) => {
   await openRadar(page, BUCHAREST_VIEW);
   await expect(noRadarNotice(page)).toBeVisible();

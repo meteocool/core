@@ -502,6 +502,16 @@ export function fetchNorwegianRadar(nanobar?: Progress) {
   );
 }
 
+/** The most recent Maltese reflectivity composite; `optional` for the reason Switzerland's is. */
+export function fetchMalteseRadar(nanobar?: Progress) {
+  return request(
+    nanobar,
+    "/v3/radar/malta",
+    () => apiClient.GET("/v3/radar/malta", {}),
+    { optional: true },
+  );
+}
+
 /**
  * The most recent composite of the United States: NOAA's MRMS mosaic, a
  * frame every four minutes, its tiles to zoom 7. `optional` for the reason

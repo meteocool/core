@@ -205,6 +205,13 @@ test("Germany's ground is DWD's reach, less the networks'", () => {
   assert.equal(inView(de, POLAND, STATUS_COVERAGE), false);
 });
 
+test("Malta's radar is on screen over Malta and southern Sicily, and not over Palermo", () => {
+  const malta = component("radar", "down", "mt");
+  assert.equal(inView(malta, [14.1, 35.7, 14.7, 36.2], STATUS_COVERAGE), true);
+  assert.equal(inView(malta, [14.5, 36.8, 15, 37.1], STATUS_COVERAGE), true);
+  assert.equal(inView(malta, [13.2, 38, 13.5, 38.3], STATUS_COVERAGE), false);
+});
+
 test("a neighbour's radar down at the edge of the screen is no headline", () => {
   // Over 8°E to 10.8°E, Poland's ground is the eastern fifth of it.
   const view: Extent4326 = [6, 48, 10.8, 50];

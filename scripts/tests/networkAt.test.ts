@@ -102,6 +102,8 @@ const INSIDE: Place[] = [
   ["Narvik", 68.44, 17.43, "no", "Andøya 106, Kiruna 156"],
   ["Kirkenes", 69.73, 30.05, "no", "Berlevåg 95"],
   ["Alta", 69.97, 23.27, "no", "Hasvik 77"],
+  ["Valletta", 35.90, 14.51, "mt", "Gudja 6"],
+  ["Victoria on Gozo", 36.04, 14.24, "mt", "Gudja 30"],
 ];
 
 test("inside its own borders a network draws, though another's radar is nearer", () => {
@@ -156,6 +158,9 @@ const BEYOND: Place[] = [
   ["Barcelona", 41.39, 2.17, "fr", "Opoul 179; Spain is dormant"],
   ["Bilbao", 43.26, -2.93, "fr", "Momuy 192"],
   ["Zaragoza", 41.65, -0.89, "fr", "Momuy 221"],
+  ["Ragusa", 36.93, 14.73, "mt", "Gudja 122"],
+  ["Catania", 37.50, 15.09, "mt", "Gudja 191"],
+  ["Lampedusa", 35.50, 12.61, "mt", "Gudja 173"],
 ];
 
 test("beyond every border the nearest radar that reaches draws, whatever its network", () => {
@@ -196,6 +201,9 @@ const NONE: Place[] = [
   ["Gibraltar", 36.14, -5.35, undefined],
   ["Tangier", 35.77, -5.80, undefined],
   ["Odesa", 46.48, 30.72, undefined],
+  ["Palermo", 38.12, 13.36, undefined, "Gudja 271"],
+  ["Tripoli", 32.89, 13.19, undefined, "Gudja 350"],
+  ["Tunis", 36.81, 10.18, undefined, "Gudja 399"],
 ];
 
 test("where only a dormant network's radars reach, or none, no network draws", () => {
@@ -229,6 +237,15 @@ test("a network's nowcast covers its own ground, and none of another's", () => {
 test("Ireland's nowcast covers Ireland's ground", () => {
   for (const [, lat, lon] of [["Dublin", 53.35, -6.26], ["Cork", 51.90, -8.47], ["Belfast", 54.60, -5.93]] as const) {
     assert.equal(networkAt(lat, lon), "ie");
+    assert.equal(drawnByAny(NOWCAST_DOMAINS, fromLonLat([lon, lat])), true);
+  }
+});
+
+test("the nowcast covers the ground of Malta", () => {
+  for (const [, lat, lon, network] of [
+    ["Valletta", 35.90, 14.51, "mt"], ["Ragusa", 36.93, 14.73, "mt"],
+  ] as const) {
+    assert.equal(networkAt(lat, lon), network);
     assert.equal(drawnByAny(NOWCAST_DOMAINS, fromLonLat([lon, lat])), true);
   }
 });

@@ -115,6 +115,11 @@ export const noRadarExtent4326: [number, number, number, number] = [0.4, 56.2, 3
 
 export const noRadarExtent = transformExtent(noRadarExtent4326, "EPSG:4326", "EPSG:3857");
 
+/** Where the Maltese composite exists at all: as above. */
+export const mtRadarExtent4326: [number, number, number, number] = [12.2, 34.0, 16.7, 37.7];
+
+export const mtRadarExtent = transformExtent(mtRadarExtent4326, "EPSG:4326", "EPSG:3857");
+
 /**
  * Where the United States' composite exists at all: NOAA's MRMS mosaic over
  * the contiguous states, on its own 0.01° grid, which shows southern Canada
@@ -139,7 +144,8 @@ export const usRadarExtent = transformExtent(usRadarExtent4326, "EPSG:4326", "EP
  * around its two, IMGW's 250 km around its ten and SHMÚ's 240 km around its
  * four. RMI's differ by site: 200 km round Helchteren, 250 round Jabbeke and
  * Wideumont; so do Met Éireann's, 250 round Dublin and 248.5 round Shannon.
- * The rest run 238 km (DMI) to 250 (KNMI, FMI), `radarSites.ts` has each.
+ * Malta's one radar reaches 200 km; the rest run 238 (DMI) to 250 (KNMI, FMI),
+ * `radarSites.ts` has each.
  * Each is the range the network's own files carry as `nbins * rscale` on
  * their lowest tilt, read no further than 250 km. The United States' is
  * what MRMS reaches on its grid: 460 km round every NEXRAD site and 330 km
@@ -150,9 +156,10 @@ export const usRadarExtent = transformExtent(usRadarExtent4326, "EPSG:4326", "EP
  * holes: under the nonzero winding rule the overlap counts back to filled,
  * so exactly the ground covered twice would have been shaded as having none.
  * Parts that touch nowhere are a hole each, which is safe, as they do not
- * overlap: the continent; Ireland, whose radars reach no other
+ * overlap: the continent; Ireland and Malta, whose radars reach no other
  * network's (Dublin is 679 km from Jabbeke, and the middle of Britain is no
- * network's); and the United States with southern Canada, an ocean away. Inside the continent four islands no radar reaches though
+ * network's); and the United States with southern Canada, an ocean away.
+ * Inside the continent four islands no radar reaches though
  * radars ring them are rings of their own, which count back to filled for
  * the same reason: the Niedere Tauern, the northern Apennines, the Baltic
  * between Gotland, Latvia and Estonia, and the fells west of Arjeplog.
@@ -1076,7 +1083,7 @@ radarCoverageInv.appendLinearRing(
     [-12699835.000000, 3296367.000000],
   ]),
 );
-// A hole: the continent, every network but Ireland's.
+// A hole: the continent, every network but Ireland's and Malta's.
 radarCoverageInv.appendLinearRing(
   new LinearRing([
     [498484.000000, 5004936.800000],
@@ -2525,6 +2532,140 @@ radarCoverageInv.appendLinearRing(
     [-739883.300000, 6614115.100000],
   ]),
 );
+// A hole: Malta, whose one radar reaches no other network's.
+radarCoverageInv.appendLinearRing(
+  new LinearRing([
+    [1650769.500000, 4527613.500000],
+    [1663739.300000, 4525141.500000],
+    [1676555.300000, 4521976.400000],
+    [1684995.300000, 4519486.200000],
+    [1697472.000000, 4515189.300000],
+    [1709696.600000, 4510230.500000],
+    [1721633.700000, 4504625.200000],
+    [1729415.000000, 4500537.800000],
+    [1740797.200000, 4493894.700000],
+    [1751802.900000, 4486655.700000],
+    [1762400.900000, 4478843.100000],
+    [1769225.000000, 4473327.700000],
+    [1779078.100000, 4464612.800000],
+    [1788447.500000, 4455391.400000],
+    [1797307.500000, 4445691.300000],
+    [1802919.300000, 4438972.900000],
+    [1810877.900000, 4428540.300000],
+    [1818267.100000, 4417709.200000],
+    [1825067.500000, 4406511.600000],
+    [1829265.400000, 4398859.100000],
+    [1835046.800000, 4387124.200000],
+    [1840197.400000, 4375112.100000],
+    [1844704.600000, 4362857.500000],
+    [1847346.800000, 4354570.400000],
+    [1850759.800000, 4341989.900000],
+    [1853506.000000, 4329261.300000],
+    [1855580.200000, 4316420.400000],
+    [1856979.100000, 4303503.000000],
+    [1857701.100000, 4290545.000000],
+    [1857746.900000, 4277582.100000],
+    [1857118.500000, 4264649.700000],
+    [1856327.100000, 4256062.300000],
+    [1854585.200000, 4243258.600000],
+    [1852184.100000, 4230578.000000],
+    [1849132.500000, 4218054.300000],
+    [1846741.800000, 4209808.800000],
+    [1842629.900000, 4197620.000000],
+    [1837898.800000, 4185674.900000],
+    [1832563.100000, 4174004.600000],
+    [1828678.000000, 4166392.000000],
+    [1822371.000000, 4155246.300000],
+    [1815505.300000, 4144453.700000],
+    [1808100.600000, 4134041.600000],
+    [1800177.900000, 4124036.500000],
+    [1791759.300000, 4114463.400000],
+    [1782868.200000, 4105346.400000],
+    [1773528.700000, 4096708.200000],
+    [1767065.900000, 4091226.100000],
+    [1757036.200000, 4083433.000000],
+    [1746627.900000, 4076172.900000],
+    [1735868.600000, 4069463.600000],
+    [1724786.900000, 4063321.700000],
+    [1713411.900000, 4057762.000000],
+    [1701773.400000, 4052798.100000],
+    [1689901.600000, 4048442.000000],
+    [1681872.700000, 4045880.900000],
+    [1669681.000000, 4042560.500000],
+    [1657339.300000, 4039872.700000],
+    [1644879.200000, 4037824.000000],
+    [1632333.000000, 4036419.200000],
+    [1619732.800000, 4035661.700000],
+    [1607111.000000, 4035553.500000],
+    [1594500.000000, 4036094.700000],
+    [1581932.200000, 4037284.000000],
+    [1569439.900000, 4039118.500000],
+    [1557055.100000, 4041593.900000],
+    [1544809.900000, 4044704.300000],
+    [1532735.800000, 4048442.000000],
+    [1520864.000000, 4052798.100000],
+    [1509225.500000, 4057762.000000],
+    [1501611.000000, 4061403.100000],
+    [1490428.200000, 4067352.500000],
+    [1479558.300000, 4073874.400000],
+    [1469029.900000, 4080952.800000],
+    [1458870.900000, 4088570.300000],
+    [1449108.600000, 4096708.200000],
+    [1439769.200000, 4105346.400000],
+    [1430878.000000, 4114463.400000],
+    [1425211.700000, 4120796.200000],
+    [1417121.200000, 4130660.100000],
+    [1409541.400000, 4140939.400000],
+    [1402493.800000, 4151608.200000],
+    [1395998.500000, 4162639.300000],
+    [1390074.200000, 4174004.600000],
+    [1384738.500000, 4185674.900000],
+    [1380007.400000, 4197620.000000],
+    [1377196.500000, 4205720.700000],
+    [1373504.800000, 4218054.300000],
+    [1370453.200000, 4230578.000000],
+    [1368052.100000, 4243258.600000],
+    [1366817.200000, 4251782.800000],
+    [1365518.800000, 4264649.700000],
+    [1364890.500000, 4277582.100000],
+    [1364936.200000, 4290545.000000],
+    [1365342.400000, 4299186.400000],
+    [1366515.700000, 4312121.300000],
+    [1368365.100000, 4324991.700000],
+    [1370887.800000, 4337761.700000],
+    [1374079.200000, 4350395.600000],
+    [1377932.800000, 4362857.500000],
+    [1382440.000000, 4375112.100000],
+    [1387590.500000, 4387124.200000],
+    [1391375.600000, 4394980.400000],
+    [1397569.900000, 4406511.600000],
+    [1404370.300000, 4417709.200000],
+    [1411759.400000, 4428540.300000],
+    [1417003.200000, 4435541.600000],
+    [1425329.800000, 4445691.300000],
+    [1434189.800000, 4455391.400000],
+    [1443559.200000, 4464612.800000],
+    [1450075.900000, 4470480.700000],
+    [1460236.400000, 4478843.100000],
+    [1470834.400000, 4486655.700000],
+    [1481840.100000, 4493894.700000],
+    [1489388.400000, 4498390.900000],
+    [1501003.700000, 4504625.200000],
+    [1512940.800000, 4510230.500000],
+    [1525165.400000, 4515189.300000],
+    [1533457.400000, 4518128.300000],
+    [1546082.100000, 4521976.400000],
+    [1558898.000000, 4525141.500000],
+    [1571867.900000, 4527613.500000],
+    [1580581.100000, 4528872.700000],
+    [1593722.800000, 4530173.600000],
+    [1606916.100000, 4530765.800000],
+    [1615721.300000, 4530765.800000],
+    [1628914.600000, 4530173.600000],
+    [1637683.800000, 4529384.900000],
+    [1650769.500000, 4527613.500000],
+  ]),
+);
 
 /**
  * Everywhere DWD's radars do *not* reach: the world, with DWD's outline cut out.
@@ -2934,8 +3075,8 @@ dwdCoverageInv.appendLinearRing(
  * A coverage may be several rings: islands of its own, and holes where
  * another country's islands lie in the sea it draws over (the North Frisian
  * Islands and Bohuslän's skerries in Denmark's). Networks no DWD radar
- * reaches (Lithuania, Estonia, Ireland, Finland, Norway) have an empty
- * `dwd_hole`.
+ * reaches (Lithuania, Estonia, Ireland, Finland, Norway, Malta) have an
+ * empty `dwd_hole`.
  */
 import coverage from "../../spec/coverage.json" with { type: "json" };
 
@@ -2996,6 +3137,8 @@ export const fiExclusiveCoverage: Rings = coverage.domains.fi.exclusive;
 export const seExclusiveCoverage: Rings = coverage.domains.se.exclusive;
 /** Where the Norwegian layer may draw: Norway, and the Kola peninsula beyond it. */
 export const noExclusiveCoverage: Rings = coverage.domains.no.exclusive;
+/** Where the Maltese layer may draw: Malta, and southern Sicily and the sea as far as its radar reaches. */
+export const mtExclusiveCoverage: Rings = coverage.domains.mt.exclusive;
 
 /** Lithuania's, empty: no DWD radar sweeps it or any ground its radars are nearest to. */
 export const ltBordersNearDwd: Rings = coverage.domains.lt.dwd_hole;
@@ -3015,6 +3158,8 @@ export const fiBordersNearDwd: Rings = coverage.domains.fi.dwd_hole;
 export const seBordersNearDwd: Rings = coverage.domains.se.dwd_hole;
 /** Norway's, empty, for the same reason as Lithuania's. */
 export const noBordersNearDwd: Rings = coverage.domains.no.dwd_hole;
+/** Malta's, empty, for the same reason as Lithuania's. */
+export const mtBordersNearDwd: Rings = coverage.domains.mt.dwd_hole;
 
 /**
  * Where the United States' layer may draw: its and Canada's radars' reach on

@@ -10,10 +10,10 @@ import {
   dwdCoverageInv, eeBordersNearDwd, eeExclusiveCoverage, eeRadarExtent, fiBordersNearDwd, fiExclusiveCoverage,
   fiRadarExtent, frBordersNearDwd, frExclusiveCoverage, frRadarExtent, hrBordersNearDwd, hrExclusiveCoverage,
   hrRadarExtent, ieBordersNearDwd, ieExclusiveCoverage, ieRadarExtent, ltBordersNearDwd, ltExclusiveCoverage,
-  ltRadarExtent, nlBordersNearDwd, nlExclusiveCoverage, nlRadarExtent, noBordersNearDwd, noExclusiveCoverage,
-  noRadarExtent, plBordersNearDwd, plExclusiveCoverage, plRadarExtent, radarCoverageInv, seBordersNearDwd,
-  seExclusiveCoverage, seRadarExtent, skBordersNearDwd, skExclusiveCoverage, skRadarExtent, usBordersNearDwd,
-  usExclusiveCoverage, usRadarExtent,
+  ltRadarExtent, mtBordersNearDwd, mtExclusiveCoverage, mtRadarExtent, nlBordersNearDwd, nlExclusiveCoverage,
+  nlRadarExtent, noBordersNearDwd, noExclusiveCoverage, noRadarExtent, plBordersNearDwd, plExclusiveCoverage,
+  plRadarExtent, radarCoverageInv, seBordersNearDwd, seExclusiveCoverage, seRadarExtent, skBordersNearDwd,
+  skExclusiveCoverage, skRadarExtent, usBordersNearDwd, usExclusiveCoverage, usRadarExtent,
 } from "../../src/layers/extents.ts";
 
 /**
@@ -36,16 +36,24 @@ const NETWORKS = [
   { code: "fi", extent: fiRadarExtent, coverage: fiExclusiveCoverage, hole: fiBordersNearDwd },
   { code: "se", extent: seRadarExtent, coverage: seExclusiveCoverage, hole: seBordersNearDwd },
   { code: "no", extent: noRadarExtent, coverage: noExclusiveCoverage, hole: noBordersNearDwd },
+  { code: "mt", extent: mtRadarExtent, coverage: mtExclusiveCoverage, hole: mtBordersNearDwd },
   { code: "us", extent: usRadarExtent, coverage: usExclusiveCoverage, hole: usBordersNearDwd },
 ];
 
 /**
  * The shapes that decide who draws where (`extents.ts`), checked on a grid
- * of points a tenth of a degree apart over every network's reach.
+ * of points a tenth of a degree apart over every European network's reach:
+ * the continent's and Ireland's, and the box of each network that is on its
+ * own in the sea (south, north, west, east).
  */
 const GRID: number[][] = [];
-for (let lat = 40.5; lat <= 73; lat += 0.1) {
-  for (let lon = -12.8; lon <= 35.6; lon += 0.1) GRID.push(fromLonLat([lon, lat]));
+for (const [south, north, west, east] of [
+  [40.5, 73, -12.8, 35.6],
+  [33.9, 37.8, 12.1, 16.8],
+] as const) {
+  for (let lat = south; lat <= north; lat += 0.1) {
+    for (let lon = west; lon <= east; lon += 0.1) GRID.push(fromLonLat([lon, lat]));
+  }
 }
 
 /** The networks drawing at a point. */
@@ -90,10 +98,10 @@ const ISLANDS = WASH_RINGS.filter((ring) => !PARTS.includes(ring));
 
 const at = (lat: number, lon: number) => fromLonLat([lon, lat]);
 
-test("the no-radar wash has a hole for the continent, one for Ireland and one for the United States, touching nowhere", () => {
-  assert.equal(PARTS.length, 3);
-  for (const city of [at(48.14, 11.58), at(53.35, -6.26), at(39.10, -94.58)]) {
-    assert.deepEqual(PARTS.map((ring) => insideRings([ring], city)).sort(), [false, false, true]);
+test("the no-radar wash has a hole for the continent and one each for Ireland, Malta and the United States, touching nowhere", () => {
+  assert.equal(PARTS.length, 4);
+  for (const city of [at(48.14, 11.58), at(53.35, -6.26), at(35.90, 14.51), at(39.10, -94.58)]) {
+    assert.equal(PARTS.filter((ring) => insideRings([ring], city)).length, 1);
   }
   // Disjoint: no point of any lies inside another.
   for (const one of PARTS) {
@@ -122,6 +130,7 @@ test("the wash is open over every network's radars and drawn where none reaches"
     Munich: at(48.14, 11.58), Dublin: at(53.35, -6.26), Belfast: at(54.60, -5.93), Amsterdam: at(52.37, 4.90),
     Copenhagen: at(55.68, 12.57), Helsinki: at(60.17, 24.94), Tromsø: at(69.65, 18.96), Riga: at(56.95, 24.11),
     Zagreb: at(45.81, 15.98), Kiruna: at(67.86, 20.23),
+    Valletta: at(35.90, 14.51), Catania: at(37.50, 15.09), Lampedusa: at(35.50, 12.61),
     "New York": at(40.71, -74.01), "Oklahoma City": at(35.47, -97.52), Miami: at(25.76, -80.19),
     Seattle: at(47.61, -122.33), Toronto: at(43.65, -79.38), Calgary: at(51.05, -114.07), Winnipeg: at(49.90, -97.14),
     "the Gulf 315 km from Key West": at(24.63, -84.82),
@@ -130,6 +139,7 @@ test("the wash is open over every network's radars and drawn where none reaches"
   const none = {
     Manchester: at(53.48, -2.24), Birmingham: at(52.49, -1.89), Glasgow: at(55.86, -4.25),
     Bucharest: at(44.43, 26.10), Madrid: at(40.42, -3.70),
+    Palermo: at(38.12, 13.36), Tripoli: at(32.89, 13.19),
     // MRMS's grid reaches past its radars' circles, which are all the wash opens.
     "the middle of the Gulf": at(24.63, -87.50), "Mexico City": at(19.43, -99.13), Anchorage: at(61.22, -149.90),
   };

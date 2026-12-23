@@ -50,6 +50,8 @@ const DUTCH = { lowestDeg: 0.3, rangeKm: 250 };
 const FINNISH = { lowestDeg: 0.3, rangeKm: 250 };
 const SWEDISH = { lowestDeg: 0.5, rangeKm: 240 };
 const NORWEGIAN = { lowestDeg: 0.5, rangeKm: 240 };
+// Malta's one radar, an X-band one: 333 bins of 600.6 m.
+const MALTESE = { lowestDeg: 0.0, rangeKm: 200 };
 // Every WSR-88D's lowest tilt, read to 250 km as Europe's are; the mosaic the map draws reaches further.
 const NEXRAD = { lowestDeg: 0.5, rangeKm: 250 };
 
@@ -196,6 +198,8 @@ export const RADAR_SITES: Record<string, RadarSite> = {
   norst: { name: "Røst", lat: 67.5307, lon: 12.0986, heightM: 17.0, ...NORWEGIAN },
   nosmn: { name: "Sømna", lat: 65.21989, lon: 11.9926, heightM: 315.0, ...NORWEGIAN },
   nosta: { name: "Stad", lat: 62.187076, lon: 5.127454, heightM: 508.0, ...NORWEGIAN },
+
+  mtgud: { name: "Gudja", lat: 35.852778, lon: 14.474722, heightM: 100.0, ...MALTESE },
 
   ...NEXRAD_SITES,
 };

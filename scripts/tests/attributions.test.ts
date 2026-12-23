@@ -4,8 +4,9 @@ import test from "node:test";
 import {
   ATTRIBUTION_ORDER, blitzortungAttribution, chmiAttribution, dhmzAttribution, dmiAttribution, dwdAttribution,
   fmiAttribution, imgwAttribution, imprintAttribution, kaurAttribution, knmiAttribution, lhmtAttribution,
-  meteoSwissAttribution, metEireannAttribution, metNorwayAttribution, orderAttributions, osmAttribution,
-  protomapsAttribution, rmiVmmAttribution, satelliteAttribution, shmuAttribution, smhiAttribution,
+  maltaMetAttribution, metEireannAttribution, meteoSwissAttribution, metNorwayAttribution, noaaAttribution,
+  orderAttributions, osmAttribution, protomapsAttribution, rmiVmmAttribution, satelliteAttribution, shmuAttribution,
+  smhiAttribution,
 } from "../../src/layers/attributions.ts";
 
 /**
@@ -120,6 +121,24 @@ test("Ireland's entry makes Met Éireann's five statements", () => {
   assert.match(ireland, /Creative Commons Attribution 4\.0 International licence/);
   assert.match(ireland, /has been modified/);
   assert.match(ireland, /does not accept any liability whatsoever/);
+});
+
+/** A country's entry in the imprint's radar list, on one line. */
+function radarEntry(country: string): string {
+  const imprint = readFileSync(new URL("../../imprint.html", import.meta.url), "utf8");
+  const radar = imprint.slice(imprint.indexOf("<h3>Radar</h3>"), imprint.indexOf("</ul>", imprint.indexOf("<h3>Radar</h3>")));
+  return (radar.split("<li>").find((li) => li.trim().startsWith(country)) ?? "").replace(/\s+/g, " ");
+}
+
+test("Malta's entry names the Malta MET Office and its airport, and says the data is changed", () => {
+  const malta = radarEntry("Malta");
+  assert.match(malta, /Malta MET Office<\/a>, Malta International Airport/);
+  assert.match(malta, /Modified/);
+});
+
+test("Malta is credited after MET Norway and before NOAA", () => {
+  const credits = [noaaAttribution, maltaMetAttribution, metNorwayAttribution];
+  assert.deepEqual(orderAttributions(credits), [metNorwayAttribution, maltaMetAttribution, noaaAttribution]);
 });
 
 /**

@@ -9,8 +9,8 @@ import type { Map } from "ol";
 import type { Extent } from "ol/extent";
 import {
   chmiAttribution, dhmzAttribution, dmiAttribution, dwdAttribution, fmiAttribution, imgwAttribution, kaurAttribution,
-  knmiAttribution, lhmtAttribution, meteoFranceAttribution, meteoSwissAttribution, metEireannAttribution,
-  metNorwayAttribution, noaaAttribution, rmiVmmAttribution, shmuAttribution, smhiAttribution,
+  knmiAttribution, lhmtAttribution, maltaMetAttribution, metEireannAttribution, meteoFranceAttribution,
+  meteoSwissAttribution, metNorwayAttribution, noaaAttribution, rmiVmmAttribution, shmuAttribution, smhiAttribution,
 } from "./attributions";
 import {
   beExclusiveCoverage,
@@ -34,6 +34,8 @@ import {
   ieRadarExtent,
   ltExclusiveCoverage,
   ltRadarExtent,
+  mtExclusiveCoverage,
+  mtRadarExtent,
   nlExclusiveCoverage,
   nlRadarExtent,
   noExclusiveCoverage,
@@ -54,11 +56,11 @@ import type { Ink } from "../lib/rvp6";
 import { trackTileLoads } from "../lib/tileStatus";
 import { NOWCAST_OPACITY } from "./ui";
 import {
-  fetchBelgianRadar, fetchCappi, fetchCroatianRadar, fetchCzechRadar, fetchDanishRadar, fetchDutchRadar, fetchEchoTop18, fetchEchoTop45,
-  fetchEchoTop50, fetchEstonianRadar, fetchEuropeColumnMaximum, fetchEuropeRadar, fetchFinnishRadar, fetchFrenchRadar,
-  fetchIrishRadar, fetchLithuanianRadar, fetchNorwegianRadar, fetchPolishRadar, fetchSlovakRadar, fetchSwedishRadar,
-  fetchSwissRadar, fetchUsColumnMaximum, fetchUsEchoTop18, fetchUsRadar, fetchUsVerticallyIntegratedLiquid,
-  fetchVerticallyIntegratedLiquid,
+  fetchBelgianRadar, fetchCappi, fetchCroatianRadar, fetchCzechRadar, fetchDanishRadar, fetchDutchRadar,
+  fetchEchoTop18, fetchEchoTop45, fetchEchoTop50, fetchEstonianRadar, fetchEuropeColumnMaximum, fetchEuropeRadar,
+  fetchFinnishRadar, fetchFrenchRadar, fetchIrishRadar, fetchLithuanianRadar, fetchMalteseRadar, fetchNorwegianRadar,
+  fetchPolishRadar, fetchSlovakRadar, fetchSwedishRadar, fetchSwissRadar, fetchUsColumnMaximum, fetchUsEchoTop18,
+  fetchUsRadar, fetchUsVerticallyIntegratedLiquid, fetchVerticallyIntegratedLiquid,
 } from "../api";
 import type { Progress, RadarFrame } from "../api";
 import { CAPPI_HEIGHTS_KM, cappiAt, type CappiProduct } from "../lib/observedProduct";
@@ -206,6 +208,14 @@ export const NORWAY: Network = {
   coverage: noExclusiveCoverage,
 };
 
+export const MALTA: Network = {
+  code: "mt",
+  fetch: fetchMalteseRadar,
+  attribution: maltaMetAttribution,
+  extent: mtRadarExtent,
+  coverage: mtExclusiveCoverage,
+};
+
 /**
  * The United States: NOAA's MRMS mosaic of every NEXRAD radar and of
  * Canada's in the south, on its own 0.01° grid, a frame every four minutes. About a kilometre a cell, a pixel
@@ -225,7 +235,7 @@ export const UNITED_STATES: Network = {
 /** The European networks, in the coverage document's priority order (`spec/coverage.json`), after DWD. */
 const EUROPEAN_NETWORKS: Network[] = [
   SWITZERLAND, FRANCE, CZECHIA, POLAND, BELGIUM, SLOVAKIA, LITHUANIA, ESTONIA, IRELAND, CROATIA, DENMARK, NETHERLANDS,
-  FINLAND, SWEDEN, NORWAY,
+  FINLAND, SWEDEN, NORWAY, MALTA,
 ];
 
 /** Every network with a composite of its own, in the coverage document's priority order: Europe's, then the United States. */
