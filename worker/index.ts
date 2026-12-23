@@ -155,6 +155,19 @@ const FLIGHT_LINK_COPY = {
   description: "Real radar clouds in 3D. The link takes off from the moment I shared it: the same place, level and speed.",
 };
 
+/** The flight page's own picture: a sunset over the clouds, drawn in meteoair itself (public/). */
+const FLIGHT_PAGE_CARD = { path: "/meteoair-card.jpg", width: 2400, height: 1260 };
+
+/** The flight page's own picture as tags, on the page's own host. */
+function flightPageCard(url: URL): string {
+  return `
+      <meta property="og:image" content="${escapeAttribute(`${url.origin}${FLIGHT_PAGE_CARD.path}`)}" />
+      <meta property="og:image:width" content="${FLIGHT_PAGE_CARD.width}" />
+      <meta property="og:image:height" content="${FLIGHT_PAGE_CARD.height}" />
+      <meta property="og:image:alt" content="meteoair: an A320 over a sea of clouds, flying into the sunset" />
+    `;
+}
+
 /**
  * A flight's link (`/meteoair.html?fly=…`) as a messenger unfurls it: words
  * for a link a friend sent, and as its picture the radar round where the
@@ -164,7 +177,7 @@ const FLIGHT_LINK_COPY = {
 async function flightLinkPage(request: Request, url: URL, env: Env): Promise<Response> {
   const response = await staticFile(request, env);
   const card = flightPreviewPathOf(url.searchParams);
-  if (!card || !(response.headers.get("Content-Type") ?? "").includes("text/html")) return forSearch(response, url, env);
+  if (!card || !(response.headers.get("Content-Type") ?? "").includes("text/html")) return forSearch(response, url, env, flightPageCard(url));
   const image = `${env.PREVIEW_ORIGIN ?? DEFAULT_PREVIEW_ORIGIN}${card}`;
   const tags = `
       <meta property="og:type" content="website" />
@@ -446,7 +459,9 @@ export default {
       whole.headers.delete("Range");
       return withByteRange(request, await staticFile(whole, env));
     }
-    if (pathname === FLIGHT_PAGE_PATH && searchParams.has("fly")) return flightLinkPage(request, url, env);
+    if (pathname === FLIGHT_PAGE_PATH) {
+      return searchParams.has("fly") ? flightLinkPage(request, url, env) : forSearch(await staticFile(request, env), url, env, flightPageCard(url));
+    }
     if (pathname !== "/") {
       return forSearch(await staticFile(request, env), url, env);
     }
