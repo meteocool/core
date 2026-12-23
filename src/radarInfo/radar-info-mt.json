@@ -1,0 +1,16 @@
+{
+  "mtgud": {
+    "operator": "Malta MET Office",
+    "system": "MicroStep-MIS MMR-116",
+    "band": "X",
+    "dualPol": false,
+    "since": "2020",
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "https://www.microstep-mis.com/drupal/web/sites/default/files/2021-09/Success%20Story_Forecasting%20System%20for%20Malta%20Airport.pdf",
+      "https://www.maltatoday.com.mt/news/national/29708/mia-launches-new-online-weather-radar-20130907",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/"
+    ]
+  }
+}
