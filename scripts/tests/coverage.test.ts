@@ -5,16 +5,17 @@ import { boundingExtent, containsCoordinate } from "ol/extent";
 import Polygon from "ol/geom/Polygon";
 import { insideRings } from "../../src/layers/networkAt.ts";
 import {
-  beBordersNearDwd, beExclusiveCoverage, beRadarExtent, chBorders, chExclusiveCoverage, chRadarExtent,
-  czBordersNearDwd, czExclusiveCoverage, czRadarExtent, dkBordersNearDwd, dkExclusiveCoverage, dkRadarExtent,
-  dwdCoverageInv, eeBordersNearDwd, eeExclusiveCoverage, eeRadarExtent, fiBordersNearDwd, fiExclusiveCoverage,
-  fiRadarExtent, frBordersNearDwd, frExclusiveCoverage, frRadarExtent, hrBordersNearDwd, hrExclusiveCoverage,
-  hrRadarExtent, huBordersNearDwd, huExclusiveCoverage, huRadarExtent, ieBordersNearDwd, ieExclusiveCoverage,
-  ieRadarExtent, isBordersNearDwd, isExclusiveCoverage, isRadarExtent, ltBordersNearDwd, ltExclusiveCoverage,
-  ltRadarExtent, mtBordersNearDwd, mtExclusiveCoverage, mtRadarExtent, nlBordersNearDwd, nlExclusiveCoverage,
-  nlRadarExtent, noBordersNearDwd, noExclusiveCoverage, noRadarExtent, plBordersNearDwd, plExclusiveCoverage,
-  plRadarExtent, radarCoverageInv, seBordersNearDwd, seExclusiveCoverage, seRadarExtent, skBordersNearDwd,
-  skExclusiveCoverage, skRadarExtent, usBordersNearDwd, usExclusiveCoverage, usRadarExtent,
+  atBordersNearDwd, atExclusiveCoverage, atRadarExtent, beBordersNearDwd, beExclusiveCoverage, beRadarExtent,
+  chBorders, chExclusiveCoverage, chRadarExtent, czBordersNearDwd, czExclusiveCoverage, czRadarExtent,
+  dkBordersNearDwd, dkExclusiveCoverage, dkRadarExtent, dwdCoverageInv, eeBordersNearDwd, eeExclusiveCoverage,
+  eeRadarExtent, fiBordersNearDwd, fiExclusiveCoverage, fiRadarExtent, frBordersNearDwd, frExclusiveCoverage,
+  frRadarExtent, hrBordersNearDwd, hrExclusiveCoverage, hrRadarExtent, huBordersNearDwd, huExclusiveCoverage,
+  huRadarExtent, ieBordersNearDwd, ieExclusiveCoverage, ieRadarExtent, isBordersNearDwd, isExclusiveCoverage,
+  isRadarExtent, ltBordersNearDwd, ltExclusiveCoverage, ltRadarExtent, mtBordersNearDwd, mtExclusiveCoverage,
+  mtRadarExtent, nlBordersNearDwd, nlExclusiveCoverage, nlRadarExtent, noBordersNearDwd, noExclusiveCoverage,
+  noRadarExtent, plBordersNearDwd, plExclusiveCoverage, plRadarExtent, radarCoverageInv, seBordersNearDwd,
+  seExclusiveCoverage, seRadarExtent, skBordersNearDwd, skExclusiveCoverage, skRadarExtent, usBordersNearDwd,
+  usExclusiveCoverage, usRadarExtent,
 } from "../../src/layers/extents.ts";
 
 /**
@@ -40,6 +41,7 @@ const NETWORKS = [
   { code: "hu", extent: huRadarExtent, coverage: huExclusiveCoverage, hole: huBordersNearDwd },
   { code: "is", extent: isRadarExtent, coverage: isExclusiveCoverage, hole: isBordersNearDwd },
   { code: "mt", extent: mtRadarExtent, coverage: mtExclusiveCoverage, hole: mtBordersNearDwd },
+  { code: "at", extent: atRadarExtent, coverage: atExclusiveCoverage, hole: atBordersNearDwd },
   { code: "us", extent: usRadarExtent, coverage: usExclusiveCoverage, hole: usBordersNearDwd },
 ];
 
@@ -115,7 +117,6 @@ test("the no-radar wash has a hole for the continent and one each for Ireland, I
 
 /** The ground no radar reaches though radars ring it (the backend's known holes): a point inside each. */
 const KNOWN_ISLANDS = {
-  "the Niedere Tauern": at(47.29, 13.93),
   "the northern Apennines south-west of Bologna": at(44.26, 11.02),
   "the fells west of Arjeplog": at(66.16, 16.75),
 };
@@ -133,7 +134,7 @@ test("the wash is open over every network's radars and drawn where none reaches"
     Munich: at(48.14, 11.58), Dublin: at(53.35, -6.26), Belfast: at(54.60, -5.93), Amsterdam: at(52.37, 4.90),
     Copenhagen: at(55.68, 12.57), Helsinki: at(60.17, 24.94), Tromsø: at(69.65, 18.96), Riga: at(56.95, 24.11),
     Zagreb: at(45.81, 15.98), Kiruna: at(67.86, 20.23), "the Baltic north-east of Gotland": at(57.68, 20.30),
-    Budapest: at(47.50, 19.04), "Cluj-Napoca": at(46.77, 23.59),
+    Budapest: at(47.50, 19.04), Linz: at(48.31, 14.29), "the Niedere Tauern": at(47.29, 13.93), "Cluj-Napoca": at(46.77, 23.59),
     Reykjavik: at(64.15, -21.94), Akureyri: at(65.68, -18.09), Höfn: at(64.25, -15.21),
     Valletta: at(35.90, 14.51), Catania: at(37.50, 15.09), Lampedusa: at(35.50, 12.61),
     "New York": at(40.71, -74.01), "Oklahoma City": at(35.47, -97.52), Miami: at(25.76, -80.19),

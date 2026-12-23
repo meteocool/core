@@ -46,6 +46,7 @@ import { _, locale } from "svelte-i18n";
 import { get } from "svelte/store";
 import { forecastGapFrom, hasEcho, timelineSteps } from "../lib/timeline";
 import {
+  atRadarExtent4326,
   beRadarExtent4326,
   chRadarExtent4326,
   czRadarExtent4326,
@@ -281,6 +282,7 @@ const europeRadarExtents4326 = [
   huRadarExtent4326,
   isRadarExtent4326,
   mtRadarExtent4326,
+  atRadarExtent4326,
 ];
 $: radarExtents4326 = $unitedStatesServed ? [...europeRadarExtents4326, usRadarExtent4326] : europeRadarExtents4326;
 

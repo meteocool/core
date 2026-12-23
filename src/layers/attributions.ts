@@ -48,6 +48,8 @@ export const hungaroMetAttribution = `© ${link("https://www.met.hu/", "HungaroM
 export const icelandicMetAttribution = `© ${link("https://en.vedur.is/", "Icelandic Meteorological Office")}`;
 /** The Malta MET Office, a part of Malta International Airport. */
 export const maltaMetAttribution = `© ${link("https://maltametoffice.com/", "Malta MET Office")}`;
+/** Austria's one radar, run by its weather service with the radar's maker. */
+export const geosphereAttribution = `© ${link("https://data.hub.geosphere.at/en/dataset/radar_volumen_hochficht-v1-5min", "GeoSphere Austria, Meteopress")}`;
 /**
  * The United States and southern Canada: NOAA's NEXRAD radars, through the
  * National Weather Service, and NSSL's MRMS mosaic of them and of Environment
@@ -109,6 +111,7 @@ export const ATTRIBUTION_ORDER = [
   hungaroMetAttribution,
   icelandicMetAttribution,
   maltaMetAttribution,
+  geosphereAttribution,
   noaaAttribution,
   blitzortungAttribution,
   imprintAttribution,

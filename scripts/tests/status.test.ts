@@ -227,6 +227,14 @@ test("Malta's radar is on screen over Malta and southern Sicily, and not over Pa
   assert.equal(inView(malta, [13.2, 38, 13.5, 38.3], STATUS_COVERAGE), false);
 });
 
+test("Austria's radar is on screen over Linz, and neither DWD's nor Czechia's is", () => {
+  const linz: Extent4326 = [14.1, 48.2, 14.5, 48.4];
+  assert.equal(inView(component("radar", "down", "at"), linz, STATUS_COVERAGE), true);
+  for (const domain of ["cz", "de"]) {
+    assert.equal(inView(component("radar", "down", domain), linz, STATUS_COVERAGE), false, domain);
+  }
+});
+
 test("a neighbour's radar down at the edge of the screen is no headline", () => {
   // Over 8°E to 10.8°E, Poland's ground is the eastern fifth of it.
   const view: Extent4326 = [6, 48, 10.8, 50];

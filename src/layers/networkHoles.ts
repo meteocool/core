@@ -1,8 +1,8 @@
 import {
-  beBordersNearDwd, chBorders, czBordersNearDwd, dkBordersNearDwd, eeBordersNearDwd, fiBordersNearDwd,
-  frBordersNearDwd, hrBordersNearDwd, huBordersNearDwd, ieBordersNearDwd, isBordersNearDwd, ltBordersNearDwd,
-  mtBordersNearDwd, nlBordersNearDwd, noBordersNearDwd, plBordersNearDwd, seBordersNearDwd, skBordersNearDwd,
-  usBordersNearDwd,
+  atBordersNearDwd, beBordersNearDwd, chBorders, czBordersNearDwd, dkBordersNearDwd, eeBordersNearDwd,
+  fiBordersNearDwd, frBordersNearDwd, hrBordersNearDwd, huBordersNearDwd, ieBordersNearDwd, isBordersNearDwd,
+  ltBordersNearDwd, mtBordersNearDwd, nlBordersNearDwd, noBordersNearDwd, plBordersNearDwd, seBordersNearDwd,
+  skBordersNearDwd, usBordersNearDwd,
 } from "./extents";
 import { maskPath } from "./tileMask";
 import type { NetworkEvent } from "../api/events";
@@ -40,8 +40,8 @@ export const HOLES = ([
   ["cz", czBordersNearDwd],
   ["pl", plBordersNearDwd],
   ["be", beBordersNearDwd],
+  // Empty from here on, but Croatia's, Denmark's, the Netherlands', Sweden's and Austria's: no DWD radar reaches the others.
   ["sk", skBordersNearDwd],
-  // Empty too: no DWD radar reaches the Baltic states, Ireland, Finland, Norway, Iceland or Malta.
   ["lt", ltBordersNearDwd],
   ["ee", eeBordersNearDwd],
   ["ie", ieBordersNearDwd],
@@ -54,6 +54,7 @@ export const HOLES = ([
   ["hu", huBordersNearDwd],
   ["is", isBordersNearDwd],
   ["mt", mtBordersNearDwd],
+  ["at", atBordersNearDwd],
   // Empty: the United States is an ocean from any DWD radar.
   ["us", usBordersNearDwd],
 ] as [NetworkCode, number[][][]][]).map(([code, rings]) => ({ code, ...maskPath(rings) }));

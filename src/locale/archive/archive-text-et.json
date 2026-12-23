@@ -104,7 +104,7 @@
   "about_lede": "Kõik sellel lehel pärineb ühest avatud API-st, samast, mida kaart loeb, ja see on ka sinu loetav: ei kontot, ei võtit, ei tasu. Ilm langeb meile kõigile ühtmoodi; selle mälu peaks olema sama avatud.",
   "about_keeps": "Mida arhiiv hoiab",
   "about_radar": "Radar iga viie minuti järel",
-  "about_radar_text": "Kõigi kaardil olevate radarivõrkude peegelduvuse komposiit, hoitakse kuu aega: Saksamaa, Šveits, Prantsusmaa, Tšehhi, Poola, Belgia, Slovakkia, Leedu, Eesti, Iirimaa, Horvaatia, Taani, Holland, Soome, Rootsi, Norra, Ungari, Island, Malta ja Ameerika Ühendriigid.",
+  "about_radar_text": "Kõigi kaardil olevate radarivõrkude peegelduvuse komposiit, hoitakse kuu aega: Saksamaa, Šveits, Prantsusmaa, Tšehhi, Poola, Belgia, Slovakkia, Leedu, Eesti, Iirimaa, Horvaatia, Taani, Holland, Soome, Rootsi, Norra, Ungari, Island, Malta, Austria ja Ameerika Ühendriigid.",
   "about_products": "Tehtud radarimahtudest",
   "about_products_text": "Igal sammul: veerumaksimum, kajatipud (18, 45 ja 50 dBZ), vertikaalselt integreeritud veesisaldus ning CAPPI 2, 3, 5 ja 8 km kõrgusel.",
   "about_sweeps": "Iga radari oma skaneeringud",

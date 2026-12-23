@@ -56,6 +56,8 @@ const HUNGARIAN = { lowestDeg: 0.0, rangeKm: 240 };
 const ICELANDIC = { rangeKm: 240 };
 // Malta's one radar, an X-band one: 333 bins of 600.6 m.
 const MALTESE = { lowestDeg: 0.0, rangeKm: 200 };
+// Austria's one radar looks down from the Hochficht at -0.2 degrees.
+const AUSTRIAN = { lowestDeg: -0.2, rangeKm: 200 };
 // Every WSR-88D's lowest tilt, read to 250 km as Europe's are; the mosaic the map draws reaches further.
 const NEXRAD = { lowestDeg: 0.5, rangeKm: 250 };
 
@@ -216,6 +218,8 @@ export const RADAR_SITES: Record<string, RadarSite> = {
   isska: { name: "Skagi", lat: 66.05573, lon: -20.26798, heightM: 164.0, ...ICELANDIC, lowestDeg: 0.2 },
 
   mtgud: { name: "Gudja", lat: 35.852778, lon: 14.474722, heightM: 100.0, ...MALTESE },
+
+  athof: { name: "Hochficht", lat: 48.73688, lon: 13.92089, heightM: 1333.0, ...AUSTRIAN },
 
   ...NEXRAD_SITES,
 };

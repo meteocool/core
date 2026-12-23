@@ -122,6 +122,10 @@ const INSIDE: Place[] = [
   ["Grímsey", 66.54, -18.02, "is", "Skagi 114"],
   ["Valletta", 35.90, 14.51, "mt", "Gudja 6"],
   ["Victoria on Gozo", 36.04, 14.24, "mt", "Gudja 30"],
+  ["Linz", 48.31, 14.29, "at", "Hochficht 55"],
+  ["Wels", 48.16, 14.02, "at", "Hochficht 65, Isen 143"],
+  ["Steyr", 48.04, 14.42, "at", "Hochficht 86"],
+  ["Liezen", 47.57, 14.24, "at", "Hochficht 132"],
 ];
 
 test("inside its own borders a network draws, though another's radar is nearer", () => {
@@ -132,11 +136,11 @@ test("inside its own borders a network draws, though another's radar is nearer",
 const BEYOND: Place[] = [
   ["Luxembourg", 49.61, 6.13, "be", "Wideumont 56, Neuheilenbach 63"],
   ["Norwich", 52.63, 1.30, "be", "Jabbeke 201, Den Helder 238"],
+  ["Innsbruck", 47.27, 11.40, undefined, "Isen 113, Memmingen 123"],
   ["Vienna", 48.21, 16.37, "sk", "Malý Javorník 58, Skalky 147"],
   ["Wiener Neustadt", 47.81, 16.24, "sk", "Malý Javorník 84, Pogányvár 142"],
   ["Eisenstadt", 47.85, 16.52, "sk", "Malý Javorník 65, Pogányvár 138"],
   ["Uzhhorod", 48.62, 22.30, "hu", "Napkor 79, Kojšovská hoľa 98"],
-  ["Linz", 48.31, 14.29, "cz", "Brdy 154; Isen 163 is past DWD's outline"],
   ["Salzburg", 47.80, 13.04, undefined, "Isen 82"],
   ["Kiel", 54.32, 10.12, undefined, "Boostedt 36, Rømø 139"],
   ["Ljubljana", 46.06, 14.51, "hr", "Goli 119, Pogányvár 207"],
@@ -257,10 +261,10 @@ test("Ireland's nowcast covers Ireland's ground", () => {
   }
 });
 
-test("the nowcast covers the ground of Hungary and Malta", () => {
+test("the nowcast covers the ground of Hungary, Malta and Austria", () => {
   for (const [, lat, lon, network] of [
     ["Budapest", 47.50, 19.04, "hu"], ["Szeged", 46.25, 20.15, "hu"],
-    ["Valletta", 35.90, 14.51, "mt"], ["Ragusa", 36.93, 14.73, "mt"],
+    ["Valletta", 35.90, 14.51, "mt"], ["Ragusa", 36.93, 14.73, "mt"], ["Linz", 48.31, 14.29, "at"],
   ] as const) {
     assert.equal(networkAt(lat, lon), network);
     assert.equal(drawnByAny(NOWCAST_DOMAINS, fromLonLat([lon, lat])), true);

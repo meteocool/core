@@ -2,13 +2,13 @@ import { fromLonLat } from "ol/proj";
 import { containsCoordinate } from "ol/extent";
 import type { Extent } from "ol/extent";
 import {
-  beExclusiveCoverage, beRadarExtent, chExclusiveCoverage, chRadarExtent, czExclusiveCoverage, czRadarExtent,
-  dkExclusiveCoverage, dkRadarExtent, eeExclusiveCoverage, eeRadarExtent, fiExclusiveCoverage, fiRadarExtent,
-  frExclusiveCoverage, frRadarExtent, hrExclusiveCoverage, hrRadarExtent, huExclusiveCoverage, huRadarExtent,
-  ieExclusiveCoverage, ieRadarExtent, isExclusiveCoverage, isRadarExtent, ltExclusiveCoverage, ltRadarExtent,
-  mtExclusiveCoverage, mtRadarExtent, nlExclusiveCoverage, nlRadarExtent, noExclusiveCoverage, noRadarExtent,
-  plExclusiveCoverage, plRadarExtent, seExclusiveCoverage, seRadarExtent, skExclusiveCoverage, skRadarExtent,
-  usExclusiveCoverage, usRadarExtent,
+  atExclusiveCoverage, atRadarExtent, beExclusiveCoverage, beRadarExtent, chExclusiveCoverage, chRadarExtent,
+  czExclusiveCoverage, czRadarExtent, dkExclusiveCoverage, dkRadarExtent, eeExclusiveCoverage, eeRadarExtent,
+  fiExclusiveCoverage, fiRadarExtent, frExclusiveCoverage, frRadarExtent, hrExclusiveCoverage, hrRadarExtent,
+  huExclusiveCoverage, huRadarExtent, ieExclusiveCoverage, ieRadarExtent, isExclusiveCoverage, isRadarExtent,
+  ltExclusiveCoverage, ltRadarExtent, mtExclusiveCoverage, mtRadarExtent, nlExclusiveCoverage, nlRadarExtent,
+  noExclusiveCoverage, noRadarExtent, plExclusiveCoverage, plRadarExtent, seExclusiveCoverage, seRadarExtent,
+  skExclusiveCoverage, skRadarExtent, usExclusiveCoverage, usRadarExtent,
 } from "./extents";
 import type { CountryNetwork } from "../api/events";
 
@@ -32,6 +32,7 @@ const COVERAGE: [CountryNetwork, number[][][]][] = [
   ["hu", huExclusiveCoverage],
   ["is", isExclusiveCoverage],
   ["mt", mtExclusiveCoverage],
+  ["at", atExclusiveCoverage],
   ["us", usExclusiveCoverage],
 ];
 
@@ -72,6 +73,7 @@ const EXTENT: Record<CountryNetwork, Extent> = {
   ch: chRadarExtent, fr: frRadarExtent, cz: czRadarExtent, pl: plRadarExtent, be: beRadarExtent, sk: skRadarExtent,
   lt: ltRadarExtent, ee: eeRadarExtent, ie: ieRadarExtent, hr: hrRadarExtent, dk: dkRadarExtent, nl: nlRadarExtent,
   fi: fiRadarExtent, se: seRadarExtent, no: noRadarExtent, hu: huRadarExtent, is: isRadarExtent, mt: mtRadarExtent,
+  at: atRadarExtent,
   us: usRadarExtent,
 };
 

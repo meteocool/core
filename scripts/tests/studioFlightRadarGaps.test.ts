@@ -8,15 +8,21 @@ import type { StormTile } from "../../src/lib/studio/flight/spawn.ts";
 const tile = (lon: number, lat: number, peakDbz: number): StormTile => ({ lon, lat, peakDbz, areaKm2: 400, coarse: true, tile: [9, 0, 0] });
 
 test("Austria is where the radar sees little; its neighbours are not", () => {
-  for (const [lon, lat] of [[16.37, 48.21], [11.4, 47.27], [13.04, 47.8], [15.44, 47.07], [9.75, 47.25], [14.3, 46.62]]) {
+  for (const [lon, lat] of [[16.37, 48.21], [11.4, 47.27], [15.44, 47.07], [9.75, 47.25], [14.3, 46.62]]) {
     assert.ok(inRadarGap(lon, lat), `${lon}, ${lat}`);
   }
   for (const [lon, lat] of [[11.58, 48.14], [8.54, 47.37], [11.34, 46.5], [14.51, 46.06], [14.42, 50.09], [19.04, 47.5], [10.9, 48.37]]) {
     assert.ok(!inRadarGap(lon, lat), `${lon}, ${lat}`);
   }
-  // Munich to Vienna runs mostly through it; Munich to Stuttgart not at all.
-  assert.ok(radarGapAlong(11.58, 48.14, 100, 400) > 0.6);
+  // Innsbruck to Graz runs mostly through it; Munich to Stuttgart not at all.
+  assert.ok(radarGapAlong(11.4, 47.27, 92, 310) > 0.6);
   assert.equal(radarGapAlong(11.58, 48.14, 280, 190), 0);
+});
+
+test("the Hochficht sees Austria's north: Linz, Wels, Liezen and Salzburg are no gap", () => {
+  for (const [lon, lat] of [[14.29, 48.31], [14.02, 48.16], [14.24, 47.57], [13.04, 47.8]]) {
+    assert.ok(!inRadarGap(lon, lat), `${lon}, ${lat}`);
+  }
 });
 
 test("a storm in Austria is offered after an equal one beside it, even looked at from Austria", () => {

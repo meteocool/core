@@ -317,6 +317,7 @@
           }
         },
         "required": [
+          "at",
           "lon",
           "lat"
         ],
@@ -1506,7 +1507,7 @@
         "description": "A nudge that one network's composite, or another frame with a route of its own, has been re-rendered.\n\nDeliberately not a `Poke`, for the reason `CellsRefresh` is not one: the\nfrontend's `poke` handler reloads DWD's whole radar timeseries, and a\nnetwork composite lands every minute or two. Clients refetch only that\none frame, and ignore a value they do not know.",
         "properties": {
           "network": {
-            "description": "Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `hu` HungaroMet, `is` the Icelandic Met Office, `mt` Malta, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop`, how cloudy each place is, `cloudcover`, what kind of cloud it is, `cloudtype`, and whether of water or ice, `cloudphase`, and over the United States, `us_cloudtop`, `us_cloudcover`, `us_cloudtype` and `us_cloudphase`",
+            "description": "Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `hu` HungaroMet, `is` the Icelandic Met Office, `mt` Malta, `at` Hochficht in Austria, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop`, how cloudy each place is, `cloudcover`, what kind of cloud it is, `cloudtype`, and whether of water or ice, `cloudphase`, and over the United States, `us_cloudtop`, `us_cloudcover`, `us_cloudtype` and `us_cloudphase`",
             "enum": [
               "ch",
               "fr",
@@ -1526,6 +1527,7 @@
               "hu",
               "is",
               "mt",
+              "at",
               "us",
               "eu",
               "dmax",
@@ -1564,7 +1566,7 @@
         "description": "A nudge that one network's run of meteocool's own nowcast is complete.\n\nDeliberately not a `Poke`, though WN's completed run is announced as one:\nevery client's `poke` handler reloads DWD's whole timeseries, and with\ntwenty networks and the United States on their own clocks these land every\nminute or two. A client that shows the nowcast refetches `/v3/radar/timeseries` with `products=nowcast`;\none that does not ignores it. Germany's run is never announced: it is\nrecorded for scoring and never shown.",
         "properties": {
           "domain": {
-            "description": "Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `mt` Malta, `us` the United States (NOAA's MRMS)",
+            "description": "Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `mt` Malta, `at` Hochficht in Austria, `us` the United States (NOAA's MRMS)",
             "enum": [
               "ch",
               "fr",
@@ -1583,6 +1585,7 @@
               "ie",
               "hu",
               "mt",
+              "at",
               "us"
             ],
             "title": "Domain",
@@ -2178,6 +2181,7 @@
         },
         "required": [
           "kind",
+          "at",
           "best"
         ],
         "title": "RouteAdvice",
@@ -2235,6 +2239,7 @@
           }
         },
         "required": [
+          "at",
           "dbz",
           "wet",
           "peak",
@@ -4021,6 +4026,28 @@
         ]
       }
     },
+    "/v3/radar/austria": {
+      "get": {
+        "description": "The newest reflectivity composite of Austria's one open radar -- one frame, not a timeseries.\n\nHochficht, GeoSphere Austria's and Meteopress's radar at the Czech\nborder, composited by meteocool from the two lowest tilts of a volume\nevery five minutes. It is drawn where it is the nearest radar, which is\nUpper Austria and the north of Styria; Vienna, Graz and Salzburg have\ntheir neighbours'. See `/switzerland` for why this is a route of its own.",
+        "operationId": "austria_v3_radar_austria_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadarFrame"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Austrian reflectivity tile metadata.",
+        "tags": [
+          "radar"
+        ]
+      }
+    },
     "/v3/radar/belgium": {
       "get": {
         "description": "The newest Belgian reflectivity composite -- one frame, not a timeseries.\n\nRMI's Jabbeke and Wideumont and VMM's Helchteren, composited by meteocool\nfrom the lowest tilt of each volume; it reaches well into the Netherlands.\nSee `/switzerland` for why this is a route of its own.",
@@ -4890,6 +4917,7 @@
                     "hu",
                     "is",
                     "mt",
+                    "at",
                     "us"
                   ],
                   "type": "string"

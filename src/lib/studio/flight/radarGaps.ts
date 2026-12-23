@@ -6,9 +6,10 @@
  * through one.
  *
  * Austria, for now, as a rough outline (lon, lat), a few kilometres either
- * side of its border: enough to weigh a storm or a bearing, not a map.
+ * side of its border: enough to weigh a storm or a bearing, not a map. Its
+ * north is left out: the radar on the Hochficht sees it well to about 150 km.
  */
-import { destination } from "./geo";
+import { destination, distanceM } from "./geo";
 
 const AUSTRIA: ReadonlyArray<readonly [number, number]> = [
   [9.53, 47.27], [9.6, 47.06], [9.88, 47.02], [10.1, 46.85], [10.47, 46.86], [11.1, 46.92], [11.5, 47.0],
@@ -19,8 +20,11 @@ const AUSTRIA: ReadonlyArray<readonly [number, number]> = [
   [11.75, 47.58], [11.1, 47.4], [10.7, 47.57], [10.45, 47.58], [10.1, 47.37], [9.73, 47.5],
 ];
 
-export const RADAR_GAPS: ReadonlyArray<{ name: string; outline: ReadonlyArray<readonly [number, number]> }> = [
-  { name: "Austria", outline: AUSTRIA },
+/** Ground inside an outline that a radar of its own sees well: round a point (lon, lat), so many kilometres. */
+type Seen = { lon: number; lat: number; km: number };
+
+export const RADAR_GAPS: ReadonlyArray<{ name: string; outline: ReadonlyArray<readonly [number, number]>; seen: Seen }> = [
+  { name: "Austria", outline: AUSTRIA, seen: { lon: 13.92089, lat: 48.73688, km: 150 } },
 ];
 
 /** Whether a point is inside an outline (ray casting). */
@@ -35,7 +39,8 @@ function inside(lon: number, lat: number, outline: ReadonlyArray<readonly [numbe
 }
 
 /** Whether the radar sees little at a point. */
-export const inRadarGap = (lon: number, lat: number): boolean => RADAR_GAPS.some(({ outline }) => inside(lon, lat, outline));
+export const inRadarGap = (lon: number, lat: number): boolean => RADAR_GAPS.some(({ outline, seen }) => (
+  inside(lon, lat, outline) && distanceM(lon, lat, seen.lon, seen.lat) > seen.km * 1000));
 
 /** How much of a straight way, from a point on a bearing for so many kilometres, runs where the radar sees little, 0 to 1. */
 export function radarGapAlong(lon: number, lat: number, bearing: number, km: number, stepKm = 10): number {

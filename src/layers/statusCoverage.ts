@@ -1,14 +1,15 @@
 import { fromLonLat } from "ol/proj";
 import { containsCoordinate } from "ol/extent";
 import {
-  beExclusiveCoverage, beRadarExtent4326, chExclusiveCoverage, chRadarExtent4326, czExclusiveCoverage,
-  czRadarExtent4326, dkExclusiveCoverage, dkRadarExtent4326, dwdCoverageInv, dwdRadarExtent4326, eeExclusiveCoverage,
-  eeRadarExtent4326, fiExclusiveCoverage, fiRadarExtent4326, frExclusiveCoverage, frRadarExtent4326,
-  hrExclusiveCoverage, hrRadarExtent4326, huExclusiveCoverage, huRadarExtent4326, ieExclusiveCoverage,
-  ieRadarExtent4326, isExclusiveCoverage, isRadarExtent4326, ltExclusiveCoverage, ltRadarExtent4326,
-  mtExclusiveCoverage, mtRadarExtent4326, nlExclusiveCoverage, nlRadarExtent4326, noExclusiveCoverage,
-  noRadarExtent4326, plExclusiveCoverage, plRadarExtent4326, seExclusiveCoverage, seRadarExtent4326,
-  skExclusiveCoverage, skRadarExtent4326, usExclusiveCoverage, usRadarExtent4326,
+  atExclusiveCoverage, atRadarExtent4326, beExclusiveCoverage, beRadarExtent4326, chExclusiveCoverage,
+  chRadarExtent4326, czExclusiveCoverage, czRadarExtent4326, dkExclusiveCoverage, dkRadarExtent4326, dwdCoverageInv,
+  dwdRadarExtent4326, eeExclusiveCoverage, eeRadarExtent4326, fiExclusiveCoverage, fiRadarExtent4326,
+  frExclusiveCoverage, frRadarExtent4326, hrExclusiveCoverage, hrRadarExtent4326, huExclusiveCoverage,
+  huRadarExtent4326, ieExclusiveCoverage, ieRadarExtent4326, isExclusiveCoverage, isRadarExtent4326,
+  ltExclusiveCoverage, ltRadarExtent4326, mtExclusiveCoverage, mtRadarExtent4326, nlExclusiveCoverage,
+  nlRadarExtent4326, noExclusiveCoverage, noRadarExtent4326, plExclusiveCoverage, plRadarExtent4326,
+  seExclusiveCoverage, seRadarExtent4326, skExclusiveCoverage, skRadarExtent4326, usExclusiveCoverage,
+  usRadarExtent4326,
 } from "./extents";
 import { insideRings, networkAt } from "./networkAt";
 import type { Coverage, DomainCoverage, Extent4326 } from "../lib/status";
@@ -60,6 +61,7 @@ export const STATUS_COVERAGE: Coverage = {
   hu: ground(huRadarExtent4326, huExclusiveCoverage),
   is: ground(isRadarExtent4326, isExclusiveCoverage),
   mt: ground(mtRadarExtent4326, mtExclusiveCoverage),
+  at: ground(atRadarExtent4326, atExclusiveCoverage),
   us: ground(usRadarExtent4326, usExclusiveCoverage),
 };
 

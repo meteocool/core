@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   ATTRIBUTION_ORDER, blitzortungAttribution, chmiAttribution, dhmzAttribution, dmiAttribution, dwdAttribution,
-  fmiAttribution, hungaroMetAttribution, icelandicMetAttribution, imgwAttribution, imprintAttribution, kaurAttribution,
-  knmiAttribution, lhmtAttribution, maltaMetAttribution, metEireannAttribution, meteoSwissAttribution,
-  metNorwayAttribution, noaaAttribution, orderAttributions, osmAttribution, protomapsAttribution, rmiVmmAttribution,
-  satelliteAttribution, shmuAttribution, smhiAttribution,
+  fmiAttribution, geosphereAttribution, hungaroMetAttribution, icelandicMetAttribution, imgwAttribution,
+  imprintAttribution, kaurAttribution, knmiAttribution, lhmtAttribution, maltaMetAttribution, metEireannAttribution,
+  meteoSwissAttribution, metNorwayAttribution, noaaAttribution, orderAttributions, osmAttribution,
+  protomapsAttribution, rmiVmmAttribution, satelliteAttribution, shmuAttribution, smhiAttribution,
 } from "../../src/layers/attributions.ts";
 
 /**
@@ -149,9 +149,20 @@ test("Malta's entry names the Malta MET Office and its airport, and says the dat
   assert.match(malta, /Modified/);
 });
 
-test("Hungary, Iceland and Malta are credited after MET Norway and before NOAA", () => {
-  const credits = [noaaAttribution, maltaMetAttribution, icelandicMetAttribution, hungaroMetAttribution, metNorwayAttribution];
-  assert.deepEqual(orderAttributions(credits), [metNorwayAttribution, hungaroMetAttribution, icelandicMetAttribution, maltaMetAttribution, noaaAttribution]);
+test("Austria's entry names the weather service and the radar's maker, and links the data set", () => {
+  const austria = radarEntry("Austria");
+  assert.match(austria, /GeoSphere Austria<\/a> and <a href="https:\/\/www\.meteopress\.com\/">Meteopress<\/a>/);
+  assert.match(austria, /href="https:\/\/doi\.org\/10\.60669\/3p7s-wg05"/);
+  assert.match(austria, /CC BY 4\.0/);
+  assert.match(austria, /Modified/);
+});
+
+test("Hungary, Iceland, Malta and Austria are credited after MET Norway and before NOAA", () => {
+  const inOrder = [
+    metNorwayAttribution, hungaroMetAttribution, icelandicMetAttribution, maltaMetAttribution, geosphereAttribution,
+    noaaAttribution,
+  ];
+  assert.deepEqual(orderAttributions(inOrder.toReversed()), inOrder);
 });
 
 /**

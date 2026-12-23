@@ -414,6 +414,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v3/radar/austria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Austrian reflectivity tile metadata.
+         * @description The newest reflectivity composite of Austria's one open radar -- one frame, not a timeseries.
+         *
+         *     Hochficht, GeoSphere Austria's and Meteopress's radar at the Czech
+         *     border, composited by meteocool from the two lowest tilts of a volume
+         *     every five minutes. It is drawn where it is the nearest radar, which is
+         *     Upper Austria and the north of Styria; Vienna, Graz and Salzburg have
+         *     their neighbours'. See `/switzerland` for why this is a route of its own.
+         */
+        get: operations["austria_v3_radar_austria_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v3/radar/belgium": {
         parameters: {
             query?: never;
@@ -1683,7 +1709,7 @@ export interface components {
              * At
              * @description Unix seconds, on the five-minute grid. It may fall on the next UTC day: a storm born late in the day may peak after midnight.
              */
-            at?: number;
+            at: number;
             /**
              * Lat
              * @description Latitude, WGS84 degrees.
@@ -2414,10 +2440,10 @@ export interface components {
         NetworkRefresh: {
             /**
              * Network
-             * @description Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `hu` HungaroMet, `is` the Icelandic Met Office, `mt` Malta, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop`, how cloudy each place is, `cloudcover`, what kind of cloud it is, `cloudtype`, and whether of water or ice, `cloudphase`, and over the United States, `us_cloudtop`, `us_cloudcover`, `us_cloudtype` and `us_cloudphase`
+             * @description Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `hu` HungaroMet, `is` the Icelandic Met Office, `mt` Malta, `at` Hochficht in Austria, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop`, how cloudy each place is, `cloudcover`, what kind of cloud it is, `cloudtype`, and whether of water or ice, `cloudphase`, and over the United States, `us_cloudtop`, `us_cloudcover`, `us_cloudtype` and `us_cloudphase`
              * @enum {string}
              */
-            network: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "hu" | "is" | "mt" | "us" | "eu" | "dmax" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover" | "us_cloudtype" | "us_cloudphase";
+            network: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "hu" | "is" | "mt" | "at" | "us" | "eu" | "dmax" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover" | "us_cloudtype" | "us_cloudphase";
         };
         /**
          * NowcastRefresh
@@ -2433,10 +2459,10 @@ export interface components {
         NowcastRefresh: {
             /**
              * Domain
-             * @description Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `mt` Malta, `us` the United States (NOAA's MRMS)
+             * @description Which network's run: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `ie` Met Eireann, `hu` HungaroMet, `mt` Malta, `at` Hochficht in Austria, `us` the United States (NOAA's MRMS)
              * @enum {string}
              */
-            domain: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "ie" | "hu" | "mt" | "us";
+            domain: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "ie" | "hu" | "mt" | "at" | "us";
             /**
              * Issued At
              * @description The run's issue time, unix seconds: the five-minute slot it starts from
@@ -2720,7 +2746,7 @@ export interface components {
              * At
              * @description The departure the advice names, unix seconds.
              */
-            at?: number | null;
+            at: number | null;
             /**
              * Best
              * @description The least wet departure, the earliest of equals.
@@ -2744,7 +2770,7 @@ export interface components {
              * At
              * @description Unix seconds
              */
-            at?: number;
+            at: number;
             /**
              * Dbz
              * @description Per sample, the dBZ of the step it is passed in, to the nearest half; null if unknown.
@@ -3926,6 +3952,26 @@ export interface operations {
             };
         };
     };
+    austria_v3_radar_austria_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
     belgium_v3_radar_belgium_get: {
         parameters: {
             query?: never;
@@ -4606,7 +4652,7 @@ export interface operations {
                 end?: number;
                 lat?: number;
                 lon?: number;
-                network?: ("ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "hu" | "is" | "mt" | "us") | null;
+                network?: ("ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "hu" | "is" | "mt" | "at" | "us") | null;
                 products?: ("dmax" | "merged" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover" | "us_cloudtype" | "us_cloudphase" | "nowcast")[] | null;
                 threshold?: number | null;
                 lang?: components["schemas"]["Language"];

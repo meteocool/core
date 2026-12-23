@@ -15,6 +15,7 @@ type Shape =
   | { eu: true };
 
 const FLAGS: Record<string, Shape> = {
+  at: { stripes: "h", colours: ["#ed2939", "#ffffff", "#ed2939"] },
   be: { stripes: "v", colours: ["#000000", "#fdda24", "#ef3340"] },
   ch: { swiss: true },
   cz: { czech: true },
