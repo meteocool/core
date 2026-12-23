@@ -42,6 +42,8 @@ const ESTONIAN = { lowestDeg: 0.5, rangeKm: 249.9 };
 // Met Éireann's sites do not share one reach either: Shannon's files stop at 248.5 km.
 const IRISH = { lowestDeg: 0.5 };
 const CROATIAN = { lowestDeg: 0.5, rangeKm: 249.8 };
+// AEMET's files run to 250 km, Llucmajor's and Sierra de Fuentes' to 249, and Maruri-Jatabe's Doppler sweeps to 120.
+const SPANISH = { lowestDeg: 0.5, rangeKm: 250 };
 // DMI's long-range task, the one drawn: 475 bins of 500 m.
 const DANISH = { lowestDeg: 0.5, rangeKm: 238 };
 // KNMI's files run to 320 km and are read to 250.
@@ -158,6 +160,21 @@ export const RADAR_SITES: Record<string, RadarSite> = {
   hrgol: { name: "Goli", lat: 45.020477, lon: 14.122337, heightM: 553.0, ...CROATIAN },
   hrgra: { name: "Gradište", lat: 45.15917, lon: 18.70333, heightM: 110.0, ...CROATIAN },
   hrulj: { name: "Uljenje", lat: 42.89439, lon: 17.47829, heightM: 463.0, ...CROATIAN },
+
+  esahr: { name: "Alhaurín el Grande", lat: 36.61343, lon: -4.65933, heightM: 1159.0, ...SPANISH },
+  esatp: { name: "Autilla del Pino", lat: 41.99591, lon: -4.60211, heightM: 897.0, ...SPANISH },
+  esccd: { name: "Cerceda", lat: 43.16903, lon: -8.52691, heightM: 640.0, ...SPANISH },
+  esclg: { name: "El Castillo de las Guardas", lat: 37.688683, lon: -6.33308, heightM: 531.0, ...SPANISH },
+  esftn: { name: "Fortuna", lat: 38.26438, lon: -1.1897, heightM: 1274.0, ...SPANISH },
+  esgld: { name: "Gelida", lat: 41.40818, lon: 1.88489, heightM: 662.0, ...SPANISH },
+  esgrm: { name: "Guadramiro", lat: 41.01158, lon: -6.477748, heightM: 793.0, ...SPANISH },
+  esllm: { name: "Llucmajor", lat: 39.37979, lon: 2.7851, heightM: 126.0, ...SPANISH, rangeKm: 249 },
+  esnjr: { name: "Níjar", lat: 36.83243, lon: -2.0821, heightM: 499.0, ...SPANISH },
+  espdg: { name: "Perdiguera", lat: 41.73399, lon: -0.54594, heightM: 835.0, ...SPANISH },
+  essft: { name: "Sierra de Fuentes", lat: 39.42883, lon: -6.28528, heightM: 667.0, ...SPANISH, rangeKm: 249 },
+  essls: { name: "Salas", lat: 43.46252, lon: -6.3021, heightM: 932.0, ...SPANISH },
+  essse: { name: "Maruri-Jatabe", lat: 43.40333, lon: -2.84194, heightM: 625.0, ...SPANISH, rangeKm: 120 },
+  estjv: { name: "Torrejón de Velasco", lat: 40.17592, lon: -3.71368, heightM: 717.0, ...SPANISH },
 
   dkbor: { name: "Bornholm", lat: 55.11275, lon: 14.887517, heightM: 171.0, ...DANISH },
   dkrom: { name: "Rømø", lat: 55.173111, lon: 8.552, heightM: 15.0, ...DANISH },
