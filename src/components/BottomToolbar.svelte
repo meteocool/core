@@ -160,22 +160,28 @@
         text-align: center;
     }
 
-    /* The clouds' map: its picker beside its legend, over it where the tray is narrow. */
+    /* The clouds' map: its picker beside its legend. As tall as they need:
+       the legend's names wrap to as many lines as the language and the width
+       ask for, which a fixed height would cut off. */
+    .lastUpdatedBottom.clouds {
+        display: flex;
+        align-items: center;
+        height: auto;
+        min-height: var(--mc-bar-h);
+    }
+    .clouds .parentz {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: auto;
+    }
     .palette.clouds {
         display: flex;
         align-items: center;
         gap: 12px;
     }
     .cloudScale {
-        flex: 1 1 auto;
+        flex: 1 1 0;   /* what the picker leaves, not a share that cuts its words short */
         min-width: 0;
-    }
-    @media only screen and (max-width: 620px) {
-        .palette.clouds {
-            flex-direction: column;
-            align-items: stretch;
-            gap: 6px;
-        }
     }
 
     .palette {
@@ -225,6 +231,44 @@
             margin-right: 0 !important;
         }
     }
+
+    /* The clouds' map where nine names do not fit beside the picker: the
+       picker and the freshness line share a row, the legend has the one under
+       it. After the phone's rules, which it overrides. */
+    @media only screen and (max-width: 1100px) {
+        .lastUpdatedBottom.clouds {
+            padding: 6px 12px;
+        }
+        .clouds .parentz {
+            flex-wrap: wrap;
+            gap: 6px 12px;
+        }
+        .clouds .break { display: none; }
+        /* Its picker and its legend, each placed in the tray's own rows. */
+        .palette.clouds { display: contents; }
+        .clouds .center {
+            order: 1;
+            flex: 0 1 auto;
+            margin-left: auto;
+        }
+        .clouds .right { order: 1; }
+        .cloudScale {
+            order: 2;
+            flex: 1 1 100%;
+            /* Room for either legend, a name on three lines or the heights,
+               so picking the other one does not move the picker from under
+               the finger. */
+            display: grid;
+            align-items: center;
+            min-height: 48px;
+        }
+        /* The "km" hangs past the strip's end, where the tray would cut it off. */
+        .cloudScale.height { padding-right: 14px; box-sizing: border-box; }
+    }
+    @media only screen and (max-width: 620px) {
+        /* The age alone, beside its ring: with the words it needs a row of its own in half the languages. */
+        .clouds .center :global(.prefix) { display: none; }
+    }
 </style>
 
 <!-- Outside the bar, not in it: the strip is its own floating tray above this
@@ -235,6 +279,7 @@
 <div
         class="bottomToolbar lastUpdatedBottom"
         class:player-open={$bottomToolbarMode === "player"}
+        class:clouds={activeCap === "clouds"}
         transition:fly={{ y: 100, duration: 200 }}
         on:introstart={toolbarTransitionStart}
         on:outrostart={toolbarTransitionStart}
@@ -250,7 +295,7 @@
         {#if activeCap === "clouds"}
             <div class="palette clouds">
                 <Segmented compact options={cloudProducts} bind:value={$cloudMapProduct} label={$_("chrome.clouds.pick")} />
-                <div class="cloudScale">
+                <div class="cloudScale" class:height={$cloudMapProduct === "height"}>
                     {#if $cloudMapProduct === "type"}
                         <StepScaleLine steps={CLOUD_TYPE_LEGEND} valueFormat={(group) => $_(`chrome.scales.cloud_type.${group}`)} />
                     {:else}

@@ -4,11 +4,7 @@
   export let title = "";
   export let valueFormat: ((value: string) => string) | null = null;
 
-  $: ncol = Object.values(steps).length;
-  $: palette = Object.values(steps).map((color, index) => `#${color} ${Math.round(index * (100 / ncol))}% ${Math.round((index + 1) * (100 / ncol))}%`).join(",");
-  $: vs = Object.keys(steps).map((c) => (valueFormat ? valueFormat(c) : c)).filter((e) => e !== "");
-
-  $: backgroundImage = `linear-gradient(to right, ${palette})`;
+  $: entries = Object.entries(steps).map(([name, colour]) => ({ name: valueFormat ? valueFormat(name) : name, colour }));
 </script>
 
 <style>
@@ -28,45 +24,44 @@
     word-break: break-word;
   }
 
+  /* A column a step, its colour over its name: equal shares, but never
+     narrower than the name's longest word, which would run into the next. */
   .scale {
-    width: 100%;
     flex: 1;
-    float: none;
-    margin-right: 0;
-    padding-bottom: 0;
-    /* The ink (2px above the strip, the strip, and the labels hanging 14px
-       below its top: 28px in all) and 6px of air under the labels before
-       the freshness line. At the Shoelace input height the box was twice
-       that on a phone, and the phone's tray, which centres its two rows,
-       pushed the freshness line down to its bottom edge. */
-    height: 34px;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--steps), minmax(min-content, 1fr));
+    align-content: start;
+    /* The strip and one line of names, with 6px of air under them before the
+       freshness line; taller where a name wraps. */
+    min-height: 34px;
+    padding-top: 2px;
+    box-sizing: border-box;
   }
 
-  .scale-line {
-    width: 100%;
+  .step {
     height: 10px;
-    margin-top: 2px;
-    border-radius: var(--mc-radius-pill);
-    border: 1px solid var(--mc-hairline);
+    box-sizing: border-box;
+    border: solid var(--mc-hairline);
+    border-width: 1px 0;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-    background-image: var(--backgroundImage);
-    background-repeat: repeat;
-    background-size: contain;
-    background-position: left;
+    background: var(--colour);
+  }
+  .step.first {
+    border-left-width: 1px;
+    border-radius: var(--mc-radius-pill) 0 0 var(--mc-radius-pill);
+  }
+  .step.last {
+    border-right-width: 1px;
+    border-radius: 0 var(--mc-radius-pill) var(--mc-radius-pill) 0;
   }
 
-  .scale-divider {
-    float: left;
-    padding-top: 14px;
+  .name {
+    grid-row: 2;
+    padding: 5px 1px 0;
     color: var(--mc-text);
     font: 600 10px/1 var(--mc-font);
     text-align: center;
-  }
-
-  @media only screen and (max-width: 990px) {
-    .scale-divider {
-      font-size: 10px;
-    }
   }
 
   @media only screen and (max-width: 620px) {
@@ -78,15 +73,12 @@
 
 <div class="wrapper">
     <div class="legend-label">{@html title}</div>
-    <div class="scale">
-        <div class="scale-line" style:--backgroundImage={backgroundImage}>
-            <div class="scale-dividers">
-                {#each vs as value, i (i)}
-                    <div class="scale-divider" style="width: {100/ncol}%;">
-                        {@html value }
-                    </div>
-                {/each}
-            </div>
-        </div>
+    <div class="scale" style:--steps={entries.length}>
+        {#each entries as { colour }, i (i)}
+            <div class="step" class:first={i === 0} class:last={i === entries.length - 1} style:--colour={`#${colour}`}></div>
+        {/each}
+        {#each entries as { name }, i (i)}
+            <div class="name">{@html name}</div>
+        {/each}
     </div>
 </div>
