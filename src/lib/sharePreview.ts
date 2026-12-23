@@ -55,6 +55,29 @@ export function previewPathFor(link: string): string {
   return previewPathOf(new URL(link).searchParams);
 }
 
+/** How near a flight's card stands over its start: the storms round it, a few hundred kilometres across. */
+const FLIGHT_ZOOM = 7;
+/** How much radar before a flight's past scan its card's window holds, seconds. */
+const FLIGHT_WINDOW_S = 3600;
+
+/**
+ * The card for a flight's link (`fly=lat,lon`, and `at=` for a past scan,
+ * as src/lib/studio/flightLink.ts writes them): the radar round where it
+ * starts, at that scan where it names one. Null for a link that names
+ * nowhere a flight can start.
+ */
+export function flightPreviewPathOf(params: URLSearchParams): string | null {
+  const at = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec((params.get("fly") ?? "").trim());
+  if (!at) return null;
+  const [lat, lon] = [Number(at[1]), Number(at[2])];
+  if (!(Math.abs(lat) <= 85 && Math.abs(lon) <= 180)) return null;
+  const view = `${lat.toFixed(4)},${lon.toFixed(4)},${FLIGHT_ZOOM}`;
+  const moment = Date.parse((params.get("at") ?? "").trim());
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/i.test((params.get("at") ?? "").trim()) || !Number.isFinite(moment)) return previewPath(view);
+  const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").slice(0, 13) + "Z";
+  return previewPath(view, { from: stamp(moment - FLIGHT_WINDOW_S * 1000), to: stamp(moment), t: stamp(moment) });
+}
+
 /** The card for a link's query: what the Worker reads off the page's own address. */
 export function previewPathOf(params: URLSearchParams): string {
   return previewPath(params.get("latLonZ"), { from: params.get("from"), to: params.get("to"), t: params.get("t") });

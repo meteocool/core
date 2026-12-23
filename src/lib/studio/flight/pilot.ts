@@ -873,6 +873,37 @@ export class Pilot {
   }
 
   /**
+   * The middle of the picture as it stands, where the aircraft is from
+   * outside, `width` CSS pixels wide at 16:9, as a JPEG's data URL: for the
+   * pause screen to show what a link to this moment is of. Read off
+   * the map's canvas while a frame is on it, so one is asked for; null where
+   * the map has no canvas, or draws no frame within a second.
+   */
+  still(width: number): Promise<string | null> {
+    const source = this.stage.canvas();
+    if (!source || !source.width || !source.height) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      let stop = () => {};
+      const timer = setTimeout(() => { stop(); resolve(null); }, 1000);
+      stop = this.stage.onFrame(() => {
+        stop();
+        clearTimeout(timer);
+        // The middle half across, as wide again as high: at a thumbnail's size the whole view shows only sky and ground.
+        const cropWidth = Math.min(source.width * 0.5, (source.height * 16) / 9);
+        const cropHeight = (cropWidth * 9) / 16;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(Math.min(cropWidth, width * (window.devicePixelRatio || 1)));
+        canvas.height = Math.round((canvas.width * 9) / 16);
+        const context = canvas.getContext("2d");
+        if (!context) { resolve(null); return; }
+        context.drawImage(source, (source.width - cropWidth) / 2, (source.height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      });
+      this.stage.repaint();
+    });
+  }
+
+  /**
    * This moment as a flight's link has it: its start where the aircraft is
    * now, as it points, and the whole snapshot with it; in a past window, the
    * step it is flown through, which the link is flown in again.

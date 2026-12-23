@@ -40,7 +40,7 @@ import {
 } from "./archivePage";
 import type { ApiAnswer, ArchiveApi } from "./archivePage";
 import { dayOf } from "../src/lib/archiveLinks";
-import { PREVIEW_HEIGHT, PREVIEW_WIDTH, previewPathOf } from "../src/lib/sharePreview";
+import { flightPreviewPathOf, PREVIEW_HEIGHT, PREVIEW_WIDTH, previewPathOf } from "../src/lib/sharePreview";
 
 interface Env {
   ASSETS: Fetcher;
@@ -143,6 +143,44 @@ function withHeader(response: Response, name: string, value: string): Response {
   const copy = new Response(response.body, response);
   copy.headers.set(name, value);
   return copy;
+}
+
+/* ---- a flight's link ------------------------------------------------------ */
+
+/** The page a flight's link opens on (src/lib/studio/flightLink.ts). */
+const FLIGHT_PAGE_PATH = "/meteoair.html";
+/** What a flight's link says as it unfurls: sent by someone, to be flown again. */
+const FLIGHT_LINK_COPY = {
+  title: "Fly into this storm with me · meteoair",
+  description: "Real radar clouds in 3D. The link takes off from the moment I shared it: the same place, level and speed.",
+};
+
+/**
+ * A flight's link (`/meteoair.html?fly=…`) as a messenger unfurls it: words
+ * for a link a friend sent, and as its picture the radar round where the
+ * flight starts, at its past scan where it names one. The page's own tags
+ * give way to these; the page without a flight keeps its own.
+ */
+async function flightLinkPage(request: Request, url: URL, env: Env): Promise<Response> {
+  const response = await staticFile(request, env);
+  const card = flightPreviewPathOf(url.searchParams);
+  if (!card || !(response.headers.get("Content-Type") ?? "").includes("text/html")) return forSearch(response, url, env);
+  const image = `${env.PREVIEW_ORIGIN ?? DEFAULT_PREVIEW_ORIGIN}${card}`;
+  const tags = `
+      <meta property="og:type" content="website" />
+      <meta property="og:title" content="${escapeAttribute(FLIGHT_LINK_COPY.title)}" />
+      <meta property="og:description" content="${escapeAttribute(FLIGHT_LINK_COPY.description)}" />
+      <meta property="og:url" content="${escapeAttribute(url.href)}" />
+      <meta property="og:image" content="${escapeAttribute(image)}" />
+      <meta property="og:image:height" content="${PREVIEW_HEIGHT}" />
+      <meta property="og:image:width" content="${PREVIEW_WIDTH}" />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content="${escapeAttribute(FLIGHT_LINK_COPY.title)}" />
+      <meta name="twitter:description" content="${escapeAttribute(FLIGHT_LINK_COPY.description)}" />
+    `;
+  const remove = { element: (element: Element) => { element.remove(); } };
+  const bare = new HTMLRewriter().on("meta[property^=\"og:\"]", remove).on("meta[name^=\"twitter:\"]", remove).transform(response);
+  return forSearch(bare, url, env, tags);
 }
 
 /* ---- the storm archive's pages ------------------------------------------- */
@@ -408,6 +446,7 @@ export default {
       whole.headers.delete("Range");
       return withByteRange(request, await staticFile(whole, env));
     }
+    if (pathname === FLIGHT_PAGE_PATH && searchParams.has("fly")) return flightLinkPage(request, url, env);
     if (pathname !== "/") {
       return forSearch(await staticFile(request, env), url, env);
     }

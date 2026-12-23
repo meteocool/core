@@ -378,6 +378,17 @@ $: pauseScreen = status.paused && !pausedForLicences && !status.leaving && !stat
 /* The banner closed for more of the view: back with the next pause. */
 let bannerClosed = false;
 $: if (!pauseScreen) bannerClosed = false;
+/* The paused view, small, for the banner's way to send it: read once each time the banner comes up. */
+let still: string | null = null;
+$: bannerUp = pauseScreen && $studioFlightOnly && !bannerClosed && share !== null && $shareAvailable;
+$: readStill(bannerUp);
+let stillAsked = 0;
+function readStill(up: boolean): void {
+  const asked = ++stillAsked;
+  if (!up) { still = null; return; }
+  // The map's picture alone: nothing of the deck's is drawn on its canvas.
+  void pilot.still(128).then((picture) => { if (asked === stillAsked) still = picture; });
+}
 /* The weather along the track, large: drawn at once as it comes up, since a paused flight has no frame coming. */
 $: profileUp = status.section && status.view !== "clean" && !status.landing;
 $: profile?.draw(pilot.telemetry);
@@ -909,7 +920,7 @@ const WARNINGS = {
   {/if}
 
   {#if pauseScreen && $studioFlightOnly && !bannerClosed}
-    <PauseBanner close={() => { bannerClosed = true; }} share={share && $shareAvailable ? share : null}
+    <PauseBanner close={() => { bannerClosed = true; }} share={share && $shareAvailable ? share : null} {still}
       resume={$touchControls ? null : () => pilot.act("pause")} />
   {/if}
   <!-- The credits are owed, not read while flying: a small way to them, as the map has; paused, under a finger too. -->
