@@ -52,7 +52,7 @@ import {
   radarColorScheme, selectedStorm, sharedActiveCap, smallScreen, snowLayerVisible, terrain3dVisible,
   toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoOpen, unavailableRadarInfo, meetYouCoolOpen,
   shareDialog,
-  siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
+  mapView, satelliteInfoOpen, siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
   motionLayerVisible,
   archiveStep, archiveWindow, socketDown, pointMenuAt,
   sectionLine, sectionPlacing,
@@ -61,6 +61,7 @@ import { cleanupStatusFeed, initStatusFeed, refreshStatus } from "./lib/statusFe
 import { archiveStrikes } from "./lib/ArchiveStrikes";
 import { shownIn } from "./lib/archive";
 import { parseStationChoice } from "./lib/stations";
+import { satelliteFor } from "./lib/weatherSatellites";
 import { DEFAULT_MANUAL_MOTION, formatManualMotion, parseManualMotion, sameManualMotion } from "./lib/srvMotion";
 
 // The app's own stylesheets, over its components' (see the file).
@@ -120,6 +121,7 @@ const loadRadarInfo = (code: string, language: string | null | undefined) => () 
   import("./components/RadarInfo.svelte"),
   import("./lib/radarInfoLoad").then(({ loadRadarInfo: load }) => load(code, language)),
 ]);
+const loadSatelliteInfo = () => import("./components/SatelliteInfo.svelte");
 /* Closed with the radar, so the next one opened does not open on its page. */
 $: if (!$siteMode) radarInfoOpen.set(false);
 /* A greyed radar's page, which has no site mode to go with. One page at a
@@ -1958,6 +1960,13 @@ if (postInitCb) postInitCb(lm);
         on:explain={() => { unavailableRadarInfo.set(null); radarExplainerOpen.set(true); }} />
     </Lazy>
   {/key}
+{/if}
+
+{#if $satelliteInfoOpen}
+  <!-- On the satellite that sees the clouds in view. -->
+  <Lazy load={loadSatelliteInfo} floating let:module>
+    <svelte:component this={module.default} first={satelliteFor(get(mapView)?.lon)} on:close={() => satelliteInfoOpen.set(false)} />
+  </Lazy>
 {/if}
 
 {#if $meetYouCoolOpen}

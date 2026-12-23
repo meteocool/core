@@ -1,0 +1,19 @@
+"Geostationary Operational Environmental Satellites" by NASA
+https://github.com/nasa/NASA-3D-Resources
+
+NASA's 3D models are not subject to copyright in the United States. Credit:
+NASA. NASA does not endorse meteocool or its use of the model.
+https://www.nasa.gov/nasa-brand-center/images-and-media
+
+Taken in the version of satvis' collection of satellite models, which has it
+in metres:
+https://github.com/Flowm/satvis-3d-models
+
+Changes: converted into the format the page about the weather satellites
+loads (scripts/models/convert-goes.mjs): turned to have the earth above it
+and the solar wing towards the sun, made lighter from 41,000 triangles to
+12,000, and its materials' colours changed. The solar cells are drawn as a
+grid on the panel, not from the file.
+
+The model shows the GOES-R series, which GOES-19 is the last of. What GOES-19
+has over the others, a coronagraph beside its solar telescope, is not in it.

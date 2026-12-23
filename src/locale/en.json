@@ -2098,5 +2098,72 @@
       "too_far_sub": "A cross-section can be up to {max} km long",
       "cancel": "Cancel the cross-section"
     }
+  },
+  "satellites": {
+    "button": "About the satellites",
+    "title": "Weather satellites",
+    "pick": "Satellite",
+    "model_alt": "{name}, turning slowly",
+    "model_nasa": "Model: NASA, simplified",
+    "model_ours": "Model: meteocool, simplified; proportions partly estimated",
+    "about": {
+      "meteosat-12": "The clouds over Europe on this map are measured from the pictures of Meteosat-12, the first of the third generation of Meteosats.",
+      "goes-19": "The clouds over the United States on this map are measured from the pictures of GOES-19, the last of four satellites of its kind. It also watches the sun for storms on their way to Earth."
+    },
+    "operator": "Operator",
+    "builder": "Built by",
+    "launched": "Launched",
+    "service": "In service since",
+    "place": "Stands over",
+    "over": {
+      "meteosat-12": "The equator at 0°, in the Gulf of Guinea",
+      "goes-19": "The equator at 75.2° W, in South America"
+    },
+    "mass": "Mass at launch",
+    "mass_value": "{mass} t, about {fuel} t of it fuel",
+    "size": "Size",
+    "size_folded": "{size} m, folded for launch",
+    "power": "Power",
+    "camera": "Camera",
+    "camera_value": "{name}, {count} channels",
+    "detail": "Smallest detail",
+    "detail_value": "{fine} to {coarse} km, straight below",
+    "every": "New picture",
+    "every_value": "Every {minutes} minutes, the whole disc",
+    "every_area": "Every {minutes} minutes, the United States every {area}",
+    "lightning": "Lightning camera",
+    "lightning_value": "{count} pictures a second",
+    "life": "Built to last",
+    "life_value": "{years} years",
+    "orbit": {
+      "title": "Always over the same place",
+      "p1": "Both satellites fly {height} km above the equator, at about 3 km a second. At that height, once round the Earth takes exactly as long as the Earth takes to turn, so they stay over the same spot. That is called a geostationary orbit. They always see the same side of the Earth and can photograph the same clouds every few minutes.",
+      "p2": "The price is the distance, almost three times the Earth's diameter. The further a place is from the equator, the more the satellite looks at it from the side, and it cannot see the poles at all.",
+      "caption": "To scale, seen from above the North Pole: each satellite sees the side of the Earth between its two lines."
+    },
+    "measure": {
+      "title": "How they measure clouds",
+      "p1": "The camera takes 16 pictures at once, each in a different band of light, from blue to far into the infrared. Comparing them shows what is at each point.",
+      "cloud": "Cloud or clear.",
+      "cloud_how": "Clouds are mostly brighter than the ground in sunlight and colder in the infrared, which works at night too.",
+      "height": "How high.",
+      "height_how": "The infrared shows how cold the top of a cloud is. A weather model says how cold the air is at each height. Where the two match is the cloud's top.",
+      "thin": "Thin veils.",
+      "thin_how": "The warm ground shines through thin ice cloud, which makes it look too warm and so too low. Channels in which water vapour or carbon dioxide absorbs the ground's warmth help to correct that.",
+      "type": "What kind.",
+      "type_how": "Height and transparency give the kind of cloud. Near infrared light tells ice from water by day, because ice reflects less of it.",
+      "axis": "Air temperature",
+      "caption": "An example in average air: the satellite measures {celsius} °C at the top of a cloud. The air is that cold at a height of about {km} km."
+    },
+    "limits": {
+      "title": "What they cannot see",
+      "below": "What is underneath.",
+      "below_how": "A satellite sees the top of the uppermost cloud. Lower clouds and rain stay hidden beneath it, and rain is what the radar is for.",
+      "slant": "Where exactly.",
+      "slant_how": "Seen from the side, high clouds seem to be further from the equator than they are. Over Germany, a top at 10 km is off by about 16 km. The map moves the clouds back to where they are.",
+      "age": "The present moment.",
+      "age_how": "Taking a picture and measuring the clouds in it takes a while, so the map is always some minutes behind. How old it is stands beside the legend."
+    },
+    "sources": "Sources"
   }
 }

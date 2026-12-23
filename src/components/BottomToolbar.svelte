@@ -13,12 +13,15 @@
     cloudMapProduct,
     sharedActiveCap,
     bottomToolbarMode,
+    satelliteInfoOpen,
   } from "../stores";
   import StepScaleLine from "./scales/StepScaleLine.svelte";
   import ScaleLine from "./scales/ScaleLine.svelte";
   import Segmented from "./Segmented.svelte";
   import { CLOUD_MAP_PRODUCTS, CLOUD_TYPE_LEGEND, cloudTopLegend } from "../lib/cloudMap";
   import Appendix from "./Appendix.svelte";
+  import Icon from "./Icon.svelte";
+  import { faCircleInfo } from "@fortawesome/free-solid-svg-icons/faCircleInfo";
   import LightningScaleLine from "./scales/LightningScaleLine.svelte";
   import LightningChart from "./LightningChart.svelte";
   import { precipTypeNames } from "../colormaps";
@@ -183,6 +186,36 @@
         flex: 1 1 0;   /* what the picker leaves, not a share that cuts its words short */
         min-width: 0;
     }
+    /* What the clouds are seen by: the disc an open radar's tray has for its own page. */
+    .about {
+        flex: 0 0 auto;
+        width: 28px;
+        height: 28px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        border-radius: 50%;
+        background: var(--mc-tint);
+        color: var(--mc-text-3);
+        font-size: 13px;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition: transform var(--mc-motion-fast) var(--mc-ease), background-color var(--mc-motion-fast), color var(--mc-motion-fast);
+    }
+    .about:hover {
+        background: var(--mc-tint-hover);
+        color: var(--mc-text);
+    }
+    .about:active {
+        transform: scale(var(--mc-press));
+        background: var(--mc-tint-active);
+    }
+    .about:focus-visible {
+        outline: 2px solid var(--mc-accent);
+        outline-offset: 2px;
+    }
 
     .palette {
         flex: 1 1 50%;
@@ -305,6 +338,10 @@
                             hint={$_("chrome.scales.cloud_top", { values: { min: cloudTop.min, max: cloudTop.max } })} />
                     {/if}
                 </div>
+                <button type="button" class="about" on:click={() => satelliteInfoOpen.set(true)}
+                    title={$_("satellites.button")} aria-label={$_("satellites.button")}>
+                    <Icon icon={faCircleInfo} />
+                </button>
             </div>
         {/if}
         {#if activeCap === "lightning" && $bottomToolbarMode === "collapsed"}

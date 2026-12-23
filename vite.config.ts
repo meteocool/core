@@ -223,6 +223,8 @@ export default defineConfig(({ mode }) => {
             "**/radar-info-*",
             "**/radar-text-*",
             "radars/**",
+            // The page about the clouds' satellites, likewise.
+            "**/SatelliteInfo-*",
             // "meet you cool", the radars' dating screen (App.svelte), opened
             // by few and only from #meetyoucool; it brings
             // every country's texts above, also left to first use.

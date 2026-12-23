@@ -304,6 +304,8 @@ export const shareDialog = writable<{
  * it is open.
  */
 export const radarInfoOpen = writable<boolean>(false);
+/** The page about the clouds' satellites (SatelliteInfo) is open, from the "i" in their map's legend. */
+export const satelliteInfoOpen = writable<boolean>(false);
 /**
  * A radar's page opened from its greyed mark, by its code: a radar with no
  * sweeps to open in site mode, so its page stands alone and says so.
