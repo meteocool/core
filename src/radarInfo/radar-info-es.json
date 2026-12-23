@@ -1,0 +1,217 @@
+{
+  "esahr": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": "2025",
+    "towerM": 13,
+    "photo": null,
+    "sources": [
+      "https://x.com/rainalarm/status/1975827655241916498",
+      "https://es.wikipedia.org/wiki/Sierra_de_Mijas",
+      "https://cazatormentas.com/el-radar-meteorologico-de-malaga-vuelve-a-estar-operativo/",
+      "https://revistalugardeencuentro.com/2024/05/22/el-gobierno-invierte-445-000-euros-en-la-mejora-del-radar-de-aemet-en-alhaurin-el-grande/",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "esatp": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": "2026",
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "https://sorianoticias.com/noticia/2022-05-17-el-delegado-de-aemet-en-castilla-y-leon-anuncia-que-este-fin-de-semana-puede-alcanzarse-un-record-de-calor-en-mayo-89794",
+      "https://es.wikipedia.org/wiki/Autilla_del_Pino",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain",
+      "https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/OPERA_RADARS_DB.json"
+    ]
+  },
+  "esccd": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": "2026",
+    "towerM": 45,
+    "photo": null,
+    "sources": [
+      "https://repositorio.aemet.es/bitstream/20.500.11765/16118/1/07%20CORPORA%20Newsletter%20n%2007%20julio%20agosto%2024.pdf",
+      "https://mptmd.gob.es/en/portal/delegaciones_gobierno/delegaciones/galicia/actualidad/2024/09/2024_09_20_01",
+      "https://x.com/lavozdegalicia/status/2030573821665681530",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain"
+    ]
+  },
+  "esclg": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": null,
+    "towerM": 13,
+    "photo": null,
+    "sources": [
+      "https://x.com/AEMET_Esp/status/1804190661295390930",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain",
+      "https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/OPERA_RADARS_DB.json",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "esftn": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": "2026",
+    "towerM": 13,
+    "photo": null,
+    "sources": [
+      "https://m.murciatoday.com/new-weather-radar-will-deliver-earlier-and-more-accurate-storm-warnings-across-the-region-of-murcia_1000262676-a.html",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain",
+      "https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/OPERA_RADARS_DB.json",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "esgld": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": "2025",
+    "towerM": 13,
+    "photo": null,
+    "sources": [
+      "https://x.com/rainalarm/status/1975827655241916498",
+      "https://ca.wikipedia.org/wiki/Puig_d%27Agulles",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "esgrm": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": "2026",
+    "towerM": 14,
+    "photo": null,
+    "sources": [
+      "https://www.aemet.es/es/noticias/2026/01/radar_guadramiro",
+      "https://www.santamartadetormes.es/pics/secciones/la-gaceta-21042026-14.pdf",
+      "https://www.miteco.gob.es/content/dam/miteco/es/agua/formacion/02_radares_aemet_tcm30-561569.pdf",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain"
+    ]
+  },
+  "esllm": {
+    "operator": "AEMET",
+    "system": "Vaisala",
+    "band": "C",
+    "dualPol": true,
+    "since": null,
+    "towerM": 13,
+    "photo": null,
+    "sources": [
+      "https://www.aemet.es/es/noticias/2007/20071226",
+      "https://www.menorca.info/menorca/local/2025/04/17/2368069/tres-meses-radar-meteorologia-cubre-toda-menorca-asi-afecta-prevision-del-tiempo.html",
+      "https://www.arabalears.cat/societat/aixi-sera-nou-radar-l-aemet-balears_1_5271578.html",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "esnjr": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": null,
+    "towerM": 13,
+    "photo": null,
+    "sources": [
+      "https://x.com/MeteoSE/status/1962602479213858964",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain",
+      "https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/OPERA_RADARS_DB.json",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "espdg": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": null,
+    "towerM": 13,
+    "photo": null,
+    "sources": [
+      "https://aemetblog.es/2023/03/26/el-radar-meteorologico-y-sus-potenciales-aplicaciones-en-la-estimacion-y-pronostico-de-la-precipitacion-convectiva-parte-ii/",
+      "https://es.wikipedia.org/wiki/Sierra_de_Alcubierre",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "essft": {
+    "operator": "AEMET",
+    "system": "Vaisala",
+    "band": "C",
+    "dualPol": true,
+    "since": "2025",
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "https://x.com/rainalarm/status/1975827655241916498",
+      "https://www.grada.es/caceres-acoge-la-celebracion-del-dia-meteorologico-mundial-con-protagonismo-para-la-observacion-y-la-prediccion-del-tiempo/sociedad/",
+      "https://es.wikipedia.org/wiki/Sierra_de_Fuentes",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain"
+    ]
+  },
+  "essls": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": "2026",
+    "towerM": 13,
+    "photo": null,
+    "sources": [
+      "https://x.com/AEMET_Asturias/status/2043730469246603447",
+      "https://x.com/AEMET_Asturias/status/2054854338179223990",
+      "https://www.mendikat.net/mount/aguion-asturias-espana/17629",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "essse": {
+    "operator": "AEMET",
+    "system": "Ericsson",
+    "band": "C",
+    "dualPol": false,
+    "since": "1993",
+    "towerM": 49,
+    "photo": null,
+    "sources": [
+      "https://www.aemet.es/es/noticias/2025/10/radar_pais_vasco",
+      "https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/OPERA_RADARS_DB.json",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  },
+  "estjv": {
+    "operator": "AEMET",
+    "system": "Vaisala WRM200",
+    "band": "C",
+    "dualPol": true,
+    "since": "2025",
+    "towerM": 13,
+    "photo": null,
+    "sources": [
+      "https://x.com/AEMET_Madrid/status/1975943668713320483",
+      "https://x.com/rainalarm/status/1975827655241916498",
+      "https://es.wikipedia.org/wiki/Cerro_de_los_Batallones_(yacimiento)",
+      "https://www.vaisala.com/en/press-releases/2024-05/vaisala-selected-deliver-18-weather-radars-state-meteorological-agency-spain",
+      "https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/OPERA_RADARS_DB.json",
+      "https://wrd.mgm.gov.tr/Radar/List"
+    ]
+  }
+}

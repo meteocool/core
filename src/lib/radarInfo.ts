@@ -116,6 +116,8 @@ const SOURCE_NAMES: Array<[RegExp, string]> = [
   [/(^|\.)geosphere\.at$/, "GeoSphere Austria"],
   [/(^|\.)meteopress\.com$/, "Meteopress"],
   [/(^|\.)meteoromania\.ro$/, "ANM"],
+  [/(^|\.)(aemet|aemetblog)\.es$/, "AEMET"],
+  [/(^|\.)vaisala\.com$/, "Vaisala"],
   [/(^|\.)ted\.europa\.eu$/, "EU tenders (TED)"],
   [/(^|\.)wikidata\.org$/, "Wikidata"],
   [/(^|\.)commons\.wikimedia\.org$/, "Wikimedia Commons"],
