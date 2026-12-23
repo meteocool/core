@@ -58,6 +58,7 @@ const ICELANDIC = { rangeKm: 240 };
 const MALTESE = { lowestDeg: 0.0, rangeKm: 200 };
 // Austria's one radar looks down from the Hochficht at -0.2 degrees.
 const AUSTRIAN = { lowestDeg: -0.2, rangeKm: 200 };
+const ROMANIAN = { lowestDeg: 0.5, rangeKm: 230 };
 // Every WSR-88D's lowest tilt, read to 250 km as Europe's are; the mosaic the map draws reaches further.
 const NEXRAD = { lowestDeg: 0.5, rangeKm: 250 };
 
@@ -220,6 +221,14 @@ export const RADAR_SITES: Record<string, RadarSite> = {
   mtgud: { name: "Gudja", lat: 35.852778, lon: 14.474722, heightM: 100.0, ...MALTESE },
 
   athof: { name: "Hochficht", lat: 48.73688, lon: 13.92089, heightM: 1333.0, ...AUSTRIAN },
+
+  robar: { name: "Bârnova", lat: 47.011836, lon: 27.582546, heightM: 454.0, ...ROMANIAN },
+  robob: { name: "Bobohalma", lat: 46.360216, lon: 24.225228, heightM: 567.0, ...ROMANIAN },
+  robuc: { name: "București", lat: 44.512667, lon: 26.077346, heightM: 133.0, ...ROMANIAN },
+  rocra: { name: "Craiova", lat: 44.310293, lon: 23.86743, heightM: 218.0, ...ROMANIAN },
+  romed: { name: "Medgidia", lat: 44.243359, lon: 28.250585, heightM: 112.0, ...ROMANIAN },
+  roora: { name: "Oradea", lat: 47.092181, lon: 21.942893, heightM: 246.0, ...ROMANIAN },
+  rotim: { name: "Timișoara", lat: 45.77174, lon: 21.257725, heightM: 145.0, ...ROMANIAN },
 
   ...NEXRAD_SITES,
 };

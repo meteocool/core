@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  ATTRIBUTION_ORDER, blitzortungAttribution, chmiAttribution, dhmzAttribution, dmiAttribution, dwdAttribution,
-  fmiAttribution, geosphereAttribution, hungaroMetAttribution, icelandicMetAttribution, imgwAttribution,
-  imprintAttribution, kaurAttribution, knmiAttribution, lhmtAttribution, maltaMetAttribution, metEireannAttribution,
-  meteoSwissAttribution, metNorwayAttribution, noaaAttribution, orderAttributions, osmAttribution,
-  protomapsAttribution, rmiVmmAttribution, satelliteAttribution, shmuAttribution, smhiAttribution,
+  anmAttribution, ATTRIBUTION_ORDER, blitzortungAttribution, chmiAttribution, dhmzAttribution, dmiAttribution,
+  dwdAttribution, fmiAttribution, geosphereAttribution, hungaroMetAttribution, icelandicMetAttribution,
+  imgwAttribution, imprintAttribution, kaurAttribution, knmiAttribution, lhmtAttribution, maltaMetAttribution,
+  metEireannAttribution, meteoSwissAttribution, metNorwayAttribution, noaaAttribution, orderAttributions,
+  osmAttribution, protomapsAttribution, rmiVmmAttribution, satelliteAttribution, shmuAttribution, smhiAttribution,
 } from "../../src/layers/attributions.ts";
 
 /**
@@ -157,10 +157,18 @@ test("Austria's entry names the weather service and the radar's maker, and links
   assert.match(austria, /Modified/);
 });
 
-test("Hungary, Iceland, Malta and Austria are credited after MET Norway and before NOAA", () => {
+test("Romania's entry names ANM and both ways its data comes, and says it is changed", () => {
+  const romania = radarEntry("Romania");
+  assert.match(romania, /ANM \(Administra&#539;ia Na&#539;ional&#259; de Meteorologie\)/);
+  assert.match(romania, /through EUMETNET's Open Radar Data and ANM's own open data/);
+  assert.match(romania, /CC BY 4\.0/);
+  assert.match(romania, /Modified/);
+});
+
+test("Hungary, Iceland, Malta, Austria and Romania are credited after MET Norway and before NOAA", () => {
   const inOrder = [
     metNorwayAttribution, hungaroMetAttribution, icelandicMetAttribution, maltaMetAttribution, geosphereAttribution,
-    noaaAttribution,
+    anmAttribution, noaaAttribution,
   ];
   assert.deepEqual(orderAttributions(inOrder.toReversed()), inOrder);
 });

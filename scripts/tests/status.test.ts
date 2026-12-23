@@ -235,6 +235,16 @@ test("Austria's radar is on screen over Linz, and neither DWD's nor Czechia's is
   }
 });
 
+test("Romania's radar is on screen from Timișoara to Constanța, and no neighbour's is", () => {
+  for (const [lat, lon] of [[45.75, 21.23], [44.43, 26.1], [44.18, 28.63], [47.16, 27.59]]) {
+    const view: Extent4326 = [lon - 0.2, lat - 0.1, lon + 0.2, lat + 0.1];
+    assert.equal(inView(component("radar", "down", "ro"), view, STATUS_COVERAGE), true, `${lat}, ${lon}`);
+    for (const domain of ["hu", "hr", "sk"]) {
+      assert.equal(inView(component("radar", "down", domain), view, STATUS_COVERAGE), false, `${domain} at ${lat}, ${lon}`);
+    }
+  }
+});
+
 test("a neighbour's radar down at the edge of the screen is no headline", () => {
   // Over 8°E to 10.8°E, Poland's ground is the eastern fifth of it.
   const view: Extent4326 = [6, 48, 10.8, 50];

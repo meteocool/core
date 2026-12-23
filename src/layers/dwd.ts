@@ -18,8 +18,8 @@ import {
   atExclusiveCoverage, beExclusiveCoverage, chExclusiveCoverage, czExclusiveCoverage, dkExclusiveCoverage,
   dwdCoverageInv, dwdRadarExtent, eeExclusiveCoverage, fiExclusiveCoverage, frExclusiveCoverage, hrExclusiveCoverage,
   huExclusiveCoverage, ieExclusiveCoverage, isExclusiveCoverage, ltExclusiveCoverage, mtExclusiveCoverage,
-  nlExclusiveCoverage, noExclusiveCoverage, plExclusiveCoverage, radarCoverageInv, seExclusiveCoverage,
-  skExclusiveCoverage, usExclusiveCoverage, usRadarExtent,
+  nlExclusiveCoverage, noExclusiveCoverage, plExclusiveCoverage, radarCoverageInv, roExclusiveCoverage,
+  seExclusiveCoverage, skExclusiveCoverage, usExclusiveCoverage, usRadarExtent,
 } from "./extents";
 import { nowcastCoverage, onForecastStep, unitedStatesServed } from "../stores";
 import type { CountryNetwork } from "../api/events";
@@ -184,6 +184,7 @@ const NOWCAST_GROUND: Record<CountryNetwork, number[][][]> = {
   is: isExclusiveCoverage,
   mt: mtExclusiveCoverage,
   at: atExclusiveCoverage,
+  ro: roExclusiveCoverage,
   us: usExclusiveCoverage,
 };
 

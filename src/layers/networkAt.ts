@@ -7,8 +7,8 @@ import {
   fiExclusiveCoverage, fiRadarExtent, frExclusiveCoverage, frRadarExtent, hrExclusiveCoverage, hrRadarExtent,
   huExclusiveCoverage, huRadarExtent, ieExclusiveCoverage, ieRadarExtent, isExclusiveCoverage, isRadarExtent,
   ltExclusiveCoverage, ltRadarExtent, mtExclusiveCoverage, mtRadarExtent, nlExclusiveCoverage, nlRadarExtent,
-  noExclusiveCoverage, noRadarExtent, plExclusiveCoverage, plRadarExtent, seExclusiveCoverage, seRadarExtent,
-  skExclusiveCoverage, skRadarExtent, usExclusiveCoverage, usRadarExtent,
+  noExclusiveCoverage, noRadarExtent, plExclusiveCoverage, plRadarExtent, roExclusiveCoverage, roRadarExtent,
+  seExclusiveCoverage, seRadarExtent, skExclusiveCoverage, skRadarExtent, usExclusiveCoverage, usRadarExtent,
 } from "./extents";
 import type { CountryNetwork } from "../api/events";
 
@@ -33,6 +33,7 @@ const COVERAGE: [CountryNetwork, number[][][]][] = [
   ["is", isExclusiveCoverage],
   ["mt", mtExclusiveCoverage],
   ["at", atExclusiveCoverage],
+  ["ro", roExclusiveCoverage],
   ["us", usExclusiveCoverage],
 ];
 
@@ -73,7 +74,7 @@ const EXTENT: Record<CountryNetwork, Extent> = {
   ch: chRadarExtent, fr: frRadarExtent, cz: czRadarExtent, pl: plRadarExtent, be: beRadarExtent, sk: skRadarExtent,
   lt: ltRadarExtent, ee: eeRadarExtent, ie: ieRadarExtent, hr: hrRadarExtent, dk: dkRadarExtent, nl: nlRadarExtent,
   fi: fiRadarExtent, se: seRadarExtent, no: noRadarExtent, hu: huRadarExtent, is: isRadarExtent, mt: mtRadarExtent,
-  at: atRadarExtent,
+  at: atRadarExtent, ro: roRadarExtent,
   us: usRadarExtent,
 };
 

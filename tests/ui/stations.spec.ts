@@ -340,7 +340,7 @@ test("the picker floats over the player, which does not grow, and what stacks ov
 
 test("the picker stands on a notice strip over the player", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("layerStations", "true"));
-  await openRadar(page, "/?layer=radar&latLonZ=44.43000,26.10000,11.00");
+  await openRadar(page, "/?layer=radar&latLonZ=37.98000,23.73000,10.00");
   const pill = page.locator(".stationPicker");
   await settled(pill);
   const strip = page.locator(".strip-dock");

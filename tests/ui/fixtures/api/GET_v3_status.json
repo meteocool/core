@@ -126,6 +126,12 @@
     "newest": 1795622248
    },
    {
+    "kind": "radar",
+    "domain": "ro",
+    "state": "ok",
+    "newest": 1795622248
+   },
+   {
     "kind": "forecast",
     "domain": "de",
     "state": "ok",

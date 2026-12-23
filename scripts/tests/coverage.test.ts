@@ -13,9 +13,9 @@ import {
   huRadarExtent, ieBordersNearDwd, ieExclusiveCoverage, ieRadarExtent, isBordersNearDwd, isExclusiveCoverage,
   isRadarExtent, ltBordersNearDwd, ltExclusiveCoverage, ltRadarExtent, mtBordersNearDwd, mtExclusiveCoverage,
   mtRadarExtent, nlBordersNearDwd, nlExclusiveCoverage, nlRadarExtent, noBordersNearDwd, noExclusiveCoverage,
-  noRadarExtent, plBordersNearDwd, plExclusiveCoverage, plRadarExtent, radarCoverageInv, seBordersNearDwd,
-  seExclusiveCoverage, seRadarExtent, skBordersNearDwd, skExclusiveCoverage, skRadarExtent, usBordersNearDwd,
-  usExclusiveCoverage, usRadarExtent,
+  noRadarExtent, plBordersNearDwd, plExclusiveCoverage, plRadarExtent, radarCoverageInv, roBordersNearDwd,
+  roExclusiveCoverage, roRadarExtent, seBordersNearDwd, seExclusiveCoverage, seRadarExtent, skBordersNearDwd,
+  skExclusiveCoverage, skRadarExtent, usBordersNearDwd, usExclusiveCoverage, usRadarExtent,
 } from "../../src/layers/extents.ts";
 
 /**
@@ -42,6 +42,7 @@ const NETWORKS = [
   { code: "is", extent: isRadarExtent, coverage: isExclusiveCoverage, hole: isBordersNearDwd },
   { code: "mt", extent: mtRadarExtent, coverage: mtExclusiveCoverage, hole: mtBordersNearDwd },
   { code: "at", extent: atRadarExtent, coverage: atExclusiveCoverage, hole: atBordersNearDwd },
+  { code: "ro", extent: roRadarExtent, coverage: roExclusiveCoverage, hole: roBordersNearDwd },
   { code: "us", extent: usRadarExtent, coverage: usExclusiveCoverage, hole: usBordersNearDwd },
 ];
 
@@ -134,7 +135,8 @@ test("the wash is open over every network's radars and drawn where none reaches"
     Munich: at(48.14, 11.58), Dublin: at(53.35, -6.26), Belfast: at(54.60, -5.93), Amsterdam: at(52.37, 4.90),
     Copenhagen: at(55.68, 12.57), Helsinki: at(60.17, 24.94), Tromsø: at(69.65, 18.96), Riga: at(56.95, 24.11),
     Zagreb: at(45.81, 15.98), Kiruna: at(67.86, 20.23), "the Baltic north-east of Gotland": at(57.68, 20.30),
-    Budapest: at(47.50, 19.04), Linz: at(48.31, 14.29), "the Niedere Tauern": at(47.29, 13.93), "Cluj-Napoca": at(46.77, 23.59),
+    Budapest: at(47.50, 19.04), Linz: at(48.31, 14.29), "the Niedere Tauern": at(47.29, 13.93),
+    Bucharest: at(44.43, 26.10), Sibiu: at(45.80, 24.15), Chișinău: at(47.01, 28.86), Sofia: at(42.70, 23.32),
     Reykjavik: at(64.15, -21.94), Akureyri: at(65.68, -18.09), Höfn: at(64.25, -15.21),
     Valletta: at(35.90, 14.51), Catania: at(37.50, 15.09), Lampedusa: at(35.50, 12.61),
     "New York": at(40.71, -74.01), "Oklahoma City": at(35.47, -97.52), Miami: at(25.76, -80.19),
@@ -144,8 +146,8 @@ test("the wash is open over every network's radars and drawn where none reaches"
   for (const [name, point] of Object.entries(open)) assert.ok(!washed(point), `${name} is washed`);
   const none = {
     Manchester: at(53.48, -2.24), Birmingham: at(52.49, -1.89), Glasgow: at(55.86, -4.25),
-    Bucharest: at(44.43, 26.10), Madrid: at(40.42, -3.70),
-    Sibiu: at(45.80, 24.15), Tórshavn: at(62.01, -6.77), Palermo: at(38.12, 13.36), Tripoli: at(32.89, 13.19),
+    Madrid: at(40.42, -3.70), Odesa: at(46.48, 30.72), Skopje: at(42.00, 21.43),
+    Tórshavn: at(62.01, -6.77), Palermo: at(38.12, 13.36), Tripoli: at(32.89, 13.19),
     // MRMS's grid reaches past its radars' circles, which are all the wash opens.
     "the middle of the Gulf": at(24.63, -87.50), "Mexico City": at(19.43, -99.13), Anchorage: at(61.22, -149.90),
   };

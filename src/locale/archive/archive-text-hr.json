@@ -104,7 +104,7 @@
   "about_lede": "Sve na ovoj stranici dolazi iz jednog otvorenog API-ja, istog iz kojeg čita karta, i vi ga također možete čitati: bez računa, bez ključa, bez naknade. Vrijeme pada na sve nas jednako; njegov zapis treba biti jednako otvoren.",
   "about_keeps": "Što arhiva čuva",
   "about_radar": "Radar, svakih pet minuta",
-  "about_radar_text": "Kompozit reflektivnosti svake radarske mreže na karti, čuvan mjesec dana: Njemačke, Švicarske, Francuske, Češke, Poljske, Belgije, Slovačke, Litve, Estonije, Irske, Hrvatske, Danske, Nizozemske, Finske, Švedske, Norveške, Mađarske, Islanda, Malte, Austrije i Sjedinjenih Država.",
+  "about_radar_text": "Kompozit reflektivnosti svake radarske mreže na karti, čuvan mjesec dana: Njemačke, Švicarske, Francuske, Češke, Poljske, Belgije, Slovačke, Litve, Estonije, Irske, Hrvatske, Danske, Nizozemske, Finske, Švedske, Norveške, Mađarske, Islanda, Malte, Austrije, Rumunjske i Sjedinjenih Država.",
   "about_products": "Napravljeno od radarskih volumena",
   "about_products_text": "U svakom koraku: maksimum u stupcu, visine vrhova jeke na 18, 45 i 50 dBZ, vertikalno integrirana voda i CAPPI na 2, 3, 5 i 8 km.",
   "about_sweeps": "Skeniranja svakog radara napose",

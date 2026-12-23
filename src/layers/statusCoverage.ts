@@ -8,8 +8,8 @@ import {
   huRadarExtent4326, ieExclusiveCoverage, ieRadarExtent4326, isExclusiveCoverage, isRadarExtent4326,
   ltExclusiveCoverage, ltRadarExtent4326, mtExclusiveCoverage, mtRadarExtent4326, nlExclusiveCoverage,
   nlRadarExtent4326, noExclusiveCoverage, noRadarExtent4326, plExclusiveCoverage, plRadarExtent4326,
-  seExclusiveCoverage, seRadarExtent4326, skExclusiveCoverage, skRadarExtent4326, usExclusiveCoverage,
-  usRadarExtent4326,
+  roExclusiveCoverage, roRadarExtent4326, seExclusiveCoverage, seRadarExtent4326, skExclusiveCoverage,
+  skRadarExtent4326, usExclusiveCoverage, usRadarExtent4326,
 } from "./extents";
 import { insideRings, networkAt } from "./networkAt";
 import type { Coverage, DomainCoverage, Extent4326 } from "../lib/status";
@@ -62,6 +62,7 @@ export const STATUS_COVERAGE: Coverage = {
   is: ground(isRadarExtent4326, isExclusiveCoverage),
   mt: ground(mtRadarExtent4326, mtExclusiveCoverage),
   at: ground(atRadarExtent4326, atExclusiveCoverage),
+  ro: ground(roRadarExtent4326, roExclusiveCoverage),
   us: ground(usRadarExtent4326, usExclusiveCoverage),
 };
 
