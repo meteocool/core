@@ -162,3 +162,14 @@ function put(
   out[at + 7] = ageB;
   out[at + 8] = strength;
 }
+
+/**
+ * What a contrail's white is multiplied by under the sun there is: ice in
+ * plain sunlight, so a low sun turns it as gold as the clouds, and dusk takes
+ * its light away. From the light on an aircraft (light.ts `craft`); none of
+ * it changed under the sun everything was painted for.
+ */
+export function trailTint(sun: readonly [number, number, number], sky: readonly [number, number, number]): [number, number, number] {
+  const lit = (at: number) => Math.min(1, 0.6 * sun[at] + 0.4 * sky[at]);
+  return [lit(0), lit(1), lit(2)];
+}

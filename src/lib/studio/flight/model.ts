@@ -297,20 +297,22 @@ function carried(
 /**
  * Every part's place with the gear, the flaps, the spoilers and the
  * controls where `positions` has them, for a frame seen through `modelView`: the
- * model-view it is drawn with, and the light (`light`, in the aircraft's
- * frame) as its own turned normals meet it. Parts where the model has them
- * are left out: they are drawn as the rest is.
+ * model-view it is drawn with, how it has moved in the aircraft's own frame
+ * (`pose`), and the light (`light`, in the aircraft's frame) as its own
+ * turned normals meet it. Parts where the model has them are left out: they
+ * are drawn as the rest is.
  */
 export function posedParts(
   parts: Record<string, ModelPart>, positions: PartPositions, modelView: ArrayLike<number>, light: Vec3,
-): Map<string, { modelView: Float32Array; light: Vec3 }> {
-  const posed = new Map<string, { modelView: Float32Array; light: Vec3 }>();
+): Map<string, PosedPart> {
+  const posed = new Map<string, PosedPart>();
   for (const name of Object.keys(parts)) {
     const pose = carried(parts, name, positions);
     if (!pose) continue;
     const { turn } = pose;
     posed.set(name, {
       modelView: new Float32Array(multiply4(modelView, pose.matrix)),
+      pose: new Float32Array(pose.matrix),
       light: [0, 1, 2].map((i) => turn[0][i] * light[0] + turn[1][i] * light[1] + turn[2][i] * light[2]) as Vec3,
     });
   }
@@ -326,12 +328,21 @@ export function spins(part: ModelPart): boolean {
 const SMEAR_STEP_DEG = 2;
 /** And at most this many copies, however far it turns. */
 const SMEAR_MOST = 16;
+/** How much of what is behind a smear is seen through all of its copies. */
+export const SMEAR_THROUGH = 0.1;
+/** Whether a smear of `span` degrees has all there is of the part in it: a blade's whole share, or a round part, the same all round but for its marks. */
+const evenly = (part: ModelPart, span: number): boolean => part.blades === undefined || span >= 360 / part.blades;
+/** Where no part has moved: columns first. */
+const UNMOVED = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 /**
  * The parts that spin, as the eye sees them while a frame is shown: each
  * drawn several times over, through each of the places it passes through
  * as it turns `sweep` degrees back from where `positions` has it, each copy
  * as opaque as `opacity` says, so that together they are the part's smear.
+ * One that takes in all there is to see of the part is `even`: every copy is
+ * then to be seen as much as every other, or the last drawn, which lies over
+ * the rest, is blades standing in the blur.
  * A fan's no further round than one blade's share, which shows all there is
  * of it (and so never one that seems to stand or turn back); a round part's
  * no further than a whole turn. Over a sweep of under a degree, none; nor
@@ -341,8 +352,8 @@ const SMEAR_MOST = 16;
  */
 export function smearedParts(
   parts: Record<string, ModelPart>, positions: PartPositions, sweep: number, modelView: ArrayLike<number>, light: Vec3,
-): Map<string, { opacity: number; copies: Array<{ modelView: Float32Array; light: Vec3 }> }> {
-  const smeared = new Map<string, { opacity: number; copies: Array<{ modelView: Float32Array; light: Vec3 }> }>();
+): Map<string, { opacity: number; even: boolean; copies: PosedPart[] }> {
+  const smeared = new Map<string, { opacity: number; even: boolean; copies: PosedPart[] }>();
   if (!(sweep >= 1)) return smeared;
   const eye = eyeOf(modelView);
   for (const [name, part] of Object.entries(parts)) {
@@ -351,31 +362,34 @@ export function smearedParts(
     const drive = part.drive ?? "gear";
     const span = Math.min(sweep, 360 / Math.max(part.blades ?? 1, 1));
     const count = Math.min(SMEAR_MOST, Math.max(2, Math.ceil(span / SMEAR_STEP_DEG)));
-    const copies: Array<{ modelView: Float32Array; light: Vec3 }> = [];
+    const copies: PosedPart[] = [];
     for (let i = 0; i < count; i++) {
       const at = { ...positions, [drive]: (positions[drive] ?? 0) - (span * i) / count };
       const pose = carried(parts, name, at);
       const turn = pose?.turn ?? [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
       copies.push({
         modelView: new Float32Array(pose ? multiply4(modelView, pose.matrix) : modelView),
+        pose: new Float32Array(pose?.matrix ?? UNMOVED),
         light: [0, 1, 2].map((k) => turn[0][k] * light[0] + turn[1][k] * light[1] + turn[2][k] * light[2]) as Vec3,
       });
     }
     // Drawn one over another, each lets through what is behind it: as opaque as leaves a tenth of it where all of them are.
-    smeared.set(name, { opacity: 1 - 0.1 ** (1 / count), copies });
+    smeared.set(name, { opacity: 1 - SMEAR_THROUGH ** (1 / count), even: evenly(part, span), copies });
   }
   return smeared;
 }
 
-/** A part where `PartPoser` has it: the model-view it is drawn with, and the light as its own turned normals meet it. */
+/** A part that has moved: the model-view it is drawn with, how it moved in the aircraft's frame, and the light as its own turned normals meet it. */
 export interface PosedPart {
   modelView: Float32Array;
+  pose: Float32Array;
   light: Vec3;
 }
 
-/** A spinning part's smear, as `PartPoser` has it: its first `count` copies, each as opaque as `opacity`. */
+/** A spinning part's smear, as `PartPoser` has it: its first `count` copies, each as opaque as `opacity`, and all to be seen alike where it is `even`. */
 export interface SmearedPart {
   opacity: number;
+  even: boolean;
   count: number;
   copies: PosedPart[];
 }
@@ -402,10 +416,10 @@ export class PartPoser {
   constructor(parts: Record<string, ModelPart>) {
     this.parts = parts;
     this.names = Object.keys(parts);
-    const blank = (): PosedPart => ({ modelView: new Float32Array(16), light: [0, 0, 0] });
+    const blank = (): PosedPart => ({ modelView: new Float32Array(16), pose: new Float32Array(16), light: [0, 0, 0] });
     for (const name of this.names) {
       this.kept.set(name, blank());
-      if (spins(parts[name])) this.smears.set(name, { opacity: 0, count: 0, copies: Array.from({ length: SMEAR_MOST }, blank) });
+      if (spins(parts[name])) this.smears.set(name, { opacity: 0, even: false, count: 0, copies: Array.from({ length: SMEAR_MOST }, blank) });
     }
   }
 
@@ -446,13 +460,15 @@ export class PartPoser {
           placeInto(copy, modelView, matrix, turn, light);
         } else {
           copy.modelView.set(modelView);
+          copy.pose.set(UNMOVED);
           copy.light[0] = light[0];
           copy.light[1] = light[1];
           copy.light[2] = light[2];
         }
       }
       moving[drive] = was;
-      smear.opacity = 1 - 0.1 ** (1 / count);
+      smear.opacity = 1 - SMEAR_THROUGH ** (1 / count);
+      smear.even = evenly(part, span);
       smear.count = count;
       this.smeared.set(name, smear);
     }
@@ -526,6 +542,7 @@ function partPoseInto(part: ModelPart, position: number, matrix: Float64Array, t
 /** A part seen through `modelView`, moved by `matrix` and turned by `turn`, lit from `light`: into `out`. */
 function placeInto(out: PosedPart, modelView: ArrayLike<number>, matrix: Float64Array, turn: Float64Array, light: Readonly<Vec3>): void {
   multiplyInto(out.modelView, modelView, matrix);
+  out.pose.set(matrix);
   for (let i = 0; i < 3; i++) out.light[i] = turn[i] * light[0] + turn[3 + i] * light[1] + turn[6 + i] * light[2];
 }
 
@@ -571,33 +588,41 @@ function eyeOf(m: ArrayLike<number>): Vec3 {
   return inverse.map((row) => -(row[0] * shift[0] + row[1] * shift[1] + row[2] * shift[2]) / det) as Vec3;
 }
 
-/** How fast an aircraft's fans or propellers turn, at idle and at full power, degrees a second. */
+/** How fast an aircraft's fans or propellers turn, at idle and at full power, degrees a second, and how many blades each has. */
 export interface FanSpeeds {
   idle: number;
   full: number;
+  blades: number;
 }
 
-/** The airliner's: a CFM56's N1 at 100 per cent is 5,000 a minute. */
-export const TURBOFAN: FanSpeeds = { idle: 300, full: 30_000 };
-/**
- * And how fast they are shown turning, at most, degrees a second: about as
- * fast as an eye can follow from frame to frame, a blade's share in a few
- * of them. Faster, they are seen smeared instead.
- */
-export const FAN_SHOWN_DEG_S = 360;
+/** The airliner's: a CFM56's N1 at 100 per cent is 5,000 a minute, and it idles at a little over a fifth of that. */
+export const TURBOFAN: FanSpeeds = { idle: 6600, full: 30_000, blades: 18 };
+/** How much of a blade's share of the round a frame may turn a fan by, at most, for the next to show it going on and not back. */
+const FAN_STEP = 0.45;
 /** How long a frame is seen for, seconds: what the fans are smeared over the turning of. */
 export const FAN_EXPOSURE_S = 1 / 60;
 
 /**
  * How fast the fans turn, degrees a second, with the engines' spool where
  * it is (0 idle to 1 full power, as N1 goes) and the engines running as far
- * as `running` says (0 stopped, 1 running). Slowly enough at idle to see
- * the blades go round, and faster each step of power by as much again, to
- * a blur.
+ * as `running` says (0 stopped, 1 running): faster each step of power by as
+ * much again. An airliner's are a blur whenever its engines run; its blades
+ * are seen to go round as an engine starts or winds down.
  */
 export function fanSpeed(spool: number, running = 1, { idle, full }: FanSpeeds = TURBOFAN): number {
   const power = Math.min(Math.max(spool, 0), 1);
   return idle * (full / idle) ** power * Math.min(Math.max(running, 0), 1);
+}
+
+/**
+ * How far fans that turn at `speed` are shown to have turned over a frame of
+ * `dt` seconds, degrees: as far as they do, but where their blades can be
+ * told apart no further than an eye can follow them from this frame to the
+ * next. Once the smear takes in a whole blade's share there are none to tell.
+ */
+export function fanTurn(speed: number, dt: number, blades = TURBOFAN.blades): number {
+  const share = 360 / blades;
+  return speed * FAN_EXPOSURE_S >= share ? speed * dt : Math.min(speed * dt, FAN_STEP * share);
 }
 
 /**

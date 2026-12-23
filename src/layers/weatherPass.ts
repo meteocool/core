@@ -107,8 +107,8 @@ export interface WeatherView {
   afterimage?: number;
   /** How light the sky is, 0 to 1 (lib/studio/flight/glass.ts): the cloud round the eye is a storm's grey, not white, where it is dark. All of it where not said. */
   sky?: number;
-  /** Condensation trails: where each begins, in the aircraft's frame, and how much of one there is, 0 to 1. */
-  trails: { from: Vec3[]; strength: number };
+  /** Condensation trails: where each begins, in the aircraft's frame, how much of one there is, 0 to 1, and what the sun there is makes of their white. */
+  trails: { from: Vec3[]; strength: number; tint: Vec3 };
   /** The aircraft's own lights in the dark (lib/studio/flight/aircraftLights.ts), lighting the cloud and the rain round it; none where not said. */
   lamps?: LampsInCloud;
 }
@@ -372,11 +372,12 @@ precision highp float;
 in float vAcross;
 in float vAlong;
 uniform float uStrength;
+uniform vec3 uTint;
 out vec4 colour;
 void main() {
   // Nothing right at the engine, where the exhaust has not yet frozen; then white, thinning away.
   float alpha = uStrength * 0.9 * smoothstep(0.02, 0.07, vAlong) * pow(max(1.0 - vAlong, 0.0), 1.2) * (1.0 - vAcross * vAcross);
-  colour = vec4(vec3(0.97, 0.98, 1.0) * alpha, alpha);
+  colour = vec4(vec3(0.97, 0.98, 1.0) * uTint * alpha, alpha);
 }`;
 
 /** One triangle over the whole picture. */
@@ -642,6 +643,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
         gl.uniform1f(uniform(trail, "uLength"), TRAIL_M);
         gl.uniform1f(uniform(trail, "uTime"), (view.travel[0] / -200) % 1000);
         gl.uniform1f(uniform(trail, "uStrength"), Math.min(view.trails.strength, 1));
+        gl.uniform3f(uniform(trail, "uTint"), ...view.trails.tint);
         for (const from of view.trails.from) {
           gl.uniform3f(uniform(trail, "uFrom"), ...from);
           gl.drawArrays(gl.TRIANGLES, 0, TRAIL_STRETCHES * 6);

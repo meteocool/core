@@ -264,6 +264,9 @@ export interface CloudDeck {
   ashM: number;
   /** What its sources' licences ask to be shown wherever it is drawn. */
   credit: string;
+  /** What its tops were read from, as the listing names it (lib/studio/flight/satellites.ts), and when the satellite saw them, unix seconds. */
+  source?: string;
+  seenAt?: number;
 }
 
 /**

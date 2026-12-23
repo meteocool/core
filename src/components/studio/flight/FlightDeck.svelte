@@ -7,8 +7,9 @@
  * cockpit round the eye, or all of it from outside. This is what goes over
  * that: a few readouts in the corners, the warnings, the keys, and the
  * surface the mouse turns the eye by. V steps through the cockpit, the view
- * from outside, and a clean one with no aircraft and nothing over it, for
- * footage.
+ * from outside, and a clean one with no aircraft and next to nothing over
+ * it: the pins of the storms, the clouds and the other aircraft, which can
+ * be picked there as anywhere, and a faint way to the settings.
  *
  * The cockpit's screens and lights are drawn here (cockpitScreens.ts), each
  * onto a canvas that the map stretches over its place on the model.
@@ -42,26 +43,30 @@ import FlightProfile from "./FlightProfile.svelte";
 import CloudCard from "./CloudCard.svelte";
 import PauseBanner from "./PauseBanner.svelte";
 import CloseDisc from "../../CloseDisc.svelte";
+import logo from "../../../assets/logo.svg";
 import Segmented from "../../Segmented.svelte";
 import type { InspectMode } from "../../../lib/studio/director";
 import { FEET, KNOTS, radarColour } from "./instruments";
 import { CockpitScreens } from "./cockpitScreens";
 import { cloudsTime } from "../../../stores";
 import { MARKS_SHOWN } from "../../../lib/studio/flight/marks";
+import { CLOUD_MARKS_SHOWN, cloudName } from "../../../lib/studio/flight/cloudMarks";
+import { CLOUD_SORTS } from "../../../lib/studio/flight/cloudPick";
 import { overCloseUp } from "../../../lib/studio/flight/airspace/shared";
 import { RAYS_MOST } from "../../../lib/studio/flight/radarRays";
+import type { Box } from "../../../lib/studio/flight/boxes";
 import { drawRays } from "./rays";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
 import { kindOf, masterLights } from "../../../lib/studio/flight/alarms";
 import type { CockpitPick } from "../../../lib/studio/flight/cockpit";
-import type { PickedCloud } from "../../../lib/studio/flight/cloudPick";
+import type { SeenCloud } from "../../../lib/studio/flight/cloudPick";
 import { flightStatus, studioFlightOnly } from "../../../lib/studio/store";
 import { fullscreen, fullscreenSupported } from "../../../lib/fullscreen";
 import { shareAvailable, shareIcon } from "../../../lib/shareSupport";
 import { flightMuted } from "../../../lib/studio/flight/sound";
 import MusicIcon from "./MusicIcon.svelte";
 import { touchCapable, touchControls } from "../../../lib/studio/flight/touch";
-import { frameDelta, pointWithin } from "../../../lib/sideways";
+import { frameBox, frameDelta, pointWithin } from "../../../lib/sideways";
 import { isHandheld } from "../../../lib/gpuBudget";
 import type { BoardDeck } from "./board/meteoairBoard";
 
@@ -95,21 +100,25 @@ let throttle: HTMLOutputElement | null = null;
    out of sight where there is none for it. */
 const MARKS = Array.from({ length: MARKS_SHOWN }, (_unused, index) => index);
 /*
- * What a pilot's card (board/TrafficLabels.svelte) docks clear of: the
- * readouts, the buttons, the cards and the alerts, the bar a storm is looked
- * into with, the chart and the horizon, and under a finger the controls.
+ * What a pilot's card (board/TrafficLabels.svelte) and a cloud's
+ * (CloudCard.svelte) keep clear of: the readouts, the buttons, the cards and
+ * the alerts, the bar a storm is looked into with, the chart and the
+ * horizon, and under a finger the controls.
  */
 const KEEP_CLEAR = [
-  ".readouts > div", ".corner > *", ".muted", ".inspect", ".popups > *", ".landing", ".credits", ".rec",
+  ".readouts > div", ".corner > *", ".muted", ".inspect", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
   ":scope > .flight-minimap", ":scope > .flight-horizon", ":scope > .flight-profile", ".touch .left > *", ".touch .stick", ".touch .strip", ".touch .handle", ".touch .said",
 ].join(", ");
 let marks: Array<HTMLElement | null> = MARKS.map(() => null);
-/* The beams from the radars that saw the storm looked into (./rays.ts), and a label at each radar's end. */
+/* And the satellite's clouds marked in it (lib/studio/flight/cloudMarks.ts), the same way. */
+const CLOUD_MARKS = Array.from({ length: CLOUD_MARKS_SHOWN }, (_unused, index) => index);
+let cloudMarks: Array<HTMLElement | null> = CLOUD_MARKS.map(() => null);
+/* The beams from the radars that saw the storm looked into, or from the satellite that saw the cloud picked (./rays.ts), and a label at each one's far end. */
 let rays: HTMLCanvasElement | null = null;
 const RADARS = Array.from({ length: RAYS_MOST }, (_unused, index) => index);
 let radars: Array<HTMLElement | null> = RADARS.map(() => null);
 let beamsDrawn = false;
-/* Whether the settings' card is up (FlightSettings.svelte). */
+/* Whether the settings are up, docked at the side of the view (FlightSettings.svelte). */
 let settingsOpen = false;
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 /** The ways of looking into a marked storm, as the chooser offers them. */
@@ -142,29 +151,37 @@ const miles = (metres: number) => `${(metres / 1852).toFixed(!flightDeck && metr
 let marksWidth = 0;
 let marksHeight = 0;
 
+/** Put a mark where it is in the view, or out of sight where there is none for it or a picture is over it; false for that. */
+function placeMark(element: HTMLElement, seen: { x: number; y: number; distance: number } | undefined, picked: boolean): boolean {
+  if (!seen || overPicture(seen.x, seen.y, 6, 8, 170, 48, marksWidth, marksHeight)) {
+    if (element.style.opacity !== "0") {
+      element.style.opacity = "0";
+      element.style.pointerEvents = "none";
+    }
+    return false;
+  }
+  element.style.pointerEvents = "auto";
+  element.style.transform = `translate(${(seen.x * marksWidth).toFixed(1)}px, ${(seen.y * marksHeight).toFixed(1)}px)`;
+  // Fainter the further off: the near ones are the ones to read.
+  element.style.opacity = picked ? "1" : (0.92 - 0.5 * Math.min(1, seen.distance / 220_000)).toFixed(2);
+  element.classList.toggle("inspected", picked);
+  return true;
+}
+
+/** A height, metres, as a flight level. */
+const level = (metres: number) => `FL${String(Math.round((metres * FEET) / 1000) * 10).padStart(3, "0")}`;
+
 function drawMarks(telemetry: Telemetry): void {
   marks.forEach((element, index) => {
-    if (!element) return;
     const seen = telemetry.marks[index];
-    if (!seen || overPicture(seen.x, seen.y, 6, 8, 170, 48, marksWidth, marksHeight)) {
-      if (element.style.opacity !== "0") {
-        element.style.opacity = "0";
-        element.style.pointerEvents = "none";
-      }
-      return;
-    }
-    element.style.pointerEvents = "auto";
+    if (!element || !placeMark(element, seen, seen?.inspected)) return;
     const { mark } = seen;
-    element.style.transform = `translate(${(seen.x * marksWidth).toFixed(1)}px, ${(seen.y * marksHeight).toFixed(1)}px)`;
-    // Fainter the further off: the near ones are the ones to read.
-    element.style.opacity = seen.inspected ? "1" : (0.92 - 0.5 * Math.min(1, seen.distance / 220_000)).toFixed(2);
     element.classList.toggle("target", seen.target);
-    element.classList.toggle("inspected", seen.inspected);
     element.style.setProperty("--mark", radarColour(mark.peakDbz) ?? "#fff");
     const [name, detail] = element.querySelectorAll("span");
     write(name as HTMLElement, `${Math.round(mark.peakDbz)} dBZ${mark.hail ? ` · ${hail}` : ""}`);
     const parts = [miles(seen.distance)];
-    if (mark.top !== null) parts.push(`${tops} FL${String(Math.round((mark.top * FEET) / 1000) * 10).padStart(3, "0")}`);
+    if (mark.top !== null) parts.push(`${tops} ${level(mark.top)}`);
     if (mark.strikes) parts.push(`⚡ ${mark.strikes}`);
     if (mark.heading !== null && mark.speed !== null && mark.speed > 1) {
       // A storm is said by where it goes, as its motion on the map is.
@@ -172,23 +189,54 @@ function drawMarks(telemetry: Telemetry): void {
     }
     write(detail as HTMLElement, parts.join(" · "));
   });
+  cloudMarks.forEach((element, index) => {
+    const seen = telemetry.cloudMarks[index];
+    if (!element || !placeMark(element, seen, seen?.picked)) return;
+    const { cloud } = seen.mark;
+    const [name, detail] = element.querySelectorAll("span");
+    write(name as HTMLElement, cloudNames[cloudName(cloud)]);
+    write(detail as HTMLElement, `${miles(seen.distance)}${cloud.topM === null ? "" : ` · ${tops} ${level(cloud.topM)}`}`);
+  });
+}
+
+/** Pick one of the clouds marked, or let go of it: the beam from its satellite comes down to it, and its card is beside it. */
+function pickCloudMark(index: number): void {
+  const seen = pilot.telemetry.cloudMarks[index];
+  const cloud = pilot.pickCloudMark(index);
+  if (!seen || !cloud) {
+    pickedCloud = null;
+    return;
+  }
+  // Under the mark's own two lines, and off them wherever it goes.
+  const [x, y] = [seen.x * marksWidth, seen.y * marksHeight];
+  pickedCloud = { ...cloud, x, y: y + 12, own: { left: x - 12, top: y - 18, width: 160, height: 36 } };
+}
+
+/** The beam to the cloud picked, as boxes along it: what its card keeps off (CloudCard.svelte). */
+function beamBoxes(): Box[] {
+  const { rays: drawn } = pilot.telemetry;
+  if (drawn?.to !== "cloud") return [];
+  return drawn.beams.flatMap(({ runs }) => runs.flat()).map(({ x, y }) => ({ left: x * marksWidth - 4, top: y * marksHeight - 4, width: 8, height: 8 }));
 }
 
 /**
- * The beams to the storm looked into, and the radars' names at their far
- * ends. The beams end on the storm's diamond, which is measured off its
- * label rather than worked out, since the label's layout puts it there.
+ * The beams to the storm looked into or the cloud picked, and the names of
+ * the radars or the satellite at their far ends. The beams end on the mark's
+ * own shape, which is measured off its label rather than worked out, since
+ * the label's layout puts it there.
  */
 function drawBeams(telemetry: Telemetry): void {
-  // Nothing to do while no storm is looked into, once the last beams have been cleared away.
+  // Nothing to do while nothing is looked into, once the last beams have been cleared away.
   if (!rays || (!telemetry.rays && !beamsDrawn)) return;
   beamsDrawn = telemetry.rays !== null;
   // Out of the page while it is empty: a canvas the size of the view is laid over the map every frame, drawn on or not.
   rays.hidden = !beamsDrawn;
-  const box = rays.getBoundingClientRect();
-  const index = telemetry.marks.findIndex((seen) => seen.inspected);
-  const seen = telemetry.marks[index];
-  const shape = index >= 0 ? marks[index]?.querySelector("i")?.getBoundingClientRect() : null;
+  const box = frameBox(rays);
+  const toCloud = telemetry.rays?.to === "cloud";
+  const index = toCloud ? telemetry.cloudMarks.findIndex((one) => one.picked) : telemetry.marks.findIndex((one) => one.inspected);
+  const seen = (toCloud ? telemetry.cloudMarks : telemetry.marks)[index];
+  const point = index >= 0 ? (toCloud ? cloudMarks : marks)[index]?.querySelector("i") : null;
+  const shape = point ? frameBox(point) : null;
   const diamond = shape ? { x: shape.left + shape.width / 2 - box.left, y: shape.top + shape.height / 2 - box.top } : null;
   const anchor = seen ? { x: seen.x * box.width, y: seen.y * box.height } : null;
   drawRays(rays, telemetry.rays, telemetry.time, diamond, anchor);
@@ -206,12 +254,14 @@ function drawBeams(telemetry: Telemetry): void {
       if (element.style.opacity !== "0") element.style.opacity = "0";
       return;
     }
-    element.style.opacity = (0.55 + 0.45 * beam.radar.strength).toFixed(2);
+    const { from } = beam;
+    element.style.opacity = (0.55 + 0.45 * from.strength).toFixed(2);
     element.style.transform = `translate(${(beam.dish.x * box.width).toFixed(1)}px, ${(beam.dish.y * box.height).toFixed(1)}px)`;
     const [name, detail] = element.querySelectorAll("span");
-    write(name as HTMLElement, beam.radar.name);
-    const level = String(Math.round((beam.radar.beamKm * 1000 * FEET) / 1000) * 10).padStart(3, "0");
-    write(detail as HTMLElement, rayDetail(Math.round((beam.radar.distanceKm * 1000) / 1852), `FL${level}`));
+    write(name as HTMLElement, from.name);
+    write(detail as HTMLElement, "beamKm" in from
+      ? rayDetail(Math.round((from.distanceKm * 1000) / 1852), level(from.beamKm * 1000))
+      : satelliteDetail(points.format(from.distanceKm), Math.round(from.elevation)));
   });
 }
 
@@ -321,8 +371,8 @@ $: cornerRoom = Math.max(cornerWidth, outWidth) + 10;
  * speed on the left and the altitude between it and the buttons where they
  * fit side by side; in a narrower window the altitude under the buttons,
  * and in one narrower still the speed as well. The cards (the board, the
- * settings, the keys) and the alerts under them stand in the middle, as
- * high as they can without covering any of those.
+ * keys) and the alerts under them stand in the middle, as high as they can
+ * without covering any of those.
  */
 const EDGE = 16;
 const ROW = 14;
@@ -337,6 +387,8 @@ let neWidth = 0;
 let neHeight = 0;
 /* The readouts under the buttons, under a finger: the weather ahead stops short of them, however much they say. */
 let seWidth = 168;
+let seHeight = 0;
+let faintHeight = 0;
 let popupsWidth = 0;
 let mutedWidth = 0;
 let mutedHeight = 0;
@@ -357,6 +409,11 @@ $: popupsTop = status.view === "clean" ? POPUPS_TOP : [
 ].reduce((top, [left, right, bottom]) => (
   left < (deckWidth + popupsWidth) / 2 + GAP && right > (deckWidth - popupsWidth) / 2 - GAP ? Math.max(top, bottom + GAP) : top
 ), POPUPS_TOP);
+/* The settings, docked on the right: under the buttons and what is under those, down to the readouts at the foot. */
+$: clean = status.view === "clean";
+$: dockTop = clean ? ROW + faintHeight + GAP
+  : Math.max(rowBottom, neBeside ? 0 : neTop + neHeight + GAP, $flightMuted ? mutedTop + mutedHeight + GAP : 0);
+$: dockFoot = clean ? 32 : 32 + seHeight + GAP;
 let sidesObserver: ResizeObserver | null = null;
 onMount(() => {
   measureSides();
@@ -399,6 +456,12 @@ $: tops = $_("studio.flight.mark.tops");
 function rayDetail(distance: number, level: string): string {
   return $_("studio.flight.ray.detail", { values: { distance, level } });
 }
+/* And where the satellite that saw a cloud is: how far from it, and how high in its sky. */
+function satelliteDetail(distance: string, elevation: number): string {
+  return $_("studio.flight.ray.satellite", { values: { distance, elevation } });
+}
+/* What each sort of cloud is called, looked up once and not by a frame. */
+$: cloudNames = Object.fromEntries([...CLOUD_SORTS.map((sort) => [sort, $_(`studio.flight.cloud.sort.${sort}`)]), ["thick", $_("studio.flight.cloud.thick")]]);
 
 /** Write a text only when it changed: most frames it has not. */
 function write(element: HTMLElement | null, value: string): void {
@@ -408,6 +471,8 @@ function write(element: HTMLElement | null, value: string): void {
 function frame(telemetry: Telemetry): void {
   const { state } = telemetry;
   if (fade) fade.style.opacity = String(telemetry.fade);
+  drawMarks(telemetry);
+  drawBeams(telemetry);
   if (status.view === "clean") return;
   if (status.view === "cockpit") cockpit?.draw(telemetry, { status, scan: $cloudsTime.shown ?? $cloudsTime.newest, brakes: pilot.brakes, others: board?.traffic?.traffic.list, colormap: $radarColormap, radarTiles });
   write(throttle, `${Math.round(state.throttle * 100)}%`);
@@ -441,8 +506,6 @@ function frame(telemetry: Telemetry): void {
   write(readouts.air, `${Math.round(telemetry.temperature)} °C${Math.abs(draft) >= 300 ? ` · ${draft > 0 ? "↑" : "↓"} ${Math.abs(draft)} fpm` : ""}`);
   // How fast the flight is drawn, and at what share of its sharpness where it has had to give some up.
   write(readouts.frames, `${Math.round(telemetry.fps)} fps${telemetry.quality < 0.99 ? ` · ${Math.round(telemetry.quality * 100)}%` : ""}`);
-  drawMarks(telemetry);
-  drawBeams(telemetry);
   minimap?.draw(telemetry);
   horizon?.draw(telemetry);
   profile?.draw(telemetry);
@@ -467,9 +530,13 @@ let pointer: { x: number; y: number } | null = null;
 let over: CockpitPick | null = null;
 let note: HTMLElement | null = null;
 /** The satellite's cloud last clicked on, and where in the view: its card (CloudCard.svelte). */
-let pickedCloud: (PickedCloud & { x: number; y: number }) | null = null;
-/* The clean view has no card, and one left from before it would come back over another sky. */
-$: if (status.view === "clean") pickedCloud = null;
+let pickedCloud: (SeenCloud & { x: number; y: number; own: Box }) | null = null;
+/* Seen from elsewhere the cloud is not where it was clicked: the card goes with the view. */
+$: dropCard(status.view);
+function dropCard(_view: typeof status.view): void {
+  pickedCloud = null;
+  pilot.letGoOfCloud();
+}
 /** A press that goes no further than this is a click, CSS pixels. */
 const CLICK_PX = 4;
 
@@ -516,8 +583,8 @@ function pointerup(event: PointerEvent): void {
   if (press?.holding) pilot.release();
   else if (press && !turning && press.moved <= CLICK_PX && event.type === "pointerup") {
     pilot.press(press.x, press.y);
-    const cloud = pilot.cloudAt(press.x, press.y);
-    pickedCloud = cloud && { ...cloud, x: press.x, y: press.y };
+    const cloud = pilot.pickCloudAt(press.x, press.y);
+    pickedCloud = cloud && { ...cloud, x: press.x, y: press.y, own: { left: press.x - 8, top: press.y - 8, width: 16, height: 16 } };
   }
   turning = false;
   // A finger lifted is over nothing; a mouse is still where it was.
@@ -622,9 +689,12 @@ const WARNINGS = {
 } as const;
 </script>
 
-<div class="flight-deck view-{status.view}" class:inspecting={status.inspecting !== null} class:cutting={(status.cut !== null || status.peel !== null) && status.view !== "clean"} class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen} class:paused={pauseScreen} class:solid={isHandheld()}
+<div class="flight-deck view-{status.view}"
+  class:inspecting={status.inspecting !== null} class:cutting={status.cut !== null || status.peel !== null}
+  class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen} class:paused={pauseScreen} class:solid={isHandheld()}
   style:--corner-room={`${cornerRoom}px`} style:--nw-top={`${nwTop}px`} style:--ne-top={`${neTop}px`} style:--ne-right={`${neRight}px`}
   style:--se-width={`${seWidth}px`} style:--muted-top={`${mutedTop}px`} style:--popups-top={`${popupsTop}px`}
+  style:--dock-top={`${dockTop}px`} style:--dock-foot={`${dockFoot}px`}
   bind:this={deck} bind:clientWidth={deckWidth} aria-label={$_("studio.flight.aria")} role="region">
   <!-- Measures the strips a notch or an island cuts off either side (`sides`). -->
   <div class="inset-probe" aria-hidden="true" bind:this={insetProbe}></div>
@@ -644,23 +714,27 @@ const WARNINGS = {
   <!-- What the mouse is over on the flight deck, from the seat: written and placed as it moves (`say`). -->
   <p class="hand-note" bind:this={note} role="tooltip" hidden><b></b><span></span></p>
 
+  <div class="marks" bind:clientWidth={marksWidth} bind:clientHeight={marksHeight}>
+    <!-- Drawn every frame, and nothing to point at: what is under it is the storms' marks and the map. -->
+    <canvas class="rays" bind:this={rays} aria-hidden="true" hidden></canvas>
+    {#each RADARS as index (index)}
+      <div class="radar" bind:this={radars[index]} aria-hidden="true"><i></i><span></span><span></span></div>
+    {/each}
+    {#each CLOUD_MARKS as index (index)}
+      <button type="button" class="mark cloud" tabindex="-1" title={$_("studio.flight.cloud.mark_title")}
+        bind:this={cloudMarks[index]} on:click={() => pickCloudMark(index)}><i></i><span></span><span></span></button>
+    {/each}
+    {#each MARKS as index (index)}
+      <button type="button" class="mark" tabindex="-1" title={$_("studio.flight.inspect.mark_title")}
+        bind:this={marks[index]} on:click={() => pilot.inspect(index)}><i></i><span></span><span></span></button>
+    {/each}
+  </div>
+  {#if board}
+    <!-- The callsigns over the other aircraft near, from the board's airspace. -->
+    <svelte:component this={board.Labels} {board} {pilot} keepClear={KEEP_CLEAR} />
+  {/if}
+  <CloudCard picked={pickedCloud} keepClear={KEEP_CLEAR} beam={beamBoxes} close={() => { pickedCloud = null; pilot.letGoOfCloud(); }} />
   {#if status.view !== "clean"}
-    <div class="marks" bind:clientWidth={marksWidth} bind:clientHeight={marksHeight}>
-      <!-- Drawn every frame, and nothing to point at: what is under it is the storms' marks and the map. -->
-      <canvas class="rays" bind:this={rays} aria-hidden="true" hidden></canvas>
-      {#each RADARS as index (index)}
-        <div class="radar" bind:this={radars[index]} aria-hidden="true"><i></i><span></span><span></span></div>
-      {/each}
-      {#each MARKS as index (index)}
-        <button type="button" class="mark" tabindex="-1" title={$_("studio.flight.inspect.mark_title")}
-          bind:this={marks[index]} on:click={() => pilot.inspect(index)}><i></i><span></span><span></span></button>
-      {/each}
-    </div>
-    {#if board}
-      <!-- The callsigns over the other aircraft near, from the board's airspace. -->
-      <svelte:component this={board.Labels} {board} {pilot} keepClear={KEEP_CLEAR} />
-    {/if}
-    <CloudCard picked={pickedCloud} close={() => { pickedCloud = null; }} />
     <dl class="readouts">
       <div class="corner-nw" bind:clientWidth={nwWidth} bind:clientHeight={nwHeight}>
         <dt>{$_("studio.flight.readout.speed")}</dt><dd bind:this={readouts.speed}></dd>
@@ -681,7 +755,7 @@ const WARNINGS = {
         <dt>{$_("studio.flight.readout.air")}</dt><dd bind:this={readouts.air}></dd>
         <dt>{$_("studio.flight.readout.frames")}</dt><dd bind:this={readouts.frames}></dd>
       </div>
-      <div class="corner-se" bind:clientWidth={seWidth}>
+      <div class="corner-se" bind:clientWidth={seWidth} bind:clientHeight={seHeight}>
         <dt>{$_("studio.flight.readout.target")}</dt><dd bind:this={readouts.target}></dd>
         <!-- The nearest airport and the runway to land on: how far, and which way. Hidden, not gone, as the height over the ground is. -->
         <dt hidden={!airportKnown}>{$_("studio.flight.readout.airport")}</dt>
@@ -782,10 +856,18 @@ const WARNINGS = {
       </button>
     </div>
   {/if}
+  {#if status.view === "clean"}
+    <!-- All there is of the deck here, and hardly seen: the way to the settings, and whose view it is. -->
+    <button type="button" class="faint to-settings" tabindex="-1" bind:clientHeight={faintHeight} on:click={() => { settingsOpen = !settingsOpen; }}
+      title={$_("studio.flight.settings.title")} aria-label={$_("studio.flight.settings.title")} aria-pressed={settingsOpen}>
+      <Icon icon={faGear} />
+    </button>
+    <span class="faint brand"><img src={logo} alt="" />meteocool</span>
+  {/if}
   {#if $flightMuted && status.view !== "clean"}
     <span class="muted" bind:clientWidth={mutedWidth} bind:clientHeight={mutedHeight} title={$_("studio.flight.muted_title")}><MusicIcon off /> {$_("studio.flight.muted")}</span>
   {/if}
-  {#if status.inspecting && status.view !== "clean"}
+  {#if status.inspecting}
     <div class="inspect glass glass-pill" class:cutting={status.cut !== null || status.peel !== null} role="group" aria-label={$_("studio.flight.inspect.title")}>
       <div class="modes">
         <Segmented label={$_("studio.flight.inspect.title")}
@@ -833,9 +915,6 @@ const WARNINGS = {
     {#if board && status.view !== "clean"}
       <!-- The day's board, on a card from the board's readout. -->
       <svelte:component this={board.Card} {board} />
-    {/if}
-    {#if settingsOpen && status.view !== "clean"}
-      <FlightSettings close={() => { settingsOpen = false; }} />
     {/if}
     {#if status.keys && status.view !== "clean" && !$touchControls}
       <!-- Under a finger, shown on the controls themselves instead (TouchControls.svelte). -->
@@ -886,6 +965,10 @@ const WARNINGS = {
       <svelte:component this={board.Check} {board} />
     {/if}
   </div>
+  {#if settingsOpen}
+    <!-- At the side, in every view: what they change is seen beside them. -->
+    <FlightSettings close={() => { settingsOpen = false; }} />
+  {/if}
   {#if status.leaving}
     <!-- Asked before a flight ends: Escape alone does not end one. -->
     <div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="flight-leave-title">
@@ -1221,6 +1304,47 @@ const WARNINGS = {
   }
   .mark:hover i, .mark.inspected i { background: color-mix(in srgb, var(--mark, #fff) 55%, transparent); }
   .mark.inspected i { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35), 0 0 3px rgba(0, 0, 0, 0.7); }
+  /* A cloud the satellite saw, no storm: a ring, not a diamond, and its stem from its foot. */
+  .mark.cloud i { border-radius: 50%; }
+  .mark.cloud i::after { left: calc(50% + 3.5px); top: calc(50% + 3.5px); height: 34px; }
+  /* In the clean view a mark is as little as says what it is; the rest under the pointer, or once it is picked. */
+  .view-clean .mark span { background: none; }
+  .view-clean .mark:not(:hover, .inspected) span:last-child { display: none; }
+  .view-clean .mark:not(:hover, .inspected) span { opacity: 0.8; }
+  /* What else is over it: hardly there until it is looked for. */
+  .faint {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    color: #fff;
+    opacity: 0.32;
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6));
+    transition: opacity 0.2s;
+  }
+  .to-settings {
+    top: calc(max(var(--mc-safe-top), 0px) + 10px);
+    right: max(10px, var(--mc-safe-right));
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 17px;
+    cursor: pointer;
+    pointer-events: auto !important;
+  }
+  .to-settings:is(:hover, :focus-visible, [aria-pressed="true"]) { opacity: 0.9; }
+  .to-settings:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: -4px; }
+  /* As the map's own (Logo.svelte), without its glass. */
+  .brand {
+    bottom: max(14px, var(--mc-safe-bottom));
+    left: max(16px, var(--mc-safe-left));
+    gap: 7px;
+    font: 600 15px/1 var(--mc-font);
+    letter-spacing: -0.01em;
+  }
+  .brand img { width: 22px; height: 22px; }
 
   /* How the storm looked into is opened: a bar at the top, in the middle, large enough to hit while flying. */
   .flight-deck > .inspect {
@@ -1400,8 +1524,16 @@ const WARNINGS = {
   }
   .popups > :global(*) { flex: none; max-width: 100%; }
   .flight-deck:not(.touch) .popups > :global(.board-card) { max-height: calc(100cqh - var(--mc-safe-top) - var(--popups-top, 56px) - 120px); }
-  .flight-deck:not(.touch) .popups > :global(section.settings) { max-height: calc(100cqh - var(--mc-safe-top) - var(--popups-top, 56px) - 24px); }
   .flight-deck.touch .popups { display: contents; }
+  /* The settings, at the right: between the buttons they are opened from and the readouts at the foot (`dockTop`), and most of the view left to see. */
+  .flight-deck > :global(section.settings) {
+    position: absolute;
+    top: calc(var(--mc-safe-top) + var(--dock-top));
+    right: 14px;
+    width: min(320px, calc(100% - 28px));
+    max-height: calc(100% - var(--mc-safe-top) - var(--dock-top) - var(--dock-foot));
+    pointer-events: auto;
+  }
   /* Its top is the touch layout's, as are those for a storm looked into above: in the column, it has none. */
   .alerts {
     top: max(13%, calc(var(--mc-safe-top) + 56px));
@@ -1654,18 +1786,13 @@ const WARNINGS = {
   .flight-deck.touch .muted { display: none; }
   /* Over the strip, opened or not. */
   .flight-deck.touch .landing { bottom: calc(max(14px, var(--mc-safe-bottom)) + 112px); }
-  /* The settings' card between the thumbs, clear of the stick and of the map and the horizon on the left, and scrolled
-     where the screen is too low for all of it above the strip. */
-  .flight-deck.touch .popups > :global(section.settings) {
-    position: absolute;
-    width: min(640px, calc(100% - 28px));
+  /* The settings on the left, over the lever, which stays where it is put: the stick is still there to fly by. */
+  .flight-deck.touch > :global(section.settings) {
     top: calc(var(--deck-top) + 46px);
     right: auto;
-    left: 50%;
-    max-height: calc(100% - var(--deck-top) - 46px - 76px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    transform: translateX(-50%);
+    left: var(--deck-left);
+    width: min(320px, 46%);
+    max-height: calc(100% - var(--deck-top) - 46px - max(10px, var(--mc-safe-bottom)));
   }
   /* The map from outside: under the readouts on the left, over the lever. */
   .flight-deck.touch > :global(.flight-minimap) {
@@ -1723,5 +1850,13 @@ const WARNINGS = {
     .flight-deck.touch > :global(.flight-profile) { top: calc(var(--deck-top) + 202px); right: var(--deck-right); height: 72px; }
     .flight-deck.touch .alerts { top: calc(var(--deck-top) + 150px); }
     .flight-deck.touch > .inspect { top: calc(var(--deck-top) + 100px); }
+    /* No room beside anything: the lower half, and the view over it. */
+    .flight-deck.touch > :global(section.settings) {
+      top: 50%;
+      right: 14px;
+      left: 14px;
+      width: auto;
+      max-height: calc(50% - max(10px, var(--mc-safe-bottom)));
+    }
   }
 </style>

@@ -1,0 +1,107 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
+import { curtainUp, emptyAircraft, noGeocoder } from "./app";
+import { serveArchive } from "./archive";
+import { valuePng } from "./offline";
+
+/**
+ * The flight's view with nothing of the aircraft and none of its
+ * instruments: what little is on it, and that the storms and the satellite's
+ * clouds are there to be picked as anywhere. And the settings, docked at the
+ * side with the view left to be seen beside them.
+ */
+
+// East towards the recorded storms over Provence, over the stand-in's clouds.
+const FLIGHT = "/meteoair.html?latLonZ=43.60000,5.20000,7.00&fly=43.6000,5.0000&hdg=060&alt=FL200&spd=280kt&view=outside";
+const deck = (page: Page) => page.getByRole("region", { name: "Flight deck" });
+const telemetry = (page: Page, of: string) => page.evaluate((name) => (window as any).flightPilot.telemetry[name], of);
+
+async function flyClean(page: Page): Promise<void> {
+  await page.goto(FLIGHT);
+  await expect(deck(page)).toBeVisible({ timeout: 150_000 });
+  await curtainUp(page);
+  await page.keyboard.press("KeyV");
+  await expect(deck(page)).toHaveClass(/view-clean/);
+}
+
+test.skip(({ isMobile }) => isMobile, "the 3D map's first bring-up is tried on a desktop");
+// No larger than it has to be: every frame is drawn by a software renderer.
+test.use({ viewport: { width: 1024, height: 640 } });
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(240_000);
+  await noGeocoder(page);
+  await emptyAircraft(page);
+  await serveArchive(page);
+});
+
+test("the clean view has the storms' marks, the ways to look into one, and next to nothing else", async ({ page }) => {
+  await flyClean(page);
+  await expect(deck(page).locator(".readouts")).toHaveCount(0);
+  await expect(deck(page).locator(".brand")).toHaveText("meteocool");
+  const faint = (selector: string) => deck(page).locator(selector).evaluate((element) => Number(getComputedStyle(element).opacity));
+  expect(await faint(".brand")).toBeLessThan(0.5);
+  expect(await faint(".to-settings")).toBeLessThan(0.5);
+
+  // A storm's mark is a button; the storm moves across the view, so it is pressed where it is.
+  const inspecting = deck(page).getByRole("group", { name: "Look into the storm" });
+  await expect(inspecting).toHaveCount(0);
+  await expect.poll(async () => (await telemetry(page, "marks")).length, { timeout: 60_000 }).toBeGreaterThan(0);
+  await deck(page).locator(".mark:not(.cloud)").first().dispatchEvent("click");
+  await expect(inspecting.getByRole("radio", { name: "X-ray" })).toBeChecked();
+  for (const way of ["Peeled", "Cut open"]) {
+    await inspecting.getByRole("radio", { name: way }).click({ force: true });
+    await expect(inspecting.getByRole("radio", { name: way })).toBeChecked();
+  }
+
+  // The settings leave most of the view to be seen, and can be closed however far they are scrolled.
+  await deck(page).getByRole("button", { name: "Settings" }).click();
+  const settings = page.getByRole("region", { name: "Settings" });
+  await expect(settings).toBeVisible();
+  const box = (await settings.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.width).toBeLessThan(view.width * 0.4);
+  expect(Math.min(box.x, view.width - box.x - box.width)).toBeLessThan(40);
+  const close = settings.getByRole("button", { name: "Close the settings" });
+  const before = (await close.boundingBox())!;
+  const scrolled = await settings.locator(".body").evaluate((body) => { body.scrollTop = body.scrollHeight; return body.scrollTop; });
+  expect(scrolled).toBeGreaterThan(100);
+  await expect(close).toBeInViewport({ ratio: 1 });
+  expect((await close.boundingBox())!.y).toBeCloseTo(before.y, 0);
+  await close.click();
+  await expect(settings).toBeHidden();
+});
+
+test("two sorts of the satellite's cloud have a pin each; picked, a beam goes up to the satellite that saw it", async ({ page }) => {
+  // Low cloud and cloud at 4,500 m in bands side by side, everywhere.
+  const SET = "11111111-2222-4333-8444-555555555555";
+  await page.route("**/v3/radar/cloudcover**", (route) => route.fulfill({
+    json: {
+      frames: [{
+        domain: "europe", upstream_time: Math.floor(Date.UTC(2026, 10, 25, 12, 0) / 1000), source: "eumetsat-fci-ct", credit: "EUMETSAT",
+        top: { tile_id: SET, values: { tile_id: SET, encoding: "height-64m-u8" }, tiles: null }, cover: null, kind: null,
+      }],
+    },
+  }));
+  const bands = valuePng((x) => (x % 40 < 20 ? 24 : 70));
+  await page.route(`**/tiles/meteoradar/${SET}/**`, (route) => route.fulfill({ contentType: "image/png", body: bands }));
+  await flyClean(page);
+
+  const pins = async () => (await telemetry(page, "cloudMarks")).map((one: any) => one.mark.cloud.sort as string);
+  await expect.poll(async () => new Set(await pins()).size, { timeout: 60_000 }).toBe(2);
+  expect((await pins()).length).toBe(2);
+
+  await deck(page).locator(".mark.cloud").first().dispatchEvent("click");
+  const card = deck(page).locator(".cloud-card");
+  await expect(card).toContainText("Seen by Meteosat-12 at 12:00 UTC");
+  const rays = await telemetry(page, "rays");
+  expect(rays.to).toBe("cloud");
+  expect(rays.beams.map((beam: any) => beam.from.name)).toEqual(["Meteosat-12"]);
+  // Where a geostationary satellite over 0° stands from Provence.
+  expect(rays.beams[0].from.elevation).toBeCloseTo(39.5, 0);
+
+  // Pressed again it is let go of, and the beam goes with it.
+  await deck(page).locator(".mark.cloud.inspected").dispatchEvent("click");
+  await expect.poll(() => telemetry(page, "rays")).toBeNull();
+  await expect(card).toHaveText("");
+});

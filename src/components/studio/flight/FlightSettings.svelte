@@ -1,8 +1,10 @@
 <script lang="ts">
 /**
- * The flight's settings, as a card under the deck's buttons: what the
- * reader chooses to see while flying, kept for every flight after
- * (lib/studio/flight/settings.ts). Each a switch, with a line saying what
+ * The flight's settings, docked at the side of the view so that what they
+ * change is seen beside them: what the reader chooses to see while flying,
+ * kept for every flight after (lib/studio/flight/settings.ts). A panel as
+ * those over the 2D map are (GlassPanel.svelte): the same header and way
+ * out, which stay while what is under them scrolls. Each a switch, with a line saying what
  * it shows; and how loud the music and the flight's sounds are, a slider
  * each.
  *
@@ -10,12 +12,11 @@
  * has it, the flight's keys are the input's (controls.ts), and Space would
  * go on flipping it instead of braking.
  */
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { _ } from "svelte-i18n";
 import { flightSettings, setFlightSetting } from "../../../lib/studio/flight/settings";
 import { CLOUD_QUALITY_LEAST, FOV_RANGE, FRAME_LIMITS, RENDER_SCALE_LEAST } from "../../../lib/studio/flight/settings";
 import type { FlightSettings, FrameLimit } from "../../../lib/studio/flight/settings";
-import Icon from "../../Icon.svelte";
+import CloseDisc from "../../CloseDisc.svelte";
 
 /** Put the card away, as its button on the deck does. */
 export let close: () => void;
@@ -39,9 +40,8 @@ const percent = (name: Level, least = 0): Row => ({
 const [narrow, wide] = FOV_RANGE;
 
 /** The settings in the order the card lists them, by what they are about. */
-type Section = { id: string; rows: Row[] };
-const SOUND: Section = { id: "sound", rows: [percent("musicVolume"), percent("soundVolume")] };
-const REST: Section[] = [
+const SECTIONS: Array<{ id: string; rows: Row[] }> = [
+  { id: "sound", rows: [percent("musicVolume"), percent("soundVolume")] },
   {
     id: "sky",
     rows: [
@@ -74,10 +74,6 @@ const REST: Section[] = [
   },
 ];
 
-const [SKY, CLOUDS, GRAPHICS] = REST;
-/** Side by side where the card is wide enough for two columns, each about as long as the other; one under the other where it is not. */
-const COLUMNS: Section[][] = [[SOUND, GRAPHICS], [SKY, CLOUDS]];
-
 function flip(name: Switch, event: Event): void {
   const input = event.currentTarget as HTMLInputElement;
   setFlightSetting(name, input.checked);
@@ -96,16 +92,13 @@ function choose(name: "frameLimit", event: Event): void {
 }
 </script>
 
-<section class="settings glass glass-tray" aria-label={$_("studio.flight.settings.title")}>
-  <h2>{$_("studio.flight.settings.title")}</h2>
-  <button type="button" class="close" tabindex="-1" aria-label={$_("studio.flight.settings.close")} title={$_("studio.flight.settings.close")}
-    on:click={close}>
-    <Icon icon={faXmark} />
-  </button>
-  <div class="sections">
-    {#each COLUMNS as column, index (index)}
-      <div class="column">
-      {#each column as section (section.id)}
+<section class="settings glass glass-tray glass-reading" aria-label={$_("studio.flight.settings.title")}>
+  <header>
+    <h2>{$_("studio.flight.settings.title")}</h2>
+    <CloseDisc material="chrome" label={$_("studio.flight.settings.close")} on:click={close} />
+  </header>
+  <div class="body">
+    {#each SECTIONS as section (section.id)}
       <section class="group">
         <h3>{$_(`studio.flight.settings.section.${section.id}`)}</h3>
         <ul>
@@ -148,61 +141,49 @@ function choose(name: "frameLimit", event: Event): void {
           {/each}
         </ul>
       </section>
-      {/each}
-      </div>
     {/each}
   </div>
 </section>
 
 <style>
-  /* Where it stands is the deck's to say (FlightDeck.svelte). */
+  /* Where it stands, and how high it may be, is the deck's to say (FlightDeck.svelte). */
   .settings {
-    position: relative;
-    width: 640px;
-    /* Longer than a short window is high: it scrolls, where the deck gives it a height (FlightDeck.svelte). */
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    max-width: 100%;
+    display: flex;
+    flex-direction: column;
     box-sizing: border-box;
-    padding: 14px 16px 14px;
     color: var(--mc-text);
     font: 13px/1.3 var(--mc-font);
   }
-  /* The deck lets presses through what is on it to the view (FlightDeck.svelte); not on this card, which is all switches. */
-  :global(.flight-deck) .settings { pointer-events: auto; }
+  /* The map's panels' header and body, as GlassPanel.svelte has them: only the body scrolls, fading out at both ends. */
+  header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 14px 6px var(--mc-drawer-pad);
+  }
   h2 {
-    margin: 0 32px 10px 0;
-    font: var(--mc-type-heading);
+    flex: 1 1 auto;
+    margin: 0;
+    font: var(--mc-type-title);
+    letter-spacing: -0.02em;
   }
-  .close {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--mc-radius-pill);
-    background: transparent;
-    color: var(--mc-text-2);
-    font-size: 14px;
-    cursor: pointer;
+  .body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    padding: var(--mc-fade-top) var(--mc-drawer-pad) var(--mc-fade-bottom);
+    -webkit-mask-image: linear-gradient(to bottom,
+      transparent, #000 var(--mc-fade-top),
+      #000 calc(100% - var(--mc-fade-bottom)), transparent);
+    mask-image: linear-gradient(to bottom,
+      transparent, #000 var(--mc-fade-top),
+      #000 calc(100% - var(--mc-fade-bottom)), transparent);
   }
-  .close:hover,
-  .close:focus-visible {
-    color: var(--mc-text);
-    background: var(--mc-tint-hover);
-  }
-  /* Two columns of them, each group whole in one; a card too narrow for two has one. */
-  .sections {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 0 24px;
-    align-items: start;
-  }
-  .group { margin: 0 0 14px; }
+  .group { margin: 0 0 18px; }
+  .group:last-child { margin-bottom: 0; }
   h3 {
     margin: 0 0 8px;
     padding-bottom: 4px;

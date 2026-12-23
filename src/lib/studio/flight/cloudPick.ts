@@ -26,7 +26,10 @@ const PICKED_FROM = { cloud: 0.1, ice: 0.15 } as const;
 const HAZE_PICKED_FROM = 0.3;
 
 /** What the deck's sorts of cloud are called (deckShape.ts). */
-export type CloudSort = "stratus" | "stratocumulus" | "cumulus" | "altostratus" | "altocumulus" | "cirrus" | "cirrostratus" | "anvil" | "dust" | "ash";
+export const CLOUD_SORTS = [
+  "stratus", "stratocumulus", "cumulus", "altostratus", "altocumulus", "cirrus", "cirrostratus", "anvil", "dust", "ash",
+] as const;
+export type CloudSort = (typeof CLOUD_SORTS)[number];
 /** A sort that is no cloud but a haze: it has no top of its own to tell. */
 export const isHaze = (sort: CloudSort | null): boolean => sort === "dust" || sort === "ash";
 
@@ -109,18 +112,32 @@ function hazeAt(deck: CloudDeck, byte: number, topM: number, depthM: number, u: 
   return deck.looks[(Math.floor(v * deck.kindSize) * deck.kindSize + Math.floor(u * deck.kindSize)) * 4 + byte] / 255;
 }
 
+/** A cloud that was picked, as its card has it: with the satellite that saw it (satellites.ts), and when, unix seconds; null where that is not known. */
+export interface SeenCloud extends PickedCloud {
+  satellite: string | null;
+  seenAt: number | null;
+}
+
+/** A cloud that was picked, and where. */
+export interface CloudHit {
+  cloud: PickedCloud;
+  lon: number;
+  lat: number;
+  altitude: number;
+}
+
 /**
- * The cloud a ray meets first, from an eye at `from` along `way` (north, east
+ * The cloud a ray meets first, and where it meets it, from an eye at `from` along `way` (north, east
  * and down in the world as it is drawn, any length), with the stations' base
  * at `stationM` and the flight `seconds` old, as the deck is drawn. Null for
  * none within `PICK_REACH_M`, or where `hidden` says something else is in the
  * way first: the ground, a storm. Dust or ash is what was clicked on where
  * the ray has gone through enough of it before any cloud.
  */
-export function pickCloud(
+export function cloudHit(
   deck: CloudDeck, from: { lon: number; lat: number; altitude: number }, way: Vec3, stationM: number, seconds: number,
   hidden: (lon: number, lat: number, altitude: number) => boolean,
-): PickedCloud | null {
+): CloudHit | null {
   const long = Math.hypot(...way);
   if (!(long > 0)) return null;
   const [north, east, up] = [way[0] / long, way[1] / long, -way[2] / long / VERTICAL_SCALE];
@@ -144,13 +161,16 @@ export function pickCloud(
     if (air.cloud < PICKED_FROM.cloud && air.ice < PICKED_FROM.ice) {
       dust += (hazeAt(deck, 2, deck.dustM, DECK_DUST.depthM, u, v, altitude) * step) / DECK_DUST.seenM;
       ash += (hazeAt(deck, 3, deck.ashM, DECK_ASH.depthM, u, v, altitude) * step) / DECK_ASH.seenM;
-      if (1 - Math.exp(-ash) >= HAZE_PICKED_FROM) return { type: "ash", sort: "ash", topM: null };
-      if (1 - Math.exp(-dust) >= HAZE_PICKED_FROM) return { type: "dust", sort: "dust", topM: null };
+      if (1 - Math.exp(-ash) >= HAZE_PICKED_FROM) return { cloud: { type: "ash", sort: "ash", topM: null }, lon, lat, altitude };
+      if (1 - Math.exp(-dust) >= HAZE_PICKED_FROM) return { cloud: { type: "dust", sort: "dust", topM: null }, lon, lat, altitude };
       continue;
     }
     const cloud = cloudOf(deck, u, v, altitude);
     // Smoothed, a cloud reaches a little past its own texels: a step further on it is over one.
-    if (cloud) return cloud;
+    if (cloud) return { cloud, lon, lat, altitude };
   }
   return null;
 }
+
+/** `cloudHit`, for what the cloud is alone. */
+export const pickCloud = (...asked: Parameters<typeof cloudHit>): PickedCloud | null => cloudHit(...asked)?.cloud ?? null;

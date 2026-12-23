@@ -27,6 +27,7 @@ test("the poser puts every part where posedParts and smearedParts do, to the las
       assert.deepEqual([...poser.posed.keys()].sort(), [...posed.keys()].sort());
       for (const [name, part] of posed) {
         assert.deepEqual([...poser.posed.get(name)!.modelView], [...part.modelView], name);
+        assert.deepEqual([...poser.posed.get(name)!.pose], [...part.pose], name);
         assert.deepEqual(poser.posed.get(name)!.light, part.light, name);
       }
       const smeared = smearedParts(model.parts, positions, sweep, eye, light);
@@ -34,9 +35,11 @@ test("the poser puts every part where posedParts and smearedParts do, to the las
       for (const [name, smear] of smeared) {
         const mine = poser.smeared.get(name)!;
         assert.equal(mine.opacity, smear.opacity);
+        assert.equal(mine.even, smear.even);
         assert.equal(mine.count, smear.copies.length);
         smear.copies.forEach((copy, i) => {
           assert.deepEqual([...mine.copies[i].modelView], [...copy.modelView], `${name} ${i}`);
+          assert.deepEqual([...mine.copies[i].pose], [...copy.pose], `${name} ${i}`);
           assert.deepEqual(mine.copies[i].light, copy.light, `${name} ${i}`);
         });
       }

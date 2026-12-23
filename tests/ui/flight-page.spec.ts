@@ -200,7 +200,7 @@ test("with the radar beams switched on in the settings, a storm looked into has 
     const settings = page.getByRole("region", { name: "Settings" });
     const beams = () => page.evaluate(() => {
       const rays = (window as any).flightPilot.telemetry.rays;
-      return rays ? rays.beams.map((beam: any) => beam.radar.name) : null;
+      return rays ? rays.beams.map((beam: any) => beam.from.name) : null;
     });
     // The radars' names at the beams' far ends: shown, as the deck shows them, for those on the screen.
     const shownRadars = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".flight-deck .radar")]

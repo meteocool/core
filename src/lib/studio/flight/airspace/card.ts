@@ -4,26 +4,16 @@
  * pilot is, and what they are doing, in a word. What its picture shows is
  * closeUp.ts's, which comes only with what draws the other aircraft.
  */
+import { overlap, type Box } from "../boxes";
 import type { OtherAircraft } from "./traffic";
 import { ON_GROUND, PAUSED } from "./wire";
 
 const wrap180 = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
 
-/** A box on the deck, CSS pixels from its top left. */
-export interface Box {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
 /** How far a docked card keeps from the deck's edges and from what it keeps clear of, CSS pixels; and how finely its places are tried. */
 export const DOCK_MARGIN = 12;
 const DOCK_GAP = 8;
 const DOCK_STEP = 8;
-
-const overlap = (a: Box, b: Box, gap: number) => Math.max(0, Math.min(a.left + a.width, b.left + b.width + gap) - Math.max(a.left, b.left - gap))
-  * Math.max(0, Math.min(a.top + a.height, b.top + b.height + gap) - Math.max(a.top, b.top - gap));
 
 /**
  * Where a card `card` wide and high docks on a deck `area` wide and high:

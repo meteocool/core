@@ -303,6 +303,14 @@ test.describe("in flight, on a desktop", () => {
     await card.getByRole("button", { name: "Stop following this pilot" }).dispatchEvent("click");
     await expect(card).toHaveCount(0);
     expect(await closeUp(page)).toBeNull();
+
+    // In the view with nothing of the aircraft or its instruments, the pins are there to be picked all the same.
+    await page.keyboard.press("KeyV");
+    await expect(deck(page)).toHaveClass(/view-clean/);
+    scriptBoard(page, {}, { aircraft: [{ id: 42, callsign: "OE-KXR", key: STAND_IN_KEYS.ahead, north: 0, east: 3000 }] });
+    await expect.poll(() => page.evaluate(() => (window as any).flightTraffic?.labels as string[]), { timeout: 30_000 }).toContain("OE-KXR");
+    await pin.dispatchEvent("click");
+    await expect(card).toBeVisible();
   });
 
   test("an airspace that refuses the socket leaves the flight and the board as they were", async ({ page }) => {

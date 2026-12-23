@@ -11,6 +11,9 @@
  * place, and the storm's mark has a glow behind it where the beams meet.
  * When a storm is first looked into the beams grow out from it to their
  * radars. A reader who asks for less motion gets the beams whole and still.
+ *
+ * The beam from a satellite to the cloud it measured (satellites.ts) is
+ * drawn the same way, its far end in the sky and not on the ground.
  */
 import { pointAlong, rayGrowth, runsFrom } from "../../../lib/studio/flight/radarRays";
 import type { RayPoint } from "../../../lib/studio/flight/radarRays";
@@ -66,8 +69,8 @@ export function drawRays(
   context.lineCap = "round";
   context.lineJoin = "round";
 
-  rays.beams.forEach(({ radar, runs, dish }, index) => {
-    const strength = radar.strength;
+  rays.beams.forEach(({ from, runs, dish }, index) => {
+    const { strength } = from;
     const shown = runsFrom(runs, 1 - grown);
     for (const points of shown) beam(context, points, strength, onScreen);
 

@@ -72,3 +72,13 @@ export function farToNear<T extends { tile: readonly number[] | null; depth: num
     return (wa && wb ? compareWalks(wa, wb) : 0) || b.depth - a.depth;
   });
 }
+
+/**
+ * The same, nearest first, for clouds each laid under what is drawn already:
+ * and before them all those that `over` says are to be over them all,
+ * wherever they stand, nearest first among themselves.
+ */
+export function nearToFar<T>(farFirst: readonly T[], over: (one: T) => boolean = () => false): T[] {
+  const nearFirst = [...farFirst].reverse();
+  return [...nearFirst.filter(over), ...nearFirst.filter((one) => !over(one))];
+}

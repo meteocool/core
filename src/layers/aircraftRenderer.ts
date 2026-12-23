@@ -26,7 +26,7 @@
  *
  * Over it all, what burns and bursts (aircraftEffects.ts).
  */
-import { BREAKS, cockpitDrives, multiplyInto, onFlightDeck, parseModel, PartPoser, pieceOf, PIECES, piecesOf, spins, VERTEX_BYTES, WARP_PAST } from "../lib/studio/flight/model";
+import { BREAKS, cockpitDrives, multiplyInto, onFlightDeck, parseModel, PartPoser, pieceOf, PIECES, piecesOf, SMEAR_THROUGH, spins, VERTEX_BYTES, WARP_PAST } from "../lib/studio/flight/model";
 import type { AircraftModel, CockpitDrive, CockpitPose, PartPositions } from "../lib/studio/flight/model";
 import { blastGlare, effectsShown, makeEffectsPass, ownLight } from "./aircraftEffects";
 import type { EffectsPass } from "./aircraftEffects";
@@ -246,6 +246,9 @@ out vec3 vSeen;
 // far they are drawn aft; then the engines' nod, how far the tailplane's tips are up and the fin's top is to the right.
 uniform vec4 uFlex;
 uniform vec4 uAux;
+// How the part drawn has moved on the airframe, which uModelView has it moved by already: the airframe gives where the part is, not
+// where it was built. Bent before it is turned, a fan was carried round its axis by the wing's bend, off the middle of its engine.
+uniform mat4 uPose;
 // The airliner's points moved by its airframe, and the normal turned with them. The wing is a cantilever: the bend grows as the
 // square of the way out it, the twist and the sweep with it; the engines nod about their pylons, the tailplane's tips flap
 // and the fin leans, each more the further it is from where it is held.
@@ -300,9 +303,10 @@ void main() {
     vNormal = normalize(aNormal - vec3(lean * aNormal.z, 0.0));
   }
 #ifdef FLEX
-  vec3 given = vNormal;
-  bent.xyz = flexed(bent.xyz, given);
-  vNormal = normalize(given);
+  mat3 turned = mat3(uPose);
+  vec3 given = turned * vNormal;
+  bent.xyz = (flexed((uPose * bent).xyz, given) - uPose[3].xyz) * turned;
+  vNormal = normalize(given * turned);
 #endif
   vec4 seen = uModelView * bent;
   vFar = length(seen.xyz);
@@ -1073,6 +1077,8 @@ function packWindows(panes: readonly WindowPane[]): PackedWindows {
 const EVERY_PIECE = (1 << PIECES.length) - 1;
 /** What every mesh of an aircraft in one piece is drawn as part of: the hull, which is the first of `PIECES`. */
 const ALL_HULL = [0];
+/** The pose of a part that is where it was built. */
+const UNMOVED = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 /** One triangle over the whole picture, in one colour: the veil of cloud, the flash. */
 const VEIL_VERTEX = `#version 300 es
@@ -1797,6 +1803,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
         if (away) {
           bend(shader, false);
           webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, away.modelView);
+          webgl.uniformMatrix4fv(uniform(shader, "uPose"), false, UNMOVED);
           webgl.uniform3f(uniform(shader, "uLight"), away.light[0], away.light[1], away.light[2]);
           if (broken) webgl.uniform1i(uniform(shader, "uKeep"), EVERY_PIECE);
           webgl.drawElements(webgl.TRIANGLES, chunk.count, webgl.UNSIGNED_SHORT, 0);
@@ -1815,6 +1822,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
         const moved = chunk.part ? through.poser.posed.get(chunk.part) : undefined;
         const light = moved?.light ?? through.light;
         webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, moved?.modelView ?? through.modelView);
+        webgl.uniformMatrix4fv(uniform(shader, "uPose"), false, moved?.pose ?? UNMOVED);
         webgl.uniform3f(uniform(shader, "uLight"), light[0], light[1], light[2]);
         if (broken) webgl.uniform1i(uniform(shader, "uKeep"), allKept(chunk.pieces, keep) ? EVERY_PIECE : keep);
         webgl.drawElements(webgl.TRIANGLES, chunk.count, webgl.UNSIGNED_SHORT, 0);
@@ -1828,6 +1836,10 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
    * passes through in the frame, each copy letting through some of what
    * is behind it, and a hair nearer than itself, so that over a round
    * part drawn whole each copy is seen on it.
+   *
+   * An even one is drawn twice over: first only what its copies hide of
+   * what is behind them, then what is seen of each, added up, which comes
+   * to the same whichever of them is drawn last.
    */
   function smear(chunk: Drawn, shader: WebGLProgram): void {
     const webgl = context;
@@ -1857,20 +1869,27 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       if (broken) webgl.uniform1i(uniform(shader, "uKeep"), allKept(chunk.pieces, keep) ? EVERY_PIECE : keep);
       const smeared = through.poser.smeared.get(chunk.part!);
       if (smeared) {
-        webgl.uniform1f(uniform(shader, "uOpacity"), material.opacity * smeared.opacity);
-        for (let i = 0; i < smeared.count; i++) {
-          const copy = smeared.copies[i];
-          webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, copy.modelView);
-          webgl.uniform3f(uniform(shader, "uLight"), copy.light[0], copy.light[1], copy.light[2]);
-          webgl.drawElements(webgl.TRIANGLES, chunk.count, webgl.UNSIGNED_SHORT, 0);
-          drawing.calls++;
+        for (const seen of smeared.even ? [false, true] : [true]) {
+          if (smeared.even && seen) webgl.blendFuncSeparate(webgl.ONE, webgl.ONE, webgl.ZERO, webgl.ONE);
+          else if (smeared.even) webgl.blendFuncSeparate(webgl.ZERO, webgl.ONE_MINUS_SRC_ALPHA, webgl.ONE, webgl.ONE_MINUS_SRC_ALPHA);
+          webgl.uniform1f(uniform(shader, "uOpacity"), material.opacity * (smeared.even && seen ? (1 - SMEAR_THROUGH) / smeared.count : smeared.opacity));
+          for (let i = 0; i < smeared.count; i++) {
+            const copy = smeared.copies[i];
+            webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, copy.modelView);
+            webgl.uniformMatrix4fv(uniform(shader, "uPose"), false, copy.pose);
+            webgl.uniform3f(uniform(shader, "uLight"), copy.light[0], copy.light[1], copy.light[2]);
+            webgl.drawElements(webgl.TRIANGLES, chunk.count, webgl.UNSIGNED_SHORT, 0);
+            drawing.calls++;
+          }
         }
+        if (smeared.even) webgl.blendFunc(webgl.ONE, webgl.ONE_MINUS_SRC_ALPHA);
       } else {
         // A piece that has come off and turned its fan away is not smeared: drawn as it is.
         const moved = through.poser.posed.get(chunk.part!);
         const light = moved?.light ?? through.light;
         webgl.uniform1f(uniform(shader, "uOpacity"), material.opacity);
         webgl.uniformMatrix4fv(uniform(shader, "uModelView"), false, moved?.modelView ?? through.modelView);
+        webgl.uniformMatrix4fv(uniform(shader, "uPose"), false, moved?.pose ?? UNMOVED);
         webgl.uniform3f(uniform(shader, "uLight"), light[0], light[1], light[2]);
         webgl.drawElements(webgl.TRIANGLES, chunk.count, webgl.UNSIGNED_SHORT, 0);
         drawing.calls++;

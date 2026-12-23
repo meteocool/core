@@ -56,29 +56,45 @@ test("the ringing runs at the wing's own rate of a little over a cycle a second"
 /** The roll rate `t` seconds after the stick is put hard over, as the controls bring it up (physics.ts): degrees a second. */
 const rollingAt = (t: number, most = 25) => most * (1 - Math.exp(-t / 0.3));
 
-test("a roll begun sharply swings one tip against the other, the wing the ailerons lift first, and the swing rings on", () => {
+/** How far the left tip is over the right one, metres. */
+const lean = (of: ReturnType<typeof airframe>) => of.lean.x + of.asym.x;
+
+test("a roll the pilot flies in clear air leans the tips a few centimetres and lets them settle", () => {
   const of = run(20, cruise).of;
   let most = 0;
   let first = 0;
   for (let t = 0; t < 2; t += 1 / 60) {
     step(of, { ...cruise, rolling: rollingAt(t) }, 1 / 60);
-    if (first === 0 && Math.abs(of.asym.x) > 0.05) first = of.asym.x;
-    most = Math.max(most, Math.abs(of.asym.x));
+    if (first === 0 && Math.abs(lean(of)) > 0.01) first = lean(of);
+    most = Math.max(most, Math.abs(lean(of)));
   }
   // Rolling right, the left tip goes up first.
   assert.ok(first > 0, `${first}`);
-  assert.ok(most > 0.3 && most < 1.2, `${most} m`);
-  // At a steady rate nothing holds them apart: they swing about level, and go on swinging.
-  let high = -Infinity;
-  let low = Infinity;
+  assert.ok(most > 0.02 && most < 0.12, `${most} m`);
+  // Held at a steady rate they are level again, and not swinging about it.
+  let left = 0;
   for (let t = 0; t < 1.5; t += 1 / 60) {
     step(of, { ...cruise, rolling: 25 }, 1 / 60);
-    high = Math.max(high, of.asym.x);
-    low = Math.min(low, of.asym.x);
+    if (t > 0.5) left = Math.max(left, Math.abs(lean(of)));
   }
-  assert.ok(high > 0.1 && low < -0.1, `${low} to ${high}`);
+  assert.ok(left < 0.02, `${left} m`);
   const flex = flexOf(of, { load: 1, stress: 0, flutter: 0, still: false });
   assert.ok(Math.abs((flex.left + flex.right) / 2 - restingBend(1, false)) < 0.02, "and both together stay where the load has them");
+});
+
+test("a gust that rolls the aircraft swings the tips far more than a turn does, and they ring on", () => {
+  const swing = (load: Partial<AirframeLoad>) => {
+    const of = run(20, cruise).of;
+    let most = 0;
+    for (let t = 0; t < 3; t += 1 / 60) {
+      step(of, { ...cruise, ...load, roll: (load.roll ?? 0) * Math.sin(t * 7) }, 1 / 60);
+      most = Math.max(most, Math.abs(lean(of)));
+    }
+    return most;
+  };
+  const gust = swing({ roll: 12 });
+  const turn = swing({ rolling: 25 });
+  assert.ok(gust > 3 * turn, `${gust} m in a gust, ${turn} m in a turn`);
 });
 
 test("a slow roll, a roll on the ground and a wreck stopped dead do not throw the tips about", () => {
@@ -86,17 +102,17 @@ test("a slow roll, a roll on the ground and a wreck stopped dead do not throw th
   let most = 0;
   for (let t = 0; t < 6; t += 1 / 60) {
     step(slow, { ...cruise, rolling: Math.min(25, t * 5) }, 1 / 60);
-    most = Math.max(most, Math.abs(slow.asym.x));
+    most = Math.max(most, Math.abs(lean(slow)));
   }
   assert.ok(most < 0.08, `${most} m`);
   const parked = airframe();
   for (let t = 0; t < 1; t += 1 / 60) step(parked, { ...cruise, onGround: true, speed: 0, rolling: rollingAt(t) }, 1 / 60);
-  assert.equal(parked.asym.x, 0);
+  assert.equal(lean(parked), 0);
   const stopped = run(20, { ...cruise, rolling: 400 }).of;
   let thrown = 0;
   for (let t = 0; t < 2; t += 1 / 60) {
     step(stopped, cruise, 1 / 60);
-    thrown = Math.max(thrown, Math.abs(stopped.asym.x));
+    thrown = Math.max(thrown, Math.abs(lean(stopped)));
   }
   assert.ok(thrown < 0.4, `${thrown} m`);
 });

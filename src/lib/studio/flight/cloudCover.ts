@@ -199,7 +199,7 @@ export class CloudCover {
     ));
     const mosaic = deckMosaic(bytes(pictures), size, types ? bytes(types) : undefined);
     const credit = deckCredit(frame.credit, type && mosaic.classes ? type.credit : null);
-    this.show(mosaic.highestM > 0 ? { ...mosaic, bounds: deckBounds(block), credit } : null);
+    this.show(mosaic.highestM > 0 ? { ...mosaic, bounds: deckBounds(block), credit, source: frame.source, seenAt: frame.upstream_time } : null);
   }
 
   /** The block's tiles of one tile set, in `deckTiles`' order; null for one that is not there or would not come. */

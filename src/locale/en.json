@@ -349,7 +349,8 @@
         "reuseClouds_hint": "Draws a quarter of the clouds each frame and keeps the rest from the frames before: much less work for your graphics card. Switch off if clouds look smeared as you turn."
       },
       "ray": {
-        "detail": "{distance} NM from it · beam {level}"
+        "detail": "{distance} NM from it · beam {level}",
+        "satellite": "{distance} km away · {elevation}° up"
       },
       "horizon": "Artificial horizon: the aircraft's pitch and bank",
       "minimap": {
@@ -491,7 +492,9 @@
         "top": "Top at {metres} m ({feet} ft)",
         "top_hidden": "Top hidden by the veil above",
         "measured": "Kind from satellite measurements; name estimated",
-        "estimated": "Estimated from the shape of the cloud tops"
+        "estimated": "Estimated from the shape of the cloud tops",
+        "seen": "Seen by {satellite} at {time} UTC",
+        "mark_title": "What this cloud is, and which satellite saw it"
       },
       "traffic": {
         "pin_title": "Who is flying this aircraft",

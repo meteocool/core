@@ -10,7 +10,7 @@
  * on a frame. The card itself is card.ts's.
  */
 import type { AircraftEffects, AircraftPiece, AircraftView } from "../../../../layers/aircraftRenderer";
-import { FAN_EXPOSURE_S, FAN_SHOWN_DEG_S, fanSpeed } from "../model";
+import { FAN_EXPOSURE_S, fanSpeed, fanTurn } from "../model";
 import { FIRE_PLACES } from "./look";
 import type { OtherAircraft } from "./traffic";
 import { GEAR_DOWN, ON_GROUND } from "./wire";
@@ -209,7 +209,7 @@ export class CloseUpLook {
     view.daylight = sky.daylight;
     // Its fans turning as an airliner's do in flight, or taxiing; still in a wreck.
     const fan = look.crash === "none" ? fanSpeed(onGround ? SPOOL_GROUND : SPOOL_FLYING) : 0;
-    view.fans.angle = (view.fans.angle + Math.min(fan, FAN_SHOWN_DEG_S) * dt) % 360;
+    view.fans.angle = (view.fans.angle + fanTurn(fan, dt)) % 360;
     view.fans.sweep = fan * FAN_EXPOSURE_S;
     view.pieces = GONE[lostBits(look)];
     view.lost = look.lost.surfaces ? SURFACE_GONE[aircraft.id % SURFACES.length] : undefined;

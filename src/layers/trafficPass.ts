@@ -39,7 +39,7 @@ import { LIGHT_VERTEX_BYTES } from "../lib/studio/flight/airspace/lightModel";
 import { LABEL_M } from "../lib/studio/flight/airspace/shared";
 import type { TrafficShared } from "../lib/studio/flight/airspace/shared";
 import { Sky } from "../lib/studio/flight/airspace/sky";
-import { contrailStrength, SEGMENT_FLOATS, Trail, TRAIL_S, warmerThanStandard } from "../lib/studio/flight/airspace/trails";
+import { contrailStrength, SEGMENT_FLOATS, Trail, TRAIL_S, trailTint, warmerThanStandard } from "../lib/studio/flight/airspace/trails";
 import type { OtherAircraft } from "../lib/studio/flight/airspace/traffic";
 import { GEAR_DOWN, ON_GROUND } from "../lib/studio/flight/airspace/wire";
 import { blankChaseView, ChaseCamera, CLOSE_UP_FOV, CloseUpLook, lostBits, ModelChoice } from "../lib/studio/flight/airspace/closeUp";
@@ -675,7 +675,7 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
           kept.fireBorn = null;
         }
         // From the seat, none over the panel or the roof: only where the aircraft is seen through a window.
-        if (labelCount < shared.labels.length && far < LABEL_M && sight.view !== "clean" && aircraft.callsign
+        if (labelCount < shared.labels.length && far < LABEL_M && aircraft.callsign
           && (sight.view !== "cockpit" || sight.open || throughWindows(inAircraft(sight.attitude, [north[i], east[i], down[i]])))) {
           const label = shared.labels[labelCount];
           if (screenOf(worldView, modelProjection, north[i], east[i], down[i] - 25, label)) {
@@ -719,7 +719,8 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
         context.uniform1f(uniform(p.trail, "uPixelAngle"), pixelAngle);
         context.uniform1f(uniform(p.trail, "uLasts"), TRAIL_S);
         const day = 0.55 + 0.45 * Math.min(Math.max(sight.daylight, 0), 1);
-        context.uniform3f(uniform(p.trail, "uColour"), 0.95 * day, 0.96 * day, 0.98 * day);
+        const tint = trailTint(sight.sunTone, sight.skyTone);
+        context.uniform3f(uniform(p.trail, "uColour"), 0.95 * day * tint[0], 0.96 * day * tint[1], 0.98 * day * tint[2]);
         upload(context, trailGl!, segments, segmentCount, SEGMENT_FLOATS);
         context.bindVertexArray(trailGl!.vao);
         context.drawArraysInstanced(context.TRIANGLE_STRIP, 0, 4, segmentCount);
@@ -814,7 +815,7 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
       const sight = source.sight();
       const aircraft = traffic.get(closeUp.id);
       const { rect } = closeUp;
-      if (!sight || sight.view === "clean" || !aircraft || !sky || gl !== context || rect.w <= 0 || rect.h <= 0) return;
+      if (!sight || !aircraft || !sky || gl !== context || rect.w <= 0 || rect.h <= 0) return;
       const started = performance.now();
       const now = source.now();
       const seconds = now / 1000;
@@ -882,7 +883,8 @@ export function makeTrafficPass(source: TrafficSource, model: LightModel): Traff
           context.uniform1f(uniform(p.trail, "uPixelAngle"), (2 * tan) / h);
           context.uniform1f(uniform(p.trail, "uLasts"), TRAIL_S);
           const day = 0.55 + 0.45 * Math.min(Math.max(sight.daylight, 0), 1);
-          context.uniform3f(uniform(p.trail, "uColour"), 0.95 * day, 0.96 * day, 0.98 * day);
+          const tint = trailTint(sight.sunTone, sight.skyTone);
+          context.uniform3f(uniform(p.trail, "uColour"), 0.95 * day * tint[0], 0.96 * day * tint[1], 0.98 * day * tint[2]);
           upload(context, trailGl!, closeSegments, segmentCount, SEGMENT_FLOATS);
           context.bindVertexArray(trailGl!.vao);
           context.drawArraysInstanced(context.TRIANGLE_STRIP, 0, 4, segmentCount);

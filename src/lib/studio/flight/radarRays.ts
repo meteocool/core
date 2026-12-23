@@ -43,6 +43,22 @@ export interface RayRadar {
   strength: number;
 }
 
+/** A satellite a beam is drawn to instead, for the cloud it measured (satellites.ts). */
+export interface RaySatellite {
+  name: string;
+  distanceKm: number;
+  /** How high it stands over the horizon, degrees. */
+  elevation: number;
+  strength: number;
+}
+
+/** A beam as it is on the screen: what it is from, its runs, and where that itself is, if it is in the view. */
+export interface Ray {
+  from: RayRadar | RaySatellite;
+  runs: RayPoint[][];
+  dish: { x: number; y: number } | null;
+}
+
 /** A point of a beam on the screen: across and down it, 0 to 1 each; and how far along, 0 at the radar and 1 at the storm. */
 export interface RayPoint {
   x: number;
@@ -109,11 +125,23 @@ export function rayRuns(
   visible: (point: Vec3) => boolean = () => true,
   samples = RAY_SAMPLES,
 ): RayPoint[][] {
+  return pathRuns(
+    (t) => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t], project, visible, samples,
+  );
+}
+
+/** The same for a beam that is not straight: `along` is the point a share `t` of the way along it. */
+export function pathRuns(
+  along: (t: number) => Vec3,
+  project: (point: Vec3) => { x: number; y: number } | null,
+  visible: (point: Vec3) => boolean = () => true,
+  samples = RAY_SAMPLES,
+): RayPoint[][] {
   const runs: RayPoint[][] = [];
   let run: RayPoint[] = [];
   for (let index = 0; index <= samples; index++) {
     const t = index / samples;
-    const point: Vec3 = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
+    const point = along(t);
     const at = visible(point) ? project(point) : null;
     if (at) {
       run.push({ x: at.x, y: at.y, t });

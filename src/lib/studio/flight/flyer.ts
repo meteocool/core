@@ -83,7 +83,7 @@ export const FLYER_SKIDS_M = 1.11;
 export const FLYER_BELLY_M = 0.75;
 
 /** The propellers: about 350 turns a minute at full power, a third of that with the engine idling. */
-export const FLYER_PROPELLERS: FanSpeeds = { idle: 700, full: 2100 };
+export const FLYER_PROPELLERS: FanSpeeds = { idle: 700, full: 2100, blades: 2 };
 
 /** A flat face as seen from the pilot's place: from `left` to `right` across, `top` to `bottom` down, standing at `forward`. */
 const facing = (forward: number, left: number, right: number, top: number, bottom: number): [Vec3, Vec3, Vec3, Vec3] => (

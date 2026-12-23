@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { FAN_EXPOSURE_S, FAN_SHOWN_DEG_S, fanSpeed, parseModel, partAngle, partPose, posedParts, smearedParts, VERTEX_BYTES } from "../../src/lib/studio/flight/model.ts";
+import {
+  FAN_EXPOSURE_S, fanSpeed, fanTurn, parseModel, partAngle, partPose, posedParts, smearedParts, TURBOFAN, VERTEX_BYTES,
+} from "../../src/lib/studio/flight/model.ts";
 import type { AircraftModel, ModelPart, PartPositions } from "../../src/lib/studio/flight/model.ts";
 
 const near = (a: number, b: number, tolerance: number) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b} ± ${tolerance}`);
@@ -86,20 +88,50 @@ test("a fan is smeared over no more than a blade's share of the round, a round p
   assert.equal(spinner.copies.length, 16);
   // All of them together let through a tenth of what is behind them.
   near((1 - fan.opacity) ** fan.copies.length, 0.1, 1e-9);
-  // The first copy where the fan is now; the last most of a blade's share back from it.
+  // The first copy where the fan is now, and the rest evenly over the blade's share back from it.
   const turnOf = (modelView: ArrayLike<number>) => (Math.atan2(modelView[6], modelView[5]) * 180) / Math.PI;
   near(turnOf(fan.copies[0].modelView), 30, 1e-4);
-  near(turnOf(fan.copies[fan.copies.length - 1].modelView), 30 - 20 * (9 / 10), 1e-4);
+  const turns = fan.copies.map((copy) => turnOf(copy.modelView)).sort((a, b) => b - a);
+  turns.forEach((turn, i) => near(turn, 30 - (20 * i) / 10, 1e-4));
 });
 
-test("the fans turn slowly enough to see at idle, faster with power to a blur, and stop with the engines", () => {
-  near(fanSpeed(0), 300, 1e-9);
-  assert.ok(fanSpeed(0) < FAN_SHOWN_DEG_S);
-  assert.ok(fanSpeed(0) * FAN_EXPOSURE_S < 10, "sharp at idle");
-  // Smeared over a whole blade's share from about half power.
-  assert.ok(fanSpeed(0.5) * FAN_EXPOSURE_S >= 20, `${fanSpeed(0.5) * FAN_EXPOSURE_S}`);
+test("a smear is even once it takes in a whole blade's share, and trails the blades until then", () => {
+  const parts: Record<string, ModelPart> = {
+    fan: { pivot: [0, 0, 0], axis: [1, 0, 0], keys: [[0, 0], [360, 360]], drive: "fans", blades: 18 },
+    propeller: { pivot: [0, 0, 0], axis: [1, 0, 0], keys: [[0, 0], [360, 360]], drive: "fans", blades: 2, open: true },
+    spinner: { pivot: [0, 0, 0], axis: [1, 0, 0], keys: [[0, 0], [360, 360]], drive: "fans" },
+  };
+  const even = (sweep: number) => Object.fromEntries([...smearedParts(parts, at({ fans: 0 }), sweep, IDENTITY, LIGHT)].map(([name, one]) => [name, one.even]));
+  assert.deepEqual(even(12), { fan: false, propeller: false, spinner: true });
+  assert.deepEqual(even(35), { fan: true, propeller: false, spinner: true });
+});
+
+test("the fans are a blur whenever the engines run, faster with power, and stop with them", () => {
+  near(fanSpeed(0), TURBOFAN.idle, 1e-9);
+  assert.ok(fanSpeed(0) * FAN_EXPOSURE_S >= 360 / TURBOFAN.blades, "smeared over a whole blade's share at idle");
   near(fanSpeed(1), 30_000, 1e-6);
   for (let spool = 0; spool < 1; spool += 0.1) assert.ok(fanSpeed(spool + 0.1) > fanSpeed(spool));
   assert.equal(fanSpeed(0.5, 0), 0);
-  near(fanSpeed(0, 0.5), 150, 1e-9);
+  near(fanSpeed(0, 0.5), TURBOFAN.idle / 2, 1e-9);
+});
+
+test("a fan winding down is never shown turning back: under half a blade's share a frame, and as it turns once that is slower", () => {
+  const share = 360 / TURBOFAN.blades;
+  for (const dt of [1 / 120, 1 / 60, 1 / 30]) {
+    for (let speed = 0; speed * FAN_EXPOSURE_S < share; speed += 25) assert.ok(fanTurn(speed, dt) < share / 2, `${speed} over ${dt}`);
+  }
+  near(fanTurn(300, 1 / 60), 5, 1e-9);
+  // In a blur there is nothing to be mistaken about, and what is marked on the spinner goes round as it does.
+  near(fanTurn(6000, 1 / 60), 100, 1e-9);
+  // Two blades are a long way apart: a propeller's are followed at its own speed.
+  near(fanTurn(2100, 1 / 60, 2), 35, 1e-9);
+});
+
+test("a part's pose is what its model-view adds to the aircraft's own", () => {
+  const eye = [0, 0, -1, 0, 1, 0, 0, 0, 0, -1, 0, 0, 3, 2, -10, 1];
+  const fan = posedParts(model.parts, at({ fans: 47 }), eye, LIGHT).get("fan.left")!;
+  const [x, y, z] = [4.7, -5.1, 2.5];
+  const through = (m: ArrayLike<number>, p: number[]) => [0, 1, 2].map((row) => m[row] * p[0] + m[4 + row] * p[1] + m[8 + row] * p[2] + m[12 + row]);
+  const seen = through(fan.modelView, [x, y, z]);
+  through(eye, through(fan.pose, [x, y, z])).forEach((value, i) => near(value, seen[i], 1e-5));
 });

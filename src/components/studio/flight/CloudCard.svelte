@@ -2,26 +2,34 @@
 /**
  * What the cloud clicked on in the view is (lib/studio/flight/cloudPick.ts),
  * beside where it was clicked: its sort, the satellite's class of it, how
- * high its top is, unless it is a haze, and whether the kind was measured or made out from the
- * tops' shape. It goes by itself, and lets every press through to the view.
+ * high its top is, unless it is a haze, whether the kind was measured or made out from the
+ * tops' shape, and which satellite saw it, when. It goes by itself, and lets every press through to the view.
  */
-import { onDestroy } from "svelte";
+import { onDestroy, tick } from "svelte";
 import { _ } from "svelte-i18n";
-import { isHaze, type PickedCloud } from "../../../lib/studio/flight/cloudPick";
+import { frameBox } from "../../../lib/sideways";
+import { besidePlace, type Box } from "../../../lib/studio/flight/boxes";
+import { isHaze, type SeenCloud } from "../../../lib/studio/flight/cloudPick";
 import { FEET } from "./instruments";
 
-/** The cloud, and where in the view it was clicked, CSS pixels; null for none. */
-export let picked: (PickedCloud & { x: number; y: number }) | null = null;
+/** The cloud, where in the view it was clicked, CSS pixels, and the box of its mark or of the click; null for none. */
+export let picked: (SeenCloud & { x: number; y: number; own: Box }) | null = null;
+/** What on the deck the card keeps clear of: a selector, matched within the deck. */
+export let keepClear = "";
+/** And what else it does, as it is a moment after the cloud was picked: the beam from its satellite. */
+export let beam: () => Box[] = () => [];
 /** Its time is up. */
 export let close: () => void;
 
 const SHOWN_MS = 7000;
+/** By then the first of the beam has been worked out, a frame after the cloud was picked. */
+const BEAM_MS = 40;
 const metres = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
-let width = 0;
-let height = 0;
-let areaWidth = 0;
-let areaHeight = 0;
+let area: HTMLElement | null = null;
+let card: HTMLElement | null = null;
+/** Where the card is, once it is known: it is as high as what it says, and is not shown until it has been measured. */
+let place: { left: number; top: number } | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 function shownFor(cloud: typeof picked): void {
@@ -31,15 +39,31 @@ function shownFor(cloud: typeof picked): void {
 $: shownFor(picked);
 onDestroy(() => shownFor(null));
 
-$: left = picked ? (picked.x + 18 + width > areaWidth ? Math.max(0, picked.x - 12 - width) : picked.x + 18) : 0;
-$: top = picked ? Math.max(0, Math.min(picked.y + 18, areaHeight - height)) : 0;
+/** The card's place, clear of what else is up as it comes. It does not follow the view, and is gone before that matters. */
+async function lay(cloud: typeof picked): Promise<void> {
+  place = null;
+  if (!cloud) return;
+  await tick();
+  await new Promise((done) => { setTimeout(done, BEAM_MS); });
+  if (!area || !card || picked !== cloud) return;
+  const deck = frameBox(area);
+  const up = keepClear && area.parentElement ? [...area.parentElement.querySelectorAll(keepClear)] : [];
+  const clear = up.map(frameBox).filter((box) => box.width >= 1 && box.height >= 1);
+  place = besidePlace(
+    deck, { width: card.offsetWidth, height: card.offsetHeight }, cloud, cloud.own,
+    [...clear.map((box) => ({ left: box.left - deck.left, top: box.top - deck.top, width: box.width, height: box.height })), ...beam()],
+  );
+}
+$: void lay(picked);
 /** To the nearest hundred, as finely as the satellite tells it. */
 const round = (value: number) => metres.format(Math.round(value / 100) * 100);
+/** A time as a chart gives it, hours and minutes UTC. */
+const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(11, 16);
 </script>
 
-<div class="cloud-card" role="status" bind:clientWidth={areaWidth} bind:clientHeight={areaHeight}>
+<div class="cloud-card" role="status" bind:this={area}>
   {#if picked}
-    <section class="glass glass-tray" bind:clientWidth={width} bind:clientHeight={height} style:transform={`translate(${Math.round(left)}px, ${Math.round(top)}px)`}>
+    <section class="glass glass-tray" bind:this={card} class:placed={place !== null} style:transform={`translate(${Math.round(place?.left ?? 0)}px, ${Math.round(place?.top ?? 0)}px)`}>
       <h2>{$_(picked.sort ? `studio.flight.cloud.sort.${picked.sort}` : "studio.flight.cloud.thick")}</h2>
       {#if picked.type}<p>{$_(`studio.flight.cloud.type.${picked.type}`)}</p>{/if}
       {#if !isHaze(picked.sort)}
@@ -50,6 +74,9 @@ const round = (value: number) => metres.format(Math.round(value / 100) * 100);
         </p>
       {/if}
       <p class="source">{$_(picked.type ? "studio.flight.cloud.measured" : "studio.flight.cloud.estimated")}</p>
+      {#if picked.satellite && picked.seenAt !== null}
+        <p class="source">{$_("studio.flight.cloud.seen", { values: { satellite: picked.satellite, time: utc(picked.seenAt) } })}</p>
+      {/if}
     </section>
   {/if}
 </div>
@@ -65,6 +92,7 @@ const round = (value: number) => metres.format(Math.round(value / 100) * 100);
     padding: 10px 14px 12px;
     color: var(--mc-text);
   }
+  section:not(.placed) { opacity: 0; }
   h2 { margin: 0 0 4px; font: var(--mc-type-heading); }
   p { margin: 0; font: 500 13px/1.4 var(--mc-font); }
   .source { margin-top: 4px; color: var(--mc-text-2); font-size: 12px; }

@@ -6,10 +6,11 @@
  * A wing is a spring with a mass at its tip. Load bends it up (more of the
  * lift is carried by the tip the more of it there is), and a gust or a
  * sudden pull sets it ringing at a little over a cycle a second, dying
- * away over a few cycles, as a real one's first bending mode does. A roll
- * begun or stopped sharply swings one tip against the other, the wing the
- * ailerons lift going up first, and that swing is the looser of the two:
- * it is the pilot's own doing, and is let ring on. The
+ * away over a few cycles, as a real one's first bending mode does; one
+ * that rolls the aircraft throws one tip against the other. The pilot's own
+ * roll hardly moves them: the wing the ailerons lift gives a few
+ * centimetres as it begins, and is still again at once. A turn in clear
+ * air is flown on steady wings, and what shakes them is the weather. The
  * engines hang from it on a softer spring of their own and nod after it;
  * the tailplane and the fin work in rough air and in the buffet of what is
  * left of a damaged aircraft. As the margin to flutter is used up a faster
@@ -54,9 +55,11 @@ interface Mode {
 export interface Airframe {
   /** Seconds it has been stepped: what the flutter and the buffet are phased by. */
   time: number;
-  /** The wings' bend, both together and one against the other: metres at the tip, up positive. */
+  /** The wings' bend, both together and one against the other as the gusts throw them: metres at the tip, up positive. */
   bend: Mode;
   asym: Mode;
+  /** And one against the other as the aircraft's own roll leans on them. */
+  lean: Mode;
   /** The engines' nod, radians, nose up positive; the tailplane's flap, metres at its tip; the fin's sway, metres at its top. */
   nod: Mode;
   tail: Mode;
@@ -87,9 +90,11 @@ export interface Flex {
 /** The wing's first bending mode: a little over a cycle a second, lightly damped. */
 const WING_HZ = 1.3;
 const WING_DAMPING = 0.055;
-/** One tip against the other: a little faster, and barely damped, so a roll's knock is still in it eight seconds on. */
+/** One tip against the other: a little faster, and barely damped, so a gust's knock is still in it eight seconds on. */
 const ASYM_HZ = 1.4;
 const ASYM_DAMPING = 0.04;
+/** The same under the pilot's own roll, which the flight controls feed in and out so as not to shake the wing: over once, and no ringing for the next roll to add to. */
+const LEAN_DAMPING = 0.5;
 /** The engine on its pylon: softer, and a little slower. */
 const NOD_HZ = 2.6;
 const NOD_DAMPING = 0.08;
@@ -113,10 +118,11 @@ const ASYM_PER_ROLL = 0.035;
  * Tip rise, one against the other, per degree a second squared the
  * aircraft's own roll quickens by: the ailerons lift one wing's tip and
  * push the other's down before the aircraft has begun to turn about its
- * length, and let go as it comes up to its rate. And the most quickening
- * that is believed, which a wreck stopped dead is beyond.
+ * length, and let go as it comes up to its rate. Less than a tenth of a
+ * metre with the stick hard over: seen if looked for. And the most
+ * quickening that is believed, which a wreck stopped dead is beyond.
  */
-const ASYM_PER_ROLL_GAIN = 0.007;
+const LEAN_PER_ROLL_GAIN = 0.0012;
 const ROLL_GAIN_MOST = 120;
 /**
  * The most a flutter swings a tip, metres, and the twist it comes with,
@@ -144,7 +150,7 @@ const MOST_TIME = 0.25;
 /** An airframe at rest. */
 export function airframe(): Airframe {
   const rest = (): Mode => ({ x: 0, v: 0 });
-  return { time: 0, bend: rest(), asym: rest(), nod: rest(), tail: rest(), fin: rest(), set: 0, rolling: 0 };
+  return { time: 0, bend: rest(), asym: rest(), lean: rest(), nod: rest(), tail: rest(), fin: rest(), set: 0, rolling: 0 };
 }
 
 /** A smooth wobble, -1 to 1, of a few incommensurate sines: no two seeds alike, none of it repeating soon. */
@@ -185,10 +191,11 @@ export function step(of: Airframe, load: AirframeLoad, dt: number): Airframe {
     of.time += span;
     of.bend.x = wanted;
     of.asym.x = 0;
+    of.lean.x = 0;
     of.nod.x = 0;
     of.tail.x = 0;
     of.fin.x = 0;
-    of.bend.v = of.asym.v = of.nod.v = of.tail.v = of.fin.v = 0;
+    of.bend.v = of.asym.v = of.lean.v = of.nod.v = of.tail.v = of.fin.v = 0;
     return of;
   }
   const steps = Math.max(1, Math.ceil(span / MAX_STEP));
@@ -201,7 +208,8 @@ export function step(of: Airframe, load: AirframeLoad, dt: number): Airframe {
     const gust = load.vertical * TIP_PER_GUST * dynamic;
     const knock = load.buffet * BUFFET_WING * wobble(t * 9, 1);
     spring(of.bend, wanted + gust, knock, WING_HZ, WING_DAMPING, h);
-    spring(of.asym, (load.roll * ASYM_PER_ROLL + gain * ASYM_PER_ROLL_GAIN) * dynamic, knock * 0.4 * wobble(t * 7, 2), ASYM_HZ, ASYM_DAMPING, h);
+    spring(of.asym, load.roll * ASYM_PER_ROLL * dynamic, knock * 0.4 * wobble(t * 7, 2), ASYM_HZ, ASYM_DAMPING, h);
+    spring(of.lean, gain * LEAN_PER_ROLL_GAIN * dynamic, 0, ASYM_HZ, LEAN_DAMPING, h);
     // The engine is shaken by the wing's own motion, and nods against it.
     spring(of.nod, -0.004 * (load.load - 1), -of.bend.v * 0.05 + knock * 0.02, NOD_HZ, NOD_DAMPING, h);
     spring(of.tail, 0, (load.vertical * 0.5 + load.buffet * BUFFET_TAIL * wobble(t * 11, 3)) * dynamic, TAIL_HZ, TAIL_DAMPING, h);
@@ -214,13 +222,13 @@ export function step(of: Airframe, load: AirframeLoad, dt: number): Airframe {
 export function flexOf(of: Airframe, load: Pick<AirframeLoad, "load" | "stress" | "flutter" | "still">): Flex {
   const flutter = load.still ? 0 : Math.min(Math.max(load.flutter, 0), 1) ** 2;
   const swing = Math.sin(2 * Math.PI * FLUTTER_HZ * of.time);
-  // The two tips flutter against each other: one up while the other is down.
-  const tip = FLUTTER_TIP * flutter * swing;
+  // One tip against the other, for a gust, for the aircraft's own roll and in a flutter: one up while the other is down.
+  const tip = of.asym.x + of.lean.x + FLUTTER_TIP * flutter * swing;
   const set = of.set;
   const hard = Math.min(1, Math.max(0, (load.load - 2) / 1.2));
   return {
-    left: of.bend.x + of.asym.x + tip + set,
-    right: of.bend.x - of.asym.x - tip + set,
+    left: of.bend.x + tip + set,
+    right: of.bend.x - tip + set,
     twist: -FLUTTER_TWIST * flutter * swing - 0.012 * of.bend.x,
     lead: 0.012 * (of.bend.x * of.bend.x),
     nod: of.nod.x,

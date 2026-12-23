@@ -4,7 +4,7 @@ import {
   blankChaseView, ChaseCamera, CLOSE_UP_M, CloseUpLook, FOLLOW_S, FULL_AGAIN_S, LOOK_YAW, lostBits, ModelChoice,
 } from "../../src/lib/studio/flight/airspace/closeUp.ts";
 import { apart, DOCK_MARGIN, dockPlace, doingOf } from "../../src/lib/studio/flight/airspace/card.ts";
-import type { Box } from "../../src/lib/studio/flight/airspace/card.ts";
+import type { Box } from "../../src/lib/studio/flight/boxes.ts";
 import { blankLook, FIRE_PLACES } from "../../src/lib/studio/flight/airspace/look.ts";
 import type { OtherAircraft } from "../../src/lib/studio/flight/airspace/traffic.ts";
 import { GEAR_DOWN, ON_GROUND, PAUSED } from "../../src/lib/studio/flight/airspace/wire.ts";

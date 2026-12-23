@@ -39,7 +39,7 @@ import type { Approach } from "./spawn";
 import { USUAL_BASE_KM } from "./cloudBase";
 import { cloudBaseAt } from "./stationAir";
 import { CloudCover } from "./cloudCover";
-import { pickCloud, type PickedCloud } from "./cloudPick";
+import { cloudHit, type CloudHit, type PickedCloud, type SeenCloud } from "./cloudPick";
 import { CLEAR_DECK, deckAirAt } from "./deckShape";
 import { throughWindows } from "./cockpit";
 import { flightSupport } from "./support";
@@ -55,7 +55,7 @@ import { INSPECTION_KEY, markFor, readInspection } from "./inspection";
 import type { SharedInspection } from "./inspection";
 import type { RouteSection } from "./routeSection";
 import type { StormMark } from "./marks";
-import { radarsOf, rayRuns } from "./radarRays";
+import { pathRuns, radarsOf, rayRuns } from "./radarRays";
 import { flightLight, lightOf, PAINTED_LIGHT, SUN_STEP, sunMoved } from "./light";
 import { nightLightOf } from "./night";
 import { beamOverGround, darkness, groundBeam, lampsInCloud, lampsNow, lampsShown } from "./aircraftLights";
@@ -64,7 +64,11 @@ import { FlightWind, overGround, type Wind } from "./wind";
 import { sunReaching } from "./shade";
 import { sunApart, type SunPlace } from "./sun";
 import { skyTime, sunBearing, sunNow } from "./sunNow";
-import type { RayPoint, RayRadar } from "./radarRays";
+import type { Ray, RayRadar } from "./radarRays";
+import { cloudMarks, droppedMark, inSight, measured, pinAltitude } from "./cloudMarks";
+import type { CloudMark } from "./cloudMarks";
+import { beamToSatellite, satelliteOf, satelliteSeen } from "./satellites";
+import { trailTint } from "./airspace/trails";
 import { cockpitEye, inAircraft, outsideEye, seenFrom } from "./view";
 import type { Attitude as FlightAttitude, Eye, Look, Vec3 } from "./view";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
@@ -105,7 +109,7 @@ import { NO_SHEAR, OUTFLOW_TOP_M, outflowAt, readOutflow, shearStep } from "./ou
 import type { OutflowAir, OutflowField, ShearMemory } from "./outflow";
 import { cracked, hailDose, SCREENS_OUT_S, STRIKE_DAMAGE, STRIKE_DROPS_AP, strikeChance, strikeNow } from "./hazards";
 import { easeLevers, leverTargets, LEVERS_AT_REST } from "./levers";
-import { FAN_EXPOSURE_S, FAN_SHOWN_DEG_S, fanSpeed } from "./model";
+import { FAN_EXPOSURE_S, fanSpeed, fanTurn } from "./model";
 import type { Levers } from "./levers";
 
 /** A marked storm's lightning: the strikes this near it, km, in this long, ms. */
@@ -194,6 +198,8 @@ const TOUCH_STILL_PX = 4;
 const TOUCH_TWICE_MS = 500;
 /** From how strong an echo on a storm's cloud is taken to hide what is behind it from a click, dBZ: well inside where its cloud is drawn (weather.ts). */
 const STORM_HIDES_DBZ = 15;
+/** How often the clouds to mark are chosen again, seconds. */
+const PINS_EVERY_S = 2;
 
 const clamp = (value: number, [low, high]: readonly [number, number]) => Math.min(Math.max(value, low), high);
 
@@ -333,18 +339,18 @@ export interface Telemetry {
    * which the one being looked into.
    */
   marks: Array<{ mark: StormMark; x: number; y: number; distance: number; target: boolean; inspected: boolean }>;
+  /** And the satellite's clouds marked in it (cloudMarks.ts), each where its pin is; which of them is picked. */
+  cloudMarks: Array<{ mark: CloudMark; x: number; y: number; distance: number; picked: boolean }>;
   /**
    * The radars that saw the storm being looked into, each as a beam to its
    * mark (radarRays.ts): the beam's runs on the screen, and where the radar
-   * itself is on it, if it is. Since when the storm has been looked into,
-   * seconds of the flight's clock, for the beams to grow out from it; and
-   * whether they should hold still. Null while no storm is looked into.
+   * itself is on it, if it is; or, to the pin of the cloud that is picked,
+   * the beam from the satellite that measured it, down from where that
+   * stands in the sky (satellites.ts). Since when the one or the other has
+   * been looked into, seconds of the flight's clock, for the beams to grow
+   * out from it; and whether they should hold still. Null while neither is.
    */
-  rays: {
-    beams: Array<{ radar: RayRadar; runs: RayPoint[][]; dish: { x: number; y: number } | null }>;
-    since: number;
-    still: boolean;
-  } | null;
+  rays: { to: "storm" | "cloud"; beams: Ray[]; since: number; still: boolean } | null;
   /**
    * What the captain's tablet charts (efb.ts): the storms round the
    * aircraft, the marked ones with what was measured of them; and the
@@ -625,6 +631,10 @@ export class Pilot {
   /** The radars the storm looked into was built from, and when it was first looked into, for its beams. */
   private rayRadars: RayRadar[] = [];
   private raysSince = 0;
+  /** The satellite's clouds marked in the view, chosen now and then (`pinClouds`), when they last were, and the one picked (`pickCloudMark`). */
+  private pins: CloudMark[] = [];
+  private pinsAt = -Infinity;
+  private pickedPin: CloudMark | null = null;
   /** Whether the reader has the beams drawn at all (settings.ts), and letting go of the settings at landing. */
   private radarBeams = false;
   /** Whether the satellite's cloud deck is asked for and drawn (settings.ts). */
@@ -688,7 +698,8 @@ export class Pilot {
       state: this.startState(), ias: 0, mach: 0, ground: null, radarAltitude: null, target: null, airport: null, dbz: null,
       cloud: 0, rain: 0, turbulence: 0, severity: 0, wind: null, hail: 0, ice: 0, frost: 0, wet: 0, charge: 0, sun: 1, sky: 1, draft: 0, temperature: 0,
       fps: 60, quality: 1,
-      storms: stage.stormTiles(), marks: [], rays: null, cut: null, chart: { storms: [], target: null }, section: null, fade: 0, flash: 0, brake: false, time: 0,
+      storms: stage.stormTiles(), marks: [], cloudMarks: [], rays: null, cut: null, chart: { storms: [], target: null }, section: null,
+      fade: 0, flash: 0, brake: false, time: 0,
       gear: this.gearAtStart, flapLever: 0, rolled: 0, score: NO_SCORE, best: bestScore(), flight: 1, flown: 0,
     };
   }
@@ -1214,8 +1225,9 @@ export class Pilot {
       this.raysSince = this.telemetry.time;
       this.rayRadars = next ? radarsOf(next.mark, this.telemetry.storms) : [];
     }
-    // A storm the reader picks, or lets go of, is theirs over the one a link had.
+    // A storm the reader picks, or lets go of, is theirs over the one a link had; and one thing is looked into at a time.
     this.wanted = null;
+    if (next) this.pickPin(null);
     this.inspected = next;
     this.applyInspection();
     this.status({ inspecting: next?.mode ?? null });
@@ -1405,23 +1417,81 @@ export class Pilot {
   }
 
   /**
-   * The satellite's cloud at a point of the view, CSS pixels from its top
-   * left (cloudPick.ts): null where there is none, where the ground or a
-   * storm is in front of it, where the flight deck is, and in the clean view.
+   * Pick the satellite's cloud at a point of the view, CSS pixels from its
+   * top left (cloudPick.ts), or let go of the one picked where there is
+   * none, and where the ground or a storm is in front of it. The beam from its satellite comes down to where it was
+   * clicked, as to a pin (`pickCloudMark`).
    */
-  cloudAt(x: number, y: number): PickedCloud | null {
+  pickCloudAt(x: number, y: number): SeenCloud | null {
+    // A hand on the flight deck's controls is not on the sky: the pin that was picked stays.
+    if (this.touchAt(x, y) || this.controlAt(x, y)) {
+      this.letGoOfCloud();
+      return null;
+    }
+    const hit = this.cloudAt(x, y);
+    this.pickPin(hit && droppedMark(hit));
+    return hit && this.seenCloud(hit.cloud);
+  }
+
+  /** Pick one of the clouds marked in the view, by its place among them: the beam from its satellite is drawn to it. The one already picked is let go of. */
+  pickCloudMark(index: number): SeenCloud | null {
+    const seen = this.telemetry.cloudMarks[index];
+    const next = seen && !seen.picked ? seen.mark : null;
+    this.pickPin(next);
+    return next && this.seenCloud(next.cloud);
+  }
+
+  /** The click on a cloud is over, its card gone: and with it the beam that came with it. A pin that was picked stays picked. */
+  letGoOfCloud(): void {
+    if (this.pickedPin?.dropped) this.pickPin(null);
+  }
+
+  private pickPin(next: CloudMark | null): void {
+    if (next === this.pickedPin) return;
+    // One a click put there goes with the click.
+    this.pins = this.pins.filter((mark) => !mark.dropped);
+    this.pickedPin = next;
+    if (next) {
+      this.raysSince = this.telemetry.time;
+      if (next.dropped) this.pins.unshift(next);
+      if (this.inspected) this.lookInto(null);
+    }
+    if (this.paused) this.refresh();
+  }
+
+  /** What there is to say of a cloud, and which satellite saw it, when. */
+  private seenCloud(cloud: PickedCloud): SeenCloud {
+    const satellite = measured(cloud) ? satelliteOf(this.deck?.source) : null;
+    return { ...cloud, satellite: satellite?.name ?? null, seenAt: satellite && (this.deck?.seenAt ?? null) };
+  }
+
+  /** Whether the ground or a storm is at a place: what stands in front of a cloud of the deck. */
+  private readonly hidesCloud = (lon: number, lat: number, altitude: number): boolean => (
+    altitude < Math.max(this.stage.groundElevation(lon, lat) ?? 0, 0) || (this.stage.reflectivityAt(lon, lat, altitude) ?? -Infinity) >= STORM_HIDES_DBZ
+  );
+
+  /** The satellite's clouds to mark from where the aircraft is now (cloudMarks.ts): where the storms are marked, and there are clouds of it. */
+  private pinClouds(): void {
+    this.pinsAt = this.telemetry.time;
+    const { deck } = this;
+    const { state } = this.telemetry;
+    const [stationM, seconds] = [this.baseKm * 1000, this.deckSeconds()];
+    this.pins = deck && this.satelliteClouds && this.flightPlan.marks
+      ? cloudMarks(deck, state, stationM, (mark) => inSight(deck, state, mark, stationM, seconds, this.hidesCloud), this.pins, this.pickedPin)
+      : [];
+    if (this.pickedPin && !this.pins.includes(this.pickedPin)) this.pickPin(null);
+  }
+
+  private cloudAt(x: number, y: number): CloudHit | null {
     const { eye, deck } = this;
-    const { view } = get(flightStatus);
-    if (!eye || !deck || view === "clean" || this.touchAt(x, y) || this.controlAt(x, y)) return null;
+    if (!eye || !deck) return null;
     const canvas = this.stage.canvas();
     const [width, height] = [canvas?.clientWidth || 1, canvas?.clientHeight || 1];
     const way = lookedAlong(eye, x / width, y / height, this.fov, width / height);
     const { state } = this.telemetry;
     if (this.seenView() === "cockpit" && this.craft.deck && !throughWindows(inAircraft(state, way))) return null;
     // The eye's own place from the aircraft, some hundred metres at the most, is nothing against a cloud's.
-    return pickCloud(deck, state, way, this.baseKm * 1000, this.deckSeconds(), (lon, lat, altitude) => (
-      altitude < Math.max(this.stage.groundElevation(lon, lat) ?? 0, 0) || (this.stage.reflectivityAt(lon, lat, altitude) ?? -Infinity) >= STORM_HIDES_DBZ
-    ));
+    return cloudHit(deck, state, way, this.baseKm * 1000, this.deckSeconds(), this.hidesCloud);
   }
 
   /**
@@ -2145,6 +2215,7 @@ export class Pilot {
     const [cells, cores] = [this.stage.trackedCells(), coresOf(telemetry.storms)];
     this.marked = this.flightPlan.marks ? marksNear(cells, cores, telemetry.state.lon, telemetry.state.lat, telemetry.state.heading) : [];
     this.measureMarks();
+    if (Math.abs(telemetry.time - this.pinsAt) >= PINS_EVERY_S) this.pinClouds();
     const target = this.approach.target;
     telemetry.chart = {
       storms: chartStorms(this.marked, cells, cores, telemetry.state.lon, telemetry.state.lat),
@@ -2429,9 +2500,9 @@ export class Pilot {
       }),
     } : undefined);
     this.stage.setFlightCamera(pose, eye);
-    // The fans with the engines: turning as fast as an eye follows, and smeared over the rest; winding down in a wreck.
+    // The fans with the engines, smeared over what they turn through in a frame; winding down in a wreck.
     const fan = fanSpeed(state.spool, state.spool / IDLE_SPOOL, this.craft.fans);
-    this.fanAngle = (this.fanAngle + Math.min(fan, FAN_SHOWN_DEG_S) * this.dt) % 360;
+    this.fanAngle = (this.fanAngle + fanTurn(fan, this.dt, this.craft.fans.blades)) % 360;
     const light = flightLight.now;
     // The aircraft's own lights, in the dark, where it has any; the landing lights' pool for the ground's light to lay.
     const lamps = this.aircraftLights ? lampsNow(this.craft.lamps, light, time, this.telemetry.gear, this.telemetry.radarAltitude, this.reducedMotion) : null;
@@ -2498,8 +2569,9 @@ export class Pilot {
     sight.temperature = this.telemetry.temperature;
     sight.quality = this.sharpness.quality;
     sight.lamps = this.aircraftLights ? darkness(light) : 0;
-    this.telemetry.marks = view === "clean" ? [] : this.seen(eye, view === "cockpit");
-    this.telemetry.rays = view === "clean" ? null : this.beams(eye, view === "cockpit");
+    this.telemetry.marks = this.seen(eye, view === "cockpit");
+    this.telemetry.cloudMarks = this.seenPins(eye, view === "cockpit");
+    this.telemetry.rays = this.beams(eye, view === "cockpit");
 
     // The weather going past: carried by the air, which goes the other way to the aircraft.
     const path = (state.flightPath * Math.PI) / 180;
@@ -2528,8 +2600,11 @@ export class Pilot {
       flash: this.telemetry.flash,
       afterimage: outside ? 0 : this.dazzle,
       sky: this.telemetry.sky * toneLevel(light.craft.sky),
-      // Trails form where the air is cold enough to freeze the exhaust at once, and show against clear sky.
-      trails: { from: this.craft.exhausts, strength: Math.min(1, Math.max(0, (-38 - this.telemetry.temperature) / 6)) * (1 - cloud) },
+      // Trails form where the air is cold enough to freeze the exhaust at once, and show against clear sky; none behind no aircraft.
+      trails: {
+        from: view === "clean" ? [] : this.craft.exhausts, tint: trailTint(light.craft.sun, light.craft.sky),
+        strength: Math.min(1, Math.max(0, (-38 - this.telemetry.temperature) / 6)) * (1 - cloud),
+      },
       lamps: lamps && view !== "clean" ? lampsInCloud(lamps) : undefined,
     }, this.reducedMotion ? null : lightning.glow);
   }
@@ -2592,17 +2667,11 @@ export class Pilot {
     const target = this.approach.target;
     const placed: Telemetry["marks"] = [];
     for (const mark of this.marked) {
-      const [north, east] = flatOffset(state.lon, state.lat, mark.lon, mark.lat);
-      // The world is drawn taller than it is, the aircraft and the mark with it; the eye's own place from the aircraft is not.
-      const up = (markAltitude(mark) - state.altitude) * VERTICAL_SCALE;
-      const offset: [number, number, number] = [north - eye.north, east - eye.east, -(up - eye.up)];
-      const at = seenFrom(eye, offset, this.fov, width / height);
-      if (!at || at.x < 0.03 || at.x > 0.97 || at.y < 0.05 || at.y > 0.9) continue;
-      // From the seat a storm is marked only where a window shows it: not through the panel, the floor or the roof.
-      if (fromSeat && this.craft.deck && !throughWindows(inAircraft(state, offset))) continue;
+      const at = this.placed(eye, mark.lon, mark.lat, markAltitude(mark), fromSeat, width / height);
+      if (!at) continue;
       if (placed.some((other) => Math.abs(other.x - at.x) * width < MARK_ROOM[0] && Math.abs(other.y - at.y) * height < MARK_ROOM[1])) continue;
       placed.push({
-        mark, x: at.x, y: at.y, distance: Math.hypot(north, east), inspected: mark === this.inspected?.mark,
+        mark, x: at.x, y: at.y, distance: Math.hypot(...flatOffset(state.lon, state.lat, mark.lon, mark.lat)), inspected: mark === this.inspected?.mark,
         target: target !== null && Math.hypot(...flatOffset(target.lon, target.lat, mark.lon, mark.lat)) < MARK_TARGET_M,
       });
     }
@@ -2610,31 +2679,86 @@ export class Pilot {
   }
 
   /**
-   * The beams from the radars that saw the storm looked into to its mark,
-   * as this eye sees them: from each antenna on the ground to where the
-   * mark floats, in the same frame `seen` places the mark in, so a beam
-   * ends at it. From the seat, only what the windows show.
+   * The same for the clouds marked, the picked one first: none where a
+   * storm's label or a nearer cloud's already is, and none at all while a
+   * storm is looked into, whose radars' labels take that room.
+   */
+  private seenPins(eye: Eye, fromSeat: boolean): Telemetry["cloudMarks"] {
+    if (!this.pins.length || this.inspected) return [];
+    const { state, marks } = this.telemetry;
+    const canvas = this.stage.canvas();
+    const [width, height] = [canvas?.clientWidth || 1, canvas?.clientHeight || 1];
+    const placed: Telemetry["cloudMarks"] = [];
+    const taken: Array<{ x: number; y: number }> = [...marks];
+    for (const mark of this.pins) {
+      const picked = mark === this.pickedPin;
+      const at = this.placed(eye, mark.lon, mark.lat, pinAltitude(mark, state.altitude), fromSeat, width / height);
+      if (!at) continue;
+      if (!picked && taken.some((other) => Math.abs(other.x - at.x) * width < MARK_ROOM[0] && Math.abs(other.y - at.y) * height < MARK_ROOM[1])) continue;
+      placed.push({ mark, x: at.x, y: at.y, distance: Math.hypot(...flatOffset(state.lon, state.lat, mark.lon, mark.lat)), picked });
+      taken.push(at);
+    }
+    return placed;
+  }
+
+  /**
+   * Where a place in the world is from the eye, metres north, east and down,
+   * as it is drawn: taller than it is, the aircraft and the place with it;
+   * the eye's own place from the aircraft is not.
+   */
+  private fromEye(eye: Eye, lon: number, lat: number, altitude: number): Vec3 {
+    const { state } = this.telemetry;
+    const [north, east] = flatOffset(state.lon, state.lat, lon, lat);
+    const up = (altitude - state.altitude) * VERTICAL_SCALE;
+    return [north - eye.north, east - eye.east, -(up - eye.up)];
+  }
+
+  /** Where a mark's place is in the picture this eye sees, 0 to 1 across and down it; null behind the eye and off the screen. */
+  private placed(eye: Eye, lon: number, lat: number, altitude: number, fromSeat: boolean, aspect: number): { x: number; y: number } | null {
+    const offset = this.fromEye(eye, lon, lat, altitude);
+    const at = seenFrom(eye, offset, this.fov, aspect);
+    if (!at || at.x < 0.03 || at.x > 0.97 || at.y < 0.05 || at.y > 0.9) return null;
+    // From the seat a storm or a cloud is marked only where a window shows it: not through the panel, the floor or the roof.
+    return fromSeat && this.craft.deck && !throughWindows(inAircraft(this.telemetry.state, offset)) ? null : at;
+  }
+
+  /**
+   * The beams to what is looked into, as this eye sees them, in the same
+   * frame its mark is placed in, so that they end at it: from each radar
+   * that saw a storm, its antenna on the ground; or to a cloud from the
+   * satellite that measured it, where that stands in the sky. From the seat,
+   * only what the windows show.
    */
   private beams(eye: Eye, fromSeat = false): Telemetry["rays"] {
-    const looked = this.inspected;
-    if (!this.radarBeams || !looked || !this.rayRadars.length) return null;
+    const { inspected: storm, pickedPin: pin } = this;
     const { state } = this.telemetry;
     const canvas = this.stage.canvas();
     const aspect = (canvas?.clientWidth || 1) / (canvas?.clientHeight || 1);
-    const fromEye = (lon: number, lat: number, altitude: number): Vec3 => {
-      const [north, east] = flatOffset(state.lon, state.lat, lon, lat);
-      const up = (altitude - state.altitude) * VERTICAL_SCALE;
-      return [north - eye.north, east - eye.east, -(up - eye.up)];
-    };
     const project = (point: Vec3) => seenFrom(eye, point, this.fov, aspect);
     const visible = fromSeat && this.craft.deck ? (point: Vec3) => throughWindows(inAircraft(state, point)) : undefined;
-    const to = fromEye(looked.mark.lon, looked.mark.lat, markAltitude(looked.mark));
-    const beams = this.rayRadars.map((radar) => {
-      const from = fromEye(radar.lon, radar.lat, radar.heightM);
+    /** Where what a beam is from is in the view, if it is. */
+    const inView = (from: Vec3) => {
       const at = visible && !visible(from) ? null : project(from);
-      const dish = at && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1 ? { x: at.x, y: at.y } : null;
-      return { radar, runs: rayRuns(from, to, project, visible), dish };
-    });
-    return { beams, since: this.raysSince, still: this.reducedMotion };
+      return at && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1 ? { x: at.x, y: at.y } : null;
+    };
+    const rays = { since: this.raysSince, still: this.reducedMotion };
+    if (storm && this.radarBeams && this.rayRadars.length) {
+      const to = this.fromEye(eye, storm.mark.lon, storm.mark.lat, markAltitude(storm.mark));
+      return {
+        ...rays, to: "storm",
+        beams: this.rayRadars.map((radar) => {
+          const from = this.fromEye(eye, radar.lon, radar.lat, radar.heightM);
+          return { from: radar, runs: rayRuns(from, to, project, visible), dish: inView(from) };
+        }),
+      };
+    }
+    const satellite = pin && satelliteOf(this.deck?.source);
+    if (!pin || !satellite) return null;
+    const { way, distanceKm, elevation } = satelliteSeen(satellite, pin.lon, pin.lat);
+    const along = beamToSatellite(this.fromEye(eye, pin.lon, pin.lat, pinAltitude(pin, state.altitude)), way);
+    return {
+      ...rays, to: "cloud",
+      beams: [{ from: { name: satellite.name, distanceKm, elevation, strength: 1 }, runs: pathRuns(along, project, visible), dish: inView(along(0)) }],
+    };
   }
 }

@@ -88,8 +88,8 @@ export function readRecording(): Recording {
   return JSON.parse(readFileSync(RECORDING, "utf8")) as Recording;
 }
 
-/** A PNG of `size` square, `colour` type and `channels` bytes a pixel, every byte `value`. */
-const flatPng = (size: number, colour: number, channels: number, value = 0) => {
+/** A PNG of `size` square, `colour` type and `channels` bytes a pixel, every byte `value`, or what `value` says for its place across and down. */
+const flatPng = (size: number, colour: number, channels: number, value: number | ((x: number, y: number) => number) = 0) => {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
     const length = Buffer.alloc(4);
@@ -104,8 +104,12 @@ const flatPng = (size: number, colour: number, channels: number, value = 0) => {
   header[8] = 8; // bit depth
   header[9] = colour;
   // One filter byte, 0 for none, and a row of pixels, per row.
-  const pixels = Buffer.alloc(size * (1 + size * channels), value);
-  for (let row = 0; row < size; row++) pixels[row * (1 + size * channels)] = 0;
+  const pixels = Buffer.alloc(size * (1 + size * channels), typeof value === "number" ? value : 0);
+  for (let row = 0; row < size; row++) {
+    const start = row * (1 + size * channels);
+    pixels[start] = 0;
+    if (typeof value !== "number") for (let byte = 0; byte < size * channels; byte++) pixels[start + 1 + byte] = value(Math.floor(byte / channels), row);
+  }
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", header),
@@ -127,6 +131,9 @@ export const EMPTY_VALUE_PNG = flatPng(512, 0, 1);
 
 /** A radar value tile with the one echo everywhere: `value` is its byte (lib/rvp6.ts). */
 export const echoPng = (value: number): Buffer => flatPng(512, 0, 1, value);
+
+/** A value tile with what `value` says at each pixel across and down. */
+export const valuePng = (value: (x: number, y: number) => number): Buffer => flatPng(512, 0, 1, value);
 
 /** The radar's value tiles, by path: DWD's and the networks' frames, and the nowcast's. */
 const VALUE_TILE = /^\/tiles\/(meteoradar|meteonowcast)\/[^/]+\/\d+\/\d+\/\d+\.png$/;

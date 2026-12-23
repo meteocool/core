@@ -4,7 +4,7 @@
  * storms have theirs (FlightDeck.svelte's marks), in the traffic's cyan. Each
  * says whose aircraft it is and how far off. Made once and moved each frame
  * to where the traffic's drawing last put its aircraft (layers/trafficPass.ts).
- * None in the clean view; the deck leaves this out there.
+ * In the clean view a pin is the callsign alone until it is pointed at.
  *
  * A pin picked opens that pilot's card: their place on today's board, how
  * far off and how high they are, what they are doing, and a live close-up
@@ -23,8 +23,10 @@ import type { Pilot } from "../../../../lib/studio/flight/pilot";
 import type { BoardEntry } from "../../../../lib/studio/flight/board/wire";
 import { entryOf } from "../../../../lib/studio/flight/board/view";
 import { apart, dockPlace, doingOf } from "../../../../lib/studio/flight/airspace/card";
-import type { Box, Doing } from "../../../../lib/studio/flight/airspace/card";
+import type { Doing } from "../../../../lib/studio/flight/airspace/card";
+import type { Box } from "../../../../lib/studio/flight/boxes";
 import { overCloseUp } from "../../../../lib/studio/flight/airspace/shared";
+import { frameBox } from "../../../../lib/sideways";
 import type { BoardDeck } from "./meteoairBoard";
 import logo from "../../../../assets/logo.svg";
 
@@ -45,7 +47,7 @@ let box: HTMLDivElement | null = null;
 const pins: Array<HTMLButtonElement | null> = board.traffic.labels.map(() => null);
 /** What each pin last said, so that a frame writes only what changed. */
 const written: string[] = board.traffic.labels.map(() => "");
-/** The aircraft picked, by its number in the airspace: kept by the airspace's share, so it outlasts a turn through the clean view. */
+/** The aircraft picked, by its number in the airspace: kept by the airspace's share, so it outlasts the deck. */
 let picked: number | null = closeUp.id;
 let callsign = "";
 let doing: Doing = null;
@@ -130,12 +132,12 @@ function say(): void {
 /** Where the card goes: clear of the readouts, the other cards, the chart and the controls; and where its picture is drawn. */
 function dock(): void {
   if (!box || !card) return;
-  const area = box.getBoundingClientRect();
+  const area = frameBox(box);
   const clear: Box[] = [];
   const deck = box.parentElement;
   if (deck && keepClear) {
     for (const element of deck.querySelectorAll(keepClear)) {
-      const r = element.getBoundingClientRect();
+      const r = frameBox(element);
       if (r.width < 1 || r.height < 1) continue;
       clear.push({ left: r.left - area.left, top: r.top - area.top, width: r.width, height: r.height });
     }
@@ -154,8 +156,8 @@ function measure(): void {
     closeUp.rect.w = 0;
     return;
   }
-  const area = box.getBoundingClientRect();
-  const r = shot.getBoundingClientRect();
+  const area = frameBox(box);
+  const r = frameBox(shot);
   if (!area.width || !area.height) return;
   closeUp.rect.x = (r.left + 1 - area.left) / area.width;
   closeUp.rect.y = (r.top + 1 - area.top) / area.height;
@@ -201,7 +203,7 @@ function closed(event: MouseEvent): void {
 
 onMount(() => {
   stop = pilot.onFrame(place);
-  // Picked before the deck went to the clean view and back: its card again.
+  // Picked before the deck went and came back: its card again.
   if (picked !== null) void open(picked);
   if (typeof ResizeObserver !== "undefined" && box) {
     resized = new ResizeObserver(() => { if (picked !== null) dock(); });
@@ -303,6 +305,8 @@ onDestroy(() => {
   }
   .pin > span:nth-of-type(1) { color: #d6f5ff; }
   .pin > span:nth-of-type(2) { font-weight: 500; opacity: 0.85; }
+  :global(.view-clean) .pin > span { background: none; }
+  :global(.view-clean) .pin:not(:hover, :global(.picked)) > span:nth-of-type(2) { display: none; }
   .pin:hover i, .pin:global(.picked) i, .traffic-card header i { background: color-mix(in srgb, #4fd8ff 55%, transparent); }
   .pin:global(.picked) i { box-shadow: 0 0 0 3px rgba(79, 216, 255, 0.35), 0 0 3px rgba(0, 0, 0, 0.7); }
 

@@ -9,8 +9,10 @@ import { _ } from "svelte-i18n";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import Disc from "./Disc.svelte";
 
+/** What it closes, where there is more than the panel round it to say so of. */
+export let label: string | null = null;
 /** Whose tints the disc takes; see Disc.svelte. */
 export let material: "drawer" | "chrome" = "drawer";
 </script>
 
-<Disc icon={faXmark} label={$_("close")} {material} edge on:click />
+<Disc icon={faXmark} label={label ?? $_("close")} {material} edge on:click />
