@@ -23,8 +23,10 @@
  * Nothing here remembers a particle. Each has a home in a box round the eye,
  * made up from its number, and all of them are carried through the box, and
  * round it, by how far the air has gone past (`travel`); the box goes with
- * the eye. So ten thousand of them cost four uniforms a frame, and a change
- * of speed or of view moves none of them by a jump.
+ * the eye, and they stay where they are in the air as it does (`carried`). So
+ * ten thousand of them cost four uniforms a frame, a change of speed or of
+ * view moves none of them by a jump, and an eye going round a paused flight
+ * sees rain that hangs there.
  */
 import { perspective } from "../lib/studio/flight/view";
 import type { Vec3 } from "../lib/studio/flight/view";
@@ -483,8 +485,15 @@ function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
   return program;
 }
 
-/** A length in a box, wrapped into it: `travel` grows for as long as a flight lasts, and a float does not. */
-const wrapped = (travel: Vec3, box: Vec3): Vec3 => [0, 1, 2].map((axis) => ((travel[axis] % box[axis]) + box[axis]) % box[axis]) as Vec3;
+/**
+ * How far what is in a box has been carried through it, wrapped into the box:
+ * `travel` grows for as long as a flight lasts, and a float does not. The box
+ * stands round `centre`, and as that moves they go the other way through it.
+ */
+export const carried = (travel: Vec3, centre: Vec3, box: Vec3): Vec3 => [0, 1, 2].map((axis) => {
+  const along = travel[axis] - centre[axis];
+  return ((along % box[axis]) + box[axis]) % box[axis];
+}) as Vec3;
 
 export interface WeatherPass {
   /** What is beyond the aircraft: drawn before it. And from the cockpit, everything. */
@@ -557,7 +566,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     gl.uniformMatrix4fv(uniform(wisp, "uProjection"), false, projection);
     gl.uniform3f(uniform(wisp, "uCentre"), ...centre);
     gl.uniform3f(uniform(wisp, "uBox"), ...kind.box);
-    gl.uniform3f(uniform(wisp, "uTravel"), ...wrapped(view.travel, kind.box));
+    gl.uniform3f(uniform(wisp, "uTravel"), ...carried(view.travel, centre, kind.box));
     gl.uniform1f(uniform(wisp, "uSize"), kind.size);
     gl.uniform4f(uniform(wisp, "uColour"), 0.9 * lightOf(view), 0.92 * lightOf(view), 0.95 * lightOf(view), alpha);
     gl.drawArrays(gl.TRIANGLES, 0, kind.count * 6);
@@ -609,7 +618,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
         if (amount <= 0.01) continue;
         const length = Math.min(speed * fall.exposure, fall.longest) / speed;
         gl.uniform3f(uniform(streak, "uBox"), ...fall.box);
-        gl.uniform3f(uniform(streak, "uTravel"), ...wrapped(view.travel, fall.box));
+        gl.uniform3f(uniform(streak, "uTravel"), ...carried(view.travel, view.eye, fall.box));
         // Drawn out behind it: from where it is back along the way it came.
         gl.uniform3f(uniform(streak, "uStreak"), -view.air[0] * length, -view.air[1] * length, -view.air[2] * length);
         gl.uniform1f(uniform(streak, "uWidth"), fall.width);

@@ -593,10 +593,11 @@ function dblclick(event: MouseEvent): void {
   if (!pilot.controlAt(...within(event))) pilot.recentre();
   point();
 }
+/** How much of a step of the zoom one turn of the wheel is, half that from the seat: a trackpad sends dozens a second. */
+const WHEEL_STEP = 0.25;
 function wheel(event: WheelEvent): void {
   event.preventDefault();
-  // From the seat a notch is half a step: the panel comes closer gently.
-  pilot.zoomBy(Math.sign(event.deltaY) * (status.view === "cockpit" ? 0.5 : 1));
+  pilot.zoomBy(Math.sign(event.deltaY) * (status.view === "cockpit" ? WHEEL_STEP / 2 : WHEEL_STEP));
   point();
 }
 

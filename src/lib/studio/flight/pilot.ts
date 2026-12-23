@@ -282,6 +282,8 @@ const FADE_IN_S = 0.6;
 
 /** How often the map's slower answers are asked again, seconds: the ground ahead, the storm list, the strikes. */
 const SLOW_S = 0.25;
+/** How long after a paused flight has gone on to another storm its picture is still made again, seconds: the storm's clouds and marks come in meanwhile. */
+const SETTLE_S = 15;
 
 /** What the instruments draw, rewritten every frame. */
 export interface Telemetry {
@@ -1072,6 +1074,11 @@ export class Pilot {
       case "view": {
         const views = ["cockpit", "outside", "clean"] as const;
         this.status({ view: views[(views.indexOf(get(flightStatus).view) + 1) % views.length] });
+        if (this.paused) {
+          this.refresh();
+          // And again with the flight deck's screens, which come up with its view and are drawn by a frame.
+          this.settling = Math.max(this.settling, 1);
+        }
         break;
       }
       case "style":
@@ -1273,8 +1280,13 @@ export class Pilot {
     if (this.paused) this.refresh();
   }
 
-  /** A paused flight's picture, made again: the eye has turned, or what it looks into has changed, and no frame is coming to show it. */
+  /**
+   * A paused flight's picture, made again: the eye has turned, or what it
+   * looks into has changed, and no frame is coming to show it. No time has
+   * gone by in it: the fans and the air round the aircraft stand.
+   */
   private refresh(): void {
+    this.dt = 0;
     this.place();
     for (const listener of this.listeners) listener(this.telemetry);
   }
@@ -1615,6 +1627,7 @@ export class Pilot {
     this.dt = dt;
     if (this.paused || this.held()) {
       if (this.recording) this.stage.repaint();
+      if (!this.held()) this.moveOn(dt);
       return;
     }
     const telemetry = this.telemetry;
@@ -1638,6 +1651,31 @@ export class Pilot {
       ended: Boolean(telemetry.state.crash) || broken(this.damage), orbit: orbit?.yaw ?? this.orbit.yaw, eye: orbit?.distance ?? this.distance,
       flight: this.flights,
     });
+  }
+
+  /** How much longer a paused flight that has moved is looked after, seconds, and how long since it last was. */
+  private settling = 0;
+  private lookedAfter = 0;
+
+  /**
+   * A frame of a paused flight sent on to the next storm, or back to its
+   * start: through black as ever, and there it stands still again, looked
+   * after until what is round it has come in. Nothing, for one that stays.
+   */
+  private moveOn(dt: number): void {
+    const moving = this.fading !== null;
+    if (moving) {
+      this.fade(dt);
+      this.settling = SETTLE_S;
+    } else if (this.settling > 0) this.settling -= dt;
+    else return;
+    this.lookedAfter += dt;
+    const due = this.lookedAfter >= SLOW_S;
+    if (due) {
+      this.lookedAfter = 0;
+      this.slow();
+    }
+    if (due || moving) this.refresh();
   }
 
   /** A frame of flight: the weather, the physics, the ground. */
@@ -2072,6 +2110,8 @@ export class Pilot {
       // A new aircraft: whole, with no ice on it, and nothing of the last one's end left to watch.
       this.flights += 1;
       this.telemetry.flight = this.flights;
+      // Other clouds to mark than where it was, however little time has gone by.
+      this.pinsAt = -Infinity;
       this.telemetry.flown = 0;
       this.damage = intact(this.flights);
       this.calmStorms();
@@ -2211,7 +2251,8 @@ export class Pilot {
     // What the radar says falls here: its class under the aircraft (fetched in the background) and the nearest cell's flags.
     this.klass = precipitationClassAt(telemetry.state.lon, telemetry.state.lat);
     this.cellFlags = this.stage.cellFlagsNear(telemetry.state.lon, telemetry.state.lat);
-    this.lookForLightning();
+    // No lightning in a flight that stands still: it would hang there.
+    if (!this.paused) this.lookForLightning();
   }
 
   /**
