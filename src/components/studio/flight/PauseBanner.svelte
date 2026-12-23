@@ -41,9 +41,8 @@ const mapHref = inApp ? radarMapHref() : "https://meteocool.com/";
   </p>
   {#if !inApp}
     <nav class="links">
+      <!-- The imprint and the privacy policy are the licences' card's. -->
       <a href="/archive">{$_("chrome.archive.storm_days")}</a>
-      <a href="imprint.html" target="_blank" rel="noopener">{$_("studio.flight.page.imprint")}</a>
-      <a href="privacy.html" target="_blank" rel="noopener">{$_("studio.flight.page.privacy")}</a>
     </nav>
   {/if}
   <a class="home" href={mapHref}>
@@ -235,26 +234,21 @@ const mapHref = inApp ? radarMapHref() : "https://meteocool.com/";
     .home::before { animation: none; }
   }
 
-  /* Short of room, the menu goes first, then the words beside the name, the name, and the share button's words. */
+  /* Short of room, the menu goes first with the words beside the name, then the name, then the share button's words. */
   @container mc-frame (max-width: 1180px) {
-    .links { display: none; }
-  }
-  /* A phone on its side: the words beside the name go, and the banner may come nearer the licences. */
-  @container mc-frame (max-width: 900px) {
-    .pause-banner { gap: 10px; max-width: calc(100% - 130px); padding-left: 16px; }
-    .brand { margin-right: 4px; }
-    .brand small { display: none; }
+    .links, .brand small { display: none; }
     .brand span { font-size: 17px; }
   }
-  @container mc-frame (max-width: 720px) {
+  /* Nearer the licences than on a wide screen, and the name left to the page. */
+  @container mc-frame (max-width: 960px) {
+    .pause-banner { gap: 10px; max-width: calc(100% - 130px); padding-left: 10px; }
     .brand { display: none; }
-    .pause-banner { padding-left: 10px; }
   }
-  @container mc-frame (max-width: 560px) {
-    .pause-banner { gap: 14px; padding-left: 14px; max-width: calc(100% - 24px); bottom: max(40px, calc(var(--mc-safe-bottom) + 30px)); }
-    .brand small { display: none; }
-  }
-  @container mc-frame (max-width: 480px) {
+  @container mc-frame (max-width: 800px) {
     .share span { display: none; }
+  }
+  /* Over the licences' line, which it stands clear of, the width of the screen. */
+  @container mc-frame (max-width: 700px) {
+    .pause-banner { max-width: calc(100% - 24px); bottom: max(40px, calc(var(--mc-safe-bottom) + 30px)); }
   }
 </style>

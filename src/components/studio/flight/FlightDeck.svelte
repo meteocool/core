@@ -250,6 +250,7 @@ let dataLicences: string | null = null;
 let dataLicencesFailed = false;
 let pausedForLicences = false;
 const IMPRINT = `${import.meta.env?.BASE_URL ?? "/"}imprint.html`;
+const PRIVACY = `${import.meta.env?.BASE_URL ?? "/"}privacy.html`;
 
 /** The imprint's "Data sources and licences": its heading's section, up to the next heading of its rank, every link opening beside the flight. */
 async function loadDataLicences(): Promise<void> {
@@ -954,7 +955,11 @@ const WARNINGS = {
           {:else}
             <p>{$_("studio.flight.licences_loading")}</p>
           {/if}
-          <p class="all"><a href={IMPRINT} target="_blank" rel="noopener">{$_("studio.flight.licences_all")}</a></p>
+          <!-- The imprint and the privacy policy: the pause banner leaves them to this card. -->
+          <p class="all">
+            <a href={IMPRINT} target="_blank" rel="noopener">{$_("studio.flight.licences_all")}</a> ·
+            <a href={PRIVACY} target="_blank" rel="noopener">{$_("studio.flight.page.privacy")}</a>
+          </p>
         </div>
       </div>
     </div>
