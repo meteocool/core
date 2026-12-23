@@ -22,6 +22,7 @@ import { onDestroy, onMount } from "svelte";
 import { _ } from "svelte-i18n";
 import { faRightFromBracket } from "@fortawesome/free-solid-svg-icons/faRightFromBracket";
 import { faQuestion } from "@fortawesome/free-solid-svg-icons/faQuestion";
+import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faGear } from "@fortawesome/free-solid-svg-icons/faGear";
 import { faExpand } from "@fortawesome/free-solid-svg-icons/faExpand";
 import { faCompress } from "@fortawesome/free-solid-svg-icons/faCompress";
@@ -428,10 +429,10 @@ onDestroy(() => sidesObserver?.disconnect());
 $: status = $flightStatus;
 /*
  * Paused by the reader (P, the strip's button, the page out of sight): the
- * view with nothing over it but the way on and whether to pause away, the
- * licences at the foot, and on the flight's own page a banner with the way
- * back to the radar map. Not while the flight is only held for a question
- * or for the licences' card.
+ * view with nothing over it but the way on and whether to pause away, a
+ * faint way to the next view, the licences at the foot, and on the flight's
+ * own page a banner with the way back to the radar map. Not while the flight
+ * is only held for a question or for the licences' card.
  */
 $: pauseScreen = status.paused && !pausedForLicences && !status.leaving && !status.asking;
 /* The banner closed for more of the view: back with the next pause. */
@@ -1003,6 +1004,13 @@ const WARNINGS = {
     <PauseBanner close={() => { bannerClosed = true; }} share={share && $shareAvailable ? share : null}
       resume={$touchControls ? null : () => pilot.act("pause")} />
   {/if}
+  {#if pauseScreen}
+    <!-- The still picture seen from elsewhere, as V does it: the clean view's eye under a finger, as faint, in one place in every view. -->
+    <button type="button" class="faint next-view" tabindex="-1" title={$_("studio.flight.keys.view")} aria-label={$_("studio.flight.keys.view")}
+      on:click={() => pilot.act("view")}>
+      <Icon icon={faEye} />
+    </button>
+  {/if}
   <!-- The credits are owed, not read while flying: a small way to them, as the map has; paused, under a finger too. -->
   {#if !$touchControls || pauseScreen}
     <div class="credits">
@@ -1064,7 +1072,7 @@ const WARNINGS = {
   }
   .flight-deck > :global(*) { pointer-events: none; }
   /* The pause screen (`pauseScreen`): the rest hidden, not taken out, so nothing measured for where it stands moves. */
-  .flight-deck.paused > :global(:not(.look, .popups, .credits, .licences-scrim, .ask, .fade, .inset-probe, .touch, .pause-banner)) { visibility: hidden; }
+  .flight-deck.paused > :global(:not(.look, .popups, .credits, .licences-scrim, .ask, .fade, .inset-probe, .touch, .pause-banner, .next-view)) { visibility: hidden; }
   .flight-deck.paused .popups > :global(:not(.alerts, .board-check)) { display: none; }
   .flight-deck.paused .alerts > :global(:not(.paused-note, .away)) { display: none; }
   .fade {
@@ -1319,7 +1327,7 @@ const WARNINGS = {
     filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6));
     transition: opacity 0.2s;
   }
-  .to-settings {
+  :is(.to-settings, .next-view) {
     top: calc(max(var(--mc-safe-top), 0px) + 10px);
     right: max(10px, var(--mc-safe-right));
     justify-content: center;
@@ -1332,8 +1340,8 @@ const WARNINGS = {
     cursor: pointer;
     pointer-events: auto !important;
   }
-  .to-settings:is(:hover, :focus-visible, [aria-pressed="true"]) { opacity: 0.9; }
-  .to-settings:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: -4px; }
+  .to-settings:is(:hover, :focus-visible, [aria-pressed="true"]), .next-view:is(:hover, :focus-visible) { opacity: 0.9; }
+  :is(.to-settings, .next-view):focus-visible { outline: 2px solid var(--mc-accent); outline-offset: -4px; }
   /* As the map's own (Logo.svelte), without its glass. */
   .brand {
     bottom: max(14px, var(--mc-safe-bottom));
