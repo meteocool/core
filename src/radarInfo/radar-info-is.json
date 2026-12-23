@@ -1,0 +1,47 @@
+{
+  "isbjo": {
+    "operator": "Veðurstofa Íslands",
+    "system": "Leonardo METEOR 735CDP10",
+    "band": "C",
+    "dualPol": true,
+    "since": "2023",
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "https://mva.is/2023/09/07/ratsjarhus-a-bjolfi-vid-seydisfjord/",
+      "https://www.feykir.is/is/frettir/vedursja-a-skagaheidi-sem-greinir-laegdargang-og-urkomu-ur-nordri",
+      "http://hergilsey.is/arason/rit/2023/Ivarsdottir_etal_2023.pdf",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/"
+    ]
+  },
+  "iskef": {
+    "operator": "Veðurstofa Íslands",
+    "system": "Leonardo METEOR 735CDP10",
+    "band": "C",
+    "dualPol": true,
+    "since": "2021",
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "http://hergilsey.is/arason/rit/2023/Ivarsdottir_etal_2023.pdf",
+      "https://essd.copernicus.org/articles/3/9/2011/essd-3-9-2011.pdf",
+      "https://en.vedur.is/weather/articles/nr/1221",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/"
+    ]
+  },
+  "isska": {
+    "operator": "Veðurstofa Íslands",
+    "system": "Leonardo METEOR 735CDP10",
+    "band": "C",
+    "dualPol": true,
+    "since": "2022",
+    "towerM": null,
+    "photo": null,
+    "sources": [
+      "https://www.feykir.is/is/frettir/vedursja-a-skagaheidi-sem-greinir-laegdargang-og-urkomu-ur-nordri",
+      "http://hergilsey.is/arason/rit/2023/Ivarsdottir_etal_2023.pdf",
+      "https://huni.is/index.php?cid=19710&pid=32",
+      "https://eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/"
+    ]
+  }
+}
