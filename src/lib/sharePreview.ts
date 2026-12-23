@@ -54,35 +54,31 @@ export function previewPath(latLonZ: string | null, moment: PreviewMoment = {}):
 const FLIGHT_PAGE = /\/meteoair\.html$/;
 
 /**
- * The card for a share link, by the view and the moment the link opens on;
- * a flight's link by where and when it takes off, as the Worker unfurls it.
+ * The card for a share link: by the view and the moment the link opens on,
+ * or a flight's, as the Worker unfurls it.
  */
 export function previewPathFor(link: string): string {
   const { pathname, searchParams } = new URL(link);
-  return (FLIGHT_PAGE.test(pathname) && flightPreviewPathOf(searchParams)) || previewPathOf(searchParams);
+  return (FLIGHT_PAGE.test(pathname) && flightCardPathOf(searchParams)) || previewPathOf(searchParams);
 }
 
-/** How near a flight's card stands over its start: the storms round it, a few hundred kilometres across. */
-const FLIGHT_ZOOM = 7;
-/** How much radar before a flight's past scan its card's window holds, seconds. */
-const FLIGHT_WINDOW_S = 3600;
+/**
+ * The flight page's own picture, which every flight's link unfurls as: a
+ * sunset over the clouds, drawn in meteoair itself (public/), as wide for its
+ * height as the map's card.
+ */
+export const FLIGHT_CARD = { path: "/meteoair-card.jpg", width: 2400, height: 1260 } as const;
 
 /**
- * The card for a flight's link (`fly=lat,lon`, and `at=` for a past scan,
- * as src/lib/studio/flightLink.ts writes them): the radar round where it
- * starts, at that scan where it names one. Null for a link that names
- * nowhere a flight can start.
+ * The card for a flight's link (`fly=lat,lon`, as src/lib/studio/flightLink.ts
+ * writes it): the flight page's picture. Null for a link that names nowhere
+ * a flight can start.
  */
-export function flightPreviewPathOf(params: URLSearchParams): string | null {
+export function flightCardPathOf(params: URLSearchParams): string | null {
   const at = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec((params.get("fly") ?? "").trim());
   if (!at) return null;
   const [lat, lon] = [Number(at[1]), Number(at[2])];
-  if (!(Math.abs(lat) <= 85 && Math.abs(lon) <= 180)) return null;
-  const view = `${lat.toFixed(4)},${lon.toFixed(4)},${FLIGHT_ZOOM}`;
-  const moment = Date.parse((params.get("at") ?? "").trim());
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/i.test((params.get("at") ?? "").trim()) || !Number.isFinite(moment)) return previewPath(view);
-  const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").slice(0, 13) + "Z";
-  return previewPath(view, { from: stamp(moment - FLIGHT_WINDOW_S * 1000), to: stamp(moment), t: stamp(moment) });
+  return Math.abs(lat) <= 85 && Math.abs(lon) <= 180 ? FLIGHT_CARD.path : null;
 }
 
 /** The card for a link's query: what the Worker reads off the page's own address. */

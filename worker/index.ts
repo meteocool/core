@@ -40,7 +40,7 @@ import {
 } from "./archivePage";
 import type { ApiAnswer, ArchiveApi } from "./archivePage";
 import { dayOf } from "../src/lib/archiveLinks";
-import { flightPreviewPathOf, PREVIEW_HEIGHT, PREVIEW_WIDTH, previewPathOf } from "../src/lib/sharePreview";
+import { FLIGHT_CARD, flightCardPathOf, PREVIEW_HEIGHT, PREVIEW_WIDTH, previewPathOf } from "../src/lib/sharePreview";
 
 interface Env {
   ASSETS: Fetcher;
@@ -155,38 +155,32 @@ const FLIGHT_LINK_COPY = {
   description: "Real radar clouds in 3D. The link takes off from the moment I shared it: the same place, level and speed.",
 };
 
-/** The flight page's own picture: a sunset over the clouds, drawn in meteoair itself (public/). */
-const FLIGHT_PAGE_CARD = { path: "/meteoair-card.jpg", width: 2400, height: 1260 };
-
-/** The flight page's own picture as tags, on the page's own host. */
+/** The flight page's own picture as tags, on the page's own host: its own, and every flight link's. */
 function flightPageCard(url: URL): string {
   return `
-      <meta property="og:image" content="${escapeAttribute(`${url.origin}${FLIGHT_PAGE_CARD.path}`)}" />
-      <meta property="og:image:width" content="${FLIGHT_PAGE_CARD.width}" />
-      <meta property="og:image:height" content="${FLIGHT_PAGE_CARD.height}" />
+      <meta property="og:image" content="${escapeAttribute(`${url.origin}${FLIGHT_CARD.path}`)}" />
+      <meta property="og:image:width" content="${FLIGHT_CARD.width}" />
+      <meta property="og:image:height" content="${FLIGHT_CARD.height}" />
       <meta property="og:image:alt" content="meteoair: an A320 over a sea of clouds, flying into the sunset" />
     `;
 }
 
 /**
  * A flight's link (`/meteoair.html?fly=…`) as a messenger unfurls it: words
- * for a link a friend sent, and as its picture the radar round where the
- * flight starts, at its past scan where it names one. The page's own tags
- * give way to these; the page without a flight keeps its own.
+ * for a link a friend sent, with the flight page's picture. The page's own
+ * tags give way to these; the page without a flight keeps its own.
  */
 async function flightLinkPage(request: Request, url: URL, env: Env): Promise<Response> {
   const response = await staticFile(request, env);
-  const card = flightPreviewPathOf(url.searchParams);
-  if (!card || !(response.headers.get("Content-Type") ?? "").includes("text/html")) return forSearch(response, url, env, flightPageCard(url));
-  const image = `${env.PREVIEW_ORIGIN ?? DEFAULT_PREVIEW_ORIGIN}${card}`;
+  if (!flightCardPathOf(url.searchParams) || !(response.headers.get("Content-Type") ?? "").includes("text/html")) {
+    return forSearch(response, url, env, flightPageCard(url));
+  }
   const tags = `
       <meta property="og:type" content="website" />
       <meta property="og:title" content="${escapeAttribute(FLIGHT_LINK_COPY.title)}" />
       <meta property="og:description" content="${escapeAttribute(FLIGHT_LINK_COPY.description)}" />
       <meta property="og:url" content="${escapeAttribute(url.href)}" />
-      <meta property="og:image" content="${escapeAttribute(image)}" />
-      <meta property="og:image:height" content="${PREVIEW_HEIGHT}" />
-      <meta property="og:image:width" content="${PREVIEW_WIDTH}" />
+      ${flightPageCard(url)}
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content="${escapeAttribute(FLIGHT_LINK_COPY.title)}" />
       <meta name="twitter:description" content="${escapeAttribute(FLIGHT_LINK_COPY.description)}" />

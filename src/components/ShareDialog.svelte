@@ -50,7 +50,8 @@ export let note: string | undefined = undefined;
  */
 const PREVIEW_TIMEOUT_MS = 45_000;
 
-const FILE_NAME = "meteocool.png";
+/** The card saved or sent as a file, named for its kind: the map's is a PNG, a flight's a JPEG. */
+const fileName = (type: string) => `meteocool.${type === "image/jpeg" ? "jpg" : "png"}`;
 
 const SERVICES: { target: ShareTarget; label: string; icon: unknown; brand: string }[] = [
   { target: "whatsapp", label: "WhatsApp", icon: faWhatsapp, brand: "whatsapp" },
@@ -97,7 +98,7 @@ async function loadPreview() {
     if (!blob.type.startsWith("image/")) throw new Error(`preview: ${blob.type}`);
     if (own.signal.aborted) return;
     release();
-    previewFile = new File([blob], FILE_NAME, { type: blob.type });
+    previewFile = new File([blob], fileName(blob.type), { type: blob.type });
     previewUrl = URL.createObjectURL(blob);
     preview = "ready";
   } catch {
@@ -137,7 +138,7 @@ function saveImage() {
   if (!previewUrl) return;
   const anchor = document.createElement("a");
   anchor.href = previewUrl;
-  anchor.download = FILE_NAME;
+  anchor.download = previewFile?.name ?? fileName("");
   anchor.click();
 }
 
