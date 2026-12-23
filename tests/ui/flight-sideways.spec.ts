@@ -128,6 +128,9 @@ test.describe("a phone held upright, the page forced on its side", () => {
     // A finger on take-off's black reaches nothing under it.
     await curtainUp(page);
     expect(await turnOf(page)).toBe(90);
+    // A phone's view is too small for the storm, the airport and the thrust read out over it.
+    await expect(deck(page).locator(".readouts .corner-ne")).toBeVisible();
+    await expect(deck(page).locator(".readouts .corner-se")).toBeHidden();
     // No word about turning the phone: it is turned.
     await expect(page.getByText("Turn your phone")).toHaveCount(0);
 
@@ -173,6 +176,17 @@ test.describe("a phone held upright, the page forced on its side", () => {
     release = await drag(page, cdp, [centre, [centre[0] + 30, centre[1]], [centre[0] + 60, centre[1]]]);
     expect((await touchInput(page)).roll).toBeGreaterThan(0.1);
     await release();
+
+    // The heading: its own readout in the seat, a pill on the map from outside.
+    await expect(deck(page).locator(".readouts .corner-sw")).toBeVisible();
+    await page.evaluate(() => (window as any).flightPilot.act("view"));
+    await expect(deck(page)).toHaveClass(/view-outside/);
+    await expect(deck(page).locator(".flight-minimap .heading")).toHaveText(/^\d{3}°$/);
+    await expect(deck(page).locator(".flight-minimap .heading")).toBeVisible();
+    await expect(deck(page).locator(".readouts .corner-sw")).toBeHidden();
+    // The speed and the score on one line.
+    const rows = () => deck(page).locator(".corner-nw .pair").evaluateAll((all) => all.map((pair) => (pair as HTMLElement).offsetTop));
+    await expect.poll(async () => new Set(await rows()).size).toBe(1);
 
     // Leaving comes down on the plan, still on its side: the page is the flight's.
     await deck(page).getByRole("button", { name: "Leave" }).tap();

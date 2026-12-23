@@ -384,6 +384,7 @@ let cornerHeight = 0;
 let nwWidth = 0;
 let nwHeight = 0;
 let neWidth = 0;
+let swWidth = 0;
 let neHeight = 0;
 /* The readouts under the buttons, under a finger: the weather ahead stops short of them, however much they say. */
 let seWidth = 168;
@@ -438,6 +439,8 @@ let bannerClosed = false;
 $: if (!pauseScreen) bannerClosed = false;
 /* The weather along the track, large: drawn at once as it comes up, since a paused flight has no frame coming. */
 $: profileUp = status.section && status.view !== "clean" && !status.landing;
+/* The round map and the horizon: a phone or a tablet has the room for the weather ahead or for these two, not for both. */
+$: mapUp = (status.view === "outside" || (!flightDeck && status.view === "cockpit")) && !(profileUp && $touchControls);
 $: profile?.draw(pilot.telemetry);
 $: hail = $_("studio.flight.mark.hail");
 $: tops = $_("studio.flight.mark.tops");
@@ -680,8 +683,10 @@ const WARNINGS = {
 
 <div class="flight-deck view-{status.view}"
   class:inspecting={status.inspecting !== null} class:cutting={status.cut !== null || status.peel !== null}
-  class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen} class:paused={pauseScreen} class:solid={isHandheld()}
+  class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen} class:paused={pauseScreen}
+  class:solid={isHandheld()} class:mapped={mapUp}
   style:--corner-room={`${cornerRoom}px`} style:--nw-top={`${nwTop}px`} style:--ne-top={`${neTop}px`} style:--ne-right={`${neRight}px`}
+  style:--nw-height={`${nwHeight}px`} style:--ne-width={`${neWidth}px`} style:--sw-width={`${swWidth}px`}
   style:--se-width={`${seWidth}px`} style:--muted-top={`${mutedTop}px`} style:--popups-top={`${popupsTop}px`}
   style:--dock-top={`${dockTop}px`} style:--dock-foot={`${dockFoot}px`}
   bind:this={deck} bind:clientWidth={deckWidth} aria-label={$_("studio.flight.aria")} role="region">
@@ -726,11 +731,13 @@ const WARNINGS = {
   {#if status.view !== "clean"}
     <dl class="readouts">
       <div class="corner-nw" bind:clientWidth={nwWidth} bind:clientHeight={nwHeight}>
-        <dt>{$_("studio.flight.readout.speed")}</dt><dd bind:this={readouts.speed}></dd>
+        <div class="pair"><dt>{$_("studio.flight.readout.speed")}</dt><dd bind:this={readouts.speed}></dd></div>
         <!-- The score: earned in a storm's cloud, faster the stronger its echo, and lit while it is; and the best flown here. -->
         <!-- On the board, the one score, and where it stands there. -->
-        <dt class="score">{$_("studio.flight.readout.score")}</dt>
-        <dd class="score"><span class="score" bind:this={readouts.score}></span>{#if board}<svelte:component this={board.Readout} {board} />{/if}</dd>
+        <div class="pair">
+          <dt class="score">{$_("studio.flight.readout.score")}</dt>
+          <dd class="score"><span class="score" bind:this={readouts.score}></span>{#if board}<svelte:component this={board.Readout} {board} />{/if}</dd>
+        </div>
         <dt class="best">{$_("studio.flight.readout.best")}</dt><dd class="best" bind:this={readouts.best}></dd>
       </div>
       <div class="corner-ne" class:beside-screen={canFullscreen} bind:clientWidth={neWidth} bind:clientHeight={neHeight}>
@@ -739,7 +746,7 @@ const WARNINGS = {
         <dt hidden={!status.low || status.onGround}>{$_("studio.flight.readout.radio")}</dt>
         <dd hidden={!status.low || status.onGround} bind:this={readouts.radio}></dd>
       </div>
-      <div class="corner-sw">
+      <div class="corner-sw" bind:clientWidth={swWidth}>
         <dt>{$_("studio.flight.readout.heading")}</dt><dd bind:this={readouts.heading}></dd>
         <dt>{$_("studio.flight.readout.air")}</dt><dd bind:this={readouts.air}></dd>
         <dt>{$_("studio.flight.readout.frames")}</dt><dd bind:this={readouts.frames}></dd>
@@ -773,8 +780,7 @@ const WARNINGS = {
     </dl>
   {/if}
 
-  <!-- A phone or a tablet has the room for the weather ahead or for these two, not for both. -->
-  {#if (status.view === "outside" || (!flightDeck && status.view === "cockpit")) && !(profileUp && $touchControls)}
+  {#if mapUp}
     <FlightMinimap {pilot} traffic={board?.traffic ?? null} bind:this={minimap} />
     <FlightHorizon bind:this={horizon} />
   {/if}
@@ -1109,6 +1115,8 @@ const WARNINGS = {
     background: rgba(5, 7, 10, 0.55);
     font-variant-numeric: tabular-nums;
   }
+  /* A name and its value: in the grid's columns, or kept together on a phone's one line. */
+  .readouts .pair { display: contents; }
   /* Global within the readouts: the board's (board/BoardReadout.svelte) are drawn among them. */
   .readouts :global(dt) { color: #9aa3ad; font: 600 11px/1.4 var(--mc-font); text-transform: uppercase; letter-spacing: 0.05em; }
   .readouts :global(dd) { margin: 0; font: 700 14px/1.3 var(--mc-font); }
@@ -1807,19 +1815,35 @@ const WARNINGS = {
     .flight-deck.touch .readouts :global(dd) { font-size: 13px; }
     /* The heading stays; the air outside and the frames a second are a desk's to read. */
     .flight-deck.touch .corner-sw :is(dt, dd):nth-of-type(n + 2) { display: none; }
-    .flight-deck.touch .corner-sw { left: calc(var(--deck-left) + 160px); }
+    /* The speed and the score on one line, or on two where what else is in the row leaves no room. The best score is a desk's to read. */
+    .flight-deck.touch .corner-nw {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1px 10px;
+      max-width: calc(100% - var(--deck-left) - var(--deck-right) - var(--corner-room) - var(--ne-width) - var(--sw-width) - 12px);
+      box-sizing: border-box;
+    }
+    .flight-deck.touch .corner-nw .pair { display: flex; align-items: start; gap: 6px; white-space: nowrap; }
+    .flight-deck.touch .corner-nw .best { display: none; }
+    /* The heading beside the altitude, which stays where it is however long the score gets. */
+    .flight-deck.touch .corner-sw { left: auto; right: calc(var(--deck-right) + var(--corner-room) + var(--ne-width) + 6px); }
+    /* With the map up, the heading is a pill on it. */
+    .flight-deck.touch.mapped .corner-sw { display: none; }
+    .flight-deck.touch > :global(.flight-minimap .heading) { display: flex; }
+    /* The storm ahead, the airport and the thrust: too much of a small view to cover. The lever and the strip say the rest of it. */
+    .flight-deck.touch .corner-se { display: none; }
     .flight-deck.touch { --flight-minimap-size: 104px; --flight-horizon-size: 80px; }
     .flight-deck.touch > :global(:is(.flight-minimap, .flight-horizon, .flight-profile)) { top: calc(var(--deck-top) + 46px); }
   }
   /* On its side there is no room left between the top row's readouts. */
   @container mc-frame (max-height: 520px) {
-    /* The map and the horizon under the readouts on the left, not over them, and clear of the lever under both:
-       the best score is the desk's to read, and the two a little smaller. */
-    .flight-deck.touch .corner-nw .best { display: none; }
+    /* The map and the horizon under the readouts on the left, not over them, and clear of the lever under both: a little smaller. */
     .flight-deck.touch { --flight-minimap-size: 88px; --flight-horizon-size: 68px; }
-    .flight-deck.touch > :global(:is(.flight-minimap, .flight-horizon, .flight-profile)) { top: calc(var(--deck-top) + 48px); }
-    /* Short of the licences too, which hang under the buttons where there are no strips beside the view for them. */
-    .flight-deck.touch:not(.sides) > :global(.flight-profile) { right: calc(var(--deck-right) + var(--se-width) + 56px); }
+    .flight-deck.touch > :global(:is(.flight-minimap, .flight-horizon, .flight-profile)) { top: calc(var(--deck-top) + var(--nw-height) + 8px); }
+    /* The weather ahead leaves the right of the view open, and stops short of the licences, which hang under the buttons
+       where there are no strips beside the view for them. */
+    .flight-deck.touch > :global(.flight-profile) { right: calc(var(--deck-right) + 200px); }
+    .flight-deck.touch:not(.sides) > :global(.flight-profile) { right: calc(var(--deck-right) + var(--corner-room)); }
     .flight-deck.touch .warning { padding: 5px 12px; font-size: 16px; }
     .flight-deck.touch .landing { padding: 8px 12px 9px; }
     .flight-deck.touch .landing p { gap: 10px; font-size: 12px; }
@@ -1829,13 +1853,19 @@ const WARNINGS = {
     .flight-deck.touch.inspecting .alerts { top: calc(var(--deck-top) + 96px); }
     .flight-deck.touch.cutting .alerts { top: calc(var(--deck-top) + 140px); }
   }
-  /* Held upright, the top row is two: the heading goes under the speed. */
+  /* A small phone on its side: the heading goes under the altitude. */
+  @container mc-frame (max-height: 520px) and (max-width: 760px) {
+    .flight-deck.touch .corner-nw { max-width: calc(100% - var(--deck-left) - var(--deck-right) - var(--corner-room) - var(--ne-width) - 6px); }
+    .flight-deck.touch .corner-sw { top: calc(var(--deck-top) + 33px); right: calc(var(--deck-right) + var(--corner-room)); }
+    .flight-deck.touch > :global(.flight-profile) { top: calc(var(--deck-top) + 68px); }
+  }
+  /* Held upright, the readouts go under the buttons and the licences under those, and the heading under the altitude. */
   @container mc-frame (max-width: 560px) {
-    .flight-deck.touch .corner-sw { top: calc(var(--deck-top) + 46px); left: var(--deck-left); }
-    .flight-deck.touch .corner-ne, .flight-deck.touch .corner-ne.beside-screen { top: calc(var(--deck-top) + 46px); right: var(--deck-right); }
-    .flight-deck.touch .corner-se { top: calc(var(--deck-top) + 92px); }
-    .flight-deck.touch > :global(:is(.flight-minimap, .flight-horizon)) { top: calc(var(--deck-top) + 92px); }
-    /* Too narrow for it beside the readouts on the right: under them, the width of the screen. */
+    .flight-deck.touch .corner-nw { top: calc(var(--deck-top) + 60px); max-width: calc(100% - var(--deck-left) - var(--deck-right) - var(--ne-width) - 6px); }
+    .flight-deck.touch .corner-ne, .flight-deck.touch .corner-ne.beside-screen { top: calc(var(--deck-top) + 60px); right: var(--deck-right); }
+    .flight-deck.touch .corner-sw { top: calc(var(--deck-top) + 93px); right: var(--deck-right); }
+    .flight-deck.touch > :global(:is(.flight-minimap, .flight-horizon)) { top: calc(var(--deck-top) + 60px + var(--nw-height) + 8px); }
+    /* Under the alerts, the width of the screen. */
     .flight-deck.touch > :global(.flight-profile) { top: calc(var(--deck-top) + 202px); right: var(--deck-right); height: 72px; }
     .flight-deck.touch .alerts { top: calc(var(--deck-top) + 150px); }
     .flight-deck.touch > .inspect { top: calc(var(--deck-top) + 100px); }

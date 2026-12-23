@@ -55,6 +55,7 @@ const SLOW_MS = 1000;
 
 let canvas: HTMLCanvasElement | null = null;
 let box: HTMLDivElement | null = null;
+let heading: HTMLSpanElement | null = null;
 let size = 0;
 // A slow aircraft's map is the nearest range, whatever another was flown with: half an hour's flight.
 let range = pilot.craft.deck ? chosenRange : 0;
@@ -150,9 +151,14 @@ function follow(telemetry: Telemetry): void {
   strikes = strikes.filter((strike) => time - strike.born < (strike.ground ? STRIKE_S : FLICKER_S));
 }
 
+function write(element: HTMLElement | null, value: string): void {
+  if (element && element.textContent !== value) element.textContent = value;
+}
+
 /** A frame of the flight: the map drawn again if it would look any different. */
 export function draw(telemetry: Telemetry): void {
   follow(telemetry);
+  write(heading, `${String(Math.round(telemetry.state.heading) % 360).padStart(3, "0")}°`);
   if (!canvas || size < 20) return;
   const now = performance.now();
   if (now - slowAt >= SLOW_MS) slow(telemetry, now);
@@ -236,6 +242,7 @@ onDestroy(() => {
     aria-label={$_(headingUp ? "studio.flight.minimap.heading_up_title" : "studio.flight.minimap.north_up_title")}>
     {$_(headingUp ? "studio.flight.minimap.heading_up" : "studio.flight.minimap.north_up")}<span aria-hidden="true">↑</span>
   </button>
+  <span class="heading" bind:this={heading} title={$_("studio.flight.readout.heading")}></span>
 </div>
 
 <style>
@@ -284,6 +291,21 @@ onDestroy(() => {
     letter-spacing: 0.05em;
     cursor: pointer;
     pointer-events: auto;
+  }
+  /* The heading, on the corner across from it: where the deck has no room for its own readout (FlightDeck.svelte shows it). */
+  .heading {
+    position: absolute;
+    bottom: -4px;
+    left: -6px;
+    display: none;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 11px;
+    background: rgba(5, 7, 10, 0.62);
+    color: #f2f4f7;
+    font: 700 11px/1 var(--mc-font);
+    font-variant-numeric: tabular-nums;
   }
   .chart:hover { border-color: rgba(242, 244, 247, 0.45); }
   .up:hover { background: rgba(5, 7, 10, 0.8); }
