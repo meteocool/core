@@ -94,6 +94,8 @@ test("two sorts of the satellite's cloud have a pin each; picked, a beam goes up
   await deck(page).locator(".mark.cloud").first().dispatchEvent("click");
   const card = deck(page).locator(".cloud-card");
   await expect(card).toContainText("Seen by Meteosat-12 at 12:00 UTC");
+  // The card is there with the press, the beam with the next frame drawn.
+  await expect.poll(() => telemetry(page, "rays")).not.toBeNull();
   const rays = await telemetry(page, "rays");
   expect(rays.to).toBe("cloud");
   expect(rays.beams.map((beam: any) => beam.from.name)).toEqual(["Meteosat-12"]);
