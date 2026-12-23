@@ -778,7 +778,7 @@ function keydown(event: KeyboardEvent): void {
             }),
             title: $_("studio.flight.share.title"),
           },
-          event.currentTarget, { card: false, note: $_($archiveStep === null ? "studio.flight.share.note" : "studio.flight.share.note_past") },
+          event.currentTarget, { note: $_($archiveStep === null ? "studio.flight.share.note" : "studio.flight.share.note_past") },
         )}>
         <Icon icon={shareIcon()} /> {$_("studio.flight.share.plan")}
       </button>

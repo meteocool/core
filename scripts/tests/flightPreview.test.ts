@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { flightPreviewPathOf } from "../../src/lib/sharePreview.ts";
+import { flightPreviewPathOf, previewPathFor } from "../../src/lib/sharePreview.ts";
 
 /** A flight's link unfurls as the radar round where it starts, at its past scan where it names one. */
 
@@ -26,4 +26,14 @@ test("a malformed moment is left out, and nowhere to start is no card", () => {
   assert.equal(card("fly=47.6"), null);
   assert.equal(card("at=2026-12-22T15:00Z"), null);
   assert.equal(card("fly=47.6,11.5\"><script>"), null);
+});
+
+test("the share dialog shows a flight's link the card it unfurls as", () => {
+  assert.equal(
+    previewPathFor("https://app.meteocool.com/meteoair.html?fly=47.6,11.5&hdg=200&s=abc"),
+    "/v3/preview/og.png?aspectRatio=wide&frame=true&latLonZ=47.6000,11.5000,7",
+  );
+  // Elsewhere `fly` is no flight, and a flight page link with nowhere to start falls back to the map's card.
+  assert.equal(previewPathFor("https://meteocool.com/?fly=47.6,11.5"), "/v3/preview/og.png?aspectRatio=wide&frame=true&default");
+  assert.equal(previewPathFor("https://meteocool.com/meteoair.html?fly=95,11.5"), "/v3/preview/og.png?aspectRatio=wide&frame=true&default");
 });

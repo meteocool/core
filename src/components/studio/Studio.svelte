@@ -311,8 +311,8 @@ function share(anchor: Element | null): void {
   if (!pilot) return;
   const start = pilot.shareable();
   if (!get(flightStatus).paused && !get(flightStatus).leaving) pilot.act("pause");
-  void sendLink({ url: flightLinkUrl(flightLinkOrigin(window.location.origin), start), title: $_("studio.flight.share.title") }, anchor,
-    { card: false, note: $_("studio.flight.share.moment_note") });
+  void sendLink({ url: flightLinkUrl(flightLinkOrigin(window.location.origin), start), title: $_("studio.flight.share.friend_text") }, anchor,
+    { note: $_("studio.flight.share.moment_note") });
 }
 
 // The map can end a flight itself: when the 3D map is put away under it.

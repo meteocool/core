@@ -50,9 +50,16 @@ export function previewPath(latLonZ: string | null, moment: PreviewMoment = {}):
   return `/v3/preview/og.png?aspectRatio=wide&frame=true&${encoded ? `latLonZ=${encoded}` : "default"}${momentQuery(moment)}`;
 }
 
-/** The card for a share link, by the view and the moment the link opens on. */
+/** The flight page a flight's link opens (src/lib/studio/flightLink.ts), whose card is the flight's. */
+const FLIGHT_PAGE = /\/meteoair\.html$/;
+
+/**
+ * The card for a share link, by the view and the moment the link opens on;
+ * a flight's link by where and when it takes off, as the Worker unfurls it.
+ */
 export function previewPathFor(link: string): string {
-  return previewPathOf(new URL(link).searchParams);
+  const { pathname, searchParams } = new URL(link);
+  return (FLIGHT_PAGE.test(pathname) && flightPreviewPathOf(searchParams)) || previewPathOf(searchParams);
 }
 
 /** How near a flight's card stands over its start: the storms round it, a few hundred kilometres across. */

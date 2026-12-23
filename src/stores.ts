@@ -295,8 +295,6 @@ export const shareDialog = writable<{
   title: string;
   /** Whether the link made it onto the clipboard, which it is put on as the dialog opens. */
   copied: Promise<boolean>;
-  /** Whether the link unfurls as the map's card, which the dialog shows; not a flight's (lib/studio/flightLink.ts). */
-  card?: boolean;
   /** A word under the link on what it carries, where that is not plain: a flight's start, not its weather. */
   note?: string;
 } | null>(null);

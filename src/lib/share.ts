@@ -54,13 +54,12 @@ export async function share(request: ShareRequest = {}): Promise<void> {
 }
 
 /**
- * Send a link through whichever way out this page has. `card: false` for
- * one that is not to the map, such as a flight's (lib/studio/flightLink.ts):
- * it does not unfurl as the map's card, so the dialog shows none.
+ * Send a link through whichever way out this page has: the map's, or a
+ * flight's (lib/studio/flightLink.ts), each with the card it unfurls as.
  */
 export async function sendLink(
   link: { url: string; title: string }, anchor: Element | null = null,
-  { card = true, note }: { card?: boolean; note?: string } = {},
+  { note }: { note?: string } = {},
 ): Promise<void> {
   if (dd.isApp()) {
     if (!nativeShare()) return;
@@ -74,7 +73,7 @@ export async function sendLink(
   // Written in the press that asked for it, before anything else is awaited:
   // Safari lets a page at the clipboard only that close to the gesture.
   const copied = copyLink(link.url);
-  shareDialog.set({ ...link, copied, ...(card ? {} : { card: false }), ...(note ? { note } : {}) });
+  shareDialog.set({ ...link, copied, ...(note ? { note } : {}) });
 }
 
 /** Put `url` on the clipboard; whether it got there. */
