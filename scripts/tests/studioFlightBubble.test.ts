@@ -162,11 +162,16 @@ test("E puts the bubble up, minus and plus make it smaller and larger, and none 
   }
 });
 
-test("the bubble's slider gives the focus back once it is let go, and the flight has its keys again", () => {
+test("the deck's sliders give the focus back once they are let go, and the flight has its keys again", () => {
   const deck = readFileSync(new URL("../../src/components/studio/flight/FlightDeck.svelte", import.meta.url), "utf8");
-  const slider = /<input type="range"(?:(?!\/>)[^])*pilot\.bubbleAlong(?:(?!\/>)[^])*\/>/.exec(deck)?.[0];
-  assert.ok(slider, "no slider sizes the bubble");
-  assert.match(slider, /on:change=\{\(event\) => event\.currentTarget\.blur\(\)\}/);
+  const sliders = deck.match(/<input type="range"(?:(?!\/>)[^])*\/>/g) ?? [];
+  for (const sets of ["pilot.bubbleAlong", "pilot.moveCut", "pilot.peelTo"]) {
+    assert.equal(sliders.filter((slider) => slider.includes(sets)).length, 1, `no slider, or two, for ${sets}`);
+  }
+  for (const slider of sliders) {
+    assert.match(slider, /on:change=\{\(event\) => event\.currentTarget\.blur\(\)\}/);
+    assert.match(slider, /tabindex="-1"/);
+  }
 });
 
 test("a flight that has had the bubble up says so to the board, and one with none known of does not", () => {

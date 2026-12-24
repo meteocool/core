@@ -916,8 +916,8 @@ const WARNINGS = {
             on:click={() => pilot.moveCut({ turnDeg: CUT_TURN_STEP })}><Icon icon={faRotateRight} /></button>
           <label class="depth" title={$_("studio.flight.inspect.cut_depth_title")}>
             <span>{$_("studio.flight.inspect.cut_depth")}</span>
-            <input type="range" min={-CUT_PUSH_KM} max={CUT_PUSH_KM} step="0.5" value={status.cut.pushKm}
-              on:input={(event) => pilot.moveCut({ pushTo: Number(event.currentTarget.value) })} />
+            <input type="range" min={-CUT_PUSH_KM} max={CUT_PUSH_KM} step="0.5" tabindex="-1" value={status.cut.pushKm}
+              on:input={(event) => pilot.moveCut({ pushTo: Number(event.currentTarget.value) })} on:change={(event) => event.currentTarget.blur()} />
             <output>{status.cut.pushKm > 0 ? "+" : ""}{status.cut.pushKm.toFixed(1)} km</output>
           </label>
           <button type="button" class="face" title={$_("studio.flight.inspect.cut_face_title")}
@@ -928,9 +928,9 @@ const WARNINGS = {
         <!-- As the 3D map's own peel (PeelSlider.svelte): the track is the palette, from the faintest echo drawn to the storm's core. -->
         <label class="peel-set" title={$_("studio.flight.inspect.peel_title")}>
           <span>{$_("studio.flight.inspect.peel_level")}</span>
-          <input type="range" min="0" max="1" step="0.01" value={status.peel.level}
+          <input type="range" min="0" max="1" step="0.01" tabindex="-1" value={status.peel.level}
             style:--track={status.wind ? WIND_PEEL_TRACK : peelTrack(status.peel.coreDbz, $radarColormap)}
-            on:input={(event) => pilot.peelTo(Number(event.currentTarget.value))} />
+            on:input={(event) => pilot.peelTo(Number(event.currentTarget.value))} on:change={(event) => event.currentTarget.blur()} />
           <output>{Math.round(status.peel.level * 100)}%</output>
         </label>
       {/if}
@@ -953,7 +953,7 @@ const WARNINGS = {
     <!-- The bubble of clear air round the aircraft (lib/studio/flight/bubble.ts): how far it reaches, and what it costs. Under a finger, the strip's keys. -->
     <div class="bubble-set glass glass-pill" role="group" aria-label={$_("studio.flight.bubble.title")}>
       <b>{$_("studio.flight.bubble.title")}</b>
-      <!-- Let go, it gives the focus back: with it, the flight's keys would be the slider's. By key it is sized with − and +. -->
+      <!-- Let go, it gives the focus back, as the cut's and the peel's do: with it, the flight's keys would be the slider's. By key it is sized with − and +. -->
       <input type="range" min="0" max="1" step="0.005" tabindex="-1" value={bubbleShare(status.bubble.radius, status.bubble.least)}
         title={$_("studio.flight.keys.bubble_size")} aria-label={$_("studio.flight.bubble.size")}
         aria-valuetext={bubbleSaid(status.bubble.radius)}
