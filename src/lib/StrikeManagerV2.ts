@@ -15,7 +15,7 @@ export default class StrikeManagerV2 {
   /** Map with locally managed lightning strikes (those not in a VectorTileLayer) */
   strikes: LightningMap;
 
-  /** Baseline timestamp in ms, i.e. the lower bound of the timestamp of locally managed strikes */
+  /** The lower bound of the locally managed strikes' times, in unix seconds as the API gives it. */
   baseline: number;
 
   constructor(vectorSource: StrikeSource, baseline = 0) {
@@ -24,13 +24,14 @@ export default class StrikeManagerV2 {
     this.baseline = baseline;
   }
 
+  /** Take out the strikes before `baseline`, unix seconds; the strikes' own times are ms. */
   setBaseline(baseline: number) {
     // Not .map(parseInt): map passes the index as the radix, so every key past
     // the first parsed to NaN and nothing was ever evicted.
     const keys = Object.keys(this.strikes).map((key) => Number.parseInt(key, 10));
     // One change for the lot; see layers/strikeSource.ts.
     this.vs.batch(() => keys.forEach((key) => {
-      if (key < baseline) {
+      if (key < baseline * 1000) {
         this.vs.removeFeature(this.strikes[key]);
         delete this.strikes[key.toString()];
       }
@@ -56,5 +57,14 @@ export default class StrikeManagerV2 {
     this.vs.batch(() => {
       strikes.forEach(({ lon, lat, timestamp }) => this.addStrike(lon, lat, timestamp));
     });
+  }
+
+  /**
+   * Strikes off the socket. Their `time` is ms like the API's `time_wall`, but
+   * with a fraction, which the API cuts off: without cutting it here too, a
+   * backfill would draw the same strike again under another key.
+   */
+  addLiveStrikes(strikes: { lon: number; lat: number; time: number }[]) {
+    this.addStrikes(strikes.map(({ lon, lat, time }) => ({ lon, lat, timestamp: Math.floor(time) })));
   }
 }

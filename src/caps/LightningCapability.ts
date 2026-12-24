@@ -214,7 +214,7 @@ export default class LightningCapability extends Capability {
       // itself covers everything older than the baseline.
       // Batched briefly into one change on the source; see lib/coalesce.ts.
       this.liveStrikes = coalesce<{ lon: number; lat: number; time: number }>(
-        (strikes) => sm.addStrikes(strikes.map(({ lon, lat, time }) => ({ lon, lat, timestamp: time / 10e5 }))),
+        (strikes) => sm.addLiveStrikes(strikes),
         LIVE_STRIKE_BATCH_MS,
       );
       const liveStrikes = this.liveStrikes;
