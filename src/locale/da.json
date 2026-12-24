@@ -1626,6 +1626,31 @@
       "approaching": "om cirka {minutes} min, {km} km væk",
       "now": "passerer nu",
       "away": "på vej væk"
+    },
+    "team": {
+      "title": "Jagthold",
+      "watching": "Følger live",
+      "connecting": "Forbinder…",
+      "reconnecting": "Forbindelsen blev afbrudt. Prøver igen…",
+      "ended": {
+        "refused": "Dette link virker ikke længere. Bed holdet om et nyt.",
+        "missing": "Dette hold findes ikke længere."
+      },
+      "join_hint": "Du følger dette hold. Åbn linket i meteocool-appen for at være med.",
+      "nobody": "Ingen er på jagt lige nu. Medlemmer vises her, når de slår stormjagt-tilstand til.",
+      "status": {
+        "chasing": "På jagt",
+        "stopped": "Holder stille",
+        "sheltering": "Søger ly",
+        "home": "På vej hjem",
+        "stale": "Deler ikke længere",
+        "quiet": "Deler ikke"
+      },
+      "pin": "Holdets nål",
+      "fit": "Vis hele holdet",
+      "close": "Stop med at følge",
+      "pin_here": "Sæt holdets nål her",
+      "pin_here_sub": "Alle på dit hold kan se den"
     }
   }
 }

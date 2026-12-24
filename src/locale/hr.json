@@ -1626,6 +1626,31 @@
       "approaching": "za oko {minutes} min, {km} km daleko",
       "now": "upravo prolazi",
       "away": "udaljava se"
+    },
+    "team": {
+      "title": "Lovački tim",
+      "watching": "Praćenje uživo",
+      "connecting": "Povezivanje…",
+      "reconnecting": "Veza je prekinuta. Novi pokušaj…",
+      "ended": {
+        "refused": "Ova poveznica više ne radi. Zatražite novu od tima.",
+        "missing": "Ovaj tim više ne postoji."
+      },
+      "join_hint": "Pratite ovaj tim. Za pridruživanje otvorite poveznicu u aplikaciji meteocool.",
+      "nobody": "Trenutačno nitko ne lovi. Članovi se pojavljuju ovdje kad uključe način lova na oluje.",
+      "status": {
+        "chasing": "U lovu",
+        "stopped": "Stoji",
+        "sheltering": "U zaklonu",
+        "home": "Na putu kući",
+        "stale": "Više ne dijeli",
+        "quiet": "Ne dijeli"
+      },
+      "pin": "Pribadača tima",
+      "fit": "Prikaži cijeli tim",
+      "close": "Prestani pratiti",
+      "pin_here": "Postavi pribadaču tima ovdje",
+      "pin_here_sub": "Vide je svi u vašem timu"
     }
   }
 }

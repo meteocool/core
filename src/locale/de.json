@@ -1626,6 +1626,31 @@
       "approaching": "in etwa {minutes} min, {km} km entfernt",
       "now": "zieht gerade vorbei",
       "away": "entfernt sich"
+    },
+    "team": {
+      "title": "Chase-Team",
+      "watching": "Live dabei",
+      "connecting": "Verbinde …",
+      "reconnecting": "Verbindung verloren. Neuer Versuch …",
+      "ended": {
+        "refused": "Dieser Link funktioniert nicht mehr. Bitte das Team um einen neuen.",
+        "missing": "Dieses Team gibt es nicht mehr."
+      },
+      "join_hint": "Du siehst diesem Team zu. Zum Beitreten öffne den Link in der meteocool-App.",
+      "nobody": "Gerade ist niemand unterwegs. Mitglieder erscheinen hier, sobald sie den Sturmjagd-Modus einschalten.",
+      "status": {
+        "chasing": "Auf der Jagd",
+        "stopped": "Angehalten",
+        "sheltering": "Sucht Schutz",
+        "home": "Auf dem Heimweg",
+        "stale": "Teilt nicht mehr",
+        "quiet": "Teilt nicht"
+      },
+      "pin": "Team-Pin",
+      "fit": "Ganzes Team zeigen",
+      "close": "Nicht mehr zusehen",
+      "pin_here": "Team-Pin hier setzen",
+      "pin_here_sub": "Alle in deinem Team sehen ihn"
     }
   }
 }

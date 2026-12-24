@@ -1626,6 +1626,31 @@
       "approaching": "eftir um {minutes} mín., í {km} km fjarlægð",
       "now": "fer hjá núna",
       "away": "fjarlægist"
+    },
+    "team": {
+      "title": "Eltingarhópur",
+      "watching": "Fylgst með í beinni",
+      "connecting": "Tengist…",
+      "reconnecting": "Tenging rofnaði. Reyni aftur…",
+      "ended": {
+        "refused": "Þessi hlekkur virkar ekki lengur. Biddu hópinn um nýjan.",
+        "missing": "Þessi hópur er ekki lengur til."
+      },
+      "join_hint": "Þú fylgist með þessum hópi. Opnaðu hlekkinn í meteocool-appinu til að ganga í hann.",
+      "nobody": "Enginn er á eltingu núna. Meðlimir birtast hér þegar þeir kveikja á óveðurseltingarham.",
+      "status": {
+        "chasing": "Á eltingu",
+        "stopped": "Kyrrstæður",
+        "sheltering": "Í skjóli",
+        "home": "Á heimleið",
+        "stale": "Deilir ekki lengur",
+        "quiet": "Deilir ekki"
+      },
+      "pin": "Pinni hópsins",
+      "fit": "Sýna allan hópinn",
+      "close": "Hætta að fylgjast með",
+      "pin_here": "Setja pinna hópsins hér",
+      "pin_here_sub": "Allir í hópnum þínum sjá hann"
     }
   }
 }

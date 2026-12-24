@@ -18,6 +18,8 @@ import App from "../App.svelte";
 import { i18nReady } from "../locale/i18n";
 import { unsupportedBrowser } from "../lib/browserSupport";
 import { linkPlacesView } from "../lib/urlState";
+import { get } from "svelte/store";
+import { chaseWatched } from "../lib/chase/watch";
 import { requestGeolocation } from "../lib/geolocation";
 import { placeSuggested } from "../lib/placeSearch";
 import { enterFlightPage, followFlightPageHash, isFlightPageHash, showFlightPage } from "../lib/studio/flightPage";
@@ -64,9 +66,11 @@ const app = unsupportedBrowser ? null : i18nReady.then(() => mount(App, {
           // If the reader already pressed Locate me while startup was pending,
           // locate() owns the camera move and zoom.
           if (layermanager.isLocating()) return;
+          // A chase team's link places the view as well: on the team.
+          const placed = linkPlacesView() || get(chaseWatched)?.source === "link";
           if (!result.ok) {
             // All of Europe and no way to say where: the place search is one.
-            if (!linkPlacesView()) placeSuggested.set(true);
+            if (!placed) placeSuggested.set(true);
             return;
           }
           layermanager.updateLocation(
@@ -74,7 +78,7 @@ const app = unsupportedBrowser ? null : i18nReady.then(() => mount(App, {
             result.fix.lon,
             result.fix.accuracy,
             false,
-            !linkPlacesView(),
+            !placed,
           );
         });
       }

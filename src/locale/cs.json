@@ -1626,6 +1626,31 @@
       "approaching": "asi za {minutes} min, {km} km daleko",
       "now": "právě přechází",
       "away": "vzdaluje se"
+    },
+    "team": {
+      "title": "Lovecký tým",
+      "watching": "Sledování naživo",
+      "connecting": "Připojování…",
+      "reconnecting": "Spojení ztraceno. Zkouším znovu…",
+      "ended": {
+        "refused": "Tento odkaz už nefunguje. Požádejte tým o nový.",
+        "missing": "Tento tým už neexistuje."
+      },
+      "join_hint": "Tento tým sledujete. Chcete-li se přidat, otevřete odkaz v aplikaci meteocool.",
+      "nobody": "Právě nikdo neloví. Členové se tu objeví, jakmile zapnou režim lovu bouřek.",
+      "status": {
+        "chasing": "Na lovu",
+        "stopped": "Stojí",
+        "sheltering": "V úkrytu",
+        "home": "Na cestě domů",
+        "stale": "Už nesdílí",
+        "quiet": "Nesdílí"
+      },
+      "pin": "Špendlík týmu",
+      "fit": "Zobrazit celý tým",
+      "close": "Přestat sledovat",
+      "pin_here": "Umístit sem špendlík týmu",
+      "pin_here_sub": "Uvidí ho všichni ve vašem týmu"
     }
   }
 }

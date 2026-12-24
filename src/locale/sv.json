@@ -1626,6 +1626,31 @@
       "approaching": "om cirka {minutes} min, {km} km bort",
       "now": "passerar nu",
       "away": "på väg bort"
+    },
+    "team": {
+      "title": "Jaktlag",
+      "watching": "Följer live",
+      "connecting": "Ansluter…",
+      "reconnecting": "Anslutningen bröts. Försöker igen…",
+      "ended": {
+        "refused": "Den här länken fungerar inte längre. Be laget om en ny.",
+        "missing": "Det här laget finns inte längre."
+      },
+      "join_hint": "Du följer det här laget. Öppna länken i meteocool-appen för att gå med.",
+      "nobody": "Ingen är ute på jakt just nu. Medlemmar visas här när de slår på stormjaktsläget.",
+      "status": {
+        "chasing": "På jakt",
+        "stopped": "Står stilla",
+        "sheltering": "Söker skydd",
+        "home": "På väg hem",
+        "stale": "Delar inte längre",
+        "quiet": "Delar inte"
+      },
+      "pin": "Lagets nål",
+      "fit": "Visa hela laget",
+      "close": "Sluta följa",
+      "pin_here": "Sätt lagets nål här",
+      "pin_here_sub": "Alla i ditt lag ser den"
     }
   }
 }

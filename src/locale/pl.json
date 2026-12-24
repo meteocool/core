@@ -1626,6 +1626,31 @@
       "approaching": "za około {minutes} min, {km} km stąd",
       "now": "przechodzi teraz",
       "away": "oddala się"
+    },
+    "team": {
+      "title": "Zespół łowców",
+      "watching": "Podgląd na żywo",
+      "connecting": "Łączenie…",
+      "reconnecting": "Utracono połączenie. Ponowna próba…",
+      "ended": {
+        "refused": "Ten link już nie działa. Poproś zespół o nowy.",
+        "missing": "Ten zespół już nie istnieje."
+      },
+      "join_hint": "Obserwujesz ten zespół. Aby dołączyć, otwórz link w aplikacji meteocool.",
+      "nobody": "Nikt teraz nie jest na łowach. Członkowie pojawią się tutaj, gdy włączą tryb łowcy burz.",
+      "status": {
+        "chasing": "Na łowach",
+        "stopped": "Postój",
+        "sheltering": "W schronieniu",
+        "home": "W drodze do domu",
+        "stale": "Już nie udostępnia",
+        "quiet": "Nie udostępnia"
+      },
+      "pin": "Pinezka zespołu",
+      "fit": "Pokaż cały zespół",
+      "close": "Przestań obserwować",
+      "pin_here": "Ustaw tutaj pinezkę zespołu",
+      "pin_here_sub": "Widzą ją wszyscy w twoim zespole"
     }
   }
 }

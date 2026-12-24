@@ -29,6 +29,7 @@ import { faChartLine } from "@fortawesome/free-solid-svg-icons/faChartLine";
 import { faBinoculars } from "@fortawesome/free-solid-svg-icons/faBinoculars";
 import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDeparture";
 import { faRulerHorizontal } from "@fortawesome/free-solid-svg-icons/faRulerHorizontal";
+import { faLocationDot } from "@fortawesome/free-solid-svg-icons/faLocationDot";
 import { faRulerCombined } from "@fortawesome/free-solid-svg-icons/faRulerCombined";
 import Icon from "./Icon.svelte";
 import { share, shareAvailable, shareIcon } from "../lib/share";
@@ -37,6 +38,8 @@ import {
   sharedActiveCap, siteMode,
 } from "../stores";
 import { rulerLabel } from "../lib/ChaseManager";
+import { chaseWatched } from "../lib/chase/watch";
+import { postChasePin, takesChasePin } from "../lib/nativeBridge";
 import { fromSite } from "../lib/sweepGeometry";
 import { canFlyFromMap, flyFromMap } from "../lib/studio/flyFromMap";
 import { canWatchSky, watchSkyFrom } from "../lib/studio/skywatch/request";
@@ -139,6 +142,11 @@ $: ruled = $chaseMode && $latLon && $pointMenuAt
   ? fromSite($latLon[1], $latLon[0], $pointMenuAt[1], $pointMenuAt[0]) : null;
 $: ruledText = ruled && $locale ? rulerLabel(ruled.groundM, ruled.azimuthDeg) : "";
 
+/* With the app's own team on the map, the point can be the team's pin. The
+   app is handed the point and sends it: the page sets nothing itself. Not in
+   an app without the handler, which could do nothing with it. */
+$: pinnable = $chaseWatched?.source === "app" && $pointMenuAt !== null && takesChasePin();
+
 onMount(() => {
   const radar = map();
   if (!radar) return undefined;
@@ -181,7 +189,7 @@ async function place(point: [number, number] | null) {
   const pixel = radar.getPixelFromCoordinate(coordinate);
   const width = radar.getSize()?.[0] ?? 0;
   const entries = (get(shareAvailable) ? SHARE_ENTRY : 0) + (flyable ? FLY_ENTRY : 0) + (skyable ? FLY_ENTRY : 0) + (sectionOffered ? SECTION_ENTRY : 0)
-    + (ruled ? RULER_ENTRY : 0) + ($chaseMode && get(rulerTo) ? RULER_ENTRY : 0);
+    + (ruled ? RULER_ENTRY : 0) + ($chaseMode && get(rulerTo) ? RULER_ENTRY : 0) + (pinnable ? RULER_ENTRY : 0);
   // Placed first, at its own height, so it is laid out and can be measured;
   // turned the right way below in the same task, before anything is painted.
   menu.style.maxHeight = "";
@@ -267,6 +275,12 @@ function rule() {
   const point = $pointMenuAt;
   close();
   if (point) rulerTo.set(point);
+}
+
+function pinHere() {
+  const point = $pointMenuAt;
+  close();
+  if (point) postChasePin({ lat: point[0], lon: point[1] });
 }
 
 function unrule() {
@@ -377,6 +391,15 @@ onDestroy(() => {
           <span class="text">
             <span class="label">{$_("point_menu_section")}</span>
             <span class="sub">{$_("point_menu_section_sub")}</span>
+          </span>
+        </button>
+      {/if}
+      {#if pinnable}
+        <button type="button" role="menuitem" class="team-pin" on:click={pinHere}>
+          <span class="icon"><Icon icon={faLocationDot} /></span>
+          <span class="text">
+            <span class="label">{$_("chase.team.pin_here")}</span>
+            <span class="sub">{$_("chase.team.pin_here_sub")}</span>
           </span>
         </button>
       {/if}

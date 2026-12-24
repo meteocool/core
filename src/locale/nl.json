@@ -1626,6 +1626,31 @@
       "approaching": "over ongeveer {minutes} min, op {km} km",
       "now": "trekt nu voorbij",
       "away": "trekt weg"
+    },
+    "team": {
+      "title": "Chaseteam",
+      "watching": "Live meekijken",
+      "connecting": "Verbinden…",
+      "reconnecting": "Verbinding verbroken. Nieuwe poging…",
+      "ended": {
+        "refused": "Deze link werkt niet meer. Vraag het team om een nieuwe.",
+        "missing": "Dit team bestaat niet meer."
+      },
+      "join_hint": "Je kijkt mee met dit team. Open de link in de meteocool-app om mee te doen.",
+      "nobody": "Er is nu niemand op jacht. Leden verschijnen hier zodra ze de stormjaagmodus aanzetten.",
+      "status": {
+        "chasing": "Op jacht",
+        "stopped": "Gestopt",
+        "sheltering": "Aan het schuilen",
+        "home": "Op weg naar huis",
+        "stale": "Deelt niet meer",
+        "quiet": "Deelt niet"
+      },
+      "pin": "Teampin",
+      "fit": "Hele team tonen",
+      "close": "Stoppen met meekijken",
+      "pin_here": "Teampin hier zetten",
+      "pin_here_sub": "Iedereen in je team ziet hem"
     }
   }
 }

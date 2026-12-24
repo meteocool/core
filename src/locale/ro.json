@@ -1626,6 +1626,31 @@
       "approaching": "în aproximativ {minutes} min, la {km} km",
       "now": "trece acum",
       "away": "se îndepărtează"
+    },
+    "team": {
+      "title": "Echipă de vânătoare",
+      "watching": "Urmărire în direct",
+      "connecting": "Se conectează…",
+      "reconnecting": "Conexiune pierdută. Se încearcă din nou…",
+      "ended": {
+        "refused": "Acest link nu mai funcționează. Cere echipei unul nou.",
+        "missing": "Această echipă nu mai există."
+      },
+      "join_hint": "Urmărești această echipă. Pentru a te alătura, deschide linkul în aplicația meteocool.",
+      "nobody": "Nimeni nu este la vânătoare acum. Membrii apar aici când pornesc modul de vânătoare de furtuni.",
+      "status": {
+        "chasing": "La vânătoare",
+        "stopped": "Oprit",
+        "sheltering": "La adăpost",
+        "home": "În drum spre casă",
+        "stale": "Nu mai partajează",
+        "quiet": "Nu partajează"
+      },
+      "pin": "Reperul echipei",
+      "fit": "Arată toată echipa",
+      "close": "Nu mai urmări",
+      "pin_here": "Pune reperul echipei aici",
+      "pin_here_sub": "Îl vede toată echipa ta"
     }
   }
 }

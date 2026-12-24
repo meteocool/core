@@ -2395,6 +2395,31 @@
       "approaching": "in about {minutes} min, {km} km away",
       "now": "passing now",
       "away": "moving away"
+    },
+    "team": {
+      "title": "Chase team",
+      "watching": "Watching live",
+      "connecting": "Connecting…",
+      "reconnecting": "Connection lost. Trying again…",
+      "ended": {
+        "refused": "This link no longer works. Ask the team for a new one.",
+        "missing": "This team no longer exists."
+      },
+      "join_hint": "You are watching this team. To join it, open the link in the meteocool app.",
+      "nobody": "Nobody is chasing right now. Members appear here once they turn on storm chasing mode.",
+      "status": {
+        "chasing": "Chasing",
+        "stopped": "Stopped",
+        "sheltering": "Taking shelter",
+        "home": "Heading home",
+        "stale": "Stopped sharing",
+        "quiet": "Not sharing"
+      },
+      "pin": "Team pin",
+      "fit": "Show the whole team",
+      "close": "Stop watching",
+      "pin_here": "Set team pin here",
+      "pin_here_sub": "Everyone in your team sees it"
     }
   }
 }

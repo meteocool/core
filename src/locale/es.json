@@ -1626,6 +1626,31 @@
       "approaching": "en unos {minutes} min, a {km} km",
       "now": "pasando ahora",
       "away": "se aleja"
+    },
+    "team": {
+      "title": "Equipo de caza",
+      "watching": "Siguiendo en directo",
+      "connecting": "Conectando…",
+      "reconnecting": "Conexión perdida. Reintentando…",
+      "ended": {
+        "refused": "Este enlace ya no funciona. Pide uno nuevo al equipo.",
+        "missing": "Este equipo ya no existe."
+      },
+      "join_hint": "Estás siguiendo a este equipo. Para unirte, abre el enlace en la app de meteocool.",
+      "nobody": "Nadie está de caza ahora. Los miembros aparecen aquí cuando activan el modo de caza de tormentas.",
+      "status": {
+        "chasing": "De caza",
+        "stopped": "Parado",
+        "sheltering": "A cubierto",
+        "home": "De vuelta a casa",
+        "stale": "Dejó de compartir",
+        "quiet": "No comparte"
+      },
+      "pin": "Marcador del equipo",
+      "fit": "Mostrar todo el equipo",
+      "close": "Dejar de seguir",
+      "pin_here": "Poner aquí el marcador del equipo",
+      "pin_here_sub": "Lo ve todo tu equipo"
     }
   }
 }

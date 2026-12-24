@@ -190,6 +190,11 @@ import MotionArrowManager from "./lib/MotionArrowManager";
 import makeFlashLayer from "./layers/flashes";
 import FlashManager from "./lib/FlashManager";
 import makeChaseLayer from "./layers/chase";
+import makeChaseTeamLayer from "./layers/chaseTeam";
+import { installChaseBridge } from "./lib/chase/bridge";
+import { watchFromLink } from "./lib/chase/fromLink";
+import { chaseField, chaseTeam, chaseWatched } from "./lib/chase/watch";
+import ChaseTeamPanel from "./components/ChaseTeamPanel.svelte";
 import ChaseManager from "./lib/ChaseManager";
 import type { ShownStation } from "./lib/stations";
 const loadStationDetails = () => import("./components/StationDetails.svelte");
@@ -261,6 +266,9 @@ initUIConstants();   // reads prefers-color-scheme into colorSchemeDark
 mapBaseLayer.set(systemBaseLayer());
 migrateEuropeComposite();
 
+/* Whether the app the page runs in has turned storm chasing mode on or off
+   itself (lib/chase/bridge.ts): its word holds for the page load. */
+let chaseModeFromApp = false;
 window.settings = new Settings({
   experimentalFeatures: {
     type: "boolean",
@@ -549,7 +557,8 @@ window.settings = new Settings({
     type: "boolean",
     default: false,
     cb: (value) => {
-      chaseMode.set(FEATURES.chaseMode && Boolean(value));
+      // Not while the app the page runs in has said which it is, for this page load.
+      if (!chaseModeFromApp) chaseMode.set(FEATURES.chaseMode && Boolean(value));
     },
   },
   /* The one parameter the weather stations show (lib/stations.ts). */
@@ -859,11 +868,29 @@ if (FEATURES.satelliteLightning) {
    screenshot, and nothing at all while it is off. */
 const chase = makeChaseLayer();
 new ChaseManager(chase, !screenshot, () => lm.follow.stop());
+/* A chase team, watched: from a link someone opened, or the one the app the
+   page runs in names (lib/chase/watch.ts). Drawn whether or not the reader's
+   own storm chasing mode is on: whoever opens a team's link has never seen
+   that setting. */
+const chaseTeamLayer = makeChaseTeamLayer();
 if (FEATURES.chaseMode) {
   chaseMode.set(!screenshot && window.settings.getBoolean("chaseMode"));
   chaseMode.subscribe((value) => {
-    if (!screenshot) window.settings.set("chaseMode", value);
+    if (!screenshot && !chaseModeFromApp) window.settings.set("chaseMode", value);
   });
+  if (!screenshot) {
+    chaseTeam.subscribe((view) => chaseTeamLayer.setTeam(view));
+    chaseField.subscribe((teams) => chaseTeamLayer.setField(teams));
+    installChaseBridge({
+      api: websocketBaseUrl,
+      // The app's word for this page load: it outranks the stored setting and is not stored.
+      setMode: (on) => {
+        chaseModeFromApp = true;
+        chaseMode.set(on);
+      },
+    });
+    if (!dd.isApp()) watchFromLink(websocketBaseUrl);
+  }
 }
 /* One sheet at a time: a storm opened puts the station's away, and back. */
 selectedStorm.subscribe((storm) => { if (storm) selectedStation.set(null); });
@@ -1084,7 +1111,7 @@ const lm = new LayerManager({
       capability: RadarCapability,
       additionalLayers: [
         stormGroupLayer, pulseLayer, cellLayer, cloudHintLayer, mesocycloneLayer, ...flashes.layers, lightningLayer,
-        motionArrows.layer, ...chase.layers, flightTrackLayer.layer, stationLayer.layer,
+        motionArrows.layer, ...chase.layers, ...chaseTeamLayer.layers, flightTrackLayer.layer, stationLayer.layer,
         labelsOnly(),
         radolanOverlay({ networks: true }),
         siteSweep.layer, beamRings.layer, siteMarks.layer, sectionLineLayer.layer,
@@ -2055,6 +2082,10 @@ if (postInitCb) postInitCb(lm);
   <PointMenu layerManager={lm} />
   {#if !screenshot}<PointMore layerManager={lm} />{/if}
   <FlightTrackCard layerManager={lm} />
+  <!-- A link's team; the app that names its own shows it itself. -->
+  {#if $chaseWatched?.source === "link" && $sharedActiveCap === "radar"}
+    <ChaseTeamPanel layerManager={lm} />
+  {/if}
 {/if}
 
 <!-- The open radar's own page goes with the radar: closing the radar closes it. -->

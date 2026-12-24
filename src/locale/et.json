@@ -1626,6 +1626,31 @@
       "approaching": "umbes {minutes} min pärast, {km} km kaugusel",
       "now": "möödub praegu",
       "away": "eemaldub"
+    },
+    "team": {
+      "title": "Jahimeeskond",
+      "watching": "Jälgimine otse",
+      "connecting": "Ühendamine…",
+      "reconnecting": "Ühendus katkes. Proovitakse uuesti…",
+      "ended": {
+        "refused": "See link ei tööta enam. Küsi meeskonnalt uus.",
+        "missing": "Seda meeskonda pole enam olemas."
+      },
+      "join_hint": "Sa jälgid seda meeskonda. Liitumiseks ava link meteocooli rakenduses.",
+      "nobody": "Praegu pole keegi jahil. Liikmed ilmuvad siia, kui nad tormijahi režiimi sisse lülitavad.",
+      "status": {
+        "chasing": "Jahil",
+        "stopped": "Peatunud",
+        "sheltering": "Varjus",
+        "home": "Teel koju",
+        "stale": "Ei jaga enam",
+        "quiet": "Ei jaga"
+      },
+      "pin": "Meeskonna nööpnõel",
+      "fit": "Näita kogu meeskonda",
+      "close": "Lõpeta jälgimine",
+      "pin_here": "Pane meeskonna nööpnõel siia",
+      "pin_here_sub": "Seda näevad kõik sinu meeskonnas"
     }
   }
 }

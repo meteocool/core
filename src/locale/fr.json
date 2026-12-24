@@ -1626,6 +1626,31 @@
       "approaching": "dans environ {minutes} min, à {km} km",
       "now": "passe en ce moment",
       "away": "s'éloigne"
+    },
+    "team": {
+      "title": "Équipe de chasse",
+      "watching": "Suivi en direct",
+      "connecting": "Connexion…",
+      "reconnecting": "Connexion perdue. Nouvel essai…",
+      "ended": {
+        "refused": "Ce lien ne fonctionne plus. Demandez-en un nouveau à l’équipe.",
+        "missing": "Cette équipe n’existe plus."
+      },
+      "join_hint": "Vous suivez cette équipe. Pour la rejoindre, ouvrez le lien dans l’application meteocool.",
+      "nobody": "Personne ne chasse en ce moment. Les membres apparaissent ici dès qu’ils activent le mode chasse aux orages.",
+      "status": {
+        "chasing": "En chasse",
+        "stopped": "À l’arrêt",
+        "sheltering": "À l’abri",
+        "home": "Sur le retour",
+        "stale": "Ne partage plus",
+        "quiet": "Ne partage pas"
+      },
+      "pin": "Repère de l’équipe",
+      "fit": "Afficher toute l’équipe",
+      "close": "Arrêter de suivre",
+      "pin_here": "Placer le repère de l’équipe ici",
+      "pin_here_sub": "Toute votre équipe le voit"
     }
   }
 }

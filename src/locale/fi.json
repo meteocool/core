@@ -1626,6 +1626,31 @@
       "approaching": "noin {minutes} min kuluttua, {km} km päässä",
       "now": "ohittaa nyt",
       "away": "etääntyy"
+    },
+    "team": {
+      "title": "Jahtiryhmä",
+      "watching": "Seurataan suorana",
+      "connecting": "Yhdistetään…",
+      "reconnecting": "Yhteys katkesi. Yritetään uudelleen…",
+      "ended": {
+        "refused": "Tämä linkki ei enää toimi. Pyydä ryhmältä uusi.",
+        "missing": "Tätä ryhmää ei enää ole."
+      },
+      "join_hint": "Seuraat tätä ryhmää. Liity avaamalla linkki meteocool-sovelluksessa.",
+      "nobody": "Kukaan ei ole nyt jahdissa. Jäsenet näkyvät täällä, kun he kytkevät myrskyjahtitilan päälle.",
+      "status": {
+        "chasing": "Jahdissa",
+        "stopped": "Pysähtynyt",
+        "sheltering": "Suojassa",
+        "home": "Matkalla kotiin",
+        "stale": "Lopetti jakamisen",
+        "quiet": "Ei jaa sijaintia"
+      },
+      "pin": "Ryhmän merkki",
+      "fit": "Näytä koko ryhmä",
+      "close": "Lopeta seuraaminen",
+      "pin_here": "Aseta ryhmän merkki tähän",
+      "pin_here_sub": "Kaikki ryhmäsi jäsenet näkevät sen"
     }
   }
 }

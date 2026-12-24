@@ -1626,6 +1626,31 @@
       "approaching": "maždaug po {minutes} min., už {km} km",
       "now": "praeina dabar",
       "away": "tolsta"
+    },
+    "team": {
+      "title": "Gaudytojų komanda",
+      "watching": "Stebima tiesiogiai",
+      "connecting": "Jungiamasi…",
+      "reconnecting": "Ryšys nutrūko. Bandoma dar kartą…",
+      "ended": {
+        "refused": "Ši nuoroda nebeveikia. Paprašykite komandos naujos.",
+        "missing": "Šios komandos nebėra."
+      },
+      "join_hint": "Stebite šią komandą. Norėdami prisijungti, atidarykite nuorodą programėlėje „meteocool“.",
+      "nobody": "Šiuo metu niekas negaudo audrų. Nariai čia atsiras, kai įjungs audrų gaudymo režimą.",
+      "status": {
+        "chasing": "Gaudo audrą",
+        "stopped": "Sustojo",
+        "sheltering": "Slepiasi",
+        "home": "Važiuoja namo",
+        "stale": "Nebesidalija",
+        "quiet": "Nesidalija"
+      },
+      "pin": "Komandos smeigtukas",
+      "fit": "Rodyti visą komandą",
+      "close": "Nebestebėti",
+      "pin_here": "Dėti komandos smeigtuką čia",
+      "pin_here_sub": "Jį mato visi jūsų komandos nariai"
     }
   }
 }

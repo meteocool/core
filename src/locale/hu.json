@@ -1626,6 +1626,31 @@
       "approaching": "kb. {minutes} perc múlva, {km} km-re",
       "now": "most halad el",
       "away": "távolodik"
+    },
+    "team": {
+      "title": "Vadászcsapat",
+      "watching": "Élő követés",
+      "connecting": "Csatlakozás…",
+      "reconnecting": "A kapcsolat megszakadt. Újrapróbálkozás…",
+      "ended": {
+        "refused": "Ez a link már nem működik. Kérj újat a csapattól.",
+        "missing": "Ez a csapat már nem létezik."
+      },
+      "join_hint": "Ezt a csapatot figyeled. A csatlakozáshoz nyisd meg a linket a meteocool alkalmazásban.",
+      "nobody": "Most senki sem vadászik. A tagok akkor jelennek meg itt, amikor bekapcsolják a viharvadász módot.",
+      "status": {
+        "chasing": "Vadászaton",
+        "stopped": "Megállt",
+        "sheltering": "Fedezékben",
+        "home": "Úton hazafelé",
+        "stale": "Már nem oszt meg",
+        "quiet": "Nem oszt meg"
+      },
+      "pin": "A csapat jelölője",
+      "fit": "Az egész csapat mutatása",
+      "close": "Követés befejezése",
+      "pin_here": "A csapat jelölője ide",
+      "pin_here_sub": "A csapatod minden tagja látja"
     }
   }
 }

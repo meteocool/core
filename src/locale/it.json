@@ -1626,6 +1626,31 @@
       "approaching": "tra circa {minutes} min, a {km} km",
       "now": "sta passando ora",
       "away": "si allontana"
+    },
+    "team": {
+      "title": "Squadra di caccia",
+      "watching": "In diretta",
+      "connecting": "Connessione…",
+      "reconnecting": "Connessione persa. Nuovo tentativo…",
+      "ended": {
+        "refused": "Questo link non funziona più. Chiedine uno nuovo alla squadra.",
+        "missing": "Questa squadra non esiste più."
+      },
+      "join_hint": "Stai seguendo questa squadra. Per unirti, apri il link nell’app meteocool.",
+      "nobody": "Nessuno è a caccia in questo momento. I membri compaiono qui quando attivano la modalità caccia ai temporali.",
+      "status": {
+        "chasing": "A caccia",
+        "stopped": "Fermo",
+        "sheltering": "Al riparo",
+        "home": "Verso casa",
+        "stale": "Non condivide più",
+        "quiet": "Non condivide"
+      },
+      "pin": "Segnaposto della squadra",
+      "fit": "Mostra tutta la squadra",
+      "close": "Smetti di seguire",
+      "pin_here": "Metti qui il segnaposto della squadra",
+      "pin_here_sub": "Lo vede tutta la tua squadra"
     }
   }
 }
