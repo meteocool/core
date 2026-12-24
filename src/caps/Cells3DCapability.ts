@@ -75,6 +75,7 @@ import { elementCentre, setElementCentre } from "../lib/viewCentre";
 import { DeviceDetect as dd } from "../lib/DeviceDetect";
 import { correctCtrlClicks, reportsCtrlClickAsRight } from "../lib/ctrlDrag";
 import { middleDragTurnsAndTilts } from "../lib/middleDrag";
+import { tiltOnlyOnShove } from "../lib/touchTilt";
 import { tracked } from "../lib/progress";
 import { isAbort } from "../lib/timedFetch";
 import { boxCasing, boxFootprint, tileWidthM } from "../lib/cloudFootprint";
@@ -1454,6 +1455,8 @@ export default class Cells3DCapability extends Capability {
       // On the canvas only: a middle click on an attribution link opens a tab.
       this.unmiddleDrag?.();
       this.unmiddleDrag = middleDragTurnsAndTilts(gl.getCanvasContainer());
+      // Two fingers pan unless they shove straight up or down; see lib/touchTilt.ts.
+      tiltOnlyOnShove(gl.touchPitch);
       // Fires on the first style and again after every `setStyle`, which is
       // what a light/dark switch does. That discards everything added on top
       // of it, so this is also how the storms get put back.
