@@ -557,7 +557,8 @@ test.describe("with the radars' marks on", () => {
     await expect(timeline(page)).toHaveAttribute("aria-valuetext", LIVE);
     // What is open is written back, and a tilt turned with it.
     await expect.poll(() => new URL(page.url()).searchParams.get("radar")).toBe("deasb");
-    expect(new URL(page.url()).searchParams.get("latLonZ")).toMatch(/^53\.5\d+,6\.7\d+,/);
+    // The view a moment later than the radar: not before the map has come to rest there.
+    await expect.poll(() => new URL(page.url()).searchParams.get("latLonZ") ?? "").toMatch(/^53\.5\d+,6\.7\d+,/);
     await tray.getByRole("radio", { name: "Velocity", exact: true }).click();
     await expect.poll(() => new URL(page.url()).searchParams.get("sweep")).toBe("velocity");
 
