@@ -253,6 +253,7 @@
       "forecast": "Spá",
       "alerts": "Regntilkynningar",
       "lightning": "Eldingar",
+      "satellite_lightning": "Eldingar úr gervihnetti",
       "stations": "Veðurstöðvar",
       "storms": "Þrumufrumur"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "Snúningur sem DWD greinir í gögnum sínum um mesóhvirfla, eða vísbending um snúning sem meteocool les úr hraðamælingum veðursjár.",
       "lightning": "Eldingar",
       "lightning_body": "Eldingar frá blitzortung.org, dofna á hálftíma.",
+      "flashes": "Eldingar úr gervihnetti",
+      "flashes_body": "Eldingar séðar úr geimnum yfir Evrópu og Norður-Ameríku, líka inni í skýinu, jafnstórar svæðinu sem þær lýstu upp. Yfir Evrópu allt að 11 mínútna gamlar.",
       "show": "Sýna á kortinu: {mark}"
     }
   },

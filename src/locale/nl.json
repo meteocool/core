@@ -253,6 +253,7 @@
       "forecast": "Verwachting",
       "alerts": "Regenmeldingen",
       "lightning": "Bliksem",
+      "satellite_lightning": "Bliksem vanaf de satelliet",
       "stations": "Weerstations",
       "storms": "Onweerscellen"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "Een rotatie uit het mesocycloonproduct van de DWD, of een rotatiesignatuur die meteocool uit de snelheid van een radar leest.",
       "lightning": "Bliksem",
       "lightning_body": "Inslagen van blitzortung.org, die in een halfuur vervagen.",
+      "flashes": "Bliksem vanaf de satelliet",
+      "flashes_body": "Flitsen gezien vanuit de ruimte boven Europa en Noord-Amerika, ook in de wolk, zo groot als het verlichte gebied. Boven Europa tot 11 minuten oud.",
       "show": "Op de kaart tonen: {mark}"
     }
   },

@@ -253,6 +253,7 @@
       "forecast": "Vorhersage",
       "alerts": "Regenwarnungen",
       "lightning": "Blitze",
+      "satellite_lightning": "Blitze vom Satelliten",
       "stations": "Wetterstationen",
       "storms": "Gewitterzellen"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "Eine Rotation aus dem Mesozyklonen-Produkt des DWD oder eine Rotationssignatur, die meteocool aus der Radialgeschwindigkeit eines Radars liest.",
       "lightning": "Blitze",
       "lightning_body": "Einschläge von blitzortung.org, die über eine halbe Stunde verblassen.",
+      "flashes": "Blitze vom Satelliten",
+      "flashes_body": "Blitze aus dem All gesehen, über Europa und Nordamerika, auch in der Wolke, so groß wie die beleuchtete Fläche. Über Europa bis zu 11 Minuten alt.",
       "show": "Auf der Karte zeigen: {mark}"
     }
   },

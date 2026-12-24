@@ -30,19 +30,20 @@ export interface DomainCoverage {
   covers: (lon: number, lat: number) => boolean;
 }
 
-/** Each domain's ground, by the component's `domain`. */
+/** Each domain's ground, by the component's `domain`; the satellites' lightning's by `satellite_lightning/` and it. */
 export type Coverage = Readonly<Record<string, DomainCoverage | undefined>>;
 
 /** Which of the layers that draw a component are on. */
 export interface DrawnLayers {
   radar: boolean;
   lightning: boolean;
+  flashes: boolean;
   stations: boolean;
   storms: boolean;
 }
 
 /** The kinds this map knows; any other is ignored, as the API asks. */
-export const KNOWN_KINDS: readonly StatusKind[] = ["radar", "forecast", "alerts", "lightning", "stations", "storms"];
+export const KNOWN_KINDS: readonly StatusKind[] = ["radar", "forecast", "alerts", "lightning", "satellite_lightning", "stations", "storms"];
 
 /** How long an answer is used with no newer one; past that the map's own rules come back. */
 export const TRUST_MS = 5 * 60_000;
@@ -106,8 +107,17 @@ export function viewCentre([west, south, east, north]: Extent4326): [number, num
  */
 export function atCentre(component: StatusComponent, view: Extent4326, coverage: Coverage): boolean {
   if (component.domain == null) return true;
-  return coversCentre(component.domain, view, coverage);
+  return coversCentre(groundKey(component), view, coverage);
 }
+
+/**
+ * Whose ground a component is about, in `Coverage`: its domain's, but for the
+ * satellites' lightning, whose domains are what each satellite sees and no
+ * radar network's.
+ */
+const groundKey = ({ kind, domain }: StatusComponent): string => (
+  kind === "satellite_lightning" ? `${kind}/${domain}` : String(domain)
+);
 
 const coversCentre = (domain: string, view: Extent4326, coverage: Coverage): boolean => {
   const ground = coverage[domain];
@@ -124,7 +134,7 @@ const coversCentre = (domain: string, view: Extent4326, coverage: Coverage): boo
  */
 export function viewShare(component: StatusComponent, view: Extent4326, coverage: Coverage): number {
   if (component.domain == null) return 1;
-  const ground = coverage[component.domain];
+  const ground = coverage[groundKey(component)];
   return ground ? shareInView(ground, view) : 0;
 }
 
@@ -145,6 +155,8 @@ export function drawn(component: StatusComponent, layers: DrawnLayers): boolean 
       return layers.radar;
     case "lightning":
       return layers.lightning;
+    case "satellite_lightning":
+      return layers.flashes;
     case "stations":
       return layers.stations;
     case "storms":

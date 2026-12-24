@@ -253,6 +253,7 @@
       "forecast": "Predpoveď",
       "alerts": "Upozornenia na dážď",
       "lightning": "Blesky",
+      "satellite_lightning": "Blesky z družice",
       "stations": "Meteostanice",
       "storms": "Búrkové bunky"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "Rotácia z mezocyklónového produktu DWD, alebo rotačná signatúra, ktorú meteocool číta z rýchlosti radaru.",
       "lightning": "Blesky",
       "lightning_body": "Údery z blitzortung.org, blednú počas pol hodiny.",
+      "flashes": "Blesky z družice",
+      "flashes_body": "Blesky videné z vesmíru nad Európou a Severnou Amerikou, aj vnútri oblaku, veľké ako osvetlená plocha. Nad Európou až 11 minút staré.",
       "show": "Zobraziť na mape: {mark}"
     }
   },

@@ -253,6 +253,7 @@
       "forecast": "Előrejelzés",
       "alerts": "Esőriasztások",
       "lightning": "Villámok",
+      "satellite_lightning": "Műholdas villámok",
       "stations": "Időjárás-állomások",
       "storms": "Zivatarcellák"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "A DWD mezociklontermékében észlelt forgás, vagy forgásra utaló jel, amelyet a meteocool egy radar sebességadataiból olvas ki.",
       "lightning": "Villámok",
       "lightning_body": "Villámok a blitzortung.org adataiból, fél óra alatt elhalványulnak.",
+      "flashes": "Műholdas villámok",
+      "flashes_body": "Az űrből látott villámok Európa és Észak-Amerika felett, a felhőn belüliek is, akkorák, mint a megvilágított terület. Európa felett legfeljebb 11 percesek.",
       "show": "Mutatás a térképen: {mark}"
     }
   },

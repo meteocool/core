@@ -253,6 +253,7 @@
       "forecast": "Previsione",
       "alerts": "Avvisi pioggia",
       "lightning": "Fulmini",
+      "satellite_lightning": "Fulmini dal satellite",
       "stations": "Stazioni meteo",
       "storms": "Celle temporalesche"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "Una rotazione rilevata nel prodotto mesocicloni del DWD, o una firma di rotazione che meteocool ricava dalla velocità misurata da un radar.",
       "lightning": "Fulmini",
       "lightning_body": "Fulmini da blitzortung.org, svaniscono in mezz’ora.",
+      "flashes": "Fulmini dal satellite",
+      "flashes_body": "Lampi visti dallo spazio su Europa e Nord America, anche dentro la nube, grandi quanto l’area illuminata. Sull’Europa vecchi fino a 11 minuti.",
       "show": "Mostra sulla mappa: {mark}"
     }
   },

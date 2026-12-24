@@ -253,6 +253,7 @@
       "forecast": "Predicción",
       "alerts": "Avisos de lluvia",
       "lightning": "Rayos",
+      "satellite_lightning": "Rayos por satélite",
       "stations": "Estaciones meteorológicas",
       "storms": "Células tormentosas"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "Una rotación detectada en el producto de mesociclones del DWD, o una señal de rotación que meteocool lee en la velocidad de un radar.",
       "lightning": "Rayos",
       "lightning_body": "Rayos de blitzortung.org, que se desvanecen en media hora.",
+      "flashes": "Rayos por satélite",
+      "flashes_body": "Destellos vistos desde el espacio sobre Europa y Norteamérica, también dentro de la nube, del tamaño de la zona que iluminaron. Sobre Europa, con hasta 11 minutos de retraso.",
       "show": "Mostrar en el mapa: {mark}"
     }
   },

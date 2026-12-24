@@ -32,6 +32,8 @@ function fromExtent4326([west, south, east, north]: Extent4326): number[] {
   return [...fromLonLat([west, south]), ...fromLonLat([east, north])];
 }
 
+const box = (extent: Extent4326): DomainCoverage => ({ extent, covers: () => true });
+
 /* DWD's reach, the hole in the wash a forecast step draws (dwd.ts). */
 const dwdReach = [dwdCoverageInv.getLinearRing(1)!.getCoordinates()];
 
@@ -62,6 +64,9 @@ export const STATUS_COVERAGE: Coverage = {
   ro: ground(roRadarExtent4326, "ro"),
   es: ground(esRadarExtent4326, "es"),
   us: ground(usRadarExtent4326, "us"),
+  // The boxes the satellites' flashes are shown in.
+  "satellite_lightning/eu": box([-30, 27, 45, 72]),
+  "satellite_lightning/us": box([-131, 20, -60, 55]),
 };
 
 /** Whether one of these domains' ground is at a point: the networks' own, or Germany's. */

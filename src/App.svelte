@@ -55,7 +55,7 @@ import {
   toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoOpen, unavailableRadarInfo, meetYouCoolOpen,
   shareDialog,
   mapView, satelliteInfoOpen, siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
-  motionLayerVisible,
+  flashLayerVisible, motionLayerVisible,
   archiveStep, archiveWindow, socketDown, inspectLatLon, pointMenuAt,
   sectionLine, sectionPlacing,
 } from "./stores";
@@ -189,6 +189,8 @@ import StationManager from "./lib/StationManager";
 import { startStationDefault } from "./lib/StationDefault";
 import makeMotionArrowLayer from "./layers/motionArrows";
 import MotionArrowManager from "./lib/MotionArrowManager";
+import makeFlashLayer from "./layers/flashes";
+import FlashManager from "./lib/FlashManager";
 import type { ShownStation } from "./lib/stations";
 const loadStationDetails = () => import("./components/StationDetails.svelte");
 const loadStationSheet = () => Promise.all([loadCellSheet(), loadStationDetails()]);
@@ -532,6 +534,15 @@ window.settings = new Settings({
       motionLayerVisible.set(Boolean(value));
     },
   },
+  /* The satellites' lightning flashes over the radar map (lib/FlashManager.ts).
+     Off unless turned on in the storm key. */
+  layerFlashes: {
+    type: "boolean",
+    default: false,
+    cb: (value) => {
+      flashLayerVisible.set(FEATURES.satelliteLightning && Boolean(value));
+    },
+  },
   /* The one parameter the weather stations show (lib/stations.ts). */
   stationParameter: {
     type: "string",
@@ -566,7 +577,7 @@ applyLinkedChoices(window.settings);
    marks, stations, radars or arrows. Held for this page load, as a link's
    choices are, so the reader's own are not touched. */
 if (flightOnly) {
-  for (const key of ["layerCells", "layerStations", "layerSites", "layerMotion"]) window.settings.override(key, false);
+  for (const key of ["layerCells", "layerStations", "layerSites", "layerMotion", "layerFlashes"]) window.settings.override(key, false);
   // And on the dark basemap, which that page's words are set over.
   window.settings.override("mapBaseLayer", "dark");
   bottomToolbarMode.set("hidden");
@@ -824,6 +835,16 @@ motionLayerVisible.set(!screenshot && window.settings.getBoolean("layerMotion"))
 motionLayerVisible.subscribe((value) => {
   if (!screenshot) window.settings.set("layerMotion", value);
 });
+/* The satellites' lightning flashes over the radar map, the newest. */
+const flashes = makeFlashLayer();
+const flashmgr = new FlashManager(flashes, nb);
+onDestroy(() => flashmgr.destroy());
+if (FEATURES.satelliteLightning) {
+  flashLayerVisible.set(!screenshot && window.settings.getBoolean("layerFlashes"));
+  flashLayerVisible.subscribe((value) => {
+    if (!screenshot) window.settings.set("layerFlashes", value);
+  });
+}
 /* One sheet at a time: a storm opened puts the station's away, and back. */
 selectedStorm.subscribe((storm) => { if (storm) selectedStation.set(null); });
 selectedStation.subscribe((station) => { if (station) selectedStorm.set(null); });
@@ -1042,7 +1063,8 @@ const lm = new LayerManager({
       name: "radar",
       capability: RadarCapability,
       additionalLayers: [
-        stormGroupLayer, pulseLayer, cellLayer, cloudHintLayer, mesocycloneLayer, lightningLayer, motionArrows.layer, flightTrackLayer.layer, stationLayer.layer,
+        stormGroupLayer, pulseLayer, cellLayer, cloudHintLayer, mesocycloneLayer, ...flashes.layers, lightningLayer,
+        motionArrows.layer, flightTrackLayer.layer, stationLayer.layer,
         labelsOnly(),
         radolanOverlay({ networks: true }),
         siteSweep.layer, beamRings.layer, siteMarks.layer, sectionLineLayer.layer,
@@ -1773,6 +1795,7 @@ const unsubscribeWake = onWake(() => {
   void reloadCloudHints();
   stationmgr.resync();
   motionmgr.resync();
+  flashmgr.resync();
   void refreshStatus();
 });
 onDestroy(unsubscribeWake);

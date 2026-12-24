@@ -2,7 +2,7 @@
   "components": {
     "schemas": {
       "AlertStyle": {
-        "description": "How a rain is alerted (Better Rain Alarm); the meteocool apps', `remind`, unless the app says.",
+        "description": "How a rain is alerted (Better Rain Alarm); the meteocool apps are alerted once a rain.",
         "enum": [
           "remind",
           "once",
@@ -930,6 +930,169 @@
         "title": "DepartureWindow",
         "type": "object"
       },
+      "FlashLayer": {
+        "description": "The newest vector tile set of satellite flashes, and every flash that has come since it was made.\n\nA client draws both: together they hold each flash of the last hour once.",
+        "properties": {
+          "newer": {
+            "$ref": "#/components/schemas/Flashes",
+            "description": "The flashes that are not in the tile set yet, oldest first"
+          },
+          "since": {
+            "description": "The flashes begin here, unix seconds",
+            "title": "Since",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/FlashSourceStatus"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "tile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tile set, one layer `flashes` of points, each with the unix seconds it began at (`time`) and the ground it lit in square kilometres (`area`); null while there was no flash in the last hour",
+            "title": "Tile Id"
+          },
+          "until": {
+            "description": "When the tile set was made, unix seconds",
+            "title": "Until",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tile_id",
+          "since",
+          "until",
+          "newer",
+          "sources"
+        ],
+        "title": "FlashLayer",
+        "type": "object"
+      },
+      "FlashSourceStatus": {
+        "description": "One satellite the flashes come from.",
+        "properties": {
+          "credit": {
+            "description": "The credit its licence asks for wherever its flashes are shown",
+            "title": "Credit",
+            "type": "string"
+          },
+          "domain": {
+            "description": "Where its flashes are kept for: `eu` or `us`",
+            "enum": [
+              "eu",
+              "us"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "satellite": {
+            "description": "The satellite's name",
+            "title": "Satellite",
+            "type": "string"
+          },
+          "seen_until": {
+            "description": "Its flashes are here up to this moment, unix seconds",
+            "title": "Seen Until",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "satellite",
+          "domain",
+          "credit",
+          "seen_until"
+        ],
+        "title": "FlashSourceStatus",
+        "type": "object"
+      },
+      "FlashWindow": {
+        "description": "The flashes that began in a window, oldest first.",
+        "properties": {
+          "flashes": {
+            "$ref": "#/components/schemas/Flashes"
+          },
+          "since": {
+            "description": "The window's start, unix seconds, as asked for",
+            "title": "Since",
+            "type": "integer"
+          },
+          "until": {
+            "description": "The window's end, unix seconds, as asked for",
+            "title": "Until",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "flashes"
+        ],
+        "title": "FlashWindow",
+        "type": "object"
+      },
+      "Flashes": {
+        "description": "Lightning flashes seen from satellites, a column per property: every list is as long, and in the same order.\n\nA flash is all of a discharge's light, in the cloud or to the ground, and\nnot a ground strike: it is placed at the centre of its light, usually\nwithin some ten kilometres of where it struck, if it did.",
+        "properties": {
+          "area_km2": {
+            "description": "How much ground each flash lit, square kilometres",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Area Km2",
+            "type": "array"
+          },
+          "duration_ms": {
+            "description": "How long each flash lasted, milliseconds",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Duration Ms",
+            "type": "array"
+          },
+          "lat": {
+            "description": "Degrees north, WGS84",
+            "items": {
+              "type": "number"
+            },
+            "title": "Lat",
+            "type": "array"
+          },
+          "lon": {
+            "description": "Degrees east, WGS84",
+            "items": {
+              "type": "number"
+            },
+            "title": "Lon",
+            "type": "array"
+          },
+          "time_ms": {
+            "description": "When each flash began, unix milliseconds",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Time Ms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "time_ms",
+          "lat",
+          "lon",
+          "area_km2",
+          "duration_ms"
+        ],
+        "title": "Flashes",
+        "type": "object"
+      },
       "FrameSource": {
         "description": "Where a timestep's values came from.\n\nDeclared as an enum so it reaches the exported OpenAPI schema as one, and\nthe frontend's generated client types `source` as a union rather than a bare\nstring. It was a plain `str`, which is how the two deployments came to emit\ndifferent words for a forecast -- `nowcast_phys` in production, `forecast`\nhere -- without the contract, the generated client or any test noticing.\n\nThe values are production's, because shipped clients already read them:\n`precacheAllForecasts()` matches `nowcast_phys` literally.",
         "enum": [
@@ -1340,7 +1503,7 @@
           "style": {
             "$ref": "#/components/schemas/AlertStyle",
             "default": "remind",
-            "description": "How the rain is alerted: `remind` again once the last was seen (the meteocool apps'), `once` a rain, or `updating`, once and then replaced quietly as the forecast changes. A Live Activity is `/v3/mobile/live_activity`'s."
+            "description": "How the rain is alerted: `remind` again once the last was seen (the meteocool apps are alerted once a rain instead), `once` a rain, or `updating`, once and then replaced quietly as the forecast changes. A Live Activity is `/v3/mobile/live_activity`'s."
           },
           "timeSensitive": {
             "default": false,
@@ -1685,7 +1848,7 @@
           "style": {
             "$ref": "#/components/schemas/AlertStyle",
             "default": "remind",
-            "description": "How the rain is alerted: `remind` again once the last was seen (the meteocool apps'), `once` a rain, or `updating`, once and then replaced quietly as the forecast changes. A Live Activity is `/v3/mobile/live_activity`'s."
+            "description": "How the rain is alerted: `remind` again once the last was seen (the meteocool apps are alerted once a rain instead), `once` a rain, or `updating`, once and then replaced quietly as the forecast changes. A Live Activity is `/v3/mobile/live_activity`'s."
           },
           "timeSensitive": {
             "default": false,
@@ -2483,18 +2646,19 @@
                 "type": "null"
               }
             ],
-            "description": "Where: `de` for Germany, a network's country code, or `eu` for the composite of every network. Absent for `lightning` and `stations`.",
+            "description": "Where: `de` for Germany, a network's country code, or `eu` for the composite of every network; for `satellite_lightning`, `eu` for Europe and `us` for North America. Absent for `lightning` and `stations`.",
             "title": "Domain"
           },
           "kind": {
-            "description": "`radar`: the domain's radar on the map. `forecast`: the domain's forecast on the timeline. `alerts`: the domain's rain alerts to phones, from its neighbours' runs while its own are held back, and not listed where nobody is alerted. `lightning`: the strikes. `stations`: the weather stations' measurements. `storms`: the storm cells. A client ignores a kind it does not know.",
+            "description": "`radar`: the domain's radar on the map. `forecast`: the domain's forecast on the timeline. `alerts`: the domain's rain alerts to phones, from its neighbours' runs while its own are held back, and not listed where nobody is alerted. `lightning`: the strikes. `stations`: the weather stations' measurements. `storms`: the storm cells. `satellite_lightning`: the lightning flashes satellites see over the domain. A client ignores a kind it does not know.",
             "enum": [
               "radar",
               "forecast",
               "alerts",
               "lightning",
               "stations",
-              "storms"
+              "storms",
+              "satellite_lightning"
             ],
             "title": "Kind",
             "type": "string"
@@ -2508,7 +2672,7 @@
                 "type": "null"
               }
             ],
-            "description": "Unix seconds of what it was judged by: the newest radar scan, forecast run's issue, strike, measurement or storm analysis, for a client to show an age. Null when the newest is too old to be kept, which is always `down`.",
+            "description": "Unix seconds of what it was judged by: the newest radar scan, forecast run's issue, strike, measurement or storm analysis, or the moment up to which a satellite's flashes are here, for a client to show an age. Null when the newest is too old to be kept, which is always `down`.",
             "title": "Newest"
           },
           "since": {
@@ -3196,6 +3360,76 @@
         "title": "VolumesRefresh",
         "type": "object"
       },
+      "WindAloft": {
+        "description": "The wind by height over a place in one hour, from a weather model.",
+        "properties": {
+          "latitude": {
+            "description": "The latitude of the centre of the quarter-degree cell the wind is for",
+            "title": "Latitude",
+            "type": "number"
+          },
+          "levels": {
+            "description": "Each level the model has the wind at, by ascending height",
+            "items": {
+              "$ref": "#/components/schemas/WindLevel"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "longitude": {
+            "description": "The longitude of the centre of the quarter-degree cell the wind is for",
+            "title": "Longitude",
+            "type": "number"
+          },
+          "time": {
+            "description": "The whole hour the wind is for, UTC",
+            "format": "date-time",
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "time",
+          "levels"
+        ],
+        "title": "WindAloft",
+        "type": "object"
+      },
+      "WindLevel": {
+        "description": "The wind at one pressure level.",
+        "properties": {
+          "from_deg": {
+            "description": "The direction the wind blows from, degrees clockwise from north",
+            "title": "From Deg",
+            "type": "number"
+          },
+          "height_m": {
+            "description": "The level's height above sea level, metres",
+            "title": "Height M",
+            "type": "number"
+          },
+          "pressure_hpa": {
+            "description": "The pressure level, hPa",
+            "title": "Pressure Hpa",
+            "type": "integer"
+          },
+          "speed_ms": {
+            "description": "The mean wind speed, m/s",
+            "title": "Speed Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pressure_hpa",
+          "height_m",
+          "speed_ms",
+          "from_deg"
+        ],
+        "title": "WindLevel",
+        "type": "object"
+      },
       "Zone": {
         "description": "An IANA time zone, such as Europe/Berlin",
         "maxLength": 64,
@@ -3425,6 +3659,84 @@
           }
         },
         "summary": "Strikes since a baseline.",
+        "tags": [
+          "lightning"
+        ]
+      }
+    },
+    "/v3/lightning/flashes": {
+      "get": {
+        "description": "Every lightning flash satellites saw over Europe and North America from `since` up to `until`, unix seconds.\n\nOldest first, in degrees. These are flashes of light seen from above, in\nclouds and to the ground, and not the ground strikes `/strikes` lists; the\ntwo are never mixed. North America's arrive within a minute, Europe's up\nto eleven minutes late. A window is at most three hours.",
+        "operationId": "flashes_v3_lightning_flashes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "maximum": 250000000000,
+              "minimum": 0,
+              "title": "Since",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "maximum": 250000000000,
+              "minimum": 0,
+              "title": "Until",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlashWindow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Satellite flashes in a window.",
+        "tags": [
+          "lightning"
+        ]
+      }
+    },
+    "/v3/lightning/flashes/layer": {
+      "get": {
+        "description": "The newest vector tile set of satellite flashes, and the flashes that have come since: the last hour's.\n\nAsk again every half minute or so. 404 where no satellite's flashes are kept.",
+        "operationId": "flash_layer_v3_lightning_flashes_layer_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlashLayer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The newest satellite flashes, to draw.",
         "tags": [
           "lightning"
         ]
@@ -5272,6 +5584,82 @@
         "summary": "Submit a barometric reading.",
         "tags": [
           "telemetry"
+        ]
+      }
+    },
+    "/v3/wind/aloft": {
+      "get": {
+        "description": "The wind at 850, 700, 500, 300, 250 and 200 hPa, about 1.5 to 12 km up, from a weather model.\n\nWeather data by Open-Meteo.com, CC BY 4.0: attribute it. For the\nquarter-degree cell the place is in and the whole UTC hour nearest `at`,\nso ask with the cell's centre and a whole hour to share answers with\nother clients. Each level gives its height, the mean wind and the\ndirection it blows from; a level the model has no value at is left out.\nHours from 90 days back to 3 days ahead. A 404 is no wind for the place\nand hour just now: out of that range, or not to be had at the moment.\nCached a day for a past hour, an hour for the current or a coming one.",
+        "operationId": "aloft_v3_wind_aloft_get",
+        "parameters": [
+          {
+            "description": "EPSG:4326 latitude",
+            "in": "query",
+            "name": "latitude",
+            "required": true,
+            "schema": {
+              "description": "EPSG:4326 latitude",
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Latitude",
+              "type": "number"
+            }
+          },
+          {
+            "description": "EPSG:4326 longitude",
+            "in": "query",
+            "name": "longitude",
+            "required": true,
+            "schema": {
+              "description": "EPSG:4326 longitude",
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Longitude",
+              "type": "number"
+            }
+          },
+          {
+            "description": "The time, unix seconds, rounded to the hour",
+            "in": "query",
+            "name": "at",
+            "required": true,
+            "schema": {
+              "description": "The time, unix seconds, rounded to the hour",
+              "maximum": 250000000000,
+              "minimum": 0,
+              "title": "At",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WindAloft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No wind by height for this place and hour just now; ask again later."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The wind by height over a place in one hour.",
+        "tags": [
+          "wind"
         ]
       }
     },

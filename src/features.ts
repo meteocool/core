@@ -23,6 +23,9 @@
  * - `stormApproach`: the player's line about a thunderstorm on its way to its
  *   point. Without it no storm is looked at for one, and the line has the
  *   rain only.
+ * - `satelliteLightning`: the satellites' lightning flashes over the radar
+ *   map, from the storm key's switch. Without it they are not drawn, whatever
+ *   the setting says.
  */
 const offered = (value: string | undefined) => value === "1";
 
@@ -34,4 +37,5 @@ export const FEATURES = {
   stormTour: offered(import.meta.env.VITE_FEATURE_STORM_TOUR),
   skywatch: offered(import.meta.env.VITE_FEATURE_SKYWATCH),
   stormApproach: offered(import.meta.env.VITE_FEATURE_STORM_APPROACH),
+  satelliteLightning: offered(import.meta.env.VITE_FEATURE_SATELLITE_LIGHTNING),
 } as const;

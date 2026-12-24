@@ -253,6 +253,7 @@
       "forecast": "Prévision",
       "alerts": "Alertes pluie",
       "lightning": "Foudre",
+      "satellite_lightning": "Foudre par satellite",
       "stations": "Stations météo",
       "storms": "Cellules orageuses"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "Une rotation détectée par le produit mésocyclone du DWD, ou une signature de rotation que meteocool lit dans la vitesse d’un radar.",
       "lightning": "Foudre",
       "lightning_body": "Impacts de blitzortung.org, qui s'estompent en une demi-heure.",
+      "flashes": "Foudre par satellite",
+      "flashes_body": "Éclairs vus de l'espace au-dessus de l'Europe et de l'Amérique du Nord, y compris dans le nuage, aussi grands que la zone éclairée. Au-dessus de l'Europe, jusqu'à 11 minutes de retard.",
       "show": "Afficher sur la carte : {mark}"
     }
   },

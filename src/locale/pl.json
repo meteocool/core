@@ -253,6 +253,7 @@
       "forecast": "Prognoza",
       "alerts": "Ostrzeżenia przed deszczem",
       "lightning": "Wyładowania",
+      "satellite_lightning": "Wyładowania z satelity",
       "stations": "Stacje pogodowe",
       "storms": "Komórki burzowe"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "Rotacja wykryta przez produkt mezocyklonowy DWD lub sygnatura rotacji, którą meteocool odczytuje z prędkości radaru.",
       "lightning": "Wyładowania",
       "lightning_body": "Wyładowania z blitzortung.org, blednące przez pół godziny.",
+      "flashes": "Wyładowania z satelity",
+      "flashes_body": "Błyski widziane z kosmosu nad Europą i Ameryką Północną, także wewnątrz chmury, wielkości oświetlonego obszaru. Nad Europą sprzed maksymalnie 11 minut.",
       "show": "Pokaż na mapie: {mark}"
     }
   },

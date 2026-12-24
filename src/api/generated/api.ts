@@ -116,6 +116,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v3/lightning/flashes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Satellite flashes in a window.
+         * @description Every lightning flash satellites saw over Europe and North America from `since` up to `until`, unix seconds.
+         *
+         *     Oldest first, in degrees. These are flashes of light seen from above, in
+         *     clouds and to the ground, and not the ground strikes `/strikes` lists; the
+         *     two are never mixed. North America's arrive within a minute, Europe's up
+         *     to eleven minutes late. A window is at most three hours.
+         */
+        get: operations["flashes_v3_lightning_flashes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/lightning/flashes/layer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The newest satellite flashes, to draw.
+         * @description The newest vector tile set of satellite flashes, and the flashes that have come since: the last hour's.
+         *
+         *     Ask again every half minute or so. 404 where no satellite's flashes are kept.
+         */
+        get: operations["flash_layer_v3_lightning_flashes_layer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v3/lightning/layer": {
         parameters: {
             query?: never;
@@ -1534,6 +1581,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v3/wind/aloft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The wind by height over a place in one hour.
+         * @description The wind at 850, 700, 500, 300, 250 and 200 hPa, about 1.5 to 12 km up, from a weather model.
+         *
+         *     Weather data by Open-Meteo.com, CC BY 4.0: attribute it. For the
+         *     quarter-degree cell the place is in and the whole UTC hour nearest `at`,
+         *     so ask with the cell's centre and a whole hour to share answers with
+         *     other clients. Each level gives its height, the mean wind and the
+         *     direction it blows from; a level the model has no value at is left out.
+         *     Hours from 90 days back to 3 days ahead. A 404 is no wind for the place
+         *     and hour just now: out of that range, or not to be had at the moment.
+         *     Cached a day for a past hour, an hour for the current or a coming one.
+         */
+        get: operations["aloft_v3_wind_aloft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v4/storm-log": {
         parameters: {
             query?: never;
@@ -1573,7 +1649,7 @@ export interface components {
     schemas: {
         /**
          * AlertStyle
-         * @description How a rain is alerted (Better Rain Alarm); the meteocool apps', `remind`, unless the app says.
+         * @description How a rain is alerted (Better Rain Alarm); the meteocool apps are alerted once a rain.
          * @enum {string}
          */
         AlertStyle: "remind" | "once" | "updating";
@@ -2136,6 +2212,112 @@ export interface components {
             until: number;
         };
         /**
+         * FlashLayer
+         * @description The newest vector tile set of satellite flashes, and every flash that has come since it was made.
+         *
+         *     A client draws both: together they hold each flash of the last hour once.
+         */
+        FlashLayer: {
+            /** @description The flashes that are not in the tile set yet, oldest first */
+            newer: components["schemas"]["Flashes"];
+            /**
+             * Since
+             * @description The flashes begin here, unix seconds
+             */
+            since: number;
+            /** Sources */
+            sources: components["schemas"]["FlashSourceStatus"][];
+            /**
+             * Tile Id
+             * @description The tile set, one layer `flashes` of points, each with the unix seconds it began at (`time`) and the ground it lit in square kilometres (`area`); null while there was no flash in the last hour
+             */
+            tile_id: string | null;
+            /**
+             * Until
+             * @description When the tile set was made, unix seconds
+             */
+            until: number;
+        };
+        /**
+         * FlashSourceStatus
+         * @description One satellite the flashes come from.
+         */
+        FlashSourceStatus: {
+            /**
+             * Credit
+             * @description The credit its licence asks for wherever its flashes are shown
+             */
+            credit: string;
+            /**
+             * Domain
+             * @description Where its flashes are kept for: `eu` or `us`
+             * @enum {string}
+             */
+            domain: "eu" | "us";
+            /**
+             * Satellite
+             * @description The satellite's name
+             */
+            satellite: string;
+            /**
+             * Seen Until
+             * @description Its flashes are here up to this moment, unix seconds
+             */
+            seen_until: number;
+        };
+        /**
+         * FlashWindow
+         * @description The flashes that began in a window, oldest first.
+         */
+        FlashWindow: {
+            flashes: components["schemas"]["Flashes"];
+            /**
+             * Since
+             * @description The window's start, unix seconds, as asked for
+             */
+            since: number;
+            /**
+             * Until
+             * @description The window's end, unix seconds, as asked for
+             */
+            until: number;
+        };
+        /**
+         * Flashes
+         * @description Lightning flashes seen from satellites, a column per property: every list is as long, and in the same order.
+         *
+         *     A flash is all of a discharge's light, in the cloud or to the ground, and
+         *     not a ground strike: it is placed at the centre of its light, usually
+         *     within some ten kilometres of where it struck, if it did.
+         */
+        Flashes: {
+            /**
+             * Area Km2
+             * @description How much ground each flash lit, square kilometres
+             */
+            area_km2: number[];
+            /**
+             * Duration Ms
+             * @description How long each flash lasted, milliseconds
+             */
+            duration_ms: number[];
+            /**
+             * Lat
+             * @description Degrees north, WGS84
+             */
+            lat: number[];
+            /**
+             * Lon
+             * @description Degrees east, WGS84
+             */
+            lon: number[];
+            /**
+             * Time Ms
+             * @description When each flash began, unix milliseconds
+             */
+            time_ms: number[];
+        };
+        /**
          * FrameSource
          * @description Where a timestep's values came from.
          *
@@ -2358,7 +2540,7 @@ export interface components {
              */
             stormLog: boolean;
             /**
-             * @description How the rain is alerted: `remind` again once the last was seen (the meteocool apps'), `once` a rain, or `updating`, once and then replaced quietly as the forecast changes. A Live Activity is `/v3/mobile/live_activity`'s.
+             * @description How the rain is alerted: `remind` again once the last was seen (the meteocool apps are alerted once a rain instead), `once` a rain, or `updating`, once and then replaced quietly as the forecast changes. A Live Activity is `/v3/mobile/live_activity`'s.
              * @default remind
              */
             style: components["schemas"]["AlertStyle"];
@@ -2567,7 +2749,7 @@ export interface components {
              */
             sound: boolean;
             /**
-             * @description How the rain is alerted: `remind` again once the last was seen (the meteocool apps'), `once` a rain, or `updating`, once and then replaced quietly as the forecast changes. A Live Activity is `/v3/mobile/live_activity`'s.
+             * @description How the rain is alerted: `remind` again once the last was seen (the meteocool apps are alerted once a rain instead), `once` a rain, or `updating`, once and then replaced quietly as the forecast changes. A Live Activity is `/v3/mobile/live_activity`'s.
              * @default remind
              */
             style: components["schemas"]["AlertStyle"];
@@ -2982,18 +3164,18 @@ export interface components {
         StatusComponent: {
             /**
              * Domain
-             * @description Where: `de` for Germany, a network's country code, or `eu` for the composite of every network. Absent for `lightning` and `stations`.
+             * @description Where: `de` for Germany, a network's country code, or `eu` for the composite of every network; for `satellite_lightning`, `eu` for Europe and `us` for North America. Absent for `lightning` and `stations`.
              */
             domain?: string | null;
             /**
              * Kind
-             * @description `radar`: the domain's radar on the map. `forecast`: the domain's forecast on the timeline. `alerts`: the domain's rain alerts to phones, from its neighbours' runs while its own are held back, and not listed where nobody is alerted. `lightning`: the strikes. `stations`: the weather stations' measurements. `storms`: the storm cells. A client ignores a kind it does not know.
+             * @description `radar`: the domain's radar on the map. `forecast`: the domain's forecast on the timeline. `alerts`: the domain's rain alerts to phones, from its neighbours' runs while its own are held back, and not listed where nobody is alerted. `lightning`: the strikes. `stations`: the weather stations' measurements. `storms`: the storm cells. `satellite_lightning`: the lightning flashes satellites see over the domain. A client ignores a kind it does not know.
              * @enum {string}
              */
-            kind: "radar" | "forecast" | "alerts" | "lightning" | "stations" | "storms";
+            kind: "radar" | "forecast" | "alerts" | "lightning" | "stations" | "storms" | "satellite_lightning";
             /**
              * Newest
-             * @description Unix seconds of what it was judged by: the newest radar scan, forecast run's issue, strike, measurement or storm analysis, for a client to show an age. Null when the newest is too old to be kept, which is always `down`.
+             * @description Unix seconds of what it was judged by: the newest radar scan, forecast run's issue, strike, measurement or storm analysis, or the moment up to which a satellite's flashes are here, for a client to show an age. Null when the newest is too old to be kept, which is always `down`.
              */
             newest: number | null;
             /**
@@ -3392,6 +3574,59 @@ export interface components {
              */
             reference_time: number;
         };
+        /**
+         * WindAloft
+         * @description The wind by height over a place in one hour, from a weather model.
+         */
+        WindAloft: {
+            /**
+             * Latitude
+             * @description The latitude of the centre of the quarter-degree cell the wind is for
+             */
+            latitude: number;
+            /**
+             * Levels
+             * @description Each level the model has the wind at, by ascending height
+             */
+            levels: components["schemas"]["WindLevel"][];
+            /**
+             * Longitude
+             * @description The longitude of the centre of the quarter-degree cell the wind is for
+             */
+            longitude: number;
+            /**
+             * Time
+             * Format: date-time
+             * @description The whole hour the wind is for, UTC
+             */
+            time: string;
+        };
+        /**
+         * WindLevel
+         * @description The wind at one pressure level.
+         */
+        WindLevel: {
+            /**
+             * From Deg
+             * @description The direction the wind blows from, degrees clockwise from north
+             */
+            from_deg: number;
+            /**
+             * Height M
+             * @description The level's height above sea level, metres
+             */
+            height_m: number;
+            /**
+             * Pressure Hpa
+             * @description The pressure level, hPa
+             */
+            pressure_hpa: number;
+            /**
+             * Speed Ms
+             * @description The mean wind speed, m/s
+             */
+            speed_ms: number;
+        };
         /** @description An IANA time zone, such as Europe/Berlin */
         Zone: string;
     };
@@ -3569,6 +3804,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    flashes_v3_lightning_flashes_get: {
+        parameters: {
+            query: {
+                since: number;
+                until: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlashWindow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    flash_layer_v3_lightning_flashes_layer_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlashLayer"];
                 };
             };
         };
@@ -4920,6 +5207,49 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StatusResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    aloft_v3_wind_aloft_get: {
+        parameters: {
+            query: {
+                /** @description EPSG:4326 latitude */
+                latitude: number;
+                /** @description EPSG:4326 longitude */
+                longitude: number;
+                /** @description The time, unix seconds, rounded to the hour */
+                at: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WindAloft"];
+                };
+            };
+            /** @description No wind by height for this place and hour just now; ask again later. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

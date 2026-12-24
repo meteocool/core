@@ -692,6 +692,12 @@ export const stationsOffered = derived([latLon, mapExtent4326], ([position, view
  */
 export const motionLayerVisible = writable<boolean>(false);
 /**
+ * Whether the satellites' lightning flashes are drawn over the radar map
+ * (lib/FlashManager.ts); the setting `layerFlashes`. Off unless turned on,
+ * and always where the build does not offer them (features.ts).
+ */
+export const flashLayerVisible = writable<boolean>(false);
+/**
  * The past steps the stations are loaded for ahead of the needle, epoch
  * seconds: every one the timeline has once the reader moves through it, with
  * the stations on; none before (NowcastPlayback, lib/StationManager.ts).

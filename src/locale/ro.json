@@ -253,6 +253,7 @@
       "forecast": "Prognoză",
       "alerts": "Alerte de ploaie",
       "lightning": "Fulgere",
+      "satellite_lightning": "Fulgere din satelit",
       "stations": "Stații meteo",
       "storms": "Celule de furtună"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "O rotație detectată în produsul de mezocicloni al DWD sau o semnătură de rotație pe care meteocool o citește din viteza măsurată de un radar.",
       "lightning": "Fulgere",
       "lightning_body": "Fulgere de la blitzortung.org, care se estompează în decurs de o jumătate de oră.",
+      "flashes": "Fulgere din satelit",
+      "flashes_body": "Fulgere văzute din spațiu deasupra Europei și Americii de Nord, și în interiorul norului, cât zona luminată de mari. Deasupra Europei, vechi de până la 11 minute.",
       "show": "Arată pe hartă: {mark}"
     }
   },

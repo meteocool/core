@@ -253,6 +253,7 @@
       "forecast": "Ennuste",
       "alerts": "Sadehälytykset",
       "lightning": "Salamat",
+      "satellite_lightning": "Satelliitin salamat",
       "stations": "Sääasemat",
       "storms": "Ukkossolut"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "DWD:n mesosyklonituotteen havaitsema pyörre tai pyörteen tunnusmerkki, jonka meteocool lukee tutkan nopeusmittauksesta.",
       "lightning": "Salamat",
       "lightning_body": "Iskut blitzortung.orgista, haalistuvat puolen tunnin aikana.",
+      "flashes": "Satelliitin salamat",
+      "flashes_body": "Avaruudesta nähdyt salamat Euroopan ja Pohjois-Amerikan yllä, myös pilven sisällä, valaistun alueen kokoisina. Euroopan yllä enintään 11 minuuttia vanhoja.",
       "show": "Näytä kartalla: {mark}"
     }
   },

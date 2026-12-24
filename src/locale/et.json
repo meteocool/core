@@ -253,6 +253,7 @@
       "forecast": "Prognoos",
       "alerts": "Vihmahoiatused",
       "lightning": "Välk",
+      "satellite_lightning": "Satelliidi nähtud välk",
       "stations": "Ilmajaamad",
       "storms": "Äikeserakud"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "DWD mesotsüklonitoote tuvastatud pöörlemine või pöörlemise tunnus, mille meteocool loeb radari kiirusest.",
       "lightning": "Välk",
       "lightning_body": "Löögid blitzortung.org-ist, tuhmuvad poole tunni jooksul.",
+      "flashes": "Satelliidi nähtud välk",
+      "flashes_body": "Kosmosest nähtud välgud Euroopa ja Põhja-Ameerika kohal, ka pilve sees, nii suured kui valgustatud ala. Euroopa kohal kuni 11 minutit vanad.",
       "show": "Näita kaardil: {mark}"
     }
   },

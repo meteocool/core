@@ -26,7 +26,7 @@ const COVERAGE: Coverage = {
 const OVER_DE: Extent4326 = [6, 48, 9, 50];
 const OVER_PL: Extent4326 = [15, 50, 18, 52];
 const ACROSS: Extent4326 = [8, 48, 12, 50];
-const ALL_ON: DrawnLayers = { radar: true, lightning: true, stations: true, storms: true };
+const ALL_ON: DrawnLayers = { radar: true, lightning: true, flashes: true, stations: true, storms: true };
 
 const component = (kind: StatusComponent["kind"], state: StatusComponent["state"], domain?: string): StatusComponent => ({
   kind, state, newest: NOW - 600, ...(domain ? { domain } : {}), ...(state === "ok" ? {} : { since: NOW - 300 }),
@@ -294,7 +294,7 @@ test("a notice for a domain at the edge of the screen is not shown there", () =>
 /** The outage of 2026-11-12: EUMETNET's feed stopped, every network and its forecast down, DWD's fine. */
 const EUMETNET_DOWN = status([
   component("radar", "ok", "de"), component("forecast", "ok", "de"),
-  ...Object.keys(STATUS_COVERAGE).filter((domain) => domain !== "de").flatMap((domain) => [
+  ...Object.keys(STATUS_COVERAGE).filter((domain) => domain !== "de" && !domain.includes("/")).flatMap((domain) => [
     component("radar", "down", domain), { kind: "forecast" as const, domain, state: "down" as const, newest: null },
   ]),
 ]);
@@ -314,4 +314,18 @@ test("with every network down and DWD's fine, a German screen to its borders hea
 
 test("with every network down, a Polish screen is told", () => {
   assert.equal(headline(affected(EUMETNET_DOWN, POLAND, ALL_ON, STATUS_COVERAGE)), "down");
+});
+
+test("the satellites' lightning is about what each satellite sees, and only while its flashes are drawn", () => {
+  // The radar network's ground of the same name is not what the satellite sees.
+  const coverage: Coverage = { us: box([-125, 25, -67, 49]), "satellite_lightning/eu": box([-30, 27, 45, 72]) };
+  const late = status([component("satellite_lightning", "delayed", "eu"), component("satellite_lightning", "delayed", "us")]);
+  const sicily: Extent4326 = [10, 34, 18, 40];
+  assert.deepEqual(affected(late, sicily, ALL_ON, coverage).map((a) => [a.component.domain, a.atCentre]), [["eu", true]]);
+  assert.deepEqual(affected(late, sicily, { ...ALL_ON, flashes: false }, coverage), []);
+  assert.deepEqual(affected(late, [-100, 35, -90, 42], ALL_ON, coverage), []);
+});
+
+test("the map knows the ground of both satellites' lightning", () => {
+  for (const domain of ["eu", "us"]) assert.ok(STATUS_COVERAGE[`satellite_lightning/${domain}`], domain);
 });

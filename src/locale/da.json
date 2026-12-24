@@ -253,6 +253,7 @@
       "forecast": "Prognose",
       "alerts": "Regnvarsler",
       "lightning": "Lyn",
+      "satellite_lightning": "Lyn fra satellit",
       "stations": "Vejrstationer",
       "storms": "Uvejrsceller"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "En rotation fra DWD’s mesocyklonprodukt, eller en rotationssignatur som meteocool læser ud af en radars hastighed.",
       "lightning": "Lyn",
       "lightning_body": "Nedslag fra blitzortung.org, der falmer over en halv time.",
+      "flashes": "Lyn fra satellit",
+      "flashes_body": "Lyn set fra rummet over Europa og Nordamerika, også inde i skyen, så store som det område, de lyste op. Over Europa op til 11 minutter gamle.",
       "show": "Vis på kortet: {mark}"
     }
   },

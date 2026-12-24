@@ -253,6 +253,7 @@
       "forecast": "Prognozė",
       "alerts": "Įspėjimai apie lietų",
       "lightning": "Žaibai",
+      "satellite_lightning": "Žaibai iš palydovo",
       "stations": "Meteorologijos stotys",
       "storms": "Audrų celės"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "Sukimasis iš DWD mezociklonų produkto arba sukimosi požymis, kurį meteocool nuskaito iš radaro greičio.",
       "lightning": "Žaibai",
       "lightning_body": "Išlydžiai iš blitzortung.org, blunka per pusvalandį.",
+      "flashes": "Žaibai iš palydovo",
+      "flashes_body": "Iš kosmoso matomi žaibai virš Europos ir Šiaurės Amerikos, taip pat debesies viduje, tokio dydžio kaip apšviestas plotas. Virš Europos iki 11 minučių senumo.",
       "show": "Rodyti žemėlapyje: {mark}"
     }
   },

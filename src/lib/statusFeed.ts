@@ -1,7 +1,7 @@
 import { derived, get, type Readable } from "svelte/store";
 import { locale } from "svelte-i18n";
 import {
-  archiveWindow, cellLayerVisible, lightningLayerVisible, mapExtent4326, serverStatus, sharedActiveCap, socketDown,
+  archiveWindow, cellLayerVisible, flashLayerVisible, lightningLayerVisible, mapExtent4326, serverStatus, sharedActiveCap, socketDown,
   stationLayerVisible,
 } from "../stores";
 import { fetchStatus, NothingPublished, quietly } from "../api";
@@ -163,10 +163,11 @@ export function cleanupStatusFeed() {
 
 /** Which layers draw what the status judges, on the map on screen. */
 export const drawnLayers: Readable<DrawnLayers> = derived(
-  [sharedActiveCap, lightningLayerVisible, stationLayerVisible, cellLayerVisible],
-  ([cap, lightning, stations, cells]) => ({
+  [sharedActiveCap, lightningLayerVisible, flashLayerVisible, stationLayerVisible, cellLayerVisible],
+  ([cap, lightning, flashes, stations, cells]) => ({
     radar: cap === "radar",
     lightning: cap === "lightning" || (cap === "radar" && lightning),
+    flashes: cap === "radar" && flashes,
     stations: cap === "radar" && stations,
     storms: cap === "cells3d" || (cap === "radar" && cells),
   }),

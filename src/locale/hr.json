@@ -253,6 +253,7 @@
       "forecast": "Prognoza",
       "alerts": "Upozorenja na kišu",
       "lightning": "Munje",
+      "satellite_lightning": "Munje sa satelita",
       "stations": "Meteorološke postaje",
       "storms": "Olujne ćelije"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "Rotacija iz DWD-ova mezociklonskog proizvoda ili rotacijski potpis koji meteocool čita iz brzine radara.",
       "lightning": "Munje",
       "lightning_body": "Udari s blitzortung.org, blijede tijekom pola sata.",
+      "flashes": "Munje sa satelita",
+      "flashes_body": "Munje viđene iz svemira nad Europom i Sjevernom Amerikom, i unutar oblaka, velike kao osvijetljeno područje. Nad Europom stare do 11 minuta.",
       "show": "Prikaži na karti: {mark}"
     }
   },

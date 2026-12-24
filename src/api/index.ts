@@ -31,6 +31,8 @@ export type LightningLayerMetadata = Schemas["LightningLayerMetadata"];
 export type LightningCollection = Schemas["LightningCollection"];
 export type LightningStats = Schemas["LightningStats"];
 export type MotionLayer = Schemas["MotionLayer"];
+/** The satellites' lightning flashes: the newest tile set, and every flash since it was made. */
+export type FlashLayer = Schemas["FlashLayer"];
 /** A satellite's picture of the cloud at one time: its cloud tops and how cloudy each place is, as tile sets, and its credit. */
 export type CloudCoverFrame = Schemas["CloudCoverFrame"];
 export type CloudCover = Schemas["CloudCover"];
@@ -776,6 +778,19 @@ export function fetchMotionLayer(nanobar?: Progress) {
     nanobar,
     "/v3/motion/layer",
     () => apiClient.GET("/v3/motion/layer", {}),
+    { optional: true },
+  );
+}
+
+/**
+ * The satellites' newest lightning flashes. `optional`: 404 from a backend
+ * that has none.
+ */
+export function fetchFlashLayer(nanobar?: Progress) {
+  return request(
+    nanobar,
+    "/v3/lightning/flashes/layer",
+    () => apiClient.GET("/v3/lightning/flashes/layer", {}),
     { optional: true },
   );
 }

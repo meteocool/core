@@ -253,6 +253,7 @@
       "forecast": "Prognos",
       "alerts": "Regnvarningar",
       "lightning": "Blixtar",
+      "satellite_lightning": "Blixtar från satellit",
       "stations": "Väderstationer",
       "storms": "Åskceller"
     },
@@ -557,6 +558,8 @@
       "mesocyclone_body": "En rotation ur DWD:s mesocyklonprodukt, eller en rotationssignatur som meteocool läser ur en radars hastighet.",
       "lightning": "Blixtar",
       "lightning_body": "Nedslag från blitzortung.org, som bleknar under en halvtimme.",
+      "flashes": "Blixtar från satellit",
+      "flashes_body": "Blixtar sedda från rymden över Europa och Nordamerika, även inne i molnet, lika stora som området de lyste upp. Över Europa upp till 11 minuter gamla.",
       "show": "Visa på kartan: {mark}"
     }
   },

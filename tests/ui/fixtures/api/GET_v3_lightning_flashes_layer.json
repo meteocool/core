@@ -1,0 +1,45 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "json": {
+  "tile_id": "7e41c0d2-3b6a-4f7e-8c15-flashes00001",
+  "since": 1795618848,
+  "until": 1795622448,
+  "newer": {
+   "time_ms": [
+    1795622148000,
+    1795622218000
+   ],
+   "lat": [
+    50.5,
+    42.1
+   ],
+   "lon": [
+    9.5,
+    8.9
+   ],
+   "area_km2": [
+    420,
+    900
+   ],
+   "duration_ms": [
+    310,
+    650
+   ]
+  },
+  "sources": [
+   {
+    "satellite": "MTG-I1",
+    "domain": "eu",
+    "credit": "Contains modified EUMETSAT Meteosat data 2026, CC BY 4.0",
+    "seen_until": 1795622248
+   },
+   {
+    "satellite": "GOES-19",
+    "domain": "us",
+    "credit": "Satellite lightning: NOAA GOES",
+    "seen_until": 1795622528
+   }
+  ]
+ }
+}

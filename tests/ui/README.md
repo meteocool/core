@@ -71,6 +71,8 @@ A run never reaches a backend. `test.ts` gives every spec a page that:
 - answers `/v3/status` from `fixtures/api/GET_v3_status.json`, written by
   hand: every component `ok` for the recorded views, its times the
   recording's. `status.spec.ts` serves its own variants;
+- answers `/v3/lightning/flashes/layer` with two flashes and a tile set,
+  written by hand (`flashes.spec.ts`); it is asked for only once they are on;
 - draws every map tile blank: radar, value tiles and the basemap; a value
   tile is a 512-pixel greyscale PNG of zeros, which decodes as a real one does;
 - connects the socket to a stand-in that confirms the namespace asked for

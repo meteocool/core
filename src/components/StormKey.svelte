@@ -26,8 +26,9 @@ import { _ } from "svelte-i18n";
 import CloseDisc from "./CloseDisc.svelte";
 import SourceBadge from "./SourceBadge.svelte";
 import {
-  archiveWindow, cellLayerVisible, cycloneLayerVisible, hiddenStormMarks, lightningLayerVisible, smallScreen,
+  archiveWindow, cellLayerVisible, cycloneLayerVisible, flashLayerVisible, hiddenStormMarks, lightningLayerVisible, smallScreen,
 } from "../stores";
+import { FEATURES } from "../features";
 import { shownIn } from "../lib/archive";
 import type { StormMarkToggle } from "../stores";
 import { DIAMOND_REACH, SEVERITY_COLOURS } from "../layers/cells";
@@ -133,6 +134,7 @@ const B = 5 * DIAMOND_REACH;
 
 $: filtered = ($cellLayerVisible && $hiddenStormMarks.size > 0) || !$cycloneLayerVisible || !$lightningLayerVisible;
 $: lightningKept = shownIn($archiveWindow, "lightning");
+$: flashesKept = shownIn($archiveWindow, "flashes");
 </script>
 
 <svelte:window on:pointerdown={outside} on:keydown={keydown} on:resize={() => close()} />
@@ -306,6 +308,22 @@ $: lightningKept = shownIn($archiveWindow, "lightning");
           aria-label={$_("storm.key.show", { values: { mark: $_("storm.key.lightning") } })}
           on:change={(e) => lightningLayerVisible.set(e.currentTarget.checked)} />
       </li>
+      {#if FEATURES.satelliteLightning}
+      <li class:off={!$flashLayerVisible || !flashesKept}>
+        <svg class="swatch" viewBox="0 0 32 24" aria-hidden="true">
+          <circle cx="13" cy="13" r="8" fill="rgb(124 77 255 / 0.2)" stroke="#7c4dff" stroke-width="1.25" />
+          <circle cx="21" cy="9" r="6" fill="rgb(124 77 255 / 0.35)" stroke="#7c4dff" stroke-width="1.25" />
+        </svg>
+        <div>
+          <strong>{$_("storm.key.flashes")}</strong>
+          <span>{flashesKept ? $_("storm.key.flashes_body") : $_("chrome.archive.no_past")}</span>
+        </div>
+        <input type="checkbox" role="switch" class="switch" checked={$flashLayerVisible}
+          disabled={!flashesKept}
+          aria-label={$_("storm.key.show", { values: { mark: $_("storm.key.flashes") } })}
+          on:change={(e) => flashLayerVisible.set(e.currentTarget.checked)} />
+      </li>
+      {/if}
       <!-- DWD's detections and meteocool's rotation signatures, wherever they are found; no series is kept, so a past window has none. -->
       <li class:off={!$cycloneLayerVisible || !shownIn($archiveWindow, "mesocyclones")}>
         <img class="swatch" src={mesocycloneIcon} alt="" />

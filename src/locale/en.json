@@ -1060,6 +1060,7 @@
       "forecast": "Forecast",
       "alerts": "Rain alerts",
       "lightning": "Lightning",
+      "satellite_lightning": "Satellite lightning",
       "stations": "Weather stations",
       "storms": "Storm cells"
     },
@@ -1364,6 +1365,8 @@
       "mesocyclone_body": "A rotation detected in DWD's mesocyclone product, or a rotation signature meteocool reads off a radar's velocity.",
       "lightning": "Lightning",
       "lightning_body": "Strikes from blitzortung.org, fading over half an hour.",
+      "flashes": "Satellite lightning",
+      "flashes_body": "Flashes seen from space over Europe and North America, in the cloud too, as large as the area they lit. Over Europe up to 11 minutes old.",
       "show": "Show on the map: {mark}"
     }
   },
