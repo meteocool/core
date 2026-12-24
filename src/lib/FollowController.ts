@@ -50,6 +50,11 @@ export default class FollowController {
   /** Whether a position has been followed since following began: the first also zooms in. */
   private placed = false;
 
+  /** Whether a move of the map to the reader is under way, and which: each move has a number. */
+  private moving = false;
+
+  private move = 0;
+
   /** Where the reader was last, in map coordinates. */
   private last: number[] | null = null;
 
@@ -137,15 +142,26 @@ export default class FollowController {
     if (get(sharedActiveCap) !== "radar" || get(pointMenuAt) !== null) return;
     const view = this.lm.getCapability("radar")?.getMap().getView();
     if (!view || view.getInteracting()) return;
+    // A move still under way is dropped for the new one. Left to run beside
+    // it, the two can end in the same frame, and then the older has the last
+    // word: the map comes to rest where the reader was a position ago.
+    this.move += 1;
+    const mine = this.move;
+    if (this.moving) view.cancelAnimations();
     const rotation = view.getRotation();
     const zoom = view.getZoom();
+    this.moving = true;
     view.animate({
       center: this.last,
       ...(course !== null && turns(course, rotation) ? { rotation: rotationFor(course, rotation) } : {}),
       ...(!this.placed && zoom !== undefined && zoom < START_ZOOM ? { zoom: START_ZOOM } : {}),
       duration: CATCH_UP_MS,
+    }, () => {
+      // Dropped for a newer move: that one still owes the first zoom.
+      if (this.move !== mine) return;
+      this.moving = false;
+      this.placed = true;
     });
-    this.placed = true;
   }
 
   /** A drag that leaves the reader away from the middle is a pan away from them. */
