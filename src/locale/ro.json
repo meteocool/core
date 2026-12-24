@@ -1609,5 +1609,23 @@
     "about_limits": "Imaginea radar are câteva minute. Solul este gol, fără clădiri și copaci, așa că orizontul tău real este probabil mai sus.",
     "about_safety": "Nu aprecia după asta dacă ești în siguranță. Urmează avertizările serviciului tău meteo.",
     "about_location": "Locul tău exact nu este salvat și nu apare în linkuri. Solul din jurul tău se încarcă de pe servere de hărți, la fel ca pe hartă."
+  },
+  "chase": {
+    "setting": "Mod vânătoare de furtuni",
+    "setting_hint": "Arată încotro se îndreaptă fiecare furtună, cu ora de-a lungul traiectoriei, cercuri de distanță în jurul locației tale și o riglă în meniul punctului. Butonul de localizare ține apoi harta pe tine.",
+    "follow": "Urmărește locația mea",
+    "follow_stop": "Oprește urmărirea",
+    "follow_resume": "Urmărește din nou locația mea",
+    "ruler": "Măsoară de la locația mea",
+    "ruler_remove": "Elimină rigla",
+    "ruler_remove_sub": "Șterge linia de la locația ta",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "De la tine",
+      "closest": "Cea mai mică apropiere",
+      "approaching": "în aproximativ {minutes} min, la {km} km",
+      "now": "trece acum",
+      "away": "se îndepărtează"
+    }
   }
 }

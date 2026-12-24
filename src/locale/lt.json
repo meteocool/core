@@ -1609,5 +1609,23 @@
     "about_limits": "Radaro vaizdas yra kelių minučių senumo. Žemė plika, be pastatų ir medžių, todėl tikrasis tavo horizontas tikriausiai yra aukščiau.",
     "about_safety": "Nespręsk pagal tai, ar esi saugioje vietoje. Vadovaukis savo orų tarnybos įspėjimais.",
     "about_location": "Tiksli tavo vieta neišsaugoma ir nededama į nuorodas. Žemės paviršius aplink tave įkeliamas iš žemėlapių serverių, kaip ir žemėlapyje."
+  },
+  "chase": {
+    "setting": "Audrų gaudymo režimas",
+    "setting_hint": "Rodo, kur juda kiekviena audra, su laikais išilgai jos kelio, atstumo žiedus aplink jūsų vietą ir liniuotę taško meniu. Vietos mygtukas tada laiko žemėlapį ties jumis.",
+    "follow": "Sekti mano vietą",
+    "follow_stop": "Nebesekti",
+    "follow_resume": "Vėl sekti mano vietą",
+    "ruler": "Matuoti nuo mano vietos",
+    "ruler_remove": "Pašalinti liniuotę",
+    "ruler_remove_sub": "Ištrinti liniją nuo jūsų vietos",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Nuo jūsų",
+      "closest": "Arčiausias praėjimas",
+      "approaching": "maždaug po {minutes} min., už {km} km",
+      "now": "praeina dabar",
+      "away": "tolsta"
+    }
   }
 }

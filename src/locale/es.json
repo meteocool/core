@@ -1609,5 +1609,23 @@
     "about_limits": "La imagen del radar tiene unos minutos. El suelo está desnudo, sin edificios ni árboles, así que tu horizonte real probablemente esté más alto.",
     "about_safety": "No la uses para juzgar si estás a salvo. Sigue los avisos de tu servicio meteorológico.",
     "about_location": "Tu ubicación exacta no se guarda ni aparece en los enlaces. El suelo a tu alrededor se carga desde servidores de mapas, igual que en el mapa."
+  },
+  "chase": {
+    "setting": "Modo caza de tormentas",
+    "setting_hint": "Muestra hacia dónde va cada tormenta, con la hora a lo largo de su trayectoria, anillos de distancia alrededor de tu ubicación y una regla en el menú del punto. El botón de ubicación mantiene entonces el mapa sobre ti.",
+    "follow": "Seguir mi ubicación",
+    "follow_stop": "Dejar de seguir",
+    "follow_resume": "Volver a seguir mi ubicación",
+    "ruler": "Medir desde mi ubicación",
+    "ruler_remove": "Quitar la regla",
+    "ruler_remove_sub": "Borrar la línea desde tu ubicación",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Desde ti",
+      "closest": "Paso más cercano",
+      "approaching": "en unos {minutes} min, a {km} km",
+      "now": "pasando ahora",
+      "away": "se aleja"
+    }
   }
 }

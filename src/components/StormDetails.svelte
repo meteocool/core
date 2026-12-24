@@ -25,9 +25,11 @@ import { get } from "svelte/store";
 import { onDestroy } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import {
-  archiveStep, capLatestObservation, heldStormGroups, radarColormap, rotationSignatures, selectedStorm, sharedActiveCap, smallScreen,
-  stormDetails,
+  archiveStep, capLatestObservation, chaseMode, heldStormGroups, latLon, radarColormap, readerMotion, rotationSignatures, selectedStorm,
+  sharedActiveCap, smallScreen, stormDetails,
 } from "../stores";
+import { closestPass, passText, whereText } from "../lib/closestPass";
+import type { ClosestPass } from "../lib/closestPass";
 import { systemSize } from "../lib/stormGroups";
 import { nearestSignature } from "../lib/rotationSignatures";
 import { afterClose } from "../lib/cellSelection";
@@ -62,7 +64,7 @@ import { currentLocale, type Translate } from "../locale/t";
 import { cellVolume, dbzColour, frameOf, unionFrame } from "../lib/cellVolume";
 import { stormPlace, type StormPlace } from "../lib/reverseGeocode";
 import {
-  headingOf, knowsSeverity, positionOf, selectionKey, severityOf, sourcesOf, trackerSeries,
+  headingOf, knowsSeverity, motionOf, positionOf, selectionKey, severityOf, sourcesOf, trackerSeries,
 } from "../lib/stormSelection";
 import type { StormSelection } from "../lib/stormSelection";
 import { forecastCell } from "../lib/stormMarks";
@@ -572,10 +574,41 @@ const flashReading = (known: { rate: number; until: number }, t: Translate): Sho
   fill: null,
 });
 
+/**
+ * In storm chasing mode, how the storm stands to the reader: how far and
+ * which way, and how near it comes and when (lib/closestPass.ts). Only live:
+ * a past window's storm has nothing to do with where the reader is today.
+ */
+$: standing = $chaseMode && $latLon && $archiveStep === null ? standingTo(selection, $latLon, $readerMotion, lastSeenMs, now) : null;
+
+function standingTo(
+  of: StormSelection, reader: [number, number], motion: { headingDeg: number; speedKmh: number } | null, seenAt: number | null, at: number,
+): ClosestPass | null {
+  const position = positionOf(of);
+  if (!position) return null;
+  const moves = motionOf(of);
+  return closestPass(
+    { lon: position[0], lat: position[1], headingDeg: moves?.headingDeg, speedKmh: moves ? moves.speedMs * 3.6 : null, seenAt },
+    { lon: reader[1], lat: reader[0], ...motion },
+    at,
+  );
+}
+
+/** That, as readings: where it is from the reader, and its pass when there is one to speak of. */
+function standingReadings(stand: ClosestPass, t: Translate): Shown[] {
+  const plain = { band: null, bandName: null, fill: null };
+  const pass = passText(stand.pass, t);
+  return [
+    { key: "from_you", label: t("chase.pass.from_you"), text: whereText(stand.distanceKm, stand.bearingDeg, t), ...plain },
+    ...(pass ? [{ key: "closest_pass", label: t("chase.pass.closest"), text: pass, ...plain }] : []),
+  ];
+}
+
 $: readings = [
   ...(track ? cellReadings(track, (deg) => compass(deg, $_), $_) : trackerReadings($_)),
   ...(flashes ? [flashReading(flashes, $_)] : []),
   ...(system ? [systemReading(system, $_)] : []),
+  ...(standing ? standingReadings(standing, $_) : []),
 ];
 
 /** The current detection, in the shape the volumetric model reads. */

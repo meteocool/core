@@ -1609,5 +1609,23 @@
     "about_limits": "L’immagine radar è di qualche minuto fa. Il terreno è spoglio, senza edifici né alberi: il tuo vero orizzonte è probabilmente più alto.",
     "about_safety": "Non usarla per capire se sei al sicuro. Segui le allerte del tuo servizio meteo.",
     "about_location": "La tua posizione esatta non viene salvata né inserita nei link. Il terreno intorno a te viene caricato dai server delle mappe, come sulla mappa."
+  },
+  "chase": {
+    "setting": "Modalità caccia ai temporali",
+    "setting_hint": "Mostra dove va ogni temporale, con l’ora lungo la traiettoria, anelli di distanza intorno alla tua posizione e un righello nel menu del punto. Il pulsante di localizzazione tiene poi la mappa su di te.",
+    "follow": "Segui la mia posizione",
+    "follow_stop": "Smetti di seguire",
+    "follow_resume": "Segui di nuovo la mia posizione",
+    "ruler": "Misura dalla mia posizione",
+    "ruler_remove": "Rimuovi il righello",
+    "ruler_remove_sub": "Cancella la linea dalla tua posizione",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Da te",
+      "closest": "Passaggio più vicino",
+      "approaching": "tra circa {minutes} min, a {km} km",
+      "now": "sta passando ora",
+      "away": "si allontana"
+    }
   }
 }

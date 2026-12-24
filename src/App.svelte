@@ -3,8 +3,6 @@
 import "./vendor.css";
 import { onDestroy, tick } from "svelte";
 import { derived, get } from "svelte/store";
-import View from "ol/View";
-import { EXTENT as WEB_MERCATOR_EXTENT } from "ol/proj/epsg3857";
 // The catalogues and the language in use, set up before anything renders.
 import "./locale/i18n";
 import { loadStudioText } from "./locale/studio";
@@ -55,7 +53,7 @@ import {
   toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoOpen, unavailableRadarInfo, meetYouCoolOpen,
   shareDialog,
   mapView, satelliteInfoOpen, siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
-  flashLayerVisible, motionLayerVisible,
+  chaseMode, flashLayerVisible, motionLayerVisible,
   archiveStep, archiveWindow, socketDown, inspectLatLon, pointMenuAt,
   sectionLine, sectionPlacing,
 } from "./stores";
@@ -191,6 +189,8 @@ import makeMotionArrowLayer from "./layers/motionArrows";
 import MotionArrowManager from "./lib/MotionArrowManager";
 import makeFlashLayer from "./layers/flashes";
 import FlashManager from "./lib/FlashManager";
+import makeChaseLayer from "./layers/chase";
+import ChaseManager from "./lib/ChaseManager";
 import type { ShownStation } from "./lib/stations";
 const loadStationDetails = () => import("./components/StationDetails.svelte");
 const loadStationSheet = () => Promise.all([loadCellSheet(), loadStationDetails()]);
@@ -543,6 +543,15 @@ window.settings = new Settings({
       flashLayerVisible.set(FEATURES.satelliteLightning && Boolean(value));
     },
   },
+  /* Storm chasing mode over the radar map (lib/ChaseManager.ts). Off unless
+     turned on in Settings, where only a build that offers it has the switch. */
+  chaseMode: {
+    type: "boolean",
+    default: false,
+    cb: (value) => {
+      chaseMode.set(FEATURES.chaseMode && Boolean(value));
+    },
+  },
   /* The one parameter the weather stations show (lib/stations.ts). */
   stationParameter: {
     type: "string",
@@ -845,6 +854,17 @@ if (FEATURES.satelliteLightning) {
     if (!screenshot) window.settings.set("layerFlashes", value);
   });
 }
+/* Storm chasing mode: the storms' tracks ahead, range rings and a ruler
+   from the reader, and the locate button following them. Not in a
+   screenshot, and nothing at all while it is off. */
+const chase = makeChaseLayer();
+new ChaseManager(chase, !screenshot, () => lm.follow.stop());
+if (FEATURES.chaseMode) {
+  chaseMode.set(!screenshot && window.settings.getBoolean("chaseMode"));
+  chaseMode.subscribe((value) => {
+    if (!screenshot) window.settings.set("chaseMode", value);
+  });
+}
 /* One sheet at a time: a storm opened puts the station's away, and back. */
 selectedStorm.subscribe((storm) => { if (storm) selectedStation.set(null); });
 selectedStation.subscribe((station) => { if (station) selectedStorm.set(null); });
@@ -1064,7 +1084,7 @@ const lm = new LayerManager({
       capability: RadarCapability,
       additionalLayers: [
         stormGroupLayer, pulseLayer, cellLayer, cloudHintLayer, mesocycloneLayer, ...flashes.layers, lightningLayer,
-        motionArrows.layer, flightTrackLayer.layer, stationLayer.layer,
+        motionArrows.layer, ...chase.layers, flightTrackLayer.layer, stationLayer.layer,
         labelsOnly(),
         radolanOverlay({ networks: true }),
         siteSweep.layer, beamRings.layer, siteMarks.layer, sectionLineLayer.layer,
@@ -1651,22 +1671,7 @@ lm.forEachMap((map) => {
 });
 
 window.settings.setCb("mapRotation", (value) => {
-  // Settings callbacks can fire before a capability is on screen, and there is
-  // no view to carry over then.
-  const current = lm.getCurrentMap();
-  if (!current) return;
-  const newView = new View({
-    center: current.getView().getCenter(),
-    zoom: current.getView().getZoom(),
-    minZoom: current.getView().getMinZoom(),
-    enableRotation: Boolean(value),
-    extent: WEB_MERCATOR_EXTENT,
-    // The tray's strip, which the centre above is measured inside. Left off,
-    // the map jumped by half a tray and stayed unpadded until the bars next
-    // moved.
-    padding: current.getView().padding,
-  });
-  lm.forEachMap((map) => map.setView(newView));
+  lm.setRotationEnabled(Boolean(value));
 });
 window.settings.setCb("latLonZ", (value) => {
   if (!value) return;

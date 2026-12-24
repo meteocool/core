@@ -1609,5 +1609,23 @@
     "about_limits": "L’image radar a quelques minutes. Le sol est nu, sans bâtiments ni arbres : votre véritable horizon est sans doute plus haut.",
     "about_safety": "Ne vous en servez pas pour juger si vous êtes en sécurité. Suivez les alertes de votre service météo.",
     "about_location": "Votre position exacte n’est ni enregistrée ni mise dans les liens. Le sol autour de vous est chargé depuis des serveurs de cartes, comme sur la carte."
+  },
+  "chase": {
+    "setting": "Mode chasse aux orages",
+    "setting_hint": "Montre où va chaque orage, avec l'heure le long de sa trajectoire, des cercles de distance autour de votre position et une règle dans le menu du point. Le bouton de localisation garde alors la carte sur vous.",
+    "follow": "Suivre ma position",
+    "follow_stop": "Arrêter le suivi",
+    "follow_resume": "Suivre de nouveau ma position",
+    "ruler": "Mesurer depuis ma position",
+    "ruler_remove": "Retirer la règle",
+    "ruler_remove_sub": "Effacer la ligne depuis votre position",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Depuis vous",
+      "closest": "Passage au plus près",
+      "approaching": "dans environ {minutes} min, à {km} km",
+      "now": "passe en ce moment",
+      "away": "s'éloigne"
+    }
   }
 }

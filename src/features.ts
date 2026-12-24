@@ -26,6 +26,11 @@
  * - `satelliteLightning`: the satellites' lightning flashes over the radar
  *   map, from the storm key's switch. Without it they are not drawn, whatever
  *   the setting says. A storm's panel has its flashes a minute with it.
+ * - `chaseMode`: storm chasing mode on the radar map, from its switch in the
+ *   settings: the storms' tracks ahead with times, range rings and a ruler
+ *   from the reader, the locate button following them, and how an opened
+ *   storm stands to them. Without it the mode is off, whatever the setting
+ *   says.
  */
 const offered = (value: string | undefined) => value === "1";
 
@@ -38,4 +43,5 @@ export const FEATURES = {
   skywatch: offered(import.meta.env.VITE_FEATURE_SKYWATCH),
   stormApproach: offered(import.meta.env.VITE_FEATURE_STORM_APPROACH),
   satelliteLightning: offered(import.meta.env.VITE_FEATURE_SATELLITE_LIGHTNING),
+  chaseMode: offered(import.meta.env.VITE_FEATURE_CHASE_MODE),
 } as const;

@@ -1609,5 +1609,23 @@
     "about_limits": "Tutkakuva on muutaman minuutin vanha. Maa on paljas, ilman rakennuksia ja puita, joten todellinen horisonttisi on luultavasti korkeammalla.",
     "about_safety": "Älä arvioi tämän perusteella, oletko turvassa. Noudata sääpalvelusi varoituksia.",
     "about_location": "Tarkkaa sijaintiasi ei tallenneta eikä lisätä linkkeihin. Maasto ympärilläsi ladataan karttapalvelimilta, kuten kartallakin."
+  },
+  "chase": {
+    "setting": "Myrskynmetsästystila",
+    "setting_hint": "Näyttää, minne kukin ukkonen on menossa ja kellonajat sen reitillä, etäisyysrenkaat sijaintisi ympärillä ja viivaimen pistevalikossa. Sijaintipainike pitää silloin kartan kohdallasi.",
+    "follow": "Seuraa sijaintiani",
+    "follow_stop": "Lopeta seuraaminen",
+    "follow_resume": "Seuraa sijaintiani uudelleen",
+    "ruler": "Mittaa sijainnistani",
+    "ruler_remove": "Poista viivain",
+    "ruler_remove_sub": "Tyhjennä viiva sijainnistasi",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Sinusta",
+      "closest": "Lähin ohitus",
+      "approaching": "noin {minutes} min kuluttua, {km} km päässä",
+      "now": "ohittaa nyt",
+      "away": "etääntyy"
+    }
   }
 }

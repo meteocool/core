@@ -1609,5 +1609,23 @@
     "about_limits": "Radarbilden är några minuter gammal. Marken är kal, utan byggnader och träd, så din verkliga horisont ligger troligen högre.",
     "about_safety": "Använd inte det här för att avgöra om du är säker. Följ varningarna från din vädertjänst.",
     "about_location": "Din exakta plats sparas inte och läggs inte i länkar. Marken omkring dig hämtas från kartservrar, precis som på kartan."
+  },
+  "chase": {
+    "setting": "Stormjaktsläge",
+    "setting_hint": "Visar vart varje oväder är på väg, med klockslag längs banan, avståndsringar runt din position och en linjal i punktmenyn. Positionsknappen håller då kartan på dig.",
+    "follow": "Följ min position",
+    "follow_stop": "Sluta följa",
+    "follow_resume": "Följ min position igen",
+    "ruler": "Mät från min position",
+    "ruler_remove": "Ta bort linjalen",
+    "ruler_remove_sub": "Rensa linjen från din position",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Från dig",
+      "closest": "Närmaste passage",
+      "approaching": "om cirka {minutes} min, {km} km bort",
+      "now": "passerar nu",
+      "away": "på väg bort"
+    }
   }
 }

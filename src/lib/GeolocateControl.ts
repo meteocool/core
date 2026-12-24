@@ -1,6 +1,9 @@
 import Control from "ol/control/Control";
 import type { IControl } from "maplibre-gl";
+import { derived } from "svelte/store";
+import { chaseMode, followState } from "../stores";
 import { t } from "../locale/t";
+import type { FollowState } from "./follow";
 
 /**
  * The system's location glyph: an arrow, not a crosshair.
@@ -41,14 +44,33 @@ const LOCATION_ARROW = `<svg viewBox="0 0 24 24" width="19" height="19" aria-hid
 
 type LocateHandler = () => void | Promise<unknown>;
 
+/** What the button is called while it is the follow button, by what a press does next. */
+const FOLLOW_TITLES: Record<FollowState, string> = {
+  off: "chase.follow",
+  following: "chase.follow_stop",
+  paused: "chase.follow_resume",
+};
+
 export interface GeolocateControlOptions {
   onLocate: LocateHandler;
+  /**
+   * In storm chasing mode the button follows the reader instead of centring
+   * on them once: this starts, stops or resumes that (lib/FollowController.ts).
+   */
+  onFollow?: () => void;
   className?: string;
   title?: string;
 }
 
-/** The locate button itself, for either map's control stack. */
-function locateButton(title: string, onLocate: LocateHandler): HTMLButtonElement {
+/**
+ * The locate button itself, for either map's control stack.
+ *
+ * With `onFollow`, and only in storm chasing mode, it is the follow button:
+ * filled while the map follows the reader, as the system draws it, and
+ * outlined again once a pan has paused that. Out of the mode it is the
+ * one-shot it always was.
+ */
+function locateButton(title: string, onLocate: LocateHandler, onFollow?: () => void): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.title = title;
@@ -58,7 +80,24 @@ function locateButton(title: string, onLocate: LocateHandler): HTMLButtonElement
   // separate key handler here. Keep the button enabled even when geolocation
   // is missing so clicking it surfaces localized recovery guidance, and ignore
   // re-entrant clicks while an explicit locate request is in flight.
+  let follows = false;
+  if (onFollow) {
+    derived([chaseMode, followState], (pair) => pair).subscribe(([chasing, state]) => {
+      follows = chasing;
+      const name = chasing ? t(FOLLOW_TITLES[state]) : title;
+      button.title = name;
+      button.setAttribute("aria-label", name);
+      if (chasing) button.setAttribute("aria-pressed", String(state === "following"));
+      else button.removeAttribute("aria-pressed");
+      button.classList.toggle("following", chasing && state === "following");
+      button.classList.toggle("follow-paused", chasing && state === "paused");
+    });
+  }
   button.addEventListener("click", () => {
+    if (follows && onFollow) {
+      onFollow();
+      return;
+    }
     if (button.disabled || button.getAttribute("aria-busy") === "true") return;
     const pending = onLocate();
     if (pending && typeof (pending as Promise<unknown>).finally === "function") {
@@ -82,7 +121,7 @@ export default class GeolocateControl extends Control {
   constructor(options: GeolocateControlOptions) {
     const element = document.createElement("div");
     element.className = `ol-unselectable ol-control ${options.className ?? "ol-geolocate"}`;
-    element.appendChild(locateButton(options.title ?? t("chrome.locate_me"), options.onLocate));
+    element.appendChild(locateButton(options.title ?? t("chrome.locate_me"), options.onLocate, options.onFollow));
     super({ element });
   }
 }

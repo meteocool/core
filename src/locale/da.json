@@ -1609,5 +1609,23 @@
     "about_limits": "Radarbilledet er et par minutter gammelt. Jorden er bar, uden bygninger og træer, så din rigtige horisont ligger nok højere.",
     "about_safety": "Brug det ikke til at vurdere, om du er i sikkerhed. Følg varslerne fra din vejrtjeneste.",
     "about_location": "Din præcise placering gemmes ikke og kommer ikke med i links. Jorden omkring dig hentes fra kortservere, ligesom på kortet."
+  },
+  "chase": {
+    "setting": "Stormjagertilstand",
+    "setting_hint": "Viser, hvor hvert uvejr er på vej hen, med klokkeslæt langs banen, afstandsringe omkring din position og en lineal i punktmenuen. Positionsknappen holder så kortet på dig.",
+    "follow": "Følg min position",
+    "follow_stop": "Stop med at følge",
+    "follow_resume": "Følg min position igen",
+    "ruler": "Mål fra min position",
+    "ruler_remove": "Fjern linealen",
+    "ruler_remove_sub": "Slet linjen fra din position",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Fra dig",
+      "closest": "Tætteste passage",
+      "approaching": "om cirka {minutes} min, {km} km væk",
+      "now": "passerer nu",
+      "away": "på vej væk"
+    }
   }
 }

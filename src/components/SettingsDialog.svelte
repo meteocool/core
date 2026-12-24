@@ -4,7 +4,7 @@ import { _ } from "svelte-i18n";
 import GlassPanel from "./GlassPanel.svelte";
 import {
   cells3dVisible, cellLayerVisible, cloudStyle, fullResolution3d, studioEnabled, mapBaseLayer,
-  siteMarksVisible, motionLayerVisible,
+  chaseMode, siteMarksVisible, motionLayerVisible,
   playbackFromStart, radarColormap, terrain3dVisible,
 } from "../stores";
 import { isHandheld } from "../lib/gpuBudget";
@@ -291,6 +291,10 @@ function setPlaybackFromStart(value: boolean) {
     outline-offset: 2px;
   }
 
+  /* A group of its own under the overlays', a row's gap below them. */
+  .group.chase {
+    margin-top: 12px;
+  }
   .hint {
     margin: 6px 4px 0;
     color: var(--mc-text-2);
@@ -363,6 +367,20 @@ function setPlaybackFromStart(value: boolean) {
         </label>
       {/each}
     </div>
+    {#if FEATURES.chaseMode}
+      <div class="group chase">
+        <label class="row">
+          <span class="label">{$_("chase.setting")}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            class="switch"
+            checked={$chaseMode}
+            on:change={(event) => chaseMode.set(event.currentTarget.checked)} />
+        </label>
+      </div>
+      <p class="hint">{$_("chase.setting_hint")}</p>
+    {/if}
   {/if}
 
   <!-- Rotation is all the section holds, so without a multitouch screen it goes. -->

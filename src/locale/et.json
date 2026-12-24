@@ -1609,5 +1609,23 @@
     "about_limits": "Radaripilt on mõne minuti vanune. Maapind on lage, ilma hoonete ja puudeta, nii et sinu tegelik horisont on tõenäoliselt kõrgemal.",
     "about_safety": "Ära otsusta selle põhjal, kas oled ohutus kohas. Järgi oma ilmateenistuse hoiatusi.",
     "about_location": "Sinu täpset asukohta ei salvestata ega lisata linkidesse. Maapind sinu ümber laaditakse kaardiserveritest nagu kaardilgi."
+  },
+  "chase": {
+    "setting": "Tormijahi režiim",
+    "setting_hint": "Näitab, kuhu iga äike liigub, kellaaegadega mööda selle teekonda, kaugusrõngaid sinu asukoha ümber ja joonlauda punktimenüüs. Asukohanupp hoiab siis kaarti sinu peal.",
+    "follow": "Järgi minu asukohta",
+    "follow_stop": "Lõpeta järgimine",
+    "follow_resume": "Järgi minu asukohta uuesti",
+    "ruler": "Mõõda minu asukohast",
+    "ruler_remove": "Eemalda joonlaud",
+    "ruler_remove_sub": "Kustuta joon sinu asukohast",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Sinust",
+      "closest": "Lähim möödumine",
+      "approaching": "umbes {minutes} min pärast, {km} km kaugusel",
+      "now": "möödub praegu",
+      "away": "eemaldub"
+    }
   }
 }

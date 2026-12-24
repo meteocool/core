@@ -1609,5 +1609,23 @@
     "about_limits": "Radarska slika stara je nekoliko minuta. Tlo je golo, bez zgrada i drveća, pa je tvoj stvarni horizont vjerojatno viši.",
     "about_safety": "Ne procjenjuj po ovome jesi li na sigurnom. Prati upozorenja svoje meteorološke službe.",
     "about_location": "Tvoja točna lokacija ne sprema se i ne stavlja u poveznice. Tlo oko tebe učitava se s poslužitelja karata, kao i na karti."
+  },
+  "chase": {
+    "setting": "Način lova na oluje",
+    "setting_hint": "Pokazuje kamo ide svaka oluja, s vremenima duž njezine putanje, krugove udaljenosti oko vaše lokacije i ravnalo u izborniku točke. Gumb lokacije tada drži kartu na vama.",
+    "follow": "Prati moju lokaciju",
+    "follow_stop": "Prestani pratiti",
+    "follow_resume": "Ponovno prati moju lokaciju",
+    "ruler": "Mjeri od moje lokacije",
+    "ruler_remove": "Ukloni ravnalo",
+    "ruler_remove_sub": "Obriši liniju od vaše lokacije",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Od vas",
+      "closest": "Najbliži prolaz",
+      "approaching": "za oko {minutes} min, {km} km daleko",
+      "now": "upravo prolazi",
+      "away": "udaljava se"
+    }
   }
 }

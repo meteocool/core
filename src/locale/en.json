@@ -2378,5 +2378,23 @@
     "failed": "The search didn't work. Check your connection and try again.",
     "kept_here": "Saved on this device only.",
     "not_kept": "This browser doesn't let meteocool save anything. Your places are gone when you close the page."
+  },
+  "chase": {
+    "setting": "Storm chasing mode",
+    "setting_hint": "Shows where each storm is headed, with the time along its track, range rings around your location and a ruler in the point menu. The locate button then keeps the map on you.",
+    "follow": "Follow my location",
+    "follow_stop": "Stop following",
+    "follow_resume": "Follow my location again",
+    "ruler": "Measure from my location",
+    "ruler_remove": "Remove ruler",
+    "ruler_remove_sub": "Clear the line from your location",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "From you",
+      "closest": "Closest pass",
+      "approaching": "in about {minutes} min, {km} km away",
+      "now": "passing now",
+      "away": "moving away"
+    }
   }
 }

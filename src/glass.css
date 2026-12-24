@@ -841,6 +841,16 @@ sl-button[disabled]::part(base) { opacity: 0.4; }
 .ol-geolocate svg {
   transform: rotate(-2deg);
 }
+/* Storm chasing mode's follow button: filled while the map follows the reader,
+   as the system draws "following you", and the accent's outline once a pan
+   has paused it and a press would pick it up again. */
+.ol-geolocate button.following,
+.ol-geolocate button.follow-paused {
+  color: var(--mc-accent);
+}
+.ol-geolocate button.following svg {
+  fill: currentColor;
+}
 
 /* Attribution: bare text in the corner, no material behind it. It is legal
    small print, not a control, so it takes the least room the map can give:

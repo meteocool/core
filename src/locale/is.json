@@ -1609,5 +1609,23 @@
     "about_limits": "Ratsjármyndin er nokkurra mínútna gömul. Jörðin er auð, án bygginga og trjáa, svo raunverulegur sjóndeildarhringur þinn er líklega hærri.",
     "about_safety": "Ekki nota þetta til að meta hvort þú ert í öryggi. Fylgdu viðvörunum veðurstofunnar.",
     "about_location": "Nákvæm staðsetning þín er hvorki vistuð né sett í tengla. Jörðin í kringum þig er sótt af kortaþjónum, eins og á kortinu."
+  },
+  "chase": {
+    "setting": "Stormeltingarhamur",
+    "setting_hint": "Sýnir hvert hvert óveður stefnir, með tímasetningum eftir brautinni, fjarlægðarhringjum kringum staðsetningu þína og reglustiku í punktavalmyndinni. Staðsetningarhnappurinn heldur þá kortinu á þér.",
+    "follow": "Fylgja staðsetningu minni",
+    "follow_stop": "Hætta að fylgja",
+    "follow_resume": "Fylgja staðsetningu minni aftur",
+    "ruler": "Mæla frá staðsetningu minni",
+    "ruler_remove": "Fjarlægja reglustiku",
+    "ruler_remove_sub": "Hreinsa línuna frá staðsetningu þinni",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Frá þér",
+      "closest": "Næst þér",
+      "approaching": "eftir um {minutes} mín., í {km} km fjarlægð",
+      "now": "fer hjá núna",
+      "away": "fjarlægist"
+    }
   }
 }

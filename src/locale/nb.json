@@ -1609,5 +1609,23 @@
     "about_limits": "Radarbildet er noen minutter gammelt. Bakken er bar, uten bygninger og trær, så den virkelige horisonten din ligger trolig høyere.",
     "about_safety": "Ikke bruk dette til å vurdere om du er trygg. Følg varslene fra værtjenesten din.",
     "about_location": "Den nøyaktige posisjonen din lagres ikke og legges ikke i lenker. Bakken rundt deg lastes fra kartservere, slik som på kartet."
+  },
+  "chase": {
+    "setting": "Stormjaktmodus",
+    "setting_hint": "Viser hvor hvert uvær er på vei, med klokkeslett langs banen, avstandsringer rundt posisjonen din og en linjal i punktmenyen. Posisjonsknappen holder da kartet på deg.",
+    "follow": "Følg posisjonen min",
+    "follow_stop": "Slutt å følge",
+    "follow_resume": "Følg posisjonen min igjen",
+    "ruler": "Mål fra posisjonen min",
+    "ruler_remove": "Fjern linjalen",
+    "ruler_remove_sub": "Slett linjen fra posisjonen din",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Fra deg",
+      "closest": "Nærmeste passering",
+      "approaching": "om omtrent {minutes} min, {km} km unna",
+      "now": "passerer nå",
+      "away": "på vei bort"
+    }
   }
 }

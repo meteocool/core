@@ -1609,5 +1609,23 @@
     "about_limits": "Obraz radarowy ma kilka minut. Teren jest pusty, bez budynków i drzew, więc twój prawdziwy horyzont jest pewnie wyżej.",
     "about_safety": "Nie oceniaj na tej podstawie, czy jesteś w bezpiecznym miejscu. Stosuj się do ostrzeżeń swojej służby meteorologicznej.",
     "about_location": "Twoja dokładna lokalizacja nie jest zapisywana ani umieszczana w linkach. Teren wokół ciebie jest pobierany z serwerów map, tak jak na mapie."
+  },
+  "chase": {
+    "setting": "Tryb łowcy burz",
+    "setting_hint": "Pokazuje, dokąd zmierza każda burza, z godzinami wzdłuż jej toru, pierścienie odległości wokół Twojej lokalizacji i linijkę w menu punktu. Przycisk lokalizacji utrzymuje wtedy mapę na Tobie.",
+    "follow": "Podążaj za moją lokalizacją",
+    "follow_stop": "Przestań podążać",
+    "follow_resume": "Znów podążaj za moją lokalizacją",
+    "ruler": "Zmierz od mojej lokalizacji",
+    "ruler_remove": "Usuń linijkę",
+    "ruler_remove_sub": "Usuń linię od Twojej lokalizacji",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Od Ciebie",
+      "closest": "Najbliższe przejście",
+      "approaching": "za około {minutes} min, {km} km stąd",
+      "now": "przechodzi teraz",
+      "away": "oddala się"
+    }
   }
 }

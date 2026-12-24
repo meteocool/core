@@ -29,11 +29,15 @@ import { faChartLine } from "@fortawesome/free-solid-svg-icons/faChartLine";
 import { faBinoculars } from "@fortawesome/free-solid-svg-icons/faBinoculars";
 import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDeparture";
 import { faRulerHorizontal } from "@fortawesome/free-solid-svg-icons/faRulerHorizontal";
+import { faRulerCombined } from "@fortawesome/free-solid-svg-icons/faRulerCombined";
 import Icon from "./Icon.svelte";
 import { share, shareAvailable, shareIcon } from "../lib/share";
 import {
-  archiveWindow, cells3dFailed, inspectLatLon, mapView, pointMenuAt, rotationSignatures, selectedStorm, sharedActiveCap, siteMode,
+  archiveWindow, cells3dFailed, chaseMode, inspectLatLon, latLon, mapView, pointMenuAt, rotationSignatures, rulerTo, selectedStorm,
+  sharedActiveCap, siteMode,
 } from "../stores";
+import { rulerLabel } from "../lib/ChaseManager";
+import { fromSite } from "../lib/sweepGeometry";
 import { canFlyFromMap, flyFromMap } from "../lib/studio/flyFromMap";
 import { canWatchSky, watchSkyFrom } from "../lib/studio/skywatch/request";
 import { readSiteAt } from "../lib/SiteSweepManager";
@@ -63,6 +67,8 @@ const SHARE_ENTRY = 56;
 const FLY_ENTRY = 56;
 /** And for the cross-section's, where it is offered. */
 const SECTION_ENTRY = 56;
+/** And for the ruler's, in storm chasing mode. */
+const RULER_ENTRY = 56;
 /** Kept clear between the menu and the page's chrome above or below it. */
 const EDGE_GAP = 8;
 /** The top line's controls under the safe area (`--mc-control-lg`), which a menu above the point stops under. */
@@ -125,6 +131,14 @@ $: flyable = canFlyFromMap(layerManager, $cells3dFailed);
 /** And the view from the ground there (lib/studio/skywatch). */
 $: skyable = canWatchSky(layerManager, $cells3dFailed);
 
+/* In storm chasing mode, with the reader's position known: how far the point
+   is from them and which way, said in the entry itself, which lays a ruler
+   to it on the map (lib/ChaseManager.ts). The language is read so the
+   compass point follows it. */
+$: ruled = $chaseMode && $latLon && $pointMenuAt
+  ? fromSite($latLon[1], $latLon[0], $pointMenuAt[1], $pointMenuAt[0]) : null;
+$: ruledText = ruled && $locale ? rulerLabel(ruled.groundM, ruled.azimuthDeg) : "";
+
 onMount(() => {
   const radar = map();
   if (!radar) return undefined;
@@ -166,7 +180,8 @@ async function place(point: [number, number] | null) {
   const coordinate = fromLonLat([point[1], point[0]]);
   const pixel = radar.getPixelFromCoordinate(coordinate);
   const width = radar.getSize()?.[0] ?? 0;
-  const entries = (get(shareAvailable) ? SHARE_ENTRY : 0) + (flyable ? FLY_ENTRY : 0) + (skyable ? FLY_ENTRY : 0) + (sectionOffered ? SECTION_ENTRY : 0);
+  const entries = (get(shareAvailable) ? SHARE_ENTRY : 0) + (flyable ? FLY_ENTRY : 0) + (skyable ? FLY_ENTRY : 0) + (sectionOffered ? SECTION_ENTRY : 0)
+    + (ruled ? RULER_ENTRY : 0) + ($chaseMode && get(rulerTo) ? RULER_ENTRY : 0);
   // Placed first, at its own height, so it is laid out and can be measured;
   // turned the right way below in the same task, before anything is painted.
   menu.style.maxHeight = "";
@@ -245,6 +260,18 @@ function section() {
   const point = $pointMenuAt;
   close();
   if (point) startSectionAt(point[0], point[1]);
+}
+
+/** A ruler from the reader to here, which stays on the map and moves with them. */
+function rule() {
+  const point = $pointMenuAt;
+  close();
+  if (point) rulerTo.set(point);
+}
+
+function unrule() {
+  close();
+  rulerTo.set(null);
 }
 
 /**
@@ -350,6 +377,24 @@ onDestroy(() => {
           <span class="text">
             <span class="label">{$_("point_menu_section")}</span>
             <span class="sub">{$_("point_menu_section_sub")}</span>
+          </span>
+        </button>
+      {/if}
+      {#if ruled}
+        <button type="button" role="menuitem" class="ruler" on:click={rule}>
+          <span class="icon"><Icon icon={faRulerCombined} /></span>
+          <span class="text">
+            <span class="label">{$_("chase.ruler")}</span>
+            <span class="sub">{ruledText}</span>
+          </span>
+        </button>
+      {/if}
+      {#if $chaseMode && $rulerTo}
+        <button type="button" role="menuitem" class="ruler-off" on:click={unrule}>
+          <span class="icon"><Icon icon={faRulerCombined} /></span>
+          <span class="text">
+            <span class="label">{$_("chase.ruler_remove")}</span>
+            <span class="sub">{$_("chase.ruler_remove_sub")}</span>
           </span>
         </button>
       {/if}

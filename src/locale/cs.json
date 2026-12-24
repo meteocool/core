@@ -1609,5 +1609,23 @@
     "about_limits": "Radarový snímek je několik minut starý. Zem je holá, bez budov a stromů, takže tvůj skutečný obzor je nejspíš výš.",
     "about_safety": "Neposuzuj podle toho, jestli jsi v bezpečí. Řiď se výstrahami své meteorologické služby.",
     "about_location": "Tvoje přesná poloha se neukládá a není v odkazech. Terén kolem tebe se načítá z mapových serverů, stejně jako na mapě."
+  },
+  "chase": {
+    "setting": "Režim lovu bouřek",
+    "setting_hint": "Ukazuje, kam každá bouřka míří, s časy podél její dráhy, kruhy vzdálenosti kolem vaší polohy a pravítko v nabídce bodu. Tlačítko polohy pak drží mapu na vás.",
+    "follow": "Sledovat moji polohu",
+    "follow_stop": "Přestat sledovat",
+    "follow_resume": "Znovu sledovat moji polohu",
+    "ruler": "Měřit od mé polohy",
+    "ruler_remove": "Odebrat pravítko",
+    "ruler_remove_sub": "Smazat čáru od vaší polohy",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Od vás",
+      "closest": "Nejbližší přechod",
+      "approaching": "asi za {minutes} min, {km} km daleko",
+      "now": "právě přechází",
+      "away": "vzdaluje se"
+    }
   }
 }

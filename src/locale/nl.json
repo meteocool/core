@@ -1609,5 +1609,23 @@
     "about_limits": "Het radarbeeld is een paar minuten oud. De grond is kaal, zonder gebouwen of bomen, dus je echte horizon ligt waarschijnlijk hoger.",
     "about_safety": "Gebruik dit niet om te bepalen of je veilig bent. Volg de waarschuwingen van je weerdienst.",
     "about_location": "Je exacte locatie wordt niet opgeslagen en komt niet in links. De grond om je heen wordt van kaartservers geladen, net als op de kaart."
+  },
+  "chase": {
+    "setting": "Stormjaagmodus",
+    "setting_hint": "Toont waar elke bui heen trekt, met de tijd langs de baan, afstandsringen rond je locatie en een liniaal in het puntmenu. De locatieknop houdt de kaart dan op jou.",
+    "follow": "Mijn locatie volgen",
+    "follow_stop": "Stoppen met volgen",
+    "follow_resume": "Mijn locatie weer volgen",
+    "ruler": "Meten vanaf mijn locatie",
+    "ruler_remove": "Liniaal verwijderen",
+    "ruler_remove_sub": "De lijn vanaf je locatie wissen",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Vanaf jou",
+      "closest": "Dichtste nadering",
+      "approaching": "over ongeveer {minutes} min, op {km} km",
+      "now": "trekt nu voorbij",
+      "away": "trekt weg"
+    }
   }
 }

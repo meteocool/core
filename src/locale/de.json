@@ -1609,5 +1609,23 @@
     "about_limits": "Das Radarbild ist ein paar Minuten alt. Der Boden ist kahl, ohne Gebäude und Bäume. Dein echter Horizont liegt also wahrscheinlich höher.",
     "about_safety": "Beurteile damit nicht, ob du in Sicherheit bist. Folge den Warnungen deines Wetterdienstes.",
     "about_location": "Dein genauer Standort wird nicht gespeichert und steht in keinem Link. Der Boden um dich herum wird wie bei der Karte von Kartenservern geladen."
+  },
+  "chase": {
+    "setting": "Sturmjagd-Modus",
+    "setting_hint": "Zeigt, wohin jedes Gewitter zieht, mit Uhrzeiten entlang der Zugbahn, Entfernungsringen um deinen Standort und einem Lineal im Punktmenü. Die Standorttaste hält die Karte dann auf dir.",
+    "follow": "Meinem Standort folgen",
+    "follow_stop": "Nicht mehr folgen",
+    "follow_resume": "Meinem Standort wieder folgen",
+    "ruler": "Von meinem Standort messen",
+    "ruler_remove": "Lineal entfernen",
+    "ruler_remove_sub": "Linie von deinem Standort löschen",
+    "where": "{km} km {direction}",
+    "pass": {
+      "from_you": "Von dir",
+      "closest": "Nächste Annäherung",
+      "approaching": "in etwa {minutes} min, {km} km entfernt",
+      "now": "zieht gerade vorbei",
+      "away": "entfernt sich"
+    }
   }
 }

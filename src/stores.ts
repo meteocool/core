@@ -1,3 +1,4 @@
+import type { FollowState } from "./lib/follow";
 import type { SiteMode, SiteSweepView } from "./lib/siteSweeps";
 import type { RotationSignature } from "./lib/rotationSignatures";
 import { DEFAULT_MANUAL_MOTION, type ManualMotion } from "./lib/srvMotion";
@@ -697,6 +698,24 @@ export const motionLayerVisible = writable<boolean>(false);
  * and always where the build does not offer them (features.ts).
  */
 export const flashLayerVisible = writable<boolean>(false);
+/**
+ * Whether the map is in storm chasing mode; the setting `chaseMode`. Off
+ * unless turned on, and always where the build does not offer it
+ * (features.ts). On, the radar map draws where each storm is headed with
+ * times along the way and rings of distance round the reader, the point menu
+ * measures from the reader, the locate button follows them, and an opened
+ * storm says how it stands to them (lib/ChaseManager.ts).
+ */
+export const chaseMode = writable<boolean>(false);
+/** Whether the map follows the reader, and whether a pan has paused that (lib/follow.ts). */
+export const followState = writable<FollowState>("off");
+/**
+ * The reader's own course and speed while they are followed and on the move;
+ * null standing still, or when nobody is followed.
+ */
+export const readerMotion = writable<{ headingDeg: number; speedKmh: number } | null>(null);
+/** The point the ruler runs to from the reader, as [lat, lon]; null with no ruler laid. */
+export const rulerTo = writable<[number, number] | null>(null);
 /**
  * The past steps the stations are loaded for ahead of the needle, epoch
  * seconds: every one the timeline has once the reader moves through it, with

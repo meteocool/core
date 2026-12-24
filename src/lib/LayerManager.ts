@@ -9,6 +9,7 @@ import { defaults } from "ol/control";
 import Attribution from "ol/control/Attribution";
 import { orderAttributions } from "../layers/attributions";
 import GeolocateControl from "./GeolocateControl";
+import FollowController from "./FollowController";
 import ShareControl from "./ShareControl";
 import { canShare } from "./shareSupport";
 import { haptic } from "./haptics";
@@ -134,11 +135,19 @@ export class LayerManager {
   /** Active explicit Locate me request, deduplicated across clicks and controls. */
   locateInFlight: Promise<void> | null;
 
+  /** Whether the maps' View may turn: the setting `mapRotation`, or following the reader in chase mode. */
+  rotationEnabled: boolean;
+
+  /** Following the reader on the radar map, in storm chasing mode (lib/FollowController.ts). */
+  follow: FollowController;
+
   private unwatchPresses: () => void;
 
   constructor(options: LayerManagerOptions) {
     this.options = options;
     this.settings = options.settings;
+    this.rotationEnabled = Boolean(this.settings.get("mapRotation"));
+    this.follow = new FollowController(this);
     this.capabilities = {};
     this.maps = [];
     this.accuracyFeatures = [];
@@ -284,7 +293,7 @@ export class LayerManager {
     } else if (!dd.isApp()) {
       controls = defaults({ attribution: false }).extend([
         attribution(),
-        new GeolocateControl({ onLocate: () => this.locate() }),
+        new GeolocateControl({ onLocate: () => this.locate(), onFollow: () => this.follow.toggle() }),
         ...(canShare() ? [new ShareControl()] : []),
       ]);
     }
@@ -378,7 +387,7 @@ export class LayerManager {
         new View({
           zoom: z,
           center: fromLonLat([lon, lat]),
-          enableRotation: Boolean(this.settings.get("mapRotation")),
+          enableRotation: this.rotationEnabled,
           constrainResolution: false,
           extent: WEB_MERCATOR_EXTENT,
           minZoom: 3,
@@ -555,6 +564,31 @@ export class LayerManager {
 
   forEachMap(cb: (map: Map, capability: string) => void) {
     this.maps.forEach((map) => cb(map, map.get("capability")));
+  }
+
+  /**
+   * Let the maps turn, or set them north for good. A View cannot change its
+   * mind about rotation, so every map gets a new one, looking where the old
+   * one did. Nothing before a capability is on screen: there is no view to
+   * carry over then.
+   */
+  setRotationEnabled(enabled: boolean) {
+    if (enabled === this.rotationEnabled) return;
+    const current = this.getCurrentMap();
+    if (!current) return;
+    this.rotationEnabled = enabled;
+    const newView = new View({
+      center: current.getView().getCenter(),
+      zoom: current.getView().getZoom(),
+      minZoom: current.getView().getMinZoom(),
+      enableRotation: enabled,
+      extent: WEB_MERCATOR_EXTENT,
+      // The tray's strip, which the centre above is measured inside. Left off,
+      // the map jumped by half a tray and stayed unpadded until the bars next
+      // moved.
+      padding: current.getView().padding,
+    });
+    this.forEachMap((map) => map.setView(newView));
   }
 
   /**
