@@ -5265,8 +5265,6 @@ export interface operations {
     get_storm_log_v4_storm_log_get: {
         parameters: {
             query?: {
-                /** @description The app's push token; `X-Push-Token` instead keeps it out of the URL */
-                token?: string | null;
                 /** @description At most this many entries */
                 limit?: number;
             };
@@ -5288,7 +5286,7 @@ export interface operations {
                     "application/json": components["schemas"]["StormLog"];
                 };
             };
-            /** @description No push token, in `token` or `X-Push-Token`. */
+            /** @description No push token in `X-Push-Token`. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5308,10 +5306,7 @@ export interface operations {
     };
     delete_storm_log_v4_storm_log_delete: {
         parameters: {
-            query?: {
-                /** @description The app's push token; `X-Push-Token` instead keeps it out of the URL */
-                token?: string | null;
-            };
+            query?: never;
             header?: {
                 /** @description The app's push token: its APNs device token in hex, or its FCM token */
                 "x-push-token"?: string | null;
@@ -5330,7 +5325,7 @@ export interface operations {
                     "application/json": components["schemas"]["StatusResponse"];
                 };
             };
-            /** @description No push token, in `token` or `X-Push-Token`. */
+            /** @description No push token in `X-Push-Token`. */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -5669,26 +5669,6 @@
         "operationId": "delete_storm_log_v4_storm_log_delete",
         "parameters": [
           {
-            "description": "The app's push token; `X-Push-Token` instead keeps it out of the URL",
-            "in": "query",
-            "name": "token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 192,
-                  "minLength": 32,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "The app's push token; `X-Push-Token` instead keeps it out of the URL",
-              "title": "Token"
-            }
-          },
-          {
             "description": "The app's push token: its APNs device token in hex, or its FCM token",
             "in": "header",
             "name": "x-push-token",
@@ -5721,7 +5701,7 @@
             "description": "Successful Response"
           },
           "400": {
-            "description": "No push token, in `token` or `X-Push-Token`."
+            "description": "No push token in `X-Push-Token`."
           },
           "422": {
             "content": {
@@ -5743,26 +5723,6 @@
         "description": "Every storm that passed over, or within 10 km of, the phone's registered location or one of its places.\n\nKept only while the phone's registration has `stormLog` on. An entry is\nopened when a tracked storm first comes within reach and closed once it has\nmoved away or ended; `ended_at` is null until then.\nEntries are kept for about 13 months. All of them go when the log is turned\noff or the phone's location is unregistered, and a place's when it is\nremoved. A token without a registered location has none.",
         "operationId": "get_storm_log_v4_storm_log_get",
         "parameters": [
-          {
-            "description": "The app's push token; `X-Push-Token` instead keeps it out of the URL",
-            "in": "query",
-            "name": "token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 192,
-                  "minLength": 32,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "The app's push token; `X-Push-Token` instead keeps it out of the URL",
-              "title": "Token"
-            }
-          },
           {
             "description": "At most this many entries",
             "in": "query",
@@ -5810,7 +5770,7 @@
             "description": "Successful Response"
           },
           "400": {
-            "description": "No push token, in `token` or `X-Push-Token`."
+            "description": "No push token in `X-Push-Token`."
           },
           "422": {
             "content": {
