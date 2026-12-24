@@ -60,6 +60,20 @@ async function offline(page: Page, unrecorded: string[]): Promise<void> {
   const recording = readRecording();
   const storms = recordedStorms();
   await page.clock.install({ time: recording.recordedAt });
+  // `clock.fastForward` holds the clock still while it runs what came due, and a loop that waits for `performance.now()`
+  // to move on never ends then: OpenLayers times its canvas reads in one, from the app's first idle moment. Read
+  // over and over at one moment, the clock creeps on.
+  await page.addInitScript(() => {
+    const now = performance.now.bind(performance);
+    let last = 0;
+    let reads = 0;
+    performance.now = () => {
+      const at = now();
+      reads = at === last ? reads + 1 : 0;
+      last = at;
+      return at + Math.max(0, reads - 1000) / 100;
+    };
+  });
   await quietLightningSocket(page);
   // The blank radar is a dry map, over which the stations come on by themselves; the spec about that opts back in.
   await page.addInitScript(() => { if (!sessionStorage.getItem("stationsAuto")) localStorage.setItem("stationsAuto", "false"); });
