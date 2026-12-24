@@ -159,6 +159,7 @@ const loadStormSheet = () => Promise.all([loadCellSheet(), loadStormDetails()]);
 const loadCompare = (sheet: boolean) => () => Promise.all([loadModelCompare(), sheet ? loadCellSheet() : null]);
 import StormSelectionHint from "./components/StormSelectionHint.svelte";
 import PointMenu from "./components/PointMenu.svelte";
+import PlaceSearch from "./components/PlaceSearch.svelte";
 import SectionHint from "./components/SectionHint.svelte";
 import SectionPanel from "./components/SectionPanel.svelte";
 import makeSectionLine from "./layers/sectionLine";
@@ -1906,6 +1907,9 @@ if (postInitCb) postInitCb(lm);
 {/if}
 
 <Map layerManager={lm} />
+{#if $toolbarVisible === "yes" && !flightOnly && $sharedActiveCap === "radar"}
+  <PlaceSearch layerManager={lm} />
+{/if}
 <!-- The glass veil over the map while the 3D map is brought up for the
      first time; gated on the active map as well, so switching away during
      the bring-up takes it with it. -->

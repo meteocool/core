@@ -19,6 +19,7 @@ import { i18nReady } from "../locale/i18n";
 import { unsupportedBrowser } from "../lib/browserSupport";
 import { linkPlacesView } from "../lib/urlState";
 import { requestGeolocation } from "../lib/geolocation";
+import { placeSuggested } from "../lib/placeSearch";
 import { enterFlightPage, followFlightPageHash, isFlightPageHash, showFlightPage } from "../lib/studio/flightPage";
 
 // `#meteoair` makes this the flight's own page (lib/studio/flightPage.ts):
@@ -62,7 +63,12 @@ const app = unsupportedBrowser ? null : i18nReady.then(() => mount(App, {
           // geolocation takes to answer, and then the map leaves it.
           // If the reader already pressed Locate me while startup was pending,
           // locate() owns the camera move and zoom.
-          if (!result.ok || layermanager.isLocating()) return;
+          if (layermanager.isLocating()) return;
+          if (!result.ok) {
+            // All of Europe and no way to say where: the place search is one.
+            if (!linkPlacesView()) placeSuggested.set(true);
+            return;
+          }
           layermanager.updateLocation(
             result.fix.lat,
             result.fix.lon,

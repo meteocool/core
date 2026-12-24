@@ -163,6 +163,7 @@ test("explicit Locate me shows localized English recovery guidance and preserves
   await expect.poll(async () => (await readMapState(page)).hasInspect).toBe(true);
 
   const locateButton = page.getByRole("button", { name: "Locate me" });
+  const search = page.getByRole("dialog", { name: en.places.open });
 
   for (const [code, expectedMessage] of [
     [1, en.chrome.locate_error.permission_denied],
@@ -171,13 +172,11 @@ test("explicit Locate me shows localized English recovery guidance and preserves
   ] as const) {
     await page.evaluate((nextCode) => {
       (window as unknown as { __geoErrorCode: number }).__geoErrorCode = nextCode;
-      document.querySelectorAll("sl-alert").forEach((el) => el.remove());
     }, code);
 
     await locateButton.click();
-    const alert = page.locator("sl-alert[open]").filter({ hasText: expectedMessage }).last();
-    await expect(alert).toBeVisible();
-    await expect(alert.getByRole("alert")).toBeVisible();
+    // Said in the place search, the other way to a place of the reader's.
+    await expect(search).toContainText(expectedMessage);
 
     const state = await readMapState(page);
     expect(state.hasInspect).toBe(true);
@@ -185,17 +184,18 @@ test("explicit Locate me shows localized English recovery guidance and preserves
     expect(state.elementLon).toBeCloseTo(9.5, 2);
     expect(state.zoom).toBeCloseTo(6.5, 2);
     expect(new URL(page.url()).searchParams.get("point")).toBe("50.60000,9.60000");
+    await page.keyboard.press("Escape");
+    await expect(search).toBeHidden();
+    // A click does not focus a button in WebKit, which leaves the search's own to go back to.
+    await expect(locateButton.or(page.getByRole("button", { name: en.places.open })).and(page.locator(":focus"))).toBeVisible();
   }
 
   // Missing/unsupported geolocation keeps the button actionable and surfaces guidance.
   await page.evaluate(() => {
-    document.querySelectorAll("sl-alert").forEach((el) => el.remove());
     Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined });
   });
   await locateButton.click();
-  const unsupportedAlert = page.locator("sl-alert[open]").filter({ hasText: en.chrome.locate_error.unsupported }).last();
-  await expect(unsupportedAlert).toBeVisible();
-  await expect(unsupportedAlert.getByRole("alert")).toBeVisible();
+  await expect(search).toContainText(en.chrome.locate_error.unsupported);
   expect((await readMapState(page)).hasInspect).toBe(true);
 });
 
@@ -221,9 +221,7 @@ test("explicit Locate me shows localized German recovery guidance when permissio
   await expect.poll(async () => (await readMapState(page)).hasInspect).toBe(true);
 
   await page.getByRole("button", { name: de.chrome.locate_me }).click();
-  const alert = page.locator("sl-alert[open]").filter({ hasText: de.chrome.locate_error.permission_denied }).last();
-  await expect(alert).toBeVisible();
-  await expect(alert.getByRole("alert")).toBeVisible();
+  await expect(page.locator(".places")).toContainText(de.chrome.locate_error.permission_denied);
 
   const state = await readMapState(page);
   expect(state.hasInspect).toBe(true);

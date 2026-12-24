@@ -46,6 +46,7 @@ import { HANDHELD_RADAR_TILES, isHandheld } from "./gpuBudget";
 import { releaseIdleLayers } from "./idleLayers";
 import { releasePassesOnDispose } from "./webglRelease";
 import { geolocationToastKey, normaliseAccuracy, requestGeolocation } from "./geolocation";
+import { searchInstead } from "./placeSearch";
 import { reportToast } from "./Toast";
 import { t } from "../locale/t";
 
@@ -180,7 +181,10 @@ export class LayerManager {
     const pending = (async () => {
       const result = await requestGeolocation();
       if (!result.ok) {
-        reportToast(t(geolocationToastKey(result.reason)), "warning", "exclamation-triangle");
+        // The search says why, and is the other way to a place of the reader's.
+        if (!searchInstead(result.reason)) {
+          reportToast(t(geolocationToastKey(result.reason)), "warning", "exclamation-triangle");
+        }
         return;
       }
       // Asking to be located is asking about yourself again; only clear the

@@ -54,7 +54,7 @@ $: if ($archiveWindow) {
 $: document.documentElement.classList.toggle("archive-open", open);
 
 /** The page's own controls on the top line, which the tab stands between. */
-const TOP_LINE = ".top-left, .lsToggle";
+const TOP_LINE = ".top-left, .place-search, .lsToggle";
 /** The tab's fillets, and a little air beyond them. */
 const TAB_CLEARANCE = 10 + 6;
 

@@ -2165,5 +2165,26 @@
       "age_how": "Taking a picture and measuring the clouds in it takes a while, so the map is always some minutes behind. How old it is stands beside the legend."
     },
     "sources": "Sources"
+  },
+  "places": {
+    "open": "Search for a place",
+    "suggest": "Choose a place",
+    "field": "Town or city",
+    "clear": "Clear the search",
+    "saved": "Saved places",
+    "edit": "Edit",
+    "done": "Done",
+    "save": "Save {name}",
+    "saved_now": "{name} saved",
+    "remove": "Remove {name}",
+    "rename": "Name of {name}",
+    "unnamed": "Point on the map",
+    "empty": "Search for a town, then save it to have it here next time.",
+    "searching": "Searching…",
+    "found": "{count, plural, one {# place found} other {# places found}}",
+    "none": "Nothing found for “{query}”. Type the full name, for example “Hamburg”.",
+    "failed": "The search didn't work. Check your connection and try again.",
+    "kept_here": "Saved on this device only.",
+    "not_kept": "This browser doesn't let meteocool save anything. Your places are gone when you close the page."
   }
 }

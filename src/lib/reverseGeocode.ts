@@ -1,5 +1,6 @@
 /**
- * Turning a tapped coordinate into a place name for the forecast strip's title.
+ * Turning a tapped coordinate into a place name for the forecast strip's
+ * title, and a typed place name into coordinates for the place search.
  *
  * One provider: meteocool's own Nominatim (see urls.ts). It holds the OSM
  * planet imported at Nominatim's `admin` style (administrative boundaries and
@@ -18,7 +19,7 @@
  *
  * Everything provider-shaped is in this file: the request, the response
  * shape, and the one function that maps it onto the fields a label is built
- * from. Swapping the provider is those three.
+ * from. Swapping the provider is those three, and `searchPlaces` at the end.
  */
 
 import { geocodingUrl } from "../urls";
@@ -98,17 +99,19 @@ function pickLabel(place: Place, scale: GeocodeScale): string | null {
 /** What Nominatim's jsonv2 format returns, of which this reads the address. */
 interface NominatimResponse {
   error?: string;
-  address?: {
-    city?: string;
-    town?: string;
-    village?: string;
-    municipality?: string;
-    hamlet?: string;
-    suburb?: string;
-    county?: string;
-    state?: string;
-    country?: string;
-  };
+  address?: NominatimAddress;
+}
+
+interface NominatimAddress {
+  city?: string;
+  town?: string;
+  village?: string;
+  municipality?: string;
+  hamlet?: string;
+  suburb?: string;
+  county?: string;
+  state?: string;
+  country?: string;
 }
 
 /**
@@ -275,4 +278,100 @@ export function scaleForZoom(zoom: number): GeocodeScale {
   if (zoom >= 9) return "local";
   if (zoom >= 6) return "regional";
   return "country";
+}
+
+/** A place a search found. */
+export interface FoundPlace {
+  name: string;
+  /** The county, state and country it is in, to tell one Neustadt from another; empty when unknown. */
+  area: string;
+  lat: number;
+  lon: number;
+}
+
+/** One hit of Nominatim's /search, of which this reads these. */
+interface NominatimHit {
+  lat: string;
+  lon: string;
+  name?: string;
+  addresstype?: string;
+  address?: NominatimAddress;
+}
+
+/** The parts of the world there is radar for, as west, south, east, north. */
+const SEARCHED = {
+  europe: [-25, 34, 45, 72],
+  northAmerica: [-170, 15, -50, 72],
+} as const;
+
+/** West of this the map is over North America, and its places come first. */
+const MID_ATLANTIC = -37;
+
+/** Asked for, and shown: some hits are dropped or are the same place twice. */
+const HITS_ASKED = 12;
+const HITS_SHOWN = 6;
+
+/** A region has no one point to ask the radar about. */
+const TOO_WIDE = new Set(["county", "state", "province", "region", "country"]);
+
+const inBox = (lat: number, lon: number, [west, south, east, north]: readonly number[]): boolean => (
+  lon >= west && lon <= east && lat >= south && lat <= north
+);
+
+/** Nominatim's hits as places, best first: where there is radar, and each once. */
+export function asFoundPlaces(hits: readonly NominatimHit[]): FoundPlace[] {
+  const found = new Map<string, FoundPlace>();
+  for (const hit of hits) {
+    const [lat, lon] = [Number(hit.lat), Number(hit.lon)];
+    const name = hit.name?.trim();
+    if (!name || TOO_WIDE.has(hit.addresstype ?? "")) continue;
+    if (!Object.values(SEARCHED).some((box) => inBox(lat, lon, box))) continue;
+    const { county, state, country } = hit.address ?? {};
+    const area = [...new Set([county, state, country].map((part) => part?.trim()))]
+      .filter((part) => part && part !== name)
+      .join(", ");
+    // A city, its centre and its old town are separate hits under one name.
+    const key = `${name}|${area}`;
+    if (!found.has(key)) found.set(key, { name, area, lat, lon });
+  }
+  return [...found.values()].slice(0, HITS_SHOWN);
+}
+
+/**
+ * The places called `query`, best first, in the reader's language.
+ *
+ * Those of the continent the map is over come first. Not of the view alone:
+ * a hamlet called Paris inside it then hid the city outside it.
+ *
+ * Whole names only: "Hamb" does not find Hamburg. Rejects when the request
+ * fails or is called off, which is not the same as nothing found.
+ */
+export async function searchPlaces(
+  query: string,
+  language: string,
+  mapLon: number | null,
+  signal: AbortSignal,
+): Promise<FoundPlace[]> {
+  const near = mapLon !== null && mapLon < MID_ATLANTIC ? "northAmerica" : "europe";
+  const lang = language.slice(0, 2).toLowerCase();
+  const key = `search,${near},${lang},${query.toLowerCase()}`;
+  const cached = cache.get(key);
+  if (cached !== undefined) return cached as FoundPlace[];
+  const params = new URLSearchParams({
+    q: query,
+    format: "jsonv2",
+    addressdetails: "1",
+    featureType: "settlement",
+    limit: String(HITS_ASKED),
+    viewbox: SEARCHED[near].join(","),
+    "accept-language": lang,
+  });
+  return tracked("place-search", async () => {
+    const response = await timedFetch(`${geocodingUrl}/search?${params}`, { signal });
+    if (!response.ok) throw new Error(`nominatim ${response.status}`);
+    const places = asFoundPlaces(await response.json() as NominatimHit[]);
+    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
+    cache.set(key, places);
+    return places;
+  });
 }
