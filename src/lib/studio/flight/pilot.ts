@@ -76,8 +76,8 @@ import { airAt, noise, roughAir } from "./weather";
 import { advance, BLAST_FROM, broken, harmed, intact, shown, shudder, surfacesLost } from "./damage";
 import type { Damage, DamageEvent } from "./damage";
 import {
-  boltBrightness, boltPaths, boltThickness, buriedOf, CHARGE_ABOVE_BASE_M, CLOUD_FLASH_GLASS, FLASH_S, flicker, glare, LEADER_S, leaderReach, nearEye,
-  THROUGH_M, THUNDER_M, thunderDelay,
+  boltBrightness, boltPaths, boltThickness, buriedOf, CHARGE_ABOVE_BASE_M, CLOUD_FLASH_GLASS, cutBelow, FLASH_S, flicker, glare, hiddenBelow, LEADER_S, leaderReach,
+  nearEye, THROUGH_M, THUNDER_M, thunderDelay,
 } from "./lightning";
 import type { BoltForm, Through } from "./lightning";
 import { airframe, flexOf, step as flexStep } from "./airframe";
@@ -541,7 +541,11 @@ export class Pilot {
   /** How far the engines' fans are shown turned, degrees, round and round. */
   private fanAngle = 0;
   /** Lightning under way: where, when it began (seconds flown), whether it reaches the ground, and whether it goes through the aircraft. */
-  private flashes: Array<{ lon: number; lat: number; born: number; seed: number; ground: boolean; through: boolean }> = [];
+  private flashes: Array<{
+    lon: number; lat: number; born: number; seed: number; ground: boolean; through: boolean;
+    /** The height the ground between hides it below, metres (lightning.ts `hiddenBelow`): worked out once, when it is first drawn. */
+    hidden?: number;
+  }> = [];
   /** What is falling at the aircraft, smoothed over a moment (precipitation.ts), and what it is worked out from: the radar's class and the nearest cell. */
   private falling: Falling = DRY;
   /** How much clear ice freezing rain has built up on the glass, 0 to 1 (glass.ts `glazed`). */
@@ -2423,7 +2427,14 @@ export class Pilot {
       const through = flash.through ? this.throughAircraft(north, east, flash.seed) : undefined;
       // Broken finer where it passes the eye, which is where the strike is from the aircraft's side of it.
       const eye: Vec3 = [-east, -north, state.altitude];
-      for (const path of boltPaths(flash.seed, top, form, through).map((whole) => nearEye(whole, eye, flash.seed))) {
+      // Behind a mountain only what stands over it is seen. The bolts are drawn without the ground's depth, which is through another lens.
+      const hidden = form === "ground" ? flash.hidden ??= hiddenBelow(state.altitude, (share) => (
+        Math.max(this.stage.groundElevation(state.lon + (flash.lon - state.lon) * share, state.lat + (flash.lat - state.lat) * share) ?? 0, 0)
+      )) : -Infinity;
+      for (const whole of boltPaths(flash.seed, top, form, through)) {
+        const seen = cutBelow(whole, hidden);
+        if (!seen) continue;
+        const path = nearEye(seen, eye, flash.seed);
         bolts.push({
           brightness: brightness * boltBrightness(away, form),
           points: path.points.map(([pe, pn, up]) => inAircraft(pose, [north + pn, east + pe, -(up - state.altitude) * VERTICAL_SCALE])),

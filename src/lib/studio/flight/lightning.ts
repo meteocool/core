@@ -284,6 +284,39 @@ export function buriedOf(heights: readonly number[], baseM: number, form: BoltFo
   });
 }
 
+/** How many places the ground is asked at between the eye and a strike. */
+const SKYLINE_STEPS = 64;
+
+/**
+ * How high at a strike the ground between the eye and it hides, metres above
+ * the sea: a ridge half way hides twice as much there as it stands over the
+ * eye. `groundAt` is the ground's height so much of the way there, 0 to 1.
+ */
+export function hiddenBelow(eyeM: number, groundAt: (share: number) => number): number {
+  let hidden = groundAt(1);
+  for (let step = 1; step < SKYLINE_STEPS; step += 1) {
+    const share = step / SKYLINE_STEPS;
+    hidden = Math.max(hidden, eyeM + (groundAt(share) - eyeM) / share);
+  }
+  return hidden;
+}
+
+/** What of a path is above a height, from its start down to where it first goes under it; null where it starts under it. */
+export function cutBelow(path: BoltPath, height: number): BoltPath | null {
+  const under = path.points.findIndex((point) => point[2] < height);
+  if (under < 0) return path;
+  if (under === 0) return null;
+  const [above, below] = [path.points[under - 1], path.points[under]];
+  const share = (above[2] - height) / (above[2] - below[2]);
+  const between = (from: number, to: number) => from + (to - from) * share;
+  return {
+    points: [...path.points.slice(0, under), [between(above[0], below[0]), between(above[1], below[1]), height]],
+    along: [...path.along.slice(0, under), between(path.along[under - 1], path.along[under])],
+    generation: path.generation,
+    taper: [...path.taper.slice(0, under), between(path.taper[under - 1], path.taper[under])],
+  };
+}
+
 /** How hidden a flash that stays in the cloud always is, 0 to 1. */
 export const CLOUD_BURIED = 0.85;
 

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { airAt, roughAir, temperatureAt } from "../../src/lib/studio/flight/weather.ts";
 import {
-  boltBrightness, boltPaths, boltThickness, buriedOf, CLOUD_BURIED, EYE_ANGLE, EYE_LEVELS, FLASH_S, flicker, glare, LEADER_S, LEADER_STEPS,
-  leaderReach, nearEye, thunderDelay,
+  boltBrightness, boltPaths, boltThickness, buriedOf, CLOUD_BURIED, cutBelow, EYE_ANGLE, EYE_LEVELS, FLASH_S, flicker, glare, hiddenBelow, LEADER_S,
+  LEADER_STEPS, leaderReach, nearEye, thunderDelay,
 } from "../../src/lib/studio/flight/lightning.ts";
 import { BOLT_FLOATS, boltStrips, boltVeil } from "../../src/layers/weatherPass.ts";
 
@@ -230,6 +230,25 @@ test("a bolt seen from far off is not broken further", () => {
 test("a bolt is hidden in the cloud from its base up, and a flash that stays in the cloud is mostly hidden everywhere", () => {
   assert.deepEqual(buriedOf([0, 1500, 1800, 2100, 5000], 1500), [0, 0, 0.5, 1, 1]);
   assert.deepEqual(buriedOf([0, 5000], 1500, "cloud"), [CLOUD_BURIED, 1]);
+});
+
+test("a ridge on the way hides the foot of a strike behind it, the more of it the nearer the ridge is", () => {
+  assert.equal(hiddenBelow(2000, () => 500), 500);
+  // A thousand metres over the eye half way there is two thousand over it at the strike; from as high as the ridge, nothing over it.
+  const ridge = (share: number) => (share === 0.5 ? 3000 : 0);
+  assert.equal(hiddenBelow(2000, ridge), 4000);
+  assert.equal(hiddenBelow(3000, ridge), 3000);
+  assert.equal(hiddenBelow(9000, ridge), 0);
+});
+
+test("a bolt cut at a height ends on it, and a branch that starts under it is gone", () => {
+  const path = { points: [[0, 0, 4000], [100, 0, 2000], [100, 50, 0]] as Array<[number, number, number]>, along: [0, 0.5, 1], generation: 0, taper: [1, 0.8, 0.4] };
+  assert.equal(cutBelow(path, 0), path);
+  const cut = cutBelow(path, 1000)!;
+  assert.deepEqual(cut.points, [[0, 0, 4000], [100, 0, 2000], [100, 25, 1000]]);
+  assert.deepEqual(cut.along, [0, 0.5, 0.75]);
+  near(cut.taper[2], 0.6, 1e-9);
+  assert.equal(cutBelow(path, 5000), null);
 });
 
 test("the vertices of a bolt carry how wide and how buried it is at each end of every stretch", () => {
