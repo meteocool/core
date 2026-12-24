@@ -92,6 +92,8 @@ import { fromLonLat } from "ol/proj";
 import { nearPlace, type NearPlace } from "../lib/reverseGeocode";
 import DismissableStrip from "./DismissableStrip.svelte";
 import DryOutlook from "./DryOutlook.svelte";
+import RainHeadline from "./RainHeadline.svelte";
+import { rainOutlook } from "../lib/rainHeadline";
 import { onWake } from "../lib/wakeup";
 import { outlookSnoozed, snoozeOutlook } from "../lib/outlookDismissal";
 import ChartSkeleton from "./ChartSkeleton.svelte";
@@ -612,6 +614,43 @@ $: resolvePlace($inspectLatLon ?? $latLon, $locale);
 function forgetPlace(_point: [number, number] | null) { place = null; }
 $: forgetPlace($inspectLatLon);
 
+/**
+ * The tapped point (null for the client's own position) the last grid was
+ * read at. Until the grid for a newly tapped one lands, the steps are another
+ * place's, and a sentence about them would be under the wrong name. The
+ * client's own position moving on a little is the same point still. As a
+ * key, so the same point set again is no new one. Undefined before any grid.
+ */
+let answeredFor: string | undefined;
+$: askedFor = String($inspectLatLon);
+
+/** The point the strip is about. */
+$: subject = $inspectLatLon ?? $latLon;
+/** Whether the radar there is one whose data has stopped arriving. */
+$: stalledHere = subject !== null && $stalledNetworks.length > 0
+  && drawnByDomains($stalledNetworks, subject[1], subject[0]);
+
+/**
+ * What the rain does next at the strip's point, said in words over the player
+ * (lib/rainHeadline.ts), from the steps the bars are of. Nothing in a past
+ * window, nor where the radar has stopped: the bars stay, the claim does not.
+ *
+ * A scan behind, as on every return to the page, it still holds, but is
+ * counted from the clock rather than from a grid that slept through it.
+ */
+$: rain = subject && gridConfig && !past && !stalledHere && answeredFor === askedFor
+  ? rainOutlook(steps, $radarStale ? Math.floor(Date.now() / 300_000) * 300 : gridConfig.now, latestObservation)
+  : null;
+/* The dry outlook answers for the client's own position while it is up, over
+   days rather than hours: one headline, not two. */
+$: headline = rain?.kind === "dry" && shownNotice?.kind === "dry-outlook" ? null : rain;
+/* A tap keeps the row, empty, until its answer is in, so the player does not
+   shrink and grow again under the finger. */
+$: headlinePending = answeredFor !== undefined && answeredFor !== askedFor && !past && !$radarStale;
+let headlineRow = false;
+$: headlineRow = headline !== null || (headlineRow && headlinePending);
+$: document.documentElement.classList.toggle("rain-headline", headlineRow);
+
 /* The place name is the title once there is one: a heading that says where, in
    a panel whose whole subject is already precipitation. Until then the strip
    says what it is instead. */
@@ -995,6 +1034,7 @@ onMount(async () => {
       // The minute's re-announcement of a grid sampled before the last tap is
       // not the answer the skeleton is waiting for; see `sampledHere`.
       gridLoading = !cap.sampledHere();
+      if (!gridLoading) answeredFor = String(get(inspectLatLon));
       takeFrameRequest();
     }
     //   // const gridSteps = Object.keys(grid);
@@ -1162,7 +1202,7 @@ onDestroy(() => {
   window.clearTimeout(backToLiveTimer);
   window.clearTimeout(parkTimer);
   headObserver?.disconnect();
-  document.documentElement.classList.remove("plot-dry");
+  document.documentElement.classList.remove("plot-dry", "rain-headline");
   stationSteps.set([]);
   cap.stopPreload();
   playbackRunning.set(false);
@@ -1182,8 +1222,9 @@ onDestroy(() => {
   }
 
   /* ---------------------------------------------------------------------
-     The player, three rows:
+     The player, three rows, under a headline where there is one to give:
 
+         headline  what the rain does next at the strip's point
          head      where the strip's numbers are from, and the pills
          timeline  the strip: forecast bars, needle, axis
          row       transport and the colour scale
@@ -1381,12 +1422,14 @@ onDestroy(() => {
   /* The map a strip would leave: from under the top row of buttons down to
      the strip's top edge (.strip-dock in DismissableStrip). Laid out rather
      than worked out in script, so it follows the window, the safe areas and
-     the tray's own height. Never seen. */
+     the tray's own height. Less the player's headline, which steps aside for
+     the strip: counted, the two would each wait for the other. Never seen. */
   .outlook-room {
     position: absolute;
     top: calc(var(--mc-top-stack) + var(--mc-control-lg));
     bottom: calc(
-      var(--mc-tray-bottom) + var(--mc-player-h) + var(--mc-tray-gap) + var(--mc-site-float-h) + var(--mc-strip-h)
+      var(--mc-tray-bottom) + var(--mc-player-h) - var(--mc-headline-h) + var(--mc-tray-gap) + var(--mc-site-float-h)
+      + var(--mc-strip-h)
     );
     width: 0;
     visibility: hidden;
@@ -1556,6 +1599,7 @@ onDestroy(() => {
     on:introend={toolbarTransitionEnd}
     on:outroend={toolbarTransitionEnd}>
     <div class="player">
+      {#if headlineRow}<RainHeadline outlook={headline} />{/if}
       <div class="head" bind:this={head}>
         <!-- A past window has no chart, so no place it is about. -->
         {#if ($inspectLatLon || $latLon) && !past}

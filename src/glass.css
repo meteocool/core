@@ -231,7 +231,8 @@
   --mc-player-base-h: calc(84px + var(--mc-chip-h));
   --mc-plot-h: 48px;                                  /* the timeline's strip, over its axis; shorter while it has no rain to plot (:root.plot-dry) */
   --mc-site-row-h: 28px;                              /* a row of site mode's controls: the segments, the tilt, the motion */
-  --mc-player-h: calc(var(--mc-player-base-h) + var(--mc-plot-h));
+  --mc-headline-h: 0px;                               /* the player's line of words over its head row, and the gap under it (:root.rain-headline) */
+  --mc-player-h: calc(var(--mc-player-base-h) + var(--mc-plot-h) + var(--mc-headline-h));
   --mc-float-pill-h: 38px;                            /* a pill of controls floating over the player: an open radar's, the stations' */
   --mc-site-float-h: 0px;                             /* an open radar's pills over the player, and their gaps (:root.site-open) */
   --mc-stations-float-h: 0px;                         /* the stations' picker, over the strips and hint (:root.stations-picker) */
@@ -472,6 +473,9 @@
 
 /* The timeline with no rain at the point it plots: a ruler, and short. */
 :root.plot-dry { --mc-plot-h: 28px; }
+
+/* What the rain does next, in words, over the player (RainHeadline). */
+:root.rain-headline { --mc-headline-h: 24px; }
 
 /* Fallback ladder. Each rung flips the same tokens, so every surface degrades
    identically without needing a class. The chrome-dark root is listed with the
