@@ -7,6 +7,8 @@ export const RADAR_VIEW = "/?layer=radar&latLonZ=50.50000,9.50000,6.00";
 export async function openRadar(page: Page, path = RADAR_VIEW): Promise<void> {
   await page.goto(path);
   await settled(timeline(page));
+  // The map's first frame too, which a slow machine draws later: it counts as the map moving, and cancels a hold.
+  await page.waitForFunction(() => Boolean((window as any).lm.maps[0].getPixelFromCoordinate([0, 0])), null, { timeout: 30_000 });
 }
 
 /**
