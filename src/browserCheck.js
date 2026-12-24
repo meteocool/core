@@ -8,11 +8,13 @@
  * - createImageBitmap, which decodes every radar tile in a browser too old to
  *   inflate one itself (lib/valuePng.ts), and hands the 3D map its tiles.
  *   Without it the map came up with no rain on it: Safari and iOS before 15.
- * - What the bundle targets without polyfills: Chrome 120, Edge 120, Firefox 121,
- *   and Safari / iOS 17.4+, checked via Object.hasOwn, Array#at, Array#toSorted,
- *   structuredClone, and Promise.withResolvers (MapLibre, lineage graphs, and
- *   non-mutating array/promise built-ins). An Android WebView 91 got past the old
- *   test (String#replaceAll) and threw on every frame of the map.
+ * - What the bundle calls without asking first: the 3D map (MapLibre) uses
+ *   Object.hasOwn and Array#at, a cell's lineage graph structuredClone. All
+ *   three came in Chrome 98, Firefox 94 and Safari 15.4 or earlier, the
+ *   browsers the bundle's syntax is built for (vite.config.ts). What came
+ *   later (Array#toSorted, Promise.withResolvers) the page must not call:
+ *   tsconfig.json's `lib` does not know it. An Android WebView 91 got past the
+ *   old test (String#replaceAll) and threw on every frame of the map.
  *
  * Lacking any of these, the page says so, and `window.mcUnsupported` tells the entry
  * points to start nothing behind it (lib/browserSupport.ts). The strings live
@@ -23,40 +25,37 @@
   if (typeof window.createImageBitmap === "function"
     && typeof Object.hasOwn === "function"
     && typeof [].at === "function"
-    && typeof [].toSorted === "function"
-    && typeof window.structuredClone === "function"
-    && typeof Promise === "function"
-    && typeof Promise.withResolvers === "function") return;
+    && typeof window.structuredClone === "function") return;
   window.mcUnsupported = true;
 
   var MESSAGES = {
     en: [
       "This Browser Is Too Old for meteocool",
-      "It cannot draw the rain radar. Please update it. On an iPhone or iPad, meteocool needs iOS 17.4 or later.",
+      "It cannot draw the rain radar. Please update it. On an iPhone or iPad, meteocool needs iOS 15.4 or later.",
     ],
     de: [
       "Dieser Browser ist zu alt für meteocool",
-      "Er kann das Regenradar nicht anzeigen. Bitte aktualisiere ihn. Auf iPhone und iPad braucht meteocool iOS 17.4 oder neuer.",
+      "Er kann das Regenradar nicht anzeigen. Bitte aktualisiere ihn. Auf iPhone und iPad braucht meteocool iOS 15.4 oder neuer.",
     ],
     fr: [
       "Ce navigateur est trop ancien pour meteocool",
-      "Il ne peut pas afficher le radar de pluie. Veuillez le mettre à jour. Sur iPhone et iPad, meteocool nécessite iOS 17.4 ou ultérieur.",
+      "Il ne peut pas afficher le radar de pluie. Veuillez le mettre à jour. Sur iPhone et iPad, meteocool nécessite iOS 15.4 ou ultérieur.",
     ],
     pl: [
       "Ta przeglądarka jest zbyt stara dla meteocool",
-      "Nie może wyświetlić radaru opadów. Zaktualizuj ją. Na iPhonie i iPadzie meteocool wymaga iOS 17.4 lub nowszego.",
+      "Nie może wyświetlić radaru opadów. Zaktualizuj ją. Na iPhonie i iPadzie meteocool wymaga iOS 15.4 lub nowszego.",
     ],
     nl: [
       "Deze browser is te oud voor meteocool",
-      "Hij kan de regenradar niet tonen. Werk hem bij. Op een iPhone of iPad heeft meteocool iOS 17.4 of nieuwer nodig.",
+      "Hij kan de regenradar niet tonen. Werk hem bij. Op een iPhone of iPad heeft meteocool iOS 15.4 of nieuwer nodig.",
     ],
     cs: [
       "Tento prohlížeč je pro meteocool příliš starý",
-      "Neumí zobrazit srážkový radar. Aktualizuj ho. Na iPhonu a iPadu potřebuje meteocool iOS 17.4 nebo novější.",
+      "Neumí zobrazit srážkový radar. Aktualizuj ho. Na iPhonu a iPadu potřebuje meteocool iOS 15.4 nebo novější.",
     ],
     sk: [
       "Tento prehliadač je pre meteocool príliš starý",
-      "Nedokáže zobraziť zrážkový radar. Aktualizuj ho. Na iPhone a iPade potrebuje meteocool iOS 17.4 alebo novší.",
+      "Nedokáže zobraziť zrážkový radar. Aktualizuj ho. Na iPhone a iPade potrebuje meteocool iOS 15.4 alebo novší.",
     ],
   };
 

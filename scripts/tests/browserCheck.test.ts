@@ -35,7 +35,7 @@ function element(tag: string): Element {
 }
 
 /** What a browser lacks, by the name of the function the check asks after. */
-type Missing = "createImageBitmap" | "Object.hasOwn" | "Array#at" | "Array#toSorted" | "structuredClone" | "Promise.withResolvers";
+type Missing = "createImageBitmap" | "Object.hasOwn" | "Array#at" | "structuredClone";
 
 function run({ missing = [] as Missing[], search = "", languages = ["en-GB"] } = {}) {
   const body = element("body");
@@ -54,8 +54,6 @@ function run({ missing = [] as Missing[], search = "", languages = ["en-GB"] } =
   // The engine's own builtins, without the ones this browser lacks.
   if (missing.includes("Object.hasOwn")) vm.runInContext("delete Object.hasOwn", context);
   if (missing.includes("Array#at")) vm.runInContext("delete Array.prototype.at", context);
-  if (missing.includes("Array#toSorted")) vm.runInContext("delete Array.prototype.toSorted", context);
-  if (missing.includes("Promise.withResolvers")) vm.runInContext("delete Promise.withResolvers", context);
   vm.runInContext(source, context);
   const notice = body.children[0];
   const words = (el: Element | undefined): string[] => (el ? [el.textContent, ...el.children.flatMap(words)].filter(Boolean) : []);
@@ -73,7 +71,7 @@ test("without createImageBitmap, which every radar tile needs, the page says so"
   assert.equal(page.flagged, true);
   assert.equal(page.notice.attributes.role, "alert");
   assert.match(page.text, /too old for meteocool/i);
-  assert.match(page.text, /iOS 17\.4/);
+  assert.match(page.text, /iOS 15\.4/);
 });
 
 test("without Object.hasOwn, which the 3D map calls on every frame, the page says so", () => {
@@ -88,11 +86,6 @@ test("without Array#at, which the 3D map calls, the page says so", () => {
 
 test("without structuredClone, which a cell's lineage graph needs, the page says so", () => {
   assert.equal(run({ missing: ["structuredClone"] }).flagged, true);
-});
-
-test("without Array#toSorted or Promise.withResolvers, the page says the browser is too old", () => {
-  assert.equal(run({ missing: ["Array#toSorted"] }).flagged, true);
-  assert.equal(run({ missing: ["Promise.withResolvers"] }).flagged, true);
 });
 
 test("in the reader's language, ?lang= first, as the app chooses it", () => {

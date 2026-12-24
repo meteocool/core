@@ -1189,7 +1189,7 @@ export class Pilot {
     }
     const marks = this.telemetry.marks;
     const chosen = marks.find((seen) => seen.target)
-      ?? marks.toSorted((a, b) => Math.hypot(a.x - 0.5, a.y - 0.45) - Math.hypot(b.x - 0.5, b.y - 0.45))[0];
+      ?? [...marks].sort((a, b) => Math.hypot(a.x - 0.5, a.y - 0.45) - Math.hypot(b.x - 0.5, b.y - 0.45))[0];
     if (chosen) this.lookInto({ mark: chosen.mark, mode: INSPECT_MODES[0] });
   }
 

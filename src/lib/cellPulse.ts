@@ -183,7 +183,7 @@ export function crowdedOut(rings: readonly RingSpot[], resolution: number, selec
   const out = new Set<string>();
   if (showsEnded(resolution)) return out;
   const reach = RING_OVERLAP_PX * resolution;
-  const ranked = rings.toSorted((a, b) => (
+  const ranked = [...rings].sort((a, b) => (
     Number(b.storm === selected) - Number(a.storm === selected)
     || b.severity - a.severity
     || b.historyMinutes - a.historyMinutes

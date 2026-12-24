@@ -150,7 +150,7 @@ export class Sharpness {
     } else if (this.plenty > 6 && this.quality < 1 && this.sinceLowered > this.raiseS) {
       // Not straight back to where it was just too much: that only goes round again.
       // And no further than the next stop, where the way down would halt.
-      const ceiling = this.stops.findLast((stop) => stop > this.quality + 1e-6) ?? 1;
+      const ceiling = [...this.stops].reverse().find((stop) => stop > this.quality + 1e-6) ?? 1;
       this.quality = ceiling - this.quality < 0.15 + 1e-6 ? ceiling : this.quality + 0.15;
       this.sinceRaised = 0;
     } else {

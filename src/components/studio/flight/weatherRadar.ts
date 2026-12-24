@@ -43,7 +43,7 @@ export function wxrTable(): Rgba[] {
   table = [];
   for (let value = 0; value < RVP6_ENTRIES; value++) {
     const dbz = rvp6ToDbz(value);
-    const step = value === 0 ? undefined : WXR_STEPS.findLast(([from]) => dbz >= from);
+    const step = value === 0 ? undefined : [...WXR_STEPS].reverse().find(([from]) => dbz >= from);
     table.push(step ? [...step[1]] : [0, 0, 0, 0]);
   }
   return table;

@@ -7,14 +7,39 @@ import { RADAR_VIEW, timeline } from "./app";
  * and threw on every frame of the map, for want of Object.hasOwn.
  */
 
-for (const missing of ["Object.hasOwn", "Array.prototype.at", "Array.prototype.toSorted", "window.structuredClone", "Promise.withResolvers"]) {
+for (const missing of ["Object.hasOwn", "Array.prototype.at", "window.structuredClone"]) {
   test(`without ${missing}, the page says the browser is too old and starts no map`, async ({ page }) => {
     await page.addInitScript({ content: `delete ${missing};` });
     await page.goto(RADAR_VIEW);
 
     await expect(page.getByRole("alert")).toContainText("This Browser Is Too Old for meteocool");
-    await expect(page.getByRole("alert")).toContainText("iOS 17.4");
+    await expect(page.getByRole("alert")).toContainText("iOS 15.4");
     await expect(timeline(page)).toBeHidden();
+  });
+}
+
+/** Built-ins younger than the oldest browser let in (Safari 15.4, Chrome 98, Firefox 94). */
+const LATER = [
+  "Array.prototype.toSorted", "Array.prototype.toReversed", "Array.prototype.toSpliced", "Array.prototype.with",
+  "Array.prototype.findLast", "Array.prototype.findLastIndex", "Array.fromAsync", "Object.groupBy", "Map.groupBy",
+  "Promise.withResolvers", "Promise.try", "Set.prototype.union", "Set.prototype.intersection",
+  "Set.prototype.difference", "URL.canParse", "AbortSignal.any", "AbortSignal.timeout",
+];
+
+for (const [name, url] of [["map", RADAR_VIEW], ["3D map", "/?layer=cells3d&latLonZ=50.50000,9.50000,7.00&pitch=0&bearing=0"]]) {
+  test(`without the built-ins of later browsers, the ${name} runs`, async ({ page }) => {
+    test.slow();
+    const errors: Error[] = [];
+    page.on("pageerror", (error) => errors.push(error));
+    await page.addInitScript({ content: LATER.map((what) => `delete ${what};`).join("") });
+    await page.goto(url);
+
+    if (name === "map") await expect(timeline(page)).toBeVisible({ timeout: 60_000 });
+    // The 3D map is up once its style has loaded.
+    else await expect.poll(() => page.evaluate(() => Boolean((window as any).lm?.getCapability("cells3d")?.gl?.isStyleLoaded())), { timeout: 90_000 }).toBe(true);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(await page.evaluate(() => typeof ([] as any).toSorted)).toBe("undefined");
+    expect(errors).toEqual([]);
   });
 }
 
@@ -25,7 +50,7 @@ test("malformed ?lang=% still renders the unsupported-browser notice", async ({ 
   await page.goto(`${RADAR_VIEW}&lang=%`);
 
   await expect(page.getByRole("alert")).toContainText("This Browser Is Too Old for meteocool");
-  await expect(page.getByRole("alert")).toContainText("iOS 17.4");
+  await expect(page.getByRole("alert")).toContainText("iOS 15.4");
   await expect(timeline(page)).toBeHidden();
   expect(errors).toEqual([]);
 });

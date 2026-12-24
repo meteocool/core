@@ -593,7 +593,7 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
   context.rotate(chart.heading * RADIANS - up);
   context.beginPath();
   AIRCRAFT.forEach(([x, y], i) => (i ? context.lineTo(x * aircraft, y * aircraft) : context.moveTo(x * aircraft, y * aircraft)));
-  AIRCRAFT.toReversed().forEach(([x, y]) => context.lineTo(-x * aircraft, y * aircraft));
+  [...AIRCRAFT].reverse().forEach(([x, y]) => context.lineTo(-x * aircraft, y * aircraft));
   context.closePath();
   context.strokeStyle = HALO;
   context.lineWidth = 2.5;

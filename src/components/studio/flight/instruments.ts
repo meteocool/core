@@ -299,7 +299,7 @@ export const tileKm = (tile: readonly number[] | null, lat: number) => (
  */
 export function stormPicture(storms: Telemetry["storms"]): Telemetry["storms"] {
   const fine = storms.filter((storm) => !storm.coarse);
-  return (fine.length ? fine : storms).toSorted((one, other) => (one.peakDbz ?? 0) - (other.peakDbz ?? 0));
+  return [...(fine.length ? fine : storms)].sort((one, other) => (one.peakDbz ?? 0) - (other.peakDbz ?? 0));
 }
 
 /** The ranges the rings stand at, NM; the outermost is the edge of the display. */

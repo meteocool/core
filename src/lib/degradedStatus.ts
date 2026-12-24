@@ -45,7 +45,7 @@ export function readDegradedSignals(now: number = Date.now()): DegradedSignals {
   const recent = sinceRecovery(requestDurations(API_MATCH, LATENCY_WINDOW_MS));
   return {
     health: get(apiHealth),
-    recentP95Ms: quantile(recent.toSorted((a, b) => a - b), 0.95),
+    recentP95Ms: quantile([...recent].sort((a, b) => a - b), 0.95),
     recentSamples: recent.length,
     // The grid's timestamps are epoch seconds, so the comparison is too.
     publishOverdueS: overdueBy(get(radarCadence), Math.round(now / 1000)),

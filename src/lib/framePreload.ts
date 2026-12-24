@@ -77,7 +77,7 @@ export type FrameNeeds = ReadonlyArray<readonly [step: number, keys: readonly st
  * near, since playback and a flick both go forward.
  */
 export function preloadOrder(steps: readonly number[], from: number): number[] {
-  return steps.toSorted((a, b) => Math.abs(a - from) - Math.abs(b - from) || b - a);
+  return [...steps].sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || b - a);
 }
 
 /**

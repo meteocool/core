@@ -285,7 +285,7 @@ export class EfbChart {
 
     // The radar's picture: the finer tiles where the list has them, the weakest first, each the square of the map it fills.
     const fine = telemetry.storms.filter((tile) => !tile.coarse);
-    const tiles = (fine.length ? fine : telemetry.storms).toSorted((a, b) => (a.peakDbz ?? 0) - (b.peakDbz ?? 0));
+    const tiles = [...(fine.length ? fine : telemetry.storms)].sort((a, b) => (a.peakDbz ?? 0) - (b.peakDbz ?? 0));
     // Half see-through, as on the plan's chart: the coast and the borders under the rain.
     context.globalAlpha = 0.55;
     for (const tile of tiles) {

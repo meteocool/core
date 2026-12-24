@@ -10,7 +10,8 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { matchHtmlEntrypoint, transformResourceHints } from "./src/lib/resourceHints";
 
 const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
-const BROWSER_TARGET = ["chrome120", "edge120", "firefox121", "safari17.4", "ios17.4"];
+// The oldest browsers `src/browserCheck.js` lets in: what it asks after came in these.
+const BROWSER_TARGET = ["chrome98", "edge98", "firefox94", "safari15.4", "ios15.4"];
 
 /**
  * A proxied request as the browser sent it: without the visitor's address
