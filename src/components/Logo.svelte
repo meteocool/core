@@ -48,8 +48,8 @@ $: hinted = $sharedActiveCap === "precipTypes" || $sharedActiveCap === "lightnin
 /** The hint's room under the logo, for what stands in that corner below it (Guide3D). */
 let hintHeight = 0;
 $: hintRoom = hinted && $logoStyle === "full" && hintHeight ? `calc(${hintHeight}px + var(--mc-gutter))` : "0px";
-$: document.documentElement.style.setProperty("--mc-hint-h", hintRoom);
-onDestroy(() => document.documentElement.style.removeProperty("--mc-hint-h"));
+$: document.documentElement.style.setProperty("--mc-logo-hint-h", hintRoom);
+onDestroy(() => document.documentElement.style.removeProperty("--mc-logo-hint-h"));
 /** Tapped or clicked: what the primary pointer is, as the hint words it. */
 const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
 

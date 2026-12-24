@@ -437,7 +437,10 @@ const compass = !dd.isApp();
     flex-direction: column;
     width: min(344px, calc(100% - 2 * var(--mc-gutter))); /* CARD_MAX_WIDTH */
     /* Under the top line's chrome and the logo's hint, at the shortest. */
-    max-height: calc(100% - var(--mc-top-stack) - var(--mc-control-lg) - var(--mc-hint-h, 0px) - 2 * var(--mc-gutter) - var(--mc-safe-bottom) - var(--mc-peel-h, 0px));
+    max-height: calc(
+      100% - var(--mc-top-stack) - var(--mc-control-lg) - var(--mc-logo-hint-h, 0px)
+      - 2 * var(--mc-gutter) - var(--mc-safe-bottom) - var(--mc-peel-h, 0px)
+    );
     box-sizing: border-box;
     transform-origin: bottom left;
   }
