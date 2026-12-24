@@ -52,11 +52,12 @@ in vec2 vAt;
 uniform sampler2D uPicture;
 uniform sampler2D uFront;  // the clouds' own picture of how far off they are
 uniform bool uKnown;       // whether there is one
+uniform vec2 uAside;       // how far aside of its points its rays are, 0 to 1 across it: every fourth of them, others each frame
 out vec4 colour;
 void main() {
   // The core's own edge is thin and soft: all of it that is seen at all is in.
   float shape = smoothstep(0.03, 0.15, texture(uPicture, vAt).a);
-  vec4 front = uKnown ? texture(uFront, vAt) : vec4(0.0, 0.0, 1.0, 0.0);
+  vec4 front = uKnown ? texture(uFront, vAt - uAside) : vec4(0.0, 0.0, 1.0, 0.0);
   // The flight deck covers it there (cockpitMask.ts): nothing of it is seen, hidden or not.
   float seen = front.a > 0.99 && front.r <= 0.0 ? 0.0 : shape;
   // The core, how much of it is hidden, and how much of it that is known of.
@@ -87,6 +88,8 @@ void main() {
     sum += textureLod(uPicture, mix(low, high, at), 0.0).gb;
   }
   vHidden = sum.y > 0.0 ? smoothstep(${HIDDEN_FROM}, ${HIDDEN_ALL}, sum.x / sum.y) : 0.0;
+  // In plain sight there is no light, and no point of the picture to ask: the triangle is put outside it.
+  if (vHidden <= 0.0) gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
 }`;
 
 const BLUR_FRAGMENT = `#version 300 es
@@ -120,7 +123,6 @@ out vec4 colour;
 const vec3 GLOW = vec3(0.16, 0.62, 1.0);
 const vec3 LINE = vec3(0.89, 0.98, 1.0);
 void main() {
-  if (vHidden <= 0.0) discard;
   vec2 texel = 1.0 / vec2(textureSize(uPicture, 0));
   float at = texture(uPicture, vAt).r;
   if (at < 0.012) discard;
@@ -145,15 +147,35 @@ void main() {
   colour = vec4(LINE * line + GLOW * glow * (1.0 - line), alpha) * uShown * vHidden;
 }`;
 
+/** A part of the picture: its west, south, east and north, 0 to 1 across it and up it. */
+export type Within = readonly [west: number, south: number, east: number, north: number];
+
+/** That part in a picture's own points, and so many round it, as a scissor has it. */
+export function pointsWithin([west, south, east, north]: Within, width: number, height: number, round: number): [number, number, number, number] {
+  const [left, bottom] = [Math.max(0, Math.floor(west * width) - round), Math.max(0, Math.floor(south * height) - round)];
+  return [
+    left, bottom,
+    Math.max(0, Math.min(width, Math.ceil(east * width) + round) - left), Math.max(0, Math.min(height, Math.ceil(north * height) + round) - bottom),
+  ];
+}
+
+/** The clouds' picture of how far off they are, and how far aside of its points its rays are, 0 to 1 across it and up it. */
+export interface Front {
+  picture: WebGLTexture;
+  aside: readonly [number, number];
+}
+
 export interface StormOutline {
   /**
    * Over the map, which is `width` by `height`: round what is in `picture`,
-   * as large as the map whatever its own size, where the storm is `round`, as
-   * far as `front` has other cloud before it: the clouds' picture of how far
-   * off they are, null where there is none and the light is there regardless.
+   * as large as the map whatever its own size, all of it in `within`, where
+   * the storm is `round`, as far as `front` has other cloud before it: null
+   * where nobody can say, and the light is there regardless.
    * Leaves the map's framebuffer bound, and blending on as the clouds are laid.
    */
-  draw(picture: WebGLTexture, front: WebGLTexture | null, round: Surround, width: number, height: number, moment: OutlineMoment): void;
+  draw(
+    picture: WebGLTexture, front: Front | null, round: Surround, within: Within, width: number, height: number, moment: OutlineMoment,
+  ): void;
   dispose(): void;
 }
 
@@ -212,7 +234,7 @@ export function makeStormOutline(context: WebGL2RenderingContext): StormOutline 
   };
 
   return {
-    draw(picture, front, round, width, height, moment) {
+    draw(picture, front, round, within, width, height, moment) {
       if (moment.shown <= 0) return;
       const { clientWidth, clientHeight } = context.canvas as HTMLCanvasElement;
       const [across, up] = [clientWidth || width, clientHeight || height];
@@ -230,7 +252,8 @@ export function makeStormOutline(context: WebGL2RenderingContext): StormOutline 
       };
       pass(shape, picture, into[0]);
       context.activeTexture(context.TEXTURE1);
-      context.bindTexture(context.TEXTURE_2D, front);
+      context.bindTexture(context.TEXTURE_2D, front?.picture ?? null);
+      context.uniform2f(uniform(shape, "uAside"), ...(front?.aside ?? [0, 0]));
       context.uniform1i(uniform(shape, "uFront"), 1);
       context.uniform1i(uniform(shape, "uKnown"), front ? 1 : 0);
       context.drawArrays(context.TRIANGLES, 0, 3);
@@ -249,7 +272,11 @@ export function makeStormOutline(context: WebGL2RenderingContext): StormOutline 
       context.uniform1f(uniform(light, "uShown"), moment.shown);
       context.uniform1f(uniform(light, "uLap"), moment.lap);
       context.uniform1f(uniform(light, "uPulse"), moment.pulse);
+      // No further out than the shape is blurred, three times BLUR, is there any light.
+      context.enable(context.SCISSOR_TEST);
+      context.scissor(...pointsWithin(within, width, height, Math.ceil((3 * BLUR + 1) * PAGE_PX * (width / across))));
       context.drawArrays(context.TRIANGLES, 0, 3);
+      context.disable(context.SCISSOR_TEST);
       context.bindTexture(context.TEXTURE_2D, null);
     },
 

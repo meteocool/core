@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { apply, invert, multiply } from "../../src/layers/cellVolumeLayer";
-import { deepOf, turned, TURNS, wovenScale } from "../../src/layers/rayWeave";
+import { asideOf, deepOf, turned, TURNS, wovenScale } from "../../src/layers/rayWeave";
 
 /** A lens looking down the y axis from a place, with the world's z up, as deep as `far`. */
 function lens(eye: readonly [number, number, number], near: number, far: number): Float64Array {
@@ -31,6 +31,15 @@ test("a ray of the small picture is the one through its own point of the whole o
     near(ax / aw, bx / bw);
     near(ay / aw, by / bw);
     near(az / aw, bz / bw);
+  }
+});
+
+test("a ray's point of the small picture is that far aside of where it is in the whole one", () => {
+  const [width, height] = [8, 6];
+  for (const turn of TURNS) {
+    const [across, up] = asideOf(turn, width, height);
+    near((3 + 0.5) / width + across, (2 * 3 + turn[0] + 0.5) / (2 * width));
+    near((4 + 0.5) / height + up, (2 * 4 + turn[1] + 0.5) / (2 * height));
   }
 });
 

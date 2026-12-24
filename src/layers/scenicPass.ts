@@ -32,8 +32,8 @@ import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRec
 import { makeCloudShadows } from "./cloudShadow";
 import { makeEyePass, type EyePass } from "./eyePass";
 import { makeNightPass, type NightPass } from "./nightPass";
-import { makeRayWeave, wayKmOf, wovenScale } from "./rayWeave";
-import { makeStormOutline, type StormOutline } from "./stormOutline";
+import { asideOf, makeRayWeave, wayKmOf, wovenScale } from "./rayWeave";
+import { makeStormOutline, pointsWithin, type Front, type StormOutline, type Within } from "./stormOutline";
 import { makeSunRays, type SunRays } from "./sunRays";
 import { VERTICAL_SCALE } from "./terrain";
 import { makeWetGround } from "./wetGround";
@@ -290,7 +290,8 @@ void main() {
   }
   // Told in clip space's w, which grows evenly along the ray.
   float edgeW = (uForward * vec4(origin + direction * (edge - more / kmPerT), 1.0)).w;
-  way = vec4(wayKept(edgeW * uWayKm) * alpha, alpha, 0.0, alpha);
+  float kept = wayKept(edgeW * uWayKm) * alpha;
+  way = vec4(kept, kept, 0.0, alpha);
 }`;
 
 /*
@@ -683,7 +684,7 @@ ${CORE_FRONT_GLSL}
  * end. With none met, all of it is in front.
  */
 vec4 storm = vec4(0.0);
-float stormWay = 0.0, stormFront = 0.0;
+float stormWay = 0.0, stormSeen = 0.0, stormFront = 0.0;
 // Nearer than this, as wayKept has it, cloud is in front of the core of a storm seen through: how much is kept beside how far off it is.
 float frontAt = 0.0;
 vec2 meets = vec2(1e9, 2e9);
@@ -1319,6 +1320,7 @@ void main() {
       // Weighed by its opacity, which it has beside it; right at the eye where it is the cockpit (cockpitMask.ts), or where nobody can say.
       vec4 far = texelFetch(uBeforeWay, ivec2(gl_FragCoord.xy), 0);
       stormWay = far.r;
+      stormSeen = far.g;
       stormFront = far.b;
       float km = uWayKm > 0.0 && far.a > 0.0 ? wayOf(min(far.r / far.a, 1.0)) : 0.0;
       if (km <= 0.0 && storm.a >= 1.0 - ${HIDDEN_GLSL}) discard;
@@ -1654,8 +1656,9 @@ void main() {
   }
   colour = nearer.paint + (1.0 - nearer.paint.a) * (storm + (1.0 - storm.a) * beyond.paint);
   float waySum = nearer.way + (1.0 - nearer.paint.a) * (stormWay + (1.0 - storm.a) * beyond.way);
+  float seenSum = nearer.way + (1.0 - nearer.paint.a) * (stormSeen + (1.0 - storm.a) * beyond.way);
   float frontSum = nearer.front + (1.0 - nearer.paint.a) * (stormFront + (1.0 - storm.a) * beyond.front);
-  way = vec4(waySum, colour.a, frontSum, colour.a);
+  way = vec4(waySum, seenSum, frontSum, colour.a);
   // Where the deck is as good as opaque, what is left of it is cloud like the last of it.
   if (deckHides() > 0.985) {
     way /= colour.a;
@@ -1686,9 +1689,6 @@ function link(context: WebGL2RenderingContext, vertex: string, fragment: string)
   return program;
 }
 
-/** Where each volume holds echo of a floor or more: a pass over its voxels, kept while the floor stays, which is as long as one storm is looked into. */
-const strongParts = new WeakMap<Pick<Cutaway, "header" | "voxels">, { low: number; part: BoxPart | null }>();
-
 /**
  * The part of a storm's box its core is marched in: what holds any echo of
  * `low` dBZ or more, is its own to draw (`drawnPart`), and is within
@@ -1699,15 +1699,10 @@ const strongParts = new WeakMap<Pick<Cutaway, "header" | "voxels">, { low: numbe
 export function coreBox(
   cutaway: Pick<Cutaway, "header" | "voxels" | "extentM">, low: number, at: readonly [number, number], reachKm: number,
 ): BoxPart | null {
-  let known = strongParts.get(cutaway);
-  if (known?.low !== low) {
-    const echo = echoPart(cutaway, low);
-    known = { low, part: echo && overlap(drawnPart(cutaway.header), echo) };
-    strongParts.set(cutaway, known);
-  }
-  if (!known.part) return null;
+  const echo = echoPart(cutaway, low);
+  if (!echo) return null;
   const [across, along] = [(reachKm * 1000) / cutaway.extentM[0], (reachKm * 1000) / cutaway.extentM[1]];
-  const box = overlap(known.part, { min: [at[0] - across, at[1] - along, 0], max: [at[0] + across, at[1] + along, 1] });
+  const box = overlap(overlap(drawnPart(cutaway.header), echo), { min: [at[0] - across, at[1] - along, 0], max: [at[0] + across, at[1] + along, 1] });
   return box.min.every((least, axis) => least < box.max[axis]) ? box : null;
 }
 
@@ -1770,17 +1765,24 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   /** Whether the clouds are being drawn into that picture now: between `begin` and `end`. */
   let begun = false;
   /**
-   * A second picture of that size, with the same depths under it, for the
+   * A second picture, of all of that one's rays where only a quarter of them
+   * are drawn at a time, with the map's depths under it as well, for the
    * cores of a storm seen through; `false` once a machine has refused it,
    * and they are drawn straight into the clouds' own.
    */
-  let over: { framebuffer: WebGLFramebuffer; picture: WebGLTexture; way: WebGLTexture | null } | false | null = null;
+  let over: {
+    framebuffer: WebGLFramebuffer; picture: WebGLTexture; way: WebGLTexture | null; depth: WebGLRenderbuffer; width: number; height: number;
+  } | false | null = null;
   /** What one of clip space's w is worth in the picture begun, km; 0 where it does not say how far off its clouds are. */
   let begunKm = 0;
+  /** And how far aside of its points its rays are (`asideOf`). */
+  let begunAside: [number, number] = [0, 0];
   /** The map's size, while a frame's cores wait in that picture to be laid over it; see `layCoresLate`. */
-  let waiting: { width: number; height: number; round: Surround; pickedAt: number; front: WebGLTexture | null } | null = null;
+  let waiting: { width: number; height: number; round: Surround; within: Within; pickedAt: number; front: Front | null } | null = null;
   /** The light round them, made the first time there are any, null on a machine that will not have it; and who asks for less motion. */
   let outline: StormOutline | null | undefined;
+  /** Whether what a storm seen through is drawn with has been made ready; see `ready`. */
+  let readied = false;
   /** What its pulse runs round, as last drawn, of the storm picked when. */
   let ran: { round: Surround; at: number; pickedAt: number } | null = null;
   const still = typeof matchMedia === "undefined" ? null : matchMedia("(prefers-reduced-motion: reduce)");
@@ -1808,13 +1810,17 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   /** The eye that adapts to what it sees (eyePass.ts), made the first time a flight has it. */
   let eye: EyePass | null = null;
 
-  function drop(): void {
+  function dropOver(): void {
     if (over) {
       context.deleteFramebuffer(over.framebuffer);
       context.deleteTexture(over.picture);
       if (over.way) context.deleteTexture(over.way);
+      context.deleteRenderbuffer(over.depth);
     }
     over = null;
+  }
+
+  function drop(): void {
     if (sofar) context.deleteTexture(sofar);
     sofar = null;
     if (sofarWay) context.deleteTexture(sofarWay);
@@ -1874,6 +1880,15 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     return picture;
   }
 
+  /** A depth buffer of the map's own kind, for the map's depths to be copied into. */
+  function depthOf(width: number, height: number): WebGLRenderbuffer {
+    const depth = context.createRenderbuffer()!;
+    context.bindRenderbuffer(context.RENDERBUFFER, depth);
+    context.renderbufferStorage(context.RENDERBUFFER, context.DEPTH24_STENCIL8, width, height);
+    context.bindRenderbuffer(context.RENDERBUFFER, null);
+    return depth;
+  }
+
   /** A framebuffer of a picture over a depth buffer; null where this machine will not have it. */
   function framed(picture: WebGLTexture, depth: WebGLRenderbuffer): WebGLFramebuffer | null {
     const framebuffer = context.createFramebuffer()!;
@@ -1892,10 +1907,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     if (aside && aside.width === width && aside.height === height && !!aside.way === withWay) return aside;
     drop();
     const picture = pictureOf(width, height);
-    const depth = context.createRenderbuffer()!;
-    context.bindRenderbuffer(context.RENDERBUFFER, depth);
-    context.renderbufferStorage(context.RENDERBUFFER, context.DEPTH24_STENCIL8, width, height);
-    context.bindRenderbuffer(context.RENDERBUFFER, null);
+    const depth = depthOf(width, height);
     const framebuffer = framed(picture, depth);
     tried = false;
     if (!framebuffer) {
@@ -1950,21 +1962,47 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     return apart;
   }
 
-  /** The cores' own picture over the clouds' depths, made the first time it is wanted; null where there is to be none. */
-  function overFor(apart: { depth: WebGLRenderbuffer; width: number; height: number }): WebGLFramebuffer | null {
+  /** The cores' own picture, with the map's depths in it, made or made again for its size; null where there is to be none. */
+  function overFor(mapWidth: number, mapHeight: number, width: number, height: number) {
+    // A machine that would not have the clouds' picture will not have this one, which is made of the same.
+    if (over === false || aside === false) return null;
+    if (over && (over.width !== width || over.height !== height)) dropOver();
+    const fresh = over === null;
     if (over === null) {
-      const picture = pictureOf(apart.width, apart.height);
-      const framebuffer = framed(picture, apart.depth);
-      if (!framebuffer) context.deleteTexture(picture);
-      over = framebuffer ? { framebuffer, picture, way: weave.possible() ? weave.wayOnto(framebuffer, apart.width, apart.height) : null } : false;
+      const picture = pictureOf(width, height);
+      const depth = depthOf(width, height);
+      const framebuffer = framed(picture, depth);
+      if (!framebuffer) {
+        context.deleteTexture(picture);
+        context.deleteRenderbuffer(depth);
+        over = false;
+        return null;
+      }
+      over = { framebuffer, picture, way: weave.possible() ? weave.wayOnto(framebuffer, width, height) : null, depth, width, height };
     }
-    return over ? over.framebuffer : null;
+    context.bindFramebuffer(context.READ_FRAMEBUFFER, null);
+    context.bindFramebuffer(context.DRAW_FRAMEBUFFER, over.framebuffer);
+    context.disable(context.SCISSOR_TEST);
+    context.blitFramebuffer(0, 0, mapWidth, mapHeight, 0, 0, width, height, context.DEPTH_BUFFER_BIT, context.NEAREST);
+    // Asked as of the clouds' own (`asideWithDepths`), and only where there has been none: the answer
+    // is waited for until the graphics card has done all it was given, on the frame a storm is picked.
+    if (fresh && aside === null && context.getError() !== context.NO_ERROR) {
+      context.bindFramebuffer(context.FRAMEBUFFER, null);
+      dropOver();
+      over = false;
+      return null;
+    }
+    return over;
   }
 
-  /** Stretch a picture over the map: the ground has had its say in it already. */
-  function lay(picture: WebGLTexture, mapWidth: number, mapHeight: number): void {
+  /** Stretch a picture over the map, or the part of it there is anything in: the ground has had its say in it already. */
+  function lay(picture: WebGLTexture, mapWidth: number, mapHeight: number, within: Within | null = null): void {
     context.bindFramebuffer(context.FRAMEBUFFER, null);
     context.viewport(0, 0, mapWidth, mapHeight);
+    if (within) {
+      context.enable(context.SCISSOR_TEST);
+      context.scissor(...pointsWithin(within, mapWidth, mapHeight, 0));
+    }
     context.disable(context.DEPTH_TEST);
     context.useProgram(layProgram);
     context.activeTexture(context.TEXTURE0);
@@ -1972,12 +2010,48 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     context.uniform1i(layPictureAt, 0);
     context.drawArrays(context.TRIANGLES, 0, 3);
     context.bindTexture(context.TEXTURE_2D, null);
+    if (within) context.disable(context.SCISSOR_TEST);
+  }
+
+  /**
+   * What a storm seen through is drawn with, made before there is one: made
+   * the moment a storm is picked, the flight stood still while the graphics
+   * card built it. Drawn with once, where nothing comes of it, since a card
+   * builds the last of a shader only for a draw. While the first clouds are
+   * drawn, whose own shader takes far longer.
+   */
+  function ready(apart: { framebuffer: WebGLFramebuffer; picture: WebGLTexture; width: number; height: number }, mapWidth: number, mapHeight: number): void {
+    if (readied) return;
+    readied = true;
+    coreProgram ??= link(context, LAY_VERTEX, CORE_FRAGMENT);
+    context.useProgram(coreProgram);
+    context.uniform1i(context.getUniformLocation(coreProgram, "uRamp"), 1);
+    context.uniform1i(context.getUniformLocation(coreProgram, "uVolume"), 0);
+    context.activeTexture(context.TEXTURE1);
+    context.bindTexture(context.TEXTURE_2D, null);
+    context.activeTexture(context.TEXTURE0);
+    context.bindTexture(context.TEXTURE_3D, noiseTexture());
+    context.bindFramebuffer(context.FRAMEBUFFER, apart.framebuffer);
+    context.viewport(0, 0, apart.width, apart.height);
+    context.enable(context.DEPTH_TEST);
+    // As the cores are blended: that is built into it too.
+    context.enable(context.BLEND);
+    context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
+    context.enable(context.SCISSOR_TEST);
+    context.scissor(0, 0, 1, 1);
+    // With its box and its matrices nought, every ray misses.
+    context.drawArrays(context.TRIANGLES, 0, 3);
+    context.disable(context.SCISSOR_TEST);
+    context.disable(context.DEPTH_TEST);
+    context.bindTexture(context.TEXTURE_3D, null);
+    if (outline === undefined) outline = makeStormOutline(context);
+    outline?.draw(apart.picture, null, [0.5, 0.5, 1, 1], [0, 0, 0, 0], mapWidth, mapHeight, { shown: 1e-6, lap: 0, pulse: 0, moving: false });
   }
 
   /** The cores that are waiting, over the map: from wherever in the frame, so with nothing taken as set. */
   const layWaiting = () => {
     if (!waiting || !over) return;
-    const { width, height, round, pickedAt, front } = waiting;
+    const { width, height, round, within, pickedAt, front } = waiting;
     waiting = null;
     context.disable(context.SCISSOR_TEST);
     context.disable(context.STENCIL_TEST);
@@ -1985,11 +2059,11 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     context.colorMask(true, true, true, true);
     context.enable(context.BLEND);
     context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
-    lay(over.picture, width, height);
+    lay(over.picture, width, height, within);
     if (outline === undefined) outline = makeStormOutline(context);
     if (!outline) return;
     const moment = outlineAt((performance.now() - pickedAt) / 1000, still?.matches ?? false);
-    outline.draw(over.picture, front, round, width, height, moment);
+    outline.draw(over.picture, front, round, within, width, height, moment);
     if (moment.moving) map?.triggerRepaint();
   };
   layLate = layWaiting;
@@ -2054,9 +2128,9 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.drawArrays(context.TRIANGLES, 0, 3);
     },
 
-    begin(mapWidth, mapHeight, scale, main, whole = false) {
+    begin(mapWidth, mapHeight, scale, main) {
       // Every fourth ray of the same picture, where that will do: half as many points each way.
-      weaving = main !== null && !whole && get(flightSettings).reuseClouds && weave.possible();
+      weaving = main !== null && get(flightSettings).reuseClouds && weave.possible();
       // How far off the clouds are is kept beside them, woven or not: the deck is laid among them by it.
       const apart = asideWithDepths(mapWidth, mapHeight, weaving ? wovenScale(scale) : scale, weaving ? weave.turn() : null, main !== null && weave.possible());
       if (!apart) return null;
@@ -2072,6 +2146,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.clear(context.COLOR_BUFFER_BIT);
       begun = true;
       begunKm = main && apart.way ? wayKmOf(main) : 0;
+      begunAside = woven ? asideOf(woven.turn, width, height) : [0, 0];
       return { width, height, woven, wayKm: begunKm, ground: apart.ground?.texture ?? null };
     },
 
@@ -2086,6 +2161,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         rays.draw(whole, aside.depth, aside.width, aside.height, mapWidth, mapHeight, sunMain);
       }
       sunMain = null;
+      ready(aside, mapWidth, mapHeight);
       if (!asked) layWaiting();
     },
 
@@ -2106,10 +2182,11 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       // over more than the clouds, or right after them (`end`). Straight
       // onto the map is many times the pixels.
       const among = begun && aside ? aside : null;
-      const apart = among ?? asideWithDepths(mapWidth, mapHeight, scale);
-      const own = apart && overFor(apart);
-      const { width, height } = own ? apart! : among ?? { width: mapWidth, height: mapHeight };
-      context.bindFramebuffer(context.FRAMEBUFFER, own || (among ? among.framebuffer : null));
+      const each = among && weaving ? 2 : 1;
+      const own = overFor(mapWidth, mapHeight,
+        among ? among.width * each : Math.max(1, Math.ceil(mapWidth * scale)), among ? among.height * each : Math.max(1, Math.ceil(mapHeight * scale)));
+      const { width, height } = own ?? among ?? { width: mapWidth, height: mapHeight };
+      context.bindFramebuffer(context.FRAMEBUFFER, own ? own.framebuffer : among ? among.framebuffer : null);
       context.viewport(0, 0, width, height);
       if (own) {
         context.disable(context.SCISSOR_TEST);
@@ -2139,6 +2216,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.activeTexture(context.TEXTURE0);
       context.enable(context.SCISSOR_TEST);
       const outer: Array<[number, number]> = [];
+      const within: [number, number, number, number] = [1, 1, 0, 0];
       for (const { cutaway, texture, forward, inverse, at: where, steps, weight, part } of cores) {
         const { header, extentM } = cutaway;
         // A cloud drawn over part of its tile has its core there alone: the rest is its finer tiles'.
@@ -2155,6 +2233,10 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
           if (w > 0) outer.push([0.5 + x / w / 2, 0.5 + y / w / 2]);
         }
         context.scissor(rect[0], rect[1], rect[2], rect[3]);
+        within[0] = Math.min(within[0], rect[0] / width);
+        within[1] = Math.min(within[1], rect[1] / height);
+        within[2] = Math.max(within[2], (rect[0] + rect[2]) / width);
+        within[3] = Math.max(within[3], (rect[1] + rect[3]) / height);
         context.bindTexture(context.TEXTURE_3D, texture);
         context.uniformMatrix4fv(at("uForward"), false, new Float32Array(forward));
         context.uniformMatrix4fv(at("uInverse"), false, new Float32Array(inverse));
@@ -2172,15 +2254,15 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (!own) return null;
       // Back to where the clouds are drawn, for what the layer does next.
       context.bindFramebuffer(context.FRAMEBUFFER, among ? among.framebuffer : null);
-      if (!among) context.viewport(0, 0, mapWidth, mapHeight);
+      context.viewport(0, 0, among ? among.width : mapWidth, among ? among.height : mapHeight);
       context.disable(context.SCISSOR_TEST);
       const now = performance.now();
       const is = surround(outer);
       // Nothing of it in the picture: nothing to lay.
       if (!is) return null;
-      const way = among?.way && begunKm > 0 && over ? over.way : null;
+      const way = among?.way && begunKm > 0 ? own.way : null;
       ran = { round: ran?.pickedAt === pickedAt ? followed(ran.round, is, (now - ran.at) / 1000) : is, at: now, pickedAt };
-      waiting = { width: mapWidth, height: mapHeight, round: ran.round, pickedAt, front: way && among ? among.way : null };
+      waiting = { width: mapWidth, height: mapHeight, round: ran.round, within, pickedAt, front: way && among?.way ? { picture: among.way, aside: begunAside } : null };
       if (!asked && !among) layWaiting();
       return way;
     },
@@ -2397,6 +2479,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       eye?.dispose();
       outline?.dispose();
       weave.dispose();
+      dropOver();
       drop();
       context.deleteProgram(sunProgram);
       context.deleteProgram(layProgram);

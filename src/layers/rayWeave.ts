@@ -65,8 +65,8 @@ void main() {
       vec4 ray = texelFetch(uNow, by, 0);
       least = min(least, ray);
       most = max(most, ray);
-      vec2 far = texelFetch(uWay, by, 0).rg;
-      if (far.g > 0.1) way = min(way, far.r / far.g);
+      vec2 far = texelFetch(uWay, by, 0).ga;
+      if (far.y > 0.1) way = min(way, far.x / far.y);
     }
   }
   // With nothing kept, what this frame's rays are between them.
@@ -82,10 +82,15 @@ void main() {
   colour = fresh ? mix(kept, colour, ${FRESH}) : kept;
 }`;
 
-/** The same view, looking half a point of the whole picture aside: what one ray of each two by two is drawn with. */
+/** How far aside of the points of a picture `width` by `height` the rays of a turn are, 0 to 1 across it and up it: half a point of the whole one. */
+export const asideOf = (turn: readonly [number, number], width: number, height: number): [number, number] =>
+  [(turn[0] - 0.5) / (2 * width), (turn[1] - 0.5) / (2 * height)];
+
+/** The same view, looking that far aside: what one ray of each two by two is drawn with. */
 export function turned(main: Mat4, turn: readonly [number, number], width: number, height: number): Float64Array {
   const out = new Float64Array(main);
-  const aside = [(turn[0] - 0.5) / width, (turn[1] - 0.5) / height];
+  // Clip space is two across.
+  const aside = asideOf(turn, width, height).map((share) => 2 * share);
   for (let c = 0; c < 4; c += 1) {
     for (let r = 0; r < 2; r += 1) out[c * 4 + r] -= aside[r] * main[c * 4 + 3];
   }
@@ -157,7 +162,8 @@ export function makeRayWeave(context: WebGL2RenderingContext): RayWeave {
 
     wayOnto(framebuffer, width, height) {
       // With an opacity of its own, as the picture beside it: clouds laid under each other are weighed by what the picture has already.
-      const way = texture(width, height, context.NEAREST);
+      // Smoothed for the light round a storm (stormOutline.ts); everything else reads its points one by one.
+      const way = texture(width, height, context.LINEAR);
       context.bindFramebuffer(context.FRAMEBUFFER, framebuffer);
       context.framebufferTexture2D(context.FRAMEBUFFER, context.COLOR_ATTACHMENT1, context.TEXTURE_2D, way, 0);
       context.drawBuffers([context.COLOR_ATTACHMENT0, context.COLOR_ATTACHMENT1]);

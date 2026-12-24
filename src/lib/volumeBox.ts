@@ -45,30 +45,50 @@ export interface BoxPart {
  * storm's top, and the empty part of a tile at the edge of a storm.
  */
 export function echoPart(cutaway: Pick<Cutaway, "header" | "voxels">, dbzLow: number): BoxPart | null {
-  const { header, voxels } = cutaway;
+  const { header } = cutaway;
   const { nx, ny, nz } = header;
   const floor = Math.ceil((dbzLow - header.dbz_floor) * header.dbz_scale);
-  let [x0, y0, z0, x1, y1, z1] = [nx, ny, nz, -1, -1, -1];
-  let at = 0;
-  for (let z = 0; z < nz; z += 1) {
-    for (let y = 0; y < ny; y += 1) {
-      for (let x = 0; x < nx; x += 1, at += 2) {
-        if (voxels[at] < floor || voxels[at + 1] === 0) continue;
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-        if (z < z0) z0 = z;
-        if (z > z1) z1 = z;
-      }
-    }
-  }
+  const strong = (most: number) => most >= Math.max(floor, 0);
+  const [[x0, x1], [y0, y1], [z0, z1]] = slicesOf(cutaway).map((slices) => [slices.findIndex(strong), slices.findLastIndex(strong)]);
   if (x1 < 0) return null;
   const fraction = (index: number, size: number) => Math.min(Math.max(index / size, 0), 1);
   return {
     min: [fraction(x0 - 1, nx), fraction(y0 - 1, ny), fraction(z0 - 1, nz)],
     max: [fraction(x1 + 2, nx), fraction(y1 + 2, ny), fraction(z1 + 2, nz)],
   };
+}
+
+/** What `slicesOf` has worked out, by the voxels it did it from. */
+const sliced = new WeakMap<Cutaway["voxels"], [Int16Array, Int16Array, Int16Array]>();
+
+/**
+ * The strongest echo any radar saw in each slice of a volume, across, along
+ * and up, as its bytes keep it: -1 in a slice none saw. A box round what is
+ * as strong as a floor goes from the first slice that has any to the last,
+ * for every floor there is, so the voxels are gone over once and not again
+ * for each: they are a million, and a storm looked into is dozens of volumes.
+ */
+function slicesOf({ header: { nx, ny, nz }, voxels }: Pick<Cutaway, "header" | "voxels">): [Int16Array, Int16Array, Int16Array] {
+  const known = sliced.get(voxels);
+  if (known) return known;
+  const across = new Int16Array(nx).fill(-1), along = new Int16Array(ny).fill(-1), up = new Int16Array(nz).fill(-1);
+  let at = 0;
+  for (let z = 0; z < nz; z += 1) {
+    for (let y = 0; y < ny; y += 1) {
+      let most = -1;
+      for (let x = 0; x < nx; x += 1, at += 2) {
+        if (voxels[at + 1] === 0) continue;
+        const echo = voxels[at];
+        if (echo > most) most = echo;
+        if (echo > across[x]) across[x] = echo;
+      }
+      if (most > along[y]) along[y] = most;
+      if (most > up[z]) up[z] = most;
+    }
+  }
+  const slices: [Int16Array, Int16Array, Int16Array] = [across, along, up];
+  sliced.set(voxels, slices);
+  return slices;
 }
 
 /**

@@ -675,14 +675,15 @@ const OWN_CLOUD_KM = "5.0";
 /**
  * Nearer than how far off, as `wayKept` has it, cloud is in front of the storm
  * a flight sees through, at one point of the picture: by the cores' own
- * picture, as large, of how far off the cloud they stand in begins
- * (scenicPass.ts). 0 where there is none.
+ * picture, of all the rays also where this one is of every fourth (uWeave),
+ * of how far off the cloud they stand in begins (scenicPass.ts). 0 where
+ * there is none.
  */
 export const CORE_FRONT_GLSL = `uniform sampler2D uCoreWay;
 uniform bool uCored;
 float coreFront() {
   if (!uCored) return 0.0;
-  vec4 core = texelFetch(uCoreWay, ivec2(gl_FragCoord.xy), 0);
+  vec4 core = texelFetch(uCoreWay, ivec2(gl_FragCoord.xy) * int(uWeave.z) + ivec2(uWeave.xy), 0);
   return core.a > 0.0 ? wayKept(wayOf(min(core.r / core.a, 1.0)) - ${OWN_CLOUD_KM}) : 0.0;
 }`;
 
@@ -699,8 +700,11 @@ const WEAVE_GLSL = `#define WOVEN 1
  * Where this picture is one of four that are woven into one of twice its
  * size (layers/rayWeave.ts): which of each two by two points of that one its
  * own are, and how many of them go to one of its own each way, 1 for none of
- * this. And how far off the cloud of each is, for the next picture to know
- * where it has gone: weighed by its opacity, with that beside it.
+ * this. And how far off the cloud of each is, weighed by its opacity, with
+ * that beside it: twice over. Once for whoever lays something among the clouds
+ * (the satellite's deck), and there a storm peeled and the face of a cut are
+ * right at the eye, for nothing to be laid over them. And once as it is
+ * (seenAlong), for the next picture to know where it has gone.
  */
 uniform vec3 uWeave;
 uniform float uWayKm;      // what one of clip space's w is worth, km
@@ -713,9 +717,12 @@ uniform sampler2D uBefore;
 uniform bool uNearFirst;
 layout(location = 1) out vec4 fragWay;
 float wayAlong = 0.0, waySum = 0.0;
+float seenAlong = 0.0, seenSum = 0.0;
 // How much of it is well in front of the core of a storm a flight sees through (stormOutline.ts), and nearer than what that is.
 float frontSum = 0.0, frontAt = 0.0;
 ${WEAVE_WAY_GLSL}
+/** How far off a point of the cube is, as a byte keeps it. */
+float wayTo(vec3 p) { return wayKept((uForward * vec4(p, 1.0)).w * uWayKm); }
 ${CORE_FRONT_GLSL}`;
 
 const fragment = (sky: string): string => `#version 300 es
@@ -863,6 +870,7 @@ float weighed(float alpha) {
 
 void lay(vec3 colour, float alpha) {
 ${isWoven(sky) ? `  waySum += (1.0 - accumulated.a) * alpha * wayAlong;
+  seenSum += (1.0 - accumulated.a) * alpha * seenAlong;
   if (wayAlong < frontAt) frontSum += (1.0 - accumulated.a) * alpha;` : ""}
   accumulated.rgb += (1.0 - accumulated.a) * colour * alpha;
   accumulated.a += (1.0 - accumulated.a) * alpha;
@@ -898,6 +906,9 @@ void marchMedium(vec3 origin, vec3 direction, float near, float far, bool cutFac
       gl_FragDepth = depthOf(p);
       wrote = true;
     }
+#ifdef WOVEN
+    seenAlong = wayTo(p);
+#endif
 
     vec3 colour = colourAt(p, field.x);
     float alpha;
@@ -972,6 +983,9 @@ void layShell(float level, vec3 p, vec3 light, vec3 toEye, float step, bool with
     gl_FragDepth = depthOf(p);
     wrote = true;
   }
+#ifdef WOVEN
+  seenAlong = wayTo(p);
+#endif
   vec3 normal = shellNormal(p, step);
   // Lit from the side as the cloud is, and a little from the eye, so a
   // face turned from the light still has a shape. From within, a shell is
@@ -1177,6 +1191,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     if (alpha > 0.002) {
       gl_FragDepth = depthOf(p);
       wrote = true;
+      seenAlong = wayTo(p);
       lay(colourAt(p, field.x) * 1.12, alpha);
     }
     t += dt;
@@ -1212,7 +1227,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     vec3 p = origin + direction * t;
     vec2 field = sampleField(p);
     rayKm = t * kmPerT;
-    wayAlong = wayKept((deep + deepens * t) * uWayKm);
+    wayAlong = seenAlong = wayKept((deep + deepens * t) * uWayKm);
     // The sky is asked in one place, for a long step and a short one alike. A graphics card works neighbouring rays
     // through the shader together, and all of them through whatever any one of them runs: asked in two places, the
     // rays at a cloud's edge, some looking and some drawing, each waited out both. The long steps keep each ray's
@@ -1328,12 +1343,15 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
         gl_FragDepth = depthOf(p);
         wrote = true;
       }
+#ifdef WOVEN
+      seenAlong = wayTo(p);
+#endif
       lay(colourAt(p, field.x) * 1.12, alpha);
       continue;
     }
     rayKm = t * stepKm / dt;
 #ifdef WOVEN
-    wayAlong = wayKept((deep + deepens * t) * uWayKm);
+    wayAlong = seenAlong = wayKept((deep + deepens * t) * uWayKm);
 #endif
     float density = skyDensity(p, field);
     if (density <= 0.002) continue;
@@ -1442,7 +1460,7 @@ void main() {
   // open is drawn fainter whole, so the map says which storms have a picture.
   fragColour = accumulated * uDim;
 #ifdef WOVEN
-  fragWay = vec4(waySum, accumulated.a, frontSum, accumulated.a) * uDim;
+  fragWay = vec4(waySum, seenSum, frontSum, accumulated.a) * uDim;
 #endif
 }`;
 
@@ -2033,9 +2051,8 @@ export interface ScenicPass {
    * with (`main`), by a sky that can, it may have only every fourth ray of
    * them drawn, others each time, and the rest taken from the pictures before
    * (layers/rayWeave.ts): then what to draw them with instead, and which rays.
-   * Not where it is told to draw all of them (`whole`).
    */
-  begin(mapWidth: number, mapHeight: number, scale: number, main: Mat4 | null, whole?: boolean): CloudPicture | null;
+  begin(mapWidth: number, mapHeight: number, scale: number, main: Mat4 | null): CloudPicture | null;
   /** Lay that picture over the map, which is drawn onto again after. */
   end(mapWidth: number, mapHeight: number): void;
   /** Last of the frame, clouds or none: the whole picture exposed again for what the eye sees (layers/eyePass.ts). */
@@ -2051,7 +2068,9 @@ export interface ScenicPass {
    * the cloud the cores stand in begins, as `fragWay` says it, for the clouds
    * to say what of them is in front (`CORE_FRONT_GLSL`), null where this machine cannot, and the
    * light is there regardless. Where there is no such picture, as small as
-   * one (`scale`), after the clouds.
+   * one (`scale`), after the clouds. All of its rays every time, also where
+   * the clouds have only every fourth of theirs drawn: the cores' own
+   * matrices are those of the whole picture.
    */
   drawCores(
     cores: readonly StormCore[], low: number, reachKm: number, ramp: WebGLTexture,
@@ -3596,8 +3615,7 @@ export function makeCloudsLayer(
       const [mapWidth, mapHeight] = [context.drawingBufferWidth, context.drawingBufferHeight];
       // A scenic sky is drawn aside, smaller, and laid over the map after; see `ScenicPass`.
       const apart = !hidden && scenicPass && program === scenicProgram && (style === "sky" || style === "tinted")
-        // A storm looked into is a picture of all its rays, over one of the same size.
-        ? scenicPass.begin(mapWidth, mapHeight, scenicScale, uniformOf(context, program, "uWeave") === null ? null : whole, inspection !== null)
+        ? scenicPass.begin(mapWidth, mapHeight, scenicScale, uniformOf(context, program, "uWeave") === null ? null : whole)
         : null;
       const woven = apart?.woven ?? null;
       const main = woven?.main ?? whole;
@@ -3682,16 +3700,20 @@ export function makeCloudsLayer(
        * Seen through, a storm's clouds are drawn as the rest, and their cores
        * laid over them all by the pass, from a picture of their own. That is
        * drawn before the clouds where they have one too, for them to say what
-       * of them is in front of it; onto the map itself, after them.
+       * of them is in front of it; onto the map itself, after them. And with
+       * all of its rays, though the clouds may have every fourth of theirs:
+       * a core costs a lookup a step, and its steps are not spread (`woven`).
        */
       const drawCores = (): WebGLTexture | null => {
         if (!scenicPass || inspection?.style !== null) return null;
         const cores: StormCore[] = [];
         for (const { key, cloud, box, corners, part, model, weight, forward, rect } of farFirst) {
-          const inverse = rect && isLooked(key, model, box) ? invert(forward) : null;
+          if (!rect || !isLooked(key, model, box)) continue;
+          const wholly = woven ? multiply(whole, model) : forward;
+          const inverse = invert(wholly);
           if (!inverse || cutsOf(key, cloud, model, box).cuts.some((cut) => cutAway(corners, cut))) continue;
           cores.push({
-            cutaway: cloud.cutaway, texture: cloud.texture!, forward, inverse, steps: cloud.steps * (hidden ? 0.5 : detail), weight,
+            cutaway: cloud.cutaway, texture: cloud.texture!, forward: wholly, inverse, steps: cloud.steps * (hidden ? 0.5 : detail), weight,
             at: [(inspectPoint![0] - model[12]) / model[0], (inspectPoint![1] - model[13]) / model[5]],
             ...(part ? { part } : {}),
           });

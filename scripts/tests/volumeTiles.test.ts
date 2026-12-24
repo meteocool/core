@@ -139,6 +139,29 @@ test("a box is marched only where it holds echo, a voxel wider", () => {
   assert.equal(echoPart({ header, voxels: new Uint8Array(nx * ny * nz * 2) }, 20), null);
 });
 
+test("a box round the echo is as tight at every floor, asked in any order", () => {
+  const [nx, ny, nz] = [7, 6, 5];
+  const voxels = new Uint8Array(nx * ny * nz * 2);
+  // Any echo at all, seen or not, the same each time.
+  let seed = 7;
+  const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let at = 0; at < voxels.length; at += 2) if (next() < 0.1) [voxels[at], voxels[at + 1]] = [Math.floor(next() * 200), next() < 0.7 ? 255 : 0];
+  const header = { nx, ny, nz, dbz_floor: -32, dbz_scale: 2 } as unknown as CutawayHeader;
+  for (const dbz of [40, 67, 20, -40, -32, 0, 55, 10, 70]) {
+    const held: number[][] = [];
+    for (let at = 0; at < voxels.length; at += 2) {
+      const i = at / 2;
+      if (voxels[at] / 2 - 32 >= dbz && voxels[at + 1] > 0) held.push([i % nx, Math.floor(i / nx) % ny, Math.floor(i / nx / ny)]);
+    }
+    const sizes = [nx, ny, nz];
+    const want = held.length === 0 ? null : {
+      min: sizes.map((size, axis) => Math.max(Math.min(...held.map((at) => at[axis])) - 1, 0) / size),
+      max: sizes.map((size, axis) => Math.min(Math.max(...held.map((at) => at[axis])) + 2, size) / size),
+    };
+    assert.deepEqual(echoPart({ header, voxels }, dbz), want, `${dbz} dBZ`);
+  }
+});
+
 test("echo near a tile's edge is marched up to the edge, never into the apron", () => {
   const cut = overlap({ min: [1 / 106, 1 / 106, 0], max: [105 / 106, 105 / 106, 1] }, { min: [0, 0.4, 0], max: [0.3, 1, 0.5] });
   assert.deepEqual(cut, { min: [1 / 106, 0.4, 0], max: [0.3, 105 / 106, 0.5] });

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { pointsWithin } from "../../src/layers/stormOutline.ts";
 import { followed, LAP_S, outlineAt, surround } from "../../src/lib/studio/flight/outline.ts";
 
 /** The light round a storm a flight sees through, in time (lib/studio/flight/outline.ts). */
@@ -34,6 +35,15 @@ test("over a paused flight it asks to be drawn for one lap and then rests", () =
 test("for a reader who asks for less motion it is there at once and nothing runs round it", () => {
   assert.deepEqual(outlineAt(0, true), { shown: 1, lap: 0, pulse: 0, moving: false });
   assert.deepEqual(outlineAt(100, true), outlineAt(0, true));
+});
+
+test("only the part of the picture a storm is in is drawn on, with room round it and never out of the picture", () => {
+  assert.deepEqual(pointsWithin([0.25, 0.5, 0.5, 0.75], 200, 100, 0), [50, 50, 50, 25]);
+  assert.deepEqual(pointsWithin([0.25, 0.5, 0.5, 0.75], 200, 100, 10), [40, 40, 70, 45]);
+  assert.deepEqual(pointsWithin([0, 0.9, 1, 1], 200, 100, 30), [0, 60, 200, 40]);
+  // Nothing of it in the picture.
+  const [, , wide, tall] = pointsWithin([1, 1, 0, 0], 200, 100, 0);
+  assert.deepEqual([wide, tall], [0, 0]);
 });
 
 test("the pulse runs round what the storm takes up of the picture, its far corners kept in bounds", () => {
