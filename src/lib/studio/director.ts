@@ -46,7 +46,7 @@ export interface FlightPose {
 type RouteSection = import("./flight/routeSection").RouteSection;
 
 /** The ways a flight looks into a storm; see `Stage.inspectStorm`. */
-export type InspectMode = "cut" | "peel" | "xray";
+export type InspectMode = "cut" | "peel" | "wind" | "xray";
 
 /** Where a flight's cut through a storm stands: a point, and the compass direction of the side taken away. */
 export interface FlightCut {
@@ -99,6 +99,8 @@ export interface FlightSupport {
   aircraftFiles: import("./flight/assets").AircraftFiles;
   destination: typeof import("./flight/geo").destination;
   distanceM: typeof import("./flight/geo").distanceM;
+  /** Which clouds get their wind while a storm is looked into by it; see flight/windView.ts. */
+  inWindReach: typeof import("./flight/windView").inWindReach;
   /** The sky of a flight with its clouds beginning so high, km, for the storm layer to draw the white cloud from; see flight/cloudscape.ts. */
   cloudscape: (baseKm: number) => string;
   /** Whether that sky's anvils are blown one way, and that way for storms that moved so far in a scan; see flight/cloudscape.ts. */
@@ -129,6 +131,8 @@ export interface StormTileInfo {
   tile: readonly number[] | null;
   /** The radars it was built from, by their codes; none where the list does not say. */
   sites?: readonly string[];
+  /** The radar its wind was measured by, by its code; null where no radar's wind reaches it, and none where the list does not say. */
+  velocitySite?: string | null;
 }
 
 /** What of the 3D map a scene is played onto, and flown over; Cells3DCapability is one. */
@@ -207,10 +211,15 @@ export interface Stage {
    * upright section plane, drawn where it stands, through `cut`'s point with
    * the side `facingDeg` points to taken away; `peel`ed towards its core in
    * the radar's colours, as far as `peel` (0 to 1, as the map's own peel) where
-   * given; or left as it is with its core showing through it (`xray`).
+   * given; peeled the same way and coloured by the `wind` one radar measured
+   * along its beam, as that says (lib/volumeVelocity.ts,
+   * flight/windView.ts), that storm alone; or left as it is with its core
+   * showing through it (`xray`).
    * Whether there is a storm drawn there to look into.
    */
-  inspectStorm(target: { lon: number; lat: number; mode: InspectMode; cut: FlightCut | null; peel?: number } | null): boolean;
+  inspectStorm(target: {
+    lon: number; lat: number; mode: InspectMode; cut: FlightCut | null; peel?: number; wind?: import("../volumeVelocity").VolumePaint;
+  } | null): boolean;
   /**
    * The section along a track, read from the volumes held now
    * (flight/routeSection.ts): from a little behind `from` to far ahead of

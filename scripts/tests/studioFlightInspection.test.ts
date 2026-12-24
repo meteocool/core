@@ -20,6 +20,10 @@ test("a storm peeled or seen through keeps its peel and has no cut", () => {
   assert.deepEqual(readInspection({ inspect: { ...cutOpen, mode: "xray" } }), { ...cutOpen, mode: "xray", cut: null });
 });
 
+test("a storm coloured by its wind comes back so, peeled as far as it was", () => {
+  assert.deepEqual(readInspection({ inspect: { ...cutOpen, mode: "wind", peel: 0.5 } }), { ...cutOpen, mode: "wind", cut: null, peel: 0.5 });
+});
+
 test("a flight shared with no storm looked into has none to look into", () => {
   assert.equal(readInspection({ v: 1 }), null);
   assert.equal(readInspection({ inspect: null }), null);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  pointAlong, RAY_FAINTEST, radarsOf, rayGrowth, rayRuns, rayStrength, RAYS_MOST, runsFrom,
+  pointAlong, RAY_FAINTEST, radarAt, radarsOf, rayGrowth, rayRuns, rayStrength, RAYS_MOST, runsFrom,
 } from "../../src/lib/studio/flight/radarRays.ts";
 import type { Vec3 } from "../../src/lib/studio/flight/view.ts";
 import { radarSite } from "../../src/lib/radarSites.ts";
@@ -13,6 +13,12 @@ const tile = (lon: number, lat: number, sites: string[], coarse = false) => ({ l
 test("a storm's radars are those of the volumes around it", () => {
   const radars = radarsOf(storm, [tile(9.21, 45.61, ["chlem"]), tile(9.3, 45.55, ["chlem", "chalb"])]);
   assert.deepEqual(radars.map((radar) => radar.code), ["chlem", "chalb"]);
+});
+
+test("one radar by its code is the same radar its volumes would give, and none for a code nobody knows", () => {
+  const [fromVolumes] = radarsOf(storm, [tile(9.21, 45.61, ["chlem"])]);
+  assert.deepEqual(radarAt("chlem", storm), fromVolumes);
+  assert.equal(radarAt("zzzzz", storm), null);
 });
 
 test("a volume of another storm further off lends it no radars", () => {

@@ -55,6 +55,8 @@ import { CLOUD_MARKS_SHOWN, cloudName } from "../../../lib/studio/flight/cloudMa
 import { CLOUD_SORTS } from "../../../lib/studio/flight/cloudPick";
 import { overCloseUp } from "../../../lib/studio/flight/airspace/shared";
 import { RAYS_MOST } from "../../../lib/studio/flight/radarRays";
+import { SPINS_SHOWN } from "../../../lib/studio/flight/windView";
+import { velocityGradient } from "../../../lib/volumeVelocity";
 import type { Box } from "../../../lib/studio/flight/boxes";
 import { drawRays } from "./rays";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
@@ -119,11 +121,19 @@ let rays: HTMLCanvasElement | null = null;
 const RADARS = Array.from({ length: RAYS_MOST }, (_unused, index) => index);
 let radars: Array<HTMLElement | null> = RADARS.map(() => null);
 let beamsDrawn = false;
+/* The rotation found in a storm looked into by its wind (lib/studio/flight/windView.ts): a turning ring where each is, and what was measured of it. */
+const SPINS = Array.from({ length: SPINS_SHOWN }, (_unused, index) => index);
+let spins: Array<HTMLElement | null> = SPINS.map(() => null);
+/* The wind's colours, toward the radar on the left: beside what they mean, in the chooser. */
+const WIND_RAMP = velocityGradient();
 /* Whether the settings are up, docked at the side of the view (FlightSettings.svelte). */
 let settingsOpen = false;
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 /** The ways of looking into a marked storm, as the chooser offers them. */
-const INSPECT: InspectMode[] = ["cut", "peel", "xray"];
+const INSPECT: InspectMode[] = ["cut", "peel", "wind", "xray"];
+
+/** The peel slider's track while the storm is coloured by its wind, whose colours say nothing of how far it is peeled: fainter to fuller. */
+const WIND_PEEL_TRACK = "linear-gradient(to right, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.8))";
 
 /** The peel slider's track: the radar's colours from the faintest echo a peeled storm shows to its core, which a full peel leaves. */
 function peelTrack(coreDbz: number, colormap: string): string {
@@ -263,6 +273,24 @@ function drawBeams(telemetry: Telemetry): void {
     write(detail as HTMLElement, "beamKm" in from
       ? rayDetail(Math.round((from.distanceKm * 1000) / 1852), level(from.beamKm * 1000))
       : satelliteDetail(points.format(from.distanceKm), Math.round(from.elevation)));
+  });
+}
+
+/** The rotations marked in the storm looked into by its wind, each a ring where it is with how fast it turns and between which heights. */
+function drawSpins(telemetry: Telemetry): void {
+  spins.forEach((element, slot) => {
+    if (!element) return;
+    const seen = telemetry.spins[slot];
+    if (!seen || overPicture(seen.x, seen.y, 10, 10, 130, 26, marksWidth, marksHeight)) {
+      if (element.style.opacity !== "0") element.style.opacity = "0";
+      return;
+    }
+    element.style.opacity = "1";
+    element.style.transform = `translate(${(seen.x * marksWidth).toFixed(1)}px, ${(seen.y * marksHeight).toFixed(1)}px)`;
+    const { spin } = seen;
+    const [name, detail] = element.querySelectorAll("span");
+    write(name as HTMLElement, spin.vrot === null ? rotation : `${rotation} · ${Math.round(spin.vrot)} m/s`);
+    write(detail as HTMLElement, spin.highM > spin.lowM ? `${level(spin.lowM)}–${level(spin.highM)}` : level(spin.lowM));
   });
 }
 
@@ -445,6 +473,7 @@ $: mapUp = (status.view === "outside" || (!flightDeck && status.view === "cockpi
 $: profile?.draw(pilot.telemetry);
 $: hail = $_("studio.flight.mark.hail");
 $: tops = $_("studio.flight.mark.tops");
+$: rotation = $_("studio.flight.mark.rotation");
 /* How a radar saw the storm: how far from it, and how high its lowest beam is over it. */
 function rayDetail(distance: number, level: string): string {
   return $_("studio.flight.ray.detail", { values: { distance, level } });
@@ -466,6 +495,7 @@ function frame(telemetry: Telemetry): void {
   if (fade) fade.style.opacity = String(telemetry.fade);
   drawMarks(telemetry);
   drawBeams(telemetry);
+  drawSpins(telemetry);
   if (status.view === "clean") return;
   if (status.view === "cockpit") cockpit?.draw(telemetry, { status, scan: $cloudsTime.shown ?? $cloudsTime.newest, brakes: pilot.brakes, others: board?.traffic?.traffic.list, colormap: $radarColormap, radarTiles });
   write(throttle, `${Math.round(state.throttle * 100)}%`);
@@ -684,7 +714,7 @@ const WARNINGS = {
 </script>
 
 <div class="flight-deck view-{status.view}"
-  class:inspecting={status.inspecting !== null} class:cutting={status.cut !== null || status.peel !== null}
+  class:inspecting={status.inspecting !== null} class:cutting={status.cut !== null || status.peel !== null} class:winding={status.wind !== null}
   class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen} class:paused={pauseScreen}
   class:solid={isHandheld()} class:mapped={mapUp}
   style:--corner-room={`${cornerRoom}px`} style:--nw-top={`${nwTop}px`} style:--ne-top={`${neTop}px`} style:--ne-right={`${neRight}px`}
@@ -715,6 +745,10 @@ const WARNINGS = {
     <canvas class="rays" bind:this={rays} aria-hidden="true" hidden></canvas>
     {#each RADARS as index (index)}
       <div class="radar" bind:this={radars[index]} aria-hidden="true"><i></i><span></span><span></span></div>
+    {/each}
+    <!-- Said in words in the chooser too (`wind_rotation`): these only show where. -->
+    {#each SPINS as index (index)}
+      <div class="spin" bind:this={spins[index]} aria-hidden="true"><i></i><span></span><span></span></div>
     {/each}
     {#each CLOUD_MARKS as index (index)}
       <button type="button" class="mark cloud" tabindex="-1" title={$_("studio.flight.cloud.mark_title")}
@@ -893,10 +927,24 @@ const WARNINGS = {
         <!-- As the 3D map's own peel (PeelSlider.svelte): the track is the palette, from the faintest echo drawn to the storm's core. -->
         <label class="peel-set" title={$_("studio.flight.inspect.peel_title")}>
           <span>{$_("studio.flight.inspect.peel_level")}</span>
-          <input type="range" min="0" max="1" step="0.01" value={status.peel.level} style:--track={peelTrack(status.peel.coreDbz, $radarColormap)}
+          <input type="range" min="0" max="1" step="0.01" value={status.peel.level}
+            style:--track={status.wind ? WIND_PEEL_TRACK : peelTrack(status.peel.coreDbz, $radarColormap)}
             on:input={(event) => pilot.peelTo(Number(event.currentTarget.value))} />
           <output>{Math.round(status.peel.level * 100)}%</output>
         </label>
+      {/if}
+      {#if status.wind}
+        <!-- What the colours mean, which is nothing without the radar they are toward and away from. -->
+        <p class="wind-says" role="status">
+          {#if status.wind.radar}
+            <i style:background={WIND_RAMP}></i>
+            <span>{$_("studio.flight.inspect.wind_from", { values: { radar: status.wind.radar } })}{
+              status.wind.relative ? ` · ${$_("studio.flight.inspect.wind_relative")}` : ""}{
+              status.wind.rotations ? ` · ${$_("studio.flight.inspect.wind_rotation", { values: { count: status.wind.rotations } })}` : ""}</span>
+          {:else}
+            <span>{$_("studio.flight.inspect.wind_none")}</span>
+          {/if}
+        </p>
       {/if}
     </div>
   {/if}
@@ -1251,6 +1299,40 @@ const WARNINGS = {
   .radar i { grid-row: 1 / span 2; width: 8px; }
   .radar span { justify-self: start; padding: 0 4px; border-radius: 3px; background: rgba(6, 22, 30, 0.4); }
   .radar span:last-child { font-weight: 500; opacity: 0.8; }
+  /* A rotation in the storm looked into by its wind: a ring that turns where it is, with what was measured of it beside it. */
+  .spin {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 6px;
+    align-items: center;
+    width: max-content;
+    margin: -9px 0 0 -9px;
+    opacity: 0;
+    color: #fff;
+    font: 700 11px/1.25 var(--mc-font);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+    transition: opacity 0.4s;
+    will-change: transform;
+  }
+  .spin i {
+    grid-row: 1 / span 2;
+    width: 18px;
+    height: 18px;
+    box-sizing: border-box;
+    border: 2px dashed #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
+    animation: spin 4s linear infinite;
+  }
+  .spin span { justify-self: start; padding: 0 4px; border-radius: 3px; background: rgba(6, 22, 30, 0.45); }
+  .spin span:last-child { font-weight: 500; opacity: 0.85; }
+  @keyframes spin { to { transform: rotate(-360deg); } }
   .mark {
     position: absolute;
     top: 0;
@@ -1430,6 +1512,20 @@ const WARNINGS = {
     border-radius: 50%;
     background: #ff9e1c;
   }
+  /* Under the chooser while the storm is coloured by its wind: the palette, and whose wind it is. */
+  .wind-says {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: min(84vw, 460px);
+    margin: 0;
+    padding: 0 6px 2px;
+    color: var(--mc-text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .wind-says i { flex: none; width: 54px; height: 8px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
   .peel-set {
     display: flex;
     align-items: center;
@@ -1496,6 +1592,10 @@ const WARNINGS = {
   .flight-deck.inspecting .rec { top: calc(var(--mc-safe-top) + 78px); }
   .flight-deck.cutting .alerts { top: max(13%, calc(var(--mc-safe-top) + 128px)); }
   .flight-deck.cutting .rec { top: calc(var(--mc-safe-top) + 122px); }
+  /* Coloured by its wind, a third row: what the colours mean. */
+  .flight-deck.winding .popups { top: max(calc(var(--mc-safe-top) + var(--popups-top)), calc(var(--mc-safe-top) + 156px)); }
+  .flight-deck.winding .alerts { top: max(13%, calc(var(--mc-safe-top) + 156px)); }
+  .flight-deck.winding .rec { top: calc(var(--mc-safe-top) + 150px); }
   /* In a window too narrow for it between the speed and the altitude, it goes under them. */
   @container mc-frame (max-width: 1100px) {
     .flight-deck > .inspect { top: calc(var(--mc-safe-top) + 60px); }
@@ -1505,6 +1605,9 @@ const WARNINGS = {
     .flight-deck.inspecting .rec { top: calc(var(--mc-safe-top) + 124px); }
     .flight-deck.cutting .alerts { top: max(13%, calc(var(--mc-safe-top) + 174px)); }
     .flight-deck.cutting .rec { top: calc(var(--mc-safe-top) + 168px); }
+    .flight-deck.winding .popups { top: max(calc(var(--mc-safe-top) + var(--popups-top)), calc(var(--mc-safe-top) + 202px)); }
+    .flight-deck.winding .alerts { top: max(13%, calc(var(--mc-safe-top) + 202px)); }
+    .flight-deck.winding .rec { top: calc(var(--mc-safe-top) + 196px); }
   }
   .mark.target i { border-color: #ff4fd8; }
   .mark.target span:first-of-type { color: #ffc2f1; }
@@ -1613,7 +1716,7 @@ const WARNINGS = {
   .readouts .score.earning { color: #d9b8ff; }
   @keyframes blink { to { visibility: hidden; } }
   @media (prefers-reduced-motion: reduce) {
-    .warning, .note.feat { animation: none; }
+    .warning, .note.feat, .spin i { animation: none; }
   }
 
   /* The way out and the whole screen, side by side in the corner. */
@@ -1861,6 +1964,7 @@ const WARNINGS = {
     .flight-deck.touch > .inspect :global(.segmented button) { height: 34px; padding: 0 14px; font-size: 14px; }
     .flight-deck.touch.inspecting .alerts { top: calc(var(--deck-top) + 96px); }
     .flight-deck.touch.cutting .alerts { top: calc(var(--deck-top) + 140px); }
+    .flight-deck.touch.winding .alerts { top: calc(var(--deck-top) + 168px); }
   }
   /* A small phone on its side: the heading goes under the altitude. */
   @container mc-frame (max-height: 520px) and (max-width: 760px) {

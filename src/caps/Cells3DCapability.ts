@@ -266,12 +266,14 @@ const AIRCRAFT_LAYER = "flight-aircraft";
 /**
  * How a storm a flight looks into is drawn, bar the cut, which is the
  * layer's own: peeled most of the way to its core in the radar's colours
- * (or as far as the reader has said, `Stage.inspectStorm`), or
+ * (or as far as the reader has said, `Stage.inspectStorm`), the same
+ * coloured by its wind (lib/studio/flight/windView.ts), or
  * left as it is, in the flight's own style, with the stronger half of what
  * is inside it showing through.
  */
 const INSPECTIONS: Record<Exclude<InspectMode, "cut">, { style: "cloud" | null; peel: number }> = {
   peel: { style: "cloud", peel: 0.72 },
+  wind: { style: "cloud", peel: 0.72 },
   xray: { style: null, peel: 0.55 },
 };
 
@@ -1118,7 +1120,11 @@ export default class Cells3DCapability extends Capability {
   /** The share of their size a flight's place names are drawn at; see `FLIGHT_LABELS`. */
   private flightLabelSize = LABEL_SIZES[LABEL_SIZES.length - 1][1];
   /** The storm a flight is looking into, as the layer has it; see `inspectStorm`. */
-  private inspected: { key: string; mode: InspectMode; at: [number, number]; cut: FlightCut | null; peel: number | null } | null = null;
+  private inspected: {
+    key: string; mode: InspectMode; at: [number, number]; cut: FlightCut | null; peel: number | null;
+    /** What its clouds are coloured by while it is looked into by its wind; null otherwise. */
+    wind: VolumePaint | null;
+  } | null = null;
 
   /** Where a flight's clouds begin, kilometres above the sea; see `setCloudBase`. */
   private cloudBaseKm = 1.5;
@@ -2225,7 +2231,8 @@ export default class Cells3DCapability extends Capability {
     // The layer asks for a frame when that changes a pixel.
     this.cloudsLayer?.setPaint(paint);
     if (outOf) this.dropVelocities();
-    if (into) this.askVelocities();
+    // Into velocity; or out of it while a flight still looks into a storm by its wind, whose own comes back.
+    if (into || outOf) this.askVelocities();
     if ((into || outOf) && this.shown) void this.loadClouds();
   }
 
@@ -2241,15 +2248,26 @@ export default class Cells3DCapability extends Capability {
    * downloading its own, as a volume no longer wanted does (`loadClouds`).
    */
   private askVelocities(): void {
-    if (!showsVelocity(this.paint.quantity) || !this.shown) return;
-    const onMap = new Set(this.handed.map(({ key }) => key));
+    // Every cloud's, as the map has it; or, for a flight looking into a storm by its wind, that storm's alone.
+    const every = showsVelocity(this.paint.quantity);
+    const support = this.flightSupport;
+    const looked = this.inspected?.wind && support ? this.inspected.at : null;
+    if (!(every || looked) || !this.shown) return;
+    const wanted = this.handed.filter(({ cutaway }) => {
+      const tile = cutaway.header.tile;
+      return every || (looked !== null && support !== null && tile !== undefined && tile !== null
+        && support.inWindReach(tileBounds(tile[0], tile[1], tile[2]), looked[0], looked[1]));
+    });
+    const onMap = new Set(wanted.map(({ key }) => key));
+    // The wind of a storm no longer looked into goes: the layer lets its plane go with the next frame.
+    if (!every) for (const { key, cutaway } of this.handed) if (!onMap.has(key)) delete cutaway.velocity;
     for (const [key, abort] of this.velocityFetches) {
       if (onMap.has(key)) continue;
       abort.abort();
       this.velocityFetches.delete(key);
     }
     const listed = new Map(this.clouds.map((cloud) => [cloud.path, cloud]));
-    for (const { key, cutaway } of this.handed) {
+    for (const { key, cutaway } of wanted) {
       if (this.velocityFetches.size >= VOLUME_FETCHES) return;
       if (cutaway.velocity !== undefined || this.velocityFetches.has(key) || this.velocityFailed.has(key)) continue;
       const site = listed.get(key)?.velocity_site;
@@ -2302,7 +2320,9 @@ export default class Cells3DCapability extends Capability {
       // Seen through, a storm is where its mark is: its tile, from far off, is as wide as several storms.
       this.cloudsLayer?.setInspection(looked.mode === "cut" ? null : {
         key: looked.key, ...INSPECTIONS[looked.mode], ...(looked.mode === "xray" ? { at: looked.at } : null),
-        ...(looked.mode === "peel" && looked.peel !== null ? { peel: looked.peel } : null),
+        ...((looked.mode === "peel" || looked.mode === "wind") && looked.peel !== null ? { peel: looked.peel } : null),
+        // Told where it is, as a storm seen through is: its wind is its own clouds', not its whole tile's neighbours'.
+        ...(looked.wind ? { paint: looked.wind, at: looked.at } : null),
       });
     } else {
       this.cloudsLayer?.setInspection(null);
@@ -3562,8 +3582,10 @@ export default class Cells3DCapability extends Capability {
     this.container?.classList.remove("flying");
     this.flightLabelSize = LABEL_SIZES[LABEL_SIZES.length - 1][1];
     this.applyFlightLabels();
+    const windBefore = this.inspected?.wind ?? null;
     this.inspected = null;
     this.applyCut();
+    this.applyLookedWind(windBefore);
     this.setRadarOnGround(true);
     this.applySections();
     // Heights as the map draws them, where a view from the ground had them true.
@@ -3791,7 +3813,10 @@ export default class Cells3DCapability extends Capability {
    * changes as the aircraft comes nearer. A cut stands across the line of
    * sight, with the side towards the eye taken away.
    */
-  inspectStorm(target: { lon: number; lat: number; mode: InspectMode; cut: FlightCut | null; peel?: number } | null): boolean {
+  inspectStorm(target: {
+    lon: number; lat: number; mode: InspectMode; cut: FlightCut | null; peel?: number; wind?: VolumePaint;
+  } | null): boolean {
+    const windBefore = this.inspected?.wind ?? null;
     let found: { key: string; zoom: number } | null = null;
     if (target && this.flight) {
       for (const [key, { cutaway, fill }] of this.cutaways) {
@@ -3807,9 +3832,27 @@ export default class Cells3DCapability extends Capability {
       ? {
         key: found.key, mode: target.mode, at: [target.lon, target.lat],
         cut: target.mode === "cut" ? target.cut : null, peel: target.peel ?? null,
+        wind: target.mode === "wind" && target.wind ? target.wind : null,
       } : null;
     this.applyCut();
+    this.applyLookedWind(windBefore);
     return found !== null;
+  }
+
+  /**
+   * The wind of the storm a flight looks into, fetched for its clouds while
+   * it is looked into by its wind (`askVelocities`), and let go of on the way
+   * out of that, where the map's own storms are not coloured by theirs.
+   */
+  private applyLookedWind(before: VolumePaint | null): void {
+    const now = this.inspected?.wind ?? null;
+    if (now) {
+      // A wind that would not come down for the last storm is asked for again for this one.
+      if (!before) this.velocityFailed.clear();
+      this.askVelocities();
+    } else if (before && !showsVelocity(this.paint.quantity)) {
+      this.dropVelocities();
+    }
   }
 
   sectionAhead(from: { lon: number; lat: number; track: number; altitude: number }): RouteSection | null {
@@ -3848,7 +3891,7 @@ export default class Cells3DCapability extends Capability {
     // Storms only: a fill tile is the weak rain between them.
     return this.clouds.filter((cloud) => !cloud.fill).map((cloud) => ({
       lon: cloud.lon, lat: cloud.lat, peakDbz: cloud.peak_dbz ?? null, areaKm2: cloud.area_km2 ?? null,
-      coarse: cloud.coarse, tile: cloud.tile ?? null, sites: cloud.sites ?? [],
+      coarse: cloud.coarse, tile: cloud.tile ?? null, sites: cloud.sites ?? [], velocitySite: cloud.velocity_site,
     }));
   }
 

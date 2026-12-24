@@ -116,6 +116,12 @@
  * shaders it always ran. A storm seen through in a flight keeps its cores in
  * the radar's palette: they are the strongest echo along each ray, which has
  * no wind of its own.
+ *
+ * A flight colours one storm by its wind and leaves the rest as they are
+ * (`CloudsLayer.setInspection`, `paint`). That is the same second program
+ * for every cloud of the frame, with the wind switched on a cloud at a time
+ * (`uWind`): a cloud it is off for reads its reflectivity's colour and its
+ * tint there as the first program does.
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from "maplibre-gl";
 import { drawnPart, echoPart, holdsAny, overlap, tilePart } from "../lib/volumeBox";
@@ -761,6 +767,7 @@ ${isWoven(sky) ? WEAVE_GLSL : ""}
 
 #ifdef VELOCITY
 ${VELOCITY_GLSL}
+uniform float uWind;       // 1 where this cloud is coloured by the wind, 0 where by its reflectivity
 #endif
 
 vec3 unproject(vec2 ndc, float z) {
@@ -819,7 +826,7 @@ vec3 paint(float dbz) {
  */
 vec3 colourAt(vec3 p, float dbz) {
 #ifdef VELOCITY
-  return velocityColour(p, (p.xy - 0.5) * uExtentKm.xy);
+  return uWind > 0.5 ? velocityColour(p, (p.xy - 0.5) * uExtentKm.xy) : paint(dbz);
 #else
   return paint(dbz);
 #endif
@@ -1174,7 +1181,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
   vec3 deeper = vec3(uForward[0].w, uForward[1].w, uForward[2].w);
   float deep = dot(deeper, origin) + uForward[3].w, deepens = dot(deeper, direction);
 #ifdef VELOCITY
-  bool tinted = false;
+  bool tinted = uWind < 0.5 && uStyle == 4;
 #else
   bool tinted = uStyle == 4;
 #endif
@@ -1317,7 +1324,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
 #ifdef VELOCITY
   // The tint is the column's strongest echo, which says nothing about the
   // wind: a white hull, coloured by the wind only where it is cut.
-  bool tinted = false;
+  bool tinted = uWind < 0.5 && uStyle == 4;
 #else
   bool tinted = uStyle == 4;
 #endif
@@ -2156,6 +2163,15 @@ export interface StormCore {
   part?: BoxPart;
 }
 
+/** A storm a flight looks into, as the layer draws it; see `CloudsLayer.setInspection`. */
+export interface Inspection {
+  key: string;
+  style: CloudStyle | null;
+  peel: number;
+  at?: readonly [number, number];
+  paint?: VolumePaint;
+}
+
 export interface CloudsLayer extends CustomLayerInterface {
   /**
    * Replace the set of storms drawn; ones already uploaded are kept, not reloaded.
@@ -2204,9 +2220,12 @@ export interface CloudsLayer extends CustomLayerInterface {
    * (`ScenicPass.drawCores`), which is the only one to have such a picture.
    * `at` is where the storm is, as longitude and latitude, where that is
    * known better than by its tile: what the clouds near it are near.
+   * With a `paint`, those clouds are coloured by that quantity whatever the
+   * map's own is (`setPaint`), and the rest by the map's: one storm by its
+   * wind, among storms left as they are.
    * None for null.
    */
-  setInspection(inspection: { key: string; style: CloudStyle | null; peel: number; at?: readonly [number, number] } | null): void;
+  setInspection(inspection: Inspection | null): void;
   /** Paint the storms in this radar palette, by the name the settings store it under. */
   setColormap(name: string): void;
   /**
@@ -2347,7 +2366,9 @@ export function makeCloudsLayer(
   let cutKey: string | null = null;
   let cutHeading = 0;
   let cutAt: readonly [number, number] | null = null;
-  let inspection: { key: string; style: CloudStyle | null; peel: number; at?: readonly [number, number] } | null = null;
+  let inspection: Inspection | null = null;
+  /** The wind the storm looked into is coloured by, where it is by one of its own. */
+  const lookedWind = (): VolumePaint | null => (inspection?.paint && showsVelocity(inspection.paint.quantity) ? inspection.paint : null);
   /** When the storm seen through was picked (`performance.now`): a newer scan of it, and its mark moving with that, is the same one still. */
   let pickedAt = 0;
   let glow: [number, number, number, number] = [0, 0, 0, 0];
@@ -3306,24 +3327,29 @@ export function makeCloudsLayer(
 
   /**
    * What a velocity program reads that does not change from one cloud to the
-   * next: the palette, the units the planes are bound to, and the motion
-   * storm-relative velocity takes out. Units of their own, past the column's,
-   * so no unit is read as both a 2D and a 3D texture.
+   * next: the palette, and the units the planes are bound to. Units of their
+   * own, past the column's, so no unit is read as both a 2D and a 3D texture.
    */
   function velocityUniforms(context: WebGL2RenderingContext, of: WebGLProgram): void {
     context.activeTexture(context.TEXTURE0 + VELOCITY_RAMP_UNIT);
     context.bindTexture(context.TEXTURE_2D, velocityRamp);
     context.uniform1i(uniformOf(context, of, "uVelocityRamp"), VELOCITY_RAMP_UNIT);
     context.uniform1i(uniformOf(context, of, "uVelocity"), VELOCITY_UNIT);
-    const motion = motionTakenOut(paint);
-    context.uniform2f(uniformOf(context, of, "uMotion"), motion.speedMs, (motion.headingDeg * Math.PI) / 180);
   }
 
-  /** One cloud's velocity plane, or the texel of none, and where its radar stands, for a velocity program. */
-  function cloudVelocity(context: WebGL2RenderingContext, of: WebGLProgram, cloud: Cloud): void {
+  /**
+   * One cloud's velocity plane, or the texel of none, and where its radar
+   * stands, for a velocity program; and the wind it is coloured by, with the
+   * motion storm-relative velocity takes out, or none where this cloud keeps
+   * its reflectivity's colours.
+   */
+  function cloudVelocity(context: WebGL2RenderingContext, of: WebGLProgram, cloud: Cloud, wind: VolumePaint | null): void {
     context.activeTexture(context.TEXTURE0 + VELOCITY_UNIT);
     context.bindTexture(context.TEXTURE_3D, cloud.velocity ?? velocityNone);
     context.uniform2f(uniformOf(context, of, "uRadarKm"), cloud.radarKm[0], cloud.radarKm[1]);
+    const motion = motionTakenOut(wind ?? REFLECTIVITY);
+    context.uniform2f(uniformOf(context, of, "uMotion"), motion.speedMs, (motion.headingDeg * Math.PI) / 180);
+    context.uniform1f(uniformOf(context, of, "uWind"), wind ? 1 : 0);
   }
 
   /**
@@ -3455,8 +3481,8 @@ export function makeCloudsLayer(
       const changed = repaints(paint, next);
       paint = next;
       // Into velocity, the planes go up with the next frame (`uploadVelocity`);
-      // out of it, they go now.
-      if (gl && !showsVelocity(next.quantity)) releaseVelocity(gl);
+      // out of it, they go now, unless a storm looked into still reads its own.
+      if (gl && !showsVelocity(next.quantity) && !lookedWind()) releaseVelocity(gl);
       if (changed && map?.getContainer().isConnected) map.triggerRepaint();
     },
 
@@ -3552,11 +3578,14 @@ export function makeCloudsLayer(
     },
 
     setInspection(next) {
+      const samePaint = !next?.paint === !inspection?.paint && !(next?.paint && repaints(inspection?.paint ?? null, next.paint));
       if (next?.key === inspection?.key && next?.style === inspection?.style && next?.peel === inspection?.peel
-        && next?.at?.[0] === inspection?.at?.[0] && next?.at?.[1] === inspection?.at?.[1]) return;
+        && next?.at?.[0] === inspection?.at?.[0] && next?.at?.[1] === inspection?.at?.[1] && samePaint) return;
       const [was, is] = [inspection?.style === null && inspection.at, next?.style === null && next.at];
       if (is && !(was && Math.hypot(is[0] - was[0], is[1] - was[1]) < 0.15)) pickedAt = performance.now();
       inspection = next;
+      // Its wind's planes go as the map's do: now, once nothing reads them.
+      if (gl && !showsVelocity(paint.quantity) && !lookedWind()) releaseVelocity(gl);
       if (map?.getContainer().isConnected) map.triggerRepaint();
     },
 
@@ -3737,7 +3766,10 @@ export function makeCloudsLayer(
       // The wind's twin of the program while velocity is shown, and the
       // textures it reads; the rain's own program otherwise, or where the
       // twin would not build.
-      const marched = showsVelocity(paint.quantity) ? twinOf(context, program) : null;
+      // Every cloud's wind, as the map has it, or the looked storm's alone.
+      const everyWind = showsVelocity(paint.quantity) ? paint : null;
+      const oneWind = lookedWind();
+      const marched = everyWind || oneWind ? twinOf(context, program) : null;
       const velocity = marched !== null;
       const drawing = marched ?? program;
       if (velocity) uploadVelocity(context);
@@ -3837,8 +3869,11 @@ export function makeCloudsLayer(
 
         const { plane, cuts } = cutsOf(key, cloud, model, box);
         if (cuts.some((cut) => cutAway(corners, cut))) continue;
-        const lookedAs = isLooked(key, model, box) ? inspection!.style : null;
+        const looked = isLooked(key, model, box);
+        const lookedAs = looked ? inspection!.style : null;
         if (hidden) continue;
+        // What this cloud is coloured by where a velocity program draws it: the looked storm's own wind first.
+        const wind = velocity ? (looked && oneWind) || everyWind : null;
 
         const drawnAs = lookedAs ?? style;
         const drawnField = lookedAs ? STYLE_FIELD[drawnAs] : field;
@@ -3882,7 +3917,7 @@ export function makeCloudsLayer(
           context.uniform1i(dot("uRamp"), 1);
           if (dotted) {
             velocityUniforms(context, dots);
-            cloudVelocity(context, dots, cloud);
+            cloudVelocity(context, dots, cloud, wind);
             context.uniform3f(dot("uExtentKm"), extentM[0] / 1000, extentM[1] / 1000, extentM[2] / 1000);
           }
           context.uniformMatrix4fv(dot("uForward"), false, new Float32Array(forward));
@@ -3961,12 +3996,12 @@ export function makeCloudsLayer(
             model[0] * NOISE_KM_PER_MERCATOR, model[5] * NOISE_KM_PER_MERCATOR);
         }
         // Velocity leaves the hull white and reads no column; see "Coloured by the Wind".
-        if (drawnAs === "tinted" && !velocity) {
+        if (drawnAs === "tinted" && !wind) {
           context.activeTexture(context.TEXTURE2);
           cloud.column ??= uploadColumn(context, cloud.cutaway);
           context.bindTexture(context.TEXTURE_2D, cloud.column);
         }
-        if (velocity) cloudVelocity(context, drawing, cloud);
+        if (velocity) cloudVelocity(context, drawing, cloud, wind);
 
         context.uniform1i(at("uPlaneCount"), cuts.length);
         context.uniform1f(at("uDim"), cloud.dim);

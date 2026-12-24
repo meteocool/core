@@ -234,8 +234,8 @@ test("with the radar beams switched on in the settings, a storm looked into has 
     await settings.getByRole("button", { name: "Close the settings" }).click();
     await expect(settings).toBeHidden();
 
-    // Through cut open and peeled, and let go of: the beams go with it.
-    for (let press = 0; press < 3; press += 1) await page.keyboard.press("KeyI");
+    // Through cut open, peeled and coloured by its wind, and let go of: the beams go with it.
+    for (let press = 0; press < 4; press += 1) await page.keyboard.press("KeyI");
     await expect.poll(beams).toBeNull();
     await expect.poll(async () => (await shownRadars()).length).toBe(0);
   });

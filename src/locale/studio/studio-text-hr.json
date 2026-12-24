@@ -182,7 +182,8 @@
     "profile": "Vrijeme duž tvoje putanje: vodoravno udaljenost naprijed, okomito visina",
     "mark": {
       "hail": "tuča",
-      "tops": "vrhovi"
+      "tops": "vrhovi",
+      "rotation": "Rotacija"
     },
     "settings": {
       "title": "Postavke",
@@ -264,7 +265,12 @@
       "mark_title": "Pogledaj u ovu oluju",
       "cut": "Presjek",
       "peel": "Oljušteno",
+      "wind": "Vjetar",
       "xray": "Rendgen",
+      "wind_from": "Zeleno prema radaru {radar}, crveno od njega",
+      "wind_relative": "bez vlastitog gibanja oluje",
+      "wind_rotation": "{count, plural, one {# rotacija označena} few {# rotacije označene} other {# rotacija označeno}}",
+      "wind_none": "Nijedan radar ne mjeri vjetar u ovoj oluji",
       "cut_set": "Gdje stoji presjek",
       "cut_left": "Okreni presjek suprotno od kazaljke na satu (,)",
       "cut_right": "Okreni presjek u smjeru kazaljke na satu (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Pogled pilota, izvana, čisti pogled",
       "look": "Razgledaj / ponovno gledaj naprijed",
       "style": "Stil oblaka",
-      "inspect": "Pogledaj u oluju ispred: rendgen, presjek, oljušteno",
+      "inspect": "Pogledaj u oluju ispred: rendgen, presjek, oljušteno, vjetar",
       "section": "Presjek duž tvoje putanje: što je ispred, od tla do vrha oblaka",
       "cut_turn": "Presjek: okreni ga",
       "cut_push": "Presjek: pomakni bliže / dublje · oljušteno: ljušti manje / više",

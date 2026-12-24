@@ -374,7 +374,8 @@
       "profile": "Weather along your track: distance ahead across, height up",
       "mark": {
         "hail": "hail",
-        "tops": "tops"
+        "tops": "tops",
+        "rotation": "Rotation"
       },
       "settings": {
         "title": "Settings",
@@ -456,7 +457,12 @@
         "mark_title": "Look into this storm",
         "cut": "Cut open",
         "peel": "Peeled",
+        "wind": "Wind",
         "xray": "X-ray",
+        "wind_from": "Green toward the {radar} radar, red away",
+        "wind_relative": "the storm's own motion taken out",
+        "wind_rotation": "{count, plural, one {# rotation marked} other {# rotations marked}}",
+        "wind_none": "No radar's wind reaches this storm",
         "cut_set": "Where the cut stands",
         "cut_left": "Turn the cut anticlockwise (,)",
         "cut_right": "Turn the cut clockwise (.)",
@@ -652,10 +658,10 @@
         "view_plain": "Pilot's view, outside, clean view",
         "look": "Look around / look ahead again",
         "style": "Cloud style",
-        "inspect": "Look into the storm ahead: X-ray, cut, peeled",
+        "inspect": "Look into the storm ahead: X-ray, cut, peeled, wind",
         "section": "Section along your track: what lies ahead, ground to cloud top",
         "cut_turn": "Cut open: turn the cut",
-        "cut_push": "Cut open: push the cut out / deeper · peeled: peel less / more",
+        "cut_push": "Cut open: push the cut out / deeper · peeled or wind: peel less / more",
         "record": "Record a video / stop",
         "pause": "Pause",
         "mute": "Music off / on",

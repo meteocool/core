@@ -49,9 +49,11 @@ test("the clean view has the storms' marks, the ways to look into one, and next 
   await expect.poll(async () => (await telemetry(page, "marks")).length, { timeout: 60_000 }).toBeGreaterThan(0);
   await deck(page).locator(".mark:not(.cloud)").first().dispatchEvent("click");
   await expect(inspecting.getByRole("radio", { name: "X-ray" })).toBeChecked();
-  for (const way of ["Peeled", "Cut open"]) {
+  for (const way of ["Peeled", "Wind", "Cut open"]) {
     await inspecting.getByRole("radio", { name: way }).click({ force: true });
     await expect(inspecting.getByRole("radio", { name: way })).toBeChecked();
+    // Coloured by its wind, the chooser says whose wind the colours are: the recorded storms have no radar's.
+    await expect(inspecting.getByText("No radar's wind reaches this storm")).toHaveCount(way === "Wind" ? 1 : 0);
   }
 
   // The settings leave most of the view to be seen, and can be closed however far they are scrolled.

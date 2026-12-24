@@ -182,7 +182,8 @@
     "profile": "Počasie pozdĺž tvojej trasy: vodorovne vzdialenosť pred tebou, zvisle výška",
     "mark": {
       "hail": "krúpy",
-      "tops": "vrcholy"
+      "tops": "vrcholy",
+      "rotation": "Rotácia"
     },
     "settings": {
       "title": "Nastavenia",
@@ -264,7 +265,12 @@
       "mark_title": "Pozrieť sa do tejto búrky",
       "cut": "Rozrezaná",
       "peel": "Olúpaná",
+      "wind": "Vietor",
       "xray": "Röntgen",
+      "wind_from": "Zelená smerom k radaru {radar}, červená od neho",
+      "wind_relative": "bez vlastného pohybu búrky",
+      "wind_rotation": "{count, plural, one {# rotácia vyznačená} few {# rotácie vyznačené} other {# rotácií vyznačených}}",
+      "wind_none": "Žiadny radar v tejto búrke nemeria vietor",
       "cut_set": "Poloha rezu",
       "cut_left": "Otočiť rez proti smeru hodinových ručičiek (,)",
       "cut_right": "Otočiť rez v smere hodinových ručičiek (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Pohľad pilota, zvonku, čistý pohľad",
       "look": "Rozhliadnuť sa / znova pohľad dopredu",
       "style": "Štýl oblakov",
-      "inspect": "Pozrieť sa do búrky pred tebou: röntgen, rez, lúpanie",
+      "inspect": "Pozrieť sa do búrky pred tebou: röntgen, rez, lúpanie, vietor",
       "section": "Rez pozdĺž tvojej trasy: čo je pred tebou, od zeme po vrchol oblakov",
       "cut_turn": "Rozrezaná: otočiť rez",
       "cut_push": "Rozrezaná: posunúť rez bližšie / hlbšie · olúpaná: lúpať menej / viac",

@@ -182,7 +182,8 @@
     "profile": "Wetter entlang deines Flugwegs: Entfernung voraus nach rechts, Höhe nach oben",
     "mark": {
       "hail": "Hagel",
-      "tops": "Tops"
+      "tops": "Tops",
+      "rotation": "Rotation"
     },
     "settings": {
       "title": "Einstellungen",
@@ -264,7 +265,12 @@
       "mark_title": "In dieses Gewitter hineinsehen",
       "cut": "Aufgeschnitten",
       "peel": "Geschält",
+      "wind": "Wind",
       "xray": "Röntgen",
+      "wind_from": "Grün zum Radar {radar} hin, rot davon weg",
+      "wind_relative": "ohne die Eigenbewegung des Gewitters",
+      "wind_rotation": "{count, plural, one {# Rotation markiert} other {# Rotationen markiert}}",
+      "wind_none": "Kein Radar misst in diesem Gewitter den Wind",
       "cut_set": "Lage des Schnitts",
       "cut_left": "Schnitt gegen den Uhrzeigersinn drehen (,)",
       "cut_right": "Schnitt im Uhrzeigersinn drehen (.)",
@@ -460,10 +466,10 @@
       "view_plain": "Pilotensicht, Außenansicht, Ansicht ohne Anzeigen",
       "look": "Umsehen / wieder nach vorn sehen",
       "style": "Wolkenstil",
-      "inspect": "In das Gewitter voraus hineinsehen: Röntgen, aufgeschnitten, geschält",
+      "inspect": "In das Gewitter voraus hineinsehen: Röntgen, aufgeschnitten, geschält, Wind",
       "section": "Schnitt entlang deines Flugwegs: was voraus liegt, vom Boden bis zur Wolkenobergrenze",
       "cut_turn": "Aufgeschnitten: Schnitt drehen",
-      "cut_push": "Aufgeschnitten: Schnitt heran / tiefer schieben · geschält: weniger / mehr schälen",
+      "cut_push": "Aufgeschnitten: Schnitt heran / tiefer schieben · geschält oder Wind: weniger / mehr schälen",
       "record": "Video aufnehmen / stoppen",
       "pause": "Pause",
       "mute": "Musik aus / an",

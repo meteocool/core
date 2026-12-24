@@ -274,3 +274,17 @@ export function velocityCaption(
   }
   return parts;
 }
+
+/**
+ * The velocity palette as a CSS gradient, left to right from `maxMs` toward
+ * the radar to `maxMs` away, a stop every metre a second: a scale's bar, or
+ * a legend's. The byte of a wind is (v / 0.5) + 128.
+ */
+export function velocityGradient(maxMs = 30): string {
+  const table = volumeVelocityTable();
+  const stops = Array.from({ length: 2 * maxMs + 1 }, (_unused, i) => {
+    const [r, g, b] = table[128 + (i - maxMs) * 2];
+    return `rgb(${r}, ${g}, ${b}) ${((i / (2 * maxMs)) * 100).toFixed(1)}%`;
+  });
+  return `linear-gradient(to right, ${stops.join(", ")})`;
+}

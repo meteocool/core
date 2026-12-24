@@ -182,7 +182,8 @@
     "profile": "Sää reitilläsi: etäisyys eteenpäin vaakasuunnassa, korkeus pystysuunnassa",
     "mark": {
       "hail": "rakeita",
-      "tops": "huiput"
+      "tops": "huiput",
+      "rotation": "Pyörre"
     },
     "settings": {
       "title": "Asetukset",
@@ -264,7 +265,12 @@
       "mark_title": "Katso tämän ukkospilven sisään",
       "cut": "Auki leikattu",
       "peel": "Kuorittu",
+      "wind": "Tuuli",
       "xray": "Röntgen",
+      "wind_from": "Vihreä kohti tutkaa {radar}, punainen siitä poispäin",
+      "wind_relative": "ilman ukkospilven omaa liikettä",
+      "wind_rotation": "{count, plural, one {# pyörre merkitty} other {# pyörrettä merkitty}}",
+      "wind_none": "Mikään tutka ei mittaa tuulta tässä ukkospilvessä",
       "cut_set": "Leikkauksen paikka",
       "cut_left": "Käännä leikkausta vastapäivään (,)",
       "cut_right": "Käännä leikkausta myötäpäivään (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Lentäjän näkymä, ulkoa, puhdas näkymä",
       "look": "Katsele ympärillesi / katso taas eteenpäin",
       "style": "Pilvien tyyli",
-      "inspect": "Katso edessä olevan ukkospilven sisään: röntgen, leikkaus, kuorittu",
+      "inspect": "Katso edessä olevan ukkospilven sisään: röntgen, leikkaus, kuorittu, tuuli",
       "section": "Leikkaus reittiäsi pitkin: mitä edessä on, maasta pilven huippuun",
       "cut_turn": "Auki leikattu: käännä leikkausta",
       "cut_push": "Auki leikattu: työnnä leikkausta ulos / syvemmälle · kuorittu: kuori vähemmän / enemmän",

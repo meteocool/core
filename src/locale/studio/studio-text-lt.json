@@ -182,7 +182,8 @@
     "profile": "Orai išilgai tavo trajektorijos: atstumas į priekį horizontaliai, aukštis vertikaliai",
     "mark": {
       "hail": "kruša",
-      "tops": "viršūnės"
+      "tops": "viršūnės",
+      "rotation": "Sūkurys"
     },
     "settings": {
       "title": "Nustatymai",
@@ -264,7 +265,12 @@
       "mark_title": "Pažvelgti į šios audros vidų",
       "cut": "Pjūvis",
       "peel": "Nulukštenta",
+      "wind": "Vėjas",
       "xray": "Rentgenas",
+      "wind_from": "Žalia – link radaro {radar}, raudona – tolyn nuo jo",
+      "wind_relative": "be pačios audros judėjimo",
+      "wind_rotation": "{count, plural, one {# sūkurys pažymėtas} few {# sūkuriai pažymėti} other {# sūkurių pažymėta}}",
+      "wind_none": "Joks radaras šioje audroje vėjo nematuoja",
       "cut_set": "Kur yra pjūvis",
       "cut_left": "Pasukti pjūvį prieš laikrodžio rodyklę (,)",
       "cut_right": "Pasukti pjūvį pagal laikrodžio rodyklę (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Piloto vaizdas, iš išorės, švarus vaizdas",
       "look": "Apsidairyti / vėl žiūrėti į priekį",
       "style": "Debesų stilius",
-      "inspect": "Pažvelgti į priekyje esančios audros vidų: rentgenas, pjūvis, nulukštenta",
+      "inspect": "Pažvelgti į priekyje esančios audros vidų: rentgenas, pjūvis, nulukštenta, vėjas",
       "section": "Pjūvis išilgai trajektorijos: kas laukia priekyje, nuo žemės iki debesų viršūnių",
       "cut_turn": "Pjūvis: pasukti",
       "cut_push": "Pjūvis: pastumti į save / giliau · nulukštenta: lukštenti mažiau / daugiau",

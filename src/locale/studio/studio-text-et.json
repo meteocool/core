@@ -182,7 +182,8 @@
     "profile": "Ilm sinu teekonnal: kaugus ees piki, kõrgus üles",
     "mark": {
       "hail": "rahe",
-      "tops": "ülapiir"
+      "tops": "ülapiir",
+      "rotation": "Pööris"
     },
     "settings": {
       "title": "Seaded",
@@ -264,7 +265,12 @@
       "mark_title": "Vaata selle äikese sisse",
       "cut": "Lahtilõige",
       "peel": "Kooritud",
+      "wind": "Tuul",
       "xray": "Röntgen",
+      "wind_from": "Roheline radari {radar} poole, punane sellest eemale",
+      "wind_relative": "ilma äikese enda liikumiseta",
+      "wind_rotation": "{count, plural, one {# pööris märgitud} other {# pöörist märgitud}}",
+      "wind_none": "Ükski radar ei mõõda selles äikeses tuult",
       "cut_set": "Lõike asend",
       "cut_left": "Pööra lõiget vastupäeva (,)",
       "cut_right": "Pööra lõiget päripäeva (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Piloodi vaade, väljast, puhas vaade",
       "look": "Vaata ringi / vaata jälle ette",
       "style": "Pilvede stiil",
-      "inspect": "Vaata ees oleva äikese sisse: röntgen, lõige, kooritud",
+      "inspect": "Vaata ees oleva äikese sisse: röntgen, lõige, kooritud, tuul",
       "section": "Läbilõige piki teekonda: mis on ees, maapinnast pilvetipuni",
       "cut_turn": "Lahtilõige: pööra lõiget",
       "cut_push": "Lahtilõige: lükka lõiget välja / sügavamale · kooritud: koori vähem / rohkem",

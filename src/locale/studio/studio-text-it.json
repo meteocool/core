@@ -182,7 +182,8 @@
     "profile": "Il tempo lungo la tua rotta: distanza in orizzontale, quota in verticale",
     "mark": {
       "hail": "grandine",
-      "tops": "sommità"
+      "tops": "sommità",
+      "rotation": "Rotazione"
     },
     "settings": {
       "title": "Impostazioni",
@@ -264,7 +265,12 @@
       "mark_title": "Guarda dentro questo temporale",
       "cut": "Sezionato",
       "peel": "Sbucciato",
+      "wind": "Vento",
       "xray": "Raggi X",
+      "wind_from": "Verde verso il radar {radar}, rosso in allontanamento",
+      "wind_relative": "senza il moto proprio del temporale",
+      "wind_rotation": "{count, plural, one {# rotazione segnata} other {# rotazioni segnate}}",
+      "wind_none": "Nessun radar misura il vento in questo temporale",
       "cut_set": "Posizione della sezione",
       "cut_left": "Ruota la sezione in senso antiorario (,)",
       "cut_right": "Ruota la sezione in senso orario (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Vista del pilota, esterno, vista pulita",
       "look": "Guardati intorno / guarda di nuovo avanti",
       "style": "Stile delle nubi",
-      "inspect": "Guarda dentro il temporale davanti: raggi X, sezione, sbucciato",
+      "inspect": "Guarda dentro il temporale davanti: raggi X, sezione, sbucciato, vento",
       "section": "Sezione lungo la rotta: cosa c’è davanti, dal suolo alla sommità delle nubi",
       "cut_turn": "Sezionato: ruota la sezione",
       "cut_push": "Sezionato: sposta la sezione fuori / più dentro · sbucciato: sbuccia meno / di più",

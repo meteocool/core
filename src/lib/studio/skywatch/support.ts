@@ -18,6 +18,7 @@ import { flightFine, flightWanted, nearEnoughForFine, withinHold } from "../flig
 import { water } from "../flight/water";
 import { reflectivityAt } from "../flight/weather";
 import { anvilWindAloft } from "../flight/windAloft";
+import { inWindReach } from "../flight/windView";
 
 const NONE = { add: () => {}, remove: () => {} };
 
@@ -26,7 +27,7 @@ export const skywatchSupport = (): FlightSupport => ({
   makeAircraftLayer: (id) => makeWeatherLayer(id),
   // Asked of every flight, and never fetched by this one: its layer draws no aircraft.
   aircraftFiles: AIRCRAFT_FILES.a320,
-  destination, distanceM, cloudscape, blowsAnvils, skyWind, anvilWindAloft, makeScenicPass, trackSection,
+  destination, distanceM, inWindReach, cloudscape, blowsAnvils, skyWind, anvilWindAloft, makeScenicPass, trackSection,
   // The names a flight reads off the ground from above are streaks along the horizon from on it: none charted.
   peaks: NONE,
   water,

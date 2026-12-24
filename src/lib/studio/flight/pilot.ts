@@ -13,7 +13,7 @@
  * leaving hands them back; the map's own changes are `Stage.setFlying`'s.
  */
 import { get } from "svelte/store";
-import { archiveStep, cloudStyle, cloudsTime, peelLevel, peelManual } from "../../../stores";
+import { archiveStep, cloudStyle, cloudsTime, peelLevel, peelManual, rotationSignatures } from "../../../stores";
 import { isMapStyle, mapStyleOf } from "../../cloudStyle";
 import { isHandheld } from "../../gpuBudget";
 import type { CloudDeck } from "../../cloudDeck";
@@ -55,7 +55,9 @@ import { INSPECTION_KEY, markFor, readInspection } from "./inspection";
 import type { SharedInspection } from "./inspection";
 import type { RouteSection } from "./routeSection";
 import type { StormMark } from "./marks";
-import { pathRuns, radarsOf, rayRuns } from "./radarRays";
+import { pathRuns, radarAt, radarsOf, rayRuns } from "./radarRays";
+import { motionOf, radarName, spinsNear, windPaint, windSiteOf } from "./windView";
+import type { Spin } from "./windView";
 import { flightLight, lightOf, PAINTED_LIGHT, SUN_STEP, sunMoved, trailTint } from "./light";
 import { nightLightOf } from "./night";
 import { beamOverGround, darkness, groundBeam, lampsInCloud, lampsNow, lampsShown } from "./aircraftLights";
@@ -142,7 +144,9 @@ const sharpnessFrom = (quality: number): Sharpness => new Sharpness(quality, isH
 const BASE_S = 120;
 
 /** The ways of looking into a storm, in the order the key takes them. */
-const INSPECT_MODES: InspectMode[] = ["xray", "cut", "peel"];
+const INSPECT_MODES: InspectMode[] = ["xray", "cut", "peel", "wind"];
+/** The ways that peel it, to where the reader has said. */
+const peels = (mode: InspectMode | undefined): boolean => mode === "peel" || mode === "wind";
 /**
  * How far a storm looked into is peeled until the reader says otherwise, as
  * the map draws one with none given (`Stage.inspectStorm`); and by how much
@@ -352,6 +356,11 @@ export interface Telemetry {
    * out from it; and whether they should hold still. Null while neither is.
    */
   rays: { to: "storm" | "cloud"; beams: Ray[]; since: number; still: boolean } | null;
+  /**
+   * The rotation found in the storm being looked into by its wind
+   * (windView.ts), each where it is on the screen, half way up what turns.
+   */
+  spins: Array<{ spin: Spin; x: number; y: number }>;
   /**
    * What the captain's tablet charts (efb.ts): the storms round the
    * aircraft, the marked ones with what was measured of them; and the
@@ -637,6 +646,8 @@ export class Pilot {
   /** The radars the storm looked into was built from, and when it was first looked into, for its beams. */
   private rayRadars: RayRadar[] = [];
   private raysSince = 0;
+  /** The rotation in the storm looked into by its wind, found now and then (`applyInspection`). */
+  private spins: Spin[] = [];
   /** The satellite's clouds marked in the view, chosen now and then (`pinClouds`), when they last were, and the one picked (`pickCloudMark`). */
   private pins: CloudMark[] = [];
   private pinsAt = -Infinity;
@@ -704,7 +715,7 @@ export class Pilot {
       state: this.startState(), ias: 0, mach: 0, ground: null, radarAltitude: null, target: null, airport: null, dbz: null,
       cloud: 0, rain: 0, turbulence: 0, severity: 0, wind: null, hail: 0, ice: 0, frost: 0, wet: 0, charge: 0, sun: 1, sky: 1, draft: 0, temperature: 0,
       fps: 60, quality: 1,
-      storms: stage.stormTiles(), marks: [], cloudMarks: [], rays: null, cut: null, chart: { storms: [], target: null }, section: null,
+      storms: stage.stormTiles(), marks: [], cloudMarks: [], rays: null, spins: [], cut: null, chart: { storms: [], target: null }, section: null,
       fade: 0, flash: 0, brake: false, time: 0,
       gear: this.gearAtStart, flapLever: 0, rolled: 0, score: NO_SCORE, best: bestScore(), flight: 1, flown: 0,
     };
@@ -1115,7 +1126,7 @@ export class Pilot {
       case "cutNearer":
       case "cutDeeper":
         // Peeled, the same keys peel it less and more: deeper in, either way.
-        if (this.inspected?.mode === "peel") this.peelTo(action === "cutNearer" ? -PEEL_STEP : PEEL_STEP, true);
+        if (peels(this.inspected?.mode)) this.peelTo(action === "cutNearer" ? -PEEL_STEP : PEEL_STEP, true);
         else this.moveCut({ pushKm: action === "cutNearer" ? -CUT_PUSH_STEP : CUT_PUSH_STEP });
         break;
       case "gear":
@@ -1184,7 +1195,8 @@ export class Pilot {
 
   /**
    * The key's turn: the storm flown at, or the one nearest the middle of the
-   * view, seen through; then cut open, then peeled, then left alone again.
+   * view, seen through; then cut open, then peeled, then coloured by its
+   * wind, then left alone again.
    */
   private inspectNext(): void {
     if (this.inspected) {
@@ -1230,13 +1242,19 @@ export class Pilot {
         distanceM(this.telemetry.state.lon, this.telemetry.state.lat, looked.mark.lon, looked.mark.lat) / 1000)
       : null;
     this.telemetry.cut = cut;
-    const peeling = looked?.mode === "peel";
+    const peeling = peels(looked?.mode);
+    // By its wind: less its own motion where it is tracked, and its rotation marked. A past window keeps no rotation.
+    const wind = looked?.mode === "wind" ? { motion: motionOf(looked.mark), site: windSiteOf(looked.mark, this.telemetry.storms) } : null;
+    this.spins = looked && wind && get(archiveStep) === null ? spinsNear(get(rotationSignatures), looked.mark) : [];
     this.stage.inspectStorm(looked && {
       lon: looked.mark.lon, lat: looked.mark.lat, mode: looked.mode, cut, ...(peeling ? { peel: this.peelSetting } : null),
+      ...(wind ? { wind: windPaint(wind.motion) } : null),
     });
+    const windOf = wind && { radar: wind.site ? radarName(wind.site) : null, relative: wind.motion !== null, rotations: this.spins.length };
     this.status({
       cut: cut && { facingDeg: Math.round(cut.facingDeg) % 360, pushKm: setting.pushKm },
       peel: looked && peeling ? { level: this.peelSetting, coreDbz: Math.round(looked.mark.peakDbz) } : null,
+      wind: windOf,
     });
   }
 
@@ -1259,7 +1277,7 @@ export class Pilot {
 
   /** Peel the storm being peeled this far, 0 to 1; or by so much more, for `by`. */
   peelTo(level: number, by = false): void {
-    if (this.inspected?.mode !== "peel") return;
+    if (!peels(this.inspected?.mode)) return;
     const next = Math.round(Math.min(Math.max(by ? this.peelSetting + level : level, 0), 1) * 100) / 100;
     if (next === this.peelSetting) return;
     this.peelSetting = next;
@@ -2597,6 +2615,7 @@ export class Pilot {
     this.telemetry.marks = this.seen(eye, view === "cockpit");
     this.telemetry.cloudMarks = this.seenPins(eye, view === "cockpit");
     this.telemetry.rays = this.beams(eye, view === "cockpit");
+    this.telemetry.spins = this.seenSpins(eye, view === "cockpit");
 
     // The weather going past: carried by the air, which goes the other way to the aircraft.
     const path = (state.flightPath * Math.PI) / 180;
@@ -2726,6 +2745,19 @@ export class Pilot {
     return placed;
   }
 
+  /** The rotation in the storm looked into by its wind, each where it is in the view: half way up the tilts it was found at. */
+  private seenSpins(eye: Eye, fromSeat: boolean): Telemetry["spins"] {
+    if (!this.spins.length) return [];
+    const canvas = this.stage.canvas();
+    const aspect = (canvas?.clientWidth || 1) / (canvas?.clientHeight || 1);
+    const placed: Telemetry["spins"] = [];
+    for (const spin of this.spins) {
+      const at = this.placed(eye, spin.lon, spin.lat, (spin.lowM + spin.highM) / 2, fromSeat, aspect);
+      if (at) placed.push({ spin, x: at.x, y: at.y });
+    }
+    return placed;
+  }
+
   /**
    * Where a place in the world is from the eye, metres north, east and down,
    * as it is drawn: taller than it is, the aircraft and the place with it;
@@ -2767,11 +2799,15 @@ export class Pilot {
       return at && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1 ? { x: at.x, y: at.y } : null;
     };
     const rays = { since: this.raysSince, still: this.reducedMotion };
-    if (storm && this.radarBeams && this.rayRadars.length) {
+    // By its wind, the one radar whose wind it is: green is toward that one and red away from it.
+    const windSite = storm?.mode === "wind" ? windSiteOf(storm.mark, this.telemetry.storms) : undefined;
+    const windRadar = storm && windSite ? radarAt(windSite, storm.mark) : null;
+    const from = storm?.mode === "wind" ? (windRadar ? [{ ...windRadar, strength: 1 }] : []) : this.rayRadars;
+    if (storm && this.radarBeams && from.length) {
       const to = this.fromEye(eye, storm.mark.lon, storm.mark.lat, markAltitude(storm.mark));
       return {
         ...rays, to: "storm",
-        beams: this.rayRadars.map((radar) => {
+        beams: from.map((radar) => {
           const from = this.fromEye(eye, radar.lon, radar.lat, radar.heightM);
           return { from: radar, runs: rayRuns(from, to, project, visible), dish: inView(from) };
         }),

@@ -187,7 +187,7 @@ export interface FlightStatus {
   /** Below 2,500 ft over the ground: the radar altimeter reads out. */
   low: boolean;
   /** How the storm being looked into is opened (`Stage.inspectStorm`); null when none is. */
-  inspecting: "cut" | "peel" | "xray" | null;
+  inspecting: "cut" | "peel" | "wind" | "xray" | null;
   /** Whether the profile of the weather along the aircraft's track is up (FlightProfile.svelte). */
   section: boolean;
   /**
@@ -197,6 +197,12 @@ export interface FlightStatus {
   cut: { facingDeg: number; pushKm: number } | null;
   /** How far it is peeled while it is peeled, 0 to 1, and the strongest echo in it, dBZ: what a full peel leaves. */
   peel: { level: number; coreDbz: number } | null;
+  /**
+   * What the storm's colours say while it is coloured by the wind: the radar
+   * that measured it, by name, null where none did; whether the storm's
+   * own motion is taken out of it; and how many rotations are marked in it.
+   */
+  wind: { radar: string | null; relative: boolean; rotations: number } | null;
   /** The landing gear: up and locked, on its way, or down and locked (G). */
   gear: "up" | "moving" | "down";
   /** Where the flap lever is, 0 (in) to 4 (all the way out), and whether the flaps are still on their way there. */
@@ -243,7 +249,7 @@ export interface FlightStatus {
 
 export const INITIAL_FLIGHT_STATUS: FlightStatus = {
   view: "cockpit", warnings: [], paused: false, recording: false, keys: true, autopilot: false, warp: false,
-  clearSky: false, low: false, inspecting: null, section: false, cut: null, peel: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false,
+  clearSky: false, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false,
   reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null, crash: null, lost: [], alarms: [], silenced: [], feat: null,
   radarOnGround: false, leaving: false, asking: null,
 };

@@ -22,11 +22,12 @@ import { trackSection } from "./routeSection";
 import { flightFine, flightWanted, nearEnoughForFine, withinHold } from "./selection";
 import { water } from "./water";
 import { anvilWindAloft } from "./windAloft";
+import { inWindReach } from "./windView";
 import { reflectivityAt } from "./weather";
 
 export const flightSupport = (aircraft: AircraftId): FlightSupport => ({
   flightWanted, flightFine, nearEnoughForFine, withinHold, reflectivityAt, makeAircraftLayer, aircraftFiles: AIRCRAFT_FILES[aircraft],
-  destination, distanceM, cloudscape, blowsAnvils, skyWind, anvilWindAloft, makeScenicPass, trackSection,
+  destination, distanceM, inWindReach, cloudscape, blowsAnvils, skyWind, anvilWindAloft, makeScenicPass, trackSection,
   peaks,
   water,
   groundLight,

@@ -182,7 +182,8 @@
     "profile": "Vejret langs din bane: afstand frem på tværs, højde opad",
     "mark": {
       "hail": "hagl",
-      "tops": "toppe"
+      "tops": "toppe",
+      "rotation": "Rotation"
     },
     "settings": {
       "title": "Indstillinger",
@@ -264,7 +265,12 @@
       "mark_title": "Se ind i dette uvejr",
       "cut": "Skåret op",
       "peel": "Skrællet",
+      "wind": "Vind",
       "xray": "Røntgen",
+      "wind_from": "Grøn mod radaren {radar}, rød væk fra den",
+      "wind_relative": "uden uvejrets egen bevægelse",
+      "wind_rotation": "{count, plural, one {# rotation markeret} other {# rotationer markeret}}",
+      "wind_none": "Ingen radar måler vinden i dette uvejr",
       "cut_set": "Hvor snittet ligger",
       "cut_left": "Drej snittet mod uret (,)",
       "cut_right": "Drej snittet med uret (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Pilotens udsyn, udefra, ren visning",
       "look": "Se dig omkring / se fremad igen",
       "style": "Skystil",
-      "inspect": "Se ind i uvejret forude: røntgen, snit, skrællet",
+      "inspect": "Se ind i uvejret forude: røntgen, snit, skrællet, vind",
       "section": "Snit langs din bane: hvad der ligger forude, fra jorden til skytoppen",
       "cut_turn": "Skåret op: drej snittet",
       "cut_push": "Skåret op: skub snittet ud / ind · skrællet: skræl mindre / mere",

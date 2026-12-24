@@ -182,7 +182,8 @@
     "profile": "Météo le long de votre route : distance en abscisse, hauteur en ordonnée",
     "mark": {
       "hail": "grêle",
-      "tops": "sommets"
+      "tops": "sommets",
+      "rotation": "Rotation"
     },
     "settings": {
       "title": "Paramètres",
@@ -264,7 +265,12 @@
       "mark_title": "Regarder dans cet orage",
       "cut": "En coupe",
       "peel": "Épluché",
+      "wind": "Vent",
       "xray": "Rayons X",
+      "wind_from": "Vert vers le radar {radar}, rouge en s’éloignant",
+      "wind_relative": "sans le déplacement propre de l’orage",
+      "wind_rotation": "{count, plural, one {# rotation marquée} other {# rotations marquées}}",
+      "wind_none": "Aucun radar ne mesure le vent dans cet orage",
       "cut_set": "Position de la coupe",
       "cut_left": "Tourner la coupe dans le sens antihoraire (,)",
       "cut_right": "Tourner la coupe dans le sens horaire (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Vue du pilote, extérieur, vue épurée",
       "look": "Regarder autour / de nouveau devant",
       "style": "Style des nuages",
-      "inspect": "Regarder dans l’orage devant : rayons X, en coupe, épluché",
+      "inspect": "Regarder dans l’orage devant : rayons X, en coupe, épluché, vent",
       "section": "Coupe le long de votre route : ce qui vous attend, du sol au sommet des nuages",
       "cut_turn": "En coupe : tourner la coupe",
       "cut_push": "En coupe : rapprocher / enfoncer la coupe · épluché : éplucher moins / plus",

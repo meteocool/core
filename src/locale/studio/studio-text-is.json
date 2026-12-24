@@ -182,7 +182,8 @@
     "profile": "Veður á leið þinni: fjarlægð fram undan lárétt, hæð lóðrétt",
     "mark": {
       "hail": "hagl",
-      "tops": "toppar"
+      "tops": "toppar",
+      "rotation": "Snúningur"
     },
     "settings": {
       "title": "Stillingar",
@@ -264,7 +265,12 @@
       "mark_title": "Horfa inn í þetta þrumuveður",
       "cut": "Skorið",
       "peel": "Afhýtt",
+      "wind": "Vindur",
       "xray": "Röntgen",
+      "wind_from": "Grænt í átt að ratsjánni {radar}, rautt frá henni",
+      "wind_relative": "án eigin hreyfingar þrumuveðursins",
+      "wind_rotation": "{count, plural, one {# snúningur merktur} other {# snúningar merktir}}",
+      "wind_none": "Engin ratsjá mælir vindinn í þessu þrumuveðri",
       "cut_set": "Hvar skurðurinn er",
       "cut_left": "Snúa skurðinum rangsælis (,)",
       "cut_right": "Snúa skurðinum réttsælis (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Sýn flugmanns, að utan, hrein sýn",
       "look": "Líta í kringum sig / horfa aftur fram",
       "style": "Útlit skýja",
-      "inspect": "Horfa inn í þrumuveðrið fram undan: röntgen, skorið, afhýtt",
+      "inspect": "Horfa inn í þrumuveðrið fram undan: röntgen, skorið, afhýtt, vindur",
       "section": "Þversnið eftir leið þinni: það sem er fram undan, frá jörðu að skýjatoppi",
       "cut_turn": "Skorið: snúa skurðinum",
       "cut_push": "Skorið: færa skurðinn nær / dýpra · afhýtt: afhýða minna / meira",

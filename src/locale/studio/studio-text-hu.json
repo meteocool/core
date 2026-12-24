@@ -182,7 +182,8 @@
     "profile": "Időjárás az utad mentén: vízszintesen az előtted lévő távolság, függőlegesen a magasság",
     "mark": {
       "hail": "jégeső",
-      "tops": "tetők"
+      "tops": "tetők",
+      "rotation": "Forgás"
     },
     "settings": {
       "title": "Beállítások",
@@ -264,7 +265,12 @@
       "mark_title": "Nézz bele ebbe a zivatarba",
       "cut": "Felvágva",
       "peel": "Hámozva",
+      "wind": "Szél",
       "xray": "Röntgen",
+      "wind_from": "Zöld a(z) {radar} radar felé, piros attól távolodva",
+      "wind_relative": "a zivatar saját mozgása nélkül",
+      "wind_rotation": "{count, plural, one {# forgás megjelölve} other {# forgás megjelölve}}",
+      "wind_none": "Ebben a zivatarban egyik radar sem méri a szelet",
       "cut_set": "Hol álljon a metszet",
       "cut_left": "A metszet forgatása az óramutató járásával ellentétesen (,)",
       "cut_right": "A metszet forgatása az óramutató járásával egyezően (.)",
@@ -460,7 +466,7 @@
       "view_plain": "A pilóta nézete, külső nézet, tiszta kép",
       "look": "Körülnézés / újra előre",
       "style": "Felhők stílusa",
-      "inspect": "Belenézés az előtted lévő zivatarba: röntgen, metszet, hámozva",
+      "inspect": "Belenézés az előtted lévő zivatarba: röntgen, metszet, hámozva, szél",
       "section": "Metszet az utad mentén: ami előtted van, a talajtól a felhőtetőig",
       "cut_turn": "Felvágva: a metszet forgatása",
       "cut_push": "Felvágva: a metszet kijjebb / beljebb · hámozva: kevesebb / több hámozás",

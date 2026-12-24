@@ -182,7 +182,8 @@
     "profile": "Weer langs je baan: afstand vooruit horizontaal, hoogte verticaal",
     "mark": {
       "hail": "hagel",
-      "tops": "toppen"
+      "tops": "toppen",
+      "rotation": "Rotatie"
     },
     "settings": {
       "title": "Instellingen",
@@ -264,7 +265,12 @@
       "mark_title": "In deze bui kijken",
       "cut": "Opengesneden",
       "peel": "Afgepeld",
+      "wind": "Wind",
       "xray": "Röntgen",
+      "wind_from": "Groen naar de radar {radar} toe, rood ervan af",
+      "wind_relative": "zonder de eigen beweging van de bui",
+      "wind_rotation": "{count, plural, one {# rotatie gemarkeerd} other {# rotaties gemarkeerd}}",
+      "wind_none": "Geen radar meet de wind in deze bui",
       "cut_set": "Plaats van de doorsnede",
       "cut_left": "Doorsnede linksom draaien (,)",
       "cut_right": "Doorsnede rechtsom draaien (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Blik van de piloot, buiten, beeld zonder instrumenten",
       "look": "Rondkijken / weer vooruit kijken",
       "style": "Wolkenstijl",
-      "inspect": "In de bui voor je kijken: röntgen, doorsnede, afgepeld",
+      "inspect": "In de bui voor je kijken: röntgen, doorsnede, afgepeld, wind",
       "section": "Doorsnede langs je baan: wat voor je ligt, van grond tot wolkentop",
       "cut_turn": "Opengesneden: doorsnede draaien",
       "cut_push": "Opengesneden: doorsnede naar je toe / dieper · afgepeld: minder / meer pellen",

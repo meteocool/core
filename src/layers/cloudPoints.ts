@@ -141,6 +141,7 @@ out vec4 vColour;
 #ifdef VELOCITY
 uniform vec3 uExtentKm;    // what one unit of the cube is worth, per axis
 ${VELOCITY_GLSL}
+uniform float uWind;       // 1 where this cloud is coloured by the wind, 0 where by its reflectivity
 #endif
 
 vec3 hash(vec3 p) {
@@ -203,7 +204,9 @@ void main() {
   float alpha = mix(${f(SOLID[0])}, ${f(SOLID[1])}, strength) * raw.g * uWeight * uDim * thin;
 #ifdef VELOCITY
   // The cube's middle is the box's centre, so this is the voxel in km east and north of it, uRadarKm's frame.
-  vec3 colour = velocityColour(at, (at.xy - 0.5) * uExtentKm.xy);
+  vec3 colour = uWind > 0.5
+    ? velocityColour(at, (at.xy - 0.5) * uExtentKm.xy)
+    : texture(uRamp, vec2(clamp((dbz + 32.0) / 96.0, 0.0, 1.0), 0.5)).rgb;
 #else
   vec3 colour = texture(uRamp, vec2(clamp((dbz + 32.0) / 96.0, 0.0, 1.0), 0.5)).rgb;
 #endif

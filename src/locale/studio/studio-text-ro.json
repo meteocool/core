@@ -182,7 +182,8 @@
     "profile": "Vremea de-a lungul traseului: distanța înainte pe orizontală, înălțimea pe verticală",
     "mark": {
       "hail": "grindină",
-      "tops": "vârfuri"
+      "tops": "vârfuri",
+      "rotation": "Rotație"
     },
     "settings": {
       "title": "Setări",
@@ -264,7 +265,12 @@
       "mark_title": "Privește în interiorul acestei furtuni",
       "cut": "Secțiune",
       "peel": "Decojită",
+      "wind": "Vânt",
       "xray": "Raze X",
+      "wind_from": "Verde spre radarul {radar}, roșu dinspre el",
+      "wind_relative": "fără mișcarea proprie a furtunii",
+      "wind_rotation": "{count, plural, one {# rotație marcată} few {# rotații marcate} other {# de rotații marcate}}",
+      "wind_none": "Niciun radar nu măsoară vântul în această furtună",
       "cut_set": "Poziția secțiunii",
       "cut_left": "Rotește secțiunea spre stânga (,)",
       "cut_right": "Rotește secțiunea spre dreapta (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Vederea pilotului, exterior, vedere liberă",
       "look": "Privește în jur / din nou înainte",
       "style": "Stilul norilor",
-      "inspect": "Privește în interiorul furtunii din față: raze X, secțiune, decojită",
+      "inspect": "Privește în interiorul furtunii din față: raze X, secțiune, decojită, vânt",
       "section": "Secțiune de-a lungul traseului: ce urmează, de la sol la vârful norilor",
       "cut_turn": "Secțiune: rotește secțiunea",
       "cut_push": "Secțiune: mută spre tine / mai adânc · decojită: decojește mai puțin / mai mult",

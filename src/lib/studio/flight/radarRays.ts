@@ -98,18 +98,24 @@ export function radarsOf(at: { lon: number; lat: number }, tiles: readonly Tile[
   const codes = new Set(chosen.flatMap(({ tile }) => tile.sites ?? []).map((code) => code.toLowerCase()));
   const radars: RayRadar[] = [];
   for (const code of codes) {
-    const site = radarSite(code);
-    if (!site) continue;
-    const range = distanceKm(site.lat, site.lon, at.lat, at.lon);
+    const radar = radarAt(code, at);
     // A site named twice, bare and with its country (`isn`, `deisn`), is one radar.
-    if (radars.some((radar) => radar.lon === site.lon && radar.lat === site.lat)) continue;
-    const beamKm = beamHeightKm(range, site.lowestDeg, site.heightM);
-    radars.push({
-      code, name: site.name, lon: site.lon, lat: site.lat, heightM: site.heightM,
-      distanceKm: range, beamKm, strength: rayStrength(beamKm),
-    });
+    if (!radar || radars.some((other) => other.lon === radar.lon && other.lat === radar.lat)) continue;
+    radars.push(radar);
   }
   return radars.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, RAYS_MOST);
+}
+
+/** One radar, by its code, as a beam to a storm at a place is drawn from it; null for one the table does not know. */
+export function radarAt(code: string, at: { lon: number; lat: number }): RayRadar | null {
+  const site = radarSite(code);
+  if (!site) return null;
+  const range = distanceKm(site.lat, site.lon, at.lat, at.lon);
+  const beamKm = beamHeightKm(range, site.lowestDeg, site.heightM);
+  return {
+    code, name: site.name, lon: site.lon, lat: site.lat, heightM: site.heightM,
+    distanceKm: range, beamKm, strength: rayStrength(beamKm),
+  };
 }
 
 /**

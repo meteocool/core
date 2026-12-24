@@ -4,8 +4,8 @@
  * off from that link finds it again.
  *
  * What the sender had open is part of what they shared: the storm seen
- * through, cut open or peeled, and where the cut stood or how far the peel
- * went. A storm is named by where it was, since a mark has no id: the
+ * through, cut open, peeled or coloured by its wind, and where the cut stood
+ * or how far the peel went. A storm is named by where it was, since a mark has no id: the
  * receiver's flight looks into the marked storm nearest that place, one close
  * enough to be the same storm moved on, once the radar's storms are in and it
  * is marked. The cut keeps its compass facing and its depth, so it stands
@@ -32,7 +32,7 @@ export interface SharedInspection {
 /** The snapshot's key for it. */
 export const INSPECTION_KEY = "inspect";
 
-const MODES: readonly InspectMode[] = ["xray", "cut", "peel"];
+const MODES: readonly InspectMode[] = ["xray", "cut", "peel", "wind"];
 
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 

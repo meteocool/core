@@ -182,7 +182,8 @@
     "profile": "Været langs banen din: avstand forover bortover, høyde oppover",
     "mark": {
       "hail": "hagl",
-      "tops": "topper"
+      "tops": "topper",
+      "rotation": "Rotasjon"
     },
     "settings": {
       "title": "Innstillinger",
@@ -264,7 +265,12 @@
       "mark_title": "Se inn i dette tordenværet",
       "cut": "Oppskåret",
       "peel": "Skrelt",
+      "wind": "Vind",
       "xray": "Røntgen",
+      "wind_from": "Grønt mot radaren {radar}, rødt bort fra den",
+      "wind_relative": "uten tordenværets egen bevegelse",
+      "wind_rotation": "{count, plural, one {# rotasjon markert} other {# rotasjoner markert}}",
+      "wind_none": "Ingen radar måler vinden i dette tordenværet",
       "cut_set": "Hvor snittet står",
       "cut_left": "Drei snittet mot klokka (,)",
       "cut_right": "Drei snittet med klokka (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Pilotens utsyn, utenfra, ren visning",
       "look": "Se rundt / se forover igjen",
       "style": "Skystil",
-      "inspect": "Se inn i tordenværet forut: røntgen, oppskåret, skrelt",
+      "inspect": "Se inn i tordenværet forut: røntgen, oppskåret, skrelt, vind",
       "section": "Snitt langs banen din: det som ligger forut, fra bakken til skytoppen",
       "cut_turn": "Oppskåret: drei snittet",
       "cut_push": "Oppskåret: skyv snittet ut / dypere · skrelt: skrell mindre / mer",

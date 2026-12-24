@@ -182,7 +182,8 @@
     "profile": "Pogoda wzdłuż trasy: w poziomie odległość przed tobą, w pionie wysokość",
     "mark": {
       "hail": "grad",
-      "tops": "wierzchołki"
+      "tops": "wierzchołki",
+      "rotation": "Rotacja"
     },
     "settings": {
       "title": "Ustawienia",
@@ -264,7 +265,12 @@
       "mark_title": "Zajrzyj do tej burzy",
       "cut": "Przekrój",
       "peel": "Obieranie",
+      "wind": "Wiatr",
       "xray": "Rentgen",
+      "wind_from": "Zielony w stronę radaru {radar}, czerwony od niego",
+      "wind_relative": "bez własnego ruchu burzy",
+      "wind_rotation": "{count, plural, one {# rotacja zaznaczona} few {# rotacje zaznaczone} many {# rotacji zaznaczonych} other {# rotacji zaznaczonych}}",
+      "wind_none": "Żaden radar nie mierzy wiatru w tej burzy",
       "cut_set": "Położenie przekroju",
       "cut_left": "Obróć przekrój przeciwnie do ruchu wskazówek zegara (,)",
       "cut_right": "Obróć przekrój zgodnie z ruchem wskazówek zegara (.)",
@@ -460,7 +466,7 @@
       "view_plain": "Widok pilota, z zewnątrz, czysty widok",
       "look": "Rozejrzyj się / znów patrz przed siebie",
       "style": "Styl chmur",
-      "inspect": "Zajrzyj do burzy przed tobą: rentgen, przekrój, obieranie",
+      "inspect": "Zajrzyj do burzy przed tobą: rentgen, przekrój, obieranie, wiatr",
       "section": "Przekrój wzdłuż trasy: co jest przed tobą, od ziemi po wierzchołek chmury",
       "cut_turn": "Przekrój: obróć",
       "cut_push": "Przekrój: przesuń ku sobie / w głąb · obieranie: mniej / więcej",
