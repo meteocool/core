@@ -50,6 +50,8 @@ export let onShown: ((covering: DOMRect) => void) | null = null;
 
 /** How long a sheet takes to slide in, and a little more. */
 const SETTLE_MS = 380;
+/** How often to look again while the sheet is still on its way: a busy device starts the slide late. */
+const STILL_SLIDING_MS = 60;
 
 /** The plot's height in CSS pixels; its width follows the panel. */
 const PLOT_H = 200;
@@ -216,9 +218,11 @@ $: captionRoom = Math.max(captionRoom, captionHeight);
 
 let figure: HTMLElement;
 onMount(() => {
-  const timer = setTimeout(() => {
+  let timer = setTimeout(function shown() {
     const panel = figure?.closest("section") ?? figure;
-    if (panel && onShown) onShown(panel.getBoundingClientRect());
+    if (!panel || !onShown) return;
+    if (panel.closest(".sheet")?.getAnimations?.().length) timer = setTimeout(shown, STILL_SLIDING_MS);
+    else onShown(panel.getBoundingClientRect());
   }, SETTLE_MS);
   return () => clearTimeout(timer);
 });
