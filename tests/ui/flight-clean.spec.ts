@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { curtainUp, emptyAircraft, noGeocoder } from "./app";
 import { serveArchive } from "./archive";
+import { serveLayeredStorms } from "./layeredStorms";
 import { valuePng } from "./offline";
 
 /**
@@ -152,6 +153,9 @@ test("E puts a bubble of clear air round the aircraft: its size is set from its 
 });
 
 test("a storm cut open has a scale of heights beside it, with a flag at each of its echo tops and the freezing level; the settings take it away", async ({ page }) => {
+  // The recorded storms have no echo in them, and a storm without echo has no top to flag: these have, the same in each
+  // (layeredStorms.ts), 55 dBZ to 2500 m, 47 to 4000 and 25 to 5000, three and a half kilometres round.
+  const volumes = await serveLayeredStorms(page);
   // The weather model's answer for the storm's place and hour: still air, at freezing 2000 m up.
   const asked: string[] = [];
   await page.route("**/v3/wind/aloft**", (route) => {
@@ -180,21 +184,27 @@ test("a storm cut open has a scale of heights beside it, with a flag at each of 
   await page.keyboard.press("KeyI");
   await expect(inspecting.getByRole("radio", { name: "Cut open" })).toBeChecked();
   const stood = () => page.evaluate(() => (window as any).flightPilot.scale);
-  await expect.poll(async () => (await stood())?.flags.length ?? 0, { timeout: 90_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await stood())?.flags.length ?? 0, { timeout: 90_000 }).toBe(3);
+  expect(volumes.length).toBeGreaterThan(0);
+  // Beside the storm, in the cut: three kilometres past where its rain ends, which is three from its middle. (A
+  // neighbour's echo can be held before the storm's own, and the scale then stands at its nearest for a moment.)
+  await expect.poll(async () => (await stood())?.km ?? 0, { timeout: 60_000 }).toBe(6);
   const scale = await stood();
   const tops: Array<{ dbz: number; topM: number }> = scale.flags;
-  // The weakest echo first, which reaches highest; and none but the three strengths.
-  expect(tops[0].dbz).toBe(18);
-  expect(tops.every((top) => [18, 45, 50].includes(top.dbz))).toBe(true);
-  for (let index = 1; index < tops.length; index += 1) expect(tops[index].topM).toBeLessThanOrEqual(tops[index - 1].topM);
-  // From the ground to over the storm's top, in true metres, with a tick every 5000 ft.
-  expect(scale.headM).toBeGreaterThan(tops[0].topM);
-  expect(scale.footM).toBeLessThan(tops[0].topM);
-  expect(scale.ticks.length).toBeGreaterThanOrEqual(4);
-  expect(Math.round((scale.ticks[1].heightM - scale.ticks[0].heightM) * 3.28084)).toBe(5000);
-  // Beside the storm, in the cut: some kilometres along it from the cut's point.
-  expect(scale.km).toBeGreaterThanOrEqual(5);
-  await expect(canvas).toBeVisible();
+  // The weakest echo first, which reaches highest. Each top is read between the highest layer of the volume with echo
+  // that strong and the layer over it: the cloud's half a layer up into clear air, the core's a little into the cloud
+  // over it, the heaviest most of the way from 55 dBZ to the 47 over it.
+  expect(tops.map((top) => top.dbz)).toEqual([18, 45, 50]);
+  expect(tops[0].topM).toBeCloseTo(4750 + 250, 3);
+  expect(tops[1].topM).toBeCloseTo(3750 + (500 * 2) / 22, 3);
+  expect(tops[2].topM).toBeCloseTo(2250 + (500 * 5) / 8, 3);
+  // From the ground to a round level over the storm's top, in true metres: no storm's scale is lower than 20 000 ft,
+  // with a tick every 5000.
+  expect(scale.footM).toBe(0);
+  expect(Math.round(scale.headM * 3.28084)).toBe(20_000);
+  expect(scale.ticks.map((tick: { heightM: number }) => Math.round(tick.heightM * 3.28084))).toEqual([5000, 10_000, 15_000, 20_000]);
+  // In the picture it is drawn; out of it, as the flight goes by, there is nothing to draw.
+  await expect.poll(async () => (await canvas.isVisible()) === ((await telemetry(page, "scale")) !== null)).toBe(true);
 
   // The freezing level, asked for by the middle of the storm's quarter-degree cell and the whole hour, lies through the storm and is on the scale.
   await expect.poll(async () => (await stood())?.freezing?.heightM ?? null, { timeout: 30_000 }).toBe(2000);
@@ -210,10 +220,9 @@ test("a storm cut open has a scale of heights beside it, with a flag at each of 
   expect(rows[0].length).toBeGreaterThan(1);
   expect(rows[0][rows[0].length - 1][0]).toBeCloseTo(levelled.lon, 6);
   expect(rows[0][rows[0].length - 1][1]).toBeCloseTo(levelled.lat, 6);
-  // The gap is said only where the 50 dBZ top stands above the level, and is then the difference of the two as the scale writes them, to 500 ft.
-  const written = (metres: number) => Math.round((metres * 3.28084) / 500) * 500;
-  const core = levelled.flags.find((flag: { dbz: number }) => flag.dbz === 50);
-  expect(levelled.gapFt).toBe(core && written(core.topM) > written(2000) ? written(core.topM) - written(2000) : null);
+  // The 50 dBZ top stands above the level, so the gap is said: the difference of the two as the scale writes them, to
+  // 500 ft, which is 8500 ft less 6500.
+  expect(levelled.gapFt).toBe(2000);
   // In the picture where its mark on the scale is: the mark, and never a gap without it.
   const seen = await telemetry(page, "scale");
   if (seen.freezing) expect(seen.freezing.heightM).toBe(2000);
