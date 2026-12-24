@@ -214,7 +214,7 @@ test("the menu's entries are all within reach, held in the middle of the map", a
   await page.mouse.down();
   await expect(page.getByRole("menu")).toBeVisible();
   await page.mouse.up();
-  for (const entry of await page.getByRole("menuitem").all()) await entry.click({ trial: true, timeout: 5000 });
+  for (const entry of await page.getByRole("menuitem").all()) await entry.click({ trial: true, timeout: 20_000 });
 });
 
 test("a handle dragged asks for the section along the new line", async ({ page }) => {

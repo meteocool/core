@@ -67,6 +67,22 @@ async function picture(page: Page, look = ""): Promise<number[]> {
   return middle(page);
 }
 
+/** The bare light basemap, blank tiles and no rain. */
+const GROUND = [246, 244, 240];
+
+/**
+ * The same of a browser with WebGL, for its colour: a slow machine may put
+ * that canvas on screen a moment after the page says it is drawn.
+ */
+async function pictureWithWebgl(page: Page, look = ""): Promise<number[]> {
+  let colour = await picture(page, look);
+  await expect.poll(async () => {
+    colour = await middle(page);
+    return apart(colour, GROUND);
+  }).toBeGreaterThan(40);
+  return colour;
+}
+
 test("a picture taken without WebGL has the rain in it, in the colours it has with WebGL", async ({ page, freshPage }) => {
   const dry = await freshPage();
   await withoutWebgl(dry);
@@ -74,7 +90,7 @@ test("a picture taken without WebGL has the rain in it, in the colours it has wi
 
   const gpu = await freshPage();
   await rainEverywhere(gpu);
-  const expected = await picture(gpu);
+  const expected = await pictureWithWebgl(gpu);
   expect(apart(expected, ground)).toBeGreaterThan(40);
 
   await withoutWebgl(page);
@@ -85,7 +101,7 @@ test("a picture taken without WebGL has the rain in it, in the colours it has wi
 test("a picture taken without WebGL is in the palette it is asked for", async ({ page, freshPage }) => {
   const gpu = await freshPage();
   await rainEverywhere(gpu);
-  const expected = await picture(gpu, "&colormap=viridis");
+  const expected = await pictureWithWebgl(gpu, "&colormap=viridis");
 
   await withoutWebgl(page);
   await rainEverywhere(page);
@@ -97,8 +113,7 @@ test("a reader without WebGL has the rain, on earlier steps too and in another p
   await withoutWebgl(page);
   await rainEverywhere(page);
   await openRadar(page);
-  const ground = [246, 244, 240];
-  await expect.poll(async () => apart(await middle(page), ground), { timeout: 20_000 }).toBeGreaterThan(40);
+  await expect.poll(async () => apart(await middle(page), GROUND), { timeout: 20_000 }).toBeGreaterThan(40);
   const live = await middle(page);
 
   await timeline(page).focus();

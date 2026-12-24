@@ -52,7 +52,7 @@ test("on the web, the flat map's credits stand up the right edge, clear of the c
 test("every credit's link on the flat map takes a click", async ({ page }) => {
   await openRadar(page);
   const links = flatCredits(page).locator("a");
-  expect(await links.count()).toBeGreaterThan(0);
+  await expect(links).not.toHaveCount(0);
   // Each line of a link, as one that wraps into the next column has two.
   const missed = await links.evaluateAll((anchors) => anchors.filter((a) => [...a.getClientRects()]
     .some(({ x, y, width, height }) => !a.contains(document.elementFromPoint(x + width / 2, y + height / 2))))
