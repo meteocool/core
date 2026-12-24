@@ -225,9 +225,7 @@ const BEYOND: Place[] = [
   ["Tangier", 35.77, -5.80, "es", "Alhaurín el Grande 139"],
   ["Gibraltar", 36.14, -5.35, "es", "Alhaurín el Grande 81"],
   ["Oran", 35.70, -0.63, "es", "Níjar 181"],
-  ["Ragusa", 36.93, 14.73, "mt", "Gudja 122"],
-  ["Catania", 37.50, 15.09, "mt", "Gudja 191"],
-  ["Lampedusa", 35.50, 12.61, "mt", "Gudja 173"],
+  ["the sea half way from Malta to Sicily", 36.30, 14.47, "mt", "Gudja 50"],
 ];
 
 test("beyond every border the nearest radar that reaches draws, whatever its network", () => {
@@ -261,6 +259,11 @@ const NONE: Place[] = [
   ["Odesa", 46.48, 30.72, undefined, "Bârnova 246"],
   ["Skopje", 42.00, 21.43, undefined, "Craiova 324"],
   ["Tórshavn", 62.01, -6.77, undefined, "Bjólfur 510"],
+  // Gudja's files run to 200 km and are read to 100, short of Sicily's coast.
+  ["Pozzallo", 36.73, 14.85, undefined, "Gudja 103"],
+  ["Ragusa", 36.93, 14.73, undefined, "Gudja 122"],
+  ["Catania", 37.50, 15.09, undefined, "Gudja 191"],
+  ["Lampedusa", 35.50, 12.61, undefined, "Gudja 173"],
   ["Palermo", 38.12, 13.36, undefined, "Gudja 271"],
   ["Tripoli", 32.89, 13.19, undefined, "Gudja 350"],
   ["Tunis", 36.81, 10.18, undefined, "Gudja 399"],
@@ -304,7 +307,7 @@ test("Ireland's nowcast covers Ireland's ground", () => {
 test("the nowcast covers the ground of Hungary, Malta, Austria, Romania and Spain", () => {
   for (const [, lat, lon, network] of [
     ["Budapest", 47.50, 19.04, "sk"], ["Szeged", 46.25, 20.15, "hu"],
-    ["Valletta", 35.90, 14.51, "mt"], ["Ragusa", 36.93, 14.73, "mt"], ["Linz", 48.31, 14.29, "at"],
+    ["Valletta", 35.90, 14.51, "mt"], ["Gozo", 36.04, 14.24, "mt"], ["Linz", 48.31, 14.29, "at"],
     ["Bucharest", 44.43, 26.10, "ro"], ["Chișinău", 47.01, 28.86, "ro"],
     ["Madrid", 40.42, -3.70, "es"], ["Palma", 39.57, 2.65, "es"],
   ] as const) {

@@ -56,8 +56,8 @@ const NORWEGIAN = { lowestDeg: 0.5, rangeKm: 240 };
 const HUNGARIAN = { lowestDeg: 0.0, rangeKm: 240 };
 // The Icelandic sites' lowest tilts differ too: level on Bjólfur's mountain, 0.5 and 0.2 degrees by the sea.
 const ICELANDIC = { rangeKm: 240 };
-// Malta's one radar, an X-band one: 333 bins of 600.6 m.
-const MALTESE = { lowestDeg: 0.0, rangeKm: 200 };
+// Malta's one radar, an X-band one. Its files run to 200 km and are read to 100.
+const MALTESE = { lowestDeg: 0.0, rangeKm: 100 };
 // Austria's one radar looks down from the Hochficht at -0.2 degrees.
 const AUSTRIAN = { lowestDeg: -0.2, rangeKm: 200 };
 const ROMANIAN = { lowestDeg: 0.5, rangeKm: 230 };

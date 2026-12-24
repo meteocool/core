@@ -1106,7 +1106,7 @@ export interface paths {
          * @description The newest Maltese reflectivity composite -- one frame, not a timeseries.
          *
          *     Malta's one radar, at Gudja, composited by meteocool from the lowest tilt
-         *     of a volume about every five minutes; it reaches over southern Sicily. See
+         *     of a volume about every five minutes, as far as 100 km from it. See
          *     `/switzerland` for why this is a route of its own.
          */
         get: operations["malta_v3_radar_malta_get"];

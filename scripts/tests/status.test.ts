@@ -222,10 +222,11 @@ test("Iceland's radar is on screen over the whole island", () => {
   }
 });
 
-test("Malta's radar is on screen over Malta and southern Sicily, and not over Palermo", () => {
+test("Malta's radar is on screen over Malta and the sea around it, and not over Sicily", () => {
   const malta = component("radar", "down", "mt");
   assert.equal(inView(malta, [14.1, 35.7, 14.7, 36.2], STATUS_COVERAGE), true);
-  assert.equal(inView(malta, [14.5, 36.8, 15, 37.1], STATUS_COVERAGE), true);
+  assert.equal(inView(malta, [14.3, 36.3, 14.7, 36.6], STATUS_COVERAGE), true);
+  assert.equal(inView(malta, [14.5, 36.8, 15, 37.1], STATUS_COVERAGE), false);
   assert.equal(inView(malta, [13.2, 38, 13.5, 38.3], STATUS_COVERAGE), false);
 });
 

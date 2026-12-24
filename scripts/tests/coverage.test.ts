@@ -141,7 +141,7 @@ test("the wash is open over every network's radars and drawn where none reaches"
     Madrid: at(40.42, -3.70), Palma: at(39.57, 2.65), Porto: at(41.15, -8.61), Tangier: at(35.77, -5.80),
     Bucharest: at(44.43, 26.10), Sibiu: at(45.80, 24.15), Chișinău: at(47.01, 28.86), Sofia: at(42.70, 23.32),
     Reykjavik: at(64.15, -21.94), Akureyri: at(65.68, -18.09), Höfn: at(64.25, -15.21),
-    Valletta: at(35.90, 14.51), Catania: at(37.50, 15.09), Lampedusa: at(35.50, 12.61),
+    Valletta: at(35.90, 14.51), "the sea half way to Sicily": at(36.30, 14.47),
     "New York": at(40.71, -74.01), "Oklahoma City": at(35.47, -97.52), Miami: at(25.76, -80.19),
     Seattle: at(47.61, -122.33), Toronto: at(43.65, -79.38), Calgary: at(51.05, -114.07), Winnipeg: at(49.90, -97.14),
     "the Gulf 315 km from Key West": at(24.63, -84.82),
@@ -150,7 +150,8 @@ test("the wash is open over every network's radars and drawn where none reaches"
   const none = {
     Manchester: at(53.48, -2.24), Birmingham: at(52.49, -1.89), Glasgow: at(55.86, -4.25),
     Lisbon: at(38.72, -9.14), Algiers: at(36.75, 3.06), "Las Palmas": at(28.10, -15.40), Odesa: at(46.48, 30.72), Skopje: at(42.00, 21.43),
-    Tórshavn: at(62.01, -6.77), Palermo: at(38.12, 13.36), Tripoli: at(32.89, 13.19),
+    Tórshavn: at(62.01, -6.77), Ragusa: at(36.93, 14.73), Catania: at(37.50, 15.09), Lampedusa: at(35.50, 12.61),
+    Palermo: at(38.12, 13.36), Tripoli: at(32.89, 13.19),
     // MRMS's grid reaches past its radars' circles, which are all the wash opens.
     "the middle of the Gulf": at(24.63, -87.50), "Mexico City": at(19.43, -99.13), Anchorage: at(61.22, -149.90),
   };
