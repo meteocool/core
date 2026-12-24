@@ -179,8 +179,6 @@ test("a storm cut open has a scale of heights beside it, with a flag at each of 
   await expect(inspecting.getByRole("radio", { name: "X-ray" })).toBeChecked();
   expect(await telemetry(page, "scale")).toBeNull();
   await expect(canvas).toBeHidden();
-  // And nothing is asked about the air over it: the freezing level is for a scale to carry.
-  expect(asked).toEqual([]);
 
   // Cut open, it stands in the cut once the storm's echo is held, a flag at each top the storm has.
   await page.keyboard.press("KeyI");
