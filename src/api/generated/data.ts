@@ -807,7 +807,7 @@ export interface components {
             base_m?: number | null;
             /**
              * Elevation M
-             * @description The site's height above sea level; absent where the source gives none
+             * @description The site's height above sea level, for `esoh` and `eprofile` as WMO's OSCAR/Surface has it; absent where it is not known
              */
             elevation_m?: number | null;
             /**
