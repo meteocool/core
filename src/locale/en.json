@@ -343,8 +343,6 @@
         "realNight_hint": "The real sun sets: dusk, then the moon and stars where they stood, and lit towns below. Needs real sun. Experimental.",
         "aircraftLights": "Aircraft lights",
         "aircraftLights_hint": "After dark the flight deck is lit, and the navigation lights, beacon, strobes and landing lights come on. Other aircraft have theirs too, the Flyer has none. Needs real night. Experimental.",
-        "aurora": "Aurora",
-        "aurora_hint": "Northern lights, on a real night with a strong geomagnetic storm; most nights have none. Needs real night, and storm data from the server: nothing is drawn while it has none. Experimental.",
         "sunRays": "Sun rays",
         "sunRays_hint": "Shafts of light and shadow in the haze when the sun is behind a cloud or at its edge. Experimental.",
         "cloudShadows": "Cloud shadows",

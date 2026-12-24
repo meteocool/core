@@ -124,6 +124,13 @@ export function auroraArc(lat: number, lon: number, altitudeM: number, kp: numbe
   };
 }
 
+/**
+ * Whether the aurora is on offer. There is no K index to be had for now, so
+ * it has no switch, and none is asked for: not even where somebody's kept
+ * settings have the aurora on.
+ */
+export const AURORA_OFFERED: boolean = false;
+
 /** The K index's step: three hours, from 00 UTC. */
 const STEP_SECONDS = 3 * 3600;
 /** How long a step that could not be had is left alone, ms. */

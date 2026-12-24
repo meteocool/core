@@ -73,8 +73,8 @@ export interface FlightSettings {
   wetGround: boolean;
   /**
    * The aurora, where the K index of the hours flown puts it over the
-   * horizon (aurora.ts). A trial; nothing without `realNight`, or where no
-   * index is to be had.
+   * horizon (aurora.ts). Off, with no switch, while there is no index to be
+   * had (`AURORA_OFFERED`); and nothing without `realNight`.
    */
   aurora: boolean;
   /**

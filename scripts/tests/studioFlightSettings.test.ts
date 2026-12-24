@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DEFAULT_SETTINGS, fovOf, framesMost, keptSettings, readSettings } from "../../src/lib/studio/flight/settings.ts";
+import { AURORA_OFFERED } from "../../src/lib/studio/flight/aurora.ts";
 
 test("a first flight has the radar beams off", () => {
   assert.equal(DEFAULT_SETTINGS.radarBeams, false);
@@ -139,8 +140,16 @@ test("every setting that is on or off has a switch on the card, with a name and 
   const card = readFileSync(new URL("../../src/components/studio/flight/FlightSettings.svelte", import.meta.url), "utf8");
   const { settings } = JSON.parse(readFileSync(new URL("../../src/locale/en.json", import.meta.url), "utf8")).studio.flight;
   for (const [name, value] of Object.entries(DEFAULT_SETTINGS)) {
-    if (typeof value !== "boolean") continue;
+    // The aurora's comes back when it is on offer.
+    if (typeof value !== "boolean" || (name === "aurora" && !AURORA_OFFERED)) continue;
     assert.ok(card.includes(`{ kind: "switch", name: "${name}"`), `${name} has no switch`);
     assert.ok(settings[name] && settings[`${name}_hint`], `${name} has no words`);
   }
+});
+
+test("while the aurora is not on offer it has no switch, and no picture asks for it whatever is kept", () => {
+  assert.equal(AURORA_OFFERED, false);
+  const read = (path: string) => readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
+  assert.ok(!read("components/studio/flight/FlightSettings.svelte").includes("name: \"aurora\""));
+  assert.match(read("layers/nightPass.ts"), /if \(AURORA_OFFERED && get\(flightSettings\)\.aurora\) drawAurora\(/);
 });

@@ -51,7 +51,6 @@ const SECTIONS: Array<{ id: string; rows: Row[] }> = [
       { kind: "switch", name: "realSun" },
       { kind: "switch", name: "realNight", needs: ["realSun"] },
       { kind: "switch", name: "aircraftLights", needs: ["realSun", "realNight"] },
-      { kind: "switch", name: "aurora", needs: ["realSun", "realNight"] },
       { kind: "switch", name: "sunRays" },
       { kind: "switch", name: "cloudShadows" },
       { kind: "switch", name: "wetGround" },

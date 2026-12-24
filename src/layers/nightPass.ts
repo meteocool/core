@@ -11,12 +11,12 @@
  *
  * And the aurora, for a reader who has it (settings.ts `aurora`), where the
  * K index of the hours flown puts it in the sky over the aircraft
- * (lib/studio/flight/aurora.ts).
+ * (lib/studio/flight/aurora.ts). Off for everyone for now: `AURORA_OFFERED`.
  */
 import { get } from "svelte/store";
 import { compile, invert, type Mat4 } from "./cellVolumeLayer";
 import { cameraOf } from "../lib/drawOrder";
-import { auroraArc, AURORA_KM, EARTH_KM, knownKp, type AuroraArc } from "../lib/studio/flight/aurora";
+import { auroraArc, AURORA_KM, AURORA_OFFERED, EARTH_KM, knownKp, type AuroraArc } from "../lib/studio/flight/aurora";
 import type { NightLight } from "../lib/studio/flight/night";
 import { starColour } from "../lib/studio/flight/nightSky";
 import { MILKY_WAY, stars } from "../lib/studio/flight/starCatalogue";
@@ -400,7 +400,7 @@ export function makeNightPass(context: WebGL2RenderingContext): NightPass {
         context.uniform3f(sky.at("uMoonTone"), ...tone);
       } else context.uniform4f(sky.at("uMoonLit"), 0, 0, 0, 0);
       context.drawArrays(context.TRIANGLES, 0, 3);
-      if (get(flightSettings).aurora) drawAurora(night, rays, main);
+      if (AURORA_OFFERED && get(flightSettings).aurora) drawAurora(night, rays, main);
 
       if (night.faintest <= -4) return;
       const bound = context.getParameter(context.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null;
