@@ -232,6 +232,7 @@ test("a storm cut open has a scale of heights beside it, with a flag at each of 
   // Switched off in the settings, it is gone at once, and stays gone for the next flight.
   await deck(page).getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("region", { name: "Settings" });
+  // This build offers the scale (src/features.ts): its switch is among the settings.
   const scaleSwitch = settings.getByRole("switch", { name: /Height scale/ });
   await expect(scaleSwitch).toBeChecked();
   await scaleSwitch.click();

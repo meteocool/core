@@ -16,4 +16,5 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_SATELLITE_LIGHTNING?: string;
   readonly VITE_FEATURE_CHASE_MODE?: string;
   readonly VITE_FEATURE_TILT_TOUR?: string;
+  readonly VITE_FEATURE_STORM_SCALE?: string;
 }

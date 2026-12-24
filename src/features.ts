@@ -35,6 +35,10 @@
  *   beam stepped up tilt by tilt: its key, the dish on the bar of a storm
  *   looked into and the touch strip's button. This one is more than its ways
  *   in: without it nothing starts the look, in any build.
+ * - `stormScale`: in the flight, the scale of heights beside a storm cut
+ *   open, with its echo tops flagged and the freezing level through the
+ *   storm, and its switch in the flight's settings. Without it no scale
+ *   stands, whatever the setting says, and nothing is asked for one.
  */
 const offered = (value: string | undefined) => value === "1";
 
@@ -49,4 +53,5 @@ export const FEATURES = {
   satelliteLightning: offered(import.meta.env.VITE_FEATURE_SATELLITE_LIGHTNING),
   chaseMode: offered(import.meta.env.VITE_FEATURE_CHASE_MODE),
   tiltTour: offered(import.meta.env.VITE_FEATURE_TILT_TOUR),
+  stormScale: offered(import.meta.env.VITE_FEATURE_STORM_SCALE),
 } as const;

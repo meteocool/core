@@ -17,6 +17,7 @@ import { flightSettings, setFlightSetting } from "../../../lib/studio/flight/set
 import { CLOUD_QUALITY_LEAST, FOV_RANGE, FRAME_LIMITS, RENDER_SCALE_LEAST } from "../../../lib/studio/flight/settings";
 import type { FlightSettings, FrameLimit } from "../../../lib/studio/flight/settings";
 import CloseDisc from "../../CloseDisc.svelte";
+import { FEATURES } from "../../../features";
 
 /** Put the card away, as its button on the deck does. */
 export let close: () => void;
@@ -46,7 +47,7 @@ const SECTIONS: Array<{ id: string; rows: Row[] }> = [
     id: "sky",
     rows: [
       { kind: "switch", name: "radarBeams" },
-      { kind: "switch", name: "stormScale" },
+      ...(FEATURES.stormScale ? [{ kind: "switch", name: "stormScale" } as Row] : []),
       { kind: "switch", name: "satelliteClouds" },
       { kind: "switch", name: "sundogs", needs: ["satelliteClouds"] },
       { kind: "switch", name: "realSun" },

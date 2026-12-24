@@ -788,6 +788,8 @@ export class Pilot {
       onLeave: () => void;
       /** Whether this build offers a storm from one of its radars, tilt by tilt (features.ts): without it nothing starts that look. */
       tiltTour: boolean;
+      /** Whether this build offers the scale of heights beside a storm cut open (features.ts): without it none stands, and nothing is asked for one. */
+      stormScale: boolean;
     },
     /** What the reader settled before taking off (plan.ts). */
     private readonly flightPlan: FlightPlan,
@@ -1559,7 +1561,7 @@ export class Pilot {
   private standScale(): void {
     const { cut } = this.telemetry;
     const looked = this.inspected;
-    if (!cut || !looked || !this.stormScale) {
+    if (!cut || !looked || !this.stormScale || !this.options.stormScale) {
       this.scale = null;
       return;
     }

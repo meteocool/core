@@ -14,7 +14,7 @@ const root = new URL("../../", import.meta.url).pathname;
 const FLAGS = [
   "VITE_FEATURE_STORM_STYLES", "VITE_FEATURE_STUDIO", "VITE_FEATURE_METEOAIR", "VITE_FEATURE_PLACE_SEARCH",
   "VITE_FEATURE_STORM_TOUR", "VITE_FEATURE_SKYWATCH", "VITE_FEATURE_STORM_APPROACH",
-  "VITE_FEATURE_SATELLITE_LIGHTNING", "VITE_FEATURE_CHASE_MODE", "VITE_FEATURE_TILT_TOUR",
+  "VITE_FEATURE_SATELLITE_LIGHTNING", "VITE_FEATURE_CHASE_MODE", "VITE_FEATURE_TILT_TOUR", "VITE_FEATURE_STORM_SCALE",
 ];
 
 /** Each flag the module reads is one the env files set, and the other way about. */
@@ -49,6 +49,24 @@ test("a storm is seen from its radars tilt by tilt only where the build offers i
   assert.match(readFileSync(`${flight}FlightKeys.svelte`, "utf8"), /FEATURES\.tiltTour \? \[\[\["Y"\], "tilts"\]/);
   assert.match(readFileSync(`${flight}TouchControls.svelte`, "utf8"), /\{#if FEATURES\.tiltTour\}\n(.*\n){1,3}.*on:click=\{act\("tilts"\)\}/);
   assert.match(readFileSync(`${flight}FlightDeck.svelte`, "utf8"), /\{#if FEATURES\.tiltTour\}\n(.*\n){1,2}.*pilot\.tiltTour\(true\)/);
+});
+
+/** The scale asks for the freezing level by itself, so the flight is given the flag and stands none without it. */
+test("a storm cut open has a scale of heights beside it only where the build offers it", () => {
+  const pilot = readFileSync(`${root}src/lib/studio/flight/pilot.ts`, "utf8");
+  const stand = pilot.slice(pilot.indexOf("  private standScale(): void {"));
+  const refuses = stand.indexOf("if (!cut || !looked || !this.stormScale || !this.options.stormScale) {");
+  const [reads, asks] = [stand.indexOf("stormTops("), stand.indexOf("this.freezingAt(")];
+  // Refused before the storm's echo is read or the freezing level asked for.
+  assert.ok(refuses > 0 && refuses < reads && reads < asks);
+  // And nothing else asks for the freezing level.
+  assert.equal([...pilot.matchAll(/this\.freezingAt\(/g)].length, 1);
+  assert.equal([...pilot.matchAll(/freezingLevelAloft\(/g)].length, 1);
+  const studio = readFileSync(`${root}src/components/studio/Studio.svelte`, "utf8");
+  assert.match(studio, /new Pilot\(.*stormScale: FEATURES\.stormScale.*\)/);
+  const settings = readFileSync(`${root}src/components/studio/flight/FlightSettings.svelte`, "utf8");
+  assert.equal([...settings.matchAll(/name: "stormScale"/g)].length, 1);
+  assert.match(settings, /\.\.\.\(FEATURES\.stormScale \? \[\{ kind: "switch", name: "stormScale" \} as Row\] : \[\]\),/);
 });
 
 test("production offers none of them", () => {
