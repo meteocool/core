@@ -158,9 +158,11 @@ export interface Stage {
   setStudioSupport(support: StudioSupport): void;
   /**
    * Stand the camera with the aircraft: one frame of the flight. At its
-   * nose, looking where it points, or where `eye` says.
+   * nose, looking where it points, or where `eye` says. `reachM`: how far
+   * off that eye has to see, metres, where that is further than its height
+   * would have it.
    */
-  setFlightCamera(pose: FlightPose, eye?: FlightEye): void;
+  setFlightCamera(pose: FlightPose, eye?: FlightEye, reachM?: number): void;
   /**
    * The weather going past the eye this frame, for the map to draw under the
    * aircraft (layers/weatherPass.ts); and a light inside the clouds, where
@@ -214,11 +216,14 @@ export interface Stage {
    * given; peeled the same way and coloured by the `wind` one radar measured
    * along its beam, as that says (lib/volumeVelocity.ts,
    * flight/windView.ts), that storm alone; or left as it is with its core
-   * showing through it (`xray`).
+   * showing through it (`xray`). Peeled with a `tilt`, it is lit by one
+   * radar's scan instead of its own colours (lib/tiltLight.ts,
+   * flight/tiltTour.ts).
    * Whether there is a storm drawn there to look into.
    */
   inspectStorm(target: {
     lon: number; lat: number; mode: InspectMode; cut: FlightCut | null; peel?: number; wind?: import("../volumeVelocity").VolumePaint;
+    tilt?: import("../tiltLight").TiltLight;
   } | null): boolean;
   /**
    * The section along a track, read from the volumes held now

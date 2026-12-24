@@ -481,6 +481,27 @@
         "no_score": "No score this flight",
         "close": "Take the bubble down"
       },
+      "tilts": {
+        "title": "Tilt by tilt",
+        "start_title": "See the storm from one of its radars, its beam tilt by tilt (Y)",
+        "radar": "{radar} radar · {distance} km from the storm",
+        "next_radar": "Next radar",
+        "next_radar_title": "The storm's next radar (.)",
+        "close": "Back to the aircraft",
+        "lower": "Tilt down ([)",
+        "higher": "Tilt up (])",
+        "tilt": "Tilt {n} of {count} · {angle}",
+        "beam": "beam {low}–{high} km up at the storm",
+        "beam_over": "passes over the storm: beam from {low} km, top at {top} km",
+        "missed": "No beam: {gaps}",
+        "missed_none": "Every height of the storm is in a beam",
+        "gap_under": "below {high} km",
+        "gap_between": "{low}–{high} km",
+        "gap_over": "above {low} km",
+        "gap_unlisted": "above {low} km: its higher tilts are not listed",
+        "typical": "typical scan, this radar's tilts are not listed",
+        "none": "No radar is known to have seen this storm"
+      },
       "model_credit": {
         "a320": "Aircraft: “Airbus A320 Lufthansa With cockpit interior” by izcyk, CC BY 4.0, modified",
         "flyer": "Aircraft: “1903 Wright Flyer”, Smithsonian Institution, CC0, modified"
@@ -671,6 +692,7 @@
         "section": "Section along your track: what lies ahead, ground to cloud top",
         "cut_turn": "Cut open: turn the cut",
         "cut_push": "Cut open: push the cut out / deeper · peeled or wind: peel less / more",
+        "tilts": "The storm from one of its radars, tilt by tilt · there: [ ] tilt down / up, , . the storm's other radars",
         "bubble": "Bubble of clear air round the aircraft: keeps hail and lightning off, and ends the flight's score",
         "bubble_size": "Shrink / grow the bubble",
         "record": "Record a video / stop",
@@ -808,6 +830,7 @@
         "section": "Ahead",
         "bubble": "Bubble",
         "bubble_size": "Size",
+        "tilts": "Tilts",
         "sound": "Music",
         "tilt": "Tilt",
         "tilt_title": "Fly by tilting your phone. The way you hold it now counts as level.",

@@ -55,6 +55,7 @@ const ROWS: Array<[string[], string]> = [
   [["T"], "section"],
   [[",", "."], "cut_turn"],
   [["[", "]"], "cut_push"],
+  [["Y"], "tilts"],
   [["E"], "bubble"],
   [["−", "+"], "bubble_size"],
   [["R"], "record"],

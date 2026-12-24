@@ -289,6 +289,27 @@
       "no_score": "Tento let se nepočítá",
       "close": "Zrušit bublinu"
     },
+    "tilts": {
+      "title": "Elevace po elevaci",
+      "start_title": "Podívat se na bouřku z jednoho z jejích radarů, paprsek po paprsku (Y)",
+      "radar": "Radar {radar} · {distance} km od bouřky",
+      "next_radar": "Další radar",
+      "next_radar_title": "Další radar této bouřky (.)",
+      "close": "Zpět k letadlu",
+      "lower": "Nižší elevace ([)",
+      "higher": "Vyšší elevace (])",
+      "tilt": "Elevace {n} z {count} · {angle}",
+      "beam": "paprsek ve výšce {low}–{high} km u bouřky",
+      "beam_over": "míjí bouřku shora: paprsek od {low} km, vrchol {top} km",
+      "missed": "Bez paprsku: {gaps}",
+      "missed_none": "Každá výška bouřky leží v některém paprsku",
+      "gap_under": "pod {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "nad {low} km",
+      "gap_unlisted": "nad {low} km: vyšší elevace nejsou uvedeny",
+      "typical": "typické snímání, elevace tohoto radaru nejsou uvedeny",
+      "none": "Není znám žádný radar, který tuto bouřku viděl"
+    },
     "model_credit": {
       "a320": "Letadlo: „Airbus A320 Lufthansa With cockpit interior“, autor izcyk, CC BY 4.0, upraveno",
       "flyer": "Letadlo: „1903 Wright Flyer“, Smithsonian Institution, CC0, upraveno"
@@ -479,6 +500,7 @@
       "section": "Řez podél trati: co je vpředu, od země po vrcholy oblaků",
       "cut_turn": "Rozříznutá: otočit řez",
       "cut_push": "Rozříznutá: řez k sobě / hlouběji · oloupaná: loupat méně / více",
+      "tilts": "Bouřka z jednoho z jejích radarů, elevace po elevaci · tam: [ ] nižší / vyšší elevace, , . další radary bouřky",
       "bubble": "Bublina čistého vzduchu kolem letadla: chrání před kroupami a blesky, let se už neboduje",
       "bubble_size": "Zmenšit / zvětšit bublinu",
       "record": "Nahrávat video / zastavit",
@@ -616,6 +638,7 @@
       "section": "Vpředu",
       "bubble": "Bublina",
       "bubble_size": "Velikost",
+      "tilts": "Paprsek",
       "sound": "Hudba",
       "tilt": "Náklon",
       "tilt_title": "Řiď nakláněním telefonu. Jak ho držíš teď, to se bere jako vodorovná poloha.",

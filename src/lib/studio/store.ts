@@ -11,6 +11,7 @@ import type { Scene } from "./scene";
 import type { SectionPlane } from "./planes";
 import type { FlightStart } from "./flightLink";
 import type { Feat } from "./flight/score";
+import type { TourSaid } from "./flight/tiltTour";
 
 /**
  * The basemap Studio opens on: the imagery, which is what a picture of
@@ -211,6 +212,12 @@ export interface FlightStatus {
    */
   bubble: { radius: number; least: number } | null;
   bubbleUsed: boolean;
+  /**
+   * The tour of one radar's tilts (flight/tiltTour.ts) while the eye stands
+   * at that radar: what is written of it; with no radar known to have seen
+   * the storm, that alone. Null while there is no tour.
+   */
+  tilts: TourSaid | { radar: null } | null;
   /** The landing gear: up and locked, on its way, or down and locked (G). */
   gear: "up" | "moving" | "down";
   /** Where the flap lever is, 0 (in) to 4 (all the way out), and whether the flaps are still on their way there. */
@@ -257,7 +264,7 @@ export interface FlightStatus {
 
 export const INITIAL_FLIGHT_STATUS: FlightStatus = {
   view: "cockpit", warnings: [], paused: false, recording: false, keys: true, autopilot: false, warp: false,
-  clearSky: false, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false,
+  clearSky: false, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, tilts: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false,
   reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null, crash: null, lost: [], alarms: [], silenced: [], feat: null,
   radarOnGround: false, leaving: false, asking: null,
 };

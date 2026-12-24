@@ -49,6 +49,7 @@ import { faPause } from "@fortawesome/free-solid-svg-icons/faPause";
 import { faPlay } from "@fortawesome/free-solid-svg-icons/faPlay";
 import { faRotate } from "@fortawesome/free-solid-svg-icons/faRotate";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
+import { faSatelliteDish } from "@fortawesome/free-solid-svg-icons/faSatelliteDish";
 import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved";
 import { faUpRightAndDownLeftFromCenter } from "@fortawesome/free-solid-svg-icons/faUpRightAndDownLeftFromCenter";
 import Icon from "../../Icon.svelte";
@@ -615,6 +616,11 @@ onDestroy(() => {
             </button>
             <button type="button" class="key" class:lit={status.section} tabindex="-1" aria-pressed={status.section} on:click={act("section")}>
               <Icon icon={faChartArea} /><span>{$_("studio.flight.touch.section")}</span>
+            </button>
+            <!-- The storm from one of its radars, tilt by tilt: stepped from its own bar. -->
+            <button type="button" class="key" class:lit={status.tilts !== null} tabindex="-1" aria-pressed={status.tilts !== null}
+              title={$_("studio.flight.keys.tilts")} on:click={act("tilts")}>
+              <Icon icon={faSatelliteDish} /><span>{$_("studio.flight.touch.tilts")}</span>
             </button>
             <!-- The bubble of clear air round the aircraft, and, while it is up, the next of its sizes. -->
             <button type="button" class="key" class:lit={status.bubble !== null} tabindex="-1" aria-pressed={status.bubble !== null}

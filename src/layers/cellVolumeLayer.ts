@@ -161,6 +161,8 @@ import {
   velocityTexture, withVelocity,
 } from "../lib/volumeVelocity";
 import type { VolumePaint } from "../lib/volumeVelocity";
+import { sameTilt, TILT_GLSL, TILTS_MOST } from "../lib/tiltLight";
+import type { TiltLight } from "../lib/tiltLight";
 import { cloudsRelit } from "../lib/gpuBudget";
 import { VERTICAL_SCALE } from "./terrain";
 import { blendLayer, stripPlaces } from "./wideCopy";
@@ -785,7 +787,8 @@ ${isWoven(sky) ? WEAVE_GLSL : ""}
 
 #ifdef VELOCITY
 ${VELOCITY_GLSL}
-uniform float uWind;       // 1 where this cloud is coloured by the wind, 0 where by its reflectivity
+uniform float uWind;       // 1 where this cloud is coloured by the wind, 2 where by one radar's tilts, 0 where by its reflectivity
+${TILT_GLSL}
 #endif
 
 vec3 unproject(vec2 ndc, float z) {
@@ -844,6 +847,7 @@ vec3 paint(float dbz) {
  */
 vec3 colourAt(vec3 p, float dbz) {
 #ifdef VELOCITY
+  if (uWind > 1.5) return tiltColour(paint(dbz), (p.xy - 0.5) * uExtentKm.xy, p.z * uExtentKm.z);
   return uWind > 0.5 ? velocityColour(p, (p.xy - 0.5) * uExtentKm.xy) : paint(dbz);
 #else
   return paint(dbz);
@@ -2280,6 +2284,8 @@ export interface Inspection {
   peel: number;
   at?: readonly [number, number];
   paint?: VolumePaint;
+  /** One radar's scan to light it by, tilt by tilt (lib/tiltLight.ts), in place of its own colours. */
+  tilt?: TiltLight;
 }
 
 export interface CloudsLayer extends CustomLayerInterface {
@@ -2333,6 +2339,10 @@ export interface CloudsLayer extends CustomLayerInterface {
    * With a `paint`, those clouds are coloured by that quantity whatever the
    * map's own is (`setPaint`), and the rest by the map's: one storm by its
    * wind, among storms left as they are.
+   * With a `tilt`, those clouds are lit by one radar's scan instead
+   * (lib/tiltLight.ts): the slice its lit tilt passes through in the
+   * radar's colours, the rest greyed, and what no tilt sees in a colour of
+   * its own.
    * None for null.
    */
   setInspection(inspection: Inspection | null): void;
@@ -3472,6 +3482,21 @@ export function makeCloudsLayer(
   }
 
   /**
+   * One cloud lit by a radar's scan, for a velocity program: where the
+   * radar stands in the cloud's own frame, as the wind's radar is placed,
+   * its tilts, and which of them is lit.
+   */
+  function cloudTilt(context: WebGL2RenderingContext, of: WebGLProgram, cloud: Cloud, tilt: TiltLight): void {
+    const [east, north] = radarInBox(cloud.cutaway.header, { site_lon: tilt.lon, site_lat: tilt.lat }) ?? [0, 0];
+    const tilts = new Float32Array(TILTS_MOST);
+    tilt.tilts.slice(0, TILTS_MOST).forEach((degrees, index) => { tilts[index] = (degrees * Math.PI) / 180; });
+    context.uniform4f(uniformOf(context, of, "uTiltRadar"), east, north, tilt.heightM / 1000, (tilt.widthDeg * Math.PI) / 360);
+    context.uniform1fv(uniformOf(context, of, "uTilts"), tilts);
+    context.uniform3i(uniformOf(context, of, "uTiltLit"), Math.min(tilt.tilts.length, TILTS_MOST), tilt.lit, tilt.partial ? 1 : 0);
+    context.uniform1f(uniformOf(context, of, "uWind"), 2);
+  }
+
+  /**
    * Draw with the scenic sky where one has been handed over, else the
    * map's own; a scenic one that will not compile is let go of with a
    * warning, and the storms stay as the map draws them.
@@ -3707,7 +3732,8 @@ export function makeCloudsLayer(
     setInspection(next) {
       const samePaint = !next?.paint === !inspection?.paint && !(next?.paint && repaints(inspection?.paint ?? null, next.paint));
       if (next?.key === inspection?.key && next?.style === inspection?.style && next?.peel === inspection?.peel
-        && next?.at?.[0] === inspection?.at?.[0] && next?.at?.[1] === inspection?.at?.[1] && samePaint) return;
+        && next?.at?.[0] === inspection?.at?.[0] && next?.at?.[1] === inspection?.at?.[1] && samePaint
+        && sameTilt(next?.tilt, inspection?.tilt)) return;
       const [was, is] = [inspection?.style === null && inspection.at, next?.style === null && next.at];
       if (is && !(was && Math.hypot(is[0] - was[0], is[1] - was[1]) < 0.15)) pickedAt = performance.now();
       inspection = next;
@@ -3896,7 +3922,9 @@ export function makeCloudsLayer(
       // Every cloud's wind, as the map has it, or the looked storm's alone.
       const everyWind = showsVelocity(paint.quantity) ? paint : null;
       const oneWind = lookedWind();
-      const marched = everyWind || oneWind ? twinOf(context, program) : null;
+      // Or the looked storm lit by one radar's tilts, which the same twin draws.
+      const oneTilt = inspection?.tilt ?? null;
+      const marched = everyWind || oneWind || oneTilt ? twinOf(context, program) : null;
       const velocity = marched !== null;
       const drawing = marched ?? program;
       if (velocity) uploadVelocity(context);
@@ -4135,6 +4163,7 @@ export function makeCloudsLayer(
           context.bindTexture(context.TEXTURE_2D, cloud.column);
         }
         if (velocity) cloudVelocity(context, drawing, cloud, wind);
+        if (velocity && looked && oneTilt) cloudTilt(context, drawing, cloud, oneTilt);
 
         // The bubble's middle in this cloud's cube: the model is a scale and a place, so one division an axis.
         if (bubbleAt) {

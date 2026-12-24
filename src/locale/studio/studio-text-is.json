@@ -289,6 +289,27 @@
       "no_score": "Þetta flug telst ekki",
       "close": "Taka kúluna niður"
     },
+    "tilts": {
+      "title": "Hæðarhorn fyrir hæðarhorn",
+      "start_title": "Sjá þrumuveðrið frá einni af ratsjám þess, geisla fyrir geisla (Y)",
+      "radar": "Ratsjáin {radar} · {distance} km frá þrumuveðrinu",
+      "next_radar": "Næsta ratsjá",
+      "next_radar_title": "Næsta ratsjá þrumuveðursins (.)",
+      "close": "Aftur í flugvélina",
+      "lower": "Lægra hæðarhorn ([)",
+      "higher": "Hærra hæðarhorn (])",
+      "tilt": "Hæðarhorn {n} af {count} · {angle}",
+      "beam": "geislinn í {low}–{high} km hæð við þrumuveðrið",
+      "beam_over": "fer yfir þrumuveðrið: geislinn frá {low} km, toppurinn í {top} km",
+      "missed": "Enginn geisli: {gaps}",
+      "missed_none": "Hver hæð þrumuveðursins er innan einhvers geisla",
+      "gap_under": "undir {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "yfir {low} km",
+      "gap_unlisted": "yfir {low} km: hærri hæðarhorn eru ekki skráð",
+      "typical": "dæmigerð skönnun, hæðarhorn þessarar ratsjár eru ekki skráð",
+      "none": "Engin þekkt ratsjá hefur séð þetta þrumuveður"
+    },
     "model_credit": {
       "a320": "Flugvél: „Airbus A320 Lufthansa With cockpit interior“ eftir izcyk, CC BY 4.0, breytt",
       "flyer": "Flugvél: „1903 Wright Flyer“, Smithsonian Institution, CC0, breytt"
@@ -479,6 +500,7 @@
       "section": "Þversnið eftir leið þinni: það sem er fram undan, frá jörðu að skýjatoppi",
       "cut_turn": "Skorið: snúa skurðinum",
       "cut_push": "Skorið: færa skurðinn nær / dýpra · afhýtt: afhýða minna / meira",
+      "tilts": "Þrumuveðrið frá einni af ratsjám þess, hæðarhorn fyrir hæðarhorn · þar: [ ] lægra / hærra hæðarhorn, , . aðrar ratsjár þrumuveðursins",
       "bubble": "Kúla af tæru lofti um flugvélina: heldur hagli og eldingum frá, og flugið gefur ekki fleiri stig",
       "bubble_size": "Minnka / stækka kúluna",
       "record": "Taka upp myndband / stöðva",
@@ -616,6 +638,7 @@
       "section": "Fram undan",
       "bubble": "Kúla",
       "bubble_size": "Stærð",
+      "tilts": "Geisli",
       "sound": "Tónlist",
       "tilt": "Halla",
       "tilt_title": "Fljúgðu með því að halla símanum. Eins og þú heldur á honum núna telst lárétt.",

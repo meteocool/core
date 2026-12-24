@@ -289,6 +289,27 @@
       "no_score": "Denne flyvning tæller ikke",
       "close": "Fjern boblen"
     },
+    "tilts": {
+      "title": "Elevation for elevation",
+      "start_title": "Se uvejret fra en af dets radarer, stråle for stråle (Y)",
+      "radar": "Radaren {radar} · {distance} km fra uvejret",
+      "next_radar": "Næste radar",
+      "next_radar_title": "Uvejrets næste radar (.)",
+      "close": "Tilbage til flyet",
+      "lower": "Lavere elevation ([)",
+      "higher": "Højere elevation (])",
+      "tilt": "Elevation {n} af {count} · {angle}",
+      "beam": "strålen i {low}–{high} km højde ved uvejret",
+      "beam_over": "går hen over uvejret: strålen fra {low} km, toppen i {top} km",
+      "missed": "Ingen stråle: {gaps}",
+      "missed_none": "Alle uvejrets højder ligger i en stråle",
+      "gap_under": "under {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "over {low} km",
+      "gap_unlisted": "over {low} km: de højere elevationer er ikke opført",
+      "typical": "typisk scanning, denne radars elevationer er ikke opført",
+      "none": "Ingen kendt radar har set dette uvejr"
+    },
     "model_credit": {
       "a320": "Fly: »Airbus A320 Lufthansa With cockpit interior« af izcyk, CC BY 4.0, ændret",
       "flyer": "Fly: »1903 Wright Flyer«, Smithsonian Institution, CC0, ændret"
@@ -479,6 +500,7 @@
       "section": "Snit langs din bane: hvad der ligger forude, fra jorden til skytoppen",
       "cut_turn": "Skåret op: drej snittet",
       "cut_push": "Skåret op: skub snittet ud / ind · skrællet: skræl mindre / mere",
+      "tilts": "Uvejret fra en af dets radarer, elevation for elevation · dér: [ ] lavere / højere elevation, , . uvejrets andre radarer",
       "bubble": "Boble af klar luft om flyet: holder hagl og lyn ude, og flyvningen giver ikke flere point",
       "bubble_size": "Gør boblen mindre / større",
       "record": "Optag en video / stop",
@@ -616,6 +638,7 @@
       "section": "Forude",
       "bubble": "Boble",
       "bubble_size": "Størrelse",
+      "tilts": "Stråle",
       "sound": "Musik",
       "tilt": "Vip",
       "tilt_title": "Flyv ved at vippe telefonen. Sådan som du holder den nu, regnes som vandret.",

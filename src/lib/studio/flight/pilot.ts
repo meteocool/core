@@ -44,7 +44,7 @@ import { CLEAR_DECK, deckAirAt } from "./deckShape";
 import { throughWindows } from "./cockpit";
 import { flightSupport } from "./support";
 import { coresOf, echoTop, flatOffset, MARK_APART_KM, MARK_REACH_KM, markAltitude, marksNear, MARKS_SHOWN } from "./marks";
-import { bearingDeg, destination, distanceM } from "./geo";
+import { bearingDeg, destination, distanceM, wrap360 } from "./geo";
 import { nearestAirport, runwayAt } from "./airports";
 import type { AirportFix, Runway } from "./airports";
 import { airportWorld, CHART_REACH } from "./airportWorld";
@@ -60,6 +60,11 @@ import { motionOf, radarName, spinsNear, windPaint, windSiteOf } from "./windVie
 import type { Spin } from "./windView";
 import { alongCut, besideKm, scaleBeside, scaleSeen, stormTops } from "./stormScale";
 import type { ScaleSeen, StormScale, StormTop } from "./stormScale";
+import { BEAM_WIDTH_DEG } from "../../tiltLight";
+import { radarSite } from "../../radarSites";
+import { scanOf } from "./tiltScan";
+import { radarStepped, scanPartial, tiltAt, tiltStepped, TOUR_BEYOND_M, TOUR_FOV, TOUR_TOP_M, tourRadars, tourSaid, tourSpan, tourStand, TYPICAL_SCAN_DEG, typicalScan } from "./tiltTour";
+import type { TourSeen } from "./tiltTour";
 import { flightLight, lightOf, PAINTED_LIGHT, SUN_STEP, sunMoved, trailTint } from "./light";
 import { nightLightOf } from "./night";
 import { beamOverGround, darkness, groundBeam, lampsInCloud, lampsNow, lampsShown } from "./aircraftLights";
@@ -72,7 +77,7 @@ import type { Ray, RayRadar } from "./radarRays";
 import { cloudMarks, droppedMark, inSight, measured, pinAltitude } from "./cloudMarks";
 import type { CloudMark } from "./cloudMarks";
 import { beamToSatellite, satelliteOf, satelliteSeen } from "./satellites";
-import { cockpitEye, inAircraft, outsideEye, seenFrom } from "./view";
+import { cockpitEye, inAircraft, outsideEye, seenFrom, standingEye } from "./view";
 import type { Attitude as FlightAttitude, Eye, Look, Vec3 } from "./view";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
 import { toggleFullscreen } from "../../fullscreen";
@@ -160,8 +165,15 @@ const peels = (mode: InspectMode | undefined): boolean => mode === "peel" || mod
  */
 const INSPECT_PEEL = 0.72;
 const PEEL_STEP = 0.05;
+/** How far a storm toured from one of its radars is peeled: little, since what a radar sees of it is its faint edge as much as its core. */
+const TOUR_PEEL = 0.2;
+/** How far the eye of a tour is turned from the storm by a drag, degrees. */
+const TOUR_LOOK: { yaw: [number, number]; pitch: [number, number] } = { yaw: [-60, 60], pitch: [-25, 40] };
 /** How long a flight from a link looks for the storm that link had looked into, seconds flown: long enough for the radar's storms to come in. */
 const WANTED_S = 30;
+
+/** A storm's top for a tour of its radars' tilts, true metres: its own where the radar says, a usual one otherwise. */
+const tourTop = (mark: StormMark): number => mark.top ?? TOUR_TOP_M;
 
 /** How fast rain falls, m/s: next to nothing beside an aircraft's speed, and what makes it slant. */
 const FALL_M_S = 7;
@@ -372,6 +384,8 @@ export interface Telemetry {
   spins: Array<{ spin: Spin; x: number; y: number }>;
   /** The scale of heights beside the storm being cut open, with its echo tops flagged (stormScale.ts), as it is on the screen; null with none. */
   scale: ScaleSeen | null;
+  /** The tour of a radar's tilts as the eye at that radar sees it (tiltTour.ts): the lit beam and the ladder of tilts at the storm. Null with no tour. */
+  tilts: TourSeen | null;
   /**
    * What the captain's tablet charts (efb.ts): the storms round the
    * aircraft, the marked ones with what was measured of them; and the
@@ -686,6 +700,16 @@ export class Pilot {
   private scale: StormScale | null = null;
   private stormScale = true;
   private tops: { lon: number; lat: number; at: number; tops: StormTop[] | null } | null = null;
+
+  /**
+   * The tour of the storm looked into from its radars (tiltTour.ts): which
+   * of them the eye stands at, that one's tilts and whether they are its
+   * own as listed, or that is being asked still, and the tilt lit. And how
+   * far the reader has turned the eye from the storm, and how much nearer
+   * its lens looks.
+   */
+  private tour: { radars: RayRadar[]; radar: number; tilts: number[]; listed: boolean; asking: boolean; lit: number } | null = null;
+  private tourLook: Look & { zoom: number } = { yaw: 0, pitch: 0, zoom: 1 };
   /** The satellite's clouds marked in the view, chosen now and then (`pinClouds`), when they last were, and the one picked (`pickCloudMark`). */
   private pins: CloudMark[] = [];
   private pinsAt = -Infinity;
@@ -755,7 +779,8 @@ export class Pilot {
       state: this.startState(), ias: 0, mach: 0, ground: null, radarAltitude: null, target: null, airport: null, dbz: null,
       cloud: 0, rain: 0, turbulence: 0, severity: 0, wind: null, hail: 0, ice: 0, frost: 0, wet: 0, charge: 0, sun: 1, sky: 1, draft: 0, temperature: 0,
       fps: 60, quality: 1,
-      storms: stage.stormTiles(), marks: [], cloudMarks: [], rays: null, spins: [], scale: null, cut: null, chart: { storms: [], target: null }, section: null,
+      storms: stage.stormTiles(), marks: [], cloudMarks: [], rays: null, spins: [], scale: null, tilts: null, cut: null,
+      chart: { storms: [], target: null }, section: null,
       fade: 0, flash: 0, brake: false, time: 0,
       gear: this.gearAtStart, flapLever: 0, rolled: 0, score: NO_SCORE, best: bestScore(), flight: 1, flown: 0,
       bubble: { radius: 0, used: false },
@@ -1133,6 +1158,11 @@ export class Pilot {
         this.cut();
         break;
       case "view": {
+        // From a radar, back to the aircraft first: the views are the aircraft's.
+        if (this.tour) {
+          this.tiltTour(false);
+          break;
+        }
         const views = ["cockpit", "outside", "clean"] as const;
         this.status({ view: views[(views.indexOf(get(flightStatus).view) + 1) % views.length] });
         if (this.paused) {
@@ -1164,14 +1194,20 @@ export class Pilot {
         this.applySection();
         if (this.paused) this.refresh();
         break;
+      case "tilts":
+        this.tiltTour(!this.tour);
+        break;
       case "cutLeft":
       case "cutRight":
-        this.moveCut({ turnDeg: action === "cutLeft" ? -CUT_TURN_STEP : CUT_TURN_STEP });
+        // On a tour of a radar's tilts, the same keys go round the storm's radars.
+        if (this.tour) this.tourRadar(action === "cutLeft" ? -1 : 1);
+        else this.moveCut({ turnDeg: action === "cutLeft" ? -CUT_TURN_STEP : CUT_TURN_STEP });
         break;
       case "cutNearer":
       case "cutDeeper":
-        // Peeled, the same keys peel it less and more: deeper in, either way.
-        if (peels(this.inspected?.mode)) this.peelTo(action === "cutNearer" ? -PEEL_STEP : PEEL_STEP, true);
+        // On a tour, a tilt down and up. Peeled, the same keys peel it less and more: deeper in, either way.
+        if (this.tour) this.tourTilt(action === "cutNearer" ? -1 : 1);
+        else if (peels(this.inspected?.mode)) this.peelTo(action === "cutNearer" ? -PEEL_STEP : PEEL_STEP, true);
         else this.moveCut({ pushKm: action === "cutNearer" ? -CUT_PUSH_STEP : CUT_PUSH_STEP });
         break;
       case "gear":
@@ -1329,6 +1365,8 @@ export class Pilot {
       this.raysSince = this.telemetry.time;
       this.rayRadars = next ? radarsOf(next.mark, this.telemetry.storms) : [];
     }
+    // Looked into another way, or let go of, the eye is the aircraft's again (`tiltTour`).
+    this.tour = null;
     // A storm the reader picks, or lets go of, is theirs over the one a link had; and one thing is looked into at a time.
     this.wanted = null;
     if (next) this.pickPin(null);
@@ -1344,7 +1382,10 @@ export class Pilot {
    */
   private applyInspection(): void {
     const looked = this.inspected;
-    const cutting = looked?.mode === "cut";
+    // Toured from one of its radars, it is drawn as that radar's scan lights it, whichever way it was looked into before.
+    const tour = looked ? this.tour : null;
+    const from = tour?.radars[tour.radar] ?? null;
+    const cutting = looked?.mode === "cut" && !from;
     if (looked && cutting && this.cutSetting.facingDeg === null) {
       this.cutSetting = facingFrom(this.cutSetting, this.telemetry.state, looked.mark);
     }
@@ -1355,19 +1396,30 @@ export class Pilot {
       : null;
     this.telemetry.cut = cut;
     this.standScale();
-    const peeling = peels(looked?.mode);
+    const peeling = peels(looked?.mode) && !from;
     // By its wind: less its own motion where it is tracked, and its rotation marked. A past window keeps no rotation.
-    const wind = looked?.mode === "wind" ? { motion: motionOf(looked.mark), site: windSiteOf(looked.mark, this.telemetry.storms) } : null;
+    const wind = looked?.mode === "wind" && !from ? { motion: motionOf(looked.mark), site: windSiteOf(looked.mark, this.telemetry.storms) } : null;
     this.spins = looked && wind && get(archiveStep) === null ? spinsNear(get(rotationSignatures), looked.mark) : [];
-    this.stage.inspectStorm(looked && {
+    this.stage.inspectStorm(looked && (tour && from ? {
+      lon: looked.mark.lon, lat: looked.mark.lat, mode: "peel", cut: null, peel: TOUR_PEEL,
+      tilt: {
+        lon: from.lon, lat: from.lat, heightM: from.heightM, tilts: tour.tilts, lit: tour.lit, widthDeg: BEAM_WIDTH_DEG,
+        partial: scanPartial(tour.tilts, tour.listed),
+      },
+    } : {
       lon: looked.mark.lon, lat: looked.mark.lat, mode: looked.mode, cut, ...(peeling ? { peel: this.peelSetting } : null),
       ...(wind ? { wind: windPaint(wind.motion) } : null),
-    });
+    }));
     const windOf = wind && { radar: wind.site ? radarName(wind.site) : null, relative: wind.motion !== null, rotations: this.spins.length };
     this.status({
       cut: cut && { facingDeg: Math.round(cut.facingDeg) % 360, pushKm: setting.pushKm },
       peel: looked && peeling ? { level: this.peelSetting, coreDbz: Math.round(looked.mark.peakDbz) } : null,
       wind: windOf,
+      tilts: !looked || !tour ? null : !from ? { radar: null } : tourSaid(
+        from, { at: tour.radar, radars: tour.radars.length }, tour,
+        distanceM(from.lon, from.lat, looked.mark.lon, looked.mark.lat), tourTop(looked.mark),
+        Math.max(this.stage.groundElevation(looked.mark.lon, looked.mark.lat) ?? 0, 0),
+      ),
     });
   }
 
@@ -1394,6 +1446,126 @@ export class Pilot {
     }
     const km = besideKm(echo, cut);
     this.scale = scaleBeside(this.tops.tops, cut, km, this.stage.groundElevation(...alongCut(cut, km)) ?? 0);
+  }
+
+  /**
+   * Take the eye to a radar that saw the storm looked into, the nearest
+   * first, to step its beam up tilt by tilt (tiltTour.ts); or back to the
+   * aircraft, where it looks as it did. With no storm looked into, the one
+   * the key for that would take. The flight goes on meanwhile, or stays
+   * paused, as it was.
+   */
+  tiltTour(on: boolean): void {
+    if (!on) {
+      if (!this.tour) return;
+      this.tour = null;
+      // The satellite's clouds again, which were put away for the look from the radar.
+      if (this.satelliteClouds) this.cloudCover.near(this.telemetry.state.lon, this.telemetry.state.lat, this.telemetry.time);
+      this.applyInspection();
+      if (this.paused) this.refresh();
+      return;
+    }
+    if (!this.inspected) this.inspectNext();
+    const looked = this.inspected;
+    if (!looked || this.wreck) return;
+    this.tour = { radars: tourRadars(looked.mark, this.telemetry.storms, tourTop(looked.mark)), radar: 0, tilts: [], listed: false, asking: false, lit: 0 };
+    // From the ground the satellite's deck is a lid between the radar and the storm: away with it while the tour lasts.
+    this.cloudCover.rest();
+    this.tourRadar(0);
+  }
+
+  /** The tour's next radar, or the one before: its lowest tilt first, and its own tilts asked for (tiltScan.ts), a typical scan's until they come. */
+  tourRadar(by: number): void {
+    const tour = this.tour;
+    if (!tour) return;
+    tour.radar = radarStepped(tour.radar, by, tour.radars.length);
+    this.tourLook = { yaw: 0, pitch: 0, zoom: 1 };
+    const from = tour.radars[tour.radar];
+    if (from) {
+      tour.tilts = typicalScan(radarSite(from.code)?.lowestDeg ?? TYPICAL_SCAN_DEG[0]);
+      tour.listed = false;
+      tour.asking = true;
+      tour.lit = 0;
+      void scanOf(from.code, get(archiveStep)).then((tilts) => {
+        if (this.tour !== tour || tour.radars[tour.radar] !== from) return;
+        tour.asking = false;
+        if (tilts) {
+          // The tilt nearest the one lit, where the reader has stepped on meanwhile.
+          const was = tour.tilts[tour.lit] ?? tilts[0];
+          tour.lit = tilts.reduce((best, tilt, index) => (Math.abs(tilt - was) < Math.abs(tilts[best] - was) ? index : best), 0);
+          tour.tilts = tilts;
+          tour.listed = true;
+        }
+        this.applyInspection();
+        if (this.paused) this.refresh();
+      });
+    }
+    this.applyInspection();
+    if (this.paused) this.refresh();
+  }
+
+  /** The tour's beam a tilt up or down, or so many. */
+  tourTilt(by: number): void {
+    const tour = this.tour;
+    if (!tour) return;
+    const lit = tiltStepped(tour.lit, by, tour.tilts.length);
+    if (lit === tour.lit) return;
+    tour.lit = lit;
+    this.applyInspection();
+    if (this.paused) this.refresh();
+  }
+
+  /**
+   * The eye of the tour, this frame: a little over the radar's antenna,
+   * looking at the storm (`tourStand`), turned as far as the reader has
+   * dragged it. In the frame every eye is in: where it stands from the
+   * aircraft, wherever that has flown on to. Null with no tour, no radar to
+   * stand at, or a wreck to watch.
+   */
+  private tourEye(state: AircraftState): (Eye & { fov: number; reachM: number }) | null {
+    const { tour, inspected: looked } = this;
+    const from = tour?.radars[tour.radar];
+    if (!looked || !from || this.wreck) return null;
+    const groundM = distanceM(from.lon, from.lat, looked.mark.lon, looked.mark.lat);
+    const stand = tourStand(from.heightM, groundM, tourTop(looked.mark), VERTICAL_SCALE);
+    const [north, east] = flatOffset(state.lon, state.lat, from.lon, from.lat);
+    const [toNorth, toEast] = flatOffset(state.lon, state.lat, looked.mark.lon, looked.mark.lat);
+    const camera = {
+      heading: wrap360((Math.atan2(toEast - east, toNorth - north) * 180) / Math.PI + this.tourLook.yaw),
+      pitch: clamp(stand.pitch + this.tourLook.pitch, [-45, 85]), roll: 0,
+    };
+    // Over the ground there too, where the map has it higher than the antenna is said to stand.
+    const altitude = Math.max(stand.altitude, (this.stage.groundElevation(from.lon, from.lat) ?? 0) + 20);
+    const eye = standingEye(state, camera, [north, east, -(altitude - state.altitude) * VERTICAL_SCALE]);
+    return { ...eye, fov: clamp(stand.fov * this.tourLook.zoom, [TOUR_FOV[0] / 2, TOUR_FOV[1]]), reachM: (groundM + TOUR_BEYOND_M) * 1.15 };
+  }
+
+  /** The tour as that eye sees it: the lit tilt's beam across the view where the storm is, and every tilt's height there, down the view. */
+  private tourSeen(eye: Eye): TourSeen | null {
+    const { tour, inspected: looked } = this;
+    const from = tour?.radars[tour.radar];
+    if (!tour || !looked || !from) return null;
+    const canvas = this.stage.canvas();
+    const aspect = (canvas?.clientWidth || 1) / (canvas?.clientHeight || 1);
+    const project = (point: Vec3) => seenFrom(eye, point, this.fov, aspect);
+    const { lon, lat } = looked.mark;
+    const groundM = distanceM(from.lon, from.lat, lon, lat);
+    const bearing = bearingDeg(from.lon, from.lat, lon, lat);
+    // The lit tilt's beam at the storm's range, as the dish sweeps it past: from the antenna its two edges are lines across the view.
+    const lit = tiltAt(from.heightM, tour.tilts[tour.lit] ?? 0, groundM);
+    const span = tourSpan(this.fov, aspect, this.tourLook.yaw);
+    const edge = (altitude: number) => pathRuns((t) => this.fromEye(eye, ...destination(from.lon, from.lat, bearing + (2 * t - 1) * span, groundM), altitude), project);
+    const down = (altitude: number) => project(this.fromEye(eye, lon, lat, altitude))?.y ?? null;
+    return {
+      beam: { low: edge(lit.lowM), high: edge(lit.highM) },
+      rungs: tour.tilts.map((deg, index) => {
+        const at = tiltAt(from.heightM, deg, groundM);
+        return { deg, lit: index === tour.lit, y: down(at.centreM), low: down(at.lowM), high: down(at.highM) };
+      }),
+      foot: down(Math.max(this.stage.groundElevation(lon, lat) ?? 0, 0)),
+      top: down(tourTop(looked.mark)),
+      partial: scanPartial(tour.tilts, tour.listed),
+    };
   }
 
   /**
@@ -1459,7 +1631,13 @@ export class Pilot {
 
   /** Turn the eye by a drag of the mouse, in pixels: the head in its seat, or the eye round the aircraft. */
   lookBy(dx: number, dy: number): void {
-    if (get(flightStatus).view === "outside") {
+    if (this.tour) {
+      // At a radar, the eye turns a little way from the storm, by less through its long lens.
+      const per = LOOK_PER_PX * (this.fov / FLIGHT_FOV);
+      this.tourLook = {
+        ...this.tourLook, yaw: clamp(this.tourLook.yaw + dx * per, TOUR_LOOK.yaw), pitch: clamp(this.tourLook.pitch - dy * per, TOUR_LOOK.pitch),
+      };
+    } else if (get(flightStatus).view === "outside") {
       // Dragging the picture: the eye goes the other way round.
       this.orbit = { yaw: (this.orbit.yaw - dx * LOOK_PER_PX * 1.6) % 360, pitch: clamp(this.orbit.pitch - dy * LOOK_PER_PX * 1.6, ORBIT_PITCH) };
     } else {
@@ -1476,7 +1654,8 @@ export class Pilot {
   /** A wheel's turn: stand nearer or further off, outside; from the seat, look closer at the panel or back out again. */
   zoomBy(steps: number): void {
     const { view } = get(flightStatus);
-    if (view === "outside") this.distance = clamp(this.distance * 1.12 ** steps, this.craft.look.range);
+    if (this.tour) this.tourLook = { ...this.tourLook, zoom: clamp(this.tourLook.zoom * 1.1 ** steps, [0.5, 2]) };
+    else if (view === "outside") this.distance = clamp(this.distance * 1.12 ** steps, this.craft.look.range);
     else if (view === "cockpit") this.zoomed = clamp(this.zoomed * 1.1 ** steps, [COCKPIT_FOV_RANGE[0], this.wide]);
     else return;
     if (this.paused) this.refresh();
@@ -2290,6 +2469,8 @@ export class Pilot {
       this.bubbleOutside = { rain: 0, hail: 0, charge: 0 };
       this.telemetry.bubble = { radius: 0, used: false };
       this.status({ lost: [], bubble: null, bubbleUsed: false });
+      // And the eye is with it, not at a radar.
+      this.tiltTour(false);
       // And no hand on its controls: a key, or the mouse on the stick, held from the last one only by a lost release.
       this.keys.letGo();
       this.hand = null;
@@ -2390,7 +2571,7 @@ export class Pilot {
     const telemetry = this.telemetry;
     this.slowAt = telemetry.time;
     if (telemetry.time - this.baseAt >= BASE_S) this.findBase();
-    if (this.satelliteClouds) this.cloudCover.near(telemetry.state.lon, telemetry.state.lat, telemetry.time);
+    if (this.satelliteClouds && !this.tour) this.cloudCover.near(telemetry.state.lon, telemetry.state.lat, telemetry.time);
     // At the moment the map shows, as the satellite's clouds are: a past window's step, or now.
     if (this.realWind) this.wind.near(telemetry.state.lon, telemetry.state.lat, telemetry.time, get(archiveStep) ?? Date.now() / 1000);
     this.followSun();
@@ -2662,18 +2843,20 @@ export class Pilot {
    */
   private place(): void {
     const { state, turbulence, time } = this.telemetry;
+    // On a tour of a radar's tilts the eye stands at the radar, with nothing of the aircraft round it (`tourEye`).
+    const touring = this.tourEye(state);
     // A wreck is watched from outside, wherever the reader was sitting; the view they chose is theirs again after the cut.
-    const view = this.seenView();
+    const view = touring ? "clean" : this.seenView();
     const pose ={ lon: state.lon, lat: state.lat, altitude: state.altitude, heading: state.heading, pitch: state.pitch, roll: state.roll };
     const outside = view === "outside";
     // The seat's lens is the wheel's; the map's camera is given the same one, so the two pictures stay one.
-    this.fov = view === "cockpit" ? Math.min(this.zoomed, this.wide) : this.wide;
+    this.fov = touring ? touring.fov : view === "cockpit" ? Math.min(this.zoomed, this.wide) : this.wide;
     if (get(studioFov) !== this.fov) studioFov.set(this.fov);
     this.moveSurfaces();
     this.moveLevers();
     // Rough air shakes the seat, and so does rolling fast over open ground, and an airframe shaking or losing its surfaces.
     const rumble = state.onGround ? ROLL_SHAKE * Math.min(1, state.tas / this.craft.rollShakeMs) : 0;
-    const shake = this.reducedMotion || outside ? 0 : Math.max(turbulence, rumble, shudder(this.damage).shake);
+    const shake = this.reducedMotion || outside || touring ? 0 : Math.max(turbulence, rumble, shudder(this.damage).shake);
     const shaken = {
       heading: state.heading + noise(time * 11, 4) * 0.4 * shake,
       pitch: state.pitch + noise(time * 13, 5) * 0.6 * shake,
@@ -2685,13 +2868,14 @@ export class Pilot {
        under the aircraft: a runway's far end, a slope, a valley's side. */
     // A wreck's eye stands where it stood when the wreck came down, and neither does one broken up in the air swing round with it.
     const orbit = outside ? this.orbitNow(state) : null;
-    const eye = orbit
+    const eye = touring ?? (orbit
       ? outsideEye(pose, orbit, orbit.distance)
-      : cockpitEye(shaken, this.head, this.craft.seat);
+      : cockpitEye(shaken, this.head, this.craft.seat));
     this.eye = eye;
     // The bubble of clear air round the aircraft, where there is one, and the cloud round the eye, which in it is none.
     const bubble = this.bubbleFrame(eye, outside ? pose : shaken);
-    const cloud = this.telemetry.cloud * (1 - bubbleHolds(this.bubbleNow, this.bubbleLeast));
+    // The cloud and the rain are round the aircraft: an eye at a radar is in neither.
+    const cloud = touring ? 0 : this.telemetry.cloud * (1 - bubbleHolds(this.bubbleNow, this.bubbleLeast));
     // What has come off the aircraft, each piece where it has got to, and what burns (damage.ts): nothing for a whole one.
     const wrecked = shown(this.damage, state, this.craft.structure);
     if (wrecked && this.reducedMotion) wrecked.effects.calm = true;
@@ -2709,7 +2893,7 @@ export class Pilot {
         height: this.telemetry.radarAltitude ?? Infinity, onGround: state.onGround,
       }),
     } : undefined);
-    this.stage.setFlightCamera(pose, eye);
+    this.stage.setFlightCamera(pose, eye, touring?.reachM);
     // The fans with the engines, smeared over what they turn through in a frame; winding down in a wreck.
     const fan = fanSpeed(state.spool, state.spool / IDLE_SPOOL, this.craft.fans);
     this.fanAngle = (this.fanAngle + fanTurn(fan, this.dt, this.craft.fans.blades)) % 360;
@@ -2781,7 +2965,8 @@ export class Pilot {
     sight.lamps = this.aircraftLights ? darkness(light) : 0;
     this.telemetry.marks = this.seen(eye, view === "cockpit");
     this.telemetry.cloudMarks = this.seenPins(eye, view === "cockpit");
-    this.telemetry.rays = this.beams(eye, view === "cockpit");
+    this.telemetry.rays = touring ? null : this.beams(eye, view === "cockpit");
+    this.telemetry.tilts = touring ? this.tourSeen(eye) : null;
     this.telemetry.spins = this.seenSpins(eye, view === "cockpit");
     this.telemetry.scale = this.seenScale(eye, view === "cockpit");
 
@@ -2797,7 +2982,7 @@ export class Pilot {
     const struck = this.struckAt ? strikeNow(this.telemetry.time - this.struckAt.time, this.struckAt.seed).flash : 0;
     this.glare = struck > 0 ? Math.max(lightning.glare, struck) : lightning.glare;
     this.telemetry.flash = this.reducedMotion ? 0 : this.glare;
-    const { rain, hail, ice } = this.telemetry;
+    const { rain, hail, ice } = touring ? { rain: 0, hail: 0, ice: 0 } : this.telemetry;
     this.stage.moveCloudDeck(this.deckSeconds());
     this.stage.setFlightWeather({
       modelView: eye.modelView, fov: this.fov, eye: eye.at, travel: this.travel, air,

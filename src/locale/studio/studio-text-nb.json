@@ -289,6 +289,27 @@
       "no_score": "Denne flygingen teller ikke",
       "close": "Fjern boblen"
     },
+    "tilts": {
+      "title": "Elevasjon for elevasjon",
+      "start_title": "Se tordenværet fra en av radarene som så det, stråle for stråle (Y)",
+      "radar": "Radaren {radar} · {distance} km fra tordenværet",
+      "next_radar": "Neste radar",
+      "next_radar_title": "Tordenværets neste radar (.)",
+      "close": "Tilbake til flyet",
+      "lower": "Lavere elevasjon ([)",
+      "higher": "Høyere elevasjon (])",
+      "tilt": "Elevasjon {n} av {count} · {angle}",
+      "beam": "strålen i {low}–{high} km høyde ved tordenværet",
+      "beam_over": "går over tordenværet: strålen fra {low} km, toppen i {top} km",
+      "missed": "Ingen stråle: {gaps}",
+      "missed_none": "Alle høyder i tordenværet ligger i en stråle",
+      "gap_under": "under {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "over {low} km",
+      "gap_unlisted": "over {low} km: de høyere elevasjonene er ikke oppført",
+      "typical": "typisk skann, elevasjonene til denne radaren er ikke oppført",
+      "none": "Ingen kjent radar har sett dette tordenværet"
+    },
     "model_credit": {
       "a320": "Fly: «Airbus A320 Lufthansa With cockpit interior» av izcyk, CC BY 4.0, endret",
       "flyer": "Fly: «1903 Wright Flyer», Smithsonian Institution, CC0, endret"
@@ -479,6 +500,7 @@
       "section": "Snitt langs banen din: det som ligger forut, fra bakken til skytoppen",
       "cut_turn": "Oppskåret: drei snittet",
       "cut_push": "Oppskåret: skyv snittet ut / dypere · skrelt: skrell mindre / mer",
+      "tilts": "Tordenværet fra en av radarene som så det, elevasjon for elevasjon · der: [ ] lavere / høyere elevasjon, , . de andre radarene",
       "bubble": "Boble av klar luft rundt flyet: holder hagl og lyn ute, og flygingen gir ikke flere poeng",
       "bubble_size": "Gjør boblen mindre / større",
       "record": "Ta opp en video / stopp",
@@ -616,6 +638,7 @@
       "section": "Forut",
       "bubble": "Boble",
       "bubble_size": "Størrelse",
+      "tilts": "Stråle",
       "sound": "Musikk",
       "tilt": "Vipp",
       "tilt_title": "Fly ved å vippe telefonen. Slik du holder den nå, regnes som vannrett.",

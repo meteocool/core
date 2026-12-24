@@ -289,6 +289,27 @@
       "no_score": "Tästä lennosta ei saa pisteitä",
       "close": "Poista kupla"
     },
+    "tilts": {
+      "title": "Korkeuskulma kerrallaan",
+      "start_title": "Katso ukkospilveä yhdeltä sen tutkista, keila kerrallaan (Y)",
+      "radar": "Tutka {radar} · {distance} km ukkospilvestä",
+      "next_radar": "Seuraava tutka",
+      "next_radar_title": "Ukkospilven seuraava tutka (.)",
+      "close": "Takaisin koneeseen",
+      "lower": "Matalampi korkeuskulma ([)",
+      "higher": "Korkeampi korkeuskulma (])",
+      "tilt": "Korkeuskulma {n}/{count} · {angle}",
+      "beam": "keila {low}–{high} km:n korkeudella ukkospilven kohdalla",
+      "beam_over": "menee ukkospilven yli: keila alkaen {low} km, huippu {top} km",
+      "missed": "Ei keilaa: {gaps}",
+      "missed_none": "Ukkospilven jokainen korkeus on jossakin keilassa",
+      "gap_under": "alle {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "yli {low} km",
+      "gap_unlisted": "yli {low} km: ylempiä korkeuskulmia ei ole lueteltu",
+      "typical": "tyypillinen mittausohjelma, tämän tutkan korkeuskulmia ei ole lueteltu",
+      "none": "Tiedossa ei ole tutkaa, joka olisi nähnyt tämän ukkospilven"
+    },
     "model_credit": {
       "a320": "Lentokone: ”Airbus A320 Lufthansa With cockpit interior”, tekijä izcyk, CC BY 4.0, muokattu",
       "flyer": "Lentokone: ”1903 Wright Flyer”, Smithsonian Institution, CC0, muokattu"
@@ -479,6 +500,7 @@
       "section": "Leikkaus reittiäsi pitkin: mitä edessä on, maasta pilven huippuun",
       "cut_turn": "Auki leikattu: käännä leikkausta",
       "cut_push": "Auki leikattu: työnnä leikkausta ulos / syvemmälle · kuorittu: kuori vähemmän / enemmän",
+      "tilts": "Ukkospilvi yhdeltä sen tutkista, korkeuskulma kerrallaan · siellä: [ ] matalampi / korkeampi korkeuskulma, , . ukkospilven muut tutkat",
       "bubble": "Kirkkaan ilman kupla koneen ympärillä: pitää rakeet ja salamat loitolla, eikä lennosta saa enää pisteitä",
       "bubble_size": "Pienennä / suurenna kuplaa",
       "record": "Tallenna video / lopeta",
@@ -616,6 +638,7 @@
       "section": "Edessä",
       "bubble": "Kupla",
       "bubble_size": "Koko",
+      "tilts": "Keila",
       "sound": "Musiikki",
       "tilt": "Kallistus",
       "tilt_title": "Lennä kallistamalla puhelinta. Se asento, jossa nyt pidät sitä, on vaakataso.",

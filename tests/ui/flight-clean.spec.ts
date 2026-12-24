@@ -205,3 +205,69 @@ test("a storm cut open has a scale of heights beside it, with a flag at each of 
   await expect.poll(stood).toBeNull();
   await expect(canvas).toBeHidden();
 });
+
+test("Y takes the eye to one of the storm's radars: its beam is stepped tilt by tilt, the radars gone round, and the eye put back", async ({ page }) => {
+  await flyClean(page);
+  await expect.poll(async () => (await telemetry(page, "marks")).length, { timeout: 60_000 }).toBeGreaterThan(0);
+  await deck(page).locator(".mark:not(.cloud)").first().dispatchEvent("click");
+  const inspecting = deck(page).getByRole("group", { name: "Look into the storm" });
+  await expect(inspecting).toBeVisible();
+  const tour = deck(page).getByRole("group", { name: "Tilt by tilt" });
+  await expect(tour).toHaveCount(0);
+  expect(await telemetry(page, "tilts")).toBeNull();
+
+  // The tour's bar takes the chooser's place, and names the radar and how far it is from the storm.
+  await page.keyboard.press("KeyY");
+  await expect(tour).toBeVisible();
+  await expect(inspecting).toHaveCount(0);
+  await expect(tour.locator(".from")).toContainText(/ radar · \d+ km from the storm/);
+  // The recorded storms' radars have their tilts listed: the lowest first, and not the typical scan.
+  const tilt = tour.locator("output");
+  await expect(tilt).toHaveText(/^Tilt 1 of [5-9] · 0\.[3-8]°$/, { timeout: 30_000 });
+  await expect(tour.getByText("typical scan")).toHaveCount(0);
+  await expect(tour.locator(".step [role=status]")).toHaveText(/^(beam \d+\.\d–\d+\.\d km up at the storm|passes over the storm: .+)$/);
+  // What the scan misses of it; and over tilts listed no higher than these, that the higher ones are not.
+  await expect(tour.locator(".missed").first()).toHaveText(/^(No beam: .+|Every height of the storm is in a beam|above \d+\.\d km: its higher tilts are not listed)$/);
+  // The eye is at the radar, with the beam and the ladder of its tilts drawn, one of them lit.
+  await expect.poll(async () => (await telemetry(page, "tilts"))?.partial, { timeout: 30_000 }).toBe(true);
+  const seen = await telemetry(page, "tilts");
+  expect(seen.rungs.filter((rung: any) => rung.lit)).toHaveLength(1);
+  expect(seen.rungs[0].lit).toBe(true);
+  expect(await telemetry(page, "rays")).toBeNull();
+
+  // Up a tilt by the key and down again by the bar, where the lowest stops.
+  const lower = tour.getByRole("button", { name: "Tilt down ([)" });
+  await expect(lower).toBeDisabled();
+  await page.keyboard.press("BracketRight");
+  await expect(tilt).toHaveText(/^Tilt 2 of /);
+  await expect.poll(async () => (await telemetry(page, "tilts")).rungs.findIndex((rung: any) => rung.lit)).toBe(1);
+  await lower.click();
+  await expect(tilt).toHaveText(/^Tilt 1 of /);
+  await tour.getByRole("button", { name: "Tilt up (])" }).click();
+  await expect(tilt).toHaveText(/^Tilt 2 of /);
+
+  // The storm's next radar, from its lowest tilt, and round to the first again: where more than one radar saw it.
+  const from = (await tour.locator(".from").textContent())!;
+  const next = tour.getByRole("button", { name: "Next radar" });
+  if (/ · 1\/[2-8]$/.test(from)) {
+    await next.click();
+    await expect(tour.locator(".from")).toContainText(/ · 2\/[2-8]$/);
+    await expect(tour.locator(".from")).not.toHaveText(from);
+    await expect(tilt).toHaveText(/^Tilt 1 of /);
+    await page.keyboard.press("Comma");
+    await expect(tour.locator(".from")).toHaveText(from);
+  } else {
+    await expect(next).toHaveCount(0);
+  }
+
+  // Left, the chooser is back and the eye with the aircraft.
+  await tour.getByRole("button", { name: "Back to the aircraft" }).click();
+  await expect(tour).toHaveCount(0);
+  await expect(inspecting).toBeVisible();
+  await expect.poll(() => telemetry(page, "tilts")).toBeNull();
+  // And the dish beside the ways to look into a storm starts it as the key does.
+  await inspecting.getByRole("button", { name: /^See the storm from one of its radars/ }).click();
+  await expect(tour).toBeVisible();
+  await page.keyboard.press("KeyY");
+  await expect(tour).toHaveCount(0);
+});

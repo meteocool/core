@@ -46,6 +46,7 @@ import {
 } from "../lib/gpuBudget";
 import { REFLECTIVITY, showsVelocity } from "../lib/volumeVelocity";
 import type { VolumePaint } from "../lib/volumeVelocity";
+import type { TiltLight } from "../lib/tiltLight";
 import { drawnExtentM, tileBounds, tileCentre, tileCode } from "../lib/volumeBox";
 import {
   atLevel, COARSE_ZOOM, drawnWithin, fineAt, fineWithin, footprintOnScreen, freedAsTiles, volumesAsked,
@@ -1124,6 +1125,8 @@ export default class Cells3DCapability extends Capability {
     key: string; mode: InspectMode; at: [number, number]; cut: FlightCut | null; peel: number | null;
     /** What its clouds are coloured by while it is looked into by its wind; null otherwise. */
     wind: VolumePaint | null;
+    /** The radar's scan it is lit by while a flight tours that radar's tilts (lib/tiltLight.ts); null otherwise. */
+    tilt: TiltLight | null;
   } | null = null;
 
   /** Where a flight's clouds begin, kilometres above the sea; see `setCloudBase`. */
@@ -2323,6 +2326,8 @@ export default class Cells3DCapability extends Capability {
         ...((looked.mode === "peel" || looked.mode === "wind") && looked.peel !== null ? { peel: looked.peel } : null),
         // Told where it is, as a storm seen through is: its wind is its own clouds', not its whole tile's neighbours'.
         ...(looked.wind ? { paint: looked.wind, at: looked.at } : null),
+        // Lit by one radar's tilts, the same: the storm's own clouds, where its mark is.
+        ...(looked.tilt ? { tilt: looked.tilt, at: looked.at } : null),
       });
     } else {
       this.cloudsLayer?.setInspection(null);
@@ -3599,8 +3604,10 @@ export default class Cells3DCapability extends Capability {
    * Stand the camera in the cockpit. Drawn as tall as the world is
    * (`VERTICAL_SCALE`), or the aircraft would sit wrong against the storm
    * tops and the peaks it is flying among; the instruments read true.
+   * `reachM` is how far off the eye has to see whatever its height: a storm
+   * looked at from a radar on the ground, as far off as radars reach.
    */
-  setFlightCamera(pose: FlightPose, eye?: FlightEye): void {
+  setFlightCamera(pose: FlightPose, eye?: FlightEye, reachM = 0): void {
     const gl = this.gl;
     const support = this.flightSupport;
     if (!this.flight || !gl || !support) return;
@@ -3641,7 +3648,7 @@ export default class Cells3DCapability extends Capability {
       // A view from the ground (`setTrueHeights`) stands a person's height over it: the ground at its feet is nearer than an aircraft's ever is.
       const least = this.sunk ? GROUND_NEAR_M : FLIGHT_NEAR_M;
       const nearest = Math.min(Math.max(least, over * 0.2) * transform.pixelsPerMeter, transform.nearZ);
-      const farthest = Math.min(Math.max(FLIGHT_FAR_LEAST_M, height * FLIGHT_FAR_HEIGHTS) * transform.pixelsPerMeter, transform.farZ);
+      const farthest = Math.min(Math.max(FLIGHT_FAR_LEAST_M, height * FLIGHT_FAR_HEIGHTS, reachM) * transform.pixelsPerMeter, transform.farZ);
       if (nearest < transform.nearZ || farthest < transform.farZ) transform.overrideNearFarZ(nearest, farthest);
     }
   }
@@ -3815,7 +3822,7 @@ export default class Cells3DCapability extends Capability {
    * sight, with the side towards the eye taken away.
    */
   inspectStorm(target: {
-    lon: number; lat: number; mode: InspectMode; cut: FlightCut | null; peel?: number; wind?: VolumePaint;
+    lon: number; lat: number; mode: InspectMode; cut: FlightCut | null; peel?: number; wind?: VolumePaint; tilt?: TiltLight;
   } | null): boolean {
     const windBefore = this.inspected?.wind ?? null;
     let found: { key: string; zoom: number } | null = null;
@@ -3834,6 +3841,7 @@ export default class Cells3DCapability extends Capability {
         key: found.key, mode: target.mode, at: [target.lon, target.lat],
         cut: target.mode === "cut" ? target.cut : null, peel: target.peel ?? null,
         wind: target.mode === "wind" && target.wind ? target.wind : null,
+        tilt: target.mode === "peel" && target.tilt ? target.tilt : null,
       } : null;
     this.applyCut();
     this.applyLookedWind(windBefore);

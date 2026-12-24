@@ -289,6 +289,27 @@
       "no_score": "Este vuelo no puntúa",
       "close": "Quitar la burbuja"
     },
+    "tilts": {
+      "title": "Elevación a elevación",
+      "start_title": "Ver la tormenta desde uno de sus radares, haz a haz (Y)",
+      "radar": "Radar de {radar} · a {distance} km de la tormenta",
+      "next_radar": "Radar siguiente",
+      "next_radar_title": "El siguiente radar de la tormenta (.)",
+      "close": "Volver al avión",
+      "lower": "Elevación más baja ([)",
+      "higher": "Elevación más alta (])",
+      "tilt": "Elevación {n} de {count} · {angle}",
+      "beam": "haz entre {low} y {high} km de altura en la tormenta",
+      "beam_over": "pasa por encima de la tormenta: haz desde {low} km, cima a {top} km",
+      "missed": "Sin haz: {gaps}",
+      "missed_none": "Todas las alturas de la tormenta quedan dentro de un haz",
+      "gap_under": "por debajo de {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "por encima de {low} km",
+      "gap_unlisted": "por encima de {low} km: las elevaciones más altas no están listadas",
+      "typical": "barrido típico, las elevaciones de este radar no están listadas",
+      "none": "No se conoce ningún radar que haya visto esta tormenta"
+    },
     "model_credit": {
       "a320": "Avión: «Airbus A320 Lufthansa With cockpit interior» de izcyk, CC BY 4.0, modificado",
       "flyer": "Avión: «1903 Wright Flyer», Smithsonian Institution, CC0, modificado"
@@ -479,6 +500,7 @@
       "section": "Corte a lo largo de tu trayectoria: lo que hay delante, del suelo al tope de las nubes",
       "cut_turn": "Abierta: girar el corte",
       "cut_push": "Abierta: acercar / hundir el corte · pelada: pelar menos / más",
+      "tilts": "La tormenta desde uno de sus radares, elevación a elevación · allí: [ ] elevación más baja / más alta, , . los otros radares de la tormenta",
       "bubble": "Burbuja de aire despejado alrededor del avión: protege del granizo y los rayos, y el vuelo deja de puntuar",
       "bubble_size": "Reducir / ampliar la burbuja",
       "record": "Grabar un vídeo / detener",
@@ -616,6 +638,7 @@
       "section": "Delante",
       "bubble": "Burbuja",
       "bubble_size": "Tamaño",
+      "tilts": "Haz",
       "sound": "Música",
       "tilt": "Inclinar",
       "tilt_title": "Pilota inclinando el teléfono. Tal como lo sujetas ahora cuenta como nivelado.",

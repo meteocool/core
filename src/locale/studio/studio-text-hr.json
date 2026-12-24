@@ -289,6 +289,27 @@
       "no_score": "Ovaj let se ne boduje",
       "close": "Ukloni mjehur"
     },
+    "tilts": {
+      "title": "Elevaciju po elevaciju",
+      "start_title": "Pogledaj oluju s jednog od njezinih radara, zraku po zraku (Y)",
+      "radar": "Radar {radar} · {distance} km od oluje",
+      "next_radar": "Sljedeći radar",
+      "next_radar_title": "Sljedeći radar ove oluje (.)",
+      "close": "Natrag u zrakoplov",
+      "lower": "Niža elevacija ([)",
+      "higher": "Viša elevacija (])",
+      "tilt": "Elevacija {n} od {count} · {angle}",
+      "beam": "zraka na {low}–{high} km visine kod oluje",
+      "beam_over": "prolazi iznad oluje: zraka od {low} km, vrh na {top} km",
+      "missed": "Bez zrake: {gaps}",
+      "missed_none": "Svaka visina oluje nalazi se u nekoj zraci",
+      "gap_under": "ispod {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "iznad {low} km",
+      "gap_unlisted": "iznad {low} km: više elevacije nisu navedene",
+      "typical": "tipično skeniranje, elevacije ovog radara nisu navedene",
+      "none": "Nije poznat nijedan radar koji je vidio ovu oluju"
+    },
     "model_credit": {
       "a320": "Zrakoplov: „Airbus A320 Lufthansa With cockpit interior”, autor izcyk, CC BY 4.0, izmijenjeno",
       "flyer": "Zrakoplov: „1903 Wright Flyer”, Smithsonian Institution, CC0, izmijenjeno"
@@ -479,6 +500,7 @@
       "section": "Presjek duž tvoje putanje: što je ispred, od tla do vrha oblaka",
       "cut_turn": "Presjek: okreni ga",
       "cut_push": "Presjek: pomakni bliže / dublje · oljušteno: ljušti manje / više",
+      "tilts": "Oluja s jednog od njezinih radara, elevaciju po elevaciju · ondje: [ ] niža / viša elevacija, , . ostali radari oluje",
       "bubble": "Mjehur čistog zraka oko zrakoplova: štiti od tuče i munja, a let se više ne boduje",
       "bubble_size": "Smanji / povećaj mjehur",
       "record": "Snimi video / zaustavi",
@@ -616,6 +638,7 @@
       "section": "Ispred",
       "bubble": "Mjehur",
       "bubble_size": "Veličina",
+      "tilts": "Zraka",
       "sound": "Glazba",
       "tilt": "Nagib",
       "tilt_title": "Upravljaj naginjanjem telefona. Položaj u kojem ga sada držiš računa se kao ravno.",

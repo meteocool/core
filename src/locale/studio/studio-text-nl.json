@@ -289,6 +289,27 @@
       "no_score": "Deze vlucht telt niet mee",
       "close": "Bel weghalen"
     },
+    "tilts": {
+      "title": "Elevatie voor elevatie",
+      "start_title": "De bui bekijken vanaf een van zijn radars, bundel voor bundel (Y)",
+      "radar": "Radar {radar} · {distance} km van de bui",
+      "next_radar": "Volgende radar",
+      "next_radar_title": "De volgende radar van de bui (.)",
+      "close": "Terug naar het vliegtuig",
+      "lower": "Lagere elevatie ([)",
+      "higher": "Hogere elevatie (])",
+      "tilt": "Elevatie {n} van {count} · {angle}",
+      "beam": "bundel op {low}–{high} km hoogte bij de bui",
+      "beam_over": "gaat over de bui heen: bundel vanaf {low} km, top op {top} km",
+      "missed": "Geen bundel: {gaps}",
+      "missed_none": "Elke hoogte van de bui ligt in een bundel",
+      "gap_under": "onder {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "boven {low} km",
+      "gap_unlisted": "boven {low} km: de hogere elevaties staan niet in de lijst",
+      "typical": "typische scan, de elevaties van deze radar staan niet in de lijst",
+      "none": "Er is geen radar bekend die deze bui heeft gezien"
+    },
     "model_credit": {
       "a320": "Vliegtuig: “Airbus A320 Lufthansa With cockpit interior” van izcyk, CC BY 4.0, aangepast",
       "flyer": "Vliegtuig: “1903 Wright Flyer”, Smithsonian Institution, CC0, aangepast"
@@ -479,6 +500,7 @@
       "section": "Doorsnede langs je baan: wat voor je ligt, van grond tot wolkentop",
       "cut_turn": "Opengesneden: doorsnede draaien",
       "cut_push": "Opengesneden: doorsnede naar je toe / dieper · afgepeld: minder / meer pellen",
+      "tilts": "De bui vanaf een van zijn radars, elevatie voor elevatie · daar: [ ] lagere / hogere elevatie, , . de andere radars van de bui",
       "bubble": "Bel van heldere lucht rond het vliegtuig: houdt hagel en bliksem tegen, en de vlucht levert geen punten meer op",
       "bubble_size": "Bel kleiner / groter",
       "record": "Video opnemen / stoppen",
@@ -616,6 +638,7 @@
       "section": "Vooruit",
       "bubble": "Bel",
       "bubble_size": "Grootte",
+      "tilts": "Bundel",
       "sound": "Muziek",
       "tilt": "Kantelen",
       "tilt_title": "Vlieg door je telefoon te kantelen. Zoals je hem nu vasthoudt, geldt als recht.",

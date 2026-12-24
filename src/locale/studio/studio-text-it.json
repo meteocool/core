@@ -289,6 +289,27 @@
       "no_score": "Questo volo non fa punti",
       "close": "Togli la bolla"
     },
+    "tilts": {
+      "title": "Elevazione per elevazione",
+      "start_title": "Guarda il temporale da uno dei suoi radar, fascio per fascio (Y)",
+      "radar": "Radar di {radar} · a {distance} km dal temporale",
+      "next_radar": "Radar successivo",
+      "next_radar_title": "Il radar successivo del temporale (.)",
+      "close": "Torna all’aereo",
+      "lower": "Elevazione più bassa ([)",
+      "higher": "Elevazione più alta (])",
+      "tilt": "Elevazione {n} di {count} · {angle}",
+      "beam": "fascio tra {low} e {high} km di quota sul temporale",
+      "beam_over": "passa sopra il temporale: fascio da {low} km, sommità a {top} km",
+      "missed": "Nessun fascio: {gaps}",
+      "missed_none": "Ogni quota del temporale è dentro un fascio",
+      "gap_under": "sotto {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "sopra {low} km",
+      "gap_unlisted": "sopra {low} km: le elevazioni più alte non sono elencate",
+      "typical": "scansione tipica, le elevazioni di questo radar non sono elencate",
+      "none": "Nessun radar noto ha visto questo temporale"
+    },
     "model_credit": {
       "a320": "Aereo: «Airbus A320 Lufthansa With cockpit interior» di izcyk, CC BY 4.0, modificato",
       "flyer": "Aereo: «1903 Wright Flyer», Smithsonian Institution, CC0, modificato"
@@ -479,6 +500,7 @@
       "section": "Sezione lungo la rotta: cosa c’è davanti, dal suolo alla sommità delle nubi",
       "cut_turn": "Sezionato: ruota la sezione",
       "cut_push": "Sezionato: sposta la sezione fuori / più dentro · sbucciato: sbuccia meno / di più",
+      "tilts": "Il temporale da uno dei suoi radar, elevazione per elevazione · lì: [ ] elevazione più bassa / più alta, , . gli altri radar del temporale",
       "bubble": "Bolla d'aria limpida attorno all'aereo: tiene lontani grandine e fulmini, e il volo non fa più punti",
       "bubble_size": "Riduci / ingrandisci la bolla",
       "record": "Registra un video / ferma",
@@ -616,6 +638,7 @@
       "section": "Davanti",
       "bubble": "Bolla",
       "bubble_size": "Dimensione",
+      "tilts": "Fascio",
       "sound": "Musica",
       "tilt": "Inclina",
       "tilt_title": "Pilota inclinando il telefono. Come lo tieni ora vale come posizione livellata.",

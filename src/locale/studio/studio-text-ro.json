@@ -289,6 +289,27 @@
       "no_score": "Acest zbor nu se punctează",
       "close": "Scoate bula"
     },
+    "tilts": {
+      "title": "Elevație cu elevație",
+      "start_title": "Vezi furtuna de la unul dintre radarele ei, fascicul cu fascicul (Y)",
+      "radar": "Radarul {radar} · la {distance} km de furtună",
+      "next_radar": "Radarul următor",
+      "next_radar_title": "Următorul radar al furtunii (.)",
+      "close": "Înapoi la avion",
+      "lower": "Elevație mai joasă ([)",
+      "higher": "Elevație mai înaltă (])",
+      "tilt": "Elevația {n} din {count} · {angle}",
+      "beam": "fascicul la {low}–{high} km înălțime în dreptul furtunii",
+      "beam_over": "trece pe deasupra furtunii: fascicul de la {low} km, vârful la {top} km",
+      "missed": "Niciun fascicul: {gaps}",
+      "missed_none": "Fiecare înălțime a furtunii se află într-un fascicul",
+      "gap_under": "sub {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "peste {low} km",
+      "gap_unlisted": "peste {low} km: elevațiile mai înalte nu sunt listate",
+      "typical": "scanare tipică, elevațiile acestui radar nu sunt listate",
+      "none": "Nu se cunoaște niciun radar care să fi văzut această furtună"
+    },
     "model_credit": {
       "a320": "Avion: „Airbus A320 Lufthansa With cockpit interior” de izcyk, CC BY 4.0, modificat",
       "flyer": "Avion: „1903 Wright Flyer”, Smithsonian Institution, CC0, modificat"
@@ -479,6 +500,7 @@
       "section": "Secțiune de-a lungul traseului: ce urmează, de la sol la vârful norilor",
       "cut_turn": "Secțiune: rotește secțiunea",
       "cut_push": "Secțiune: mută spre tine / mai adânc · decojită: decojește mai puțin / mai mult",
+      "tilts": "Furtuna de la unul dintre radarele ei, elevație cu elevație · acolo: [ ] elevație mai joasă / mai înaltă, , . celelalte radare ale furtunii",
       "bubble": "Bulă de aer limpede în jurul avionului: ține departe grindina și fulgerele, iar zborul nu mai primește puncte",
       "bubble_size": "Micșorează / mărește bula",
       "record": "Înregistrează un videoclip / oprește",
@@ -616,6 +638,7 @@
       "section": "În față",
       "bubble": "Bulă",
       "bubble_size": "Mărime",
+      "tilts": "Fascicul",
       "sound": "Muzică",
       "tilt": "Înclinare",
       "tilt_title": "Pilotează înclinând telefonul. Poziția în care îl ții acum înseamnă zbor orizontal.",

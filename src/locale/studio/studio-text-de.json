@@ -289,6 +289,27 @@
       "no_score": "Dieser Flug zählt nicht",
       "close": "Blase auflösen"
     },
+    "tilts": {
+      "title": "Elevation für Elevation",
+      "start_title": "Das Gewitter von einem seiner Radare aus sehen, Strahl für Strahl (Y)",
+      "radar": "Radar {radar} · {distance} km vom Gewitter",
+      "next_radar": "Nächstes Radar",
+      "next_radar_title": "Das nächste Radar des Gewitters (.)",
+      "close": "Zurück zum Flugzeug",
+      "lower": "Elevation tiefer ([)",
+      "higher": "Elevation höher (])",
+      "tilt": "Elevation {n} von {count} · {angle}",
+      "beam": "Strahl in {low}–{high} km Höhe am Gewitter",
+      "beam_over": "geht über das Gewitter hinweg: Strahl ab {low} km, Obergrenze {top} km",
+      "missed": "Kein Strahl: {gaps}",
+      "missed_none": "Jede Höhe des Gewitters liegt in einem Strahl",
+      "gap_under": "unter {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "über {low} km",
+      "gap_unlisted": "über {low} km: die höheren Elevationen sind nicht gelistet",
+      "typical": "typischer Scan, die Elevationen dieses Radars sind nicht gelistet",
+      "none": "Kein Radar ist bekannt, das dieses Gewitter gesehen hat"
+    },
     "model_credit": {
       "a320": "Flugzeug: „Airbus A320 Lufthansa With cockpit interior“ von izcyk, CC BY 4.0, verändert",
       "flyer": "Flugzeug: „1903 Wright Flyer“, Smithsonian Institution, CC0, verändert"
@@ -479,6 +500,7 @@
       "section": "Schnitt entlang deines Flugwegs: was voraus liegt, vom Boden bis zur Wolkenobergrenze",
       "cut_turn": "Aufgeschnitten: Schnitt drehen",
       "cut_push": "Aufgeschnitten: Schnitt heran / tiefer schieben · geschält oder Wind: weniger / mehr schälen",
+      "tilts": "Das Gewitter von einem seiner Radare aus, Elevation für Elevation · dort: [ ] Elevation tiefer / höher, , . die anderen Radare des Gewitters",
       "bubble": "Blase aus klarer Luft um das Flugzeug: hält Hagel und Blitze ab, der Flug wird nicht mehr gewertet",
       "bubble_size": "Blase verkleinern / vergrößern",
       "record": "Video aufnehmen / stoppen",
@@ -616,6 +638,7 @@
       "section": "Voraus",
       "bubble": "Blase",
       "bubble_size": "Größe",
+      "tilts": "Strahl",
       "sound": "Musik",
       "tilt": "Neigen",
       "tilt_title": "Flieg, indem du dein Handy neigst. Wie du es jetzt hältst, gilt als waagerecht.",

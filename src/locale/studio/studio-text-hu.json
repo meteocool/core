@@ -289,6 +289,27 @@
       "no_score": "Ez a repülés nem számít",
       "close": "Buborék megszüntetése"
     },
+    "tilts": {
+      "title": "Magassági szögenként",
+      "start_title": "Nézd meg a zivatart az egyik radarja felől, sugárról sugárra (Y)",
+      "radar": "{radar} radar · {distance} km-re a zivatartól",
+      "next_radar": "Következő radar",
+      "next_radar_title": "A zivatar következő radarja (.)",
+      "close": "Vissza a repülőgéphez",
+      "lower": "Alacsonyabb magassági szög ([)",
+      "higher": "Magasabb magassági szög (])",
+      "tilt": "Magassági szög {n}/{count} · {angle}",
+      "beam": "a sugár {low}–{high} km magasan a zivatarnál",
+      "beam_over": "átmegy a zivatar fölött: a sugár {low} km-től, a tető {top} km",
+      "missed": "Nincs sugár: {gaps}",
+      "missed_none": "A zivatar minden magassága benne van valamelyik sugárban",
+      "gap_under": "{high} km alatt",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "{low} km fölött",
+      "gap_unlisted": "{low} km fölött: a magasabb magassági szögek nincsenek felsorolva",
+      "typical": "tipikus mérési program, ennek a radarnak a magassági szögei nincsenek felsorolva",
+      "none": "Nem ismert olyan radar, amely látta ezt a zivatart"
+    },
     "model_credit": {
       "a320": "Repülőgép: „Airbus A320 Lufthansa With cockpit interior”, készítette izcyk, CC BY 4.0, módosítva",
       "flyer": "Repülőgép: „1903 Wright Flyer”, Smithsonian Institution, CC0, módosítva"
@@ -479,6 +500,7 @@
       "section": "Metszet az utad mentén: ami előtted van, a talajtól a felhőtetőig",
       "cut_turn": "Felvágva: a metszet forgatása",
       "cut_push": "Felvágva: a metszet kijjebb / beljebb · hámozva: kevesebb / több hámozás",
+      "tilts": "A zivatar az egyik radarja felől, magassági szögenként · ott: [ ] alacsonyabb / magasabb szög, , . a zivatar többi radarja",
       "bubble": "Tiszta levegőjű buborék a gép körül: távol tartja a jégesőt és a villámot, a repülés többé nem ér pontot",
       "bubble_size": "Buborék kisebbre / nagyobbra",
       "record": "Videófelvétel / leállítás",
@@ -616,6 +638,7 @@
       "section": "Előttünk",
       "bubble": "Buborék",
       "bubble_size": "Méret",
+      "tilts": "Sugár",
       "sound": "Zene",
       "tilt": "Döntés",
       "tilt_title": "Repülj a telefonod döntésével. Ahogy most tartod, az számít vízszintesnek.",

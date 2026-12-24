@@ -289,6 +289,27 @@
       "no_score": "See lend ei lähe arvesse",
       "close": "Eemalda mull"
     },
+    "tilts": {
+      "title": "Kõrgusnurk kõrgusnurga haaval",
+      "start_title": "Vaata äikest ühe selle radari juurest, kiir kiire haaval (Y)",
+      "radar": "Radar {radar} · {distance} km äikesest",
+      "next_radar": "Järgmine radar",
+      "next_radar_title": "Äikese järgmine radar (.)",
+      "close": "Tagasi lennuki juurde",
+      "lower": "Madalam kõrgusnurk ([)",
+      "higher": "Kõrgem kõrgusnurk (])",
+      "tilt": "Kõrgusnurk {n}/{count} · {angle}",
+      "beam": "kiir äikese juures {low}–{high} km kõrgusel",
+      "beam_over": "läheb äikesest üle: kiir alates {low} km, tipp {top} km",
+      "missed": "Kiirt pole: {gaps}",
+      "missed_none": "Äikese iga kõrgus jääb mõne kiire sisse",
+      "gap_under": "alla {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "üle {low} km",
+      "gap_unlisted": "üle {low} km: kõrgemaid kõrgusnurki pole loetletud",
+      "typical": "tüüpiline skaneering, selle radari kõrgusnurki pole loetletud",
+      "none": "Pole teada ühtegi radarit, mis oleks seda äikest näinud"
+    },
     "model_credit": {
       "a320": "Lennuk: „Airbus A320 Lufthansa With cockpit interior“, autor izcyk, CC BY 4.0, muudetud",
       "flyer": "Lennuk: „1903 Wright Flyer“, Smithsonian Institution, CC0, muudetud"
@@ -479,6 +500,7 @@
       "section": "Läbilõige piki teekonda: mis on ees, maapinnast pilvetipuni",
       "cut_turn": "Lahtilõige: pööra lõiget",
       "cut_push": "Lahtilõige: lükka lõiget välja / sügavamale · kooritud: koori vähem / rohkem",
+      "tilts": "Äike ühe selle radari juurest, kõrgusnurk kõrgusnurga haaval · seal: [ ] madalam / kõrgem kõrgusnurk, , . äikese teised radarid",
       "bubble": "Selge õhu mull lennuki ümber: hoiab rahe ja välgu eemal, lend enam punkte ei too",
       "bubble_size": "Mull väiksemaks / suuremaks",
       "record": "Salvesta videot / peata",
@@ -616,6 +638,7 @@
       "section": "Ees",
       "bubble": "Mull",
       "bubble_size": "Suurus",
+      "tilts": "Kiir",
       "sound": "Muusika",
       "tilt": "Kallutus",
       "tilt_title": "Juhi lennukit telefoni kallutades. Praegune hoideasend loetakse otseks.",

@@ -289,6 +289,27 @@
       "no_score": "Tento let sa nepočíta",
       "close": "Zrušiť bublinu"
     },
+    "tilts": {
+      "title": "Elevácia po elevácii",
+      "start_title": "Pozrieť sa na búrku z jedného z jej radarov, lúč po lúči (Y)",
+      "radar": "Radar {radar} · {distance} km od búrky",
+      "next_radar": "Ďalší radar",
+      "next_radar_title": "Ďalší radar tejto búrky (.)",
+      "close": "Späť k lietadlu",
+      "lower": "Nižšia elevácia ([)",
+      "higher": "Vyššia elevácia (])",
+      "tilt": "Elevácia {n} z {count} · {angle}",
+      "beam": "lúč vo výške {low}–{high} km pri búrke",
+      "beam_over": "míňa búrku zhora: lúč od {low} km, vrchol {top} km",
+      "missed": "Bez lúča: {gaps}",
+      "missed_none": "Každá výška búrky leží v niektorom lúči",
+      "gap_under": "pod {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "nad {low} km",
+      "gap_unlisted": "nad {low} km: vyššie elevácie nie sú uvedené",
+      "typical": "typické snímanie, elevácie tohto radaru nie sú uvedené",
+      "none": "Nie je známy žiadny radar, ktorý túto búrku videl"
+    },
     "model_credit": {
       "a320": "Lietadlo: „Airbus A320 Lufthansa With cockpit interior“, autor izcyk, CC BY 4.0, upravené",
       "flyer": "Lietadlo: „1903 Wright Flyer“, Smithsonian Institution, CC0, upravené"
@@ -479,6 +500,7 @@
       "section": "Rez pozdĺž tvojej trasy: čo je pred tebou, od zeme po vrchol oblakov",
       "cut_turn": "Rozrezaná: otočiť rez",
       "cut_push": "Rozrezaná: posunúť rez bližšie / hlbšie · olúpaná: lúpať menej / viac",
+      "tilts": "Búrka z jedného z jej radarov, elevácia po elevácii · tam: [ ] nižšia / vyššia elevácia, , . ďalšie radary búrky",
       "bubble": "Bublina čistého vzduchu okolo lietadla: chráni pred krúpami a bleskami, let sa už neboduje",
       "bubble_size": "Zmenšiť / zväčšiť bublinu",
       "record": "Nahrať video / zastaviť",
@@ -616,6 +638,7 @@
       "section": "Vpred",
       "bubble": "Bublina",
       "bubble_size": "Veľkosť",
+      "tilts": "Lúč",
       "sound": "Hudba",
       "tilt": "Náklon",
       "tilt_title": "Leť nakláňaním telefónu. Ako ho držíš teraz, to sa počíta ako vodorovne.",

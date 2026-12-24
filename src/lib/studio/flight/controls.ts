@@ -21,13 +21,18 @@ import type { ControlInput } from "./physics";
 /** What a press does, once. */
 export type FlightAction =
   | "autopilot" | "next" | "restart" | "view" | "style" | "inspect" | "section" | "record" | "pause" | "mute" | "help" | "leave"
-  /** The cut through a storm being cut open turned anticlockwise or clockwise, pushed out towards the eye or deeper in; a peeled storm peeled less or more. */
+  /**
+   * The cut through a storm being cut open turned anticlockwise or clockwise, pushed out towards the eye or deeper in; a peeled storm peeled less or more.
+   * On a tour of a radar's tilts, the radar before or the next, and the tilt under or over.
+   */
   | "cutLeft" | "cutRight" | "cutNearer" | "cutDeeper"
   | "gear" | "fullscreen" | "flapsOut" | "flapsIn" | "speedbrake" | "radar" | "confirm" | "autobrake" | "parkingBrake"
   /** The master warning or caution light pressed: the alarms raised now are silenced. */
   | "silence"
   /** The bubble of clear air round the aircraft (bubble.ts) put up or taken down, made smaller or larger. */
-  | "bubble" | "bubbleSmaller" | "bubbleLarger";
+  | "bubble" | "bubbleSmaller" | "bubbleLarger"
+  /** The eye taken to a radar that saw the storm looked into, for its tilts one by one (tiltTour.ts), or back to the aircraft. */
+  | "tilts";
 
 const HELD: Record<string, true> = {
   KeyW: true, KeyS: true, KeyA: true, KeyD: true,
@@ -70,6 +75,8 @@ const ACTIONS: Record<string, FlightAction> = {
   Equal: "bubbleLarger",
   NumpadSubtract: "bubbleSmaller",
   NumpadAdd: "bubbleLarger",
+  // Y beside T and U: the radar's own view of the storm, tilt by tilt.
+  KeyY: "tilts",
   Enter: "confirm",
   KeyH: "help",
   Slash: "help",

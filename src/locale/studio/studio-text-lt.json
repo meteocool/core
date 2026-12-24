@@ -289,6 +289,27 @@
       "no_score": "Šis skrydis neįskaitomas",
       "close": "Panaikinti burbulą"
     },
+    "tilts": {
+      "title": "Kampas po kampo",
+      "start_title": "Pažvelgti į audrą iš vieno jos radarų, pluoštas po pluošto (Y)",
+      "radar": "Radaras {radar} · {distance} km nuo audros",
+      "next_radar": "Kitas radaras",
+      "next_radar_title": "Kitas audros radaras (.)",
+      "close": "Atgal į lėktuvą",
+      "lower": "Žemesnis pakilimo kampas ([)",
+      "higher": "Aukštesnis pakilimo kampas (])",
+      "tilt": "Pakilimo kampas {n} iš {count} · {angle}",
+      "beam": "pluoštas {low}–{high} km aukštyje ties audra",
+      "beam_over": "praeina virš audros: pluoštas nuo {low} km, viršūnė {top} km",
+      "missed": "Nėra pluošto: {gaps}",
+      "missed_none": "Kiekvienas audros aukštis patenka į kurį nors pluoštą",
+      "gap_under": "žemiau {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "aukščiau {low} km",
+      "gap_unlisted": "aukščiau {low} km: aukštesni pakilimo kampai nepateikti",
+      "typical": "tipinis skenavimas, šio radaro pakilimo kampai nepateikti",
+      "none": "Nežinomas joks radaras, matęs šią audrą"
+    },
     "model_credit": {
       "a320": "Lėktuvas: „Airbus A320 Lufthansa With cockpit interior“, autorius izcyk, CC BY 4.0, pakeistas",
       "flyer": "Lėktuvas: „1903 Wright Flyer“, Smithsonian Institution, CC0, pakeistas"
@@ -479,6 +500,7 @@
       "section": "Pjūvis išilgai trajektorijos: kas laukia priekyje, nuo žemės iki debesų viršūnių",
       "cut_turn": "Pjūvis: pasukti",
       "cut_push": "Pjūvis: pastumti į save / giliau · nulukštenta: lukštenti mažiau / daugiau",
+      "tilts": "Audra iš vieno jos radarų, kampas po kampo · ten: [ ] žemesnis / aukštesnis kampas, , . kiti audros radarai",
       "bubble": "Giedro oro burbulas aplink lėktuvą: saugo nuo krušos ir žaibų, skrydis taškų nebepelno",
       "bubble_size": "Sumažinti / padidinti burbulą",
       "record": "Įrašyti vaizdo įrašą / sustabdyti",
@@ -616,6 +638,7 @@
       "section": "Priekis",
       "bubble": "Burbulas",
       "bubble_size": "Dydis",
+      "tilts": "Pluoštas",
       "sound": "Muzika",
       "tilt": "Pakreipimas",
       "tilt_title": "Skrisk pakreipdamas telefoną. Dabartinė jo padėtis laikoma lygia.",

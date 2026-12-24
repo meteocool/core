@@ -98,6 +98,16 @@ export function cockpitEye(attitude: Attitude, look: Look, seat: Vec3): Eye {
 }
 
 /**
+ * From somewhere else altogether: standing `offset` from the aircraft,
+ * metres north, east and down as the world is drawn, and looking as
+ * `camera` says, whatever the aircraft does. A radar's own place, for one
+ * (tiltTour.ts).
+ */
+export function standingEye(aircraft: Attitude, camera: Attitude, offset: Vec3): Eye {
+  return eyeOf(rotation(camera), rotation(aircraft), offset);
+}
+
+/**
  * From outside, `distance` metres off and looking at the aircraft: `look.yaw`
  * round it from behind (0 is the view over its tail), `look.pitch` above it
  * (negative looks down on it). Level: it follows the heading and nothing else.

@@ -289,6 +289,27 @@
       "no_score": "Ce vol ne compte pas",
       "close": "Retirer la bulle"
     },
+    "tilts": {
+      "title": "Élévation par élévation",
+      "start_title": "Voir l’orage depuis l’un de ses radars, faisceau par faisceau (Y)",
+      "radar": "Radar de {radar} · à {distance} km de l’orage",
+      "next_radar": "Radar suivant",
+      "next_radar_title": "Le radar suivant de l’orage (.)",
+      "close": "Retour à l’avion",
+      "lower": "Élévation plus basse ([)",
+      "higher": "Élévation plus haute (])",
+      "tilt": "Élévation {n} sur {count} · {angle}",
+      "beam": "faisceau entre {low} et {high} km d’altitude à l’orage",
+      "beam_over": "passe au-dessus de l’orage : faisceau à partir de {low} km, sommet à {top} km",
+      "missed": "Aucun faisceau : {gaps}",
+      "missed_none": "Chaque altitude de l’orage est dans un faisceau",
+      "gap_under": "sous {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "au-dessus de {low} km",
+      "gap_unlisted": "au-dessus de {low} km : les élévations plus hautes ne sont pas répertoriées",
+      "typical": "balayage type, les élévations de ce radar ne sont pas répertoriées",
+      "none": "Aucun radar connu n’a vu cet orage"
+    },
     "model_credit": {
       "a320": "Avion : « Airbus A320 Lufthansa With cockpit interior » par izcyk, CC BY 4.0, modifié",
       "flyer": "Avion : « 1903 Wright Flyer », Smithsonian Institution, CC0, modifié"
@@ -479,6 +500,7 @@
       "section": "Coupe le long de votre route : ce qui vous attend, du sol au sommet des nuages",
       "cut_turn": "En coupe : tourner la coupe",
       "cut_push": "En coupe : rapprocher / enfoncer la coupe · épluché : éplucher moins / plus",
+      "tilts": "L’orage depuis l’un de ses radars, élévation par élévation · sur place : [ ] élévation plus basse / plus haute, , . les autres radars de l’orage",
       "bubble": "Bulle d'air clair autour de l'avion : protège de la grêle et de la foudre, et le vol ne marque plus de points",
       "bubble_size": "Réduire / agrandir la bulle",
       "record": "Enregistrer une vidéo / arrêter",
@@ -616,6 +638,7 @@
       "section": "Devant",
       "bubble": "Bulle",
       "bubble_size": "Taille",
+      "tilts": "Faisceau",
       "sound": "Musique",
       "tilt": "Incliner",
       "tilt_title": "Pilotez en inclinant votre téléphone. La façon dont vous le tenez maintenant compte comme l’horizontale.",

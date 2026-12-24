@@ -289,6 +289,27 @@
       "no_score": "Ten lot się nie liczy",
       "close": "Usuń bańkę"
     },
+    "tilts": {
+      "title": "Elewacja po elewacji",
+      "start_title": "Zobacz burzę z jednego z jej radarów, wiązka po wiązce (Y)",
+      "radar": "Radar {radar} · {distance} km od burzy",
+      "next_radar": "Następny radar",
+      "next_radar_title": "Następny radar tej burzy (.)",
+      "close": "Wróć do samolotu",
+      "lower": "Niższa elewacja ([)",
+      "higher": "Wyższa elewacja (])",
+      "tilt": "Elewacja {n} z {count} · {angle}",
+      "beam": "wiązka na wysokości {low}–{high} km przy burzy",
+      "beam_over": "przechodzi nad burzą: wiązka od {low} km, wierzchołek {top} km",
+      "missed": "Brak wiązki: {gaps}",
+      "missed_none": "Każda wysokość burzy leży w którejś wiązce",
+      "gap_under": "poniżej {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "powyżej {low} km",
+      "gap_unlisted": "powyżej {low} km: wyższe elewacje nie są podane",
+      "typical": "typowy skan, elewacje tego radaru nie są podane",
+      "none": "Nie jest znany żaden radar, który widział tę burzę"
+    },
     "model_credit": {
       "a320": "Samolot: „Airbus A320 Lufthansa With cockpit interior”, autor izcyk, CC BY 4.0, zmodyfikowany",
       "flyer": "Samolot: „1903 Wright Flyer”, Smithsonian Institution, CC0, zmodyfikowany"
@@ -479,6 +500,7 @@
       "section": "Przekrój wzdłuż trasy: co jest przed tobą, od ziemi po wierzchołek chmury",
       "cut_turn": "Przekrój: obróć",
       "cut_push": "Przekrój: przesuń ku sobie / w głąb · obieranie: mniej / więcej",
+      "tilts": "Burza z jednego z jej radarów, elewacja po elewacji · tam: [ ] niższa / wyższa elewacja, , . pozostałe radary burzy",
       "bubble": "Bańka czystego powietrza wokół samolotu: chroni przed gradem i piorunami, lot nie zdobywa już punktów",
       "bubble_size": "Zmniejsz / powiększ bańkę",
       "record": "Nagraj wideo / zatrzymaj",
@@ -616,6 +638,7 @@
       "section": "Przed tobą",
       "bubble": "Bańka",
       "bubble_size": "Rozmiar",
+      "tilts": "Wiązka",
       "sound": "Muzyka",
       "tilt": "Przechył",
       "tilt_title": "Steruj, przechylając telefon. To, jak trzymasz go teraz, oznacza poziom.",

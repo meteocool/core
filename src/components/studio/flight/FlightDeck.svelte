@@ -28,6 +28,9 @@ import { faExpand } from "@fortawesome/free-solid-svg-icons/faExpand";
 import { faCompress } from "@fortawesome/free-solid-svg-icons/faCompress";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
+import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
+import { faChevronUp } from "@fortawesome/free-solid-svg-icons/faChevronUp";
+import { faSatelliteDish } from "@fortawesome/free-solid-svg-icons/faSatelliteDish";
 import { CUT_PUSH_KM, CUT_TURN_STEP } from "../../../lib/studio/flight/cut";
 import { dbzColour } from "../../../lib/cellVolume";
 import { STYLE_FIELD } from "../../../lib/cloudStyle";
@@ -62,6 +65,7 @@ import type { Box } from "../../../lib/studio/flight/boxes";
 import { drawRays } from "./rays";
 import { drawScale } from "./stormScale";
 import { spread } from "../../../lib/studio/flight/stormScale";
+import { drawTilts } from "./tilts";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
 import { kindOf, masterLights } from "../../../lib/studio/flight/alarms";
 import type { CockpitPick } from "../../../lib/studio/flight/cockpit";
@@ -124,6 +128,9 @@ let rays: HTMLCanvasElement | null = null;
 const RADARS = Array.from({ length: RAYS_MOST }, (_unused, index) => index);
 let radars: Array<HTMLElement | null> = RADARS.map(() => null);
 let beamsDrawn = false;
+/* The tour of a radar's tilts (lib/studio/flight/tiltTour.ts): its beam and the ladder of its tilts, drawn over the view (./tilts.ts). */
+let tilts: HTMLCanvasElement | null = null;
+let tourDrawn = false;
 /* The rotation found in a storm looked into by its wind (lib/studio/flight/windView.ts): a turning ring where each is, and what was measured of it. */
 const SPINS = Array.from({ length: SPINS_SHOWN }, (_unused, index) => index);
 let spins: Array<HTMLElement | null> = SPINS.map(() => null);
@@ -281,6 +288,33 @@ function drawBeams(telemetry: Telemetry): void {
       ? rayDetail(Math.round((from.distanceKm * 1000) / 1852), level(from.beamKm * 1000))
       : satelliteDetail(points.format(from.distanceKm), Math.round(from.elevation)));
   });
+}
+
+/** A tilt's angle, and a height on its beam, as the tour writes them: radars are read in degrees and kilometres. */
+const tiltAngle = (deg: number) => `${deg.toFixed(1)}°`;
+const beamKm = (metres: number) => (Math.max(metres, 0) / 1000).toFixed(1);
+
+/** The tour of a radar's tilts, while the eye is at that radar: cleared once when it is left. */
+function drawTour(telemetry: Telemetry): void {
+  if (!tilts || (!telemetry.tilts && !tourDrawn)) return;
+  tourDrawn = telemetry.tilts !== null;
+  tilts.hidden = !tourDrawn;
+  drawTilts(tilts, telemetry.tilts, tiltAngle);
+}
+
+/**
+ * What a radar's scan misses of the storm, as the tour's bar lists it; and
+ * apart from that, what is over the highest tilt of a scan that may go on
+ * higher, which is not known to be missed.
+ */
+function tourGaps(gaps: Array<{ kind: "under" | "between" | "over"; lowM: number; highM: number }>, partial: boolean): { missed: string | null; unlisted: string | null } {
+  const beyond = partial ? gaps.find((gap) => gap.kind === "over") : undefined;
+  const said = gaps.filter((gap) => gap !== beyond)
+    .map((gap) => $_(`studio.flight.tilts.gap_${gap.kind}`, { values: { low: beamKm(gap.lowM), high: beamKm(gap.highM) } }));
+  return {
+    missed: said.length ? $_("studio.flight.tilts.missed", { values: { gaps: said.join(", ") } }) : beyond ? null : $_("studio.flight.tilts.missed_none"),
+    unlisted: beyond ? $_("studio.flight.tilts.gap_unlisted", { values: { low: beamKm(beyond.lowM) } }) : null,
+  };
 }
 
 /** The rotations marked in the storm looked into by its wind, each a ring where it is with how fast it turns and between which heights. */
@@ -519,6 +553,7 @@ function frame(telemetry: Telemetry): void {
   if (fade) fade.style.opacity = String(telemetry.fade);
   drawMarks(telemetry);
   drawBeams(telemetry);
+  drawTour(telemetry);
   drawSpins(telemetry);
   drawStormScale(telemetry);
   if (status.view === "clean") return;
@@ -739,7 +774,7 @@ const WARNINGS = {
 </script>
 
 <div class="flight-deck view-{status.view}"
-  class:inspecting={status.inspecting !== null} class:cutting={status.cut !== null || status.peel !== null} class:winding={status.wind !== null}
+  class:inspecting={status.inspecting !== null} class:cutting={status.cut !== null || status.peel !== null} class:winding={status.wind !== null || status.tilts !== null}
   class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen} class:paused={pauseScreen}
   class:solid={isHandheld()} class:mapped={mapUp}
   style:--corner-room={`${cornerRoom}px`} style:--nw-top={`${nwTop}px`} style:--ne-top={`${neTop}px`} style:--ne-right={`${neRight}px`}
@@ -770,6 +805,8 @@ const WARNINGS = {
     <canvas class="rays" bind:this={rays} aria-hidden="true" hidden></canvas>
     <!-- Said by the storm's mark too, as far as its top goes: this shows how high the rest of it stands. -->
     <canvas class="rays storm-scale" bind:this={scale} aria-hidden="true" hidden></canvas>
+    <!-- Said in words in the tour's bar: this draws where. -->
+    <canvas class="rays" bind:this={tilts} aria-hidden="true" hidden></canvas>
     {#each RADARS as index (index)}
       <div class="radar" bind:this={radars[index]} aria-hidden="true"><i></i><span></span><span></span></div>
     {/each}
@@ -925,12 +962,52 @@ const WARNINGS = {
   {#if $flightMuted && status.view !== "clean"}
     <span class="muted" bind:clientWidth={mutedWidth} bind:clientHeight={mutedHeight} title={$_("studio.flight.muted_title")}><MusicIcon off /> {$_("studio.flight.muted")}</span>
   {/if}
-  {#if status.inspecting}
+  {#if status.inspecting && status.tilts}
+    {@const tour = status.tilts}
+    <!-- The storm from one of its radars (lib/studio/flight/tiltTour.ts): which radar, its beam stepped up and down, and what its scan misses. -->
+    <div class="inspect cutting tilt-set glass glass-pill" role="group" aria-label={$_("studio.flight.tilts.title")}>
+      <div class="modes">
+        <b>{$_("studio.flight.tilts.title")}</b>
+        {#if tour.radar !== null}
+          <span class="from">{$_("studio.flight.tilts.radar", { values: { radar: tour.radar, distance: tour.km } })}{
+            tour.radars > 1 ? ` · ${tour.at + 1}/${tour.radars}` : ""}</span>
+          {#if tour.radars > 1}
+            <button type="button" title={$_("studio.flight.tilts.next_radar_title")} on:click={() => pilot.tourRadar(1)}>{$_("studio.flight.tilts.next_radar")}</button>
+          {/if}
+        {/if}
+        <CloseDisc label={$_("studio.flight.tilts.close")} on:click={() => pilot.tiltTour(false)} />
+      </div>
+      {#if tour.radar !== null}
+        <div class="step">
+          <button type="button" class="turn" title={$_("studio.flight.tilts.lower")} aria-label={$_("studio.flight.tilts.lower")}
+            disabled={tour.tilt <= 0} on:click={() => pilot.tourTilt(-1)}><Icon icon={faChevronDown} /></button>
+          <button type="button" class="turn" title={$_("studio.flight.tilts.higher")} aria-label={$_("studio.flight.tilts.higher")}
+            disabled={tour.tilt >= tour.count - 1} on:click={() => pilot.tourTilt(1)}><Icon icon={faChevronUp} /></button>
+          <output>{$_("studio.flight.tilts.tilt", { values: { n: tour.tilt + 1, count: tour.count, angle: tiltAngle(tour.deg) } })}</output>
+          <span role="status">{tour.over
+            ? $_("studio.flight.tilts.beam_over", { values: { low: beamKm(tour.lowM), top: beamKm(tour.topM) } })
+            : $_("studio.flight.tilts.beam", { values: { low: beamKm(tour.lowM), high: beamKm(tour.highM) } })}</span>
+        </div>
+        {@const gaps = tourGaps(tour.gaps, tour.partial)}
+        {#if gaps.missed}
+          <p class="missed" role="status"><i></i><span>{gaps.missed}{tour.listed || tour.asking ? "" : ` · ${$_("studio.flight.tilts.typical")}`}</span></p>
+        {/if}
+        {#if gaps.unlisted}
+          <p class="missed unlisted" role="status"><i></i><span>{gaps.unlisted}</span></p>
+        {/if}
+      {:else}
+        <p class="missed" role="status"><span>{$_("studio.flight.tilts.none")}</span></p>
+      {/if}
+    </div>
+  {/if}
+  {#if status.inspecting && !status.tilts}
     <div class="inspect glass glass-pill" class:cutting={status.cut !== null || status.peel !== null} role="group" aria-label={$_("studio.flight.inspect.title")}>
       <div class="modes">
         <Segmented label={$_("studio.flight.inspect.title")}
           options={INSPECT.map((mode) => ({ value: mode, label: $_(`studio.flight.inspect.${mode}`) }))}
           value={status.inspecting} on:change={(event) => pilot.inspectAs(event.detail)} />
+        <button type="button" class="tour" title={$_("studio.flight.tilts.start_title")} aria-label={$_("studio.flight.tilts.start_title")}
+          on:click={() => pilot.tiltTour(true)}><Icon icon={faSatelliteDish} /></button>
         <CloseDisc on:click={() => pilot.inspectAs(null)} />
       </div>
       {#if status.cut}
@@ -1553,6 +1630,46 @@ const WARNINGS = {
     border-radius: 50%;
     background: #ff9e1c;
   }
+  /* The way to one of the storm's radars, beside the ways of looking into it: a disc, as the one that lets go of it. */
+  .inspect .tour {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--mc-sheet-card);
+    color: var(--mc-text);
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .inspect .tour:hover { background: rgba(255, 255, 255, 0.38); }
+  /* The tour's bar: the radar, the tilt stepped, and what the scan misses, a row each. */
+  .tilt-set { min-width: min(600px, calc(100vw - 24px)); color: var(--mc-text); font-size: 14px; font-weight: 600; }
+  .tilt-set .modes { justify-content: space-between; padding-left: 8px; }
+  .tilt-set .modes b { font-size: 16px; }
+  .tilt-set .modes .from { flex: 1; min-width: 0; overflow: hidden; color: var(--mc-text-2); white-space: nowrap; text-overflow: ellipsis; }
+  .tilt-set .step { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+  .tilt-set .step output { font-variant-numeric: tabular-nums; }
+  .tilt-set .step span { flex: 1; text-align: right; color: var(--mc-text-2); font-variant-numeric: tabular-nums; }
+  .tilt-set button {
+    height: 34px;
+    min-width: 34px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--mc-radius-pill);
+    background: var(--mc-sheet-card);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .tilt-set button.turn { padding: 0; }
+  .tilt-set button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.38); }
+  .tilt-set button:disabled { opacity: 0.4; cursor: default; }
+  .tilt-set .missed { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 8px 4px; font-weight: 500; }
+  /* The colour the storm has where no beam passes (lib/tiltLight.ts, `TILT_UNSEEN`). */
+  .tilt-set .missed.unlisted i { background: rgb(102, 115, 140); }
+  .tilt-set .missed i { flex: none; width: 14px; height: 14px; border-radius: 4px; background: rgb(158, 51, 107); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
   /* The bubble's bar: low in the middle, over the weather along the track where that is up. */
   .flight-deck > .bubble-set {
     position: absolute;

@@ -289,6 +289,27 @@
       "no_score": "Den här flygningen räknas inte",
       "close": "Ta bort bubblan"
     },
+    "tilts": {
+      "title": "Höjdvinkel för höjdvinkel",
+      "start_title": "Se åskvädret från en av dess radarer, stråle för stråle (Y)",
+      "radar": "Radarn {radar} · {distance} km från åskvädret",
+      "next_radar": "Nästa radar",
+      "next_radar_title": "Åskvädrets nästa radar (.)",
+      "close": "Tillbaka till flygplanet",
+      "lower": "Lägre höjdvinkel ([)",
+      "higher": "Högre höjdvinkel (])",
+      "tilt": "Höjdvinkel {n} av {count} · {angle}",
+      "beam": "strålen på {low}–{high} km höjd vid åskvädret",
+      "beam_over": "går över åskvädret: strålen från {low} km, toppen på {top} km",
+      "missed": "Ingen stråle: {gaps}",
+      "missed_none": "Varje höjd i åskvädret ligger i en stråle",
+      "gap_under": "under {high} km",
+      "gap_between": "{low}–{high} km",
+      "gap_over": "över {low} km",
+      "gap_unlisted": "över {low} km: de högre höjdvinklarna finns inte listade",
+      "typical": "typisk skanning, den här radarns höjdvinklar finns inte listade",
+      "none": "Ingen känd radar har sett det här åskvädret"
+    },
     "model_credit": {
       "a320": "Flygplan: ”Airbus A320 Lufthansa With cockpit interior” av izcyk, CC BY 4.0, ändrad",
       "flyer": "Flygplan: ”1903 Wright Flyer”, Smithsonian Institution, CC0, ändrad"
@@ -479,6 +500,7 @@
       "section": "Snitt längs färdvägen: vad som väntar, från marken till molntoppen",
       "cut_turn": "Uppskuret: vrid snittet",
       "cut_push": "Uppskuret: skjut snittet utåt / djupare · avskalat: skala av mindre / mer",
+      "tilts": "Åskvädret från en av dess radarer, höjdvinkel för höjdvinkel · där: [ ] lägre / högre höjdvinkel, , . åskvädrets andra radarer",
       "bubble": "Bubbla av klar luft runt planet: håller hagel och blixtar borta, och flygningen ger inga fler poäng",
       "bubble_size": "Gör bubblan mindre / större",
       "record": "Spela in en video / stoppa",
@@ -616,6 +638,7 @@
       "section": "Framför",
       "bubble": "Bubbla",
       "bubble_size": "Storlek",
+      "tilts": "Stråle",
       "sound": "Musik",
       "tilt": "Luta",
       "tilt_title": "Flyg genom att luta telefonen. Så som du håller den nu räknas som plant.",
