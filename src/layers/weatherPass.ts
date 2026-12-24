@@ -37,6 +37,7 @@ import type { Vec3 } from "../lib/studio/flight/view";
 import { cloudColour, cloudLight } from "../lib/studio/flight/glass";
 import { BEAM_GLSL, CLOUD_FLASHES } from "../lib/studio/flight/aircraftLights";
 import type { LampsInCloud } from "../lib/studio/flight/aircraftLights";
+import { bubbleFromOutside } from "../lib/studio/flight/bubble";
 import type { BubbleNow } from "../lib/studio/flight/bubble";
 import { makeSoftPicture } from "./softPicture";
 import { VERTICAL_SCALE } from "./terrain";
@@ -467,25 +468,28 @@ void main() {
 /*
  * The film of a bubble of clear air round the aircraft
  * (lib/studio/flight/bubble.ts): a sphere of a soap bubble's glass, seen
- * from inside it. Clear air has nothing to show where it ends, so the film
+ * from inside it, or, by an eye outside a small one, from there: its far
+ * side behind the aircraft and its near side over it, each drawn in its
+ * turn (uFront). Clear air has nothing to show where it ends, so the film
  * does:
  *
  * - a ring at every thousand feet of height (uRung), the aircraft's own
  *   level a brighter one with a tick at every thirty degrees round it and
  *   a longer one at north: how large the bubble is, and which way is up
  *   and which is north, with no horizon to be seen;
- * - a soap film's colours, faint, drained to the bottom as a film is, and
- *   stronger the more cloud presses on it;
+ * - a soap film's colours, faint, drained to the bottom as a film is,
+ *   stronger the more cloud presses on it, and where it is seen at a slant:
+ *   the outline of one seen from outside;
  * - rings where the rain it keeps off lands on it, and larger, whiter ones
  *   for hail, the more on the side the air comes from;
  * - and a strike it took, spreading over it from where it landed in
  *   branches that crawl, as over a plasma globe.
  *
- * Worked out in the level frame, north, east and down, with the height
- * taken as much smaller as the world is drawn taller (uTall): the bubble
- * is round in true metres, as the cloud it clears is cut (the clouds' own
- * shaders), and drawn as tall as everything else. Where it would be under
- * the ground, there is none.
+ * Worked out in the level frame, north, east and down, as it is drawn: the
+ * bubble is round there, as the cloud it clears is cut (the clouds' own
+ * shaders), and the world is drawn taller than it is (uTall), so its
+ * heights are as much less than they look. Where it would be under the
+ * ground, there is none.
  */
 const FILM_FRAGMENT = `#version 300 es
 precision highp float;
@@ -499,6 +503,8 @@ uniform vec3 uEast;
 uniform vec3 uDown;
 uniform float uTall;
 uniform float uRadius;
+// 1 for the side of it nearer an eye outside it, 0 for the wall an eye inside it sees and the far side of one seen from outside.
+uniform float uFront;
 // The aircraft's height over the sea and over the ground, metres, and how far apart the heights marked are.
 uniform float uAltitude;
 uniform float uOverGround;
@@ -574,18 +580,25 @@ float strike(vec3 n) {
 
 void main() {
   vec3 way = normalize(transpose(mat3(uModelView)) * vec3(vAt * uLens, -1.0));
-  vec3 from = vec3(dot(uEye, uNorth), dot(uEye, uEast), dot(uEye, uDown) / uTall);
-  vec3 along = vec3(dot(way, uNorth), dot(way, uEast), dot(way, uDown) / uTall);
+  vec3 from = vec3(dot(uEye, uNorth), dot(uEye, uEast), dot(uEye, uDown));
+  vec3 along = vec3(dot(way, uNorth), dot(way, uEast), dot(way, uDown));
   float a = dot(along, along), b = dot(from, along), c = dot(from, from) - uRadius * uRadius;
-  // From inside it only, which is where a flight's eye is.
-  if (c >= 0.0) discard;
-  vec3 n = (from + along * ((sqrt(b * b - a * c) - b) / a)) / uRadius;
+  float inside = b * b - a * c;
+  if (inside <= 0.0) discard;
+  // Where the ray leaves it; or, for the near side of one seen from outside, where it enters.
+  float reach = ((uFront > 0.5 ? -1.0 : 1.0) * sqrt(inside) - b) / a;
+  if (reach <= 0.0 || (uFront > 0.5 && c < 0.0)) discard;
+  vec3 n = (from + along * reach) / uRadius;
+  // How much at a slant it is seen there, 0 to 1: not at all from its middle, and all the way at its outline.
+  float slant = 1.0 - abs(dot(n, along)) / sqrt(a);
+  float rim = slant * slant * slant;
 
   // The heights: a ring at each, and the aircraft's own.
-  float rungs = (uAltitude - n.z * uRadius) / uRung;
+  float below = n.z * uRadius / uTall;
+  float rungs = (uAltitude - below) / uRung;
   float pixel = max(fwidth(rungs), 1e-5);
   float rung = (1.0 - smoothstep(0.7 * pixel, 1.7 * pixel, abs(fract(rungs + 0.5) - 0.5))) * (1.0 - smoothstep(0.12, 0.35, pixel));
-  float level = abs(n.z) * uRadius / uRung;
+  float level = abs(below) / uRung;
   float own = 1.0 - smoothstep(1.1 * pixel, 2.4 * pixel, level);
   // Round it, a tick every thirty degrees, the four quarters' longer and north's the longest.
   float bearing = atan(n.y, n.x);
@@ -611,11 +624,13 @@ void main() {
 
   vec3 cold = vec3(0.6, 0.85, 1.0);
   float lines = (0.15 * rung + 0.34 * own + 0.42 * tick) * (0.7 + 0.6 * uMoving) * mix(0.6, 1.0, uSky);
-  float film = 0.03 + 0.1 * uPress.x + 0.2 * uMoving;
-  vec3 light = cold * lines + sheen * film + vec3(0.75, 0.86, 1.0) * 0.42 * rain + vec3(1.0) * 0.8 * hail + vec3(0.84, 0.88, 1.0) * struck;
-  float there = uShown * smoothstep(-0.03 * uRadius, 0.02 * uRadius, uOverGround - n.z * uRadius);
+  // Faint all over, or a small one's colours fill the picture of an eye close to its wall; strong only at its outline.
+  // And once, not on both sides of one seen from outside: the aircraft is seen through its near side.
+  float film = (1.0 - uFront) * (0.02 + 0.03 * uPress.x) + 0.1 * uMoving + 0.4 * rim;
+  vec3 light = cold * (lines + 0.2 * rim) + sheen * film + vec3(0.75, 0.86, 1.0) * 0.42 * rain + vec3(1.0) * 0.8 * hail + vec3(0.84, 0.88, 1.0) * struck;
+  float there = uShown * smoothstep(-0.03 * uRadius, 0.02 * uRadius, uOverGround - below);
   // Mostly light added to what is there, and a little of it over it: on white cloud light alone would not show.
-  colour = vec4(light, min(0.45 * (lines + film) + 0.3 * (rain + hail) + 0.5 * struck, 0.9)) * there;
+  colour = vec4(light, min(0.45 * (lines + film) + 0.1 * rim + 0.3 * (rain + hail) + 0.5 * struck, 0.9)) * there;
 }`;
 
 /** What a bright flash leaves on the eye: a dark blotch with a faint violet rim, where it was looked at. */
@@ -761,8 +776,8 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   };
 
-  /** The film of the bubble round the aircraft, over the world. */
-  const bubbleFilm = (view: WeatherView, bubble: BubbleNow, aspect: number) => {
+  /** The film of the bubble round the aircraft, over the world: its wall or far side, or the side nearer an eye outside it (`front`). */
+  const bubbleFilm = (view: WeatherView, bubble: BubbleNow, aspect: number, front = false) => {
     if (film === null) {
       try {
         film = compile(gl, FULL_VERTEX, FILM_FRAGMENT);
@@ -783,6 +798,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     gl.uniform3f(uniform(film, "uDown"), ...bubble.level[2]);
     gl.uniform1f(uniform(film, "uTall"), VERTICAL_SCALE);
     gl.uniform1f(uniform(film, "uRadius"), bubble.radius);
+    gl.uniform1f(uniform(film, "uFront"), front ? 1 : 0);
     gl.uniform1f(uniform(film, "uAltitude"), bubble.altitude);
     gl.uniform1f(uniform(film, "uOverGround"), bubble.overGround);
     gl.uniform1f(uniform(film, "uRung"), bubble.rung);
@@ -792,7 +808,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     const speed = Math.hypot(...air) || 1;
     gl.uniform3f(uniform(film, "uAir"), air[0] / speed, air[1] / speed, air[2] / speed);
     gl.uniform1f(uniform(film, "uMoving"), Math.min(bubble.moving, 1));
-    gl.uniform1f(uniform(film, "uShown"), Math.min(bubble.radius / 60, 1));
+    gl.uniform1f(uniform(film, "uShown"), bubble.holds);
     const struck = bubble.struck;
     gl.uniform4f(uniform(film, "uStruck"), ...(struck?.from ?? [0, 0, -1]), struck ? struck.age : -1);
     gl.uniform1f(uniform(film, "uSeed"), struck ? struck.seed % 97 : 0);
@@ -906,8 +922,14 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     drawNear(view, range, depth) {
       const amount = Math.min(Math.max(view.afterimage ?? 0, 0), 1);
       const near = view.outside && (view.rain > 0.01 || view.hail > 0.01 || view.ice > 0.01 || view.wisps > 0.01 || view.shreds > 0.01);
-      if (!near && amount <= 0.01) return;
+      const bubble = view.bubble && view.bubble.radius > 0 && bubbleFromOutside(view.bubble.radius, view.bubble.eye) ? view.bubble : null;
+      if (!near && amount <= 0.01 && !bubble) return;
       const aspect = begin();
+      // The near side of a bubble the eye is outside of: over the aircraft, which is in it.
+      if (bubble) {
+        gl.bindVertexArray(empty);
+        bubbleFilm(view, bubble, aspect, true);
+      }
       if (near) {
         if (depth) {
           gl.enable(gl.DEPTH_TEST);

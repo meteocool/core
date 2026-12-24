@@ -205,10 +205,11 @@ export interface FlightStatus {
   wind: { radar: string | null; relative: boolean; rotations: number } | null;
   /**
    * The bubble of clear air round the aircraft (flight/bubble.ts): how far
-   * it is asked to reach, metres; null while it is down. And whether this
+   * it is asked to reach and its smallest, the aircraft's own size, metres;
+   * null while it is down. And whether this
    * flight has had one up: it earns nothing more, and is off the board.
    */
-  bubble: { radius: number } | null;
+  bubble: { radius: number; least: number } | null;
   bubbleUsed: boolean;
   /** The landing gear: up and locked, on its way, or down and locked (G). */
   gear: "up" | "moving" | "down";

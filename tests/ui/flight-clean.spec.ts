@@ -131,6 +131,10 @@ test("E puts a bubble of clear air round the aircraft: its size is set from its 
   await expect(bubble.locator("output")).toHaveText("1.9 km");
   await bubble.getByRole("slider", { name: "Bubble size" }).fill("1");
   await expect(bubble.locator("output")).toHaveText("12 km");
+  // And to its smallest, which is the aircraft's own size.
+  await bubble.getByRole("slider", { name: "Bubble size" }).fill("0");
+  await expect(bubble.locator("output")).toHaveText("22 m");
+  await expect.poll(async () => (await telemetry(page, "bubble")).radius, { timeout: 30_000 }).toBe(22);
 
   // The clean view has the bubble and not its bar.
   await page.keyboard.press("KeyV");

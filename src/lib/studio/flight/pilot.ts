@@ -86,7 +86,7 @@ import { airframe, flexOf, step as flexStep } from "./airframe";
 import { vapourOf } from "./vapour";
 import { blend, DRY, fallingOf, sheltered } from "./precipitation";
 import {
-  BUBBLE_M, BUBBLE_STRUCK_S, bubbleAt, bubbleGrown, bubbleHolds, bubbleNextSize, bubbleRound, bubbleRung, bubbleSize, bubbleStepped, bubbleStruckFrom,
+  BUBBLE_M, BUBBLE_STRUCK_S, bubbleAt, bubbleFace, bubbleGrown, bubbleHolds, bubbleLeast, bubbleNextSize, bubbleRung, bubbleSize, bubbleStepped, bubbleStruckFrom,
 } from "./bubble";
 import type { BubbleNow } from "./bubble";
 import type { CellFlags, Falling } from "./precipitation";
@@ -611,6 +611,8 @@ export class Pilot {
    */
   private bubbleUp = false;
   private bubbleAsked: number = BUBBLE_M.usual;
+  /** Its smallest, metres: the aircraft just fits in it. */
+  private bubbleLeast: number = BUBBLE_M.least;
   private bubbleNow = 0;
   private bubbleOutside = { rain: 0, hail: 0, charge: 0 };
   private bubbleStruck: { time: number; from: Vec3; seed: number } | null = null;
@@ -719,6 +721,8 @@ export class Pilot {
     private readonly flightPlan: FlightPlan,
   ) {
     this.craft = AIRCRAFT_SPECS[flightPlan.aircraft];
+    const { length, span } = aircraftOf(this.craft.id);
+    this.bubbleLeast = bubbleLeast(length, span);
     const { look } = this.craft;
     this.head = { ...look.cockpit };
     this.orbit = { ...look.outside };
@@ -1193,7 +1197,7 @@ export class Pilot {
       case "bubbleSmaller":
       case "bubbleLarger":
         // Not up yet, either puts it up as it was left.
-        if (this.bubbleUp) this.bubbleTo(bubbleStepped(this.bubbleAsked, action === "bubbleLarger"));
+        if (this.bubbleUp) this.bubbleTo(bubbleStepped(this.bubbleAsked, action === "bubbleLarger", this.bubbleLeast));
         else this.bubble(true);
         break;
       case "silence": {
@@ -1216,35 +1220,37 @@ export class Pilot {
   bubble(up: boolean): void {
     this.bubbleUp = up;
     if (up) this.telemetry.bubble.used = true;
-    this.status({ bubble: up ? { radius: this.bubbleAsked } : null, bubbleUsed: this.telemetry.bubble.used });
+    this.status({ bubble: up ? { radius: this.bubbleAsked, least: this.bubbleLeast } : null, bubbleUsed: this.telemetry.bubble.used });
     if (this.paused) this.refresh();
   }
 
   /** How far the bubble reaches, metres: up or not, it is that large from now on. */
   bubbleTo(metres: number): void {
-    this.bubbleAsked = bubbleSize(metres);
+    this.bubbleAsked = bubbleSize(metres, this.bubbleLeast);
     if (!this.bubbleUp) return;
-    this.status({ bubble: { radius: this.bubbleAsked } });
+    this.status({ bubble: { radius: this.bubbleAsked, least: this.bubbleLeast } });
     if (this.paused) this.refresh();
   }
 
   /** The bubble where a slider is, 0 to 1 along it; and the next of the sizes a finger goes through. */
   bubbleAlong(share: number): void {
-    this.bubbleTo(bubbleAt(share));
+    this.bubbleTo(bubbleAt(share, this.bubbleLeast));
   }
 
   bubbleNext(): void {
-    this.bubbleTo(bubbleNextSize(this.bubbleAsked));
+    this.bubbleTo(bubbleNextSize(this.bubbleAsked, this.bubbleLeast));
   }
 
   /**
    * The bubble as this frame draws it, for an eye standing `eye` from the
    * aircraft whose frame is turned as `frame`: grown or gone a frame's
    * worth, or all the way in a frame that stands still. Null with none.
+   * No larger than asked for an eye that is then outside it: that eye
+   * sees it from outside.
    */
   private bubbleFrame(eye: Eye, frame: FlightAttitude): BubbleNow | null {
     const was = this.bubbleNow;
-    const target = this.bubbleUp ? bubbleRound(this.bubbleAsked, Math.hypot(eye.north, eye.east, eye.up)) : 0;
+    const target = this.bubbleUp ? this.bubbleAsked : 0;
     this.bubbleNow = this.dt > 0 ? bubbleGrown(was, target, this.dt) : target;
     this.telemetry.bubble.radius = this.bubbleNow;
     if (this.bubbleNow <= 0) return null;
@@ -1252,7 +1258,8 @@ export class Pilot {
     const struck = this.bubbleStruck;
     const age = struck ? time - struck.time : Infinity;
     return {
-      radius: this.bubbleNow, lon: state.lon, lat: state.lat, altitude: state.altitude, overGround: radarAltitude ?? state.altitude,
+      radius: this.bubbleNow, holds: bubbleHolds(this.bubbleNow, this.bubbleLeast), face: bubbleFace(this.bubbleNow),
+      lon: state.lon, lat: state.lat, altitude: state.altitude, overGround: radarAltitude ?? state.altitude,
       eye: { north: eye.north, east: eye.east, up: eye.up },
       level: [inAircraft(frame, [1, 0, 0]), inAircraft(frame, [0, 1, 0]), inAircraft(frame, [0, 0, 1])],
       rung: bubbleRung(this.bubbleNow),
@@ -1888,7 +1895,7 @@ export class Pilot {
     this.deckCloud += (deck.cloud - this.deckCloud) * (1 - Math.exp(-dt / 0.2));
     telemetry.cloud = Math.max(this.stormCloud, this.deckCloud);
     // What of the weather gets to the aircraft: all of it, or what a bubble round it (bubble.ts) lets through, which is none once it is up.
-    const reaches = 1 - bubbleHolds(this.bubbleNow);
+    const reaches = 1 - bubbleHolds(this.bubbleNow, this.bubbleLeast);
     this.bubbleOutside.rain += (air.rain - this.bubbleOutside.rain) * (1 - Math.exp(-dt / 0.3));
     this.bubbleOutside.hail += (air.hail - this.bubbleOutside.hail) * (1 - Math.exp(-dt / 0.3));
     telemetry.rain += (air.rain * reaches - telemetry.rain) * (1 - Math.exp(-dt / 0.3));
@@ -2420,7 +2427,7 @@ export class Pilot {
     }
     if (state.onGround || state.crash) return;
     // In a bubble the charge round the aircraft is kept off it, and what would have struck it strikes the bubble.
-    const held = bubbleHolds(this.bubbleNow);
+    const held = bubbleHolds(this.bubbleNow, this.bubbleLeast);
     if (held > 0.5) {
       if (Math.random() < strikeChance(this.bubbleOutside.charge, flown)) this.strikeBubble();
       return;
@@ -2639,7 +2646,7 @@ export class Pilot {
     this.eye = eye;
     // The bubble of clear air round the aircraft, where there is one, and the cloud round the eye, which in it is none.
     const bubble = this.bubbleFrame(eye, outside ? pose : shaken);
-    const cloud = this.telemetry.cloud * (1 - bubbleHolds(this.bubbleNow));
+    const cloud = this.telemetry.cloud * (1 - bubbleHolds(this.bubbleNow, this.bubbleLeast));
     // What has come off the aircraft, each piece where it has got to, and what burns (damage.ts): nothing for a whole one.
     const wrecked = shown(this.damage, state, this.craft.structure);
     if (wrecked && this.reducedMotion) wrecked.effects.calm = true;

@@ -680,7 +680,7 @@ ${SUN_TONE_GLSL}
 // The deck's usual cirrus height, metres above the sea: the sheet's where no top says otherwise; 0 with no cirrus.
 uniform float uCirrus;
 uniform vec2 uHazeM;       // how high the deck's dust reaches, and its ash, metres, 0 with none: lib/cloudDeck.ts DECK_DUST
-uniform vec4 uBubble;      // a bubble of clear air round the aircraft: its middle from the eye, metres east, south and up, and how far it reaches; none at 0
+uniform vec4 uBubble;      // a bubble of clear air round the aircraft: its middle from the eye, metres east, south and up, and how far it reaches as it is drawn; none at 0
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 way;
 ${WEAVE_WAY_GLSL}
@@ -1158,14 +1158,19 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
   vec2 part = between(h0, h0 + way.z * reach, band.x, band.y);
   if (part.y <= part.x) return reach;
   part *= reach;
-  // A bubble of clear air round the aircraft (flight/bubble.ts): the cloud begins where the ray leaves it.
+  // A bubble of clear air round the aircraft (flight/bubble.ts): the cloud begins where the ray leaves it, and a ray
+  // from an eye outside it goes through it (gap) in one step.
   float wallAt = -1.0;
+  vec2 gap = vec2(0.0);
   if (uBubble.w > 0.0) {
-    vec3 out_ = start - uBubble.xyz;
-    float b = dot(out_, way), c = dot(out_, out_) - uBubble.w * uBubble.w;
-    if (c < 0.0) {
-      wallAt = sqrt(b * b - c) - b;
-      part.x = max(part.x, wallAt);
+    // Round as it is drawn, which is taller than it is.
+    vec3 tall = vec3(1.0, 1.0, ${f(VERTICAL_SCALE)});
+    vec3 out_ = (start - uBubble.xyz) * tall, along = way * tall;
+    float a = dot(along, along), b = dot(out_, along), within = b * b - a * (dot(out_, out_) - uBubble.w * uBubble.w);
+    if (within > 0.0 && (sqrt(within) - b) / a > part.x) {
+      wallAt = (sqrt(within) - b) / a;
+      if ((-sqrt(within) - b) / a <= part.x) part.x = wallAt;
+      else gap = vec2((-sqrt(within) - b) / a, wallAt);
       if (part.y <= part.x) return reach;
     }
   }
@@ -1186,6 +1191,14 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
     if (min(p.x, p.y) < 0.0 || max(p.x, p.y) > 1.0) return reach;
     float km = kmTo(p);
     if (hiddenAt(km) > 0.985) return reach;
+    if (d > gap.x && d < gap.y) {
+      was = d;
+      kmWas = km;
+      thickWas = 0.0;
+      entered = vec3(-2.0);
+      d = gap.y + finest;
+      continue;
+    }
     float h = metres(p);
     // In the clear air between the two layers, straight on to the next: stepped through, a ray down from high up had no steps left for the cloud.
     if ((h < wet.x || h > wet.y) && (h < iceBand.x || h > iceBand.y)) {
@@ -1322,7 +1335,7 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
         veil = both_;
       }
     }
-    if (wallAt >= 0.0) {
+    if (wallAt >= 0.0 && d >= wallAt) {
       // Where it is pressed against the bubble the cloud takes a little of the film's cold light: its wall is seen as one.
       float wall = ${BUBBLE_WALL.light} * exp(-(d - wallAt) / (${BUBBLE_WALL.deep} * uBubble.w + ${BUBBLE_WALL.leastM}.0));
       solidColour = mix(solidColour, ${BUBBLE_WALL.colour}, wall);

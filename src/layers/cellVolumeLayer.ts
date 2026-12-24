@@ -129,9 +129,15 @@
  * to look at a storm from inside it. That is a sphere taken off the near end
  * of every ray that begins inside it, as a cut is taken off by its plane: the
  * march begins where the ray leaves the sphere, and what echo is there is a
- * face in the radar's colours, as a cut's is. In the cube's own kilometres,
- * which are true ones, so it is as round as the storm is tall; drawn, it is
- * as much taller as the map draws everything.
+ * face in the radar's colours, as a cut's is (`bubbleWall`). A ray from an
+ * eye outside the sphere goes through it without a step, and meets the same
+ * face where it leaves. The face is laid exactly there, and not where a
+ * step happens to fall: a step is as long as a small bubble is wide. And a
+ * small bubble has less of a face (`ClearBubble.face`), down to none: all
+ * of its wall is in one colour, and is left the cloud's own. Round as it is
+ * drawn, where the aircraft in it is its own size and the storm taller than
+ * it is: in the cube's own kilometres, which are true ones, it is as much
+ * less high than it is wide.
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from "maplibre-gl";
 import { drawnPart, echoPart, holdsAny, overlap, tilePart } from "../lib/volumeBox";
@@ -771,7 +777,8 @@ uniform vec3 uBoxMax;
 uniform sampler2D uColumn; // the strongest echo in each column, for tinted; see columnMax
 uniform vec4 uWorld;       // the cube's corner and size on the ground, in km of one frame for every tile
 uniform vec4 uGlow;        // a light inside the clouds: where, in that frame and km up, and how bright; see setGlow
-uniform vec4 uBubble;      // a bubble of clear air: its middle in the cube, and how far it reaches, km; none at 0
+uniform vec4 uBubble;      // a bubble of clear air: its middle in the cube, and how far it reaches, km as drawn; none at 0
+uniform float uBubbleFace; // and how much of the echo on its wall is drawn in the radar's colours, 0 to 1
 
 layout(location = 0) out vec4 fragColour;
 ${isWoven(sky) ? WEAVE_GLSL : ""}
@@ -876,6 +883,11 @@ float eyeKm = 0.0;
 vec3 rayWay = vec3(0.0, 0.0, -1.0);
 // The angle between this pixel's ray and its neighbour's: what a pixel covers, a kilometre away, in km.
 float pixelRad = 0.0;
+// The part of this ray inside a bubble of clear air, from where to where along it, which is not marched: none where
+// the two are the same. And whether the bubble's wall, where the ray leaves it, is still to be laid.
+float gapFrom = 0.0;
+float gapTo = 0.0;
+bool wallDue = false;
 
 /**
  * A surface's opacity, for a cloud at uWeight: the share of it that lets
@@ -892,6 +904,33 @@ ${isWoven(sky) ? `  waySum += (1.0 - accumulated.a) * alpha * wayAlong;
   if (wayAlong < frontAt) frontSum += (1.0 - accumulated.a) * alpha;` : ""}
   accumulated.rgb += (1.0 - accumulated.a) * colour * alpha;
   accumulated.a += (1.0 - accumulated.a) * alpha;
+}
+
+/**
+ * The wall of a bubble of clear air, where a ray leaves it: the echo there
+ * in the radar's colours, as a cut's face is, opaque from \`high\` and as
+ * much of it as a bubble that large shows (uBubbleFace). Laid exactly
+ * where the ray leaves and not where its first step falls: a step is as
+ * long as a small bubble is wide, and its wall stood in the weave's dots.
+ */
+void bubbleWall(vec3 origin, vec3 direction, float dt, float high) {
+  wallDue = false;
+  if (uBubbleFace <= 0.002) return;
+  vec3 p = origin + direction * gapTo;
+  vec2 field = sampleField(p);
+  vec2 behind = sampleField(p + direction * dt * 0.5);
+  float here = smoothstep(uLow, high, field.x) * field.y;
+  float there = smoothstep(uLow, high, behind.x) * behind.y;
+  float alpha = weighed(clamp((here + there) * 1.05, 0.0, 1.0)) * uBubbleFace;
+  if (alpha <= 0.002) return;
+  if (!wrote) {
+    gl_FragDepth = depthOf(p);
+    wrote = true;
+  }
+#ifdef WOVEN
+  seenAlong = wayTo(p);
+#endif
+  lay(colourAt(p, field.x) * 1.12, alpha);
 }
 
 /** The cloud and the light: the field as a medium, denser where the echo is stronger. */
@@ -913,7 +952,10 @@ void marchMedium(vec3 origin, vec3 direction, float near, float far, bool cutFac
 
   for (float i = 0.0; i < uSteps; i += 1.0) {
     if (i >= count) break;
-    vec3 p = origin + direction * (near + dt * (i + dither));
+    float t = near + dt * (i + dither);
+    if (wallDue && t >= gapTo) bubbleWall(origin, direction, dt, min(uHigh, uLow + ${DBZ_HIGH - DBZ_LOW}.0));
+    if (t > gapFrom && t < gapTo) continue;
+    vec3 p = origin + direction * t;
     vec2 field = sampleField(p);
     float density = densityOf(field);
     if (density <= 0.002) continue;
@@ -1242,6 +1284,16 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       if (fine || t - dt >= far - 0.02 * dt) break;
       t = far - 0.01 * dt;
     }
+    if (wallDue && t >= gapTo) bubbleWall(origin, direction, dt, uHigh);
+    if (t > gapFrom && t < gapTo) {
+      // Through a bubble of clear air in one go: nothing is in it.
+      if (gapTo >= far) break;
+      t = gapTo;
+      done = max(done, t);
+      sought = max(sought, t);
+      came = false;
+      continue;
+    }
     vec3 p = origin + direction * t;
     vec2 field = sampleField(p);
     rayKm = t * kmPerT;
@@ -1344,6 +1396,8 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
     if (i >= count) break;
     float part = min(count - i, 1.0);
     float t = near + dt * (i + dither * part);
+    if (wallDue && t >= gapTo) bubbleWall(origin, direction, dt, uHigh);
+    if (t > gapFrom && t < gapTo) continue;
     vec3 p = origin + direction * t;
 #ifdef SKY_ECHO_NEAR_KM
     // Clear air, as far as this sky looks from here: one lookup says so, where the sky would take several and its noise.
@@ -1438,19 +1492,27 @@ void main() {
   if (far <= near) discard;
 
   // A bubble of clear air round a flight's aircraft: a ray that begins in it
-  // begins where it leaves it, on a face as a cut's. Seen from outside the
-  // bubble, which no flight's eye is, the cloud is left as it stands.
+  // begins where it leaves it, and one from outside goes through it without a
+  // step. Where either leaves it is the bubble's wall (bubbleWall).
   if (uBubble.w > 0.0) {
-    vec3 from = (origin - uBubble.xyz) * uExtentKm;
-    vec3 along = direction * uExtentKm;
+    vec3 drawn = uExtentKm * vec3(1.0, 1.0, ${VERTICAL_SCALE.toFixed(3)});
+    vec3 from = (origin - uBubble.xyz) * drawn;
+    vec3 along = direction * drawn;
     float a = dot(along, along), b = dot(from, along);
     float inside = b * b - a * (dot(from, from) - uBubble.w * uBubble.w);
     if (inside > 0.0) {
       float root = sqrt(inside);
-      float leaves = (root - b) / a;
-      if ((-root - b) / a <= near && leaves > near) {
-        near = leaves;
-        cutFace = true;
+      float enters = (-root - b) / a, leaves = (root - b) / a;
+      if (leaves > near && enters < far) {
+        if (leaves >= far) {
+          // It ends in the bubble: as far as where it goes in, then.
+          far = max(enters, near);
+        } else {
+          wallDue = true;
+          gapTo = leaves;
+          if (enters <= near) near = leaves;
+          gapFrom = max(enters, near);
+        }
       }
     }
     if (far <= near) discard;
@@ -2198,15 +2260,17 @@ export interface StormCore {
 /** A storm a flight looks into, as the layer draws it; see `CloudsLayer.setInspection`. */
 /**
  * A bubble of clear air round a flight's aircraft: where the aircraft is,
- * how high, metres above the sea, how far the bubble reaches, true metres,
- * and where the eye stands from the aircraft, metres north, east and up as
- * they are drawn.
+ * how high, metres above the sea, how far the bubble reaches, metres as it
+ * is drawn, and where the eye stands from the aircraft, metres north, east
+ * and up as they are drawn.
  */
 export interface ClearBubble {
   lon: number;
   lat: number;
   altitude: number;
   radius: number;
+  /** How much of the echo on its wall is drawn in the radar's colours, 0 to 1: less on a small one. */
+  face: number;
   eye: { north: number; east: number; up: number };
 }
 
@@ -4076,6 +4140,7 @@ export function makeCloudsLayer(
         if (bubbleAt) {
           context.uniform4f(at("uBubble"), (bubbleAt[0] - model[12]) / model[0], (bubbleAt[1] - model[13]) / model[5],
             (bubbleAt[2] - model[14]) / model[10], bubble!.radius / 1000);
+          context.uniform1f(at("uBubbleFace"), bubble!.face);
         } else {
           context.uniform4f(at("uBubble"), 0, 0, 0, 0);
         }
