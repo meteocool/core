@@ -953,10 +953,11 @@ const WARNINGS = {
     <!-- The bubble of clear air round the aircraft (lib/studio/flight/bubble.ts): how far it reaches, and what it costs. Under a finger, the strip's keys. -->
     <div class="bubble-set glass glass-pill" role="group" aria-label={$_("studio.flight.bubble.title")}>
       <b>{$_("studio.flight.bubble.title")}</b>
-      <input type="range" min="0" max="1" step="0.005" value={bubbleShare(status.bubble.radius, status.bubble.least)}
+      <!-- Let go, it gives the focus back: with it, the flight's keys would be the slider's. By key it is sized with − and +. -->
+      <input type="range" min="0" max="1" step="0.005" tabindex="-1" value={bubbleShare(status.bubble.radius, status.bubble.least)}
         title={$_("studio.flight.keys.bubble_size")} aria-label={$_("studio.flight.bubble.size")}
         aria-valuetext={bubbleSaid(status.bubble.radius)}
-        on:input={(event) => pilot.bubbleAlong(Number(event.currentTarget.value))} />
+        on:input={(event) => pilot.bubbleAlong(Number(event.currentTarget.value))} on:change={(event) => event.currentTarget.blur()} />
       <output>{bubbleSaid(status.bubble.radius)}</output>
       <span class="costs">{$_("studio.flight.bubble.no_score")}</span>
       <CloseDisc label={$_("studio.flight.bubble.close")} on:click={() => pilot.bubble(false)} />

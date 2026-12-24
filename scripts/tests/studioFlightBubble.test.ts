@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   BUBBLE_M, BUBBLE_SIZES_M, bubbleAt, bubbleFace, bubbleFromOutside, bubbleGrown, bubbleHolds, bubbleLeast, bubbleNextSize, bubbleRung, bubbleSaid,
@@ -159,6 +160,13 @@ test("E puts the bubble up, minus and plus make it smaller and larger, and none 
   } finally {
     keys.stop();
   }
+});
+
+test("the bubble's slider gives the focus back once it is let go, and the flight has its keys again", () => {
+  const deck = readFileSync(new URL("../../src/components/studio/flight/FlightDeck.svelte", import.meta.url), "utf8");
+  const slider = /<input type="range"(?:(?!\/>)[^])*pilot\.bubbleAlong(?:(?!\/>)[^])*\/>/.exec(deck)?.[0];
+  assert.ok(slider, "no slider sizes the bubble");
+  assert.match(slider, /on:change=\{\(event\) => event\.currentTarget\.blur\(\)\}/);
 });
 
 test("a flight that has had the bubble up says so to the board, and one with none known of does not", () => {
