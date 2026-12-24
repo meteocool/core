@@ -2227,6 +2227,13 @@ export interface CloudsLayer extends CustomLayerInterface {
    */
   setGlow(glow: { lon: number; lat: number; km: number; brightness: number } | null): void;
   /**
+   * Stand every storm's box anew: as tall as the map draws heights now
+   * (`VERTICAL_SCALE`), and lower by as many true metres as `sunk` says for
+   * where it stands, by none for null. For a view from the ground, which
+   * sees the far ones go down behind the earth's curve.
+   */
+  restand(sunk: ((lon: number, lat: number) => number) | null): void;
+  /**
    * The satellite's cloud deck, drawn under the storms wherever it measured
    * a cloud top, from a base worked out from `stationM`, where the stations
    * put the clouds' base, metres above the sea (lib/cloudDeck.ts); none for
@@ -2325,6 +2332,8 @@ export function makeCloudsLayer(
   /** When the storm seen through was picked (`performance.now`): a newer scan of it, and its mark moving with that, is the same one still. */
   let pickedAt = 0;
   let glow: [number, number, number, number] = [0, 0, 0, 0];
+  /** How far a storm standing at a place is lowered, true metres; null for none anywhere. See `restand`. */
+  let sunk: ((lon: number, lat: number) => number) | null = null;
   /** The satellite's cloud deck, and the stations' base its own bases are worked out from; see `setDeck`. */
   let deck: CloudDeck | null = null;
   let deckStationM = 0;
@@ -2397,17 +2406,20 @@ export function makeCloudsLayer(
    * does not; the box sits on the ground, so z starts at zero. Upwards it is
    * stretched as the terrain is, by `VERTICAL_SCALE`, in the matrix only:
    * the shader's kilometres stay true, so a storm is as opaque as it is.
+   * And lowered as a whole where it is to stand lower than the flat map
+   * has it (`restand`).
    */
   function modelFor(cutaway: Cutaway): Float64Array {
     const { header, extentM } = cutaway;
     const centre = MercatorCoordinate.fromLngLat({ lng: header.lon, lat: header.lat }, 0);
     const metre = centre.meterInMercatorCoordinateUnits();
     const [sx, sy, sz] = [extentM[0] * metre, extentM[1] * metre, extentM[2] * metre * VERTICAL_SCALE];
+    const lowered = sunk ? sunk(header.lon, header.lat) * metre * VERTICAL_SCALE : 0;
     return new Float64Array([
       sx, 0, 0, 0,
       0, -sy, 0, 0,
       0, 0, sz, 0,
-      centre.x - sx / 2, centre.y + sy / 2, 0, 1,
+      centre.x - sx / 2, centre.y + sy / 2, -lowered, 1,
     ]);
   }
 
@@ -3488,6 +3500,12 @@ export function makeCloudsLayer(
         const at = MercatorCoordinate.fromLngLat({ lng: next.lon, lat: next.lat }, 0);
         glow = [at.x * NOISE_KM_PER_MERCATOR, at.y * NOISE_KM_PER_MERCATOR, next.km, next.brightness];
       }
+      if (map?.getContainer().isConnected) map.triggerRepaint();
+    },
+
+    restand(next) {
+      sunk = next;
+      for (const cloud of clouds.values()) cloud.model = modelFor(cloud.cutaway);
       if (map?.getContainer().isConnected) map.triggerRepaint();
     },
 

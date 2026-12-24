@@ -26,7 +26,25 @@ import { mapterhornAttribution } from "./attributions";
  * invisible; at 2x the storms read as columns. 1.5 is where both still look
  * like what they are.
  */
-export const VERTICAL_SCALE = 1.5;
+const USUAL_SCALE = 1.5;
+export let VERTICAL_SCALE = USUAL_SCALE;
+
+/**
+ * Draw heights as they are, or taller again as the map does: for a view from
+ * the ground (lib/studio/skywatch), where a storm drawn half as tall again
+ * would stand half as high again over the horizon, and beside a sun that is
+ * placed where it stands. Whether that changed anything.
+ *
+ * Everything that draws a height reads `VERTICAL_SCALE` as it draws, so this
+ * is all there is to say; what has been drawn already is the caller's to
+ * draw again (the terrain, `applyTerrain`; the storms' boxes).
+ */
+export function drawHeightsTrue(on: boolean): boolean {
+  const next = on ? 1 : USUAL_SCALE;
+  if (next === VERTICAL_SCALE) return false;
+  VERTICAL_SCALE = next;
+  return true;
+}
 
 const TERRAIN_SOURCE = "terrain";
 const HILLSHADE_LAYER = "hillshade";

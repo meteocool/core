@@ -18,6 +18,8 @@
  *   map's top line. Without it a location that fails says so in a toast.
  * - `stormTour`: the guided tour of a storm's parts, from an opened storm's
  *   panel on the 3D map and from Studio's tools.
+ * - `skywatch`: the sky seen from the ground, from the 3D map's Sky button and
+ *   the point menu's "Sky from here".
  */
 const offered = (value: string | undefined) => value === "1";
 
@@ -27,4 +29,5 @@ export const FEATURES = {
   meteoair: offered(import.meta.env.VITE_FEATURE_METEOAIR),
   placeSearch: offered(import.meta.env.VITE_FEATURE_PLACE_SEARCH),
   stormTour: offered(import.meta.env.VITE_FEATURE_STORM_TOUR),
+  skywatch: offered(import.meta.env.VITE_FEATURE_SKYWATCH),
 } as const;

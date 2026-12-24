@@ -32,8 +32,10 @@ import type { NetworkCode } from "../layers/networkHoles";
 import { forgetMaskedTiles, installMaskedProtocol, registerMaskedTiles } from "../layers/maskedTiles";
 import { maskPath } from "../layers/tileMask";
 import type { MaskPath } from "../layers/tileMask";
-import { applyTerrain, installTerrainProtocol, isMissingTerrain, VERTICAL_SCALE } from "../layers/terrain";
-import { budgetDrapes, flightFog, indexDrapes, lodCamera, lookedAtHeight, restTiles } from "../layers/flightGround";
+import { applyTerrain, drawHeightsTrue, installTerrainProtocol, isMissingTerrain, VERTICAL_SCALE } from "../layers/terrain";
+import {
+  budgetDrapes, flightFog, groundLodCamera, indexDrapes, lodCamera, lookedAtHeight, reliefZoomNear, restTiles,
+} from "../layers/flightGround";
 import type { TileIndex } from "../lib/tileIndex";
 import { darkTheme, lightTheme } from "../layers/base";
 import { volumeCollection, footprintCollection } from "../lib/cellExtrusions";
@@ -298,6 +300,10 @@ const LABEL_SLACK_M = 60;
 
 /** The nearest a flight's map is drawn from the eye, metres: nearer than a wheel is to the ground under it. */
 const FLIGHT_NEAR_M = 1.5;
+/** And from the ground, where the eye is a person's height over it. */
+const GROUND_NEAR_M = 0.3;
+/** The length of the map's world at the equator, metres. */
+const EARTH_CIRCUMFERENCE_M = 40_075_016.686;
 
 /**
  * The farthest a flight's map is drawn, as many times the eye's height (as
@@ -680,6 +686,9 @@ interface PastScan {
   /** What is known of it, which a look adds to. */
   finds: ScanFinds;
 }
+
+/** The basemap's names, roads and borders, put away for a view from the ground; see `setTrueHeights`. */
+const GROUND_WRITING = [PLACE_LABELS, "road-highway", "boundary-country"];
 
 export default class Cells3DCapability extends Capability {
   private gl: GlMap | null = null;
@@ -1102,6 +1111,9 @@ export default class Cells3DCapability extends Capability {
    */
   private studioSupport: StudioSupport | null = null;
   private flightSupport: FlightSupport | null = null;
+
+  /** How far each storm is lowered behind the earth's curve, for a view from the ground; see `setTrueHeights`. */
+  private sunk: ((lon: number, lat: number) => number) | null = null;
 
   /** The share of their size a flight's place names are drawn at; see `FLIGHT_LABELS`. */
   private flightLabelSize = LABEL_SIZES[LABEL_SIZES.length - 1][1];
@@ -2802,6 +2814,7 @@ export default class Cells3DCapability extends Capability {
     layer.setSkyWind(this.skyWind);
     layer.setDeck(this.cloudDeck, this.cloudBaseKm * 1000);
     layer.setPaint(this.paint);
+    layer.restand(this.sunk);
     gl.addLayer(layer);
     this.cloudsLayer = layer;
     this.pushClouds();
@@ -3553,6 +3566,8 @@ export default class Cells3DCapability extends Capability {
     this.applyCut();
     this.setRadarOnGround(true);
     this.applySections();
+    // Heights as the map draws them, where a view from the ground had them true.
+    this.setTrueHeights(null);
     // The once a directed camera's moves are acted on when it stops: where it landed.
     this.setDirected(false);
   }
@@ -3600,7 +3615,9 @@ export default class Cells3DCapability extends Capability {
     // it would have. And no further than an eye looking a little down (`FLIGHT_FAR_HEIGHTS`).
     if (transform?.overrideNearFarZ) {
       const over = height - (gl.queryTerrainElevation([lon, lat]) ?? 0);
-      const nearest = Math.min(Math.max(FLIGHT_NEAR_M, over * 0.2) * transform.pixelsPerMeter, transform.nearZ);
+      // A view from the ground (`setTrueHeights`) stands a person's height over it: the ground at its feet is nearer than an aircraft's ever is.
+      const least = this.sunk ? GROUND_NEAR_M : FLIGHT_NEAR_M;
+      const nearest = Math.min(Math.max(least, over * 0.2) * transform.pixelsPerMeter, transform.nearZ);
       const farthest = Math.min(Math.max(FLIGHT_FAR_LEAST_M, height * FLIGHT_FAR_HEIGHTS) * transform.pixelsPerMeter, transform.farZ);
       if (nearest < transform.nearZ || farthest < transform.farZ) transform.overrideNearFarZ(nearest, farthest);
     }
@@ -3629,6 +3646,31 @@ export default class Cells3DCapability extends Capability {
     this.aircraftLayer.setWeather(this.flightWeather);
     this.aircraftLayer.setTraffic(this.trafficPass);
     gl.addLayer(this.aircraftLayer);
+  }
+
+  /**
+   * The world as it is seen from `from` on the ground (lib/studio/skywatch):
+   * heights as they are and the far storms lower by the earth's curve; or,
+   * for null, as the map draws them. While it is, the ground at the eye's
+   * feet is drawn for an eye that low (`applyFlightLod`, `setFlightCamera`),
+   * and what is written on the ground is put away. Before the flight that
+   * wants it, which stands its world at the scale there is; a flight landing
+   * puts it back.
+   */
+  setTrueHeights(from: { lon: number; lat: number } | null, sunk?: (lon: number, lat: number) => number): void {
+    const changed = drawHeightsTrue(from !== null);
+    this.sunk = from && sunk ? sunk : null;
+    this.cloudsLayer?.restand(this.sunk);
+    const gl = this.gl;
+    if (!gl || !this.styleReady) return;
+    // What is written flat on the ground is read from above: from on it, streaks along the horizon.
+    for (const id of GROUND_WRITING) {
+      if (gl.getLayer(id)) gl.setLayoutProperty(id, "visibility", from ? "none" : "visible");
+    }
+    if (!changed || !this.terrainShown) return;
+    // The terrain is told how tall it is when it is put on: off, and on again.
+    applyTerrain(gl, false, this.dark, this.drapeSize(), this.depthMesh());
+    applyTerrain(gl, true, this.dark, this.drapeSize(), this.depthMesh());
   }
 
   /** The ground's height, true metres: the map's terrain is drawn `VERTICAL_SCALE` tall. */
@@ -4793,14 +4835,19 @@ export default class Cells3DCapability extends Capability {
     for (const [id, spec] of Object.entries(sources)) {
       if (spec.type !== "raster-dem" && spec.type !== "raster") continue;
       const source = gl.getSource(id) as { calculateTileZoom?: TileZoom } | undefined;
+      const relief = spec.type === "raster-dem";
       if (this.flight) {
         gl.setSourceTileLodParams(isHandheld() ? FLIGHT_LOD.handheldLevels : FLIGHT_LOD.levels, FLIGHT_LOD.ratio, id);
         // Never as if looking level or up (`FLIGHT_LOD_LEAST_DOWN`), nor from lower than the eye is (`lodCamera`).
         const sharp = source?.calculateTileZoom;
         if (source && sharp) {
           source.calculateTileZoom = (zoom, across, up, away, fov) => {
-            const camera = lodCamera(zoom, up, away, this.flightOver, FLIGHT_LOD_LEAST_RISE);
-            return sharp(camera.zoom, across, camera.up, camera.away, fov);
+            // A view from the ground (`setTrueHeights`) is as low as it is whichever way it looks, and its relief fine at its feet.
+            const camera = (this.sunk ? groundLodCamera : lodCamera)(zoom, up, away, this.flightOver, FLIGHT_LOD_LEAST_RISE);
+            const tile = sharp(camera.zoom, across, camera.up, camera.away, fov);
+            if (!relief || !this.sunk) return tile;
+            const world = EARTH_CIRCUMFERENCE_M * Math.cos(((this.flightPose?.lat ?? 0) * Math.PI) / 180);
+            return Math.max(tile, reliefZoomNear(across * world));
           };
         }
         continue;

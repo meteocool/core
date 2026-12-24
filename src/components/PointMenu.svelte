@@ -26,6 +26,7 @@ import { unByKey } from "ol/Observable";
 import type { EventsKey } from "ol/events";
 import { faDroplet } from "@fortawesome/free-solid-svg-icons/faDroplet";
 import { faChartLine } from "@fortawesome/free-solid-svg-icons/faChartLine";
+import { faBinoculars } from "@fortawesome/free-solid-svg-icons/faBinoculars";
 import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDeparture";
 import { faRulerHorizontal } from "@fortawesome/free-solid-svg-icons/faRulerHorizontal";
 import Icon from "./Icon.svelte";
@@ -34,6 +35,7 @@ import {
   archiveWindow, cells3dFailed, inspectLatLon, mapView, pointMenuAt, rotationSignatures, selectedStorm, sharedActiveCap, siteMode,
 } from "../stores";
 import { canFlyFromMap, flyFromMap } from "../lib/studio/flyFromMap";
+import { canWatchSky, watchSkyFrom } from "../lib/studio/skywatch/request";
 import { readSiteAt } from "../lib/SiteSweepManager";
 import { startSectionAt } from "../lib/SectionManager";
 import { windowHasSections } from "../lib/section";
@@ -120,6 +122,8 @@ const map = () => layerManager.getCapability("radar")?.getMap();
  * (components/meteoair/Landing.svelte offers it alike).
  */
 $: flyable = canFlyFromMap(layerManager, $cells3dFailed);
+/** And the view from the ground there (lib/studio/skywatch). */
+$: skyable = canWatchSky(layerManager, $cells3dFailed);
 
 onMount(() => {
   const radar = map();
@@ -162,7 +166,7 @@ async function place(point: [number, number] | null) {
   const coordinate = fromLonLat([point[1], point[0]]);
   const pixel = radar.getPixelFromCoordinate(coordinate);
   const width = radar.getSize()?.[0] ?? 0;
-  const entries = (get(shareAvailable) ? SHARE_ENTRY : 0) + (flyable ? FLY_ENTRY : 0) + (sectionOffered ? SECTION_ENTRY : 0);
+  const entries = (get(shareAvailable) ? SHARE_ENTRY : 0) + (flyable ? FLY_ENTRY : 0) + (skyable ? FLY_ENTRY : 0) + (sectionOffered ? SECTION_ENTRY : 0);
   // Placed first, at its own height, so it is laid out and can be measured;
   // turned the right way below in the same task, before anything is painted.
   menu.style.maxHeight = "";
@@ -272,6 +276,13 @@ function flyFromHere() {
   flyFromMap(layerManager, { lat: point[0], lon: point[1], heading: null, altitude: null, speed: null, view: "cockpit" });
 }
 
+/** Stand at the point and look round its sky (lib/studio/skywatch/request.ts). */
+function skyFromHere() {
+  const point = $pointMenuAt;
+  close();
+  if (point) watchSkyFrom(layerManager, { lat: point[0], lon: point[1] });
+}
+
 /* A tap anywhere else puts it away, as a context menu does. Capture phase,
    so it is seen before whatever the tap lands on. */
 function onOutside(event: PointerEvent) {
@@ -348,6 +359,15 @@ onDestroy(() => {
           <span class="text">
             <span class="label">{$_("point_menu_fly")}</span>
             <span class="sub">{$_("point_menu_fly_sub")}</span>
+          </span>
+        </button>
+      {/if}
+      {#if skyable}
+        <button type="button" role="menuitem" on:click={skyFromHere}>
+          <span class="icon"><Icon icon={faBinoculars} /></span>
+          <span class="text">
+            <span class="label">{$_("skywatch.point_menu")}</span>
+            <span class="sub">{$_("skywatch.point_menu_sub")}</span>
           </span>
         </button>
       {/if}

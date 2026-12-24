@@ -26,6 +26,7 @@ import {
   FLIGHT_BASEMAP, STUDIO_BASEMAP, flightPlanAsked, flightReplan, flightRequest, studioFlightOnly, studioFlying, studioOpen, tourRequest,
 } from "./lib/studio/store";
 import { closeStudio, openFlightPlan, openStudio, studioOffered } from "./lib/studio/session";
+import { canWatchSky, skywatchRequest, watchSkyHere } from "./lib/studio/skywatch/request";
 import Logo from "./components/Logo.svelte";
 import NowcastPlayback from "./components/NowcastPlayback.svelte";
 import ArchiveFrame from "./components/ArchiveFrame.svelte";
@@ -1284,6 +1285,8 @@ sharedActiveCap.subscribe((cap) => { if (cap !== "cells3d") closeStudio(); });
 const studioOnOffer = FEATURES.studio && studioOffered();
 const loadStudio = () => Promise.all([import("./components/studio/Studio.svelte"), loadStudioText()])
   .then(([module]) => module);
+// The view from the ground (lib/studio/skywatch), which takes Studio's place on the map while it is asked for.
+const loadSkywatch = () => import("./components/skywatch/Skywatch.svelte");
 let leaving3D = false;
 function backFrom3D(): void {
   const origin = origin3D();
@@ -1995,7 +1998,11 @@ if (postInitCb) postInitCb(lm);
      of this is in it. A toolbar asked away is a display that wants none of
      it either. -->
 {#if $sharedActiveCap === "cells3d" && !$cells3dLoading && !$cells3dFailed && $toolbarVisible === "yes"}
-  {#if $studioOpen && cells3d}
+  {#if $studioOpen && $skywatchRequest && cells3d}
+    <Lazy load={loadSkywatch} floating let:module>
+      <svelte:component this={module.default} stage={cells3d} request={$skywatchRequest} />
+    </Lazy>
+  {:else if $studioOpen && cells3d}
     <!-- Studio takes the map's own chrome for looking away: its tools and
          timeline stand where the legend and the peel's tray do. -->
     <Lazy load={loadStudio} floating let:module>
@@ -2005,7 +2012,8 @@ if (postInitCb) postInitCb(lm);
     <!-- Not while a storm is open: a cut storm does not peel. -->
     {#if !$selectedStorm}
       <PeelSlider openStudio={cells3d && studioOnOffer && $studioEnabled && !$smallScreen ? openStudio : null}
-        openFlight={cells3d && FEATURES.meteoair ? openFlightPlan : null} />
+        openFlight={cells3d && FEATURES.meteoair ? openFlightPlan : null}
+        openSky={canWatchSky(lm, $cells3dFailed) ? () => watchSkyHere(lm) : null} />
     {/if}
     <Guide3D />
   {/if}

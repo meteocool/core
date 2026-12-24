@@ -221,6 +221,14 @@ export interface Stage {
   trackedCells(): StormMark[];
   /** Draw the aircraft as this camera sees it, or not at all for null (layers/aircraftLayer.ts). */
   setAircraft(view: AircraftView | null, screens?: AircraftScreen[]): void;
+  /**
+   * The world as from `from` on the ground (lib/studio/skywatch): heights
+   * drawn as they are, not taller as the map does, each storm lower by what
+   * `sunk` says for where it stands, true metres, the ground at the eye's
+   * feet drawn for an eye that low, and the names and roads written on it
+   * put away. Told before `setFlying`; a landing puts the map's own back.
+   */
+  setTrueHeights(from: { lon: number; lat: number } | null, sunk?: (lon: number, lat: number) => number): void;
   /** The ground's height at a point, true metres; null where the map has none loaded there. */
   groundElevation(lon: number, lat: number): number | null;
   /** Every listed volume, for the flight to aim at and chart. */

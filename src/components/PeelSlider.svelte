@@ -46,6 +46,7 @@ import { cloudStyle, peelLevel, peelManual, peelTop, radarColormap, volumeQuanti
 import { dbzColour } from "../lib/cellVolume";
 import { STYLE_FIELD } from "../lib/cloudStyle";
 import { VOLUME_QUANTITIES } from "../lib/volumeVelocity";
+import { faBinoculars } from "@fortawesome/free-solid-svg-icons/faBinoculars";
 import { faCubes } from "@fortawesome/free-solid-svg-icons/faCubes";
 import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDeparture";
 import Icon from "./Icon.svelte";
@@ -57,6 +58,8 @@ import { FEATURES } from "../features";
 export let openStudio: (() => void) | null = null;
 /** Go to the flight's plan (meteoair), Studio's tools or not; without it, no way to fly from here. */
 export let openFlight: (() => void) | null = null;
+/** Stand at the reader's own place and look at the sky (lib/studio/skywatch); without it, no way to from here. */
+export let openSky: (() => void) | null = null;
 
 /** The reflectivity the track spans: the faintest the style draws to what a full peel leaves of the strongest storm. */
 $: trackMin = STYLE_FIELD[$cloudStyle].floor;
@@ -102,7 +105,7 @@ onDestroy(() => document.documentElement.style.removeProperty("--mc-peel-h"));
     style:--track={track}
     on:input={moved} />
   <!-- None where the build offers neither the styles nor a way on (features.ts): no gap for an empty end. -->
-  {#if FEATURES.stormStyles || openFlight || openStudio}
+  {#if FEATURES.stormStyles || openFlight || openSky || openStudio}
     <div class="pickers">
       {#if FEATURES.stormStyles}
         <StylePicker />
@@ -111,6 +114,12 @@ onDestroy(() => document.documentElement.style.removeProperty("--mc-peel-h"));
         <button type="button" class="studio" on:click={openFlight} title={$_("guide_3d.fly_title")}>
           <Icon icon={faPlaneDeparture} />
           <span>{$_("guide_3d.fly")}</span>
+        </button>
+      {/if}
+      {#if openSky}
+        <button type="button" class="studio sky" on:click={openSky} aria-label={$_("skywatch.open")} title={$_("skywatch.open_title")}>
+          <Icon icon={faBinoculars} />
+          <span>{$_("skywatch.open")}</span>
         </button>
       {/if}
       {#if openStudio}
@@ -149,6 +158,8 @@ onDestroy(() => document.documentElement.style.removeProperty("--mc-peel-h"));
     .peel {
       gap: 8px;
     }
+    /* Its picture alone, on a phone: the slider keeps its room. */
+    .sky span { display: none; }
   }
   .pickers {
     flex: none;

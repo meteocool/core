@@ -132,6 +132,35 @@ export function lodCamera(
   return { zoom: zoom - Math.log2(further), up: over, away: away * further };
 }
 
+/**
+ * `lodCamera` for an eye that stands on the ground and looks up
+ * (lib/studio/skywatch). The point it looks at is then kilometres over it,
+ * and the map takes the ground to be as far under the eye as that point is
+ * over it: the ground at its feet came out as coarse as from two kilometres
+ * up, a few smeared pixels. The eye is as low as it is whichever way it
+ * looks: `over`, and never less than `leastRise` has it, as a flight low
+ * over the ground looking level.
+ */
+export function groundLodCamera(
+  zoom: number, up: number, away: number, over: number, leastRise: number,
+): { zoom: number; up: number; away: number } {
+  return { zoom, up: Math.min(up, Math.max(over, away * leastRise)), away };
+}
+
+/**
+ * The least zoom of the relief round an eye on the ground, for a tile this
+ * many metres off: fine at its feet, a level coarser for every doubling of
+ * the distance past `within`. The relief is drawn as flat pieces between its
+ * posts, a 128th of a tile apart: tens of metres at the zoom a level look
+ * gives the ground near the eye, so that on a slope a piece stands metres
+ * over the ground's own height, and over an eye stood on that. A handful of
+ * tiles more, all of them near.
+ */
+export const RELIEF_NEAR = { zoom: 16, withinM: 300 } as const;
+export const reliefZoomNear = (acrossM: number): number => (
+  RELIEF_NEAR.zoom - Math.log2(Math.max(acrossM / RELIEF_NEAR.withinM, 1))
+);
+
 interface Tile {
   rttObjects?: Array<{ size: number } | undefined>;
   releaseRTT(painter: unknown): void;
