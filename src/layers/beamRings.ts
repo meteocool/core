@@ -10,7 +10,8 @@ import Fill from "ol/style/Fill";
 import { fromLonLat } from "ol/proj";
 import type { FeatureLike } from "ol/Feature";
 import { isDarkBasemap, watchBasemap } from "./casing";
-import { beamHeightRings, EARTH_RADIUS_M } from "../lib/sweepGeometry";
+import { ringAround } from "../lib/greatCircle";
+import { beamHeightRings } from "../lib/sweepGeometry";
 import type { SweepGeometry } from "../lib/sweepGeometry";
 
 /**
@@ -31,23 +32,9 @@ const DARK = { line: "rgba(255, 255, 255, 0.45)", text: "#f2f4f7", halo: "rgba(1
 let palette = LIGHT;
 
 /** A circle of `groundM` round a point, on the sphere, as map coordinates. */
-function circle(lon: number, lat: number, groundM: number): number[][] {
-  const rad = Math.PI / 180;
-  const phi1 = lat * rad;
-  const lambda1 = lon * rad;
-  const delta = groundM / EARTH_RADIUS_M;
-  const points: number[][] = [];
-  for (let i = 0; i <= SEGMENTS; i++) {
-    const theta = (2 * Math.PI * i) / SEGMENTS;
-    const phi2 = Math.asin(Math.sin(phi1) * Math.cos(delta) + Math.cos(phi1) * Math.sin(delta) * Math.cos(theta));
-    const lambda2 = lambda1 + Math.atan2(
-      Math.sin(theta) * Math.sin(delta) * Math.cos(phi1),
-      Math.cos(delta) - Math.sin(phi1) * Math.sin(phi2),
-    );
-    points.push(fromLonLat([lambda2 / rad, phi2 / rad]));
-  }
-  return points;
-}
+const circle = (lon: number, lat: number, groundM: number): number[][] => (
+  ringAround(lon, lat, groundM, SEGMENTS).map((point) => fromLonLat(point))
+);
 
 function ringStyle(feature: FeatureLike): Style {
   const label = feature.get("label") as string | undefined;
