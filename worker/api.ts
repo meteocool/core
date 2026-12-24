@@ -36,10 +36,14 @@ const PREFIXES = ["/v3/mobile/", "/v3/telemetry/"];
 /** A phone's storm log, read and wiped by its push token (GET and DELETE). */
 const TOKEN_PATHS = new Set(["/v4/storm-log"]);
 
+/** What people report is falling where they are: sent by POST, others' read by GET. */
+const REPORT_PATHS = new Set(["/v4/ground-reports"]);
+
 export function isAppApiPath(pathname: string): boolean {
   return (
     LEGACY_PATHS.has(pathname) ||
     TOKEN_PATHS.has(pathname) ||
+    REPORT_PATHS.has(pathname) ||
     PREFIXES.some((prefix) => pathname.startsWith(prefix))
   );
 }

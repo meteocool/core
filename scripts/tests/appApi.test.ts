@@ -24,6 +24,7 @@ test("the apps' API routes are forwarded", () => {
     "/v3/mobile/location",
     "/v3/telemetry/pressure",
     "/v4/storm-log",
+    "/v4/ground-reports",
   ]) {
     assert.ok(isAppApiPath(path), path);
   }
@@ -38,6 +39,7 @@ test("the map's pages and assets are not", () => {
     "/v3/mobile",
     "/post_location/x",
     "/v4/storm-log/x",
+    "/v4/ground-reports/x",
     "/sw.js",
   ]) {
     assert.ok(!isAppApiPath(path), path);
@@ -56,6 +58,21 @@ test("a forwarded request keeps its method, body, headers and query", async () =
   assert.equal(forwarded.headers.get("Content-Type"), "application/json");
   assert.equal(forwarded.redirect, "manual");
   assert.deepEqual(await forwarded.json(), { token: "t" });
+});
+
+test("a report keeps its token in its header and its position in its body", async () => {
+  const report = { lat: 48.1, lon: 11.5, accuracy: 10, falling: "hail", hail_mm: 20 };
+  const forwarded = appApiRequest(
+    new Request("https://app.meteocool.com/v4/ground-reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Push-Token": "t" },
+      body: JSON.stringify(report),
+    }),
+    "https://api-next.meteocool.com",
+  );
+  assert.equal(forwarded.url, "https://api-next.meteocool.com/v4/ground-reports");
+  assert.equal(forwarded.headers.get("X-Push-Token"), "t");
+  assert.deepEqual(await forwarded.json(), report);
 });
 
 test("the path cannot escape the API origin", () => {
