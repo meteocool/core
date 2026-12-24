@@ -158,8 +158,10 @@ onDestroy(() => document.documentElement.style.removeProperty("--mc-peel-h"));
     .peel {
       gap: 8px;
     }
-    /* Its picture alone, on a phone: the slider keeps its room. */
-    .sky span { display: none; }
+    /* The Sky button's picture alone, and no word before the slider, which
+       says what it is to a screen reader anyway: it keeps its room. */
+    .sky span,
+    .label { display: none; }
   }
   .pickers {
     flex: none;
