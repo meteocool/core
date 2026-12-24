@@ -681,10 +681,12 @@ test("the one-press keys, and which keys the flight keeps from the page", () => 
   assert.equal(actionOf("Minus"), "bubbleSmaller");
   assert.equal(actionOf("Equal"), "bubbleLarger");
   assert.equal(actionOf("KeyY"), "tilts");
+  assert.equal(actionOf("KeyZ"), "outflow");
   assert.equal(actionOf("Semicolon"), null);
   assert.ok(isFlightKey("Space"));
   assert.ok(isFlightKey("ArrowDown"));
   assert.ok(isFlightKey("KeyE"));
+  assert.ok(isFlightKey("KeyZ"));
   assert.ok(!isFlightKey("Semicolon"));
 });
 

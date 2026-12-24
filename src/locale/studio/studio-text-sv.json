@@ -310,6 +310,15 @@
       "typical": "typisk skanning, den här radarns höjdvinklar finns inte listade",
       "none": "Ingen känd radar har sett det här åskvädret"
     },
+    "outflow": {
+      "title": "Fallvind",
+      "falling": "Fallande luft",
+      "spreading": "Utflöde",
+      "front": "Byfront",
+      "none": "Ingen i närheten",
+      "not_felt": "Känns inte: ”Faror i åskväder” är av",
+      "close": "Dölj fallvinden"
+    },
     "model_credit": {
       "a320": "Flygplan: ”Airbus A320 Lufthansa With cockpit interior” av izcyk, CC BY 4.0, ändrad",
       "flyer": "Flygplan: ”1903 Wright Flyer”, Smithsonian Institution, CC0, ändrad"
@@ -503,6 +512,7 @@
       "tilts": "Åskvädret från en av dess radarer, höjdvinkel för höjdvinkel · där: [ ] lägre / högre höjdvinkel, , . åskvädrets andra radarer",
       "bubble": "Bubbla av klar luft runt planet: håller hagel och blixtar borta, och flygningen ger inga fler poäng",
       "bubble_size": "Gör bubblan mindre / större",
+      "outflow": "Visa ett åskväders fallvind och byfront: luft som faller under regnet, strömmar ut längs marken och stiger vid fronten",
       "record": "Spela in en video / stoppa",
       "pause": "Pausa",
       "mute": "Musik av / på",
@@ -639,6 +649,7 @@
       "bubble": "Bubbla",
       "bubble_size": "Storlek",
       "tilts": "Stråle",
+      "outflow": "Byar",
       "sound": "Musik",
       "tilt": "Luta",
       "tilt_title": "Flyg genom att luta telefonen. Så som du håller den nu räknas som plant.",

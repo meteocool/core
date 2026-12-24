@@ -310,6 +310,15 @@
       "typical": "barrido típico, las elevaciones de este radar no están listadas",
       "none": "No se conoce ningún radar que haya visto esta tormenta"
     },
+    "outflow": {
+      "title": "Reventón",
+      "falling": "Aire descendente",
+      "spreading": "Flujo de salida",
+      "front": "Frente de racha",
+      "none": "Ninguno cerca",
+      "not_felt": "No se nota: «Peligros de tormenta» está desactivado",
+      "close": "Ocultar el reventón"
+    },
     "model_credit": {
       "a320": "Avión: «Airbus A320 Lufthansa With cockpit interior» de izcyk, CC BY 4.0, modificado",
       "flyer": "Avión: «1903 Wright Flyer», Smithsonian Institution, CC0, modificado"
@@ -503,6 +512,7 @@
       "tilts": "La tormenta desde uno de sus radares, elevación a elevación · allí: [ ] elevación más baja / más alta, , . los otros radares de la tormenta",
       "bubble": "Burbuja de aire despejado alrededor del avión: protege del granizo y los rayos, y el vuelo deja de puntuar",
       "bubble_size": "Reducir / ampliar la burbuja",
+      "outflow": "Mostrar el reventón y el frente de racha de una tormenta: el aire que cae bajo la lluvia, se extiende por el suelo y sube en el frente",
       "record": "Grabar un vídeo / detener",
       "pause": "Pausa",
       "mute": "Desactivar / activar la música",
@@ -639,6 +649,7 @@
       "bubble": "Burbuja",
       "bubble_size": "Tamaño",
       "tilts": "Haz",
+      "outflow": "Rachas",
       "sound": "Música",
       "tilt": "Inclinar",
       "tilt_title": "Pilota inclinando el teléfono. Tal como lo sujetas ahora cuenta como nivelado.",

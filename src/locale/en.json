@@ -502,6 +502,15 @@
         "typical": "typical scan, this radar's tilts are not listed",
         "none": "No radar is known to have seen this storm"
       },
+      "outflow": {
+        "title": "Downburst",
+        "falling": "Falling air",
+        "spreading": "Outflow",
+        "front": "Gust front",
+        "none": "None near",
+        "not_felt": "Not felt: “Storm hazards” is off",
+        "close": "Hide the downburst"
+      },
       "model_credit": {
         "a320": "Aircraft: “Airbus A320 Lufthansa With cockpit interior” by izcyk, CC BY 4.0, modified",
         "flyer": "Aircraft: “1903 Wright Flyer”, Smithsonian Institution, CC0, modified"
@@ -695,6 +704,7 @@
         "tilts": "The storm from one of its radars, tilt by tilt · there: [ ] tilt down / up, , . the storm's other radars",
         "bubble": "Bubble of clear air round the aircraft: keeps hail and lightning off, and ends the flight's score",
         "bubble_size": "Shrink / grow the bubble",
+        "outflow": "Show a storm's downburst and gust front: air falling under the rain, running out along the ground, rising at the front",
         "record": "Record a video / stop",
         "pause": "Pause",
         "mute": "Music off / on",
@@ -831,6 +841,7 @@
         "bubble": "Bubble",
         "bubble_size": "Size",
         "tilts": "Tilts",
+        "outflow": "Gusts",
         "sound": "Music",
         "tilt": "Tilt",
         "tilt_title": "Fly by tilting your phone. The way you hold it now counts as level.",

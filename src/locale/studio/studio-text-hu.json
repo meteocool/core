@@ -310,6 +310,15 @@
       "typical": "tipikus mérési program, ennek a radarnak a magassági szögei nincsenek felsorolva",
       "none": "Nem ismert olyan radar, amely látta ezt a zivatart"
     },
+    "outflow": {
+      "title": "Leáramlás",
+      "falling": "Leszálló levegő",
+      "spreading": "Kiáramlás",
+      "front": "Kifutófront",
+      "none": "Nincs a közelben",
+      "not_felt": "Nem érezhető: „Zivatarveszélyek” kikapcsolva",
+      "close": "Leáramlás elrejtése"
+    },
     "model_credit": {
       "a320": "Repülőgép: „Airbus A320 Lufthansa With cockpit interior”, készítette izcyk, CC BY 4.0, módosítva",
       "flyer": "Repülőgép: „1903 Wright Flyer”, Smithsonian Institution, CC0, módosítva"
@@ -503,6 +512,7 @@
       "tilts": "A zivatar az egyik radarja felől, magassági szögenként · ott: [ ] alacsonyabb / magasabb szög, , . a zivatar többi radarja",
       "bubble": "Tiszta levegőjű buborék a gép körül: távol tartja a jégesőt és a villámot, a repülés többé nem ér pontot",
       "bubble_size": "Buborék kisebbre / nagyobbra",
+      "outflow": "Egy zivatar leáramlásának és kifutófrontjának megjelenítése: a levegő, amely az eső alatt lezuhan, a talaj mentén szétterül, és a frontnál felemelkedik",
       "record": "Videófelvétel / leállítás",
       "pause": "Szünet",
       "mute": "Zene ki / be",
@@ -639,6 +649,7 @@
       "bubble": "Buborék",
       "bubble_size": "Méret",
       "tilts": "Sugár",
+      "outflow": "Széllökések",
       "sound": "Zene",
       "tilt": "Döntés",
       "tilt_title": "Repülj a telefonod döntésével. Ahogy most tartod, az számít vízszintesnek.",

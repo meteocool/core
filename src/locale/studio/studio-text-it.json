@@ -310,6 +310,15 @@
       "typical": "scansione tipica, le elevazioni di questo radar non sono elencate",
       "none": "Nessun radar noto ha visto questo temporale"
     },
+    "outflow": {
+      "title": "Raffica discendente",
+      "falling": "Aria discendente",
+      "spreading": "Deflusso",
+      "front": "Fronte delle raffiche",
+      "none": "Nessuna vicino",
+      "not_felt": "Non si sente: «Pericoli dei temporali» è disattivato",
+      "close": "Nascondi la raffica discendente"
+    },
     "model_credit": {
       "a320": "Aereo: «Airbus A320 Lufthansa With cockpit interior» di izcyk, CC BY 4.0, modificato",
       "flyer": "Aereo: «1903 Wright Flyer», Smithsonian Institution, CC0, modificato"
@@ -503,6 +512,7 @@
       "tilts": "Il temporale da uno dei suoi radar, elevazione per elevazione · lì: [ ] elevazione più bassa / più alta, , . gli altri radar del temporale",
       "bubble": "Bolla d'aria limpida attorno all'aereo: tiene lontani grandine e fulmini, e il volo non fa più punti",
       "bubble_size": "Riduci / ingrandisci la bolla",
+      "outflow": "Mostra la raffica discendente e il fronte delle raffiche di un temporale: l'aria che scende sotto la pioggia, si allarga al suolo e risale al fronte",
       "record": "Registra un video / ferma",
       "pause": "Pausa",
       "mute": "Musica disattivata / attiva",
@@ -639,6 +649,7 @@
       "bubble": "Bolla",
       "bubble_size": "Dimensione",
       "tilts": "Fascio",
+      "outflow": "Raffiche",
       "sound": "Musica",
       "tilt": "Inclina",
       "tilt_title": "Pilota inclinando il telefono. Come lo tieni ora vale come posizione livellata.",

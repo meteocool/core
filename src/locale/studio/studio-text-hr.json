@@ -310,6 +310,15 @@
       "typical": "tipično skeniranje, elevacije ovog radara nisu navedene",
       "none": "Nije poznat nijedan radar koji je vidio ovu oluju"
     },
+    "outflow": {
+      "title": "Silazna struja",
+      "falling": "Zrak koji pada",
+      "spreading": "Istjecanje",
+      "front": "Fronta udara vjetra",
+      "none": "Nema u blizini",
+      "not_felt": "Ne osjeća se: „Opasnosti oluje” je isključeno",
+      "close": "Sakrij silaznu struju"
+    },
     "model_credit": {
       "a320": "Zrakoplov: „Airbus A320 Lufthansa With cockpit interior”, autor izcyk, CC BY 4.0, izmijenjeno",
       "flyer": "Zrakoplov: „1903 Wright Flyer”, Smithsonian Institution, CC0, izmijenjeno"
@@ -503,6 +512,7 @@
       "tilts": "Oluja s jednog od njezinih radara, elevaciju po elevaciju · ondje: [ ] niža / viša elevacija, , . ostali radari oluje",
       "bubble": "Mjehur čistog zraka oko zrakoplova: štiti od tuče i munja, a let se više ne boduje",
       "bubble_size": "Smanji / povećaj mjehur",
+      "outflow": "Prikaži silaznu struju i frontu udara vjetra oluje: zrak koji pada pod kišom, širi se uz tlo i diže se na fronti",
       "record": "Snimi video / zaustavi",
       "pause": "Pauza",
       "mute": "Glazba isključena / uključena",
@@ -639,6 +649,7 @@
       "bubble": "Mjehur",
       "bubble_size": "Veličina",
       "tilts": "Zraka",
+      "outflow": "Udari",
       "sound": "Glazba",
       "tilt": "Nagib",
       "tilt_title": "Upravljaj naginjanjem telefona. Položaj u kojem ga sada držiš računa se kao ravno.",

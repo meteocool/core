@@ -310,6 +310,15 @@
       "typical": "balayage type, les élévations de ce radar ne sont pas répertoriées",
       "none": "Aucun radar connu n’a vu cet orage"
     },
+    "outflow": {
+      "title": "Rafale descendante",
+      "falling": "Air descendant",
+      "spreading": "Écoulement",
+      "front": "Front de rafales",
+      "none": "Aucune à proximité",
+      "not_felt": "Non ressenti : « Dangers de l’orage » est désactivé",
+      "close": "Masquer la rafale descendante"
+    },
     "model_credit": {
       "a320": "Avion : « Airbus A320 Lufthansa With cockpit interior » par izcyk, CC BY 4.0, modifié",
       "flyer": "Avion : « 1903 Wright Flyer », Smithsonian Institution, CC0, modifié"
@@ -503,6 +512,7 @@
       "tilts": "L’orage depuis l’un de ses radars, élévation par élévation · sur place : [ ] élévation plus basse / plus haute, , . les autres radars de l’orage",
       "bubble": "Bulle d'air clair autour de l'avion : protège de la grêle et de la foudre, et le vol ne marque plus de points",
       "bubble_size": "Réduire / agrandir la bulle",
+      "outflow": "Montrer la rafale descendante et le front de rafales d'un orage : l'air qui descend sous la pluie, s'étale au sol et remonte au front",
       "record": "Enregistrer une vidéo / arrêter",
       "pause": "Pause",
       "mute": "Couper / activer la musique",
@@ -639,6 +649,7 @@
       "bubble": "Bulle",
       "bubble_size": "Taille",
       "tilts": "Faisceau",
+      "outflow": "Rafales",
       "sound": "Musique",
       "tilt": "Incliner",
       "tilt_title": "Pilotez en inclinant votre téléphone. La façon dont vous le tenez maintenant compte comme l’horizontale.",

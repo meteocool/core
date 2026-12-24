@@ -58,6 +58,7 @@ const ROWS: Array<[string[], string]> = [
   [["Y"], "tilts"],
   [["E"], "bubble"],
   [["−", "+"], "bubble_size"],
+  [["Z"], "outflow"],
   [["R"], "record"],
   [["P"], "pause"],
   [["M"], "mute"],

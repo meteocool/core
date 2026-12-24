@@ -271,3 +271,42 @@ test("Y takes the eye to one of the storm's radars: its beam is stepped tilt by 
   await page.keyboard.press("KeyY");
   await expect(tour).toHaveCount(0);
 });
+
+test("Z draws a storm's downburst and gust front: its key says what the colours are, and the clean view has it without the key", async ({ page }) => {
+  await page.goto(FLIGHT);
+  await expect(deck(page)).toBeVisible({ timeout: 150_000 });
+  await curtainUp(page);
+  const outflow = deck(page).getByRole("group", { name: "Downburst" });
+  await expect(outflow).toHaveCount(0);
+  expect((await telemetry(page, "outflowView")).shown).toBe(0);
+
+  await page.keyboard.press("KeyZ");
+  await expect(outflow).toBeVisible();
+  await expect.poll(async () => (await telemetry(page, "outflowView")).shown, { timeout: 30_000 }).toBe(1);
+  // With a downburst near it says how fast its air goes, in the colours it is drawn in; with none, that there is none.
+  const { streaks, down, out } = await telemetry(page, "outflowView");
+  if (streaks > 0) {
+    await expect(outflow.getByText("Falling air")).toBeVisible();
+    await expect(outflow.getByText("Gust front")).toBeVisible();
+    expect(down + out).toBeGreaterThan(0);
+  } else await expect(outflow.getByText("None near")).toBeVisible();
+  // Storm hazards are off to begin with: it is drawn, and says the flight does not feel it.
+  await expect(outflow.getByText("Not felt: “Storm hazards” is off")).toBeVisible();
+  // Only a look: the flight is still one that earns its score.
+  expect((await telemetry(page, "bubble")).used).toBe(false);
+
+  // The clean view has it drawn and not its key.
+  await page.keyboard.press("KeyV");
+  await expect(deck(page)).toHaveClass(/view-clean/);
+  await expect(outflow).toHaveCount(0);
+  expect((await telemetry(page, "outflowView")).shown).toBe(1);
+  await page.keyboard.press("KeyV");
+  await expect(outflow).toBeVisible();
+
+  // Put away by its button, it goes; and Z brings it back.
+  await outflow.getByRole("button", { name: "Hide the downburst" }).click();
+  await expect(outflow).toHaveCount(0);
+  await expect.poll(async () => (await telemetry(page, "outflowView")).shown, { timeout: 30_000 }).toBe(0);
+  await page.keyboard.press("KeyZ");
+  await expect(outflow).toBeVisible();
+});

@@ -79,13 +79,13 @@ const MIXING = 0.7;
  * The outflow's shape with height (Oseguera and Bowles): how deep it is,
  * and how deep the layer the ground slows it in, metres.
  */
-const OUTFLOW_DEPTH_M = 400;
+export const OUTFLOW_DEPTH_M = 400;
 const GROUND_LAYER_M = 30;
 /** How far out one column's air is followed, metres: by then it is the front's, and it fades out over the rest of the way. */
 const COLUMN_REACH_M = [3000, 4000] as const;
 /** The gust front: how far beyond the rain, metres, and how wide a band it ends over. */
 export const FRONT_M = 2500;
-const FRONT_BAND_M = 1000;
+export const FRONT_BAND_M = 1000;
 /** The fastest an outflow runs, m/s, however wide the rain behind it. */
 export const OUTFLOW_MOST = 17;
 /** The downdraft fades out over this kilometre above the ground, where the columns are no longer read. */
@@ -93,7 +93,8 @@ export const OUTFLOW_TOP_M = [3000, 4000] as const;
 
 /** The outflow at a height, before it is scaled to its fastest (`PEAK`): nothing on the ground, most low over it. */
 const profile = (height: number) => (height <= 0 ? 0 : Math.exp(-height / OUTFLOW_DEPTH_M) - Math.exp(-height / GROUND_LAYER_M));
-const PEAK_HEIGHT_M = (Math.log(OUTFLOW_DEPTH_M / GROUND_LAYER_M) * OUTFLOW_DEPTH_M * GROUND_LAYER_M) / (OUTFLOW_DEPTH_M - GROUND_LAYER_M);
+/** The height the outflow is fastest at, metres over the ground. */
+export const PEAK_HEIGHT_M = (Math.log(OUTFLOW_DEPTH_M / GROUND_LAYER_M) * OUTFLOW_DEPTH_M * GROUND_LAYER_M) / (OUTFLOW_DEPTH_M - GROUND_LAYER_M);
 const PEAK = profile(PEAK_HEIGHT_M);
 /** How deep the outflow is, run at its fastest: what the air coming down is spread through, metres. */
 const SPREAD_M = (OUTFLOW_DEPTH_M - GROUND_LAYER_M) / PEAK;
@@ -145,25 +146,39 @@ export interface OutflowField {
 }
 
 /**
+ * The grid the columns stand on, fixed to the ground: its corner nearest a
+ * place, and how far apart its columns are, degrees. A place a little way
+ * on has the same corner, and so the same columns.
+ */
+export function outflowGrid(lon: number, lat: number): { lon: number; lat: number; lonStep: number; latStep: number } {
+  const perDegree = 111_195;
+  const latStep = COLUMN_SPACING_M / perDegree;
+  const cornerLat = Math.round(lat / latStep) * latStep;
+  const lonStep = COLUMN_SPACING_M / (perDegree * Math.cos((cornerLat * Math.PI) / 180));
+  return { lon: Math.round(lon / lonStep) * lonStep, lat: cornerLat, lonStep, latStep };
+}
+
+/**
  * Read the columns round a place: on a grid fixed to the ground (so moving
  * on reads the same columns again, not new ones half a step over), with the
  * aircraft near its middle. `echo` is the radar's reflectivity at a place
  * and height over the sea, `ground` how high the ground is at a place,
  * metres. So a column is the same column whenever it is read, from wherever.
- * Null where no column brings anything down.
+ * Null where no column brings anything down. `out` is how many columns out
+ * from the middle are read each way: what an aircraft flies in is made
+ * within the usual few, and a look at a whole storm's (outflowView.ts) reads
+ * the same columns and more round them; and `rows` which rows of them, from
+ * the southernmost up, for a reading taken a few rows at a time: all of
+ * them where not said.
  */
 export function readOutflow(
   echo: (lon: number, lat: number, altitude: number) => number | null, ground: (lon: number, lat: number) => number | null,
-  lon: number, lat: number,
+  lon: number, lat: number, out = COLUMNS_OUT, rows: readonly [number, number] = [-out, out],
 ): OutflowField | null {
-  const perDegree = 111_195;
-  const latStep = COLUMN_SPACING_M / perDegree;
-  const cornerLat = Math.round(lat / latStep) * latStep;
-  const lonStep = COLUMN_SPACING_M / (perDegree * Math.cos((cornerLat * Math.PI) / 180));
-  const cornerLon = Math.round(lon / lonStep) * lonStep;
+  const { lon: cornerLon, lat: cornerLat, lonStep, latStep } = outflowGrid(lon, lat);
   const found: number[] = [];
-  for (let row = -COLUMNS_OUT; row <= COLUMNS_OUT; row++) {
-    for (let col = -COLUMNS_OUT; col <= COLUMNS_OUT; col++) {
+  for (let row = Math.max(rows[0], -out); row <= Math.min(rows[1], out); row++) {
+    for (let col = -out; col <= out; col++) {
       const [at, on] = [cornerLon + col * lonStep, cornerLat + row * latStep];
       const floor = Math.max(ground(at, on) ?? 0, 0);
       const down = columnDown(Array.from({ length: COLUMN_SAMPLES }, (_, i) => echo(at, on, floor + (i + 0.5) * COLUMN_STEP_M)));
@@ -179,17 +194,34 @@ export type OutflowAir = readonly [number, number, number];
 export const STILL_OUTFLOW: OutflowAir = [0, 0, 0];
 
 /**
- * The outflow at a place and a height over the ground. Each column's air
- * comes down over about its own square and goes out round it, slower the
- * further it has spread; summed over the columns and held to
- * `OUTFLOW_MOST`. It ends at the front, `FRONT_M` beyond the nearest
- * column, and what it brings there goes up.
+ * The outflow over a place, whatever the height: m/s to the east and to the
+ * north where it is fastest (`outflowShare` of it at a height), and the
+ * air's rise where none of it has turned yet (`downShare` of it at a
+ * height), under 0 where it comes down; and how far off the nearest column
+ * is, metres, which is what the front is measured from: endless where none
+ * is near enough to add anything, which is well past the front.
  */
-export function outflowAt(field: OutflowField | null, lon: number, lat: number, height: number): OutflowAir {
-  if (!field || !Number.isFinite(height) || height >= OUTFLOW_TOP_M[1]) return STILL_OUTFLOW;
-  const [x, y] = offsetM(field.lon, field.lat, lon, lat);
+export interface OutflowOver {
+  east: number;
+  north: number;
+  up: number;
+  nearest: number;
+}
+
+const NOTHING_OVER: OutflowOver = { east: 0, north: 0, up: 0, nearest: Infinity };
+
+/**
+ * The outflow over a place `x` metres east and `y` north of the field's own
+ * corner. Each column's air comes down over about its own square and goes
+ * out round it, slower the further it has spread; summed over the columns
+ * and held to `OUTFLOW_MOST`. It ends at the front, `FRONT_M` beyond the
+ * nearest column, and what it brings there goes up.
+ */
+export function outflowOver(field: OutflowField | null, x: number, y: number): OutflowOver {
+  if (!field) return NOTHING_OVER;
   const { columns } = field;
   const a2 = COLUMN_SPACING_M * COLUMN_SPACING_M;
+  const reach = COLUMN_REACH_M[1];
   let east = 0;
   let north = 0;
   let down = 0;
@@ -197,13 +229,15 @@ export function outflowAt(field: OutflowField | null, lon: number, lat: number, 
   for (let i = 0; i < columns.length; i += 3) {
     const dx = x - columns[i];
     const dy = y - columns[i + 1];
+    // Further off than a column's air is followed, which is further than the front: it adds nothing here, and is not the nearest that matters.
+    if (dx >= reach || dx <= -reach || dy >= reach || dy <= -reach) continue;
     const r = Math.max(Math.hypot(dx, dy), 1);
     nearest = Math.min(nearest, r);
-    if (r >= COLUMN_REACH_M[1]) continue;
+    if (r >= reach) continue;
     // The air coming down, m^3 a second; and how much of it has turned out by this far.
     const flux = columns[i + 2] * a2;
     const inner = Math.exp(-(r * r) / a2);
-    const out = (flux * (1 - inner) * (1 - smoothstep(COLUMN_REACH_M[0], COLUMN_REACH_M[1], r))) / (2 * Math.PI * r * SPREAD_M);
+    const out = (flux * (1 - inner) * (1 - smoothstep(COLUMN_REACH_M[0], reach, r))) / (2 * Math.PI * r * SPREAD_M);
     east += (out * dx) / r;
     north += (out * dy) / r;
     // What comes down over the column's square: as much as turns out round it.
@@ -215,9 +249,17 @@ export function outflowAt(field: OutflowField | null, lon: number, lat: number, 
   const t = (nearest - (FRONT_M - FRONT_BAND_M / 2)) / FRONT_BAND_M;
   const kept = t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * (3 - 2 * t);
   const ending = t <= 0 || t >= 1 ? 0 : (6 * t * (1 - t)) / FRONT_BAND_M;
-  const along = raw > 0 ? (outflowShare(height) * kept * speed) / raw : 0;
-  const up = (speed * SPREAD_M * ending - down) * downShare(height);
-  return [east * along, north * along, up];
+  const along = raw > 0 ? (kept * speed) / raw : 0;
+  return { east: east * along, north: north * along, up: speed * SPREAD_M * ending - down, nearest };
+}
+
+/** The outflow at a place and a height over the ground (`outflowOver`, at that height). */
+export function outflowAt(field: OutflowField | null, lon: number, lat: number, height: number): OutflowAir {
+  if (!field || !Number.isFinite(height) || height >= OUTFLOW_TOP_M[1]) return STILL_OUTFLOW;
+  const [x, y] = offsetM(field.lon, field.lat, lon, lat);
+  const over = outflowOver(field, x, y);
+  const share = outflowShare(height);
+  return [over.east * share, over.north * share, over.up * downShare(height)];
 }
 
 /* ---- The windshear warning ---- */

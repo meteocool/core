@@ -116,7 +116,7 @@ const MARKS = Array.from({ length: MARKS_SHOWN }, (_unused, index) => index);
  * horizon, and under a finger the controls.
  */
 const KEEP_CLEAR = [
-  ".readouts > div", ".corner > *", ".muted", ".inspect", ".bubble-set", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
+  ".readouts > div", ".corner > *", ".muted", ".inspect", ".bubble-set", ".outflow-set", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
   ":scope > .flight-minimap", ":scope > .flight-horizon", ":scope > .flight-profile", ".touch .left > *", ".touch .stick", ".touch .strip", ".touch .handle", ".touch .said",
 ].join(", ");
 let marks: Array<HTMLElement | null> = MARKS.map(() => null);
@@ -1066,6 +1066,23 @@ const WARNINGS = {
       <CloseDisc label={$_("studio.flight.bubble.close")} on:click={() => pilot.bubble(false)} />
     </div>
   {/if}
+  {#if status.outflow && !clean && !$touchControls && !status.landing}
+    <!-- A storm's downburst and gust front drawn (lib/studio/flight/outflowView.ts): what each colour is, and how fast the air goes. Under a finger, the strip's key. -->
+    <div class="outflow-set glass glass-pill" class:over-bubble={status.bubble} role="group" aria-label={$_("studio.flight.outflow.title")}>
+      <b>{$_("studio.flight.outflow.title")}</b>
+      {#if status.outflow.down > 0 || status.outflow.out > 0}
+        <span class="sort"><i class="falling"></i>{$_("studio.flight.outflow.falling")} <output>{status.outflow.down} m/s</output></span>
+        <span class="sort"><i class="spreading"></i>{$_("studio.flight.outflow.spreading")} <output>{status.outflow.out} m/s</output></span>
+        <span class="sort"><i class="rising"></i>{$_("studio.flight.outflow.front")}</span>
+      {:else}
+        <span class="none" role="status">{$_("studio.flight.outflow.none")}</span>
+      {/if}
+      {#if !status.outflow.felt}
+        <span class="costs">{$_("studio.flight.outflow.not_felt")}</span>
+      {/if}
+      <CloseDisc label={$_("studio.flight.outflow.close")} on:click={() => pilot.outflow(false)} />
+    </div>
+  {/if}
   {#if status.recording}
     <span class="rec" aria-hidden="true">REC</span>
   {/if}
@@ -1731,6 +1748,40 @@ const WARNINGS = {
   @container mc-frame (max-width: 900px) {
     .flight-deck > .bubble-set { bottom: 252px; }
     .bubble-set .costs { display: none; }
+  }
+  /* What a storm's outflow is drawn in: where the bubble's bar is, and over it while that is up too. */
+  .flight-deck > .outflow-set {
+    position: absolute;
+    left: 50%;
+    bottom: 160px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 8px 6px 14px;
+    color: var(--mc-text);
+    font: 600 13px/1.2 var(--mc-font);
+    white-space: nowrap;
+    transform: translateX(-50%);
+    pointer-events: auto;
+  }
+  .flight-deck > .outflow-set.over-bubble { bottom: 212px; }
+  .flight-deck > .outflow-set :global(*) { pointer-events: auto; }
+  .outflow-set .sort { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+  .outflow-set output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .outflow-set .none, .outflow-set .costs { color: var(--mc-text-2); font-weight: 500; }
+  /* The colours it is drawn in (layers/weatherPass.ts). */
+  .outflow-set i { flex: none; width: 18px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
+  .outflow-set i.falling { background: #4da8ff; }
+  .outflow-set i.spreading { background: #b8fff0; }
+  .outflow-set i.rising { background: #ffa838; }
+  /* A window not wide enough for it beside the scope has what it says of the hazards on a line of its own. */
+  @container mc-frame (max-width: 1100px) {
+    .flight-deck > .outflow-set { flex-wrap: wrap; justify-content: center; row-gap: 4px; border-radius: 20px; }
+    .outflow-set .costs { order: 9; flex-basis: 100%; text-align: center; }
+  }
+  @container mc-frame (max-width: 900px) {
+    .flight-deck > .outflow-set { bottom: 252px; }
+    .flight-deck > .outflow-set.over-bubble { bottom: 304px; }
   }
   /* Under the chooser while the storm is coloured by its wind: the palette, and whose wind it is. */
   .wind-says {

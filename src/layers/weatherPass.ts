@@ -31,6 +31,9 @@
  * And the film of a bubble of clear air a flight has put up round its
  * aircraft (lib/studio/flight/bubble.ts), over the world and under all of
  * the above: see `FILM_FRAGMENT`.
+ *
+ * And a storm's downburst and gust front, where a flight looks at them
+ * (lib/studio/flight/outflowView.ts): see `OUTFLOW_STREAK_VERTEX`.
  */
 import { perspective } from "../lib/studio/flight/view";
 import type { Vec3 } from "../lib/studio/flight/view";
@@ -39,6 +42,9 @@ import { BEAM_GLSL, CLOUD_FLASHES } from "../lib/studio/flight/aircraftLights";
 import type { LampsInCloud } from "../lib/studio/flight/aircraftLights";
 import { bubbleFromOutside } from "../lib/studio/flight/bubble";
 import type { BubbleNow } from "../lib/studio/flight/bubble";
+import { FRONT_M } from "../lib/studio/flight/outflow";
+import { CORE_EDGE_M, GROUND_FLOATS, RING_M, STREAK_FLOATS, STREAK_LIFE_S, STREAK_S } from "../lib/studio/flight/outflowView";
+import type { OutflowDrawn, OutflowNow } from "../lib/studio/flight/outflowView";
 import { makeSoftPicture } from "./softPicture";
 import { VERTICAL_SCALE } from "./terrain";
 
@@ -122,6 +128,8 @@ export interface WeatherView {
   lamps?: LampsInCloud;
   /** A bubble of clear air round the aircraft (lib/studio/flight/bubble.ts), as it is now; none where not said. */
   bubble?: BubbleNow | null;
+  /** A storm's downburst and gust front looked at (lib/studio/flight/outflowView.ts), as they are now; none where not said. */
+  outflow?: OutflowNow | null;
 }
 
 /**
@@ -633,6 +641,184 @@ void main() {
   colour = vec4(light, min(0.45 * (lines + film) + 0.1 * rim + 0.3 * (rain + hail) + 0.5 * struck, 0.9)) * there;
 }`;
 
+/*
+ * A storm's downburst and its gust front, looked at
+ * (lib/studio/flight/outflowView.ts): air, which has nothing to show of
+ * itself, drawn where the flight's own model of it (outflow.ts) has it.
+ *
+ * - Streaks, each a place and the air there: carried along that air's way
+ *   for their life and begun again, a bright head with a tail fading behind
+ *   it as long as the air goes in `STREAK_S` seconds, so which way and how
+ *   fast is seen even in a frame that stands still. Cold blue where the air
+ *   comes down under the rain, pale where it runs out along the ground,
+ *   amber where it goes up at the front.
+ * - The ground under them, as far as the front: rings of equal distance
+ *   from the rain running out over it at the outflow's speed, each a sharp
+ *   edge with its wake behind, as bright as the outflow is fast there; a
+ *   blue patch where the air comes down; and the front itself, an amber
+ *   line all the way round with a glow over the band the air rises in, and
+ *   standing on the line a wall as deep as the outflow, fading upwards: what
+ *   an aircraft low down flies through where its headwind sets in or goes.
+ *
+ * Both in places east and north of the columns' own corner and over the
+ * sea, turned into the aircraft's frame here: so what is made once for a
+ * set of columns is drawn from wherever the aircraft has got to. No depth:
+ * it is seen through the storm it is under, which is what looking at it is
+ * for; cloud round the eye hides what is far of it.
+ */
+const OUTFLOW_PLACE_GLSL = `
+uniform mat4 uModelView;
+uniform mat4 uProjection;
+// North, east and down in the aircraft's frame; and the aircraft, east and north of the corner and over the sea.
+uniform vec3 uNorth;
+uniform vec3 uEast;
+uniform vec3 uDown;
+uniform vec3 uCraft;
+uniform float uTall;
+vec3 seen(vec3 place) {
+  vec3 from = place - uCraft;
+  return (uModelView * vec4(uEast * from.x + uNorth * from.y - uDown * (from.z * uTall), 1.0)).xyz;
+}`;
+
+const OUTFLOW_COLOURS_GLSL = `
+const vec3 FALLING = vec3(0.3, 0.66, 1.0);
+const vec3 SPREADING = vec3(0.72, 1.0, 0.94);
+const vec3 RISING = vec3(1.0, 0.66, 0.22);`;
+
+const OUTFLOW_STREAK_VERTEX = `#version 300 es
+layout(location = 0) in vec3 aHome;
+layout(location = 1) in vec3 aAir;
+layout(location = 2) in float aNumber;
+${OUTFLOW_PLACE_GLSL}
+// How far through their lives the streaks are, 0 to 1; and how thick the cloud round the eye is.
+uniform float uLife;
+uniform float uVeil;
+out float vAlong;
+out float vAcross;
+out float vFade;
+out float vRise;
+void main() {
+  int corner = gl_VertexID % 6;
+  float along = (corner == 1 || corner == 2 || corner == 4) ? 1.0 : 0.0;
+  float across = (corner == 2 || corner == 4 || corner == 5) ? 1.0 : -1.0;
+  float life = fract(uLife + aNumber);
+  vec3 head = aHome + aAir * (${STREAK_LIFE_S.toFixed(1)} * (life - 0.5));
+  vec3 from = seen(head - aAir * ${STREAK_S.toFixed(1)});
+  vec3 to = seen(head);
+  vec3 at = mix(from, to, along);
+  float far = max(-at.z, 0.0);
+  // Across the streak and facing the eye; no thinner than a pixel or two is at that distance.
+  vec3 side = normalize(cross(to - from, at) + vec3(1e-6, 0.0, 0.0));
+  at += side * across * max(1.5, far * 0.0018);
+  float speed = length(aAir);
+  // Fainter where the air is slow; faded in and out of its life, right in front of the eye, and into the cloud round it.
+  vFade = (0.35 + 0.65 * smoothstep(1.0, 9.0, speed)) * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.85, 1.0, life))
+    * smoothstep(8.0, 40.0, far) * exp(-uVeil * far / 2500.0);
+  vAlong = along;
+  vAcross = across;
+  vRise = aAir.z / max(speed, 1e-3);
+  gl_Position = uProjection * vec4(at, 1.0);
+}`;
+
+const OUTFLOW_STREAK_FRAGMENT = `#version 300 es
+precision highp float;
+in float vAlong;
+in float vAcross;
+in float vFade;
+in float vRise;
+uniform float uShown;
+uniform float uSky;
+out vec4 colour;
+${OUTFLOW_COLOURS_GLSL}
+void main() {
+  vec3 tint = mix(SPREADING, vRise > 0.0 ? RISING : FALLING, smoothstep(0.2, 0.7, abs(vRise)));
+  float k = min(vAlong * sqrt(vAlong) * (1.0 - vAcross * vAcross) * vFade * uShown, 1.0);
+  // Laid over what is there, not added to it: against white cloud added light would not show.
+  colour = vec4(tint * mix(0.8, 1.0, uSky) * k, k);
+}`;
+
+const OUTFLOW_GROUND_VERTEX = `#version 300 es
+layout(location = 0) in vec3 aAt;
+layout(location = 1) in vec3 aFlow;
+layout(location = 2) in float aWall;
+// Where the columns of rain nearest its square's corners stand, east and north of the field's corner, metres: two and two.
+layout(location = 3) in vec4 aNearA;
+layout(location = 4) in vec4 aNearB;
+// How far it is known, 0 to 1: not at all where rain that was not read could be nearer than any that was.
+layout(location = 5) in float aKnown;
+${OUTFLOW_PLACE_GLSL}
+out vec3 vFlow;
+out float vWall;
+out float vKnown;
+out float vFar;
+out vec2 vPlace;
+flat out vec4 vNearA;
+flat out vec4 vNearB;
+void main() {
+  // A little over the ground it is drawn on.
+  vec3 at = seen(aAt + vec3(0.0, 0.0, 4.0));
+  vFlow = aFlow;
+  vWall = aWall;
+  vKnown = aKnown;
+  vPlace = aAt.xy;
+  vNearA = aNearA;
+  vNearB = aNearB;
+  vFar = length(at);
+  gl_Position = uProjection * vec4(at, 1.0);
+}`;
+
+const OUTFLOW_GROUND_FRAGMENT = `#version 300 es
+precision highp float;
+// How far the nearest column of rain is, metres; how fast the outflow runs, m/s; and how fast the air goes up, down under 0.
+in vec3 vFlow;
+// 0 on the ground; on the front's wall, 1 at its foot to 2 at its top.
+in float vWall;
+in float vKnown;
+in float vFar;
+// Where it is, east and north of the field's corner, metres; and where the columns nearest its square's corners stand.
+in vec2 vPlace;
+flat in vec4 vNearA;
+flat in vec4 vNearB;
+// How far the rings have run, metres.
+uniform float uRun;
+uniform float uShown;
+uniform float uSky;
+uniform float uVeil;
+out vec4 colour;
+${OUTFLOW_COLOURS_GLSL}
+void main() {
+  float shown = uShown * vKnown * exp(-uVeil * vFar / 2500.0);
+  if (vWall > 0.5) {
+    // The front's wall: most at its foot, gone at its top, as strong as the air there rises, and thin close by, where it would be all there is to see.
+    float up = 2.0 - vWall;
+    float wall = up * smoothstep(0.2, 1.5, vFlow.z) * smoothstep(100.0, 800.0, vFar);
+    colour = vec4(RISING * mix(0.8, 1.0, uSky) * 0.5 * wall, 0.35 * wall) * shown;
+    return;
+  }
+  // How far the nearest column is, here and not as between the corners: round each column, as the air goes out from it.
+  vec4 east = vec4(vNearA.xz, vNearB.xz) - vPlace.x;
+  vec4 north = vec4(vNearA.yw, vNearB.yw) - vPlace.y;
+  vec4 apart = east * east + north * north;
+  float nearest = sqrt(min(min(apart.x, apart.y), min(apart.z, apart.w)));
+  // Rings running out from the rain's edge: a sharp edge ahead and a wake behind it; far off, where they are closer than pixels, what they come to.
+  // Under the rain itself, where every place is near a column, there are none: the distance there is the grid's, not the storm's.
+  float beyond = max(nearest - ${CORE_EDGE_M.toFixed(1)}, 0.0);
+  float phase = (beyond - uRun) / ${RING_M.toFixed(1)};
+  float wide = fwidth(phase);
+  float f = fract(phase);
+  float ring = f * f * f * (1.0 - smoothstep(1.0 - 1.5 * wide, 1.0, f));
+  ring = mix(ring, 0.25, smoothstep(0.2, 0.6, wide));
+  float running = smoothstep(1.0, 8.0, vFlow.y) * (0.1 + 0.9 * ring) * smoothstep(0.0, 120.0, beyond);
+  // The front: where the air goes up, and a line where the outflow ends.
+  float rising = smoothstep(0.0, 4.0, vFlow.z);
+  float thin = max(1.5 * fwidth(nearest), 30.0);
+  float line = (1.0 - smoothstep(0.5 * thin, thin, abs(nearest - ${FRONT_M.toFixed(1)}))) * smoothstep(0.2, 1.5, vFlow.z);
+  float falling = smoothstep(0.5, 9.0, -vFlow.z);
+  vec3 light = SPREADING * 0.9 * running + RISING * (0.5 * rising + line) + FALLING * 0.4 * falling;
+  float over = min(0.55 * running + 0.35 * rising + 0.9 * line + 0.3 * falling, 1.0);
+  colour = vec4(light * mix(0.8, 1.0, uSky), over) * shown;
+}`;
+
 /** What a bright flash leaves on the eye: a dark blotch with a faint violet rim, where it was looked at. */
 const AFTERIMAGE_FRAGMENT = `#version 300 es
 precision highp float;
@@ -696,6 +882,11 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
   let glow: WebGLProgram | null = null;
   /* And a bubble's film only by a flight that puts one up. */
   let film: WebGLProgram | false | null = null;
+  /* And a storm's outflow only by a flight that looks at one: its programs, and what was last made to draw, as the card holds it. */
+  let flow: {
+    streak: WebGLProgram; ground: WebGLProgram; streaks: WebGLVertexArrayObject; grounds: WebGLVertexArrayObject; buffers: WebGLBuffer[];
+  } | false | null = null;
+  let flowHeld: OutflowDrawn | null = null;
   const soft = makeSoftPicture(gl, PATCHES_SHARE);
   const flashAt = new Float32Array(CLOUD_FLASHES * 3);
   const flashColour = new Float32Array(CLOUD_FLASHES * 3);
@@ -818,6 +1009,70 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
+  /** A storm's downburst and gust front (OUTFLOW_STREAK_VERTEX): the ground under it first, then the streaks over that. */
+  const outflowSeen = (view: WeatherView, outflow: OutflowNow, modelView: Float32Array, projection: Float32Array) => {
+    if (flow === null) {
+      try {
+        const [streak, ground] = [compile(gl, OUTFLOW_STREAK_VERTEX, OUTFLOW_STREAK_FRAGMENT), compile(gl, OUTFLOW_GROUND_VERTEX, OUTFLOW_GROUND_FRAGMENT)];
+        const [streaks, grounds] = [gl.createVertexArray()!, gl.createVertexArray()!];
+        const buffers = [gl.createBuffer()!, gl.createBuffer()!];
+        // A streak is six corners of one place and its air; the ground, three places to a triangle.
+        gl.bindVertexArray(streaks);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]);
+        for (const [location, size, offset] of [[0, 3, 0], [1, 3, 3], [2, 1, 6]] as const) {
+          gl.enableVertexAttribArray(location);
+          gl.vertexAttribPointer(location, size, gl.FLOAT, false, STREAK_FLOATS * 4, offset * 4);
+          gl.vertexAttribDivisor(location, 1);
+        }
+        gl.bindVertexArray(grounds);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers[1]);
+        for (const [location, size, offset] of [[0, 3, 0], [1, 3, 3], [2, 1, 6], [3, 4, 7], [4, 4, 11], [5, 1, 15]] as const) {
+          gl.enableVertexAttribArray(location);
+          gl.vertexAttribPointer(location, size, gl.FLOAT, false, GROUND_FLOATS * 4, offset * 4);
+        }
+        flow = { streak, ground, streaks, grounds, buffers };
+      } catch (error) {
+        // The flight goes on without the look at it.
+        console.warn("The outflow's streaks would not compile", error);
+        flow = false;
+      }
+    }
+    if (!flow) return;
+    const { drawn } = outflow;
+    if (flowHeld !== drawn) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, flow.buffers[0]);
+      gl.bufferData(gl.ARRAY_BUFFER, drawn.streaks, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, flow.buffers[1]);
+      gl.bufferData(gl.ARRAY_BUFFER, drawn.ground, gl.DYNAMIC_DRAW);
+      flowHeld = drawn;
+    }
+    const veil = boltVeil(view.veil, view.rain, view.hail);
+    const sky = Math.min(Math.max(view.sky ?? 1, 0), 1);
+    for (const program of [flow.ground, flow.streak]) {
+      gl.useProgram(program);
+      gl.uniformMatrix4fv(uniform(program, "uModelView"), false, modelView);
+      gl.uniformMatrix4fv(uniform(program, "uProjection"), false, projection);
+      gl.uniform3f(uniform(program, "uNorth"), ...outflow.level[0]);
+      gl.uniform3f(uniform(program, "uEast"), ...outflow.level[1]);
+      gl.uniform3f(uniform(program, "uDown"), ...outflow.level[2]);
+      gl.uniform3f(uniform(program, "uCraft"), ...outflow.craft);
+      gl.uniform1f(uniform(program, "uTall"), VERTICAL_SCALE);
+      gl.uniform1f(uniform(program, "uShown"), outflow.shown);
+      gl.uniform1f(uniform(program, "uSky"), sky);
+      gl.uniform1f(uniform(program, "uVeil"), veil);
+      if (program === flow.ground) {
+        gl.uniform1f(uniform(program, "uRun"), outflow.run);
+        gl.bindVertexArray(flow.grounds);
+        gl.drawArrays(gl.TRIANGLES, 0, drawn.ground.length / GROUND_FLOATS);
+      } else {
+        gl.uniform1f(uniform(program, "uLife"), outflow.life);
+        gl.bindVertexArray(flow.streaks);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, drawn.streaks.length / STREAK_FLOATS);
+      }
+    }
+    gl.bindVertexArray(empty);
+  };
+
   /** What goes past the eye: shreds of cloud, and rain, ice and hail in streaks; behind what stands there, where `depth`. */
   const goingPast = (view: WeatherView, modelView: Float32Array, projection: Float32Array, depth = false) => {
     gl.bindVertexArray(empty);
@@ -861,7 +1116,8 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
       const shining = view.lamps && (view.lamps.flashes.length > 0 || Math.max(...view.lamps.beam.colour) > 0.001);
       const lamps = shining && thick > 1e-4 ? view.lamps! : null;
       const bubble = view.bubble && view.bubble.radius > 0 ? view.bubble : null;
-      if (!past && !lit.length && view.veil <= 0.003 && view.flash <= 0.003 && !trailing && !lamps && !bubble) return;
+      const outflow = view.outflow && view.outflow.shown > 0 ? view.outflow : null;
+      if (!past && !lit.length && view.veil <= 0.003 && view.flash <= 0.003 && !trailing && !lamps && !bubble && !outflow) return;
       const aspect = begin();
       const modelView = new Float32Array(view.modelView);
       const projection = new Float32Array(perspective(view.fov, aspect, 0.3, 60_000));
@@ -890,6 +1146,8 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
         gl.uniform4f(uniform(wash, "uColour"), colour[0] * strength, colour[1] * strength, colour[2] * strength, strength);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
+      // A storm's outflow, looked at: over the cloud round the eye, which a look goes through as far as it is near.
+      if (outflow) outflowSeen(view, outflow, modelView, projection);
       // Lightning over the cloud round the eye, which hides it as far as it is thick, and behind the rain it lights.
       if (lit.length) {
         const strips = boltStrips(lit);
@@ -952,8 +1210,17 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
 
     dispose() {
       for (const program of [streak, wisp, bolt, wash, blotch, trail, glow, film]) if (program) gl.deleteProgram(program);
+      if (flow) {
+        gl.deleteProgram(flow.streak);
+        gl.deleteProgram(flow.ground);
+        gl.deleteVertexArray(flow.streaks);
+        gl.deleteVertexArray(flow.grounds);
+        flow.buffers.forEach((buffer) => gl.deleteBuffer(buffer));
+      }
       glow = null;
       film = null;
+      flow = null;
+      flowHeld = null;
       soft.dispose();
       gl.deleteVertexArray(empty);
       gl.deleteVertexArray(boltArray);

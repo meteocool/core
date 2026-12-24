@@ -310,6 +310,15 @@
       "typical": "typische scan, de elevaties van deze radar staan niet in de lijst",
       "none": "Er is geen radar bekend die deze bui heeft gezien"
     },
+    "outflow": {
+      "title": "Valwind",
+      "falling": "Dalende lucht",
+      "spreading": "Uitstroming",
+      "front": "Windstotenfront",
+      "none": "Geen in de buurt",
+      "not_felt": "Niet voelbaar: ‘Gevaren van buien’ staat uit",
+      "close": "Valwind verbergen"
+    },
     "model_credit": {
       "a320": "Vliegtuig: “Airbus A320 Lufthansa With cockpit interior” van izcyk, CC BY 4.0, aangepast",
       "flyer": "Vliegtuig: “1903 Wright Flyer”, Smithsonian Institution, CC0, aangepast"
@@ -503,6 +512,7 @@
       "tilts": "De bui vanaf een van zijn radars, elevatie voor elevatie · daar: [ ] lagere / hogere elevatie, , . de andere radars van de bui",
       "bubble": "Bel van heldere lucht rond het vliegtuig: houdt hagel en bliksem tegen, en de vlucht levert geen punten meer op",
       "bubble_size": "Bel kleiner / groter",
+      "outflow": "Valwind en windstotenfront van een bui tonen: lucht die onder de regen valt, over de grond uitstroomt en bij het front opstijgt",
       "record": "Video opnemen / stoppen",
       "pause": "Pauze",
       "mute": "Muziek uit / aan",
@@ -639,6 +649,7 @@
       "bubble": "Bel",
       "bubble_size": "Grootte",
       "tilts": "Bundel",
+      "outflow": "Vlagen",
       "sound": "Muziek",
       "tilt": "Kantelen",
       "tilt_title": "Vlieg door je telefoon te kantelen. Zoals je hem nu vasthoudt, geldt als recht.",

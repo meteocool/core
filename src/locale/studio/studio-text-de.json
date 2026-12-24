@@ -310,6 +310,15 @@
       "typical": "typischer Scan, die Elevationen dieses Radars sind nicht gelistet",
       "none": "Kein Radar ist bekannt, das dieses Gewitter gesehen hat"
     },
+    "outflow": {
+      "title": "Fallböe",
+      "falling": "Fallende Luft",
+      "spreading": "Ausströmen",
+      "front": "Böenfront",
+      "none": "Keine in der Nähe",
+      "not_felt": "Nicht spürbar: „Gewittergefahren“ ist aus",
+      "close": "Fallböe ausblenden"
+    },
     "model_credit": {
       "a320": "Flugzeug: „Airbus A320 Lufthansa With cockpit interior“ von izcyk, CC BY 4.0, verändert",
       "flyer": "Flugzeug: „1903 Wright Flyer“, Smithsonian Institution, CC0, verändert"
@@ -503,6 +512,7 @@
       "tilts": "Das Gewitter von einem seiner Radare aus, Elevation für Elevation · dort: [ ] Elevation tiefer / höher, , . die anderen Radare des Gewitters",
       "bubble": "Blase aus klarer Luft um das Flugzeug: hält Hagel und Blitze ab, der Flug wird nicht mehr gewertet",
       "bubble_size": "Blase verkleinern / vergrößern",
+      "outflow": "Fallböe und Böenfront eines Gewitters zeigen: Luft, die unter dem Regen fällt, am Boden ausströmt und an der Front aufsteigt",
       "record": "Video aufnehmen / stoppen",
       "pause": "Pause",
       "mute": "Musik aus / an",
@@ -639,6 +649,7 @@
       "bubble": "Blase",
       "bubble_size": "Größe",
       "tilts": "Strahl",
+      "outflow": "Böen",
       "sound": "Musik",
       "tilt": "Neigen",
       "tilt_title": "Flieg, indem du dein Handy neigst. Wie du es jetzt hältst, gilt als waagerecht.",

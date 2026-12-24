@@ -310,6 +310,15 @@
       "typical": "typowy skan, elewacje tego radaru nie są podane",
       "none": "Nie jest znany żaden radar, który widział tę burzę"
     },
+    "outflow": {
+      "title": "Prąd zstępujący",
+      "falling": "Opadające powietrze",
+      "spreading": "Wypływ",
+      "front": "Front szkwałowy",
+      "none": "Brak w pobliżu",
+      "not_felt": "Nieodczuwalne: „Zagrożenia w burzy” jest wyłączone",
+      "close": "Ukryj prąd zstępujący"
+    },
     "model_credit": {
       "a320": "Samolot: „Airbus A320 Lufthansa With cockpit interior”, autor izcyk, CC BY 4.0, zmodyfikowany",
       "flyer": "Samolot: „1903 Wright Flyer”, Smithsonian Institution, CC0, zmodyfikowany"
@@ -503,6 +512,7 @@
       "tilts": "Burza z jednego z jej radarów, elewacja po elewacji · tam: [ ] niższa / wyższa elewacja, , . pozostałe radary burzy",
       "bubble": "Bańka czystego powietrza wokół samolotu: chroni przed gradem i piorunami, lot nie zdobywa już punktów",
       "bubble_size": "Zmniejsz / powiększ bańkę",
+      "outflow": "Pokaż prąd zstępujący i front szkwałowy burzy: powietrze, które opada pod deszczem, rozpływa się przy ziemi i wznosi się na froncie",
       "record": "Nagraj wideo / zatrzymaj",
       "pause": "Pauza",
       "mute": "Muzyka wył. / wł.",
@@ -639,6 +649,7 @@
       "bubble": "Bańka",
       "bubble_size": "Rozmiar",
       "tilts": "Wiązka",
+      "outflow": "Porywy",
       "sound": "Muzyka",
       "tilt": "Przechył",
       "tilt_title": "Steruj, przechylając telefon. To, jak trzymasz go teraz, oznacza poziom.",

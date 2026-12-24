@@ -49,6 +49,7 @@ import { faPause } from "@fortawesome/free-solid-svg-icons/faPause";
 import { faPlay } from "@fortawesome/free-solid-svg-icons/faPlay";
 import { faRotate } from "@fortawesome/free-solid-svg-icons/faRotate";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
+import { faArrowsDownToLine } from "@fortawesome/free-solid-svg-icons/faArrowsDownToLine";
 import { faSatelliteDish } from "@fortawesome/free-solid-svg-icons/faSatelliteDish";
 import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved";
 import { faUpRightAndDownLeftFromCenter } from "@fortawesome/free-solid-svg-icons/faUpRightAndDownLeftFromCenter";
@@ -633,6 +634,11 @@ onDestroy(() => {
                 <Icon icon={faUpRightAndDownLeftFromCenter} /><span>{bubbleSaid(status.bubble.radius)}</span>
               </button>
             {/if}
+            <!-- A storm's downburst and gust front, drawn (lib/studio/flight/outflowView.ts). -->
+            <button type="button" class="key" class:lit={status.outflow !== null} tabindex="-1" aria-pressed={status.outflow !== null}
+              title={$_("studio.flight.keys.outflow")} on:click={act("outflow")}>
+              <Icon icon={faArrowsDownToLine} /><span>{$_("studio.flight.touch.outflow")}</span>
+            </button>
             <button type="button" class="key" class:lit={tilting} tabindex="-1" aria-pressed={tilting}
               title={$_("studio.flight.touch.tilt_title")} on:click={toggleTilt}>
               <Icon icon={faMobileScreen} /><span>{$_("studio.flight.touch.tilt")}</span>

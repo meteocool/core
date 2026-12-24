@@ -310,6 +310,15 @@
       "typical": "tyypillinen mittausohjelma, tämän tutkan korkeuskulmia ei ole lueteltu",
       "none": "Tiedossa ei ole tutkaa, joka olisi nähnyt tämän ukkospilven"
     },
+    "outflow": {
+      "title": "Syöksyvirtaus",
+      "falling": "Laskeva ilma",
+      "spreading": "Ulosvirtaus",
+      "front": "Puuskarintama",
+      "none": "Ei lähellä",
+      "not_felt": "Ei tunnu: ”Ukkosen vaarat” on pois päältä",
+      "close": "Piilota syöksyvirtaus"
+    },
     "model_credit": {
       "a320": "Lentokone: ”Airbus A320 Lufthansa With cockpit interior”, tekijä izcyk, CC BY 4.0, muokattu",
       "flyer": "Lentokone: ”1903 Wright Flyer”, Smithsonian Institution, CC0, muokattu"
@@ -503,6 +512,7 @@
       "tilts": "Ukkospilvi yhdeltä sen tutkista, korkeuskulma kerrallaan · siellä: [ ] matalampi / korkeampi korkeuskulma, , . ukkospilven muut tutkat",
       "bubble": "Kirkkaan ilman kupla koneen ympärillä: pitää rakeet ja salamat loitolla, eikä lennosta saa enää pisteitä",
       "bubble_size": "Pienennä / suurenna kuplaa",
+      "outflow": "Näytä ukkosen syöksyvirtaus ja puuskarintama: ilma, joka laskee sateen alla, leviää maata pitkin ja nousee rintamalla",
       "record": "Tallenna video / lopeta",
       "pause": "Tauko",
       "mute": "Musiikki pois / päälle",
@@ -639,6 +649,7 @@
       "bubble": "Kupla",
       "bubble_size": "Koko",
       "tilts": "Keila",
+      "outflow": "Puuskat",
       "sound": "Musiikki",
       "tilt": "Kallistus",
       "tilt_title": "Lennä kallistamalla puhelinta. Se asento, jossa nyt pidät sitä, on vaakataso.",

@@ -310,6 +310,15 @@
       "typical": "dæmigerð skönnun, hæðarhorn þessarar ratsjár eru ekki skráð",
       "none": "Engin þekkt ratsjá hefur séð þetta þrumuveður"
     },
+    "outflow": {
+      "title": "Fallvindur",
+      "falling": "Fallandi loft",
+      "spreading": "Útstreymi",
+      "front": "Hviðuskil",
+      "none": "Enginn nálægt",
+      "not_felt": "Finnst ekki: „Hættur í þrumuveðri“ er slökkt",
+      "close": "Fela fallvindinn"
+    },
     "model_credit": {
       "a320": "Flugvél: „Airbus A320 Lufthansa With cockpit interior“ eftir izcyk, CC BY 4.0, breytt",
       "flyer": "Flugvél: „1903 Wright Flyer“, Smithsonian Institution, CC0, breytt"
@@ -503,6 +512,7 @@
       "tilts": "Þrumuveðrið frá einni af ratsjám þess, hæðarhorn fyrir hæðarhorn · þar: [ ] lægra / hærra hæðarhorn, , . aðrar ratsjár þrumuveðursins",
       "bubble": "Kúla af tæru lofti um flugvélina: heldur hagli og eldingum frá, og flugið gefur ekki fleiri stig",
       "bubble_size": "Minnka / stækka kúluna",
+      "outflow": "Sýna fallvind og hviðuskil þrumuveðurs: loft sem fellur undir regninu, streymir út með jörðu og rís við skilin",
       "record": "Taka upp myndband / stöðva",
       "pause": "Hlé",
       "mute": "Slökkva / kveikja á tónlist",
@@ -639,6 +649,7 @@
       "bubble": "Kúla",
       "bubble_size": "Stærð",
       "tilts": "Geisli",
+      "outflow": "Hviður",
       "sound": "Tónlist",
       "tilt": "Halla",
       "tilt_title": "Fljúgðu með því að halla símanum. Eins og þú heldur á honum núna telst lárétt.",

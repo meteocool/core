@@ -32,7 +32,9 @@ export type FlightAction =
   /** The bubble of clear air round the aircraft (bubble.ts) put up or taken down, made smaller or larger. */
   | "bubble" | "bubbleSmaller" | "bubbleLarger"
   /** The eye taken to a radar that saw the storm looked into, for its tilts one by one (tiltTour.ts), or back to the aircraft. */
-  | "tilts";
+  | "tilts"
+  /** A storm's downburst and gust front drawn, or no longer (outflowView.ts). */
+  | "outflow";
 
 const HELD: Record<string, true> = {
   KeyW: true, KeyS: true, KeyA: true, KeyD: true,
@@ -77,6 +79,8 @@ const ACTIONS: Record<string, FlightAction> = {
   NumpadAdd: "bubbleLarger",
   // Y beside T and U: the radar's own view of the storm, tilt by tilt.
   KeyY: "tilts",
+  // Z, the last of the letters left: the air a storm sends down and out, shown.
+  KeyZ: "outflow",
   Enter: "confirm",
   KeyH: "help",
   Slash: "help",

@@ -310,6 +310,15 @@
       "typical": "typické snímání, elevace tohoto radaru nejsou uvedeny",
       "none": "Není znám žádný radar, který tuto bouřku viděl"
     },
+    "outflow": {
+      "title": "Sestupný proud",
+      "falling": "Klesající vzduch",
+      "spreading": "Výtok",
+      "front": "Nárazová fronta",
+      "none": "Žádný poblíž",
+      "not_felt": "Není cítit: „Nebezpečí v bouřce“ je vypnuto",
+      "close": "Skrýt sestupný proud"
+    },
     "model_credit": {
       "a320": "Letadlo: „Airbus A320 Lufthansa With cockpit interior“, autor izcyk, CC BY 4.0, upraveno",
       "flyer": "Letadlo: „1903 Wright Flyer“, Smithsonian Institution, CC0, upraveno"
@@ -503,6 +512,7 @@
       "tilts": "Bouřka z jednoho z jejích radarů, elevace po elevaci · tam: [ ] nižší / vyšší elevace, , . další radary bouřky",
       "bubble": "Bublina čistého vzduchu kolem letadla: chrání před kroupami a blesky, let se už neboduje",
       "bubble_size": "Zmenšit / zvětšit bublinu",
+      "outflow": "Ukázat sestupný proud a nárazovou frontu bouřky: vzduch, který klesá pod deštěm, rozlévá se při zemi a stoupá na frontě",
       "record": "Nahrávat video / zastavit",
       "pause": "Pauza",
       "mute": "Hudba vypnout / zapnout",
@@ -639,6 +649,7 @@
       "bubble": "Bublina",
       "bubble_size": "Velikost",
       "tilts": "Paprsek",
+      "outflow": "Nárazy",
       "sound": "Hudba",
       "tilt": "Náklon",
       "tilt_title": "Řiď nakláněním telefonu. Jak ho držíš teď, to se bere jako vodorovná poloha.",

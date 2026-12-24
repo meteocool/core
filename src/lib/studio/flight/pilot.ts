@@ -44,7 +44,7 @@ import { CLEAR_DECK, deckAirAt } from "./deckShape";
 import { throughWindows } from "./cockpit";
 import { flightSupport } from "./support";
 import { coresOf, echoTop, flatOffset, MARK_APART_KM, MARK_REACH_KM, markAltitude, marksNear, MARKS_SHOWN } from "./marks";
-import { bearingDeg, destination, distanceM, wrap360 } from "./geo";
+import { bearingDeg, destination, distanceM, offsetM, wrap360 } from "./geo";
 import { nearestAirport, runwayAt } from "./airports";
 import type { AirportFix, Runway } from "./airports";
 import { airportWorld, CHART_REACH } from "./airportWorld";
@@ -119,6 +119,8 @@ import type { ControlInput } from "./physics";
 import { lookedAlong } from "./view";
 import { NO_SHEAR, OUTFLOW_TOP_M, outflowAt, readOutflow, shearStep } from "./outflow";
 import type { OutflowAir, OutflowField, ShearMemory } from "./outflow";
+import { beginReading, drawOutflow, outflowLife, outflowRun, outflowSaid, outflowShown, outflowStale, readOn, sameOutflow, STREAK_FLOATS } from "./outflowView";
+import type { OutflowDrawn, OutflowNow, OutflowRead, OutflowReading } from "./outflowView";
 import { cracked, hailDose, SCREENS_OUT_S, STRIKE_DAMAGE, STRIKE_DROPS_AP, strikeChance, strikeNow } from "./hazards";
 import { easeLevers, leverTargets, LEVERS_AT_REST } from "./levers";
 import { FAN_EXPOSURE_S, fanSpeed, fanTurn } from "./model";
@@ -424,6 +426,13 @@ export interface Telemetry {
    * from when on it earns nothing and is not the board's.
    */
   bubble: { radius: number; used: boolean };
+  /**
+   * A storm's downburst and gust front drawn (outflowView.ts): how much of
+   * it is shown, 0 to 1; how many streaks it is drawn in; and the fastest
+   * its air comes down and runs out, m/s. Nothing of the last three with no
+   * downburst near.
+   */
+  outflowView: { shown: number; streaks: number; down: number; out: number };
 }
 
 /**
@@ -638,6 +647,23 @@ export class Pilot {
   private bubbleOutside = { rain: 0, hail: 0, charge: 0 };
   private bubbleStruck: { time: number; from: Vec3; seed: number } | null = null;
   private shearWarning = false;
+  /**
+   * A storm's downburst and gust front drawn (outflowView.ts; Z): whether it
+   * is asked for, and how much of it is shown yet; from where and when its
+   * columns were last read, the same columns as are flown in and more round
+   * them, and a reading of them under way; the ground where they stand,
+   * kept, which costs more to ask than all the rest; what was read and what
+   * was made of it to draw; and how far its rings have run, metres, by
+   * when, seconds.
+   */
+  private outflowSeen = false;
+  private outflowShownNow = 0;
+  private outflowRead: OutflowRead | null = null;
+  private outflowReading: OutflowReading | null = null;
+  private readonly outflowGround = new Map<string, number | null>();
+  private outflowLooked: OutflowField | null = null;
+  private outflowDrawn: OutflowDrawn | null = null;
+  private outflowRan = { by: 0, at: 0 };
   private hailMet = 0;
   /** The satellite's cloud deck as it is drawn, for what the aircraft meets of it (deckShape.ts); null for none. */
   private deck: CloudDeck | null = null;
@@ -784,6 +810,7 @@ export class Pilot {
       fade: 0, flash: 0, brake: false, time: 0,
       gear: this.gearAtStart, flapLever: 0, rolled: 0, score: NO_SCORE, best: bestScore(), flight: 1, flown: 0,
       bubble: { radius: 0, used: false },
+      outflowView: { shown: 0, streaks: 0, down: 0, out: 0 },
     };
   }
 
@@ -868,6 +895,7 @@ export class Pilot {
       if (!settings.realWind) this.wind.rest();
       this.stormHazards = settings.stormHazards;
       if (!settings.stormHazards) this.calmStorms();
+      if (this.outflowSeen) this.status({ outflow: this.outflowSays() });
       this.relight();
     });
     document.addEventListener("visibilitychange", this.hidden);
@@ -1255,6 +1283,9 @@ export class Pilot {
         if (this.bubbleUp) this.bubbleTo(bubbleStepped(this.bubbleAsked, action === "bubbleLarger", this.bubbleLeast));
         else this.bubble(true);
         break;
+      case "outflow":
+        this.outflow(!this.outflowSeen);
+        break;
       case "silence": {
         // What is raised now goes quiet and its light out, paused or not; what is raised after sounds.
         const { alarms } = get(flightStatus);
@@ -1294,6 +1325,92 @@ export class Pilot {
 
   bubbleNext(): void {
     this.bubbleTo(bubbleNextSize(this.bubbleAsked, this.bubbleLeast));
+  }
+
+  /**
+   * Show a storm's downburst and its gust front, or no longer
+   * (outflowView.ts): the air the aircraft flies in near a heavy core, drawn.
+   * Only a look: the flight is flown and scored as it is without it.
+   */
+  outflow(shown: boolean): void {
+    this.outflowSeen = shown;
+    // Read at once, not at the next look round: a paused flight has none.
+    if (shown) {
+      [this.outflowRead, this.outflowReading] = [null, null];
+      this.lookAtOutflow(true);
+    }
+    this.status({ outflow: shown ? this.outflowSays() : null });
+    if (this.paused) this.refresh();
+  }
+
+  /** What the flight deck says of it: how fast the air comes down and runs out, m/s, none near at nought; and whether the flight feels it. */
+  private outflowSays(): NonNullable<FlightStatus["outflow"]> {
+    return { ...outflowSaid(this.outflowDrawn ?? { down: 0, out: 0 }), felt: this.stormHazards };
+  }
+
+  /**
+   * The columns of rain round the aircraft read for the look at their
+   * outflow, while it is asked for: from the corner the ones flown in are
+   * read from, so they are the same columns, and further out. Begun with a
+   * look round and gone on with a few rows every frame (`outflowFrame`), or
+   * `all` of them at once; made into what is drawn only when they have
+   * changed.
+   */
+  private lookAtOutflow(all = false): void {
+    if (!this.outflowSeen) return;
+    const { state, time } = this.telemetry;
+    if (!this.outflowReading && outflowStale(this.outflowRead, state.lon, state.lat, time)) {
+      this.outflowReading = beginReading(state.lon, state.lat);
+      // Another row of columns stands on other ground all along it: what was kept of the last is of no more use.
+      if (this.outflowRead?.lat !== this.outflowReading.lat || this.outflowGround.size > 6000) this.outflowGround.clear();
+      this.outflowRead = { lon: this.outflowReading.lon, lat: this.outflowReading.lat, at: time };
+    }
+    if (!this.outflowReading) return;
+    const ground = (lon: number, lat: number) => {
+      const key = `${Math.round(lon * 1e6)},${Math.round(lat * 1e6)}`;
+      let floor = this.outflowGround.get(key);
+      if (floor === undefined) {
+        floor = this.stage.groundElevation(lon, lat);
+        this.outflowGround.set(key, floor);
+      }
+      return floor;
+    };
+    const field = readOn(this.outflowReading, (lon, lat, altitude) => this.stage.reflectivityAt(lon, lat, altitude), ground, all ? Infinity : undefined);
+    if (field === undefined) return;
+    this.outflowReading = null;
+    if (sameOutflow(field, this.outflowLooked)) return;
+    this.outflowLooked = field;
+    this.outflowDrawn = field && drawOutflow(field, ground);
+    this.status({ outflow: this.outflowSays() });
+  }
+
+  /**
+   * The outflow as this frame draws it, in a frame turned as `frame`: come
+   * up or gone a frame's worth, its rings run on as far as the flight's
+   * time has. Null with none to draw.
+   */
+  private outflowFrame(frame: FlightAttitude): OutflowNow | null {
+    this.outflowShownNow = outflowShown(this.outflowShownNow, this.outflowSeen, this.dt);
+    const { state, time } = this.telemetry;
+    // Gone, what was made of it goes too.
+    if (!this.outflowSeen && this.outflowShownNow <= 0) {
+      [this.outflowRead, this.outflowReading, this.outflowLooked, this.outflowDrawn] = [null, null, null, null];
+      this.outflowGround.clear();
+    }
+    // A reading under way goes on with every frame, a few rows each: what is drawn is the air flown in again within a few of them.
+    if (this.outflowReading) this.lookAtOutflow();
+    const drawn = this.outflowDrawn;
+    this.telemetry.outflowView = {
+      shown: this.outflowShownNow, streaks: drawn ? drawn.streaks.length / STREAK_FLOATS : 0, down: drawn?.down ?? 0, out: drawn?.out ?? 0,
+    };
+    if (!drawn || this.outflowShownNow <= 0) return null;
+    if (!this.reducedMotion) this.outflowRan = { by: outflowRun(this.outflowRan.by, drawn.out, time - this.outflowRan.at), at: time };
+    const [east, north] = offsetM(drawn.lon, drawn.lat, state.lon, state.lat);
+    return {
+      drawn, craft: [east, north, state.altitude],
+      level: [inAircraft(frame, [1, 0, 0]), inAircraft(frame, [0, 1, 0]), inAircraft(frame, [0, 0, 1])],
+      shown: this.outflowShownNow, life: this.reducedMotion ? 0 : outflowLife(time), run: this.outflowRan.by, still: this.reducedMotion,
+    };
   }
 
   /**
@@ -2578,6 +2695,7 @@ export class Pilot {
     const warp = get(flightStatus).warp ? WARP : 1;
     this.terrain = terrainAhead(telemetry.state, (lon, lat) => this.stage.groundElevation(lon, lat), warp, telemetry.wind);
     this.readOutflow();
+    this.lookAtOutflow();
     telemetry.storms = this.stage.stormTiles();
     const [cells, cores] = [this.stage.trackedCells(), coresOf(telemetry.storms)];
     this.marked = this.flightPlan.marks ? marksNear(cells, cores, telemetry.state.lon, telemetry.state.lat, telemetry.state.heading) : [];
@@ -2874,6 +2992,8 @@ export class Pilot {
     this.eye = eye;
     // The bubble of clear air round the aircraft, where there is one, and the cloud round the eye, which in it is none.
     const bubble = this.bubbleFrame(eye, outside ? pose : shaken);
+    // A storm's downburst and gust front, where they are looked at (outflowView.ts).
+    const outflow = this.outflowFrame(outside ? pose : shaken);
     // The cloud and the rain are round the aircraft: an eye at a radar is in neither.
     const cloud = touring ? 0 : this.telemetry.cloud * (1 - bubbleHolds(this.bubbleNow, this.bubbleLeast));
     // What has come off the aircraft, each piece where it has got to, and what burns (damage.ts): nothing for a whole one.
@@ -3004,6 +3124,7 @@ export class Pilot {
       },
       lamps: lamps && view !== "clean" ? lampsInCloud(lamps) : undefined,
       bubble,
+      outflow,
     }, this.reducedMotion ? null : lightning.glow);
   }
 

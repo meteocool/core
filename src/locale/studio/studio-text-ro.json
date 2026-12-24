@@ -310,6 +310,15 @@
       "typical": "scanare tipică, elevațiile acestui radar nu sunt listate",
       "none": "Nu se cunoaște niciun radar care să fi văzut această furtună"
     },
+    "outflow": {
+      "title": "Curent descendent",
+      "falling": "Aer descendent",
+      "spreading": "Scurgere",
+      "front": "Front de rafale",
+      "none": "Niciunul în apropiere",
+      "not_felt": "Nu se simte: „Pericole de furtună” este dezactivat",
+      "close": "Ascunde curentul descendent"
+    },
     "model_credit": {
       "a320": "Avion: „Airbus A320 Lufthansa With cockpit interior” de izcyk, CC BY 4.0, modificat",
       "flyer": "Avion: „1903 Wright Flyer”, Smithsonian Institution, CC0, modificat"
@@ -503,6 +512,7 @@
       "tilts": "Furtuna de la unul dintre radarele ei, elevație cu elevație · acolo: [ ] elevație mai joasă / mai înaltă, , . celelalte radare ale furtunii",
       "bubble": "Bulă de aer limpede în jurul avionului: ține departe grindina și fulgerele, iar zborul nu mai primește puncte",
       "bubble_size": "Micșorează / mărește bula",
+      "outflow": "Arată curentul descendent și frontul de rafale al unei furtuni: aerul care coboară sub ploaie, se întinde la sol și urcă la front",
       "record": "Înregistrează un videoclip / oprește",
       "pause": "Pauză",
       "mute": "Muzică oprită / pornită",
@@ -639,6 +649,7 @@
       "bubble": "Bulă",
       "bubble_size": "Mărime",
       "tilts": "Fascicul",
+      "outflow": "Rafale",
       "sound": "Muzică",
       "tilt": "Înclinare",
       "tilt_title": "Pilotează înclinând telefonul. Poziția în care îl ții acum înseamnă zbor orizontal.",

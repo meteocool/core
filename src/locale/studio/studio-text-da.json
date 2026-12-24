@@ -310,6 +310,15 @@
       "typical": "typisk scanning, denne radars elevationer er ikke opført",
       "none": "Ingen kendt radar har set dette uvejr"
     },
+    "outflow": {
+      "title": "Faldvind",
+      "falling": "Faldende luft",
+      "spreading": "Udstrømning",
+      "front": "Bygefront",
+      "none": "Ingen i nærheden",
+      "not_felt": "Mærkes ikke: »Farer i uvejr« er slået fra",
+      "close": "Skjul faldvinden"
+    },
     "model_credit": {
       "a320": "Fly: »Airbus A320 Lufthansa With cockpit interior« af izcyk, CC BY 4.0, ændret",
       "flyer": "Fly: »1903 Wright Flyer«, Smithsonian Institution, CC0, ændret"
@@ -503,6 +512,7 @@
       "tilts": "Uvejret fra en af dets radarer, elevation for elevation · dér: [ ] lavere / højere elevation, , . uvejrets andre radarer",
       "bubble": "Boble af klar luft om flyet: holder hagl og lyn ude, og flyvningen giver ikke flere point",
       "bubble_size": "Gør boblen mindre / større",
+      "outflow": "Vis et uvejrs faldvind og bygefront: luft, der falder under regnen, strømmer ud langs jorden og stiger ved fronten",
       "record": "Optag en video / stop",
       "pause": "Pause",
       "mute": "Musik fra / til",
@@ -639,6 +649,7 @@
       "bubble": "Boble",
       "bubble_size": "Størrelse",
       "tilts": "Stråle",
+      "outflow": "Vindstød",
       "sound": "Musik",
       "tilt": "Vip",
       "tilt_title": "Flyv ved at vippe telefonen. Sådan som du holder den nu, regnes som vandret.",

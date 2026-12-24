@@ -310,6 +310,15 @@
       "typical": "typisk skann, elevasjonene til denne radaren er ikke oppført",
       "none": "Ingen kjent radar har sett dette tordenværet"
     },
+    "outflow": {
+      "title": "Fallvind",
+      "falling": "Fallende luft",
+      "spreading": "Utstrømning",
+      "front": "Vindkastfront",
+      "none": "Ingen i nærheten",
+      "not_felt": "Merkes ikke: «Farer i tordenvær» er av",
+      "close": "Skjul fallvinden"
+    },
     "model_credit": {
       "a320": "Fly: «Airbus A320 Lufthansa With cockpit interior» av izcyk, CC BY 4.0, endret",
       "flyer": "Fly: «1903 Wright Flyer», Smithsonian Institution, CC0, endret"
@@ -503,6 +512,7 @@
       "tilts": "Tordenværet fra en av radarene som så det, elevasjon for elevasjon · der: [ ] lavere / høyere elevasjon, , . de andre radarene",
       "bubble": "Boble av klar luft rundt flyet: holder hagl og lyn ute, og flygingen gir ikke flere poeng",
       "bubble_size": "Gjør boblen mindre / større",
+      "outflow": "Vis fallvinden og vindkastfronten til et tordenvær: luft som faller under regnet, strømmer ut langs bakken og stiger ved fronten",
       "record": "Ta opp en video / stopp",
       "pause": "Pause",
       "mute": "Musikk av / på",
@@ -639,6 +649,7 @@
       "bubble": "Boble",
       "bubble_size": "Størrelse",
       "tilts": "Stråle",
+      "outflow": "Vindkast",
       "sound": "Musikk",
       "tilt": "Vipp",
       "tilt_title": "Fly ved å vippe telefonen. Slik du holder den nå, regnes som vannrett.",

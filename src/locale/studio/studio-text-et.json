@@ -310,6 +310,15 @@
       "typical": "tüüpiline skaneering, selle radari kõrgusnurki pole loetletud",
       "none": "Pole teada ühtegi radarit, mis oleks seda äikest näinud"
     },
+    "outflow": {
+      "title": "Langev õhuvool",
+      "falling": "Langev õhk",
+      "spreading": "Väljavool",
+      "front": "Puhangufront",
+      "none": "Läheduses pole",
+      "not_felt": "Ei ole tunda: „Äikeseohud“ on väljas",
+      "close": "Peida langev õhuvool"
+    },
     "model_credit": {
       "a320": "Lennuk: „Airbus A320 Lufthansa With cockpit interior“, autor izcyk, CC BY 4.0, muudetud",
       "flyer": "Lennuk: „1903 Wright Flyer“, Smithsonian Institution, CC0, muudetud"
@@ -503,6 +512,7 @@
       "tilts": "Äike ühe selle radari juurest, kõrgusnurk kõrgusnurga haaval · seal: [ ] madalam / kõrgem kõrgusnurk, , . äikese teised radarid",
       "bubble": "Selge õhu mull lennuki ümber: hoiab rahe ja välgu eemal, lend enam punkte ei too",
       "bubble_size": "Mull väiksemaks / suuremaks",
+      "outflow": "Näita äikese langevat õhuvoolu ja puhangufronti: õhk, mis langeb vihma all, voolab mööda maad laiali ja tõuseb frondil",
       "record": "Salvesta videot / peata",
       "pause": "Paus",
       "mute": "Muusika välja / sisse",
@@ -639,6 +649,7 @@
       "bubble": "Mull",
       "bubble_size": "Suurus",
       "tilts": "Kiir",
+      "outflow": "Puhangud",
       "sound": "Muusika",
       "tilt": "Kallutus",
       "tilt_title": "Juhi lennukit telefoni kallutades. Praegune hoideasend loetakse otseks.",

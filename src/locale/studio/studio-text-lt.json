@@ -310,6 +310,15 @@
       "typical": "tipinis skenavimas, šio radaro pakilimo kampai nepateikti",
       "none": "Nežinomas joks radaras, matęs šią audrą"
     },
+    "outflow": {
+      "title": "Škvalas",
+      "falling": "Krintantis oras",
+      "spreading": "Ištekėjimas",
+      "front": "Gūsių frontas",
+      "none": "Netoliese nėra",
+      "not_felt": "Nejaučiama: „Audrų pavojai“ išjungta",
+      "close": "Slėpti škvalą"
+    },
     "model_credit": {
       "a320": "Lėktuvas: „Airbus A320 Lufthansa With cockpit interior“, autorius izcyk, CC BY 4.0, pakeistas",
       "flyer": "Lėktuvas: „1903 Wright Flyer“, Smithsonian Institution, CC0, pakeistas"
@@ -503,6 +512,7 @@
       "tilts": "Audra iš vieno jos radarų, kampas po kampo · ten: [ ] žemesnis / aukštesnis kampas, , . kiti audros radarai",
       "bubble": "Giedro oro burbulas aplink lėktuvą: saugo nuo krušos ir žaibų, skrydis taškų nebepelno",
       "bubble_size": "Sumažinti / padidinti burbulą",
+      "outflow": "Rodyti audros škvalą ir gūsių frontą: orą, kuris krinta po lietumi, sklinda pažeme ir kyla ties frontu",
       "record": "Įrašyti vaizdo įrašą / sustabdyti",
       "pause": "Pauzė",
       "mute": "Muzika išj. / įj.",
@@ -639,6 +649,7 @@
       "bubble": "Burbulas",
       "bubble_size": "Dydis",
       "tilts": "Pluoštas",
+      "outflow": "Gūsiai",
       "sound": "Muzika",
       "tilt": "Pakreipimas",
       "tilt_title": "Skrisk pakreipdamas telefoną. Dabartinė jo padėtis laikoma lygia.",
