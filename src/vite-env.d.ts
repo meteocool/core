@@ -12,4 +12,5 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_PLACE_SEARCH?: string;
   readonly VITE_FEATURE_STORM_TOUR?: string;
   readonly VITE_FEATURE_SKYWATCH?: string;
+  readonly VITE_FEATURE_STORM_APPROACH?: string;
 }

@@ -9,14 +9,35 @@
  * Null draws the row empty: a point has been tapped and its answer is on
  * the way.
  *
- * The second part ("heavy for 30 min") is dropped whole where
- * the line is too narrow for it, so the first always stands on its own.
+ * A thunderstorm on its way to the point (lib/stormApproach.ts) is the news
+ * whatever the rain does, and is said instead: where it is now, then when it
+ * is here.
+ *
+ * The second part ("heavy for 30 min") is dropped whole where the line is
+ * too narrow for it, so the first always stands on its own. The storm's, the
+ * time, fits a 360 px phone in every language; a narrower one is left with
+ * where the storm is.
  */
 import { _ } from "svelte-i18n";
 import { LIKELY_FROM_MIN, type RainOutlook } from "../lib/rainHeadline";
-import type { Translate } from "../locale/t";
+import { compassPoint } from "../lib/srvMotion";
+import type { StormApproach } from "../lib/stormApproach";
+import { currentLocale, type Translate } from "../locale/t";
 
 export let outlook: RainOutlook | null;
+export let storm: StormApproach | null = null;
+
+const clock = (t: number) => new Date(t * 1000)
+  .toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Which of eight ways it lies, in letters: with the word, the time would not fit beside it on a phone. */
+const stormHeadline = ({ distanceKm, bearingDeg }: StormApproach, t: Translate): string => t("rain_headline.storm", {
+  values: { km: Math.max(1, Math.round(distanceKm)), direction: t(`storm.compass.${compassPoint(Math.round(bearingDeg / 45) * 45)}`) },
+});
+
+const stormDetail = ({ from, to }: StormApproach, t: Translate): string => (from === to
+  ? t("rain_headline.storm_around", { values: { time: clock(from) } })
+  : t("rain_headline.storm_between", { values: { from: clock(from), to: clock(to) } }));
 
 function headlineOf(rain: RainOutlook, t: Translate): string {
   const say = (key: string, minutes: number) => t(`rain_headline.${key}`, { values: { minutes } });
@@ -38,11 +59,11 @@ function detailOf(rain: RainOutlook, t: Translate): string | null {
   return t(`rain_headline.${rain.light ? "light_for" : "for"}`, { values: { minutes: rain.lasting } });
 }
 
-$: headline = outlook ? headlineOf(outlook, $_) : null;
-$: detail = outlook ? detailOf(outlook, $_) : null;
+$: headline = storm ? stormHeadline(storm, $_) : outlook ? headlineOf(outlook, $_) : null;
+$: detail = storm ? stormDetail(storm, $_) : outlook ? detailOf(outlook, $_) : null;
 </script>
 
-<p class="headline" aria-busy={outlook === null}>
+<p class="headline" aria-busy={headline === null}>
   {#if headline}
     <span class="what">{headline}</span>
     {#if detail}<span class="detail">· {detail}</span>{/if}

@@ -93,7 +93,10 @@ import { nearPlace, type NearPlace } from "../lib/reverseGeocode";
 import DismissableStrip from "./DismissableStrip.svelte";
 import DryOutlook from "./DryOutlook.svelte";
 import RainHeadline from "./RainHeadline.svelte";
-import { rainOutlook } from "../lib/rainHeadline";
+import { forecastAllows, rainOutlook } from "../lib/rainHeadline";
+import { stormApproach, type StormApproach, type TrackedStorm } from "../lib/stormApproach";
+import { comingStorms } from "../lib/approachFeed";
+import { distanceKm } from "../lib/cellGeometry";
 import { onWake } from "../lib/wakeup";
 import { outlookSnoozed, snoozeOutlook } from "../lib/outlookDismissal";
 import ChartSkeleton from "./ChartSkeleton.svelte";
@@ -514,6 +517,8 @@ $: outlookShowable = $dryAtUser
   && $sharedActiveCap === "radar"
   && !outOfCoverage
   && !chartShowable
+  // A thunderstorm minutes away, where no forecast has its rain, is not a dry week.
+  && approach === null
   && !$radarStale
   && !outlookUnavailable
   && outlookRoom >= OUTLOOK_MIN_MAP_PX
@@ -622,6 +627,8 @@ $: forgetPlace($inspectLatLon);
  * key, so the same point set again is no new one. Undefined before any grid.
  */
 let answeredFor: string | undefined;
+/** Where the readings of that grid are of; null for one asked for before there was a place to ask for. */
+let readAt: [number, number] | null = null;
 $: askedFor = String($inspectLatLon);
 
 /** The point the strip is about. */
@@ -641,6 +648,34 @@ $: stalledHere = subject !== null && $stalledNetworks.length > 0
 $: rain = subject && gridConfig && !past && !stalledHere && answeredFor === askedFor
   ? rainOutlook(steps, $radarStale ? Math.floor(Date.now() / 300_000) * 300 : gridConfig.now, latestObservation)
   : null;
+/**
+ * The thunderstorm on its way there (lib/stormApproach.ts), which is said
+ * before the rain is. Read again with every scan, every minute's grid and
+ * every return to the page, and not said where the bars under it have no rain
+ * to go with it, nor before they are of this place.
+ */
+let approach: StormApproach | null;
+$: approach = gridConfig && !past && !stalledHere && answeredFor === askedFor && barsAreOf(subject, readAt)
+  ? approachTo(subject, $comingStorms, askedFor, steps, returns)
+  : null;
+/** Counts the returns to the page, for what is read against the clock. */
+let returns = 0;
+subscriptions.push(onWake(() => { returns += 1; }));
+/** The reader moving this far on is not asked for again at once: the bars are of where they are still. */
+const SAME_PLACE_KM = 2;
+const barsAreOf = (at: [number, number] | null, read: [number, number] | null) => at !== null && read !== null
+  && distanceKm([at[1], at[0]], [read[1], read[0]]) <= SAME_PLACE_KM;
+/** The storm the line names, and the point it names it for: what lets it go on doing so. */
+let named: { storm: string; at: string } | null = null;
+function approachTo(
+  at: [number, number] | null, storms: TrackedStorm[], point: string, bars: typeof steps, _returns: number,
+): StormApproach | null {
+  const said = named?.at === point ? named.storm : null;
+  const coming = at ? stormApproach(storms, [at[1], at[0]], Date.now() / 1000, said) : null;
+  const allowed = coming && forecastAllows(bars, latestObservation, coming.from, coming.to) ? coming : null;
+  named = allowed && { storm: allowed.storm, at: point };
+  return allowed;
+}
 /* The dry outlook answers for the client's own position while it is up, over
    days rather than hours: one headline, not two. */
 $: headline = rain?.kind === "dry" && shownNotice?.kind === "dry-outlook" ? null : rain;
@@ -648,7 +683,7 @@ $: headline = rain?.kind === "dry" && shownNotice?.kind === "dry-outlook" ? null
    shrink and grow again under the finger. */
 $: headlinePending = answeredFor !== undefined && answeredFor !== askedFor && !past && !$radarStale;
 let headlineRow = false;
-$: headlineRow = headline !== null || (headlineRow && headlinePending);
+$: headlineRow = headline !== null || approach !== null || (headlineRow && headlinePending);
 $: document.documentElement.classList.toggle("rain-headline", headlineRow);
 
 /* The place name is the title once there is one: a heading that says where, in
@@ -1037,7 +1072,11 @@ onMount(async () => {
       // The minute's re-announcement of a grid sampled before the last tap is
       // not the answer the skeleton is waiting for; see `sampledHere`.
       gridLoading = !cap.sampledHere();
-      if (!gridLoading) answeredFor = String(get(inspectLatLon));
+      if (!gridLoading) {
+        answeredFor = String(get(inspectLatLon));
+        const at = cap.getPosition();
+        readAt = at ? [at.lat, at.lon] : null;
+      }
       takeFrameRequest();
     }
     //   // const gridSteps = Object.keys(grid);
@@ -1602,7 +1641,7 @@ onDestroy(() => {
     on:introend={toolbarTransitionEnd}
     on:outroend={toolbarTransitionEnd}>
     <div class="player">
-      {#if headlineRow}<RainHeadline outlook={headline} />{/if}
+      {#if headlineRow}<RainHeadline outlook={headline} storm={approach} />{/if}
       <div class="head" bind:this={head}>
         <!-- A past window has no chart, so no place it is about. -->
         {#if ($inspectLatLon || $latLon) && !past}

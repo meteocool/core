@@ -189,7 +189,10 @@
     "light": "slabă",
     "heavy": "uneori puternică",
     "dry": "{minutes, select, 30 {Fără ploaie în următoarele 30 min} 60 {Fără ploaie în următoarea oră} 90 {Fără ploaie în următoarea oră și jumătate} other {Fără ploaie în următoarele 2 ore}}",
-    "trace": "{minutes, select, 30 {Cel mult câțiva stropi în următoarele 30 min} 60 {Cel mult câțiva stropi în următoarea oră} 90 {Cel mult câțiva stropi în următoarele 90 min} other {Cel mult câțiva stropi în următoarele 2 ore}}"
+    "trace": "{minutes, select, 30 {Cel mult câțiva stropi în următoarele 30 min} 60 {Cel mult câțiva stropi în următoarea oră} 90 {Cel mult câțiva stropi în următoarele 90 min} other {Cel mult câțiva stropi în următoarele 2 ore}}",
+    "storm": "Furtună la {km} km {direction}",
+    "storm_around": "ajunge pe la {time}",
+    "storm_between": "sosire {from}–{to}"
   },
   "dry_outlook_title_week": "Fără ploaie în următoarele 7 zile",
   "dry_outlook_title_hours": "{hours, plural, =0 {Ploaie probabilă în mai puțin de o oră} one {Ploaie probabilă peste o oră} few {Ploaie probabilă peste # ore} other {Ploaie probabilă peste # de ore}}",

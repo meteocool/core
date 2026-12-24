@@ -189,7 +189,10 @@
     "light": "debole",
     "heavy": "a tratti forte",
     "dry": "{minutes, select, 30 {Niente pioggia nei prossimi 30 min} 60 {Niente pioggia nella prossima ora} 90 {Niente pioggia nella prossima ora e mezza} other {Niente pioggia nelle prossime 2 ore}}",
-    "trace": "{minutes, select, 30 {Al più qualche goccia nei prossimi 30 min} 60 {Al più qualche goccia nella prossima ora} 90 {Al più qualche goccia nei prossimi 90 min} other {Al più qualche goccia nelle prossime 2 ore}}"
+    "trace": "{minutes, select, 30 {Al più qualche goccia nei prossimi 30 min} 60 {Al più qualche goccia nella prossima ora} 90 {Al più qualche goccia nei prossimi 90 min} other {Al più qualche goccia nelle prossime 2 ore}}",
+    "storm": "Temporale {km} km a {direction}",
+    "storm_around": "arriva verso le {time}",
+    "storm_between": "arrivo {from}–{to}"
   },
   "dry_outlook_title_week": "Niente pioggia nei prossimi 7 giorni",
   "dry_outlook_title_hours": "{hours, plural, =0 {Pioggia probabile entro un’ora} one {Pioggia probabile tra # ora} other {Pioggia probabile tra # ore}}",

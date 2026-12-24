@@ -189,7 +189,10 @@
     "light": "heikkoa",
     "heavy": "välillä rankkaa",
     "dry": "{minutes, select, 30 {Ei sadetta seuraavien 30 min aikana} 60 {Ei sadetta seuraavan tunnin aikana} 90 {Ei sadetta seuraavan 1,5 tunnin aikana} other {Ei sadetta seuraavien 2 tunnin aikana}}",
-    "trace": "{minutes, select, 30 {Enintään pari pisaraa 30 min sisällä} 60 {Enintään pari pisaraa tunnin sisällä} 90 {Enintään pari pisaraa 1,5 tunnin sisällä} other {Enintään pari pisaraa 2 tunnin sisällä}}"
+    "trace": "{minutes, select, 30 {Enintään pari pisaraa 30 min sisällä} 60 {Enintään pari pisaraa tunnin sisällä} 90 {Enintään pari pisaraa 1,5 tunnin sisällä} other {Enintään pari pisaraa 2 tunnin sisällä}}",
+    "storm": "Ukkonen {km} km {direction}",
+    "storm_around": "saapuu noin klo {time}",
+    "storm_between": "saapuu klo {from}–{to}"
   },
   "dry_outlook_title_week": "Ei sadetta seuraavien 7 päivän aikana",
   "dry_outlook_title_hours": "{hours, plural, =0 {Sadetta todennäköisesti tunnin sisällä} one {Sadetta todennäköisesti # tunnin päästä} other {Sadetta todennäköisesti # tunnin päästä}}",

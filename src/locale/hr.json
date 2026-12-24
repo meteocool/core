@@ -189,7 +189,10 @@
     "light": "slaba",
     "heavy": "povremeno jaka",
     "dry": "{minutes, select, 30 {Nema kiše u sljedećih 30 min} 60 {Nema kiše u sljedećih sat vremena} 90 {Nema kiše u sljedećih sat i pol} other {Nema kiše u sljedeća 2 sata}}",
-    "trace": "{minutes, select, 30 {Najviše pokoja kap u sljedećih 30 min} 60 {Najviše pokoja kap u sljedećih sat vremena} 90 {Najviše pokoja kap u sljedećih sat i pol} other {Najviše pokoja kap u sljedeća 2 sata}}"
+    "trace": "{minutes, select, 30 {Najviše pokoja kap u sljedećih 30 min} 60 {Najviše pokoja kap u sljedećih sat vremena} 90 {Najviše pokoja kap u sljedećih sat i pol} other {Najviše pokoja kap u sljedeća 2 sata}}",
+    "storm": "Oluja {km} km {direction}",
+    "storm_around": "stiže oko {time}",
+    "storm_between": "stiže {from}–{to}"
   },
   "dry_outlook_title_week": "Nema kiše u sljedećih 7 dana",
   "dry_outlook_title_hours": "{hours, plural, =0 {Vjerojatno kiša unutar sat vremena} one {Vjerojatno kiša za # sat} few {Vjerojatno kiša za # sata} other {Vjerojatno kiša za # sati}}",

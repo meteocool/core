@@ -9,7 +9,7 @@ import { get } from "svelte/store";
 import { fetchStormGroups, fetchStorms, NothingPublished } from "../api";
 import type { Progress, Storm, StormGroup } from "../api";
 import { heldStormGroups, hiddenStormMarks, selectedStorm } from "../stores";
-import { covers, padExtent, worldExtent } from "./cellGeometry";
+import { ACTIVE_MINUTES, covers, padExtent, worldExtent } from "./cellGeometry";
 import type { Extent } from "./cellGeometry";
 import { liveReference } from "./cellPulse";
 import { drawStorms, drawnStorms } from "./stormMarks";
@@ -45,6 +45,15 @@ import type { ArchiveWindow } from "./archive";
  * storm that has merged is still there to be joined to.
  */
 export const WINDOW_MINUTES = 180;
+
+/** The most storms one answer has: past it, those not seen for longest are left out. */
+const MOST_ANSWERED = 200;
+
+/** Whether an answer has every storm still being seen, even one that was cut short. */
+export function holdsAllSeenLately(storms: readonly Storm[], nowMs: number): boolean {
+  return storms.length < MOST_ANSWERED
+    || storms.some((storm) => nowMs - Date.parse(storm.properties.last_seen) > ACTIVE_MINUTES * 60_000);
+}
 
 /** How much larger than the view to fetch, so small pans cost nothing. */
 export const BBOX_PADDING = 0.25;
@@ -224,7 +233,8 @@ export default class StormManager {
     this.vs = vectorSource;
     this.pulse = pulseSource;
     this.groupSource = groupSource;
-    holdStorms(() => this.answer?.storms ?? []);
+    holdStorms(() => this.answer?.storms ?? [], (area) => this.past === null && covers(this.fetched, area)
+      && holdsAllSeenLately(this.answer?.storms ?? [], Date.now()));
     // The forecast is the selected storm's, and a cell walked to brings its own.
     selectedStorm.subscribe((selection) => {
       const key = `${selectionKey(selection)}|${selection?.cell?.code ?? ""}|${selection?.summary ? 1 : 0}`;
@@ -238,12 +248,13 @@ export default class StormManager {
 
   /**
    * Fetch and draw the storms covering `extent`. A move inside what is
-   * already drawn is ignored unless forced.
+   * already drawn is ignored unless forced. Whether an answer of its own was
+   * drawn, once it is known: not for one a later call overtook.
    */
-  async reload(extent: Extent | null, { force = false, nanobar }: { force?: boolean; nanobar?: Progress } = {}): Promise<void> {
-    if (!this.enabled || !extent) return;
+  async reload(extent: Extent | null, { force = false, nanobar }: { force?: boolean; nanobar?: Progress } = {}): Promise<boolean> {
+    if (!this.enabled || !extent) return false;
     const seen = worldExtent(extent);
-    if (!force && (covers(this.fetched, seen) || covers(this.requested, seen))) return;
+    if (!force && (covers(this.fetched, seen) || covers(this.requested, seen))) return false;
 
     const padded = worldExtent(padExtent(extent, BBOX_PADDING));
     const token = Symbol("storms");
@@ -266,17 +277,18 @@ export default class StormManager {
       // Already reported, or no storms served (a 404 is absence): nothing to
       // draw, and the next move asks again.
       if (this.pending === token) this.requested = null;
-      return;
+      return false;
     }
     const held = await groups;
     if (this.pending === token) this.requested = null;
-    if (this.pending !== token || !sameWindow(past, this.past)) return;
+    if (this.pending !== token || !sameWindow(past, this.past)) return false;
 
     this.fetched = padded;
     this.answer = { storms: collection.features ?? [], groups: held };
     heldStormGroups.set(this.answer);
     this.draw("update");
     this.refreshSelection();
+    return true;
   }
 
   /**
@@ -509,6 +521,8 @@ export default class StormManager {
   }
 
   clearAll(): void {
+    // An answer still on its way is not drawn over the clearing.
+    this.pending = null;
     this.fetched = null;
     this.requested = null;
     this.answer = null;

@@ -92,6 +92,7 @@ import { coalesce } from "./lib/coalesce";
 import MesoCycloneManager from "./lib/MesoCycloneManager";
 import StormManager from "./lib/StormManager";
 import { offerVolumes, startStormResolver } from "./lib/stormResolver";
+import { startApproachFeed } from "./lib/approachFeed";
 import { existedBy, isResolution, selectionKey, withStorm } from "./lib/stormSelection";
 
 import makeMesocycloneLayer from "./layers/mesocyclones";
@@ -666,6 +667,9 @@ onDestroy(stopPulse);
 /* From a seed to its storm, and the storm to its detail; see lib/stormResolver.ts. */
 const stormResolver = startStormResolver(nb);
 onDestroy(stormResolver.stop);
+/* The storms on their way to the player's point, for the line over it; see lib/approachFeed.ts. */
+const approachFeed = FEATURES.stormApproach && !screenshot && !flightOnly ? startApproachFeed() : null;
+onDestroy(() => approachFeed?.stop());
 cellLayerVisible.subscribe((value) => {
   stormmgr.enable(Boolean(value));
   window.settings.set("layerCells", value);
@@ -936,7 +940,7 @@ function closeSheet() {
 // than a timer. The manager ignores a move that stays inside what it already
 // holds, which is most of them.
 mapExtent4326.subscribe((extent) => {
-  stormmgr.reload(extent, { nanobar: nb });
+  void stormmgr.reload(extent, { nanobar: nb }).then((drawn) => { if (drawn) approachFeed?.look(); });
 });
 
 // The event is a nudge, not the storms: only the ones in view are worth
@@ -946,7 +950,8 @@ radarSocketIO.on("storms", () => {
   // The live sky's: a past window ignores it until it is left.
   if (get(archiveWindow)) return;
   whenVisible("storms", () => {
-    stormmgr.reload(get(mapExtent4326), { force: true, nanobar: nb });
+    // After the map's, whose storms it takes where they cover its point.
+    void stormmgr.reload(get(mapExtent4326), { force: true, nanobar: nb }).then(approachFeed?.refresh);
     stormResolver.refresh();
   });
 });
@@ -1756,7 +1761,7 @@ const unsubscribeWake = onWake(() => {
   if (radarSocketIO.disconnected) radarSocketIO.connect();
   /* The cells follow the map and the socket, and neither moves for a page
      that was away or a fetch that failed: nothing else would ask again. */
-  stormmgr.reload(get(mapExtent4326), { force: true, nanobar: nb });
+  void stormmgr.reload(get(mapExtent4326), { force: true, nanobar: nb }).then(approachFeed?.refresh);
   stormResolver.refresh();
   /* The map on screen catches up on what only switching to it fetches, and
      the tiles lost while the network was down are asked for again: neither
@@ -1784,7 +1789,7 @@ function refreshWithoutSocket() {
   radarCap?.reloadAll();
   void reloadLightning();
   void reloadCyclones();
-  stormmgr.reload(get(mapExtent4326), { force: true, nanobar: quietly });
+  void stormmgr.reload(get(mapExtent4326), { force: true, nanobar: quietly }).then(approachFeed?.refresh);
   stormResolver.refresh();
   void reloadCloudHints(undefined, quietly);
   cells3d?.newRun();

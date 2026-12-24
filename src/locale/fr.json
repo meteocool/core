@@ -189,7 +189,10 @@
     "light": "faible",
     "heavy": "parfois forte",
     "dry": "{minutes, select, 30 {Pas de pluie dans les 30 prochaines min} 60 {Pas de pluie dans la prochaine heure} 90 {Pas de pluie dans les 90 prochaines min} other {Pas de pluie dans les 2 prochaines heures}}",
-    "trace": "{minutes, select, 30 {Au plus quelques gouttes d’ici 30 min} 60 {Au plus quelques gouttes d’ici une heure} 90 {Au plus quelques gouttes d’ici 1 h 30} other {Au plus quelques gouttes d’ici 2 heures}}"
+    "trace": "{minutes, select, 30 {Au plus quelques gouttes d’ici 30 min} 60 {Au plus quelques gouttes d’ici une heure} 90 {Au plus quelques gouttes d’ici 1 h 30} other {Au plus quelques gouttes d’ici 2 heures}}",
+    "storm": "Orage à {km} km {direction}",
+    "storm_around": "arrivée vers {time}",
+    "storm_between": "arrivée {from}–{to}"
   },
   "dry_outlook_title_week": "Pas de pluie dans les 7 prochains jours",
   "dry_outlook_title_hours": "{hours, plural, =0 {Pluie probable d’ici une heure} one {Pluie probable dans # heure} other {Pluie probable dans # heures}}",

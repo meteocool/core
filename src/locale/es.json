@@ -189,7 +189,10 @@
     "light": "débil",
     "heavy": "a ratos fuerte",
     "dry": "{minutes, select, 30 {Sin lluvia en los próximos 30 min} 60 {Sin lluvia en la próxima hora} 90 {Sin lluvia en la próxima hora y media} other {Sin lluvia en las próximas 2 horas}}",
-    "trace": "{minutes, select, 30 {Si acaso, unas gotas los próximos 30 min} 60 {Si acaso, unas gotas la próxima hora} 90 {Si acaso, unas gotas los próximos 90 min} other {Si acaso, unas gotas las próximas 2 horas}}"
+    "trace": "{minutes, select, 30 {Si acaso, unas gotas los próximos 30 min} 60 {Si acaso, unas gotas la próxima hora} 90 {Si acaso, unas gotas los próximos 90 min} other {Si acaso, unas gotas las próximas 2 horas}}",
+    "storm": "Tormenta {km} km al {direction}",
+    "storm_around": "llega hacia las {time}",
+    "storm_between": "llegada {from}–{to}"
   },
   "dry_outlook_title_week": "Sin lluvia en los próximos 7 días",
   "dry_outlook_title_hours": "{hours, plural, =0 {Lluvia probable en menos de una hora} one {Lluvia probable en # hora} other {Lluvia probable en # horas}}",

@@ -20,6 +20,9 @@
  *   panel on the 3D map and from Studio's tools.
  * - `skywatch`: the sky seen from the ground, from the 3D map's Sky button and
  *   the point menu's "Sky from here".
+ * - `stormApproach`: the player's line about a thunderstorm on its way to its
+ *   point. Without it no storm is looked at for one, and the line has the
+ *   rain only.
  */
 const offered = (value: string | undefined) => value === "1";
 
@@ -30,4 +33,5 @@ export const FEATURES = {
   placeSearch: offered(import.meta.env.VITE_FEATURE_PLACE_SEARCH),
   stormTour: offered(import.meta.env.VITE_FEATURE_STORM_TOUR),
   skywatch: offered(import.meta.env.VITE_FEATURE_SKYWATCH),
+  stormApproach: offered(import.meta.env.VITE_FEATURE_STORM_APPROACH),
 } as const;

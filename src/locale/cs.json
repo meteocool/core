@@ -189,7 +189,10 @@
     "light": "slabý",
     "heavy": "chvílemi silný",
     "dry": "{minutes, select, 30 {Příštích 30 min bez deště} 60 {Příští hodinu bez deště} 90 {Příští hodinu a půl bez deště} other {Příští 2 hodiny bez deště}}",
-    "trace": "{minutes, select, 30 {Příštích 30 min nanejvýš pár kapek} 60 {Příští hodinu nanejvýš pár kapek} 90 {Příští hodinu a půl nanejvýš pár kapek} other {Příští 2 hodiny nanejvýš pár kapek}}"
+    "trace": "{minutes, select, 30 {Příštích 30 min nanejvýš pár kapek} 60 {Příští hodinu nanejvýš pár kapek} 90 {Příští hodinu a půl nanejvýš pár kapek} other {Příští 2 hodiny nanejvýš pár kapek}}",
+    "storm": "Bouřka {km} km {direction}",
+    "storm_around": "dorazí kolem {time}",
+    "storm_between": "dorazí {from}–{to}"
   },
   "dry_outlook_title_week": "Příštích 7 dní bez deště",
   "dry_outlook_title_hours": "{hours, plural, =0 {Déšť pravděpodobný do hodiny} one {Déšť pravděpodobný za # hodinu} few {Déšť pravděpodobný za # hodiny} many {Déšť pravděpodobný za # hodiny} other {Déšť pravděpodobný za # hodin}}",

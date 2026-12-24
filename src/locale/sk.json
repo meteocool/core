@@ -189,7 +189,10 @@
     "light": "slabý",
     "heavy": "chvíľami silný",
     "dry": "{minutes, select, 30 {Najbližších 30 min bez dažďa} 60 {Najbližšiu hodinu bez dažďa} 90 {Najbližšiu hodinu a pol bez dažďa} other {Najbližšie 2 hodiny bez dažďa}}",
-    "trace": "{minutes, select, 30 {Najbližších 30 min najviac pár kvapiek} 60 {Najbližšiu hodinu najviac pár kvapiek} 90 {Najbližšiu hodinu a pol najviac pár kvapiek} other {Najbližšie 2 hodiny najviac pár kvapiek}}"
+    "trace": "{minutes, select, 30 {Najbližších 30 min najviac pár kvapiek} 60 {Najbližšiu hodinu najviac pár kvapiek} 90 {Najbližšiu hodinu a pol najviac pár kvapiek} other {Najbližšie 2 hodiny najviac pár kvapiek}}",
+    "storm": "Búrka {km} km {direction}",
+    "storm_around": "príde okolo {time}",
+    "storm_between": "príde {from}–{to}"
   },
   "dry_outlook_title_week": "V najbližších 7 dňoch bez dažďa",
   "dry_outlook_title_hours": "{hours, plural, =0 {Dážď pravdepodobný do hodiny} one {Dážď pravdepodobný o # hodinu} few {Dážď pravdepodobný o # hodiny} many {Dážď pravdepodobný o # hodiny} other {Dážď pravdepodobný o # hodín}}",

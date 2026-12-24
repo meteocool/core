@@ -189,7 +189,10 @@
     "light": "nõrk",
     "heavy": "vahepeal tugevalt",
     "dry": "{minutes, select, 30 {Järgmise 30 min jooksul vihma pole} 60 {Järgmise tunni jooksul vihma pole} 90 {Järgmise poolteise tunni jooksul vihma pole} other {Järgmise 2 tunni jooksul vihma pole}}",
-    "trace": "{minutes, select, 30 {Järgmise 30 min jooksul ehk mõni piisk} 60 {Järgmise tunni jooksul ehk mõni piisk} 90 {Järgmise 1,5 tunni jooksul ehk mõni piisk} other {Järgmise 2 tunni jooksul ehk mõni piisk}}"
+    "trace": "{minutes, select, 30 {Järgmise 30 min jooksul ehk mõni piisk} 60 {Järgmise tunni jooksul ehk mõni piisk} 90 {Järgmise 1,5 tunni jooksul ehk mõni piisk} other {Järgmise 2 tunni jooksul ehk mõni piisk}}",
+    "storm": "Äike {km} km {direction}",
+    "storm_around": "saabub umbes kell {time}",
+    "storm_between": "saabub kell {from}–{to}"
   },
   "dry_outlook_title_week": "Järgmisel 7 päeval vihma pole",
   "dry_outlook_title_hours": "{hours, plural, =0 {Vihm tõenäoliselt tunni jooksul} one {Vihm tõenäoliselt # tunni pärast} other {Vihm tõenäoliselt # tunni pärast}}",

@@ -189,7 +189,10 @@
     "light": "słaby",
     "heavy": "chwilami silny",
     "dry": "{minutes, select, 30 {Bez deszczu przez najbliższe 30 min} 60 {Bez deszczu przez najbliższą godzinę} 90 {Bez deszczu przez najbliższe 1,5 godziny} other {Bez deszczu przez najbliższe 2 godziny}}",
-    "trace": "{minutes, select, 30 {Najwyżej kilka kropel w ciągu 30 min} 60 {Najwyżej kilka kropel w ciągu godziny} 90 {Najwyżej kilka kropel w ciągu 1,5 godz.} other {Najwyżej kilka kropel w ciągu 2 godzin}}"
+    "trace": "{minutes, select, 30 {Najwyżej kilka kropel w ciągu 30 min} 60 {Najwyżej kilka kropel w ciągu godziny} 90 {Najwyżej kilka kropel w ciągu 1,5 godz.} other {Najwyżej kilka kropel w ciągu 2 godzin}}",
+    "storm": "Burza {km} km {direction}",
+    "storm_around": "dotrze tu około {time}",
+    "storm_between": "dotrze tu {from}–{to}"
   },
   "dry_outlook_title_week": "Bez deszczu przez najbliższe 7 dni",
   "dry_outlook_title_hours": "{hours, plural, =0 {Deszcz prawdopodobny w ciągu godziny} one {Deszcz prawdopodobny za # godzinę} few {Deszcz prawdopodobny za # godziny} many {Deszcz prawdopodobny za # godzin} other {Deszcz prawdopodobny za # godziny}}",

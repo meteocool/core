@@ -189,7 +189,10 @@
     "light": "leicht",
     "heavy": "zeitweise stark",
     "dry": "{minutes, select, 30 {Kein Regen in den nächsten 30 Min.} 60 {Kein Regen in der nächsten Stunde} 90 {Kein Regen in den nächsten 1½ Stunden} other {Kein Regen in den nächsten 2 Stunden}}",
-    "trace": "{minutes, select, 30 {Kaum ein Tropfen in den nächsten 30 Min.} 60 {Kaum ein Tropfen in der nächsten Stunde} 90 {Kaum ein Tropfen in den nächsten 1½ Std.} other {Kaum ein Tropfen in den nächsten 2 Std.}}"
+    "trace": "{minutes, select, 30 {Kaum ein Tropfen in den nächsten 30 Min.} 60 {Kaum ein Tropfen in der nächsten Stunde} 90 {Kaum ein Tropfen in den nächsten 1½ Std.} other {Kaum ein Tropfen in den nächsten 2 Std.}}",
+    "storm": "Gewitter {km} km {direction}",
+    "storm_around": "hier gegen {time}",
+    "storm_between": "Ankunft {from}–{to}"
   },
   "dry_outlook_title_week": "Kein Regen in den nächsten 7 Tagen",
   "dry_outlook_title_hours": "{hours, plural, =0 {Regen wahrscheinlich innerhalb der Stunde} one {Regen wahrscheinlich in # Stunde} other {Regen wahrscheinlich in # Stunden}}",

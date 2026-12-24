@@ -3,6 +3,7 @@ import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./test";
 import { noGeocoder, openRadar, settled, timeline } from "./app";
 import { fixtureFile, readRecording, type RecordedResponse } from "./offline";
+import { serveStorms, stormIdOf } from "./storms";
 
 /**
  * The line of words at the top of the player: what the rain does next at the
@@ -97,4 +98,109 @@ test("a point on the map has its own headline, and the reader's comes back after
   await expect(headline(page)).toHaveText("Rain starts in about 20 min · light, for 30 min", { timeout: 20_000 });
   await page.getByRole("button", { name: "Show for my location" }).click();
   await expect(headline(page)).toHaveText("Rain stops in about 55 min", { timeout: 20_000 });
+});
+
+/**
+ * A storm followed for half an hour, now `east` km east of the reader (west
+ * where negative) and moving `speed` km a scan to the east, with lightning.
+ */
+async function serveStormAt(page: Page, east: number, speed: number): Promise<void> {
+  const newest = Math.floor(readRecording().recordedAt / 300_000) * 300_000 - 300_000;
+  const lon = (km: number) => HOME.longitude + km / (111.32 * Math.cos((HOME.latitude * Math.PI) / 180));
+  const lat = HOME.latitude;
+  const track = "meteocool/tracker/de/stand-in/core/coming";
+  const id = stormIdOf("coming");
+  const features = [6, 5, 4, 3, 2, 1, 0].map((back) => {
+    const at = east - back * speed;
+    return {
+      id: `${track}@${back}`,
+      kind: "core",
+      valid_at: new Date(newest - back * 300_000).toISOString(),
+      centroid: { type: "Point", coordinates: [lon(at), lat] },
+      peak: { type: "Point", coordinates: [lon(at), lat] },
+      peak_dbz: 55,
+      area_km2: 36,
+      outline: {
+        type: "Polygon",
+        coordinates: [[[-3, -0.03], [3, -0.03], [3, 0.03], [-3, 0.03], [-3, -0.03]].map(([km, up]) => [lon(at + km), lat + up])],
+      },
+    };
+  });
+  const coordinates = features.map((one) => one.centroid.coordinates);
+  const path = { type: "LineString", coordinates };
+  const bbox = { west: coordinates[0][0], south: lat, east: coordinates[6][0], north: lat };
+  const seen = { first_seen: features[0].valid_at, last_seen: features[6].valid_at };
+  const storm = {
+    type: "Feature",
+    id,
+    geometry: features[6].centroid,
+    properties: {
+      id, born_at: seen.first_seen, last_seen: seen.last_seen, status: "active", merged_into: null,
+      primary_track: track, primary_product: "meteocool/tracker", primary_domain: "de",
+      heading_deg: 90, speed_kmh: speed * 12, severity: 2, peak_dbz: 55, hail: false, meso: false, placement: null,
+      bbox, path, tracks: [{ product: "meteocool/tracker", domain: "de", track }],
+    },
+  };
+  await serveStorms(page, [{
+    storm,
+    detail: {
+      storm,
+      konrad3d: [],
+      tracks: [{
+        id: track, product: "meteocool/tracker", domain: "de", kind: "core", ...seen, active: true, max_peak_dbz: 55,
+        bbox, path, n_features: 7, features,
+      }],
+    },
+  }]);
+  await page.route("**/v3/lightning/stats**", (route) => route.fulfill({
+    json: { bins: Array<number>(30).fill(2), bin_size_min: 1 },
+  }));
+}
+
+/** The storm's line fits its row whole: a part that does not is on a second line, which is cut off. */
+async function whole(page: Page): Promise<void> {
+  const line = (await headline(page).boundingBox())!;
+  const when = (await headline(page).locator(".detail").boundingBox())!;
+  expect(when.y + when.height).toBeLessThanOrEqual(line.y + line.height + 1);
+  expect(when.x + when.width).toBeLessThanOrEqual(line.x + line.width);
+}
+
+test("a thunderstorm on its way is said before its rain is", async ({ page }) => {
+  await serveStormAt(page, -23, 5);
+  await open(page, () => between(10, 40, 50));
+  await expect(headline(page)).toHaveText(/^Thunderstorm 20 km W · here around \d\d:\d[05]$/, { timeout: 20_000 });
+  await whole(page);
+});
+
+test("one further off is given a span of time, which a small phone has room for", async ({ page }, info) => {
+  if (info.project.name === "iphone") await page.setViewportSize({ width: 360, height: 700 });
+  await serveStormAt(page, -35, 5);
+  await open(page, () => between(20, 50, 50));
+  await expect(headline(page)).toHaveText(/^Thunderstorm 32 km W · due \d\d:\d[05]–\d\d:\d[05]$/, { timeout: 20_000 });
+  await whole(page);
+});
+
+/** Long enough for a line that should not come up to have done so. */
+const SETTLE_MS = 1000;
+
+test("nothing is said of a thunderstorm on its way out", async ({ page }) => {
+  await serveStormAt(page, 50, 5);
+  const listed = page.waitForResponse(/\/storms\?/);
+  await open(page, () => between(-30, 55));
+  await listed;
+  await expect(headline(page)).toHaveText("Rain stops in about 55 min", { timeout: 20_000 });
+  await page.waitForTimeout(SETTLE_MS);
+  await expect(headline(page)).toHaveText("Rain stops in about 55 min");
+});
+
+test("nor of one on its way that the forecast has no rain of", async ({ page }) => {
+  await serveStormAt(page, -23, 5);
+  const looked = Promise.all([
+    page.waitForResponse("**/v3/lightning/stats**"), page.waitForResponse(/\/storms\/01K/),
+  ]);
+  await open(page, () => between(90, 999, 32));
+  await looked;
+  await expect(headline(page)).toHaveText("Rain likely in about 1½ hours", { timeout: 20_000 });
+  await page.waitForTimeout(SETTLE_MS);
+  await expect(headline(page)).toHaveText("Rain likely in about 1½ hours");
 });

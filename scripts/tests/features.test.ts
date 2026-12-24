@@ -13,7 +13,7 @@ import { loadEnv } from "vite";
 const root = new URL("../../", import.meta.url).pathname;
 const FLAGS = [
   "VITE_FEATURE_STORM_STYLES", "VITE_FEATURE_STUDIO", "VITE_FEATURE_METEOAIR", "VITE_FEATURE_PLACE_SEARCH",
-  "VITE_FEATURE_STORM_TOUR", "VITE_FEATURE_SKYWATCH",
+  "VITE_FEATURE_STORM_TOUR", "VITE_FEATURE_SKYWATCH", "VITE_FEATURE_STORM_APPROACH",
 ];
 
 /** Each flag the module reads is one the env files set, and the other way about. */
@@ -21,6 +21,16 @@ test("src/features.ts reads every flag and no other", () => {
   const source = readFileSync(`${root}src/features.ts`, "utf8");
   const read = [...source.matchAll(/import\.meta\.env\.(VITE_FEATURE_\w+)/g)].map((m) => m[1]).sort();
   assert.deepEqual(read, [...FLAGS].sort());
+});
+
+/** The one feature that asks the backend by itself: nothing starts it but the flag. */
+test("storms on their way are only looked for where the build offers the line", () => {
+  const app = readFileSync(`${root}src/App.svelte`, "utf8");
+  const starts = [...app.matchAll(/^.*startApproachFeed\(.*$/gm)].map((m) => m[0]);
+  assert.equal(starts.length, 1);
+  assert.match(starts[0], /= FEATURES\.stormApproach && .*\? startApproachFeed\(\) : null;$/);
+  const player = readFileSync(`${root}src/components/NowcastPlayback.svelte`, "utf8");
+  assert.doesNotMatch(player, /startApproachFeed/);
 });
 
 test("production offers none of them", () => {

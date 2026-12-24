@@ -189,7 +189,10 @@
     "light": "lätt",
     "heavy": "tidvis kraftigt",
     "dry": "{minutes, select, 30 {Inget regn de kommande 30 min} 60 {Inget regn den kommande timmen} 90 {Inget regn de kommande 1½ timmarna} other {Inget regn de kommande 2 timmarna}}",
-    "trace": "{minutes, select, 30 {Högst några droppar närmaste 30 min} 60 {Högst några droppar närmaste timmen} 90 {Högst några droppar närmaste 1½ timmen} other {Högst några droppar närmaste 2 timmarna}}"
+    "trace": "{minutes, select, 30 {Högst några droppar närmaste 30 min} 60 {Högst några droppar närmaste timmen} 90 {Högst några droppar närmaste 1½ timmen} other {Högst några droppar närmaste 2 timmarna}}",
+    "storm": "Åskväder {km} km {direction}",
+    "storm_around": "här ca kl. {time}",
+    "storm_between": "ankomst {from}–{to}"
   },
   "dry_outlook_title_week": "Inget regn de kommande 7 dagarna",
   "dry_outlook_title_hours": "{hours, plural, =0 {Regn troligt inom en timme} one {Regn troligt om # timme} other {Regn troligt om # timmar}}",

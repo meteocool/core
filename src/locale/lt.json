@@ -189,7 +189,10 @@
     "light": "nedidelis",
     "heavy": "kartais smarkiai",
     "dry": "{minutes, select, 30 {Artimiausias 30 min lietaus nebus} 60 {Artimiausią valandą lietaus nebus} 90 {Artimiausias 1,5 val. lietaus nebus} other {Artimiausias 2 valandas lietaus nebus}}",
-    "trace": "{minutes, select, 30 {Artimiausias 30 min nukris nebent keli lašai} 60 {Artimiausią valandą nukris nebent keli lašai} 90 {Artimiausias 1,5 val. nukris nebent keli lašai} other {Artimiausias 2 val. nukris nebent keli lašai}}"
+    "trace": "{minutes, select, 30 {Artimiausias 30 min nukris nebent keli lašai} 60 {Artimiausią valandą nukris nebent keli lašai} 90 {Artimiausias 1,5 val. nukris nebent keli lašai} other {Artimiausias 2 val. nukris nebent keli lašai}}",
+    "storm": "Perkūnija {km} km į {direction}",
+    "storm_around": "ateis apie {time}",
+    "storm_between": "ateis {from}–{to}"
   },
   "dry_outlook_title_week": "Artimiausias 7 dienas lietaus nebus",
   "dry_outlook_title_hours": "{hours, plural, =0 {Lietus tikėtinas per valandą} one {Lietus tikėtinas po # valandos} few {Lietus tikėtinas po # valandų} many {Lietus tikėtinas po # valandos} other {Lietus tikėtinas po # valandų}}",

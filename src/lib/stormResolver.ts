@@ -29,9 +29,12 @@ import {
   withStorm,
 } from "./stormSelection";
 import type { StormSelection } from "./stormSelection";
+import type { Extent } from "./cellGeometry";
 
 /** The storms the flat map holds, for finding a seed's storm without a request; see StormManager. */
 let held: () => Iterable<Storm> = () => [];
+/** Whether every storm seen lately in an area is among them. */
+let holdsAll: (area: Extent) => boolean = () => false;
 
 /** The volumes listed now (the flat map's cloud tags, the 3D map's boxes), newest offer wins. */
 let volumes: readonly RadarVolume[] = [];
@@ -45,8 +48,14 @@ const FEATURE_CANDIDATES = 3;
 const FEATURE_WITHIN_KM = 40;
 
 /** Who holds the storms the flat map draws. */
-export function holdStorms(source: () => Iterable<Storm>): void {
+export function holdStorms(source: () => Iterable<Storm>, all: (area: Extent) => boolean = () => false): void {
   held = source;
+  holdsAll = all;
+}
+
+/** The storms the flat map holds, if all those seen lately in an area are among them; null if they have to be asked for. */
+export function heldStormsIn(area: Extent): Storm[] | null {
+  return holdsAll(area) ? [...held()] : null;
 }
 
 /** The storms the flat map holds now. */

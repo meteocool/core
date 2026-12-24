@@ -183,3 +183,21 @@ export function rainOutlook(steps: readonly TimelineStep[], now: number, latest:
   }
   return { kind: "dry", horizon: roundHorizon(reach), trace: hasEcho(near.slice(newest)) };
 }
+
+/** How far off its time the rain of a storm on its way may be forecast. */
+const STORM_RAIN_WITHIN_S = 10 * 60;
+
+/**
+ * Whether the forecast at the point has rain where a storm is said to bring
+ * it, from `from` to `to`: the line over the bars must not promise a
+ * thunderstorm they show nothing of. Rain that is over before `from` is not
+ * the storm's, and a span of time already starts well before it is due. True
+ * with no forecast for then, which says nothing against it.
+ */
+export function forecastAllows(steps: readonly TimelineStep[], latest: number, from: number, to: number): boolean {
+  const sooner = from < to ? 0 : STORM_RAIN_WITHIN_S;
+  const then = steps.filter((step) => step.t > latest && step.playable && step.dbz !== null
+    && step.t >= from - sooner && step.t <= to + STORM_RAIN_WITHIN_S);
+  const wet = then.filter((step) => step.dbz! >= RAIN_DBZ);
+  return then.length < 2 || (wet.length >= 2 && wet[wet.length - 1].t >= from);
+}

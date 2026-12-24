@@ -189,7 +189,10 @@
     "light": "lítil",
     "heavy": "mikil á köflum",
     "dry": "{minutes, select, 30 {Engin rigning næstu 30 mín.} 60 {Engin rigning næstu klukkustund} 90 {Engin rigning næstu 1½ klst.} other {Engin rigning næstu 2 klst.}}",
-    "trace": "{minutes, select, 30 {Varla dropi úr lofti næstu 30 mín.} 60 {Varla dropi úr lofti næstu klukkustund} 90 {Varla dropi úr lofti næstu 1½ klst.} other {Varla dropi úr lofti næstu 2 klst.}}"
+    "trace": "{minutes, select, 30 {Varla dropi úr lofti næstu 30 mín.} 60 {Varla dropi úr lofti næstu klukkustund} 90 {Varla dropi úr lofti næstu 1½ klst.} other {Varla dropi úr lofti næstu 2 klst.}}",
+    "storm": "Þrumuveður {km} km {direction}",
+    "storm_around": "hér um kl. {time}",
+    "storm_between": "kemur {from}–{to}"
   },
   "dry_outlook_title_week": "Engin rigning næstu 7 daga",
   "dry_outlook_title_hours": "{hours, plural, =0 {Líklega rigning innan klukkustundar} one {Líklega rigning eftir # klst.} other {Líklega rigning eftir # klst.}}",

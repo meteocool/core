@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LIKELY_FROM_MIN, rainOutlook, roundMinutes } from "../../src/lib/rainHeadline.ts";
+import { forecastAllows, LIKELY_FROM_MIN, rainOutlook, roundMinutes } from "../../src/lib/rainHeadline.ts";
 import type { TimelineStep } from "../../src/lib/timeline.ts";
 
 /**
@@ -144,4 +144,21 @@ test("as the clock moves on over the same rain, the end stays where it is", () =
 test("minutes are round, and coarser past an hour, where a time is only likely", () => {
   assert.deepEqual([0, 3, 17, 55, 60, 70, 80, 110].map(roundMinutes), [5, 5, 15, 55, 60, 60, 90, 120]);
   assert.equal(LIKELY_FROM_MIN, 60);
+});
+
+test("a storm is said to come only where the forecast has its rain, or has nothing", () => {
+  const allows = (ahead: (number | null)[], from: number, to = from) =>
+    forecastAllows(series([...ahead, ...run(STEPS - ahead.length)]), LATEST, NOW + from * 60, NOW + to * 60);
+  assert.equal(allows([...run(5), ...run(5, 35)], 25), true);
+  assert.equal(allows(run(STEPS), 25), false);
+  // A shower half an hour after it is not its rain, nor is a single wet step.
+  assert.equal(allows([...run(12), ...run(5, 35)], 25), false);
+  assert.equal(allows([...run(6), 35], 25), false);
+  // A shower ending now is not its rain either, for one time or for a span.
+  assert.equal(allows(run(3, 20), 10), false);
+  assert.equal(allows(run(3, 20), 10, 40), false);
+  assert.equal(allows(run(7, 20), 25), true);
+  // Anywhere in the span said, or soon after it.
+  assert.equal(allows([...run(8), ...run(4, 35)], 10, 40), true);
+  assert.equal(allows(run(STEPS, null), 25), true);
 });

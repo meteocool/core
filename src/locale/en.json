@@ -998,7 +998,10 @@
     "light": "light",
     "heavy": "heavy spells",
     "dry": "{minutes, select, 30 {No rain in the next 30 min} 60 {No rain in the next hour} 90 {No rain in the next 1½ hours} other {No rain in the next 2 hours}}",
-    "trace": "{minutes, select, 30 {A few drops at most in the next 30 min} 60 {A few drops at most in the next hour} 90 {A few drops at most in the next 1½ hours} other {A few drops at most in the next 2 hours}}"
+    "trace": "{minutes, select, 30 {A few drops at most in the next 30 min} 60 {A few drops at most in the next hour} 90 {A few drops at most in the next 1½ hours} other {A few drops at most in the next 2 hours}}",
+    "storm": "Thunderstorm {km} km {direction}",
+    "storm_around": "here around {time}",
+    "storm_between": "due {from}–{to}"
   },
   "dry_outlook_title_week": "No rain in the next 7 days",
   "dry_outlook_title_hours": "{hours, plural, =0 {Rain likely within the hour} one {Rain likely in # hour} other {Rain likely in # hours}}",

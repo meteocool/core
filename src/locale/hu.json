@@ -189,7 +189,10 @@
     "light": "gyenge",
     "heavy": "időnként heves",
     "dry": "{minutes, select, 30 {30 percig nem várható eső} 60 {Egy óráig nem várható eső} 90 {Másfél óráig nem várható eső} other {2 óráig nem várható eső}}",
-    "trace": "{minutes, select, 30 {Legfeljebb pár csepp 30 percen belül} 60 {Legfeljebb pár csepp egy órán belül} 90 {Legfeljebb pár csepp másfél órán belül} other {Legfeljebb pár csepp 2 órán belül}}"
+    "trace": "{minutes, select, 30 {Legfeljebb pár csepp 30 percen belül} 60 {Legfeljebb pár csepp egy órán belül} 90 {Legfeljebb pár csepp másfél órán belül} other {Legfeljebb pár csepp 2 órán belül}}",
+    "storm": "Zivatar {km} km-re, {direction}",
+    "storm_around": "{time} körül ér ide",
+    "storm_between": "érkezés: {from}–{to}"
   },
   "dry_outlook_title_week": "7 napig nem várható eső",
   "dry_outlook_title_hours": "{hours, plural, =0 {Egy órán belül eső várható} one {# óra múlva eső várható} other {# óra múlva eső várható}}",

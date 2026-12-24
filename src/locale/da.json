@@ -189,7 +189,10 @@
     "light": "let",
     "heavy": "til tider kraftig",
     "dry": "{minutes, select, 30 {Ingen regn de næste 30 min} 60 {Ingen regn den næste time} 90 {Ingen regn den næste 1½ time} other {Ingen regn de næste 2 timer}}",
-    "trace": "{minutes, select, 30 {Højst et par dråber de næste 30 min} 60 {Højst et par dråber den næste time} 90 {Højst et par dråber den næste 1½ time} other {Højst et par dråber de næste 2 timer}}"
+    "trace": "{minutes, select, 30 {Højst et par dråber de næste 30 min} 60 {Højst et par dråber den næste time} 90 {Højst et par dråber den næste 1½ time} other {Højst et par dråber de næste 2 timer}}",
+    "storm": "Tordenvejr {km} km {direction}",
+    "storm_around": "her ca. kl. {time}",
+    "storm_between": "ankomst {from}–{to}"
   },
   "dry_outlook_title_week": "Ingen regn de næste 7 dage",
   "dry_outlook_title_hours": "{hours, plural, =0 {Sandsynligvis regn inden for en time} one {Sandsynligvis regn om # time} other {Sandsynligvis regn om # timer}}",
