@@ -203,6 +203,13 @@ export interface FlightStatus {
    * own motion is taken out of it; and how many rotations are marked in it.
    */
   wind: { radar: string | null; relative: boolean; rotations: number } | null;
+  /**
+   * The bubble of clear air round the aircraft (flight/bubble.ts): how far
+   * it is asked to reach, metres; null while it is down. And whether this
+   * flight has had one up: it earns nothing more, and is off the board.
+   */
+  bubble: { radius: number } | null;
+  bubbleUsed: boolean;
   /** The landing gear: up and locked, on its way, or down and locked (G). */
   gear: "up" | "moving" | "down";
   /** Where the flap lever is, 0 (in) to 4 (all the way out), and whether the flaps are still on their way there. */
@@ -249,7 +256,7 @@ export interface FlightStatus {
 
 export const INITIAL_FLIGHT_STATUS: FlightStatus = {
   view: "cockpit", warnings: [], paused: false, recording: false, keys: true, autopilot: false, warp: false,
-  clearSky: false, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false,
+  clearSky: false, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false,
   reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null, crash: null, lost: [], alarms: [], silenced: [], feat: null,
   radarOnGround: false, leaving: false, asking: null,
 };

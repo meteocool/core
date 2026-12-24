@@ -281,6 +281,12 @@
       "peel_level": "Skala av",
       "peel_title": "Hur långt åskvädret skalas av in mot kärnan ([ och ])"
     },
+    "bubble": {
+      "title": "Bubbla",
+      "size": "Bubblans storlek",
+      "no_score": "Den här flygningen räknas inte",
+      "close": "Ta bort bubblan"
+    },
     "model_credit": {
       "a320": "Flygplan: ”Airbus A320 Lufthansa With cockpit interior” av izcyk, CC BY 4.0, ändrad",
       "flyer": "Flygplan: ”1903 Wright Flyer”, Smithsonian Institution, CC0, ändrad"
@@ -439,7 +445,8 @@
         "refused": "spåret godkändes inte",
         "time": "tiden är ute",
         "idle": "inaktiv",
-        "replaced": "ersatt"
+        "replaced": "ersatt",
+        "sheltered": "bubbla använd"
       },
       "feats": "Flygningens bedrifter",
       "feat_board": "På topplistan",
@@ -470,6 +477,8 @@
       "section": "Snitt längs färdvägen: vad som väntar, från marken till molntoppen",
       "cut_turn": "Uppskuret: vrid snittet",
       "cut_push": "Uppskuret: skjut snittet utåt / djupare · avskalat: skala av mindre / mer",
+      "bubble": "Bubbla av klar luft runt planet: håller hagel och blixtar borta, och flygningen ger inga fler poäng",
+      "bubble_size": "Gör bubblan mindre / större",
       "record": "Spela in en video / stoppa",
       "pause": "Pausa",
       "mute": "Musik av / på",
@@ -603,6 +612,8 @@
       "resume": "Fortsätt",
       "inspect": "Se in",
       "section": "Framför",
+      "bubble": "Bubbla",
+      "bubble_size": "Storlek",
       "sound": "Musik",
       "tilt": "Luta",
       "tilt_title": "Flyg genom att luta telefonen. Så som du håller den nu räknas som plant.",

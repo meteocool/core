@@ -27,13 +27,19 @@
  * ten thousand of them cost four uniforms a frame, a change of speed or of
  * view moves none of them by a jump, and an eye going round a paused flight
  * sees rain that hangs there.
+ *
+ * And the film of a bubble of clear air a flight has put up round its
+ * aircraft (lib/studio/flight/bubble.ts), over the world and under all of
+ * the above: see `FILM_FRAGMENT`.
  */
 import { perspective } from "../lib/studio/flight/view";
 import type { Vec3 } from "../lib/studio/flight/view";
 import { cloudColour, cloudLight } from "../lib/studio/flight/glass";
 import { BEAM_GLSL, CLOUD_FLASHES } from "../lib/studio/flight/aircraftLights";
 import type { LampsInCloud } from "../lib/studio/flight/aircraftLights";
+import type { BubbleNow } from "../lib/studio/flight/bubble";
 import { makeSoftPicture } from "./softPicture";
+import { VERTICAL_SCALE } from "./terrain";
 
 /** One kind of thing falling past: how many, how long and thick a streak, what colour. */
 interface Fall {
@@ -113,6 +119,8 @@ export interface WeatherView {
   trails: { from: Vec3[]; strength: number; tint: Vec3 };
   /** The aircraft's own lights in the dark (lib/studio/flight/aircraftLights.ts), lighting the cloud and the rain round it; none where not said. */
   lamps?: LampsInCloud;
+  /** A bubble of clear air round the aircraft (lib/studio/flight/bubble.ts), as it is now; none where not said. */
+  bubble?: BubbleNow | null;
 }
 
 /**
@@ -456,6 +464,160 @@ void main() {
   colour = vec4(sum * uThick, 0.0);
 }`;
 
+/*
+ * The film of a bubble of clear air round the aircraft
+ * (lib/studio/flight/bubble.ts): a sphere of a soap bubble's glass, seen
+ * from inside it. Clear air has nothing to show where it ends, so the film
+ * does:
+ *
+ * - a ring at every thousand feet of height (uRung), the aircraft's own
+ *   level a brighter one with a tick at every thirty degrees round it and
+ *   a longer one at north: how large the bubble is, and which way is up
+ *   and which is north, with no horizon to be seen;
+ * - a soap film's colours, faint, drained to the bottom as a film is, and
+ *   stronger the more cloud presses on it;
+ * - rings where the rain it keeps off lands on it, and larger, whiter ones
+ *   for hail, the more on the side the air comes from;
+ * - and a strike it took, spreading over it from where it landed in
+ *   branches that crawl, as over a plasma globe.
+ *
+ * Worked out in the level frame, north, east and down, with the height
+ * taken as much smaller as the world is drawn taller (uTall): the bubble
+ * is round in true metres, as the cloud it clears is cut (the clouds' own
+ * shaders), and drawn as tall as everything else. Where it would be under
+ * the ground, there is none.
+ */
+const FILM_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vAt;
+uniform mat4 uModelView;
+uniform vec2 uLens;
+uniform vec3 uEye;
+// North, east and down in the aircraft's frame.
+uniform vec3 uNorth;
+uniform vec3 uEast;
+uniform vec3 uDown;
+uniform float uTall;
+uniform float uRadius;
+// The aircraft's height over the sea and over the ground, metres, and how far apart the heights marked are.
+uniform float uAltitude;
+uniform float uOverGround;
+uniform float uRung;
+// The cloud, the rain and the hail pressing on it, 0 to 1 each.
+uniform vec3 uPress;
+// Which way the air goes past, a unit in the level frame.
+uniform vec3 uAir;
+// How fast it changes size, and how much of it there is yet, 0 to 1 each.
+uniform float uMoving;
+uniform float uShown;
+// Where a strike landed, a unit in the level frame, and how long ago, seconds: under 0 for none. And which.
+uniform vec4 uStruck;
+uniform float uSeed;
+uniform float uTime;
+// 1 where nothing is to move.
+uniform float uStill;
+// How light the sky is, 0 to 1: its lines are not as bright against a dark one.
+uniform float uSky;
+out vec4 colour;
+
+vec3 hash3(vec3 p) {
+  return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+}
+float noise3(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = mix(mix(hash3(i).x, hash3(i + vec3(1.0, 0.0, 0.0)).x, f.x), mix(hash3(i + vec3(0.0, 1.0, 0.0)).x, hash3(i + vec3(1.0, 1.0, 0.0)).x, f.x), f.y);
+  float b = mix(mix(hash3(i + vec3(0.0, 0.0, 1.0)).x, hash3(i + vec3(1.0, 0.0, 1.0)).x, f.x), mix(hash3(i + vec3(0.0, 1.0, 1.0)).x, hash3(i + vec3(1.0, 1.0, 1.0)).x, f.x), f.y);
+  return mix(a, b, f.z);
+}
+
+// Rings where what falls lands on it: the sphere in cells, so many across it, one landing at a time in most of them.
+float landings(vec3 n, float cells, float rate, float seed) {
+  vec3 at = n * cells;
+  vec3 cell = floor(at);
+  vec3 chance = hash3(cell + seed);
+  float phase = fract(uTime * rate * (0.6 + 0.8 * chance.z) + chance.x * 7.0);
+  float away = length(at - cell - 0.5 - (chance - 0.5) * 0.3);
+  float ring = 1.0 - smoothstep(0.0, 0.05, abs(away - 0.42 * phase));
+  return (1.0 - phase) * (1.0 - phase) * ring * step(chance.y, 0.7);
+}
+
+// A strike on it: branches from where it landed, more of them the further out, each wandering, and a glare where it did.
+float strike(vec3 n) {
+  float age = uStruck.w;
+  vec3 s = uStruck.xyz;
+  float out_ = acos(clamp(dot(n, s), -1.0, 1.0));
+  vec3 u = normalize(cross(s, abs(s.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
+  float turn = atan(dot(n, cross(s, u)), dot(n, u));
+  float across = max(sin(out_), 0.04);
+  float lit = 0.0;
+  // Which of its flickers this is: the branches jump to somewhere else a dozen times a second.
+  float flick = floor(age * 14.0);
+  for (int k = 0; k < 3; k += 1) {
+    // An odd number of arms, so they meet where the turn round it does; the later ones begin further out, as branches do.
+    float arms = 5.0 + 6.0 * float(k);
+    vec3 along = vec3(out_ * 9.0, 7.3 * float(k) + uSeed, flick);
+    // Each wanders as lightning does: in long bends, and in kinks on those.
+    float wander = (noise3(along) - 0.5) * 1.5 + (noise3(along * vec3(3.1, 1.0, 1.0) + 17.0) - 0.5) * 0.7
+      + (noise3(along * vec3(9.7, 1.0, 1.0) + 41.0) - 0.5) * 0.3;
+    float off = abs(sin(0.5 * arms * turn + wander * (1.0 + 0.5 * float(k)) + uSeed * float(k + 1)));
+    float wide = 0.5 * arms * (0.0022 - 0.0005 * float(k)) / across;
+    float from = 0.45 * float(k);
+    lit += (1.0 - 0.25 * float(k)) * smoothstep(from, from + 0.15, out_) * ((1.0 - smoothstep(0.0, wide, off)) + 0.2 * exp(-off / (6.0 * wide)));
+  }
+  // All over it in a tenth of a second, and gone in a second, flickering.
+  float reached = 1.0 - smoothstep(-0.4, 0.0, out_ - 34.0 * age);
+  float left = exp(-age / 0.4) * (0.6 + 0.4 * step(0.45, fract(age * 23.0 + uSeed)));
+  // Fainter the further round it they have crawled.
+  return (lit * reached * (0.2 + 0.8 * exp(-out_ * 0.9)) + 2.5 * exp(-out_ * out_ / 0.01)) * left;
+}
+
+void main() {
+  vec3 way = normalize(transpose(mat3(uModelView)) * vec3(vAt * uLens, -1.0));
+  vec3 from = vec3(dot(uEye, uNorth), dot(uEye, uEast), dot(uEye, uDown) / uTall);
+  vec3 along = vec3(dot(way, uNorth), dot(way, uEast), dot(way, uDown) / uTall);
+  float a = dot(along, along), b = dot(from, along), c = dot(from, from) - uRadius * uRadius;
+  // From inside it only, which is where a flight's eye is.
+  if (c >= 0.0) discard;
+  vec3 n = (from + along * ((sqrt(b * b - a * c) - b) / a)) / uRadius;
+
+  // The heights: a ring at each, and the aircraft's own.
+  float rungs = (uAltitude - n.z * uRadius) / uRung;
+  float pixel = max(fwidth(rungs), 1e-5);
+  float rung = (1.0 - smoothstep(0.7 * pixel, 1.7 * pixel, abs(fract(rungs + 0.5) - 0.5))) * (1.0 - smoothstep(0.12, 0.35, pixel));
+  float level = abs(n.z) * uRadius / uRung;
+  float own = 1.0 - smoothstep(1.1 * pixel, 2.4 * pixel, level);
+  // Round it, a tick every thirty degrees, the four quarters' longer and north's the longest.
+  float bearing = atan(n.y, n.x);
+  float third = abs(fract(bearing / 0.5235988 + 0.5) - 0.5) * 0.5235988;
+  float quarter = abs(fract(bearing / 1.5707963 + 0.5) - 0.5) * 1.5707963;
+  float north = abs(bearing);
+  float tick = (1.0 - smoothstep(0.002, 0.0045, third)) * (1.0 - smoothstep(0.02, 0.026, abs(n.z)));
+  tick = max(tick, (1.0 - smoothstep(0.003, 0.006, quarter)) * (1.0 - smoothstep(0.045, 0.052, abs(n.z))));
+  tick = max(tick, 1.4 * (1.0 - smoothstep(0.004, 0.008, north)) * (1.0 - smoothstep(0.1, 0.11, abs(n.z))));
+
+  // A soap film: thicker at the bottom, as it drains, and never still.
+  float thick = 0.55 + 0.3 * n.z + 0.24 * noise3(n * 2.5 + vec3(0.0, 0.0, uTime * 0.03 * (1.0 - uStill)));
+  vec3 sheen = 0.5 + 0.5 * cos(6.2831853 * (thick * 1.7 + vec3(0.0, 0.33, 0.67)));
+
+  // What it keeps off, landing on it: mostly where the air comes from.
+  float windward = 0.3 + 0.7 * smoothstep(-0.3, 0.7, -dot(n, uAir));
+  float rain = 0.0, hail = 0.0;
+  if (uStill < 0.5) {
+    if (uPress.y > 0.01) rain = uPress.y * windward * (landings(n, 17.0, 1.3, 1.0) + landings(n.zxy, 26.0, 1.9, 5.0));
+    if (uPress.z > 0.01) hail = uPress.z * windward * (landings(n.yzx, 9.0, 2.4, 9.0) + landings(n, 13.0, 3.1, 13.0));
+  }
+  float struck = uStruck.w >= 0.0 && uStill < 0.5 ? strike(n) : 0.0;
+
+  vec3 cold = vec3(0.6, 0.85, 1.0);
+  float lines = (0.15 * rung + 0.34 * own + 0.42 * tick) * (0.7 + 0.6 * uMoving) * mix(0.6, 1.0, uSky);
+  float film = 0.03 + 0.1 * uPress.x + 0.2 * uMoving;
+  vec3 light = cold * lines + sheen * film + vec3(0.75, 0.86, 1.0) * 0.42 * rain + vec3(1.0) * 0.8 * hail + vec3(0.84, 0.88, 1.0) * struck;
+  float there = uShown * smoothstep(-0.03 * uRadius, 0.02 * uRadius, uOverGround - n.z * uRadius);
+  // Mostly light added to what is there, and a little of it over it: on white cloud light alone would not show.
+  colour = vec4(light, min(0.45 * (lines + film) + 0.3 * (rain + hail) + 0.5 * struck, 0.9)) * there;
+}`;
+
 /** What a bright flash leaves on the eye: a dark blotch with a faint violet rim, where it was looked at. */
 const AFTERIMAGE_FRAGMENT = `#version 300 es
 precision highp float;
@@ -517,6 +679,8 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
   const trail = compile(gl, TRAIL_VERTEX, TRAIL_FRAGMENT);
   /* Made when first needed: only a flight with its lights on, in cloud, in the dark, needs it. */
   let glow: WebGLProgram | null = null;
+  /* And a bubble's film only by a flight that puts one up. */
+  let film: WebGLProgram | false | null = null;
   const soft = makeSoftPicture(gl, PATCHES_SHARE);
   const flashAt = new Float32Array(CLOUD_FLASHES * 3);
   const flashColour = new Float32Array(CLOUD_FLASHES * 3);
@@ -597,6 +761,47 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   };
 
+  /** The film of the bubble round the aircraft, over the world. */
+  const bubbleFilm = (view: WeatherView, bubble: BubbleNow, aspect: number) => {
+    if (film === null) {
+      try {
+        film = compile(gl, FULL_VERTEX, FILM_FRAGMENT);
+      } catch (error) {
+        // The bubble clears the cloud all the same, without its film.
+        console.warn("The bubble's film would not compile", error);
+        film = false;
+      }
+    }
+    if (!film) return;
+    gl.useProgram(film);
+    gl.uniformMatrix4fv(uniform(film, "uModelView"), false, new Float32Array(view.modelView));
+    const up = Math.tan((view.fov * Math.PI) / 360);
+    gl.uniform2f(uniform(film, "uLens"), up * aspect, up);
+    gl.uniform3f(uniform(film, "uEye"), ...view.eye);
+    gl.uniform3f(uniform(film, "uNorth"), ...bubble.level[0]);
+    gl.uniform3f(uniform(film, "uEast"), ...bubble.level[1]);
+    gl.uniform3f(uniform(film, "uDown"), ...bubble.level[2]);
+    gl.uniform1f(uniform(film, "uTall"), VERTICAL_SCALE);
+    gl.uniform1f(uniform(film, "uRadius"), bubble.radius);
+    gl.uniform1f(uniform(film, "uAltitude"), bubble.altitude);
+    gl.uniform1f(uniform(film, "uOverGround"), bubble.overGround);
+    gl.uniform1f(uniform(film, "uRung"), bubble.rung);
+    gl.uniform3f(uniform(film, "uPress"), bubble.cloud, bubble.rain, bubble.hail);
+    // The air's way past, in the level frame: its own is the aircraft's.
+    const air = bubble.level.map((axis) => axis[0] * view.air[0] + axis[1] * view.air[1] + axis[2] * view.air[2]);
+    const speed = Math.hypot(...air) || 1;
+    gl.uniform3f(uniform(film, "uAir"), air[0] / speed, air[1] / speed, air[2] / speed);
+    gl.uniform1f(uniform(film, "uMoving"), Math.min(bubble.moving, 1));
+    gl.uniform1f(uniform(film, "uShown"), Math.min(bubble.radius / 60, 1));
+    const struck = bubble.struck;
+    gl.uniform4f(uniform(film, "uStruck"), ...(struck?.from ?? [0, 0, -1]), struck ? struck.age : -1);
+    gl.uniform1f(uniform(film, "uSeed"), struck ? struck.seed % 97 : 0);
+    gl.uniform1f(uniform(film, "uTime"), bubble.time % 3600);
+    gl.uniform1f(uniform(film, "uStill"), bubble.still ? 1 : 0);
+    gl.uniform1f(uniform(film, "uSky"), Math.min(Math.max(view.sky ?? 1, 0), 1));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+
   /** What goes past the eye: shreds of cloud, and rain, ice and hail in streaks; behind what stands there, where `depth`. */
   const goingPast = (view: WeatherView, modelView: Float32Array, projection: Float32Array, depth = false) => {
     gl.bindVertexArray(empty);
@@ -639,12 +844,15 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
       // Only while a lamp is lit: the beam, or a flash.
       const shining = view.lamps && (view.lamps.flashes.length > 0 || Math.max(...view.lamps.beam.colour) > 0.001);
       const lamps = shining && thick > 1e-4 ? view.lamps! : null;
-      if (!past && !lit.length && view.veil <= 0.003 && view.flash <= 0.003 && !trailing && !lamps) return;
+      const bubble = view.bubble && view.bubble.radius > 0 ? view.bubble : null;
+      if (!past && !lit.length && view.veil <= 0.003 && view.flash <= 0.003 && !trailing && !lamps && !bubble) return;
       const aspect = begin();
       const modelView = new Float32Array(view.modelView);
       const projection = new Float32Array(perspective(view.fov, aspect, 0.3, 60_000));
 
       gl.bindVertexArray(empty);
+      // The bubble's film first: it is further off than anything else here.
+      if (bubble) bubbleFilm(view, bubble, aspect);
       if (trailing) {
         gl.useProgram(trail);
         gl.uniformMatrix4fv(uniform(trail, "uModelView"), false, modelView);
@@ -721,8 +929,9 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     },
 
     dispose() {
-      for (const program of [streak, wisp, bolt, wash, blotch, trail, glow]) if (program) gl.deleteProgram(program);
+      for (const program of [streak, wisp, bolt, wash, blotch, trail, glow, film]) if (program) gl.deleteProgram(program);
       glow = null;
+      film = null;
       soft.dispose();
       gl.deleteVertexArray(empty);
       gl.deleteVertexArray(boltArray);

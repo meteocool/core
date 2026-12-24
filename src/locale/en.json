@@ -473,6 +473,12 @@
         "peel_level": "Peel",
         "peel_title": "How far the storm is peeled towards its core ([ and ])"
       },
+      "bubble": {
+        "title": "Bubble",
+        "size": "Bubble size",
+        "no_score": "No score this flight",
+        "close": "Take the bubble down"
+      },
       "model_credit": {
         "a320": "Aircraft: “Airbus A320 Lufthansa With cockpit interior” by izcyk, CC BY 4.0, modified",
         "flyer": "Aircraft: “1903 Wright Flyer”, Smithsonian Institution, CC0, modified"
@@ -631,7 +637,8 @@
           "refused": "track refused",
           "time": "time's up",
           "idle": "idle",
-          "replaced": "replaced"
+          "replaced": "replaced",
+          "sheltered": "bubble used"
         },
         "feats": "This flight's feats",
         "feat_board": "On the board",
@@ -662,6 +669,8 @@
         "section": "Section along your track: what lies ahead, ground to cloud top",
         "cut_turn": "Cut open: turn the cut",
         "cut_push": "Cut open: push the cut out / deeper · peeled or wind: peel less / more",
+        "bubble": "Bubble of clear air round the aircraft: keeps hail and lightning off, and ends the flight's score",
+        "bubble_size": "Shrink / grow the bubble",
         "record": "Record a video / stop",
         "pause": "Pause",
         "mute": "Music off / on",
@@ -795,6 +804,8 @@
         "resume": "Resume",
         "inspect": "Inspect",
         "section": "Ahead",
+        "bubble": "Bubble",
+        "bubble_size": "Size",
         "sound": "Music",
         "tilt": "Tilt",
         "tilt_title": "Fly by tilting your phone. The way you hold it now counts as level.",

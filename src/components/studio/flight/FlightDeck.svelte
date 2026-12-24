@@ -56,6 +56,7 @@ import { CLOUD_SORTS } from "../../../lib/studio/flight/cloudPick";
 import { overCloseUp } from "../../../lib/studio/flight/airspace/shared";
 import { RAYS_MOST } from "../../../lib/studio/flight/radarRays";
 import { SPINS_SHOWN } from "../../../lib/studio/flight/windView";
+import { bubbleSaid, bubbleShare } from "../../../lib/studio/flight/bubble";
 import { velocityGradient } from "../../../lib/volumeVelocity";
 import type { Box } from "../../../lib/studio/flight/boxes";
 import { drawRays } from "./rays";
@@ -109,7 +110,7 @@ const MARKS = Array.from({ length: MARKS_SHOWN }, (_unused, index) => index);
  * horizon, and under a finger the controls.
  */
 const KEEP_CLEAR = [
-  ".readouts > div", ".corner > *", ".muted", ".inspect", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
+  ".readouts > div", ".corner > *", ".muted", ".inspect", ".bubble-set", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
   ":scope > .flight-minimap", ":scope > .flight-horizon", ":scope > .flight-profile", ".touch .left > *", ".touch .stick", ".touch .strip", ".touch .handle", ".touch .said",
 ].join(", ");
 let marks: Array<HTMLElement | null> = MARKS.map(() => null);
@@ -948,6 +949,19 @@ const WARNINGS = {
       {/if}
     </div>
   {/if}
+  {#if status.bubble && !clean && !$touchControls && !status.landing}
+    <!-- The bubble of clear air round the aircraft (lib/studio/flight/bubble.ts): how far it reaches, and what it costs. Under a finger, the strip's keys. -->
+    <div class="bubble-set glass glass-pill" role="group" aria-label={$_("studio.flight.bubble.title")}>
+      <b>{$_("studio.flight.bubble.title")}</b>
+      <input type="range" min="0" max="1" step="0.005" value={bubbleShare(status.bubble.radius)}
+        title={$_("studio.flight.keys.bubble_size")} aria-label={$_("studio.flight.bubble.size")}
+        aria-valuetext={bubbleSaid(status.bubble.radius)}
+        on:input={(event) => pilot.bubbleAlong(Number(event.currentTarget.value))} />
+      <output>{bubbleSaid(status.bubble.radius)}</output>
+      <span class="costs">{$_("studio.flight.bubble.no_score")}</span>
+      <CloseDisc label={$_("studio.flight.bubble.close")} on:click={() => pilot.bubble(false)} />
+    </div>
+  {/if}
   {#if status.recording}
     <span class="rec" aria-hidden="true">REC</span>
   {/if}
@@ -1511,6 +1525,68 @@ const WARNINGS = {
     border: 2px solid #fff;
     border-radius: 50%;
     background: #ff9e1c;
+  }
+  /* The bubble's bar: low in the middle, over the weather along the track where that is up. */
+  .flight-deck > .bubble-set {
+    position: absolute;
+    left: 50%;
+    bottom: 160px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 6px 14px;
+    color: var(--mc-text);
+    font: 600 13px/1.2 var(--mc-font);
+    white-space: nowrap;
+    transform: translateX(-50%);
+    pointer-events: auto;
+  }
+  .flight-deck > .bubble-set :global(*) { pointer-events: auto; }
+  .bubble-set output { min-width: 52px; font-variant-numeric: tabular-nums; }
+  .bubble-set .costs { color: var(--mc-text-2); font-weight: 500; }
+  .bubble-set input {
+    width: 150px;
+    height: 28px;
+    margin: 0;
+    background: transparent;
+    appearance: none;
+    cursor: pointer;
+  }
+  /* A film's colours along it: what it is the size of. */
+  .bubble-set input::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(to right, #9fe3ff, #d9c2ff, #ffd0e6, #c6ffe6);
+    box-shadow: inset 0 0 0 1px var(--mc-hairline);
+  }
+  .bubble-set input::-moz-range-track {
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(to right, #9fe3ff, #d9c2ff, #ffd0e6, #c6ffe6);
+    box-shadow: inset 0 0 0 1px var(--mc-hairline);
+  }
+  .bubble-set input::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    margin-top: -6px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: rgba(160, 225, 255, 0.55);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    appearance: none;
+  }
+  .bubble-set input::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: rgba(160, 225, 255, 0.55);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+  /* A narrow window has the weather along the track higher up, and no room for what it costs: the board says that. */
+  @container mc-frame (max-width: 900px) {
+    .flight-deck > .bubble-set { bottom: 252px; }
+    .bubble-set .costs { display: none; }
   }
   /* Under the chooser while the storm is coloured by its wind: the palette, and whose wind it is. */
   .wind-says {

@@ -281,6 +281,12 @@
       "peel_level": "Schälen",
       "peel_title": "Wie weit das Gewitter bis zum Kern geschält ist ([ und ])"
     },
+    "bubble": {
+      "title": "Blase",
+      "size": "Größe der Blase",
+      "no_score": "Dieser Flug zählt nicht",
+      "close": "Blase auflösen"
+    },
     "model_credit": {
       "a320": "Flugzeug: „Airbus A320 Lufthansa With cockpit interior“ von izcyk, CC BY 4.0, verändert",
       "flyer": "Flugzeug: „1903 Wright Flyer“, Smithsonian Institution, CC0, verändert"
@@ -439,7 +445,8 @@
         "refused": "Flugweg abgelehnt",
         "time": "Zeit abgelaufen",
         "idle": "inaktiv",
-        "replaced": "ersetzt"
+        "replaced": "ersetzt",
+        "sheltered": "Blase benutzt"
       },
       "feats": "Erfolge dieses Flugs",
       "feat_board": "Auf der Rangliste",
@@ -470,6 +477,8 @@
       "section": "Schnitt entlang deines Flugwegs: was voraus liegt, vom Boden bis zur Wolkenobergrenze",
       "cut_turn": "Aufgeschnitten: Schnitt drehen",
       "cut_push": "Aufgeschnitten: Schnitt heran / tiefer schieben · geschält oder Wind: weniger / mehr schälen",
+      "bubble": "Blase aus klarer Luft um das Flugzeug: hält Hagel und Blitze ab, der Flug wird nicht mehr gewertet",
+      "bubble_size": "Blase verkleinern / vergrößern",
       "record": "Video aufnehmen / stoppen",
       "pause": "Pause",
       "mute": "Musik aus / an",
@@ -603,6 +612,8 @@
       "resume": "Weiter",
       "inspect": "Einblick",
       "section": "Voraus",
+      "bubble": "Blase",
+      "bubble_size": "Größe",
       "sound": "Musik",
       "tilt": "Neigen",
       "tilt_title": "Flieg, indem du dein Handy neigst. Wie du es jetzt hältst, gilt als waagerecht.",

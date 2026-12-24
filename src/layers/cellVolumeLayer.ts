@@ -122,6 +122,16 @@
  * for every cloud of the frame, with the wind switched on a cloud at a time
  * (`uWind`): a cloud it is off for reads its reflectivity's colour and its
  * tint there as the first program does.
+ *
+ * ## A bubble of clear air
+ *
+ * A flight can clear the cloud from round its aircraft (`CloudsLayer.setBubble`)
+ * to look at a storm from inside it. That is a sphere taken off the near end
+ * of every ray that begins inside it, as a cut is taken off by its plane: the
+ * march begins where the ray leaves the sphere, and what echo is there is a
+ * face in the radar's colours, as a cut's is. In the cube's own kilometres,
+ * which are true ones, so it is as round as the storm is tall; drawn, it is
+ * as much taller as the map draws everything.
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from "maplibre-gl";
 import { drawnPart, echoPart, holdsAny, overlap, tilePart } from "../lib/volumeBox";
@@ -761,6 +771,7 @@ uniform vec3 uBoxMax;
 uniform sampler2D uColumn; // the strongest echo in each column, for tinted; see columnMax
 uniform vec4 uWorld;       // the cube's corner and size on the ground, in km of one frame for every tile
 uniform vec4 uGlow;        // a light inside the clouds: where, in that frame and km up, and how bright; see setGlow
+uniform vec4 uBubble;      // a bubble of clear air: its middle in the cube, and how far it reaches, km; none at 0
 
 layout(location = 0) out vec4 fragColour;
 ${isWoven(sky) ? WEAVE_GLSL : ""}
@@ -1425,6 +1436,25 @@ void main() {
     }
   }
   if (far <= near) discard;
+
+  // A bubble of clear air round a flight's aircraft: a ray that begins in it
+  // begins where it leaves it, on a face as a cut's. Seen from outside the
+  // bubble, which no flight's eye is, the cloud is left as it stands.
+  if (uBubble.w > 0.0) {
+    vec3 from = (origin - uBubble.xyz) * uExtentKm;
+    vec3 along = direction * uExtentKm;
+    float a = dot(along, along), b = dot(from, along);
+    float inside = b * b - a * (dot(from, from) - uBubble.w * uBubble.w);
+    if (inside > 0.0) {
+      float root = sqrt(inside);
+      float leaves = (root - b) / a;
+      if ((-root - b) / a <= near && leaves > near) {
+        near = leaves;
+        cutFace = true;
+      }
+    }
+    if (far <= near) discard;
+  }
 
   // The ground ends a ray. Its depth is tested where a ray first meets cloud
   // and nowhere after, so a cloud standing on far ground was drawn whole, the
@@ -2126,6 +2156,8 @@ export interface ScenicPass {
    * while a frame is drawn.
    */
   noise?(): WebGLTexture | null;
+  /** The bubble of clear air round a flight's aircraft (`CloudsLayer.setBubble`): the deck is cleared from it too. None for null. */
+  setBubble?(bubble: ClearBubble | null): void;
   dispose(): void;
 }
 
@@ -2164,6 +2196,20 @@ export interface StormCore {
 }
 
 /** A storm a flight looks into, as the layer draws it; see `CloudsLayer.setInspection`. */
+/**
+ * A bubble of clear air round a flight's aircraft: where the aircraft is,
+ * how high, metres above the sea, how far the bubble reaches, true metres,
+ * and where the eye stands from the aircraft, metres north, east and up as
+ * they are drawn.
+ */
+export interface ClearBubble {
+  lon: number;
+  lat: number;
+  altitude: number;
+  radius: number;
+  eye: { north: number; east: number; up: number };
+}
+
 export interface Inspection {
   key: string;
   style: CloudStyle | null;
@@ -2264,6 +2310,12 @@ export interface CloudsLayer extends CustomLayerInterface {
    * where it is, how many kilometres up, and how bright, 0 to 1. None for null.
    */
   setGlow(glow: { lon: number; lat: number; km: number; brightness: number } | null): void;
+  /**
+   * Clear the cloud from round a flight's aircraft, as far as the bubble
+   * reaches, for every ray that begins inside it; null for none. See "A
+   * bubble of clear air".
+   */
+  setBubble(bubble: ClearBubble | null): void;
   /**
    * Stand every storm's box anew: as tall as the map draws heights now
    * (`VERTICAL_SCALE`), and lower by as many true metres as `sunk` says for
@@ -2372,6 +2424,9 @@ export function makeCloudsLayer(
   /** When the storm seen through was picked (`performance.now`): a newer scan of it, and its mark moving with that, is the same one still. */
   let pickedAt = 0;
   let glow: [number, number, number, number] = [0, 0, 0, 0];
+  let bubble: ClearBubble | null = null;
+  /** The bubble's middle in Mercator, as high as the map draws it: worked out once a frame. */
+  let bubbleAt: [number, number, number] | null = null;
   /** How far a storm standing at a place is lowered, true metres; null for none anywhere. See `restand`. */
   let sunk: ((lon: number, lat: number) => number) | null = null;
   /** The satellite's cloud deck, and the stations' base its own bases are worked out from; see `setDeck`. */
@@ -3375,6 +3430,7 @@ export function makeCloudsLayer(
     if (scenicProgram && makeScenicPass) {
       try {
         scenicPass = makeScenicPass(context, map);
+        scenicPass.setBubble?.(bubble);
       } catch (error) {
         // The clouds are drawn all the same: straight onto the map, and without a sun.
         console.warn("The scenic sky's own passes would not compile", error);
@@ -3546,6 +3602,13 @@ export function makeCloudsLayer(
         glow = [at.x * NOISE_KM_PER_MERCATOR, at.y * NOISE_KM_PER_MERCATOR, next.km, next.brightness];
       }
       if (map?.getContainer().isConnected) map.triggerRepaint();
+    },
+
+    setBubble(next) {
+      const was = bubble;
+      bubble = next && next.radius > 0 ? next : null;
+      scenicPass?.setBubble?.(bubble);
+      if ((was || bubble) && map?.getContainer().isConnected) map.triggerRepaint();
     },
 
     restand(next) {
@@ -3854,6 +3917,12 @@ export function makeCloudsLayer(
       context.depthMask(false);
       context.disable(context.CULL_FACE);
 
+      if (bubble) {
+        const middle = MercatorCoordinate.fromLngLat({ lng: bubble.lon, lat: bubble.lat }, 0);
+        bubbleAt = [middle.x, middle.y, bubble.altitude * middle.meterInMercatorCoordinateUnits() * VERTICAL_SCALE];
+      } else {
+        bubbleAt = null;
+      }
       // Peeled, its style says of no part of it how far off it is, so the satellite's deck is laid under it too.
       const ordered = nearFirst ? nearToFar(farFirst, ({ key, model, box }) => Boolean(inspection?.style) && isLooked(key, model, box)) : farFirst;
       // Where the picture has been drawn on since what is drawn of it was last looked at.
@@ -4003,6 +4072,13 @@ export function makeCloudsLayer(
         }
         if (velocity) cloudVelocity(context, drawing, cloud, wind);
 
+        // The bubble's middle in this cloud's cube: the model is a scale and a place, so one division an axis.
+        if (bubbleAt) {
+          context.uniform4f(at("uBubble"), (bubbleAt[0] - model[12]) / model[0], (bubbleAt[1] - model[13]) / model[5],
+            (bubbleAt[2] - model[14]) / model[10], bubble!.radius / 1000);
+        } else {
+          context.uniform4f(at("uBubble"), 0, 0, 0, 0);
+        }
         context.uniform1i(at("uPlaneCount"), cuts.length);
         context.uniform1f(at("uDim"), cloud.dim);
         context.uniform1f(at("uWeight"), weight);

@@ -281,6 +281,12 @@
       "peel_level": "Kuori",
       "peel_title": "Kuinka pitkälle ukkospilvi on kuorittu ydintään kohti ([ ja ])"
     },
+    "bubble": {
+      "title": "Kupla",
+      "size": "Kuplan koko",
+      "no_score": "Tästä lennosta ei saa pisteitä",
+      "close": "Poista kupla"
+    },
     "model_credit": {
       "a320": "Lentokone: ”Airbus A320 Lufthansa With cockpit interior”, tekijä izcyk, CC BY 4.0, muokattu",
       "flyer": "Lentokone: ”1903 Wright Flyer”, Smithsonian Institution, CC0, muokattu"
@@ -439,7 +445,8 @@
         "refused": "reitti hylättiin",
         "time": "aika loppui",
         "idle": "ei toimintaa",
-        "replaced": "korvattu"
+        "replaced": "korvattu",
+        "sheltered": "kuplaa käytetty"
       },
       "feats": "Tämän lennon suoritukset",
       "feat_board": "Tulostaululla",
@@ -470,6 +477,8 @@
       "section": "Leikkaus reittiäsi pitkin: mitä edessä on, maasta pilven huippuun",
       "cut_turn": "Auki leikattu: käännä leikkausta",
       "cut_push": "Auki leikattu: työnnä leikkausta ulos / syvemmälle · kuorittu: kuori vähemmän / enemmän",
+      "bubble": "Kirkkaan ilman kupla koneen ympärillä: pitää rakeet ja salamat loitolla, eikä lennosta saa enää pisteitä",
+      "bubble_size": "Pienennä / suurenna kuplaa",
       "record": "Tallenna video / lopeta",
       "pause": "Tauko",
       "mute": "Musiikki pois / päälle",
@@ -603,6 +612,8 @@
       "resume": "Jatka",
       "inspect": "Tutki",
       "section": "Edessä",
+      "bubble": "Kupla",
+      "bubble_size": "Koko",
       "sound": "Musiikki",
       "tilt": "Kallistus",
       "tilt_title": "Lennä kallistamalla puhelinta. Se asento, jossa nyt pidät sitä, on vaakataso.",

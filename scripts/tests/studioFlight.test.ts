@@ -677,10 +677,14 @@ test("the one-press keys, and which keys the flight keeps from the page", () => 
   assert.equal(actionOf("Backspace"), "restart");
   assert.equal(actionOf("Digit7", "?"), "help");
   assert.equal(actionOf("KeyQ"), "silence");
-  assert.equal(actionOf("KeyE"), null);
+  assert.equal(actionOf("KeyE"), "bubble");
+  assert.equal(actionOf("Minus"), "bubbleSmaller");
+  assert.equal(actionOf("Equal"), "bubbleLarger");
+  assert.equal(actionOf("KeyY"), null);
   assert.ok(isFlightKey("Space"));
   assert.ok(isFlightKey("ArrowDown"));
-  assert.ok(!isFlightKey("KeyE"));
+  assert.ok(isFlightKey("KeyE"));
+  assert.ok(!isFlightKey("KeyY"));
 });
 
 test("a gamepad flies with its left stick, triggers and bumpers, past a dead zone", () => {

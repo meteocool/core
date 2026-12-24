@@ -281,6 +281,12 @@
       "peel_level": "Koori",
       "peel_title": "Kui palju on äikesepilv tuuma poole kooritud ([ ja ])"
     },
+    "bubble": {
+      "title": "Mull",
+      "size": "Mulli suurus",
+      "no_score": "See lend ei lähe arvesse",
+      "close": "Eemalda mull"
+    },
     "model_credit": {
       "a320": "Lennuk: „Airbus A320 Lufthansa With cockpit interior“, autor izcyk, CC BY 4.0, muudetud",
       "flyer": "Lennuk: „1903 Wright Flyer“, Smithsonian Institution, CC0, muudetud"
@@ -439,7 +445,8 @@
         "refused": "lennujälg lükati tagasi",
         "time": "aeg sai läbi",
         "idle": "tegevusetus",
-        "replaced": "asendatud"
+        "replaced": "asendatud",
+        "sheltered": "mull kasutusel"
       },
       "feats": "Selle lennu saavutused",
       "feat_board": "Edetabelis",
@@ -470,6 +477,8 @@
       "section": "Läbilõige piki teekonda: mis on ees, maapinnast pilvetipuni",
       "cut_turn": "Lahtilõige: pööra lõiget",
       "cut_push": "Lahtilõige: lükka lõiget välja / sügavamale · kooritud: koori vähem / rohkem",
+      "bubble": "Selge õhu mull lennuki ümber: hoiab rahe ja välgu eemal, lend enam punkte ei too",
+      "bubble_size": "Mull väiksemaks / suuremaks",
       "record": "Salvesta videot / peata",
       "pause": "Paus",
       "mute": "Muusika välja / sisse",
@@ -603,6 +612,8 @@
       "resume": "Jätka",
       "inspect": "Uuri",
       "section": "Ees",
+      "bubble": "Mull",
+      "bubble_size": "Suurus",
       "sound": "Muusika",
       "tilt": "Kallutus",
       "tilt_title": "Juhi lennukit telefoni kallutades. Praegune hoideasend loetakse otseks.",

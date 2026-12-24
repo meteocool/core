@@ -281,6 +281,12 @@
       "peel_level": "Lukštenti",
       "peel_title": "Kiek audra nulukštenta branduolio link ([ ir ])"
     },
+    "bubble": {
+      "title": "Burbulas",
+      "size": "Burbulo dydis",
+      "no_score": "Šis skrydis neįskaitomas",
+      "close": "Panaikinti burbulą"
+    },
     "model_credit": {
       "a320": "Lėktuvas: „Airbus A320 Lufthansa With cockpit interior“, autorius izcyk, CC BY 4.0, pakeistas",
       "flyer": "Lėktuvas: „1903 Wright Flyer“, Smithsonian Institution, CC0, pakeistas"
@@ -439,7 +445,8 @@
         "refused": "trajektorija atmesta",
         "time": "laikas baigėsi",
         "idle": "neveiklumas",
-        "replaced": "pakeistas kitu"
+        "replaced": "pakeistas kitu",
+        "sheltered": "naudotas burbulas"
       },
       "feats": "Šio skrydžio žygdarbiai",
       "feat_board": "Lentelėje",
@@ -470,6 +477,8 @@
       "section": "Pjūvis išilgai trajektorijos: kas laukia priekyje, nuo žemės iki debesų viršūnių",
       "cut_turn": "Pjūvis: pasukti",
       "cut_push": "Pjūvis: pastumti į save / giliau · nulukštenta: lukštenti mažiau / daugiau",
+      "bubble": "Giedro oro burbulas aplink lėktuvą: saugo nuo krušos ir žaibų, skrydis taškų nebepelno",
+      "bubble_size": "Sumažinti / padidinti burbulą",
       "record": "Įrašyti vaizdo įrašą / sustabdyti",
       "pause": "Pauzė",
       "mute": "Muzika išj. / įj.",
@@ -603,6 +612,8 @@
       "resume": "Tęsti",
       "inspect": "Vidus",
       "section": "Priekis",
+      "bubble": "Burbulas",
+      "bubble_size": "Dydis",
       "sound": "Muzika",
       "tilt": "Pakreipimas",
       "tilt_title": "Skrisk pakreipdamas telefoną. Dabartinė jo padėtis laikoma lygia.",

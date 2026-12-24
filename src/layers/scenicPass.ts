@@ -28,7 +28,7 @@ import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/vol
 import type { Map as GlMap } from "maplibre-gl";
 import { get } from "svelte/store";
 import { cockpitMask } from "./cockpitMask";
-import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, WEAVE_WAY_GLSL, CORE_FRONT_GLSL, type Mat4, type ScenicPass } from "./cellVolumeLayer";
+import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, WEAVE_WAY_GLSL, CORE_FRONT_GLSL, type ClearBubble, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
 import { makeEyePass, type EyePass } from "./eyePass";
 import { makeNightPass, type NightPass } from "./nightPass";
@@ -632,6 +632,14 @@ const MEETS = { share: "0.04", km: "0.15" } as const;
  * it hangs lower there, that is what the storm goes up behind.
  */
 const JOINS = { underM: 1700, overM: 700, raggedM: 1000, patchM: 3500, relief: "0.7", shades: "0.6", sunwardM: 30000, before: [0, 5000, 12000, 22000], fades: 40000 } as const;
+/**
+ * The satellite's cloud where a bubble of clear air round the aircraft
+ * (flight/bubble.ts) cuts it: how much of the film's light it takes right
+ * at the wall, over how much of the bubble's reach and at the least how
+ * many metres that fades into the cloud, and the light's colour.
+ */
+const BUBBLE_WALL = { light: "0.3", deep: "0.04", leastM: 30, colour: "vec3(0.72, 0.88, 1.0)" } as const;
+
 const DECK_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler3D;
@@ -672,6 +680,7 @@ ${SUN_TONE_GLSL}
 // The deck's usual cirrus height, metres above the sea: the sheet's where no top says otherwise; 0 with no cirrus.
 uniform float uCirrus;
 uniform vec2 uHazeM;       // how high the deck's dust reaches, and its ash, metres, 0 with none: lib/cloudDeck.ts DECK_DUST
+uniform vec4 uBubble;      // a bubble of clear air round the aircraft: its middle from the eye, metres east, south and up, and how far it reaches; none at 0
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 way;
 ${WEAVE_WAY_GLSL}
@@ -1149,6 +1158,17 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
   vec2 part = between(h0, h0 + way.z * reach, band.x, band.y);
   if (part.y <= part.x) return reach;
   part *= reach;
+  // A bubble of clear air round the aircraft (flight/bubble.ts): the cloud begins where the ray leaves it.
+  float wallAt = -1.0;
+  if (uBubble.w > 0.0) {
+    vec3 out_ = start - uBubble.xyz;
+    float b = dot(out_, way), c = dot(out_, out_) - uBubble.w * uBubble.w;
+    if (c < 0.0) {
+      wallAt = sqrt(b * b - c) - b;
+      part.x = max(part.x, wallAt);
+      if (part.y <= part.x) return reach;
+    }
+  }
   vec2 across = 1.0 / (vec2(textureSize(uDeck, 0)) * uTexelM);
   float shift = shifted();
   vec3 sunWay = normalize(vec3(uSun.x, -uSun.y, uSun.z));
@@ -1301,6 +1321,12 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
         veilBehind = mix(behind, towerBehind(behind, km), share);
         veil = both_;
       }
+    }
+    if (wallAt >= 0.0) {
+      // Where it is pressed against the bubble the cloud takes a little of the film's cold light: its wall is seen as one.
+      float wall = ${BUBBLE_WALL.light} * exp(-(d - wallAt) / (${BUBBLE_WALL.deep} * uBubble.w + ${BUBBLE_WALL.leastM}.0));
+      solidColour = mix(solidColour, ${BUBBLE_WALL.colour}, wall);
+      veilColour = mix(veilColour, ${BUBBLE_WALL.colour}, wall);
     }
     lay(nearer, shareOf(solid, 1.0 - behind), solidColour, 0.5, solidHit, shareOf(veil, 1.0 - veilBehind), veilColour, 0.5, p);
     lay(beyond, shareOf(solid, behind), solidColour, 0.5, solidHit, shareOf(veil, veilBehind), veilColour, 0.5, p);
@@ -1798,6 +1824,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   let lookTexture: WebGLTexture | null = null;
   let rangeTop = 0;
   let deckUp: CloudDeck | null = null;
+  let bubble: ClearBubble | null = null;
   /** The shadows the clouds throw, where the flight is to have them (cloudShadow.ts). */
   const shadows = makeCloudShadows(context, map);
   /** The ground wet under their rain, where the reader has it (wetGround.ts). */
@@ -2440,6 +2467,9 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.uniform1f(at("uTexelM"), acrossM / deck.size);
       context.uniform1f(at("uCirrus"), deck.cirrusM);
       context.uniform2f(at("uHazeM"), deck.dustM, deck.ashM);
+      // The bubble's middle is the aircraft: from the eye, the other way to where the eye stands from it. Its height is drawn stretched, and true here.
+      if (bubble) context.uniform4f(at("uBubble"), -bubble.eye.east, bubble.eye.north, -bubble.eye.up / VERTICAL_SCALE, bubble.radius);
+      else context.uniform4f(at("uBubble"), 0, 0, 0, 0);
       const { toward: [sunEast, sunNorth, sunUp], deck: lit } = flightLight.now;
       const length = Math.hypot(sunEast, sunNorth, sunUp);
       context.uniform3f(at("uSun"), sunEast / length, sunNorth / length, sunUp / length);
@@ -2467,6 +2497,10 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     },
 
     noise: noiseTexture,
+
+    setBubble(next) {
+      bubble = next;
+    },
 
     dispose() {
       if (layLate === layWaiting) layLate = null;

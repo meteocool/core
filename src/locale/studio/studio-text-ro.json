@@ -281,6 +281,12 @@
       "peel_level": "Decojire",
       "peel_title": "Cât de mult este decojită furtuna spre nucleu ([ și ])"
     },
+    "bubble": {
+      "title": "Bulă",
+      "size": "Mărimea bulei",
+      "no_score": "Acest zbor nu se punctează",
+      "close": "Scoate bula"
+    },
     "model_credit": {
       "a320": "Avion: „Airbus A320 Lufthansa With cockpit interior” de izcyk, CC BY 4.0, modificat",
       "flyer": "Avion: „1903 Wright Flyer”, Smithsonian Institution, CC0, modificat"
@@ -439,7 +445,8 @@
         "refused": "traseu respins",
         "time": "timpul a expirat",
         "idle": "inactiv",
-        "replaced": "înlocuit"
+        "replaced": "înlocuit",
+        "sheltered": "bulă folosită"
       },
       "feats": "Reușitele acestui zbor",
       "feat_board": "În clasament",
@@ -470,6 +477,8 @@
       "section": "Secțiune de-a lungul traseului: ce urmează, de la sol la vârful norilor",
       "cut_turn": "Secțiune: rotește secțiunea",
       "cut_push": "Secțiune: mută spre tine / mai adânc · decojită: decojește mai puțin / mai mult",
+      "bubble": "Bulă de aer limpede în jurul avionului: ține departe grindina și fulgerele, iar zborul nu mai primește puncte",
+      "bubble_size": "Micșorează / mărește bula",
       "record": "Înregistrează un videoclip / oprește",
       "pause": "Pauză",
       "mute": "Muzică oprită / pornită",
@@ -603,6 +612,8 @@
       "resume": "Continuă",
       "inspect": "Examinează",
       "section": "În față",
+      "bubble": "Bulă",
+      "bubble_size": "Mărime",
       "sound": "Muzică",
       "tilt": "Înclinare",
       "tilt_title": "Pilotează înclinând telefonul. Poziția în care îl ții acum înseamnă zbor orizontal.",

@@ -281,6 +281,12 @@
       "peel_level": "Pellen",
       "peel_title": "Hoe ver de bui tot aan de kern is afgepeld ([ en ])"
     },
+    "bubble": {
+      "title": "Bel",
+      "size": "Grootte van de bel",
+      "no_score": "Deze vlucht telt niet mee",
+      "close": "Bel weghalen"
+    },
     "model_credit": {
       "a320": "Vliegtuig: “Airbus A320 Lufthansa With cockpit interior” van izcyk, CC BY 4.0, aangepast",
       "flyer": "Vliegtuig: “1903 Wright Flyer”, Smithsonian Institution, CC0, aangepast"
@@ -439,7 +445,8 @@
         "refused": "route geweigerd",
         "time": "tijd is om",
         "idle": "inactief",
-        "replaced": "vervangen"
+        "replaced": "vervangen",
+        "sheltered": "bel gebruikt"
       },
       "feats": "Prestaties van deze vlucht",
       "feat_board": "Op de ranglijst",
@@ -470,6 +477,8 @@
       "section": "Doorsnede langs je baan: wat voor je ligt, van grond tot wolkentop",
       "cut_turn": "Opengesneden: doorsnede draaien",
       "cut_push": "Opengesneden: doorsnede naar je toe / dieper · afgepeld: minder / meer pellen",
+      "bubble": "Bel van heldere lucht rond het vliegtuig: houdt hagel en bliksem tegen, en de vlucht levert geen punten meer op",
+      "bubble_size": "Bel kleiner / groter",
       "record": "Video opnemen / stoppen",
       "pause": "Pauze",
       "mute": "Muziek uit / aan",
@@ -603,6 +612,8 @@
       "resume": "Hervatten",
       "inspect": "Bekijken",
       "section": "Vooruit",
+      "bubble": "Bel",
+      "bubble_size": "Grootte",
       "sound": "Muziek",
       "tilt": "Kantelen",
       "tilt_title": "Vlieg door je telefoon te kantelen. Zoals je hem nu vasthoudt, geldt als recht.",

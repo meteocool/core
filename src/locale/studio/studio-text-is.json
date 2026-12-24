@@ -281,6 +281,12 @@
       "peel_level": "Afhýða",
       "peel_title": "Hve langt inn að kjarna þrumuveðrið er afhýtt ([ og ])"
     },
+    "bubble": {
+      "title": "Kúla",
+      "size": "Stærð kúlunnar",
+      "no_score": "Þetta flug telst ekki",
+      "close": "Taka kúluna niður"
+    },
     "model_credit": {
       "a320": "Flugvél: „Airbus A320 Lufthansa With cockpit interior“ eftir izcyk, CC BY 4.0, breytt",
       "flyer": "Flugvél: „1903 Wright Flyer“, Smithsonian Institution, CC0, breytt"
@@ -439,7 +445,8 @@
         "refused": "ferli hafnað",
         "time": "tíminn er liðinn",
         "idle": "aðgerðaleysi",
-        "replaced": "annað flug tók við"
+        "replaced": "annað flug tók við",
+        "sheltered": "kúla notuð"
       },
       "feats": "Afrek þessa flugs",
       "feat_board": "Á töflunni",
@@ -470,6 +477,8 @@
       "section": "Þversnið eftir leið þinni: það sem er fram undan, frá jörðu að skýjatoppi",
       "cut_turn": "Skorið: snúa skurðinum",
       "cut_push": "Skorið: færa skurðinn nær / dýpra · afhýtt: afhýða minna / meira",
+      "bubble": "Kúla af tæru lofti um flugvélina: heldur hagli og eldingum frá, og flugið gefur ekki fleiri stig",
+      "bubble_size": "Minnka / stækka kúluna",
       "record": "Taka upp myndband / stöðva",
       "pause": "Hlé",
       "mute": "Slökkva / kveikja á tónlist",
@@ -603,6 +612,8 @@
       "resume": "Halda áfram",
       "inspect": "Skoða",
       "section": "Fram undan",
+      "bubble": "Kúla",
+      "bubble_size": "Stærð",
       "sound": "Tónlist",
       "tilt": "Halla",
       "tilt_title": "Fljúgðu með því að halla símanum. Eins og þú heldur á honum núna telst lárétt.",

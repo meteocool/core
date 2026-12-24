@@ -84,7 +84,11 @@ import {
 import type { BoltForm, Through } from "./lightning";
 import { airframe, flexOf, step as flexStep } from "./airframe";
 import { vapourOf } from "./vapour";
-import { blend, DRY, fallingOf } from "./precipitation";
+import { blend, DRY, fallingOf, sheltered } from "./precipitation";
+import {
+  BUBBLE_M, BUBBLE_STRUCK_S, bubbleAt, bubbleGrown, bubbleHolds, bubbleNextSize, bubbleRound, bubbleRung, bubbleSize, bubbleStepped, bubbleStruckFrom,
+} from "./bubble";
+import type { BubbleNow } from "./bubble";
 import type { CellFlags, Falling } from "./precipitation";
 import { precipitationClassAt } from "./precipitationNow";
 import { chargeOf, daylightOf, glassWeather, glazed, wetted } from "./glass";
@@ -393,6 +397,12 @@ export interface Telemetry {
    */
   flight: number;
   flown: number;
+  /**
+   * The bubble of clear air round the aircraft (bubble.ts): how far it
+   * reaches now, metres, none at 0; and whether this flight has had one up,
+   * from when on it earns nothing and is not the board's.
+   */
+  bubble: { radius: number; used: boolean };
 }
 
 /**
@@ -593,6 +603,17 @@ export class Pilot {
   private outflowNow: OutflowAir | null = null;
   private shear: ShearMemory = NO_SHEAR;
   private struckAt: { time: number; seed: number } | null = null;
+  /**
+   * The bubble of clear air round the aircraft (bubble.ts): whether it is
+   * up, how far it is asked to reach and how far it reaches now, metres;
+   * the rain, hail and charge outside it, eased as the aircraft's own are; and a
+   * strike it took in the aircraft's place.
+   */
+  private bubbleUp = false;
+  private bubbleAsked: number = BUBBLE_M.usual;
+  private bubbleNow = 0;
+  private bubbleOutside = { rain: 0, hail: 0, charge: 0 };
+  private bubbleStruck: { time: number; from: Vec3; seed: number } | null = null;
   private shearWarning = false;
   private hailMet = 0;
   /** The satellite's cloud deck as it is drawn, for what the aircraft meets of it (deckShape.ts); null for none. */
@@ -718,6 +739,7 @@ export class Pilot {
       storms: stage.stormTiles(), marks: [], cloudMarks: [], rays: null, spins: [], cut: null, chart: { storms: [], target: null }, section: null,
       fade: 0, flash: 0, brake: false, time: 0,
       gear: this.gearAtStart, flapLever: 0, rolled: 0, score: NO_SCORE, best: bestScore(), flight: 1, flown: 0,
+      bubble: { radius: 0, used: false },
     };
   }
 
@@ -1165,6 +1187,15 @@ export class Pilot {
         this.keysShownAtTakeoff = false;
         this.status({ keys: !get(flightStatus).keys });
         break;
+      case "bubble":
+        this.bubble(!this.bubbleUp);
+        break;
+      case "bubbleSmaller":
+      case "bubbleLarger":
+        // Not up yet, either puts it up as it was left.
+        if (this.bubbleUp) this.bubbleTo(bubbleStepped(this.bubbleAsked, action === "bubbleLarger"));
+        else this.bubble(true);
+        break;
       case "silence": {
         // What is raised now goes quiet and its light out, paused or not; what is raised after sounds.
         const { alarms } = get(flightStatus);
@@ -1175,6 +1206,61 @@ export class Pilot {
     }
     // Its click, and a pause's or a recording's sound; after leaving, there is none.
     this.sound?.act(action, get(flightStatus));
+  }
+
+  /**
+   * Put the bubble of clear air up round the aircraft, or take it down
+   * (bubble.ts). A flight that has had it up earns nothing more and is off
+   * the board until the next one: it keeps hail and lightning off.
+   */
+  bubble(up: boolean): void {
+    this.bubbleUp = up;
+    if (up) this.telemetry.bubble.used = true;
+    this.status({ bubble: up ? { radius: this.bubbleAsked } : null, bubbleUsed: this.telemetry.bubble.used });
+    if (this.paused) this.refresh();
+  }
+
+  /** How far the bubble reaches, metres: up or not, it is that large from now on. */
+  bubbleTo(metres: number): void {
+    this.bubbleAsked = bubbleSize(metres);
+    if (!this.bubbleUp) return;
+    this.status({ bubble: { radius: this.bubbleAsked } });
+    if (this.paused) this.refresh();
+  }
+
+  /** The bubble where a slider is, 0 to 1 along it; and the next of the sizes a finger goes through. */
+  bubbleAlong(share: number): void {
+    this.bubbleTo(bubbleAt(share));
+  }
+
+  bubbleNext(): void {
+    this.bubbleTo(bubbleNextSize(this.bubbleAsked));
+  }
+
+  /**
+   * The bubble as this frame draws it, for an eye standing `eye` from the
+   * aircraft whose frame is turned as `frame`: grown or gone a frame's
+   * worth, or all the way in a frame that stands still. Null with none.
+   */
+  private bubbleFrame(eye: Eye, frame: FlightAttitude): BubbleNow | null {
+    const was = this.bubbleNow;
+    const target = this.bubbleUp ? bubbleRound(this.bubbleAsked, Math.hypot(eye.north, eye.east, eye.up)) : 0;
+    this.bubbleNow = this.dt > 0 ? bubbleGrown(was, target, this.dt) : target;
+    this.telemetry.bubble.radius = this.bubbleNow;
+    if (this.bubbleNow <= 0) return null;
+    const { state, time, radarAltitude, cloud } = this.telemetry;
+    const struck = this.bubbleStruck;
+    const age = struck ? time - struck.time : Infinity;
+    return {
+      radius: this.bubbleNow, lon: state.lon, lat: state.lat, altitude: state.altitude, overGround: radarAltitude ?? state.altitude,
+      eye: { north: eye.north, east: eye.east, up: eye.up },
+      level: [inAircraft(frame, [1, 0, 0]), inAircraft(frame, [0, 1, 0]), inAircraft(frame, [0, 0, 1])],
+      rung: bubbleRung(this.bubbleNow),
+      cloud, rain: this.bubbleOutside.rain, hail: this.bubbleOutside.hail,
+      moving: this.dt > 0 ? Math.abs(this.bubbleNow - was) / (this.dt * Math.max(this.bubbleNow, was, 1)) : 0,
+      struck: struck && !this.reducedMotion && age >= 0 && age < BUBBLE_STRUCK_S ? { age, from: struck.from, seed: struck.seed } : null,
+      time, still: this.reducedMotion,
+    };
   }
 
   /**
@@ -1801,26 +1887,34 @@ export class Pilot {
     // The satellite's sooner: its heaps are a few hundred metres across, two or three seconds each.
     this.deckCloud += (deck.cloud - this.deckCloud) * (1 - Math.exp(-dt / 0.2));
     telemetry.cloud = Math.max(this.stormCloud, this.deckCloud);
-    telemetry.rain += (air.rain - telemetry.rain) * (1 - Math.exp(-dt / 0.3));
-    telemetry.hail += (air.hail - telemetry.hail) * (1 - Math.exp(-dt / 0.3));
-    telemetry.ice += (Math.max(air.ice, deck.ice) - telemetry.ice) * (1 - Math.exp(-dt / 0.6));
+    // What of the weather gets to the aircraft: all of it, or what a bubble round it (bubble.ts) lets through, which is none once it is up.
+    const reaches = 1 - bubbleHolds(this.bubbleNow);
+    this.bubbleOutside.rain += (air.rain - this.bubbleOutside.rain) * (1 - Math.exp(-dt / 0.3));
+    this.bubbleOutside.hail += (air.hail - this.bubbleOutside.hail) * (1 - Math.exp(-dt / 0.3));
+    telemetry.rain += (air.rain * reaches - telemetry.rain) * (1 - Math.exp(-dt / 0.3));
+    telemetry.hail += (air.hail * reaches - telemetry.hail) * (1 - Math.exp(-dt / 0.3));
+    telemetry.ice += (Math.max(air.ice, deck.ice) * reaches - telemetry.ice) * (1 - Math.exp(-dt / 0.6));
     telemetry.draft = air.draft + deck.draft;
     telemetry.temperature = air.temperature;
     // Ice takes a couple of minutes to cover the glass, and goes nearly as slowly once the aircraft is out of what made it.
-    telemetry.frost = Math.min(1, Math.max(0, telemetry.frost + (air.icing > 0.05 ? air.icing / 150 : -1 / 110) * flown));
+    const icing = air.icing * reaches;
+    telemetry.frost = Math.min(1, Math.max(0, telemetry.frost + (icing > 0.05 ? icing / 150 : -1 / 110) * flown));
     // Sleet is half water, and wets the glass nearly as rain does.
-    const wetting = Math.max(air.rain, this.falling.rain + this.falling.drizzle * 0.6 + this.falling.sleet * 0.7);
+    const wetting = Math.max(air.rain * reaches, this.falling.rain + this.falling.drizzle * 0.6 + this.falling.sleet * 0.7);
     telemetry.wet = wetted(telemetry.wet, {
-      ...air, rain: wetting, cloud: Math.max(air.cloud, deck.cloud), tas: state.tas, glaze: this.falling.glaze,
+      ...air, rain: wetting, cloud: Math.max(air.cloud, deck.cloud) * reaches, tas: state.tas, glaze: this.falling.glaze,
     }, dt);
     this.glaze = glazed(this.glaze, this.falling.glaze, Math.max(this.falling.rain, this.falling.drizzle), dt);
-    this.falling = blend(this.falling, fallingOf({ air, klass: this.klass, cell: this.cellFlags }), 1 - Math.exp(-dt / 0.4));
+    this.falling = blend(this.falling, sheltered(fallingOf({ air, klass: this.klass, cell: this.cellFlags }), reaches), 1 - Math.exp(-dt / 0.4));
     // The charge builds over a couple of seconds and goes a little faster; the light changes as fast as the cloud does.
-    const charge = chargeOf(air, telemetry.flash);
+    const charged = chargeOf(air, telemetry.flash);
+    const charge = charged * reaches;
     telemetry.charge += (charge - telemetry.charge) * (1 - Math.exp(-dt / (charge > telemetry.charge ? 2 : 1.2)));
+    this.bubbleOutside.charge += (charged - this.bubbleOutside.charge) * (1 - Math.exp(-dt / (charged > this.bubbleOutside.charge ? 2 : 1.2)));
     this.score(scored(telemetry.score, {
       dbz, cloud: this.stormCloud, charge: telemetry.charge, hail: telemetry.hail, glare: this.glare, frost: telemetry.frost, severity,
-      flying: !state.onGround && !state.crash,
+      // Not behind a bubble, nor after one: what it keeps off is what a score is earned by.
+      flying: !state.onGround && !state.crash && !telemetry.bubble.used,
     }, flown));
     if (telemetry.time > this.featUntil && get(flightStatus).feat) this.status({ feat: null });
     const daylight = daylightOf(telemetry.cloud, dbz);
@@ -2074,7 +2168,7 @@ export class Pilot {
     if (!before.onGround && touchdown) {
       telemetry.rolled = 0;
       this.leavingLanding = false;
-      this.score(landedScore(telemetry.score, touchdown.sink));
+      if (!telemetry.bubble.used) this.score(landedScore(telemetry.score, touchdown.sink));
       this.sound?.touchdown(touchdown.sink, false);
     }
     telemetry.rolled += state.tas * dt;
@@ -2138,7 +2232,12 @@ export class Pilot {
       this.telemetry.flown = 0;
       this.damage = intact(this.flights);
       this.calmStorms();
-      this.status({ lost: [] });
+      // No bubble round a new one: it is on the board again, and earns its score.
+      this.bubbleUp = false;
+      this.bubbleNow = 0;
+      this.bubbleOutside = { rain: 0, hail: 0, charge: 0 };
+      this.telemetry.bubble = { radius: 0, used: false };
+      this.status({ lost: [], bubble: null, bubbleUsed: false });
       // And no hand on its controls: a key, or the mouse on the stick, held from the last one only by a lost release.
       this.keys.letGo();
       this.hand = null;
@@ -2320,6 +2419,12 @@ export class Pilot {
       this.shearWarning = false;
     }
     if (state.onGround || state.crash) return;
+    // In a bubble the charge round the aircraft is kept off it, and what would have struck it strikes the bubble.
+    const held = bubbleHolds(this.bubbleNow);
+    if (held > 0.5) {
+      if (Math.random() < strikeChance(this.bubbleOutside.charge, flown)) this.strikeBubble();
+      return;
+    }
     if (Math.random() < strikeChance(this.telemetry.charge, flown)) this.strike();
     this.hailMet += hailDose(this.telemetry.hail, state.tas, flown);
   }
@@ -2331,6 +2436,12 @@ export class Pilot {
     if (!this.craft.deck) return;
     if (this.autopilot !== null && Math.random() < STRIKE_DROPS_AP) this.act("autopilot", false);
     if (!this.damage.flapsStuck && Math.random() < STRIKE_DAMAGE) this.damage = { ...this.damage, flapsStuck: true };
+  }
+
+  /** Lightning strikes the bubble round the aircraft in its place: seen on it, and heard from as far off as it reaches. */
+  private strikeBubble(): void {
+    this.bubbleStruck = { time: this.telemetry.time, from: bubbleStruckFrom(Math.random(), Math.random()), seed: Math.floor(Math.random() * 100_000) };
+    this.sound?.strikeNear(this.bubbleNow);
   }
 
   /** The columns of rain round the aircraft, read again with each slow look round, while low enough for them to matter. */
@@ -2349,6 +2460,7 @@ export class Pilot {
     this.shear = NO_SHEAR;
     this.shearWarning = false;
     this.struckAt = null;
+    this.bubbleStruck = null;
     this.hailMet = 0;
   }
 
@@ -2497,7 +2609,7 @@ export class Pilot {
    * that camera sees it; in the clean view there is none.
    */
   private place(): void {
-    const { state, turbulence, time, cloud } = this.telemetry;
+    const { state, turbulence, time } = this.telemetry;
     // A wreck is watched from outside, wherever the reader was sitting; the view they chose is theirs again after the cut.
     const view = this.seenView();
     const pose ={ lon: state.lon, lat: state.lat, altitude: state.altitude, heading: state.heading, pitch: state.pitch, roll: state.roll };
@@ -2525,6 +2637,9 @@ export class Pilot {
       ? outsideEye(pose, orbit, orbit.distance)
       : cockpitEye(shaken, this.head, this.craft.seat);
     this.eye = eye;
+    // The bubble of clear air round the aircraft, where there is one, and the cloud round the eye, which in it is none.
+    const bubble = this.bubbleFrame(eye, outside ? pose : shaken);
+    const cloud = this.telemetry.cloud * (1 - bubbleHolds(this.bubbleNow));
     // What has come off the aircraft, each piece where it has got to, and what burns (damage.ts): nothing for a whole one.
     const wrecked = shown(this.damage, state, this.craft.structure);
     if (wrecked && this.reducedMotion) wrecked.effects.calm = true;
@@ -2650,6 +2765,7 @@ export class Pilot {
         strength: Math.min(1, Math.max(0, (-38 - this.telemetry.temperature) / 6)) * (1 - cloud),
       },
       lamps: lamps && view !== "clean" ? lampsInCloud(lamps) : undefined,
+      bubble,
     }, this.reducedMotion ? null : lightning.glow);
   }
 

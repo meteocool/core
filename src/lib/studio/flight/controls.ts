@@ -25,7 +25,9 @@ export type FlightAction =
   | "cutLeft" | "cutRight" | "cutNearer" | "cutDeeper"
   | "gear" | "fullscreen" | "flapsOut" | "flapsIn" | "speedbrake" | "radar" | "confirm" | "autobrake" | "parkingBrake"
   /** The master warning or caution light pressed: the alarms raised now are silenced. */
-  | "silence";
+  | "silence"
+  /** The bubble of clear air round the aircraft (bubble.ts) put up or taken down, made smaller or larger. */
+  | "bubble" | "bubbleSmaller" | "bubbleLarger";
 
 const HELD: Record<string, true> = {
   KeyW: true, KeyS: true, KeyA: true, KeyD: true,
@@ -62,6 +64,12 @@ const ACTIONS: Record<string, FlightAction> = {
   KeyO: "radar",
   // Q for quiet: the master lights' own button.
   KeyQ: "silence",
+  // E beside W, under the hand that holds the throttle; and the two keys a size is changed by anywhere.
+  KeyE: "bubble",
+  Minus: "bubbleSmaller",
+  Equal: "bubbleLarger",
+  NumpadSubtract: "bubbleSmaller",
+  NumpadAdd: "bubbleLarger",
   Enter: "confirm",
   KeyH: "help",
   Slash: "help",

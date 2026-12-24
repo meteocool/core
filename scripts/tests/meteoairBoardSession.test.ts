@@ -213,6 +213,37 @@ test("a crash ends the board's flight with no landing, and the cockpit's next fl
   assert.equal(board.posts(/^\/flights$/).length, 2);
 });
 
+test("a bubble put up ends the board's flight where it was, and the board has no more of it until the cockpit's next", async () => {
+  const board = harness({}, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }));
+  await board.fly(3);
+  await board.fly(2, { sheltered: true });
+  const ends = board.posts(/\/end$/);
+  assert.equal(ends.length, 1);
+  assert.equal(ends[0].body!.landing, undefined);
+  assert.equal(board.view().phase, "over");
+  assert.equal(board.view().ended, "sheltered");
+  assert.equal(stoppedBy(board.view()), "sheltered");
+  const sentThen = board.sent.length;
+  // Down again, crashed or landed: it stays off, and the board's answer to its end does not put it back.
+  await board.fly(20, { sheltered: true });
+  await board.fly(1, { sheltered: true, onGround: true, touchdownSink: 0.4, stopped: true });
+  assert.equal(board.sent.filter((one) => one.method === "POST").length, board.sent.slice(0, sentThen).filter((one) => one.method === "POST").length);
+  assert.equal(board.view().ended, "sheltered");
+  assert.equal(board.posts(/^\/flights$/).length, 1);
+  await board.fly(2, { flight: 2 });
+  assert.equal(board.posts(/^\/flights$/).length, 2);
+  assert.equal(board.view().phase, "flying");
+  assert.equal(board.view().ended, null);
+});
+
+test("a flight with the bubble up from its start is never put on the board", async () => {
+  const board = harness({}, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }));
+  await board.fly(3, { sheltered: true });
+  assert.equal(board.posts(/^\/flights$/).length, 0);
+  assert.equal(board.posts(/\/track$/).length, 0);
+  assert.equal(board.view().ended, "sheltered");
+});
+
 test("a landing come to a stop ends the flight with the first touchdown's sink", async () => {
   const board = harness({}, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }));
   await board.fly(3);

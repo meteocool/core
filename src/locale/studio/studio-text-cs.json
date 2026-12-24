@@ -281,6 +281,12 @@
       "peel_level": "Loupání",
       "peel_title": "Jak daleko k jádru je bouřka oloupaná ([ a ])"
     },
+    "bubble": {
+      "title": "Bublina",
+      "size": "Velikost bubliny",
+      "no_score": "Tento let se nepočítá",
+      "close": "Zrušit bublinu"
+    },
     "model_credit": {
       "a320": "Letadlo: „Airbus A320 Lufthansa With cockpit interior“, autor izcyk, CC BY 4.0, upraveno",
       "flyer": "Letadlo: „1903 Wright Flyer“, Smithsonian Institution, CC0, upraveno"
@@ -439,7 +445,8 @@
         "refused": "trať odmítnuta",
         "time": "čas vypršel",
         "idle": "nečinnost",
-        "replaced": "nahrazen jiným"
+        "replaced": "nahrazen jiným",
+        "sheltered": "použita bublina"
       },
       "feats": "Kousky tohoto letu",
       "feat_board": "V žebříčku",
@@ -470,6 +477,8 @@
       "section": "Řez podél trati: co je vpředu, od země po vrcholy oblaků",
       "cut_turn": "Rozříznutá: otočit řez",
       "cut_push": "Rozříznutá: řez k sobě / hlouběji · oloupaná: loupat méně / více",
+      "bubble": "Bublina čistého vzduchu kolem letadla: chrání před kroupami a blesky, let se už neboduje",
+      "bubble_size": "Zmenšit / zvětšit bublinu",
       "record": "Nahrávat video / zastavit",
       "pause": "Pauza",
       "mute": "Hudba vypnout / zapnout",
@@ -603,6 +612,8 @@
       "resume": "Pokračovat",
       "inspect": "Nahlédnout",
       "section": "Vpředu",
+      "bubble": "Bublina",
+      "bubble_size": "Velikost",
       "sound": "Hudba",
       "tilt": "Náklon",
       "tilt_title": "Řiď nakláněním telefonu. Jak ho držíš teď, to se bere jako vodorovná poloha.",

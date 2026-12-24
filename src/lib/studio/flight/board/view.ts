@@ -14,6 +14,9 @@ import type { BoardAnswer, BoardEntry, EndReason, FlightState } from "./wire";
  */
 export type BoardPhase = "joining" | "flying" | "over" | "unavailable";
 
+/** Why a flight is over on the board: as the board says it, or, the cockpit's own doing, for the bubble put up round the aircraft (../bubble.ts). */
+export type Ended = EndReason | "sheltered";
+
 export interface BoardView {
   phase: BoardPhase;
   /** The pilot's name on the board; null until it has one. */
@@ -31,7 +34,7 @@ export interface BoardView {
   granted: Feat[];
   refused: Feat[];
   /** Why this flight is over, once it is. */
-  ended: EndReason | null;
+  ended: Ended | null;
   /** Whether the last request reached the board; false while it is being tried again. */
   reachable: boolean;
   /** The day's top twenty, and the day; empty until the board has been read. */
@@ -115,7 +118,7 @@ export function featStanding(feat: Feat, view: Pick<BoardView, "granted" | "refu
 }
 
 /** Why the board stopped counting this flight, where it was the board that did: not the pilot's own end, nor none. */
-export function stoppedBy(view: Pick<BoardView, "ended">): Exclude<EndReason, "ended"> | null {
+export function stoppedBy(view: Pick<BoardView, "ended">): Exclude<Ended, "ended"> | null {
   return view.ended && view.ended !== "ended" ? view.ended : null;
 }
 

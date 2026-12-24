@@ -40,6 +40,14 @@ export interface Falling {
   hailMm: number;
 }
 
+/** What of it reaches an aircraft that only so much of it, 0 to 1, gets to: less of everything, its hail no smaller. */
+export function sheltered(falling: Falling, reaches: number): Falling {
+  if (reaches >= 1) return falling;
+  const out = { ...falling };
+  for (const key of Object.keys(falling) as Array<keyof Falling>) if (key !== "hailMm") out[key] = falling[key] * Math.max(reaches, 0);
+  return out;
+}
+
 /** Nothing falling. */
 export const DRY: Falling = { drizzle: 0, rain: 0, heavy: 0, snow: 0, sleet: 0, graupel: 0, hail: 0, ice: 0, glaze: 0, hailMm: 0 };
 

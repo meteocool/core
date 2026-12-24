@@ -281,6 +281,12 @@
       "peel_level": "Skrell",
       "peel_title": "Hvor langt inn mot kjernen tordenværet er skrelt ([ og ])"
     },
+    "bubble": {
+      "title": "Boble",
+      "size": "Boblens størrelse",
+      "no_score": "Denne flygingen teller ikke",
+      "close": "Fjern boblen"
+    },
     "model_credit": {
       "a320": "Fly: «Airbus A320 Lufthansa With cockpit interior» av izcyk, CC BY 4.0, endret",
       "flyer": "Fly: «1903 Wright Flyer», Smithsonian Institution, CC0, endret"
@@ -439,7 +445,8 @@
         "refused": "sporet ble avvist",
         "time": "tiden er ute",
         "idle": "inaktiv",
-        "replaced": "erstattet"
+        "replaced": "erstattet",
+        "sheltered": "boble brukt"
       },
       "feats": "Bragdene på denne flyturen",
       "feat_board": "På tavla",
@@ -470,6 +477,8 @@
       "section": "Snitt langs banen din: det som ligger forut, fra bakken til skytoppen",
       "cut_turn": "Oppskåret: drei snittet",
       "cut_push": "Oppskåret: skyv snittet ut / dypere · skrelt: skrell mindre / mer",
+      "bubble": "Boble av klar luft rundt flyet: holder hagl og lyn ute, og flygingen gir ikke flere poeng",
+      "bubble_size": "Gjør boblen mindre / større",
       "record": "Ta opp en video / stopp",
       "pause": "Pause",
       "mute": "Musikk av / på",
@@ -603,6 +612,8 @@
       "resume": "Fortsett",
       "inspect": "Se inn",
       "section": "Forut",
+      "bubble": "Boble",
+      "bubble_size": "Størrelse",
       "sound": "Musikk",
       "tilt": "Vipp",
       "tilt_title": "Fly ved å vippe telefonen. Slik du holder den nå, regnes som vannrett.",

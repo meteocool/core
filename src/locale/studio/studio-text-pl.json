@@ -281,6 +281,12 @@
       "peel_level": "Obieranie",
       "peel_title": "Jak głęboko obrać burzę w stronę rdzenia ([ i ])"
     },
+    "bubble": {
+      "title": "Bańka",
+      "size": "Rozmiar bańki",
+      "no_score": "Ten lot się nie liczy",
+      "close": "Usuń bańkę"
+    },
     "model_credit": {
       "a320": "Samolot: „Airbus A320 Lufthansa With cockpit interior”, autor izcyk, CC BY 4.0, zmodyfikowany",
       "flyer": "Samolot: „1903 Wright Flyer”, Smithsonian Institution, CC0, zmodyfikowany"
@@ -439,7 +445,8 @@
         "refused": "trasa odrzucona",
         "time": "koniec czasu",
         "idle": "brak aktywności",
-        "replaced": "zastąpiony"
+        "replaced": "zastąpiony",
+        "sheltered": "użyto bańki"
       },
       "feats": "Wyczyny w tym locie",
       "feat_board": "W rankingu",
@@ -470,6 +477,8 @@
       "section": "Przekrój wzdłuż trasy: co jest przed tobą, od ziemi po wierzchołek chmury",
       "cut_turn": "Przekrój: obróć",
       "cut_push": "Przekrój: przesuń ku sobie / w głąb · obieranie: mniej / więcej",
+      "bubble": "Bańka czystego powietrza wokół samolotu: chroni przed gradem i piorunami, lot nie zdobywa już punktów",
+      "bubble_size": "Zmniejsz / powiększ bańkę",
       "record": "Nagraj wideo / zatrzymaj",
       "pause": "Pauza",
       "mute": "Muzyka wył. / wł.",
@@ -603,6 +612,8 @@
       "resume": "Wznów",
       "inspect": "Zajrzyj",
       "section": "Przed tobą",
+      "bubble": "Bańka",
+      "bubble_size": "Rozmiar",
       "sound": "Muzyka",
       "tilt": "Przechył",
       "tilt_title": "Steruj, przechylając telefon. To, jak trzymasz go teraz, oznacza poziom.",

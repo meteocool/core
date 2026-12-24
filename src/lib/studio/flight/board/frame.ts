@@ -7,7 +7,7 @@ import type { Telemetry } from "../pilot";
 import { earnedPoints } from "../score";
 import type { FlightFrame } from "./session";
 
-export function frameOf(telemetry: Pick<Telemetry, "state" | "score" | "flight" | "flown">): FlightFrame {
+export function frameOf(telemetry: Pick<Telemetry, "state" | "score" | "flight" | "flown"> & Partial<Pick<Telemetry, "bubble">>): FlightFrame {
   const { state, score } = telemetry;
   const crashed = Boolean(state.crash);
   return {
@@ -24,5 +24,6 @@ export function frameOf(telemetry: Pick<Telemetry, "state" | "score" | "flight" 
     // What the cockpit earned itself: the board's own correction is not the cockpit's to claim.
     points: earnedPoints(score),
     feats: score.feats,
+    sheltered: telemetry.bubble?.used ?? false,
   };
 }

@@ -281,6 +281,12 @@
       "peel_level": "Ljuštenje",
       "peel_title": "Koliko je oluja oljuštena prema jezgri ([ i ])"
     },
+    "bubble": {
+      "title": "Mjehur",
+      "size": "Veličina mjehura",
+      "no_score": "Ovaj let se ne boduje",
+      "close": "Ukloni mjehur"
+    },
     "model_credit": {
       "a320": "Zrakoplov: „Airbus A320 Lufthansa With cockpit interior”, autor izcyk, CC BY 4.0, izmijenjeno",
       "flyer": "Zrakoplov: „1903 Wright Flyer”, Smithsonian Institution, CC0, izmijenjeno"
@@ -439,7 +445,8 @@
         "refused": "putanja odbijena",
         "time": "vrijeme je isteklo",
         "idle": "neaktivnost",
-        "replaced": "zamijenjen"
+        "replaced": "zamijenjen",
+        "sheltered": "korišten mjehur"
       },
       "feats": "Podvizi ovog leta",
       "feat_board": "Na ljestvici",
@@ -470,6 +477,8 @@
       "section": "Presjek duž tvoje putanje: što je ispred, od tla do vrha oblaka",
       "cut_turn": "Presjek: okreni ga",
       "cut_push": "Presjek: pomakni bliže / dublje · oljušteno: ljušti manje / više",
+      "bubble": "Mjehur čistog zraka oko zrakoplova: štiti od tuče i munja, a let se više ne boduje",
+      "bubble_size": "Smanji / povećaj mjehur",
       "record": "Snimi video / zaustavi",
       "pause": "Pauza",
       "mute": "Glazba isključena / uključena",
@@ -603,6 +612,8 @@
       "resume": "Nastavi",
       "inspect": "Pregled",
       "section": "Ispred",
+      "bubble": "Mjehur",
+      "bubble_size": "Veličina",
       "sound": "Glazba",
       "tilt": "Nagib",
       "tilt_title": "Upravljaj naginjanjem telefona. Položaj u kojem ga sada držiš računa se kao ravno.",

@@ -10,7 +10,10 @@
  * (starting again, the next storm) and the page going away each end the
  * board's flight; the cockpit's next one starts another. A flight the board
  * let go of while it was paused or out of sight goes on in the cockpit as it
- * was left, and on the board with a new flight once it flies again.
+ * was left, and on the board with a new flight once it flies again. A flight
+ * that puts a bubble of clear air round its aircraft (../bubble.ts) is
+ * flown without what a score is earned against: the board's flight ends
+ * there, and the cockpit's is not the board's again until its next one.
  * Meanwhile the day's top twenty come over the board's socket.
  *
  * Nothing here holds up the cockpit: every request is answered in its own
@@ -58,6 +61,8 @@ export interface FlightFrame {
   /** The cockpit's score and feats this flight. */
   points: number;
   feats: readonly Feat[];
+  /** Whether it has had a bubble of clear air round the aircraft: from then on it is not the board's. */
+  sheltered?: boolean;
 }
 
 export interface BoardDeps {
@@ -133,6 +138,8 @@ export class BoardSession {
   private endedByPage = false;
   /** Whether the board let go of the flight while it was away: on the board again with its next frame. */
   private rejoin = false;
+  /** Whether the cockpit's flight has been taken off the board for its bubble. */
+  private sheltered = false;
   private left = false;
 
   private socket: WebSocket | null = null;
@@ -157,6 +164,20 @@ export class BoardSession {
     const away = this.last !== null && now - this.lastFrameAt > AWAY_MS;
     this.last = frame;
     this.lastFrameAt = now;
+    if (frame.sheltered) {
+      // Behind a bubble: what it flew before stays the board's, and nothing after is sent, whatever was under way.
+      if (!this.sheltered || frame.flight !== this.cockpit) {
+        this.endBoarded(null);
+        this.generation += 1;
+        this.cockpit = frame.flight;
+        this.sheltered = true;
+        this.endedByPage = false;
+        this.rejoin = false;
+        this.patch({ phase: "over", ended: "sheltered" });
+      }
+      return;
+    }
+    this.sheltered = false;
     if (frame.flight !== this.cockpit) {
       // Another of the cockpit's flights: the last one's ends, and this one goes on the board.
       this.endBoarded(null);

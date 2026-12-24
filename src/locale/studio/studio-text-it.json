@@ -281,6 +281,12 @@
       "peel_level": "Sbuccia",
       "peel_title": "Quanto è sbucciato il temporale verso il nucleo ([ e ])"
     },
+    "bubble": {
+      "title": "Bolla",
+      "size": "Dimensione della bolla",
+      "no_score": "Questo volo non fa punti",
+      "close": "Togli la bolla"
+    },
     "model_credit": {
       "a320": "Aereo: «Airbus A320 Lufthansa With cockpit interior» di izcyk, CC BY 4.0, modificato",
       "flyer": "Aereo: «1903 Wright Flyer», Smithsonian Institution, CC0, modificato"
@@ -439,7 +445,8 @@
         "refused": "traccia rifiutata",
         "time": "tempo scaduto",
         "idle": "inattivo",
-        "replaced": "sostituito"
+        "replaced": "sostituito",
+        "sheltered": "bolla usata"
       },
       "feats": "Le imprese di questo volo",
       "feat_board": "In classifica",
@@ -470,6 +477,8 @@
       "section": "Sezione lungo la rotta: cosa c’è davanti, dal suolo alla sommità delle nubi",
       "cut_turn": "Sezionato: ruota la sezione",
       "cut_push": "Sezionato: sposta la sezione fuori / più dentro · sbucciato: sbuccia meno / di più",
+      "bubble": "Bolla d'aria limpida attorno all'aereo: tiene lontani grandine e fulmini, e il volo non fa più punti",
+      "bubble_size": "Riduci / ingrandisci la bolla",
       "record": "Registra un video / ferma",
       "pause": "Pausa",
       "mute": "Musica disattivata / attiva",
@@ -603,6 +612,8 @@
       "resume": "Riprendi",
       "inspect": "Ispeziona",
       "section": "Davanti",
+      "bubble": "Bolla",
+      "bubble_size": "Dimensione",
       "sound": "Musica",
       "tilt": "Inclina",
       "tilt_title": "Pilota inclinando il telefono. Come lo tieni ora vale come posizione livellata.",

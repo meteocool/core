@@ -49,10 +49,13 @@ import { faPause } from "@fortawesome/free-solid-svg-icons/faPause";
 import { faPlay } from "@fortawesome/free-solid-svg-icons/faPlay";
 import { faRotate } from "@fortawesome/free-solid-svg-icons/faRotate";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
+import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved";
+import { faUpRightAndDownLeftFromCenter } from "@fortawesome/free-solid-svg-icons/faUpRightAndDownLeftFromCenter";
 import Icon from "../../Icon.svelte";
 import AwayPauseOption from "./AwayPauseOption.svelte";
 import { fullscreen, fullscreenSupported, toggleFullscreen } from "../../../lib/fullscreen";
 import { masterLights } from "../../../lib/studio/flight/alarms";
+import { bubbleSaid } from "../../../lib/studio/flight/bubble";
 import type { FlightAction } from "../../../lib/studio/flight/controls";
 import { FLAPS_MOST } from "../../../lib/studio/flight/physics";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
@@ -613,6 +616,17 @@ onDestroy(() => {
             <button type="button" class="key" class:lit={status.section} tabindex="-1" aria-pressed={status.section} on:click={act("section")}>
               <Icon icon={faChartArea} /><span>{$_("studio.flight.touch.section")}</span>
             </button>
+            <!-- The bubble of clear air round the aircraft, and, while it is up, the next of its sizes. -->
+            <button type="button" class="key" class:lit={status.bubble !== null} tabindex="-1" aria-pressed={status.bubble !== null}
+              title={$_("studio.flight.keys.bubble")} on:click={act("bubble")}>
+              <Icon icon={faShieldHalved} /><span>{$_("studio.flight.touch.bubble")}</span>
+            </button>
+            {#if status.bubble}
+              <button type="button" class="key" tabindex="-1" title={$_("studio.flight.bubble.size")} aria-label={$_("studio.flight.bubble.size")}
+                on:click={() => pilot.bubbleNext()}>
+                <Icon icon={faUpRightAndDownLeftFromCenter} /><span>{bubbleSaid(status.bubble.radius)}</span>
+              </button>
+            {/if}
             <button type="button" class="key" class:lit={tilting} tabindex="-1" aria-pressed={tilting}
               title={$_("studio.flight.touch.tilt_title")} on:click={toggleTilt}>
               <Icon icon={faMobileScreen} /><span>{$_("studio.flight.touch.tilt")}</span>

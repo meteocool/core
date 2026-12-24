@@ -281,6 +281,12 @@
       "peel_level": "Pelar",
       "peel_title": "Hasta dónde se pela la tormenta hacia su núcleo ([ y ])"
     },
+    "bubble": {
+      "title": "Burbuja",
+      "size": "Tamaño de la burbuja",
+      "no_score": "Este vuelo no puntúa",
+      "close": "Quitar la burbuja"
+    },
     "model_credit": {
       "a320": "Avión: «Airbus A320 Lufthansa With cockpit interior» de izcyk, CC BY 4.0, modificado",
       "flyer": "Avión: «1903 Wright Flyer», Smithsonian Institution, CC0, modificado"
@@ -439,7 +445,8 @@
         "refused": "trayectoria rechazada",
         "time": "se acabó el tiempo",
         "idle": "inactividad",
-        "replaced": "sustituido"
+        "replaced": "sustituido",
+        "sheltered": "burbuja usada"
       },
       "feats": "Las hazañas de este vuelo",
       "feat_board": "En la clasificación",
@@ -470,6 +477,8 @@
       "section": "Corte a lo largo de tu trayectoria: lo que hay delante, del suelo al tope de las nubes",
       "cut_turn": "Abierta: girar el corte",
       "cut_push": "Abierta: acercar / hundir el corte · pelada: pelar menos / más",
+      "bubble": "Burbuja de aire despejado alrededor del avión: protege del granizo y los rayos, y el vuelo deja de puntuar",
+      "bubble_size": "Reducir / ampliar la burbuja",
       "record": "Grabar un vídeo / detener",
       "pause": "Pausa",
       "mute": "Desactivar / activar la música",
@@ -603,6 +612,8 @@
       "resume": "Reanudar",
       "inspect": "Examinar",
       "section": "Delante",
+      "bubble": "Burbuja",
+      "bubble_size": "Tamaño",
       "sound": "Música",
       "tilt": "Inclinar",
       "tilt_title": "Pilota inclinando el teléfono. Tal como lo sujetas ahora cuenta como nivelado.",

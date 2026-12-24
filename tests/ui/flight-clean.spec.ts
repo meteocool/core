@@ -109,3 +109,40 @@ test("two sorts of the satellite's cloud have a pin each; picked, a beam goes up
   await expect.poll(() => telemetry(page, "rays")).toBeNull();
   await expect(card).toHaveText("");
 });
+
+test("E puts a bubble of clear air round the aircraft: its size is set from its bar, and the flight earns no more score", async ({ page }) => {
+  await page.goto(FLIGHT);
+  await expect(deck(page)).toBeVisible({ timeout: 150_000 });
+  await curtainUp(page);
+  const bubble = deck(page).getByRole("group", { name: "Bubble" });
+  await expect(bubble).toHaveCount(0);
+  expect(await telemetry(page, "bubble")).toEqual({ radius: 0, used: false });
+
+  await page.keyboard.press("KeyE");
+  await expect(bubble).toBeVisible();
+  await expect(bubble.locator("output")).toHaveText("1.5 km");
+  await expect(bubble.getByText("No score this flight")).toBeVisible();
+  // It grows to its size, and is the flight's from then on.
+  await expect.poll(async () => (await telemetry(page, "bubble")).radius, { timeout: 30_000 }).toBeGreaterThanOrEqual(1500);
+  expect((await telemetry(page, "bubble")).used).toBe(true);
+
+  // Larger by the key, and to its largest by the slider.
+  await page.keyboard.press("Equal");
+  await expect(bubble.locator("output")).toHaveText("1.9 km");
+  await bubble.getByRole("slider", { name: "Bubble size" }).fill("1");
+  await expect(bubble.locator("output")).toHaveText("12 km");
+
+  // The clean view has the bubble and not its bar.
+  await page.keyboard.press("KeyV");
+  await expect(deck(page)).toHaveClass(/view-clean/);
+  await expect(bubble).toHaveCount(0);
+  expect((await telemetry(page, "bubble")).radius).toBeGreaterThan(0);
+  await page.keyboard.press("KeyV");
+  await expect(bubble).toBeVisible();
+
+  // Taken down, it is gone, and the flight is still one that had it.
+  await bubble.getByRole("button", { name: "Take the bubble down" }).click();
+  await expect(bubble).toHaveCount(0);
+  await expect.poll(async () => (await telemetry(page, "bubble")).radius, { timeout: 30_000 }).toBe(0);
+  expect((await telemetry(page, "bubble")).used).toBe(true);
+});

@@ -281,6 +281,12 @@
       "peel_level": "Éplucher",
       "peel_title": "Jusqu’où l’orage est épluché vers son cœur ([ et ])"
     },
+    "bubble": {
+      "title": "Bulle",
+      "size": "Taille de la bulle",
+      "no_score": "Ce vol ne compte pas",
+      "close": "Retirer la bulle"
+    },
     "model_credit": {
       "a320": "Avion : « Airbus A320 Lufthansa With cockpit interior » par izcyk, CC BY 4.0, modifié",
       "flyer": "Avion : « 1903 Wright Flyer », Smithsonian Institution, CC0, modifié"
@@ -439,7 +445,8 @@
         "refused": "trajectoire refusée",
         "time": "temps écoulé",
         "idle": "inactif",
-        "replaced": "remplacé"
+        "replaced": "remplacé",
+        "sheltered": "bulle utilisée"
       },
       "feats": "Les exploits de ce vol",
       "feat_board": "Au classement",
@@ -470,6 +477,8 @@
       "section": "Coupe le long de votre route : ce qui vous attend, du sol au sommet des nuages",
       "cut_turn": "En coupe : tourner la coupe",
       "cut_push": "En coupe : rapprocher / enfoncer la coupe · épluché : éplucher moins / plus",
+      "bubble": "Bulle d'air clair autour de l'avion : protège de la grêle et de la foudre, et le vol ne marque plus de points",
+      "bubble_size": "Réduire / agrandir la bulle",
       "record": "Enregistrer une vidéo / arrêter",
       "pause": "Pause",
       "mute": "Couper / activer la musique",
@@ -603,6 +612,8 @@
       "resume": "Reprendre",
       "inspect": "Examiner",
       "section": "Devant",
+      "bubble": "Bulle",
+      "bubble_size": "Taille",
       "sound": "Musique",
       "tilt": "Incliner",
       "tilt_title": "Pilotez en inclinant votre téléphone. La façon dont vous le tenez maintenant compte comme l’horizontale.",

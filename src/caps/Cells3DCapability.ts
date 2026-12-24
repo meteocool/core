@@ -3546,6 +3546,7 @@ export default class Cells3DCapability extends Capability {
     this.flightWeather = null;
     this.trafficPass = null;
     this.cloudsLayer?.setGlow(null);
+    this.cloudsLayer?.setBubble(null);
     this.setFlightRender(1, 1);
     this.setFlightQuality(1);
     studioFlying.set(false);
@@ -3922,6 +3923,8 @@ export default class Cells3DCapability extends Capability {
     this.flightWeather = this.flight ? weather : null;
     this.aircraftLayer?.setWeather(this.flightWeather);
     this.cloudsLayer?.setGlow(this.flight ? glow : null);
+    // A bubble of clear air round the aircraft: the clouds are cleared from it where they are drawn.
+    this.cloudsLayer?.setBubble(this.flightWeather?.bubble ?? null);
     this.applyCloudDetail();
   }
 

@@ -281,6 +281,12 @@
       "peel_level": "Hámozás",
       "peel_title": "Mennyire legyen lehámozva a zivatar a magja felé ([ és ])"
     },
+    "bubble": {
+      "title": "Buborék",
+      "size": "A buborék mérete",
+      "no_score": "Ez a repülés nem számít",
+      "close": "Buborék megszüntetése"
+    },
     "model_credit": {
       "a320": "Repülőgép: „Airbus A320 Lufthansa With cockpit interior”, készítette izcyk, CC BY 4.0, módosítva",
       "flyer": "Repülőgép: „1903 Wright Flyer”, Smithsonian Institution, CC0, módosítva"
@@ -439,7 +445,8 @@
         "refused": "az útvonal elutasítva",
         "time": "lejárt az idő",
         "idle": "tétlen",
-        "replaced": "lecserélve"
+        "replaced": "lecserélve",
+        "sheltered": "buborék használva"
       },
       "feats": "A repülés teljesítményei",
       "feat_board": "A ranglistán",
@@ -470,6 +477,8 @@
       "section": "Metszet az utad mentén: ami előtted van, a talajtól a felhőtetőig",
       "cut_turn": "Felvágva: a metszet forgatása",
       "cut_push": "Felvágva: a metszet kijjebb / beljebb · hámozva: kevesebb / több hámozás",
+      "bubble": "Tiszta levegőjű buborék a gép körül: távol tartja a jégesőt és a villámot, a repülés többé nem ér pontot",
+      "bubble_size": "Buborék kisebbre / nagyobbra",
       "record": "Videófelvétel / leállítás",
       "pause": "Szünet",
       "mute": "Zene ki / be",
@@ -603,6 +612,8 @@
       "resume": "Folytatás",
       "inspect": "Belenézés",
       "section": "Előttünk",
+      "bubble": "Buborék",
+      "bubble_size": "Méret",
       "sound": "Zene",
       "tilt": "Döntés",
       "tilt_title": "Repülj a telefonod döntésével. Ahogy most tartod, az számít vízszintesnek.",

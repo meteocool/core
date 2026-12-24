@@ -281,6 +281,12 @@
       "peel_level": "Skræl",
       "peel_title": "Hvor langt uvejret er skrællet ind mod kernen ([ og ])"
     },
+    "bubble": {
+      "title": "Boble",
+      "size": "Boblens størrelse",
+      "no_score": "Denne flyvning tæller ikke",
+      "close": "Fjern boblen"
+    },
     "model_credit": {
       "a320": "Fly: »Airbus A320 Lufthansa With cockpit interior« af izcyk, CC BY 4.0, ændret",
       "flyer": "Fly: »1903 Wright Flyer«, Smithsonian Institution, CC0, ændret"
@@ -439,7 +445,8 @@
         "refused": "sporet blev afvist",
         "time": "tiden er gået",
         "idle": "inaktiv",
-        "replaced": "erstattet"
+        "replaced": "erstattet",
+        "sheltered": "boble brugt"
       },
       "feats": "Flyvningens bedrifter",
       "feat_board": "På ranglisten",
@@ -470,6 +477,8 @@
       "section": "Snit langs din bane: hvad der ligger forude, fra jorden til skytoppen",
       "cut_turn": "Skåret op: drej snittet",
       "cut_push": "Skåret op: skub snittet ud / ind · skrællet: skræl mindre / mere",
+      "bubble": "Boble af klar luft om flyet: holder hagl og lyn ude, og flyvningen giver ikke flere point",
+      "bubble_size": "Gør boblen mindre / større",
       "record": "Optag en video / stop",
       "pause": "Pause",
       "mute": "Musik fra / til",
@@ -603,6 +612,8 @@
       "resume": "Fortsæt",
       "inspect": "Undersøg",
       "section": "Forude",
+      "bubble": "Boble",
+      "bubble_size": "Størrelse",
       "sound": "Musik",
       "tilt": "Vip",
       "tilt_title": "Flyv ved at vippe telefonen. Sådan som du holder den nu, regnes som vandret.",
