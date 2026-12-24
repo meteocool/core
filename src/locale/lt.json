@@ -1627,7 +1627,14 @@
       "closest": "Arčiausias praėjimas",
       "approaching": "maždaug po {minutes} min., už {km} km",
       "now": "praeina dabar",
-      "away": "tolsta"
+      "away": "tolsta",
+      "api": {
+        "at": "apie {time}",
+        "over": "artėja link jūsų",
+        "km": "maždaug už {km} km",
+        "km_side": "maždaug už {km} km, {side} pusėje",
+        "side": "praeis {side} pusėje"
+      }
     },
     "team": {
       "title": "Gaudytojų komanda",

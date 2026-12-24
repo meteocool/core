@@ -1627,7 +1627,14 @@
       "closest": "Næst þér",
       "approaching": "eftir um {minutes} mín., í {km} km fjarlægð",
       "now": "fer hjá núna",
-      "away": "fjarlægist"
+      "away": "fjarlægist",
+      "api": {
+        "at": "um {time}",
+        "over": "stefnir á þig",
+        "km": "um {km} km í burtu",
+        "km_side": "um {km} km í burtu, í átt {side}",
+        "side": "fer hjá í átt {side}"
+      }
     },
     "team": {
       "title": "Eltingarhópur",

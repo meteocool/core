@@ -1627,7 +1627,14 @@
       "closest": "Passage au plus près",
       "approaching": "dans environ {minutes} min, à {km} km",
       "now": "passe en ce moment",
-      "away": "s'éloigne"
+      "away": "s'éloigne",
+      "api": {
+        "at": "vers {time}",
+        "over": "se dirige vers vous",
+        "km": "à environ {km} km",
+        "km_side": "à environ {km} km, côté {side}",
+        "side": "passe côté {side}"
+      }
     },
     "team": {
       "title": "Équipe de chasse",

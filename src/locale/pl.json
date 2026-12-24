@@ -1627,7 +1627,14 @@
       "closest": "Najbliższe przejście",
       "approaching": "za około {minutes} min, {km} km stąd",
       "now": "przechodzi teraz",
-      "away": "oddala się"
+      "away": "oddala się",
+      "api": {
+        "at": "około {time}",
+        "over": "zmierza w twoją stronę",
+        "km": "około {km} km stąd",
+        "km_side": "około {km} km stąd, od strony {side}",
+        "side": "przechodzi od strony {side}"
+      }
     },
     "team": {
       "title": "Zespół łowców",

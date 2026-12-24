@@ -1627,7 +1627,14 @@
       "closest": "Legközelebbi elhaladás",
       "approaching": "kb. {minutes} perc múlva, {km} km-re",
       "now": "most halad el",
-      "away": "távolodik"
+      "away": "távolodik",
+      "api": {
+        "at": "{time} körül",
+        "over": "feléd tart",
+        "km": "körülbelül {km} km-re",
+        "km_side": "körülbelül {km} km-re, {side} felől",
+        "side": "{side} felől halad el"
+      }
     },
     "team": {
       "title": "Vadászcsapat",

@@ -1627,7 +1627,14 @@
       "closest": "Najbližší prechod",
       "approaching": "asi o {minutes} min, {km} km ďaleko",
       "now": "práve prechádza",
-      "away": "vzďaľuje sa"
+      "away": "vzďaľuje sa",
+      "api": {
+        "at": "okolo {time}",
+        "over": "smeruje k vám",
+        "km": "asi {km} km ďaleko",
+        "km_side": "asi {km} km ďaleko, smerom {side}",
+        "side": "prejde smerom {side}"
+      }
     },
     "team": {
       "title": "Lovecký tím",

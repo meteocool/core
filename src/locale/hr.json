@@ -1627,7 +1627,14 @@
       "closest": "Najbliži prolaz",
       "approaching": "za oko {minutes} min, {km} km daleko",
       "now": "upravo prolazi",
-      "away": "udaljava se"
+      "away": "udaljava se",
+      "api": {
+        "at": "oko {time}",
+        "over": "ide prema vama",
+        "km": "oko {km} km daleko",
+        "km_side": "oko {km} km daleko, sa strane {side}",
+        "side": "prolazi sa strane {side}"
+      }
     },
     "team": {
       "title": "Lovački tim",

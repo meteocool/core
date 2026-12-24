@@ -1627,7 +1627,14 @@
       "closest": "Dichtste nadering",
       "approaching": "over ongeveer {minutes} min, op {km} km",
       "now": "trekt nu voorbij",
-      "away": "trekt weg"
+      "away": "trekt weg",
+      "api": {
+        "at": "rond {time}",
+        "over": "komt op je af",
+        "km": "ongeveer {km} km verderop",
+        "km_side": "ongeveer {km} km verderop, aan de kant {side}",
+        "side": "trekt langs aan de kant {side}"
+      }
     },
     "team": {
       "title": "Chaseteam",

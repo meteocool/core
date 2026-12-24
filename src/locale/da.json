@@ -1627,7 +1627,14 @@
       "closest": "Tætteste passage",
       "approaching": "om cirka {minutes} min, {km} km væk",
       "now": "passerer nu",
-      "away": "på vej væk"
+      "away": "på vej væk",
+      "api": {
+        "at": "omkring {time}",
+        "over": "på vej mod dig",
+        "km": "cirka {km} km væk",
+        "km_side": "cirka {km} km væk, mod {side}",
+        "side": "passerer mod {side}"
+      }
     },
     "team": {
       "title": "Jagthold",

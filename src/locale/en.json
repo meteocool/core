@@ -2432,7 +2432,14 @@
       "closest": "Closest pass",
       "approaching": "in about {minutes} min, {km} km away",
       "now": "passing now",
-      "away": "moving away"
+      "away": "moving away",
+      "api": {
+        "at": "around {time}",
+        "over": "heading for you",
+        "km": "about {km} km away",
+        "km_side": "about {km} km away, to the {side}",
+        "side": "passing to the {side}"
+      }
     },
     "team": {
       "title": "Chase team",

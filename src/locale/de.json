@@ -1627,7 +1627,14 @@
       "closest": "Nächste Annäherung",
       "approaching": "in etwa {minutes} min, {km} km entfernt",
       "now": "zieht gerade vorbei",
-      "away": "entfernt sich"
+      "away": "entfernt sich",
+      "api": {
+        "at": "gegen {time}",
+        "over": "zieht auf dich zu",
+        "km": "etwa {km} km entfernt",
+        "km_side": "etwa {km} km entfernt, im {side}",
+        "side": "zieht im {side} vorbei"
+      }
     },
     "team": {
       "title": "Chase-Team",

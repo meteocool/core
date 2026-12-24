@@ -30,6 +30,8 @@ import {
 } from "../stores";
 import { closestPass, passText, whereText } from "../lib/closestPass";
 import type { ClosestPass } from "../lib/closestPass";
+import { apiPassText, pagePassAsker, staysPut } from "../lib/stormPass";
+import type { ApiPass } from "../lib/stormPass";
 import { systemSize } from "../lib/stormGroups";
 import { nearestSignature } from "../lib/rotationSignatures";
 import { afterClose } from "../lib/cellSelection";
@@ -594,10 +596,31 @@ function standingTo(
   );
 }
 
+/**
+ * The storm's pass as the API works it out for a reader who stays where they
+ * are (lib/stormPass.ts): asked while the panel is open on a storm and the
+ * reader is not on the move, again with the panel's clock, which the asker
+ * holds to once in half a minute. With no answer the panel's own geometry
+ * stays, as it does for a reader who is driving.
+ */
+let apiPass: { storm: string; pass: ApiPass } | null = null;
+$: passFor = standing && selection.id && staysPut($readerMotion) ? selection.id : null;
+$: askPass(passFor, $latLon, tick);
+
+function askPass(storm: string | null, reader: number[] | null, _at: number) {
+  if (!storm || !reader) {
+    apiPass = null;
+    return;
+  }
+  void pagePassAsker().ask(storm, reader[0], reader[1]).then((pass) => {
+    if (passFor === storm) apiPass = pass ? { storm, pass } : null;
+  });
+}
+
 /** That, as readings: where it is from the reader, and its pass when there is one to speak of. */
-function standingReadings(stand: ClosestPass, t: Translate): Shown[] {
+function standingReadings(stand: ClosestPass, told: ApiPass | null, t: Translate): Shown[] {
   const plain = { band: null, bandName: null, fill: null };
-  const pass = passText(stand.pass, t);
+  const pass = (told ? apiPassText(told, currentLocale(), t) : null) ?? passText(stand.pass, t);
   return [
     { key: "from_you", label: t("chase.pass.from_you"), text: whereText(stand.distanceKm, stand.bearingDeg, t), ...plain },
     ...(pass ? [{ key: "closest_pass", label: t("chase.pass.closest"), text: pass, ...plain }] : []),
@@ -608,7 +631,7 @@ $: readings = [
   ...(track ? cellReadings(track, (deg) => compass(deg, $_), $_) : trackerReadings($_)),
   ...(flashes ? [flashReading(flashes, $_)] : []),
   ...(system ? [systemReading(system, $_)] : []),
-  ...(standing ? standingReadings(standing, $_) : []),
+  ...(standing ? standingReadings(standing, apiPass && apiPass.storm === selection.id ? apiPass.pass : null, $_) : []),
 ];
 
 /** The current detection, in the shape the volumetric model reads. */

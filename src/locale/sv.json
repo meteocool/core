@@ -1627,7 +1627,14 @@
       "closest": "Närmaste passage",
       "approaching": "om cirka {minutes} min, {km} km bort",
       "now": "passerar nu",
-      "away": "på väg bort"
+      "away": "på väg bort",
+      "api": {
+        "at": "runt {time}",
+        "over": "på väg mot dig",
+        "km": "cirka {km} km bort",
+        "km_side": "cirka {km} km bort, åt {side}",
+        "side": "passerar åt {side}"
+      }
     },
     "team": {
       "title": "Jaktlag",

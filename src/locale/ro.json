@@ -1627,7 +1627,14 @@
       "closest": "Cea mai mică apropiere",
       "approaching": "în aproximativ {minutes} min, la {km} km",
       "now": "trece acum",
-      "away": "se îndepărtează"
+      "away": "se îndepărtează",
+      "api": {
+        "at": "în jur de {time}",
+        "over": "vine spre tine",
+        "km": "la circa {km} km",
+        "km_side": "la circa {km} km, spre {side}",
+        "side": "trece spre {side}"
+      }
     },
     "team": {
       "title": "Echipă de vânătoare",

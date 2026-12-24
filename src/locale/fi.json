@@ -1627,7 +1627,14 @@
       "closest": "Lähin ohitus",
       "approaching": "noin {minutes} min kuluttua, {km} km päässä",
       "now": "ohittaa nyt",
-      "away": "etääntyy"
+      "away": "etääntyy",
+      "api": {
+        "at": "noin klo {time}",
+        "over": "tulossa sinua kohti",
+        "km": "noin {km} km päässä",
+        "km_side": "noin {km} km päässä, suunnassa {side}",
+        "side": "ohittaa suunnassa {side}"
+      }
     },
     "team": {
       "title": "Jahtiryhmä",

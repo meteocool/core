@@ -55,6 +55,17 @@ export function isAppApiRead(method: string, pathname: string): boolean {
   return method === "GET" && API_READ_PATHS.has(pathname);
 }
 
+/**
+ * What the map itself asks of the API through its own hostname, by POST: how
+ * a storm comes past where the reader stands. Their position is in the
+ * body, so the request is passed on as it is and nothing of it is kept here.
+ */
+const API_ASK_PATHS = new Set(["/v4/storm-pass"]);
+
+export function isApiAsk(method: string, pathname: string): boolean {
+  return method === "POST" && API_ASK_PATHS.has(pathname);
+}
+
 /** A preview card, served by the preview Worker. */
 export function isPreviewRead(method: string, pathname: string): boolean {
   return method === "GET" && pathname.startsWith("/v3/preview/");

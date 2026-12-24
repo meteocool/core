@@ -312,6 +312,8 @@ export default defineConfig(({ mode }) => {
         // The chase API's sockets, on the API's own origin; also before /v3.
         "/v3/chase": { target: API, ws: true, changeOrigin: true, configure: asBrowser },
         "/v3": { target: API, changeOrigin: true, configure: asBrowser },
+        // What the site passes on to the API in production: a storm's pass.
+        "/v4/storm-pass": { target: API, changeOrigin: true, configure: asBrowser },
         "/lightning_cache": { target: DATA, changeOrigin: true, configure: asBrowser },
         "/cells": { target: DATA, changeOrigin: true, configure: asBrowser },
         "/storms": { target: DATA, changeOrigin: true, configure: asBrowser },

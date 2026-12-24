@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { RADAR_VIEW, flatPixel, noGeocoder, openRadar } from "./app";
+import { konrad3dStorms, serveStorms } from "./storms";
 
 /**
  * Storm chasing mode on the radar map: off by default, when the locate button
@@ -183,4 +184,62 @@ test("the point menu measures from the reader and lays a ruler", async ({ page }
   await open();
   await page.getByRole("menuitem", { name: /Remove ruler/ }).click();
   await expect.poll(async () => (await state(page)).ruler).toBe(0);
+});
+
+test("an opened storm's pass is the API's for a reader who stays put, and the panel's own without an answer", async ({ page }) => {
+  // The map is opened four times over.
+  test.slow();
+  await noGeocoder(page);
+  const storms = konrad3dStorms();
+  await serveStorms(page, storms);
+  const { id } = storms[0].storm;
+  const asked: { url: string; body: unknown }[] = [];
+  let answer: { status: number; json: unknown } = { status: 200, json: { pass: null } };
+  await page.route("**/v4/storm-pass**", (route) => {
+    asked.push({ url: route.request().url(), body: route.request().postDataJSON() });
+    return route.fulfill(answer);
+  });
+  await page.addInitScript(() => localStorage.setItem("chaseMode", "true"));
+  const reader = { lat: 50.12345678, lon: 9.87654321 };
+  const open = async () => {
+    await page.goto(`/?layer=radar&storm=${id}`);
+    const opened = page.getByRole("region", { name: "Storm" });
+    await expect(opened).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(({ lat, lon }) => (window as any).lm.updateLocation(lat, lon, 20, false, false), reader);
+    await expect(opened).toContainText("From you");
+    return opened;
+  };
+
+  // No pass to tell of: the panel says what it works out itself, or nothing.
+  let opened = await open();
+  await expect.poll(() => asked.length).toBe(1);
+  // The reader's place is in the body alone, to five places, and the address carries nothing.
+  expect(asked[0].body).toEqual({ storm: id, lat: 50.12346, lon: 9.87654 });
+  expect(new URL(asked[0].url).search).toBe("");
+  expect(asked[0].url).not.toContain("50.1");
+  await expect(opened).not.toContainText("heading for you");
+  // Asked again no sooner than half a minute on.
+  await page.clock.fastForward(20_000);
+  expect(asked).toHaveLength(1);
+  await page.clock.fastForward(30_000);
+  await expect.poll(() => asked.length).toBe(2);
+
+  // An answer: its words stand in the panel's place.
+  const at = Math.round((await page.evaluate(() => Date.now()) + 15 * 60_000) / 300_000) * 300;
+  answer = { status: 200, json: { pass: { at, over: false, away: 14, km: 3.2, side: "nw", observed: at - 1500 } } };
+  opened = await open();
+  await expect(opened).toContainText("Closest pass");
+  await expect(opened).toContainText(/around \d{1,2}:\d\d( [AP]M)?, about 3 km away, to the NW/);
+  answer = { status: 200, json: { pass: { at: null, over: true, away: 0, km: 0, side: null, observed: at } } };
+  opened = await open();
+  await expect(opened).toContainText("heading for you");
+
+  const before = asked.length;
+  // An API that does not have the route is asked once and left alone.
+  answer = { status: 404, json: { detail: "Not Found" } };
+  opened = await open();
+  await expect.poll(() => asked.length).toBe(before + 1);
+  await page.clock.fastForward(65_000);
+  expect(asked).toHaveLength(before + 1);
+  await expect(opened).not.toContainText("heading for you");
 });

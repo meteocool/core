@@ -23,6 +23,7 @@
 
 import {
   appApiRequest,
+  isApiAsk,
   isAppApiPath,
   isAppApiRead,
   isAppDataPath,
@@ -444,7 +445,7 @@ export default {
       if (redirect) return redirect;
     }
 
-    if (env.API_ORIGIN && (isAppApiPath(pathname) || isAppApiRead(request.method, pathname))) {
+    if (env.API_ORIGIN && (isAppApiPath(pathname) || isAppApiRead(request.method, pathname) || isApiAsk(request.method, pathname))) {
       return fetch(appApiRequest(request, env.API_ORIGIN));
     }
     if (env.PREVIEW && env.PREVIEW_ORIGIN && isPreviewRead(request.method, pathname)) {

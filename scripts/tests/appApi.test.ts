@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   appApiRequest,
+  isApiAsk,
   isAppApiPath,
   isAppApiRead,
   isAppDataPath,
@@ -28,6 +29,14 @@ test("the apps' API routes are forwarded", () => {
   ]) {
     assert.ok(isAppApiPath(path), path);
   }
+});
+
+test("a storm's pass is passed on by POST alone", () => {
+  assert.ok(isApiAsk("POST", "/v4/storm-pass"));
+  for (const [method, path] of [["GET", "/v4/storm-pass"], ["POST", "/v4/storm-pass/x"], ["POST", "/v4/storm"], ["DELETE", "/v4/storm-pass"]]) {
+    assert.ok(!isApiAsk(method, path), `${method} ${path}`);
+  }
+  assert.ok(!isAppApiPath("/v4/storm-pass"));
 });
 
 test("the map's pages and assets are not", () => {

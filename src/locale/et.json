@@ -1627,7 +1627,14 @@
       "closest": "Lähim möödumine",
       "approaching": "umbes {minutes} min pärast, {km} km kaugusel",
       "now": "möödub praegu",
-      "away": "eemaldub"
+      "away": "eemaldub",
+      "api": {
+        "at": "umbes kell {time}",
+        "over": "liigub sinu poole",
+        "km": "umbes {km} km kaugusel",
+        "km_side": "umbes {km} km kaugusel, suunas {side}",
+        "side": "möödub suunas {side}"
+      }
     },
     "team": {
       "title": "Jahimeeskond",
