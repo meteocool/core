@@ -14,7 +14,7 @@ import { get } from "svelte/store";
 import { archiveWindow } from "../../../stores";
 import { onGrid, windowAround } from "../../archive";
 import type { ArchiveCoverage, ArchiveWindow } from "../../archive";
-import { loadCoverage } from "../../archiveCoverage";
+import { loadFlightCoverage } from "../../archiveCoverage";
 import { findHistoryStorm } from "./stormOfHistory";
 import type { HistoryStorm } from "./stormOfHistory";
 
@@ -50,7 +50,7 @@ export function momentOn(
  * it, as the archive keeps it. Whether it opened.
  */
 export async function openPastAt(at: number): Promise<boolean> {
-  const coverage = await loadCoverage();
+  const coverage = await loadFlightCoverage();
   const past = coverage ? windowAround(at, coverage) : null;
   if (!past) return false;
   archiveWindow.set(past);

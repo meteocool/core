@@ -1591,6 +1591,11 @@ export interface components {
          */
         ArchiveCoverage: {
             /**
+             * Clouds Since
+             * @description The oldest step from which `/v3/radar/cloudcover` answers with every region's cloud tops and their kind, unix seconds, on the five-minute grid. A moment before this has the satellite's clouds missing, or without a kind, in at least one region. Null while a region has none.
+             */
+            clouds_since?: number | null;
+            /**
              * Since
              * @description The oldest observed step still kept, unix seconds, on the five-minute grid.
              */

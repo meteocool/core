@@ -89,6 +89,12 @@ test("no flight before the clouds are kept, after the archive ends, or while non
   assert.equal(flightLink(PEAK, null), null);
 });
 
+test("no flight before the satellite's clouds are whole, or while they are nowhere", () => {
+  assert.equal(flightLink(PEAK, { ...COVERAGE, clouds_since: PEAK.at + 300 }), null);
+  assert.equal(flightLink(PEAK, { ...COVERAGE, clouds_since: null }), null);
+  assert.notEqual(flightLink(PEAK, { ...COVERAGE, clouds_since: PEAK.at }), null);
+});
+
 test("a day's page is a path, Europe's without a query", () => {
   assert.equal(dayPath("2026-11-25"), "/archive/2026-11-25");
   assert.equal(dayPath("2026-11-25", "na"), "/archive/2026-11-25?region=na");

@@ -24,6 +24,8 @@ export interface LinkCoverage {
   until: number;
   /** The oldest step with 3D clouds; null or missing while none are kept. */
   volumes_since?: number | null;
+  /** The oldest step with the satellite's clouds whole; null while they are nowhere, missing where it is not said. */
+  clouds_since?: number | null;
 }
 
 /** A moment and a place: a day's peak, or a storm's. */
@@ -119,13 +121,15 @@ export function mapLink(
 /**
  * A flight through the 3D clouds at `moment`: `/meteoair.html?fly=<lat>,<lon>&at=<YYYY-MM-DDTHH:MMZ>`,
  * as lib/studio/flightLink.ts reads it. Null unless the archive still keeps
- * the clouds of that moment. Whether flights are offered at all is the
+ * the clouds of that moment, the storms' and the satellite's. Whether flights are offered at all is the
  * caller's to ask (`FEATURES.meteoair`).
  */
 export function flightLink(moment: LinkMoment, coverage: LinkCoverage | null): string | null {
   const volumesSince = coverage?.volumes_since;
   if (!coverage || volumesSince === null || volumesSince === undefined) return null;
   if (!Number.isFinite(moment.at) || moment.at < volumesSince || moment.at > coverage.until) return null;
+  // The satellite's clouds too, whole: a flight draws them under and round the storm.
+  if (coverage.clouds_since === null || moment.at < (coverage.clouds_since ?? volumesSince)) return null;
   if (!Number.isFinite(moment.lat) || !Number.isFinite(moment.lon)) return null;
   const at = new Date(onGrid(moment.at) * 1000).toISOString().slice(0, 16) + "Z";
   return `/meteoair.html?fly=${moment.lat.toFixed(4)},${moment.lon.toFixed(4)}&at=${at}`;

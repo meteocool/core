@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  AROUND_FRAME_S, MAX_WINDOW_STEPS, NO_PAST, frameInWindow, STEP_S, STRIKE_CHUNK_S, acceptsWindow, chunksFor, coverageDays, inWindow, isWindow,
+  AROUND_FRAME_S, MAX_WINDOW_STEPS, NO_PAST, frameInWindow, STEP_S, STRIKE_CHUNK_S, acceptsWindow, chunksFor, coverageDays, flightCoverage, inWindow, isWindow,
   nextWindowFrame, onGrid, pickWindow, sameWindow, shownIn, startMinutes, strikeAgeMinutes, strikeChunks,
   strikesAt, wholeWindow, windowAround, windowEdgeClear, windowLabelEvery, windowStep, windowSteps, windowTicks,
 } from "../../src/lib/archive.ts";
@@ -251,4 +251,14 @@ test("a backend that keeps one recorded storm opens it whole, as long as one win
   assert.equal(month?.start, COVERAGE.since);
   assert.equal(windowSteps(month!).length, MAX_WINDOW_STEPS);
   assert.equal(wholeWindow({ since: DAY, until: DAY }), null);
+});
+
+test("a flight is flown from the first step that has every cloud it draws", () => {
+  const kept = { since: 1_000_200, until: 2_000_100 };
+  assert.deepEqual(flightCoverage(kept), kept, "a backend that does not say holds nothing back");
+  assert.deepEqual(flightCoverage({ ...kept, volumes_since: 999_900, clouds_since: 1_500_000 }), { since: 1_500_000, until: 2_000_100 });
+  assert.deepEqual(flightCoverage({ ...kept, volumes_since: 1_600_200, clouds_since: 1_500_000 }), { since: 1_600_200, until: 2_000_100 });
+  assert.equal(flightCoverage({ ...kept, volumes_since: 999_900, clouds_since: null }), null, "no whole clouds anywhere");
+  assert.equal(flightCoverage({ ...kept, volumes_since: null, clouds_since: 1_500_000 }), null);
+  assert.equal(flightCoverage({ ...kept, clouds_since: 2_000_100 }), null, "nothing left of it");
 });

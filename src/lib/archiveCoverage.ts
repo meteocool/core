@@ -1,6 +1,7 @@
 import { writable } from "svelte/store";
 import { NothingPublished, fetchArchive } from "../api";
-import type { ArchiveCoverage } from "./archive";
+import { flightCoverage } from "./archive";
+import type { ArchiveAssets, ArchiveCoverage } from "./archive";
 
 /**
  * What the archive covers, as `/v3/archive` last said: asked for when the
@@ -19,7 +20,7 @@ export const archiveCoverage = writable<CoverageState>({ state: "unknown" });
 
 const FRESH_MS = 60_000;
 
-let asked: { at: number; answer: Promise<ArchiveCoverage | null> } | null = null;
+let asked: { at: number; answer: Promise<ArchiveCoverage | null>; flight: Promise<ArchiveCoverage | null> } | null = null;
 
 /**
  * The archive's coverage, or null when nothing is kept (a 404) or the
@@ -28,11 +29,10 @@ let asked: { at: number; answer: Promise<ArchiveCoverage | null> } | null = null
 export function loadCoverage(): Promise<ArchiveCoverage | null> {
   if (asked && Date.now() - asked.at < FRESH_MS) return asked.answer;
   archiveCoverage.update((current) => (current.state === "kept" ? current : { state: "loading" }));
-  const answer = fetchArchive()
-    .then(({ since, until }) => {
-      const coverage = { since, until };
-      archiveCoverage.set({ state: "kept", coverage });
-      return coverage;
+  const said: Promise<(ArchiveCoverage & ArchiveAssets) | null> = fetchArchive()
+    .then((body) => {
+      archiveCoverage.set({ state: "kept", coverage: { since: body.since, until: body.until } });
+      return body;
     })
     .catch((error) => {
       archiveCoverage.set({ state: error instanceof NothingPublished ? "empty" : "failed" });
@@ -40,6 +40,17 @@ export function loadCoverage(): Promise<ArchiveCoverage | null> {
       if (!(error instanceof NothingPublished)) asked = null;
       return null;
     });
-  asked = { at: Date.now(), answer };
+  const answer = said.then((body) => (body ? { since: body.since, until: body.until } : null));
+  const flight = said.then((body) => (body ? flightCoverage(body) : null));
+  asked = { at: Date.now(), answer, flight };
   return answer;
+}
+
+/**
+ * The part of the archive a flight is flown in (`flightCoverage`): asked
+ * with `loadCoverage`, and as fresh. Null where there is none.
+ */
+export function loadFlightCoverage(): Promise<ArchiveCoverage | null> {
+  void loadCoverage();
+  return asked ? asked.flight : Promise.resolve(null);
 }

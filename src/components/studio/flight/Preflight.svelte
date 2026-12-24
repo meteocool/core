@@ -87,7 +87,7 @@ import getDfnLocale from "../../../locale/locale";
 import { flightReplan, studioFlightOnly } from "../../../lib/studio/store";
 import { coverageDays, startMinutes } from "../../../lib/archive";
 import type { ArchiveCoverage } from "../../../lib/archive";
-import { loadCoverage } from "../../../lib/archiveCoverage";
+import { loadFlightCoverage } from "../../../lib/archiveCoverage";
 import { DEFAULT_MINUTE, flyWhen, momentOn, whenOf } from "../../../lib/studio/flight/when";
 import type { FlightWhen } from "../../../lib/studio/flight/when";
 import { findHistoryStorm, historyStorm, historyStormBuild } from "../../../lib/studio/flight/stormOfHistory";
@@ -284,7 +284,7 @@ const clock = (day: number, minute: number) => Math.floor(
 let coverage: ArchiveCoverage | null = null;
 let days: number[] = [];
 if (whenOffered) {
-  void loadCoverage().then((kept) => {
+  void loadFlightCoverage().then((kept) => {
     coverage = kept;
     days = kept ? coverageDays(kept, dayOf, nextDay).reverse() : [];
   });

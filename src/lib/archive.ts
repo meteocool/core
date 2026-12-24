@@ -50,6 +50,28 @@ export interface ArchiveCoverage {
   until: number;
 }
 
+/**
+ * What `/v3/archive` says besides: where the storms' 3D clouds begin, and
+ * where the satellite's clouds are whole, every region's tops with their
+ * kind. Null where there are none; missing from a backend that does not say.
+ */
+export interface ArchiveAssets {
+  volumes_since?: number | null;
+  clouds_since?: number | null;
+}
+
+/**
+ * The part of the archive a flight is flown in: from the first step that
+ * has all a flight draws, the storms' 3D clouds and the satellite's clouds
+ * whole. Null where one of them is nowhere, or nothing of it is left.
+ */
+export function flightCoverage(coverage: ArchiveCoverage & ArchiveAssets): ArchiveCoverage | null {
+  const { volumes_since: volumes, clouds_since: clouds } = coverage;
+  if (volumes === null || clouds === null) return null;
+  const since = Math.max(coverage.since, volumes ?? coverage.since, clouds ?? coverage.since);
+  return since < coverage.until ? { since, until: coverage.until } : null;
+}
+
 /** `t` on the five-minute grid, at or before it. */
 export function onGrid(t: number): number {
   return t - (((t % STEP_S) + STEP_S) % STEP_S);

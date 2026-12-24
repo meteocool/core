@@ -23,7 +23,7 @@
 import { writable } from "svelte/store";
 import { fetchStorms, quietly } from "../../../api";
 import type { Storm } from "../../../api";
-import { loadCoverage } from "../../archiveCoverage";
+import { loadFlightCoverage } from "../../archiveCoverage";
 import { onGrid, STEP_S } from "../../archive";
 import type { ArchiveCoverage } from "../../archive";
 import { distanceM } from "./geo";
@@ -99,7 +99,7 @@ export function stormListWindow(coverage: ArchiveCoverage, now: number): Archive
 }
 
 async function find(): Promise<HistoryStorm | null> {
-  const kept = await loadCoverage();
+  const kept = await loadFlightCoverage();
   const coverage = kept && stormListWindow(kept, Date.now() / 1000);
   if (!coverage) return null;
   let storms: Storm[];
