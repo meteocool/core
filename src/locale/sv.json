@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Stormjaktsläge",
     "setting_hint": "Visar vart varje oväder är på väg, med klockslag längs banan, avståndsringar runt din position och en linjal i punktmenyn. Positionsknappen håller då kartan på dig.",
+    "others": "Andra stormjägare",
+    "others_hint": "Visar stormjägare som valt att synas på den offentliga kartan, medan stormjaktsläget är på eller du följer ett lag. Vissa visas bara ungefärligt, som en cirkel på cirka 2 km i diameter.",
     "follow": "Följ min position",
     "follow_stop": "Sluta följa",
     "follow_resume": "Följ min position igen",
@@ -1650,7 +1652,17 @@
       "fit": "Visa hela laget",
       "close": "Sluta följa",
       "pin_here": "Sätt lagets nål här",
-      "pin_here_sub": "Alla i ditt lag ser den"
+      "pin_here_sub": "Alla i ditt lag ser den",
+      "sightings": "Observationer",
+      "sighting": {
+        "nothing": "Ingen nederbörd",
+        "drizzle": "Duggregn",
+        "rain": "Regn",
+        "hail": "Hagel",
+        "hail_size": "Hagel, {mm} mm",
+        "snow": "Snö"
+      },
+      "rough": "Vissa andra stormjägare visas bara ungefärligt, som en cirkel på cirka 2 km i diameter."
     }
   }
 }

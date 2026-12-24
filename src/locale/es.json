@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Modo caza de tormentas",
     "setting_hint": "Muestra hacia dónde va cada tormenta, con la hora a lo largo de su trayectoria, anillos de distancia alrededor de tu ubicación y una regla en el menú del punto. El botón de ubicación mantiene entonces el mapa sobre ti.",
+    "others": "Otros cazadores",
+    "others_hint": "Muestra a los cazadores que han elegido aparecer en el mapa público, mientras el modo de caza de tormentas está activado o sigues a un equipo. Algunos solo se muestran de forma aproximada, como un círculo de unos 2 km de diámetro.",
     "follow": "Seguir mi ubicación",
     "follow_stop": "Dejar de seguir",
     "follow_resume": "Volver a seguir mi ubicación",
@@ -1650,7 +1652,17 @@
       "fit": "Mostrar todo el equipo",
       "close": "Dejar de seguir",
       "pin_here": "Poner aquí el marcador del equipo",
-      "pin_here_sub": "Lo ve todo tu equipo"
+      "pin_here_sub": "Lo ve todo tu equipo",
+      "sightings": "Avistamientos",
+      "sighting": {
+        "nothing": "No cae nada",
+        "drizzle": "Llovizna",
+        "rain": "Lluvia",
+        "hail": "Granizo",
+        "hail_size": "Granizo, {mm} mm",
+        "snow": "Nieve"
+      },
+      "rough": "Algunos otros cazadores solo se muestran de forma aproximada, como un círculo de unos 2 km de diámetro."
     }
   }
 }

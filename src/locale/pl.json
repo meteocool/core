@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Tryb łowcy burz",
     "setting_hint": "Pokazuje, dokąd zmierza każda burza, z godzinami wzdłuż jej toru, pierścienie odległości wokół Twojej lokalizacji i linijkę w menu punktu. Przycisk lokalizacji utrzymuje wtedy mapę na Tobie.",
+    "others": "Inni łowcy",
+    "others_hint": "Pokazuje łowców, którzy zdecydowali się być na publicznej mapie, gdy tryb łowcy burz jest włączony albo obserwujesz zespół. Niektórzy są pokazywani tylko w przybliżeniu, jako okrąg o średnicy około 2 km.",
     "follow": "Podążaj za moją lokalizacją",
     "follow_stop": "Przestań podążać",
     "follow_resume": "Znów podążaj za moją lokalizacją",
@@ -1650,7 +1652,17 @@
       "fit": "Pokaż cały zespół",
       "close": "Przestań obserwować",
       "pin_here": "Ustaw tutaj pinezkę zespołu",
-      "pin_here_sub": "Widzą ją wszyscy w twoim zespole"
+      "pin_here_sub": "Widzą ją wszyscy w twoim zespole",
+      "sightings": "Obserwacje",
+      "sighting": {
+        "nothing": "Nic nie pada",
+        "drizzle": "Mżawka",
+        "rain": "Deszcz",
+        "hail": "Grad",
+        "hail_size": "Grad, {mm} mm",
+        "snow": "Śnieg"
+      },
+      "rough": "Niektórzy inni łowcy są pokazywani tylko w przybliżeniu, jako okrąg o średnicy około 2 km."
     }
   }
 }

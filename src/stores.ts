@@ -707,6 +707,12 @@ export const flashLayerVisible = writable<boolean>(false);
  * storm says how it stands to them (lib/ChaseManager.ts).
  */
 export const chaseMode = writable<boolean>(false);
+/**
+ * Whether the public map of chasers is drawn; the setting `chaseOthers`. On
+ * unless turned off, and it draws only while there is a reason to look: in
+ * storm chasing mode, or with a chase team on the map (lib/chase/watch.ts).
+ */
+export const chaseOthers = writable<boolean>(true);
 /** Whether the map follows the reader, and whether a pan has paused that (lib/follow.ts). */
 export const followState = writable<FollowState>("off");
 /**

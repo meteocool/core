@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Režim lovu búrok",
     "setting_hint": "Ukazuje, kam každá búrka smeruje, s časmi pozdĺž jej dráhy, kruhy vzdialenosti okolo vašej polohy a pravítko v ponuke bodu. Tlačidlo polohy potom drží mapu na vás.",
+    "others": "Ostatní lovci",
+    "others_hint": "Zobrazuje lovcov, ktorí sa rozhodli byť na verejnej mape, kým je zapnutý režim lovu búrok alebo sledujete tím. Niektorí sú zobrazení len približne, ako kruh s priemerom asi 2 km.",
     "follow": "Sledovať moju polohu",
     "follow_stop": "Prestať sledovať",
     "follow_resume": "Znova sledovať moju polohu",
@@ -1650,7 +1652,17 @@
       "fit": "Zobraziť celý tím",
       "close": "Prestať sledovať",
       "pin_here": "Umiestniť sem špendlík tímu",
-      "pin_here_sub": "Uvidia ho všetci vo vašom tíme"
+      "pin_here_sub": "Uvidia ho všetci vo vašom tíme",
+      "sightings": "Pozorovania",
+      "sighting": {
+        "nothing": "Nič nepadá",
+        "drizzle": "Mrholenie",
+        "rain": "Dážď",
+        "hail": "Krúpy",
+        "hail_size": "Krúpy, {mm} mm",
+        "snow": "Sneh"
+      },
+      "rough": "Niektorí ďalší lovci sú zobrazení len približne, ako kruh s priemerom asi 2 km."
     }
   }
 }

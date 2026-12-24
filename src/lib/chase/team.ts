@@ -9,7 +9,10 @@
  *
  * Pure: `applyFrame` returns a new view and leaves the old one as it was.
  */
-import type { Limits, MemberState, MemberStatus, Team, TeamFrame, TeamMember, TeamPin } from "./wire";
+import type { Limits, MemberState, MemberStatus, Sighting, Team, TeamFrame, TeamMember, TeamPin } from "./wire";
+
+/** A team's newest sightings are kept, this many; older ones are dropped. */
+export const SIGHTINGS_MOST = 100;
 
 export interface MemberView extends TeamMember {
   /** The status the member set; null for none said. */
@@ -26,6 +29,26 @@ export interface TeamView {
   /** The roster's members, in its order. */
   members: MemberView[];
   pin: TeamPin | null;
+  /** What members saw falling, newest first; a member no longer in the team keeps theirs until the API takes it back. */
+  sightings: Sighting[];
+}
+
+/** The newest hundred, newest first, each id once. */
+function kept(sightings: readonly Sighting[]): Sighting[] {
+  const seen = new Set<string>();
+  return [...sightings].sort((a, b) => b.t - a.t).filter((sighting) => !seen.has(sighting.id) && seen.add(sighting.id)).slice(0, SIGHTINGS_MOST);
+}
+
+/**
+ * The view without the sightings whose time is over: the API says nothing
+ * when one ends, so it is dropped by its own time and the limit the API gave.
+ * The same view back when none has ended.
+ */
+export function withoutOldSightings(view: TeamView | null, now: number): TeamView | null {
+  const lasts = view?.limits?.sightingForMs;
+  if (!view || lasts === null || lasts === undefined) return view;
+  const fresh = view.sightings.filter((sighting) => sighting.t + lasts > now);
+  return fresh.length === view.sightings.length ? view : { ...view, sightings: fresh };
 }
 
 const blank = (member: TeamMember): MemberView => ({ ...member, status: null, at: null, stale: false });
@@ -63,7 +86,13 @@ export function applyFrame(view: TeamView | null, frame: TeamFrame): TeamView | 
         return { ...member, at, stale: at?.stopped ?? false };
       });
     }
-    return { team: frame.team, limits: frame.limits ?? view?.limits ?? null, members, pin: frame.team.pin };
+    return {
+      team: frame.team,
+      limits: frame.limits ?? view?.limits ?? null,
+      members,
+      pin: frame.team.pin,
+      sightings: frame.sightings ? kept(frame.sightings) : view?.sightings ?? [],
+    };
   }
   if (!view) return null;
   switch (frame.type) {
@@ -80,6 +109,10 @@ export function applyFrame(view: TeamView | null, frame: TeamFrame): TeamView | 
       return change(view, frame.member, (member) => ({ ...member, status: frame.status }));
     case "pin":
       return { ...view, pin: frame.pin, team: { ...view.team, pin: frame.pin } };
+    case "sighting":
+      return { ...view, sightings: kept([frame.sighting, ...view.sightings.filter((one) => one.id !== frame.sighting.id)]) };
+    case "sighting-gone":
+      return view.sightings.some((one) => one.id === frame.id) ? { ...view, sightings: view.sightings.filter((one) => one.id !== frame.id) } : view;
     default:
       return view;
   }

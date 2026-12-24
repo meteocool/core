@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Viharvadász mód",
     "setting_hint": "Megmutatja, merre tart minden zivatar, időpontokkal a pályája mentén, távolsággyűrűkkel a helyzeted körül és egy vonalzóval a pont menüjében. A helymeghatározás gombja ilyenkor rajtad tartja a térképet.",
+    "others": "Más viharvadászok",
+    "others_hint": "Azokat a viharvadászokat mutatja, akik úgy döntöttek, hogy megjelennek a nyilvános térképen, amíg a viharvadász mód be van kapcsolva, vagy egy csapatot figyelsz. Néhányan csak hozzávetőlegesen látszanak, egy körülbelül 2 km átmérőjű körként.",
     "follow": "Helyzetem követése",
     "follow_stop": "Követés leállítása",
     "follow_resume": "Helyzetem követése újra",
@@ -1650,7 +1652,17 @@
       "fit": "Az egész csapat mutatása",
       "close": "Követés befejezése",
       "pin_here": "A csapat jelölője ide",
-      "pin_here_sub": "A csapatod minden tagja látja"
+      "pin_here_sub": "A csapatod minden tagja látja",
+      "sightings": "Észlelések",
+      "sighting": {
+        "nothing": "Nem esik semmi",
+        "drizzle": "Szitálás",
+        "rain": "Eső",
+        "hail": "Jégeső",
+        "hail_size": "Jégeső, {mm} mm",
+        "snow": "Hó"
+      },
+      "rough": "Néhány más viharvadász csak hozzávetőlegesen látszik, egy körülbelül 2 km átmérőjű körként."
     }
   }
 }

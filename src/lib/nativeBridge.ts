@@ -93,7 +93,7 @@ export interface PlaceForApp {
 export interface ChaseBridge {
   /** The solo pieces of storm chasing mode on or off, for this page load, whatever the setting says. */
   setMode(on: boolean): void;
-  /** Draw this team, watched with its `watch` key; null for none. `auth` is for the shared map alone. */
+  /** Draw this team, watched with its `watch` key; null for none. `auth` and `shared` are taken and not used. */
   setTeam(team: { api?: string; team: string; watch: string; auth?: string | null; shared?: boolean | null } | null): void;
 }
 

@@ -53,7 +53,7 @@ import {
   toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoOpen, unavailableRadarInfo, meetYouCoolOpen,
   shareDialog,
   mapView, satelliteInfoOpen, siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
-  chaseMode, flashLayerVisible, motionLayerVisible,
+  chaseMode, chaseOthers, flashLayerVisible, motionLayerVisible,
   archiveStep, archiveWindow, socketDown, inspectLatLon, pointMenuAt,
   sectionLine, sectionPlacing,
 } from "./stores";
@@ -193,7 +193,10 @@ import makeChaseLayer from "./layers/chase";
 import makeChaseTeamLayer from "./layers/chaseTeam";
 import { installChaseBridge } from "./lib/chase/bridge";
 import { watchFromLink } from "./lib/chase/fromLink";
-import { chaseField, chaseTeam, chaseWatched } from "./lib/chase/watch";
+import { currentLocale } from "./locale/t";
+import { shownSightings } from "./lib/chase/sightings";
+import { withoutOldSightings } from "./lib/chase/team";
+import { chaseField, chaseTeam, chaseWatched, wishField } from "./lib/chase/watch";
 import ChaseTeamPanel from "./components/ChaseTeamPanel.svelte";
 import ChaseManager from "./lib/ChaseManager";
 import type { ShownStation } from "./lib/stations";
@@ -561,6 +564,14 @@ window.settings = new Settings({
       if (!chaseModeFromApp) chaseMode.set(FEATURES.chaseMode && Boolean(value));
     },
   },
+  /* The public map of chasers (lib/chase/watch.ts): on unless turned off. */
+  chaseOthers: {
+    type: "boolean",
+    default: true,
+    cb: (value) => {
+      chaseOthers.set(Boolean(value));
+    },
+  },
   /* The one parameter the weather stations show (lib/stations.ts). */
   stationParameter: {
     type: "string",
@@ -880,7 +891,23 @@ if (FEATURES.chaseMode) {
   });
   if (!screenshot) {
     chaseTeam.subscribe((view) => chaseTeamLayer.setTeam(view));
+    // The language too: a sighting's label says the time of day.
+    derived([chaseTeam, locale], (values) => values).subscribe(([view]) => {
+      chaseTeamLayer.setSightings(shownSightings(view, currentLocale()));
+    });
     chaseField.subscribe((teams) => chaseTeamLayer.setField(teams));
+    // The API says nothing when a sighting's time is over: looked for once a minute.
+    setInterval(() => {
+      const view = get(chaseTeam);
+      const fresh = withoutOldSightings(view, Date.now());
+      if (fresh !== view) chaseTeam.set(fresh);
+    }, 60_000);
+    // The public map of chasers: while the switch is on and there is a reason to look.
+    chaseOthers.set(window.settings.getBoolean("chaseOthers"));
+    chaseOthers.subscribe((value) => window.settings.set("chaseOthers", value));
+    derived([chaseOthers, chaseMode], (values) => values).subscribe(([others, mode]) => {
+      wishField({ api: websocketBaseUrl, others, mode });
+    });
     installChaseBridge({
       api: websocketBaseUrl,
       // The app's word for this page load: it outranks the stored setting and is not stored.

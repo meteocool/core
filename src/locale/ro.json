@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Mod vânătoare de furtuni",
     "setting_hint": "Arată încotro se îndreaptă fiecare furtună, cu ora de-a lungul traiectoriei, cercuri de distanță în jurul locației tale și o riglă în meniul punctului. Butonul de localizare ține apoi harta pe tine.",
+    "others": "Alți vânători",
+    "others_hint": "Arată vânătorii care au ales să apară pe harta publică, cât timp modul de vânătoare de furtuni este pornit sau urmărești o echipă. Unii sunt arătați doar aproximativ, ca un cerc cu diametrul de circa 2 km.",
     "follow": "Urmărește locația mea",
     "follow_stop": "Oprește urmărirea",
     "follow_resume": "Urmărește din nou locația mea",
@@ -1650,7 +1652,17 @@
       "fit": "Arată toată echipa",
       "close": "Nu mai urmări",
       "pin_here": "Pune reperul echipei aici",
-      "pin_here_sub": "Îl vede toată echipa ta"
+      "pin_here_sub": "Îl vede toată echipa ta",
+      "sightings": "Observații",
+      "sighting": {
+        "nothing": "Nu cade nimic",
+        "drizzle": "Burniță",
+        "rain": "Ploaie",
+        "hail": "Grindină",
+        "hail_size": "Grindină, {mm} mm",
+        "snow": "Ninsoare"
+      },
+      "rough": "Unii alți vânători sunt arătați doar aproximativ, ca un cerc cu diametrul de circa 2 km."
     }
   }
 }

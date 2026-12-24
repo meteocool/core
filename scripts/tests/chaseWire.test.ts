@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   fieldHello, fieldSocketUrl, parseFieldFrame, parseTeamFrame, socketBase, teamSocketUrl, watchHello,
 } from "../../src/lib/chase/wire.ts";
-import { applyFrame, placesOf, saidOf } from "../../src/lib/chase/team.ts";
+import { SIGHTINGS_MOST, applyFrame, placesOf, saidOf, withoutOldSightings } from "../../src/lib/chase/team.ts";
 import type { TeamView } from "../../src/lib/chase/team.ts";
 import { finalClose, retryDelay } from "../../src/lib/chase/backoff.ts";
 
@@ -20,7 +20,11 @@ const HELLO = JSON.stringify({
     pin: { lat: 48.137, lon: 11.575, label: "Parkplatz", by: "1a2b3c4d", t: 1798100000000 },
   },
   you: null,
-  limits: { state_every_ms: 1000, still_every_ms: 10000, gone_after_ms: 900000 },
+  limits: { state_every_ms: 1000, still_every_ms: 10000, gone_after_ms: 900000, sighting_for_ms: 86400000 },
+  sightings: [
+    { id: "aa000001", member: "1a2b3c4d", lat: 48.2, lon: 11.4, falling: "hail", hail_mm: 20, t: 1798100000000 },
+    { id: "aa000002", member: "5e6f7a8b", lat: 48.3, lon: 11.3, falling: "rain", hail_mm: null, t: 1798090000000 },
+  ],
   states: [
     { type: "state", member: "1a2b3c4d", lat: 48.1, lon: 11.5, heading: 270, speed: 22.5, t: 1798100000000 },
     // One who had stopped before the watcher came: its last position, with when it stopped.
@@ -50,7 +54,7 @@ test("the answer to hello is the team, its limits, its positions and its statuse
   assert.equal(frame.team.colour, 3);
   assert.equal(frame.team.shared, null);
   assert.deepEqual(frame.team.pin, { lat: 48.137, lon: 11.575, label: "Parkplatz", by: "1a2b3c4d", t: 1798100000000 });
-  assert.deepEqual(frame.limits, { stateEveryMs: 1000, stillEveryMs: 10000, goneAfterMs: 900000 });
+  assert.deepEqual(frame.limits, { stateEveryMs: 1000, stillEveryMs: 10000, goneAfterMs: 900000, sightingForMs: 86400000 });
   assert.equal(frame.states?.length, 2);
   assert.deepEqual(frame.statuses, { "1a2b3c4d": "chasing" });
 
@@ -145,6 +149,61 @@ test("a changed roster keeps what is known of those who stay and forgets those w
   assert.equal(view.limits?.goneAfterMs, 900000);
 });
 
+const sighting = (id: string, over: Record<string, unknown> = {}) => JSON.stringify({
+  type: "sighting", sighting: { id, member: "5e6f7a8b", lat: 48.25, lon: 11.45, falling: "snow", hail_mm: null, t: 1798100050000, ...over },
+});
+
+test("the answer to hello carries the team's sightings, newest first", () => {
+  const view = heard(HELLO)!;
+  assert.deepEqual(view.sightings.map((one) => one.id), ["aa000001", "aa000002"]);
+  assert.deepEqual(view.sightings[0], { id: "aa000001", member: "1a2b3c4d", lat: 48.2, lon: 11.4, falling: "hail", hailMm: 20, t: 1798100000000 });
+  assert.equal(view.sightings[1].hailMm, null);
+});
+
+test("a sighting is added, replaced by its id, and taken back", () => {
+  const added = heard(HELLO, sighting("aa000003"))!;
+  assert.deepEqual(added.sightings.map((one) => one.id), ["aa000003", "aa000001", "aa000002"]);
+  assert.equal(added.sightings[0].falling, "snow");
+  const again = applyFrame(added, parseTeamFrame(sighting("aa000003", { falling: "drizzle" }))!)!;
+  assert.equal(again.sightings.length, 3);
+  assert.equal(again.sightings[0].falling, "drizzle");
+  const gone = applyFrame(again, parseTeamFrame(JSON.stringify({ type: "sighting", gone: "aa000001" }))!)!;
+  assert.deepEqual(gone.sightings.map((one) => one.id), ["aa000003", "aa000002"]);
+  assert.equal(applyFrame(gone, parseTeamFrame(JSON.stringify({ type: "sighting", gone: "ffffffff" }))!), gone);
+  // A later change of the team alone leaves them.
+  const renamed = applyFrame(gone, parseTeamFrame(JSON.stringify({ type: "team", team: { id: TEAM, name: "Neu", colour: 1, members: [], pin: null } }))!)!;
+  assert.equal(renamed.sightings.length, 2);
+});
+
+test("a sighting is dropped when its time is over, by the limit the API gave", () => {
+  const view = heard(HELLO)!;
+  assert.equal(withoutOldSightings(view, 1798090000000 + 86400000 - 1), view);
+  assert.deepEqual(withoutOldSightings(view, 1798090000000 + 86400000)!.sightings.map((one) => one.id), ["aa000001"]);
+  assert.deepEqual(withoutOldSightings(view, 1798100000000 + 86400000)!.sightings, []);
+  // Without a limit from the API nothing is dropped by time.
+  const unlimited = { ...view, limits: { ...view.limits!, sightingForMs: null } };
+  assert.equal(withoutOldSightings(unlimited, 9e15), unlimited);
+  assert.equal(withoutOldSightings(null, 0), null);
+});
+
+test("only the newest hundred sightings are kept", () => {
+  let view = heard(HELLO)!;
+  for (let i = 0; i < 120; i += 1) view = applyFrame(view, parseTeamFrame(sighting(`bb${String(i).padStart(6, "0")}`, { t: 1798100100000 + i }))!)!;
+  assert.equal(view.sightings.length, SIGHTINGS_MOST);
+  assert.equal(view.sightings[0].id, "bb000119");
+  assert.equal(view.sightings[99].id, "bb000020");
+});
+
+test("a sighting of something unknown, or without a place, is dropped", () => {
+  assert.equal(parseTeamFrame(sighting("aa000004", { falling: "frogs" })), null);
+  assert.equal(parseTeamFrame(sighting("aa000004", { lat: 95 })), null);
+  assert.equal(parseTeamFrame(JSON.stringify({ type: "sighting" })), null);
+  // A size on anything but hail is not kept.
+  const rain = parseTeamFrame(sighting("aa000004", { falling: "rain", hail_mm: 20 }));
+  assert.ok(rain && rain.type === "sighting");
+  assert.equal(rain.sighting.hailMm, null);
+});
+
 test("nothing means anything before the team, and a stranger's frames change nothing", () => {
   assert.equal(applyFrame(null, parseTeamFrame(state("1a2b3c4d"))!), null);
   const view = heard(HELLO)!;
@@ -161,22 +220,28 @@ test("frames that are not the API's are dropped", () => {
   ]) assert.equal(parseTeamFrame(frame), null, frame.slice(0, 60));
 });
 
-test("the shared map's frame is other teams, each with its members' positions and headings", () => {
+test("the public map's frame is teams, each member a point or only an area", () => {
   const teams = parseFieldFrame(JSON.stringify({
     type: "field",
     teams: [
-      { tag: "9f3a81c2", name: "Blitzjäger Ulm", colour: 5, members: [{ lat: 48.4, lon: 10.0, heading: 310 }, { lat: 99, lon: 0 }] },
+      { tag: "9f3a81c2", name: "Blitzjäger Ulm", colour: 5, members: [{ lat: 48.4021, lon: 9.9873, heading: 310, exact: true }, { lat: 48.41, lon: 10.01, heading: 315, exact: false }, { lat: 48.5, lon: 10.1, heading: null }, { lat: 99, lon: 0 }] },
       { name: "no tag", members: [] },
     ],
   }));
-  assert.deepEqual(teams, [{ tag: "9f3a81c2", name: "Blitzjäger Ulm", colour: 5, members: [{ lat: 48.4, lon: 10.0, heading: 310 }] }]);
+  assert.deepEqual(teams, [{ tag: "9f3a81c2", name: "Blitzjäger Ulm", colour: 5, members: [
+    { lat: 48.4021, lon: 9.9873, heading: 310, exact: true },
+    { lat: 48.41, lon: 10.01, heading: 315, exact: false },
+    // Not said to be exact: an area, never a point.
+    { lat: 48.5, lon: 10.1, heading: null, exact: false },
+  ] }]);
   assert.equal(parseFieldFrame(HELLO), null);
   assert.deepEqual(parseFieldFrame(JSON.stringify({ type: "field", teams: [] })), []);
 });
 
 test("hello is the only thing ever said", () => {
   assert.deepEqual(JSON.parse(watchHello("k")), { type: "hello", watch: "k" });
-  assert.deepEqual(JSON.parse(fieldHello(TEAM, "1a2b3c4d.cred")), { type: "hello", team: TEAM, auth: "1a2b3c4d.cred" });
+  assert.deepEqual(JSON.parse(fieldHello(TEAM)), { type: "hello", team: TEAM });
+  assert.deepEqual(JSON.parse(fieldHello(null)), { type: "hello" });
 });
 
 test("a socket's address follows the API's origin", () => {

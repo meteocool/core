@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Stormeltingarhamur",
     "setting_hint": "Sýnir hvert hvert óveður stefnir, með tímasetningum eftir brautinni, fjarlægðarhringjum kringum staðsetningu þína og reglustiku í punktavalmyndinni. Staðsetningarhnappurinn heldur þá kortinu á þér.",
+    "others": "Aðrir óveðurseltar",
+    "others_hint": "Sýnir þá sem hafa valið að vera á opinbera kortinu, á meðan kveikt er á óveðurseltingarham eða þú fylgist með hópi. Sumir eru aðeins sýndir gróflega, sem hringur um 2 km í þvermál.",
     "follow": "Fylgja staðsetningu minni",
     "follow_stop": "Hætta að fylgja",
     "follow_resume": "Fylgja staðsetningu minni aftur",
@@ -1650,7 +1652,17 @@
       "fit": "Sýna allan hópinn",
       "close": "Hætta að fylgjast með",
       "pin_here": "Setja pinna hópsins hér",
-      "pin_here_sub": "Allir í hópnum þínum sjá hann"
+      "pin_here_sub": "Allir í hópnum þínum sjá hann",
+      "sightings": "Athuganir",
+      "sighting": {
+        "nothing": "Engin úrkoma",
+        "drizzle": "Súld",
+        "rain": "Rigning",
+        "hail": "Haglél",
+        "hail_size": "Haglél, {mm} mm",
+        "snow": "Snjókoma"
+      },
+      "rough": "Sumir aðrir eru aðeins sýndir gróflega, sem hringur um 2 km í þvermál."
     }
   }
 }

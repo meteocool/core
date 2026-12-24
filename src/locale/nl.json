@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Stormjaagmodus",
     "setting_hint": "Toont waar elke bui heen trekt, met de tijd langs de baan, afstandsringen rond je locatie en een liniaal in het puntmenu. De locatieknop houdt de kaart dan op jou.",
+    "others": "Andere jagers",
+    "others_hint": "Toont jagers die ervoor kozen op de openbare kaart te staan, zolang de stormjaagmodus aan staat of je met een team meekijkt. Sommigen worden alleen bij benadering getoond, als een cirkel van ongeveer 2 km doorsnee.",
     "follow": "Mijn locatie volgen",
     "follow_stop": "Stoppen met volgen",
     "follow_resume": "Mijn locatie weer volgen",
@@ -1650,7 +1652,17 @@
       "fit": "Hele team tonen",
       "close": "Stoppen met meekijken",
       "pin_here": "Teampin hier zetten",
-      "pin_here_sub": "Iedereen in je team ziet hem"
+      "pin_here_sub": "Iedereen in je team ziet hem",
+      "sightings": "Waarnemingen",
+      "sighting": {
+        "nothing": "Er valt niets",
+        "drizzle": "Motregen",
+        "rain": "Regen",
+        "hail": "Hagel",
+        "hail_size": "Hagel, {mm} mm",
+        "snow": "Sneeuw"
+      },
+      "rough": "Sommige andere jagers worden alleen bij benadering getoond, als een cirkel van ongeveer 2 km doorsnee."
     }
   }
 }

@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Audrų gaudymo režimas",
     "setting_hint": "Rodo, kur juda kiekviena audra, su laikais išilgai jos kelio, atstumo žiedus aplink jūsų vietą ir liniuotę taško meniu. Vietos mygtukas tada laiko žemėlapį ties jumis.",
+    "others": "Kiti gaudytojai",
+    "others_hint": "Rodo gaudytojus, kurie pasirinko būti viešame žemėlapyje, kol įjungtas audrų gaudymo režimas arba stebite komandą. Kai kurie rodomi tik apytiksliai, kaip maždaug 2 km skersmens apskritimas.",
     "follow": "Sekti mano vietą",
     "follow_stop": "Nebesekti",
     "follow_resume": "Vėl sekti mano vietą",
@@ -1650,7 +1652,17 @@
       "fit": "Rodyti visą komandą",
       "close": "Nebestebėti",
       "pin_here": "Dėti komandos smeigtuką čia",
-      "pin_here_sub": "Jį mato visi jūsų komandos nariai"
+      "pin_here_sub": "Jį mato visi jūsų komandos nariai",
+      "sightings": "Stebėjimai",
+      "sighting": {
+        "nothing": "Niekas nekrinta",
+        "drizzle": "Dulksna",
+        "rain": "Lietus",
+        "hail": "Kruša",
+        "hail_size": "Kruša, {mm} mm",
+        "snow": "Sniegas"
+      },
+      "rough": "Kai kurie kiti gaudytojai rodomi tik apytiksliai, kaip maždaug 2 km skersmens apskritimas."
     }
   }
 }

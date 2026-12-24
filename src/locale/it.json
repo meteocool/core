@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Modalità caccia ai temporali",
     "setting_hint": "Mostra dove va ogni temporale, con l’ora lungo la traiettoria, anelli di distanza intorno alla tua posizione e un righello nel menu del punto. Il pulsante di localizzazione tiene poi la mappa su di te.",
+    "others": "Altri cacciatori",
+    "others_hint": "Mostra i cacciatori che hanno scelto di comparire sulla mappa pubblica, finché la modalità caccia ai temporali è attiva o segui una squadra. Alcuni sono mostrati solo approssimativamente, come un cerchio di circa 2 km di diametro.",
     "follow": "Segui la mia posizione",
     "follow_stop": "Smetti di seguire",
     "follow_resume": "Segui di nuovo la mia posizione",
@@ -1650,7 +1652,17 @@
       "fit": "Mostra tutta la squadra",
       "close": "Smetti di seguire",
       "pin_here": "Metti qui il segnaposto della squadra",
-      "pin_here_sub": "Lo vede tutta la tua squadra"
+      "pin_here_sub": "Lo vede tutta la tua squadra",
+      "sightings": "Avvistamenti",
+      "sighting": {
+        "nothing": "Non cade nulla",
+        "drizzle": "Pioviggine",
+        "rain": "Pioggia",
+        "hail": "Grandine",
+        "hail_size": "Grandine, {mm} mm",
+        "snow": "Neve"
+      },
+      "rough": "Alcuni altri cacciatori sono mostrati solo approssimativamente, come un cerchio di circa 2 km di diametro."
     }
   }
 }

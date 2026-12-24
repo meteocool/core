@@ -4,7 +4,7 @@ import { _ } from "svelte-i18n";
 import GlassPanel from "./GlassPanel.svelte";
 import {
   cells3dVisible, cellLayerVisible, cloudStyle, fullResolution3d, studioEnabled, mapBaseLayer,
-  chaseMode, siteMarksVisible, motionLayerVisible,
+  chaseMode, chaseOthers, siteMarksVisible, motionLayerVisible,
   playbackFromStart, radarColormap, terrain3dVisible,
 } from "../stores";
 import { isHandheld } from "../lib/gpuBudget";
@@ -378,8 +378,18 @@ function setPlaybackFromStart(value: boolean) {
             checked={$chaseMode}
             on:change={(event) => chaseMode.set(event.currentTarget.checked)} />
         </label>
+        <label class="row">
+          <span class="label">{$_("chase.others")}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            class="switch"
+            checked={$chaseOthers}
+            on:change={(event) => chaseOthers.set(event.currentTarget.checked)} />
+        </label>
       </div>
       <p class="hint">{$_("chase.setting_hint")}</p>
+      <p class="hint">{$_("chase.others_hint")}</p>
     {/if}
   {/if}
 

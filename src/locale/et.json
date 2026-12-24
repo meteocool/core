@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Tormijahi režiim",
     "setting_hint": "Näitab, kuhu iga äike liigub, kellaaegadega mööda selle teekonda, kaugusrõngaid sinu asukoha ümber ja joonlauda punktimenüüs. Asukohanupp hoiab siis kaarti sinu peal.",
+    "others": "Teised tormikütid",
+    "others_hint": "Näitab tormikütte, kes on otsustanud olla avalikul kaardil, kuni tormijahi režiim on sees või jälgid meeskonda. Mõnda näidatakse vaid ligikaudselt, umbes 2 km läbimõõduga ringina.",
     "follow": "Järgi minu asukohta",
     "follow_stop": "Lõpeta järgimine",
     "follow_resume": "Järgi minu asukohta uuesti",
@@ -1650,7 +1652,17 @@
       "fit": "Näita kogu meeskonda",
       "close": "Lõpeta jälgimine",
       "pin_here": "Pane meeskonna nööpnõel siia",
-      "pin_here_sub": "Seda näevad kõik sinu meeskonnas"
+      "pin_here_sub": "Seda näevad kõik sinu meeskonnas",
+      "sightings": "Vaatlused",
+      "sighting": {
+        "nothing": "Midagi ei saja",
+        "drizzle": "Uduvihm",
+        "rain": "Vihm",
+        "hail": "Rahe",
+        "hail_size": "Rahe, {mm} mm",
+        "snow": "Lumi"
+      },
+      "rough": "Mõnda teist tormikütti näidatakse vaid ligikaudselt, umbes 2 km läbimõõduga ringina."
     }
   }
 }

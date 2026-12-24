@@ -2418,6 +2418,8 @@
   "chase": {
     "setting": "Storm chasing mode",
     "setting_hint": "Shows where each storm is headed, with the time along its track, range rings around your location and a ruler in the point menu. The locate button then keeps the map on you.",
+    "others": "Other chasers",
+    "others_hint": "Shows chasers who chose to be on the public map, while storm chasing mode is on or you watch a team. Some are shown only roughly, as a circle about 2 km across.",
     "follow": "Follow my location",
     "follow_stop": "Stop following",
     "follow_resume": "Follow my location again",
@@ -2455,7 +2457,17 @@
       "fit": "Show the whole team",
       "close": "Stop watching",
       "pin_here": "Set team pin here",
-      "pin_here_sub": "Everyone in your team sees it"
+      "pin_here_sub": "Everyone in your team sees it",
+      "sightings": "Sightings",
+      "sighting": {
+        "nothing": "Nothing falling",
+        "drizzle": "Drizzle",
+        "rain": "Rain",
+        "hail": "Hail",
+        "hail_size": "Hail, {mm} mm",
+        "snow": "Snow"
+      },
+      "rough": "Some other chasers are shown only roughly, as a circle about 2 km across."
     }
   }
 }

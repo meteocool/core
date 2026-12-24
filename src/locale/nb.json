@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Stormjaktmodus",
     "setting_hint": "Viser hvor hvert uvær er på vei, med klokkeslett langs banen, avstandsringer rundt posisjonen din og en linjal i punktmenyen. Posisjonsknappen holder da kartet på deg.",
+    "others": "Andre stormjegere",
+    "others_hint": "Viser stormjegere som har valgt å være på det offentlige kartet, mens stormjaktmodus er på eller du følger et lag. Noen vises bare omtrentlig, som en sirkel på omtrent 2 km i diameter.",
     "follow": "Følg posisjonen min",
     "follow_stop": "Slutt å følge",
     "follow_resume": "Følg posisjonen min igjen",
@@ -1650,7 +1652,17 @@
       "fit": "Vis hele laget",
       "close": "Slutt å følge",
       "pin_here": "Sett lagets nål her",
-      "pin_here_sub": "Alle på laget ditt ser den"
+      "pin_here_sub": "Alle på laget ditt ser den",
+      "sightings": "Observasjoner",
+      "sighting": {
+        "nothing": "Ingen nedbør",
+        "drizzle": "Yr",
+        "rain": "Regn",
+        "hail": "Hagl",
+        "hail_size": "Hagl, {mm} mm",
+        "snow": "Snø"
+      },
+      "rough": "Noen andre stormjegere vises bare omtrentlig, som en sirkel på omtrent 2 km i diameter."
     }
   }
 }

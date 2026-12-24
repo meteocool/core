@@ -3,7 +3,8 @@
  * The chase team being watched (lib/chase/watch.ts), as a small card under
  * the logo: the team's name and how its connection stands, and, opened, each
  * member with what they said of themselves and how far and which way they
- * are from the reader, where the reader's position is known; then the pin.
+ * are from the reader, where the reader's position is known; then the pin,
+ * and what the members saw falling, with who saw it and when.
  *
  * It is the page's answer to a link someone opened: that the link worked,
  * whose team this is, and who is out. Everything in it is read: the page
@@ -18,13 +19,15 @@ import { faLocationDot } from "@fortawesome/free-solid-svg-icons/faLocationDot";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { boundingExtent } from "ol/extent";
 import { fromLonLat } from "ol/proj";
-import { _ } from "svelte-i18n";
+import { _, locale } from "svelte-i18n";
 import Icon from "./Icon.svelte";
 import type { LayerManager } from "../lib/LayerManager";
 import { chaseColour } from "../lib/chase/palette";
 import { stopWatchingLink } from "../lib/chase/fromLink";
+import { shownSightings } from "../lib/chase/sightings";
 import { placesOf, saidOf } from "../lib/chase/team";
-import { chaseStatus, chaseTeam, chaseWatched } from "../lib/chase/watch";
+import { chaseField, chaseStatus, chaseTeam, chaseWatched } from "../lib/chase/watch";
+import { currentLocale } from "../locale/t";
 import { whereText } from "../lib/closestPass";
 import { fromSite } from "../lib/sweepGeometry";
 import { latLon, smallScreen } from "../stores";
@@ -37,6 +40,10 @@ $: view = $chaseTeam;
 $: state = $chaseStatus?.state ?? "connecting";
 $: ended = $chaseStatus?.state === "ended" ? $chaseStatus.why : null;
 $: places = placesOf(view);
+/* What the members saw, newest first; the language is read so the clock follows it. */
+$: sightings = $locale !== undefined ? shownSightings(view, currentLocale()) : [];
+/* Whether anyone on the public map is drawn as an area: the card says what that circle is. */
+$: rough = $chaseField.some((team) => team.members.some((member) => !member.exact));
 $: line = ended
   ? $_(ended === "missing" ? "chase.team.ended.missing" : "chase.team.ended.refused")
   : state === "live"
@@ -115,6 +122,26 @@ $: if (places.length && $chaseWatched?.source === "link" && fitted !== $chaseWat
         {#if !view.members.some((member) => member.at)}
           <p class="note nobody">{$_("chase.team.nobody")}</p>
         {/if}
+        {#if sightings.length}
+          <h3>{$_("chase.team.sightings")}</h3>
+          <ul class="sightings">
+            {#each sightings as { sighting, colour, name, clock } (sighting.id)}
+              <li class="sighting" data-sighting={sighting.id}>
+                <span class="swatch" style:background={chaseColour(colour)} aria-hidden="true"></span>
+                <span class="name">
+                  {sighting.hailMm !== null
+                    ? $_("chase.team.sighting.hail_size", { values: { mm: sighting.hailMm } })
+                    : $_(`chase.team.sighting.${sighting.falling}`)}
+                </span>
+                <span class="said">{[name, clock].filter(Boolean).join(" · ")}</span>
+                <span class="where">{where($latLon, sighting, $_)}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      {/if}
+      {#if rough && !ended}
+        <p class="note rough">{$_("chase.team.rough")}</p>
       {/if}
     </div>
   {/if}
@@ -208,4 +235,11 @@ $: if (places.length && $chaseWatched?.source === "link" && fitted !== $chaseWat
   .mark { font-size: 13px; display: grid; place-items: center; }
   .note { margin: 6px 0 0; color: var(--mc-text-2); font-size: 12px; }
   .note.join { margin: 2px 0 6px; }
+  h3 {
+    margin: 10px 0 2px;
+    color: var(--mc-text-2);
+    font: 600 11px/1.3 var(--mc-font);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
 </style>

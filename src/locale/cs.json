@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Režim lovu bouřek",
     "setting_hint": "Ukazuje, kam každá bouřka míří, s časy podél její dráhy, kruhy vzdálenosti kolem vaší polohy a pravítko v nabídce bodu. Tlačítko polohy pak drží mapu na vás.",
+    "others": "Ostatní lovci",
+    "others_hint": "Zobrazuje lovce, kteří se rozhodli být na veřejné mapě, dokud je zapnutý režim lovu bouřek nebo sledujete tým. Někteří jsou zobrazeni jen přibližně, jako kruh o průměru asi 2 km.",
     "follow": "Sledovat moji polohu",
     "follow_stop": "Přestat sledovat",
     "follow_resume": "Znovu sledovat moji polohu",
@@ -1650,7 +1652,17 @@
       "fit": "Zobrazit celý tým",
       "close": "Přestat sledovat",
       "pin_here": "Umístit sem špendlík týmu",
-      "pin_here_sub": "Uvidí ho všichni ve vašem týmu"
+      "pin_here_sub": "Uvidí ho všichni ve vašem týmu",
+      "sightings": "Pozorování",
+      "sighting": {
+        "nothing": "Nic nepadá",
+        "drizzle": "Mrholení",
+        "rain": "Déšť",
+        "hail": "Kroupy",
+        "hail_size": "Kroupy, {mm} mm",
+        "snow": "Sníh"
+      },
+      "rough": "Někteří další lovci jsou zobrazeni jen přibližně, jako kruh o průměru asi 2 km."
     }
   }
 }

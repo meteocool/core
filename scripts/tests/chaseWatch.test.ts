@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { get } from "svelte/store";
 import {
-  chaseField, chaseStatus, chaseTeam, chaseWatched, useChaseDeps, watchTeam,
+  chaseField, chaseStatus, chaseTeam, chaseWatched, useChaseDeps, watchTeam, wishField,
 } from "../../src/lib/chase/watch.ts";
 import type { Watched } from "../../src/lib/chase/watch.ts";
 import { teamFromApp } from "../../src/lib/chase/bridge.ts";
@@ -53,7 +53,7 @@ useChaseDeps({
 }, () => ({ protocol: "https:", host: "site.example" }));
 
 const watched = (over: Partial<Watched> = {}): Watched => ({
-  api: "https://api.example", team: TEAM, key: KEY, auth: null, shared: null, source: "link", kind: "watch", ...over,
+  api: "https://api.example", team: TEAM, key: KEY, source: "link", kind: "watch", ...over,
 });
 
 const team = (over: Record<string, unknown> = {}) => ({
@@ -65,7 +65,10 @@ const team = (over: Record<string, unknown> = {}) => ({
   statuses: {},
 });
 
+const OFF = { api: "https://own.example", others: false, mode: false };
+
 function fresh() {
+  wishField(OFF);
   watchTeam(null);
   FakeSocket.made = [];
   timers = [];
@@ -86,7 +89,7 @@ test("watching says hello with the key and nothing more, ever", () => {
   socket.say({ type: "pin", pin: { lat: 48, lon: 11, label: "x", by: "1a2b3c4d", t: 6 } });
   assert.equal(get(chaseTeam)?.members[0].at?.lat, 48);
   assert.equal(socket.sent.length, 1);
-  assert.equal(FakeSocket.made.length, 1, "a link's watcher never opens the shared map");
+  assert.equal(FakeSocket.made.length, 1, "with the other chasers switched off the public map is not opened");
 });
 
 test("a socket that fails is tried again after 5 s, then 10 s, and from 5 s again once it has answered", () => {
@@ -118,18 +121,6 @@ test("a frame refused, a late hello and a crowded team are tried again", () => {
     assert.equal(get(chaseStatus)?.state, "retrying");
     assert.deepEqual(timers.map((timer) => timer.ms), [5000]);
   }
-});
-
-test("the shared map answers at once with a frame that may be empty", () => {
-  fresh();
-  watchTeam(watched({ source: "app", auth: AUTH, shared: true }));
-  FakeSocket.made[0].open();
-  FakeSocket.made[0].say(team());
-  FakeSocket.made[1].open();
-  FakeSocket.made[1].say({ type: "field", teams: [{ tag: "9f3a81c2", name: "A", colour: 1, members: [{ lat: 1, lon: 1, heading: null }] }] });
-  assert.equal(get(chaseField).length, 1);
-  FakeSocket.made[1].say({ type: "field", teams: [] });
-  assert.deepEqual(get(chaseField), []);
 });
 
 test("a socket that opens and says nothing is a failed one", () => {
@@ -167,51 +158,88 @@ test("watching another team, or none, lets the first go", () => {
   assert.deepEqual(timers, []);
 });
 
-test("the shared map is opened only with a member's auth and a team that is on it", () => {
-  fresh();
-  watchTeam(watched({ source: "app", auth: AUTH, shared: false }));
-  FakeSocket.made[0].open();
-  FakeSocket.made[0].say(team());
-  assert.equal(FakeSocket.made.length, 1, "not shared: no shared map");
+const rough = { lat: 48.41, lon: 10.01, heading: 315, exact: false };
+const exact = { lat: 48.4021, lon: 9.9873, heading: 310, exact: true };
 
+test("the public map is listened to in chasing mode, without a key and without a team", () => {
   fresh();
-  watchTeam(watched({ source: "app", auth: AUTH, shared: true }));
-  FakeSocket.made[0].open();
-  FakeSocket.made[0].say(team());
-  const field = FakeSocket.made[1];
-  assert.equal(field.url, "wss://api.example/v3/chase/field");
+  wishField({ ...OFF, others: true });
+  assert.equal(FakeSocket.made.length, 0, "no chasing mode and no team: no reason to listen");
+  wishField({ ...OFF, others: true, mode: true });
+  const [field] = FakeSocket.made;
+  assert.equal(field.url, "wss://own.example/v3/chase/field");
   field.open();
-  assert.deepEqual(field.sent.map((frame) => JSON.parse(frame)), [{ type: "hello", team: TEAM, auth: AUTH }]);
-  field.say({ type: "field", teams: [{ tag: "9f3a81c2", name: "Blitzjäger Ulm", colour: 5, members: [{ lat: 48.4, lon: 10, heading: 310 }] }] });
-  assert.equal(get(chaseField)[0].name, "Blitzjäger Ulm");
+  assert.deepEqual(field.sent.map((frame) => JSON.parse(frame)), [{ type: "hello" }]);
+  // Answered at once, with a frame that may be empty.
+  field.say({ type: "field", teams: [] });
+  assert.deepEqual(get(chaseField), []);
+  field.say({ type: "field", teams: [{ tag: "9f3a81c2", name: "Blitzjäger Ulm", colour: 5, members: [rough, exact] }] });
+  assert.deepEqual(get(chaseField)[0].members, [rough, exact]);
   assert.equal(field.sent.length, 1);
+  // Asked again with nothing changed: the same socket.
+  wishField({ ...OFF, others: true, mode: true });
+  assert.equal(FakeSocket.made.length, 1);
 
-  // The team leaves the shared map: its socket is closed and the others are gone from the map.
-  FakeSocket.made[0].say({ type: "team", team: team({ shared: false }).team });
+  // The switch off: the socket is closed and the others are gone from the map.
+  wishField({ ...OFF, others: false, mode: true });
   assert.equal(field.closed, true);
   assert.deepEqual(get(chaseField), []);
 });
 
-test("a shared map that turns the member away is not asked again until the team changes", () => {
+test("with a team drawn the hello names it, on the team's own API, chasing mode or not", () => {
   fresh();
-  watchTeam(watched({ source: "app", auth: AUTH }));
+  wishField({ ...OFF, others: true });
+  watchTeam(watched({ source: "app" }));
+  const field = FakeSocket.made.find((socket) => socket.url.endsWith("/field"))!;
+  assert.equal(field.url, "wss://api.example/v3/chase/field");
+  field.open();
+  assert.deepEqual(field.sent.map((frame) => JSON.parse(frame)), [{ type: "hello", team: TEAM }]);
+  field.say({ type: "field", teams: [{ tag: "9f3a81c2", name: "A", colour: 1, members: [exact] }] });
+  assert.equal(get(chaseField).length, 1);
+
+  // The team let go: nothing left to listen for.
+  watchTeam(null);
+  assert.equal(field.closed, true);
+  assert.deepEqual(get(chaseField), []);
+  assert.equal(FakeSocket.made.filter((socket) => socket.url.endsWith("/field")).length, 1);
+});
+
+test("going from chasing alone to a team opens the public map again, leaving that team out", () => {
+  fresh();
+  wishField({ ...OFF, others: true, mode: true });
+  watchTeam(watched({ source: "link" }));
+  const fields = FakeSocket.made.filter((socket) => socket.url.endsWith("/field"));
+  assert.equal(fields.length, 2);
+  assert.equal(fields[0].closed, true);
+  fields[1].open();
+  assert.deepEqual(JSON.parse(fields[1].sent[0]), { type: "hello", team: TEAM });
+});
+
+test("a public map that fails is tried again, and one ended for good is not", () => {
+  fresh();
+  wishField({ ...OFF, others: true, mode: true });
   FakeSocket.made[0].open();
-  FakeSocket.made[0].say(team());
-  assert.equal(FakeSocket.made.length, 2, "nobody said: the API is asked");
+  FakeSocket.made[0].say({ type: "field", teams: [{ tag: "9f3a81c2", name: "A", colour: 1, members: [exact] }] });
+  FakeSocket.made[0].end(4429);
+  assert.deepEqual(get(chaseField), [], "what was last heard is not where anyone is now");
+  assert.deepEqual(timers.map((timer) => timer.ms), [5000]);
+  fire(5000);
+  assert.equal(FakeSocket.made.length, 2);
   FakeSocket.made[1].end(4403);
   assert.deepEqual(timers, []);
-  FakeSocket.made[0].say({ type: "state", member: "1a2b3c4d", lat: 48, lon: 11, heading: 1, speed: 1, t: 9 });
+  wishField({ ...OFF, others: true, mode: true });
   assert.equal(FakeSocket.made.length, 2);
-  FakeSocket.made[0].say({ type: "team", team: team().team });
+  // Switched off and on again by the reader: asked once more.
+  wishField(OFF);
+  wishField({ ...OFF, others: true, mode: true });
   assert.equal(FakeSocket.made.length, 3);
 });
 
 test("what the app hands over is a team to watch only when it names one and its watch key", () => {
-  assert.deepEqual(teamFromApp({ api: "https://api.example", team: TEAM, watch: KEY, auth: AUTH }, ""), {
-    api: "https://api.example", team: TEAM, key: KEY, auth: AUTH, shared: null, source: "app", kind: "watch",
+  // An auth or a shared beside them, as older apps hand over, is taken and not used.
+  assert.deepEqual(teamFromApp({ api: "https://api.example", team: TEAM, watch: KEY, auth: AUTH, shared: true }, ""), {
+    api: "https://api.example", team: TEAM, key: KEY, source: "app", kind: "watch",
   });
   assert.equal(teamFromApp({ team: TEAM, watch: KEY }, "https://own.example")?.api, "https://own.example");
-  assert.equal(teamFromApp({ team: TEAM, watch: KEY, auth: "nope" }, "")?.auth, null);
-  assert.equal(teamFromApp({ team: TEAM, watch: KEY, auth: AUTH, shared: true }, "")?.shared, true);
   for (const value of [null, undefined, "x", {}, { team: TEAM }, { team: "x", watch: KEY }]) assert.equal(teamFromApp(value, ""), null);
 });

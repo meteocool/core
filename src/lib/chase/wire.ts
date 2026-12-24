@@ -7,8 +7,9 @@
  *   on only listens: the team, each member's position as it comes, who has
  *   stopped sharing and who is gone, each member's status, the team's pin.
  *   A member removed from the team is heard as gone, then the roster without them.
- * - The shared map's socket, `/field`: for a member of a team that is on it,
- *   the other teams on it, each with its members' positions and headings.
+ * - The public map's socket, `/field`, which anyone may listen to: the teams
+ *   that chose to be on it, each with its members' positions and headings,
+ *   some of them only roughly. A team's sightings come on its own socket.
  *
  * A frame is read a field at a time: one that is not what it should be is
  * dropped whole, and a type this page does not know is ignored, so a newer
@@ -68,6 +69,24 @@ export interface Limits {
   stillEveryMs: number;
   /** How long after a member stopped its last position is kept. */
   goneAfterMs: number;
+  /** How long a sighting is shown; null when the API does not say. */
+  sightingForMs: number | null;
+}
+
+/** What a member saw falling where they stood. */
+export type Falling = "nothing" | "drizzle" | "rain" | "hail" | "snow";
+const FALLING: readonly string[] = ["nothing", "drizzle", "rain", "hail", "snow"];
+
+export interface Sighting {
+  id: string;
+  member: string;
+  lat: number;
+  lon: number;
+  falling: Falling;
+  /** The hailstones' size, mm; null unless hail fell. */
+  hailMm: number | null;
+  /** When, ms since the epoch, by the API's clock. */
+  t: number;
 }
 
 export type TeamFrame =
@@ -79,20 +98,40 @@ export type TeamFrame =
     limits: Limits | null;
     states: MemberState[] | null;
     statuses: Record<string, MemberStatus> | null;
+    sightings: Sighting[] | null;
   }
   | { type: "state"; state: MemberState }
   | { type: "stopped"; member: string; t: number | null }
   | { type: "gone"; member: string }
   | { type: "status"; member: string; status: MemberStatus }
-  | { type: "pin"; pin: TeamPin | null };
+  | { type: "pin"; pin: TeamPin | null }
+  /** A sighting filed, or one taken back. */
+  | { type: "sighting"; sighting: Sighting }
+  | { type: "sighting-gone"; id: string };
 
-/** Another team on the shared map: a name, a colour, and where its chasing members are. */
+/** A member of a team on the public map. */
+export interface FieldMember {
+  lat: number;
+  lon: number;
+  heading: number | null;
+  /**
+   * Whether that is where they are. False for one shown only roughly: the
+   * position is the middle of an area about two kilometres across, and the
+   * heading the nearest of eight compass points.
+   */
+  exact: boolean;
+}
+
+/** The size of that area, as a radius on the ground, m. */
+export const ROUGH_RADIUS_M = 1000;
+
+/** A team on the public map: a name, a colour, and where its chasing members are. */
 export interface FieldTeam {
   /** Eight hex digits that name the team for as long as it is on the map; not its id. */
   tag: string;
   name: string;
   colour: number;
-  members: Array<{ lat: number; lon: number; heading: number | null }>;
+  members: FieldMember[];
 }
 
 type Json = Record<string, unknown>;
@@ -162,7 +201,22 @@ function limitsOf(value: unknown): Limits | null {
   if (!isObject(value)) return null;
   const { state_every_ms: every, still_every_ms: still, gone_after_ms: gone } = value;
   if (!finite(every) || !finite(still) || !finite(gone)) return null;
-  return { stateEveryMs: every, stillEveryMs: still, goneAfterMs: gone };
+  return { stateEveryMs: every, stillEveryMs: still, goneAfterMs: gone, sightingForMs: finite(value.sighting_for_ms) ? value.sighting_for_ms : null };
+}
+
+function sightingOf(value: unknown): Sighting | null {
+  if (!isObject(value) || !text(value.id) || !text(value.member) || !placed(value.lat, value.lon) || !finite(value.t)) return null;
+  if (typeof value.falling !== "string" || !FALLING.includes(value.falling)) return null;
+  const falling = value.falling as Falling;
+  return {
+    id: value.id,
+    member: value.member,
+    lat: value.lat as number,
+    lon: value.lon as number,
+    falling,
+    hailMm: falling === "hail" && finite(value.hail_mm) && value.hail_mm > 0 ? value.hail_mm : null,
+    t: value.t,
+  };
 }
 
 function statusesOf(value: unknown): Record<string, MemberStatus> {
@@ -190,6 +244,8 @@ export function parseTeamFrame(frame: string): TeamFrame | null {
         limits: limitsOf(value.limits),
         states: whole ? (value.states as unknown[]).flatMap((state) => stateOf(state) ?? []) : null,
         statuses: whole || isObject(value.statuses) ? statusesOf(value.statuses) : null,
+        sightings: Array.isArray(value.sightings) ? value.sightings.flatMap((sighting) => sightingOf(sighting) ?? [])
+          : whole ? [] : null,
       };
     }
     case "state": {
@@ -210,12 +266,17 @@ export function parseTeamFrame(frame: string): TeamFrame | null {
       const pin = pinOf(value.pin);
       return pin ? { type: "pin", pin } : null;
     }
+    case "sighting": {
+      if (text(value.gone)) return { type: "sighting-gone", id: value.gone };
+      const sighting = sightingOf(value.sighting);
+      return sighting ? { type: "sighting", sighting } : null;
+    }
     default:
       return null;
   }
 }
 
-/** The teams of a shared map's frame, or null for anything else. */
+/** The teams of a public map's frame, or null for anything else. */
 export function parseFieldFrame(frame: string): FieldTeam[] | null {
   const value = json(frame);
   if (!value || value.type !== "field" || !Array.isArray(value.teams)) return null;
@@ -223,7 +284,8 @@ export function parseFieldFrame(frame: string): FieldTeam[] | null {
     if (!isObject(team) || !text(team.tag) || !Array.isArray(team.members)) return [];
     const members = team.members.flatMap((member) => (
       isObject(member) && placed(member.lat, member.lon)
-        ? [{ lat: member.lat as number, lon: member.lon as number, heading: headingOf(member.heading) }]
+        // Only one said to be exact is drawn as a point: anything else is an area.
+        ? [{ lat: member.lat as number, lon: member.lon as number, heading: headingOf(member.heading), exact: member.exact === true }]
         : []
     ));
     return [{ tag: team.tag, name: typeof team.name === "string" ? team.name : "", colour: colourOf(team.colour), members }];
@@ -233,8 +295,8 @@ export function parseFieldFrame(frame: string): FieldTeam[] | null {
 /** The first frame on a team's socket: watching, with the watch key or the join key. */
 export const watchHello = (key: string): string => JSON.stringify({ type: "hello", watch: key });
 
-/** The first frame on the shared map's socket: a member of a team that is on it. */
-export const fieldHello = (team: string, auth: string): string => JSON.stringify({ type: "hello", team, auth });
+/** The first frame on the public map's socket; with a team, that team is left out of what is sent. */
+export const fieldHello = (team: string | null): string => JSON.stringify(team ? { type: "hello", team } : { type: "hello" });
 
 /**
  * A socket's address under an API origin. `api` is an origin

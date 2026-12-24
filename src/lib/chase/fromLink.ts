@@ -49,7 +49,7 @@ function read(api: string): void {
   // Out of the address bar only once it is safe somewhere a reload finds it.
   if (parseChaseLink(hash) && keep(link)) setHash(withoutKeys(hash));
   if (watched?.source === "link" && watched.team === link.team && watched.key === link.key) return;
-  watchTeam({ api, team: link.team, key: link.key, auth: null, shared: null, source: "link", kind: link.kind });
+  watchTeam({ api, team: link.team, key: link.key, source: "link", kind: link.kind });
 }
 
 /** Watch the link's team now, and whenever the fragment changes. `api` is the page's own API origin. */

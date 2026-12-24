@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Način lova na oluje",
     "setting_hint": "Pokazuje kamo ide svaka oluja, s vremenima duž njezine putanje, krugove udaljenosti oko vaše lokacije i ravnalo u izborniku točke. Gumb lokacije tada drži kartu na vama.",
+    "others": "Drugi lovci",
+    "others_hint": "Prikazuje lovce koji su odlučili biti na javnoj karti, dok je uključen način lova na oluje ili pratite tim. Neki su prikazani samo približno, kao krug promjera oko 2 km.",
     "follow": "Prati moju lokaciju",
     "follow_stop": "Prestani pratiti",
     "follow_resume": "Ponovno prati moju lokaciju",
@@ -1650,7 +1652,17 @@
       "fit": "Prikaži cijeli tim",
       "close": "Prestani pratiti",
       "pin_here": "Postavi pribadaču tima ovdje",
-      "pin_here_sub": "Vide je svi u vašem timu"
+      "pin_here_sub": "Vide je svi u vašem timu",
+      "sightings": "Opažanja",
+      "sighting": {
+        "nothing": "Ništa ne pada",
+        "drizzle": "Rosulja",
+        "rain": "Kiša",
+        "hail": "Tuča",
+        "hail_size": "Tuča, {mm} mm",
+        "snow": "Snijeg"
+      },
+      "rough": "Neki drugi lovci prikazani su samo približno, kao krug promjera oko 2 km."
     }
   }
 }

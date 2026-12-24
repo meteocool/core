@@ -1613,6 +1613,8 @@
   "chase": {
     "setting": "Mode chasse aux orages",
     "setting_hint": "Montre où va chaque orage, avec l'heure le long de sa trajectoire, des cercles de distance autour de votre position et une règle dans le menu du point. Le bouton de localisation garde alors la carte sur vous.",
+    "others": "Autres chasseurs",
+    "others_hint": "Affiche les chasseurs qui ont choisi d’apparaître sur la carte publique, tant que le mode chasse aux orages est activé ou que vous suivez une équipe. Certains ne sont montrés qu’approximativement, par un cercle d’environ 2 km de diamètre.",
     "follow": "Suivre ma position",
     "follow_stop": "Arrêter le suivi",
     "follow_resume": "Suivre de nouveau ma position",
@@ -1650,7 +1652,17 @@
       "fit": "Afficher toute l’équipe",
       "close": "Arrêter de suivre",
       "pin_here": "Placer le repère de l’équipe ici",
-      "pin_here_sub": "Toute votre équipe le voit"
+      "pin_here_sub": "Toute votre équipe le voit",
+      "sightings": "Observations",
+      "sighting": {
+        "nothing": "Rien ne tombe",
+        "drizzle": "Bruine",
+        "rain": "Pluie",
+        "hail": "Grêle",
+        "hail_size": "Grêle, {mm} mm",
+        "snow": "Neige"
+      },
+      "rough": "Certains autres chasseurs ne sont montrés qu’approximativement, par un cercle d’environ 2 km de diamètre."
     }
   }
 }

@@ -27,13 +27,17 @@ const ANSWER = {
   limits: { state_every_ms: 1000, still_every_ms: 10000, gone_after_ms: 900000 },
   states: [{ type: "state", member: "1a2b3c4d", lat: 50.6, lon: 9.4, heading: 90, speed: 20, t: 1798100000000 }],
   statuses: { "1a2b3c4d": "chasing" },
+  sightings: [] as unknown[],
 };
 
 interface Line {
-  /** Every socket opened, by its address, and every frame the page sent on any of them. */
+  /** Every team's socket opened, by its address, and every frame the page sent on one. */
   opened: string[];
   heard: unknown[];
-  /** Say a frame to the page on the team's socket, or the shared map's. */
+  /** How often the public map's socket was opened, and what the page sent on it. */
+  fieldOpened: number;
+  fieldHeard: unknown[];
+  /** Say a frame to the page on the team's socket, or the public map's. */
   team: (frame: unknown) => void;
   field: (frame: unknown) => void;
   /** End the team's socket with a close code. */
@@ -47,6 +51,8 @@ async function chaseApi(page: Page, options: { answer?: unknown; refuse?: number
   const line: Line = {
     opened: [],
     heard: [],
+    fieldOpened: 0,
+    fieldHeard: [],
     team: (frame) => team?.send(JSON.stringify(frame)),
     field: (frame) => field?.send(JSON.stringify(frame)),
     end: (code) => { void team?.close({ code }); },
@@ -62,14 +68,18 @@ async function chaseApi(page: Page, options: { answer?: unknown; refuse?: number
   });
   await page.routeWebSocket(/\/v3\/chase\/field$/, (ws) => {
     field = ws;
-    line.opened.push(new URL(ws.url()).pathname);
-    ws.onMessage((message) => { line.heard.push(JSON.parse(String(message))); });
+    line.fieldOpened += 1;
+    ws.onMessage((message) => {
+      line.fieldHeard.push(JSON.parse(String(message)));
+      // Answered at once, with nobody on it yet.
+      ws.send(JSON.stringify({ type: "field", teams: [] }));
+    });
   });
   return line;
 }
 
 /** What a chase layer draws: each mark's properties, without its geometry. */
-const drawn = (page: Page, kind: "chaseTeam" | "chaseField") => page.evaluate((wanted) => {
+const drawn = (page: Page, kind: "chaseTeam" | "chaseField" | "chaseSightings") => page.evaluate((wanted) => {
   const map = (window as any).lm.maps[0];
   return map.getLayers().getArray()
     .filter((layer: any) => layer.get("kind") === wanted && layer.getVisible())
@@ -112,8 +122,8 @@ test("a watch link says hello with its key, draws the team and keeps the key out
   await page.reload();
   await expect.poll(() => drawn(page, "chaseTeam")).toHaveLength(1);
   expect(api.heard).toEqual([{ type: "hello", watch: WATCH }, { type: "hello", watch: WATCH }]);
-  // A watcher on a link never asks for the shared map, and its own chase mode stays off.
-  expect(api.opened.filter((path) => path.endsWith("/field"))).toEqual([]);
+  // With a team drawn the public map is listened to, the team named so that it is left out; the reader's own chase mode stays off.
+  expect(api.fieldHeard[0]).toEqual({ type: "hello", team: TEAM });
   expect(await page.evaluate(() => localStorage.getItem("chaseMode"))).not.toBe("true");
 
   // Stop watching: the team goes from the map, the address and the tab.
@@ -133,9 +143,9 @@ test("the pin, a member who stops and one who is gone are drawn as they are hear
   api.team({ type: "state", member: "5e6f7a8b", lat: 50.4, lon: 9.7, heading: null, speed: null, t: 1798100001000 });
   api.team({ type: "pin", pin: { lat: 50.5, lon: 9.6, label: "Parkplatz", by: "1a2b3c4d", t: 1798100002000 } });
   await expect.poll(() => drawn(page, "chaseTeam")).toEqual([
-    { kind: "pin", colour: "#F0E442", heading: null, label: "Parkplatz" },
     { kind: "member", member: "1a2b3c4d", colour: "#E69F00", heading: 90, stale: false, label: "Nina" },
     { kind: "member", member: "5e6f7a8b", colour: "#D55E00", heading: null, stale: false, label: "Tom" },
+    { kind: "pin", colour: "#F0E442", heading: null, label: "Parkplatz" },
   ]);
 
   api.team({ type: "stopped", member: "1a2b3c4d", t: 1798100003000 });
@@ -229,8 +239,9 @@ test("the app names its team, turns the mode on, is handed the saved places and 
   }, [place, second]);
   await expect.poll(() => posted("savedPlaces")).toEqual([[place], [place, second]]);
 
-  // No team named: nothing drawn, no socket, and no pin on offer.
+  // No team named and no chasing mode: nothing drawn, no socket, and no pin on offer.
   expect(api.opened).toEqual([]);
+  expect(api.fieldOpened).toBe(0);
   const openMenu = async () => {
     const at = await flatPixel(page, 10.5, 50.5);
     await page.mouse.move(at.x, at.y);
@@ -249,17 +260,19 @@ test("the app names its team, turns the mode on, is handed the saved places and 
   await page.evaluate(() => (window as any).meteocoolChase.setMode(true));
   await expect.poll(rings).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem("chaseMode"))).not.toBe("true");
-  await page.evaluate(() => (window as any).meteocoolChase.setMode(false));
-  await expect.poll(rings).toBe(false);
+  await expect.poll(() => api.fieldHeard).toEqual([{ type: "hello" }]);
 
-  // The team: watched with its watch key, and the shared map asked for with the member's auth.
+  // The team: watched with its watch key. An auth and a shared beside it, as older apps hand over, are not used.
   await page.evaluate(({ team, watch, auth }) => (window as any).meteocoolChase.setTeam({ api: "", team, watch, auth, shared: true }), {
     team: TEAM, watch: WATCH, auth: AUTH,
   });
   await expect.poll(() => drawn(page, "chaseTeam")).toHaveLength(1);
-  await expect.poll(() => api.heard).toEqual([{ type: "hello", watch: WATCH }, { type: "hello", team: TEAM, auth: AUTH }]);
-  expect(api.opened).toEqual([`/v3/chase/teams/${TEAM}/live`, "/v3/chase/field"]);
-  api.field({ type: "field", teams: [{ tag: "9f3a81c2", name: "Blitzjäger Ulm", colour: 5, members: [{ lat: 50.9, lon: 9.9, heading: 310 }] }] });
+  expect(api.heard).toEqual([{ type: "hello", watch: WATCH }]);
+  expect(api.opened).toEqual([`/v3/chase/teams/${TEAM}/live`]);
+  // The public map: listened to in chasing mode without a team, and again with the team named once one is drawn.
+  await expect.poll(() => api.fieldHeard).toEqual([{ type: "hello" }, { type: "hello", team: TEAM }]);
+  expect(JSON.stringify(api.fieldHeard)).not.toContain(AUTH.split(".")[1]);
+  api.field({ type: "field", teams: [{ tag: "9f3a81c2", name: "Blitzjäger Ulm", colour: 5, members: [{ lat: 50.9, lon: 9.9, heading: 310, exact: true }] }] });
   await expect.poll(() => drawn(page, "chaseField")).toEqual([
     { kind: "other", team: "9f3a81c2", colour: "#D55E00", heading: 310, label: "Blitzjäger Ulm" },
   ]);
@@ -274,7 +287,8 @@ test("the app names its team, turns the mode on, is handed the saved places and 
   expect(Object.keys(pin).sort()).toEqual(["lat", "lon"]);
   expect(pin.lat).toBeCloseTo(50.5, 1);
   expect(pin.lon).toBeCloseTo(10.5, 1);
-  expect(api.heard).toHaveLength(2);
+  expect(api.heard).toHaveLength(1);
+  expect(api.fieldHeard).toHaveLength(2);
 
   // No team: everything of it goes.
   await page.evaluate(() => (window as any).meteocoolChase.setTeam(null));
@@ -318,4 +332,113 @@ test("the path the links name, /chase, is the map, brought to where the team is"
   expect(url.pathname).toBe("/chase");
   expect(url.hash).toBe(`#team=${TEAM}`);
   expect(url.search).not.toContain(WATCH);
+});
+
+test("the public map draws who is exact as an arrow and who is not as an area, and the switch puts it away", async ({ page }) => {
+  await noGeocoder(page);
+  const api = await chaseApi(page);
+  await page.addInitScript(() => localStorage.setItem("chaseMode", "true"));
+  await openRadar(page);
+  // Chasing mode alone is reason enough to listen: no team, so none is named, and no key of any kind.
+  await expect.poll(() => api.fieldHeard).toEqual([{ type: "hello" }]);
+  expect(api.opened).toEqual([]);
+
+  api.field({
+    type: "field",
+    teams: [{
+      tag: "9f3a81c2",
+      name: "Blitzjäger Ulm",
+      colour: 5,
+      members: [{ lat: 50.4021, lon: 9.4873, heading: 310, exact: true }, { lat: 50.61, lon: 9.71, heading: 315, exact: false }],
+    }],
+  });
+  await expect.poll(() => drawn(page, "chaseField")).toEqual([
+    { kind: "other", team: "9f3a81c2", colour: "#D55E00", heading: 310, label: "Blitzjäger Ulm" },
+    { kind: "area", team: "9f3a81c2", colour: "#D55E00", lat: 50.61 },
+    { kind: "rough", team: "9f3a81c2", colour: "#D55E00", heading: 315, lat: 50.61, label: "Blitzjäger Ulm" },
+  ]);
+  // The area is about two kilometres across on the ground, whatever the zoom.
+  const across = await page.evaluate(() => {
+    const layer = (window as any).lm.maps[0].getLayers().getArray().find((one: any) => one.get("kind") === "chaseField");
+    const area = layer.getSource().getFeatures().find((feature: any) => feature.get("kind") === "area");
+    const [west, , east] = area.getGeometry().getExtent();
+    return ((east - west) * Math.cos((50.61 * Math.PI) / 180)) / 1000;
+  });
+  expect(across).toBeGreaterThan(1.9);
+  expect(across).toBeLessThan(2.1);
+
+  // Settings says what the circle is, and its switch puts the other chasers away.
+  await page.getByRole("button", { name: "Settings" }).click();
+  const others = page.getByRole("switch", { name: "Other chasers" });
+  await expect(others).toBeChecked();
+  await expect(page.getByText(/shown only roughly, as a circle about 2 km across/)).toBeVisible();
+  await others.click();
+  await expect.poll(() => drawn(page, "chaseField")).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("chaseOthers"))).toBe("false");
+  await others.click();
+  await expect.poll(() => api.fieldOpened).toBe(2);
+  expect(api.fieldHeard).toEqual([{ type: "hello" }, { type: "hello" }]);
+});
+
+test("what the team's members saw is drawn where they saw it, and the card says who and when", async ({ page }) => {
+  await noGeocoder(page);
+  const api = await chaseApi(page, { answer: { ...ANSWER, limits: { ...ANSWER.limits, sighting_for_ms: 86_400_000 } } });
+  await openRadar(page, watchLink);
+  await expect.poll(() => drawn(page, "chaseTeam")).toHaveLength(1);
+  // An hour ago by the page's clock, on a whole five minutes.
+  const seen = Math.floor((await page.evaluate(() => Date.now()) - 60 * 60_000) / 300_000) * 300_000;
+  const minute = (t: number) => String(new Date(t).getUTCMinutes()).padStart(2, "0");
+  const ids = async () => (await drawn(page, "chaseSightings")).map((mark) => mark.sighting);
+
+  api.team({ type: "sighting", sighting: { id: "aa000001", member: "1a2b3c4d", lat: 50.45, lon: 9.35, falling: "hail", hail_mm: 20, t: seen } });
+  await expect.poll(ids).toEqual(["aa000001"]);
+  const [first] = await drawn(page, "chaseSightings");
+  expect(first).toMatchObject({ kind: "sighting", falling: "hail", colour: "#E69F00" });
+  expect(String(first.label)).toMatch(new RegExp(`^20 mm · Nina · \\d{1,2}:${minute(seen)}`));
+
+  api.team({ type: "sighting", sighting: { id: "aa000002", member: "5e6f7a8b", lat: 50.55, lon: 9.6, falling: "snow", hail_mm: null, t: seen + 600_000 } });
+  await expect.poll(ids).toEqual(["aa000002", "aa000001"]);
+
+  const card = panel(page);
+  if (!(await card.locator(".body").isVisible())) await card.getByRole("button", { name: /Gewitterjäger/ }).click();
+  await expect(card.locator("[data-sighting='aa000001']")).toContainText("Hail, 20 mm");
+  await expect(card.locator("[data-sighting='aa000001']")).toContainText(new RegExp(`Nina · \\d{1,2}:${minute(seen)}`));
+  await expect(card.locator("[data-sighting='aa000002']")).toContainText("Snow");
+  await expect(card.locator("[data-sighting='aa000002']")).toContainText(new RegExp(`Tom · \\d{1,2}:${minute(seen + 600_000)}`));
+
+  // Taken back by its member: gone from the map and the card.
+  api.team({ type: "sighting", gone: "aa000001" });
+  await expect.poll(ids).toEqual(["aa000002"]);
+  await expect(card.locator("[data-sighting='aa000001']")).toHaveCount(0);
+  // Its day over, it is dropped without a word from the API.
+  await page.clock.fastForward(24 * 60 * 60_000);
+  await expect.poll(ids).toEqual([]);
+  expect(api.heard).toEqual([{ type: "hello", watch: WATCH }]);
+});
+
+test("a name here is on a plate under its mark, and a place name gives way to it", async ({ page }) => {
+  await noGeocoder(page);
+  await chaseApi(page);
+  await openRadar(page, watchLink);
+  await expect.poll(() => drawn(page, "chaseTeam")).toHaveLength(1);
+  const told = await page.evaluate(() => {
+    const map = (window as any).lm.maps[0];
+    const layers = map.getLayers().getArray();
+    const team = layers.find((layer: any) => layer.get("kind") === "chaseTeam");
+    const feature = team.getSource().getFeatures()[0];
+    const style = team.getStyleFunction()(feature, map.getView().getResolution());
+    const text = style.getText();
+    // Every layer that declutters with the place names, lowest first.
+    const shares = (layer: any) => String(layer.getDeclutter?.()) === "true";
+    const sharing = layers.filter(shares).map((layer: any) => layer.getZIndex() ?? 0);
+    return {
+      plate: Boolean(text.getBackgroundFill()),
+      below: text.getOffsetY() >= style.getImage().getSize()[1] / 2,
+      mark: style.getImage().getDeclutterMode(),
+      declutter: shares(team),
+      top: Math.max(...sharing) === team.getZIndex(),
+      places: sharing.length > 3,
+    };
+  });
+  expect(told).toEqual({ plate: true, below: true, mark: "obstacle", declutter: true, top: true, places: true });
 });
