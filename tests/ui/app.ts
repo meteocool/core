@@ -43,14 +43,17 @@ export function overlaps(a: { x: number; y: number; width: number; height: numbe
 
 /** Where a [lon, lat] is on the flat map, in page pixels, once it is drawn. */
 export async function flatPixel(page: Page, lon: number, lat: number): Promise<{ x: number; y: number }> {
-  return page.evaluate(([lng, lt]) => {
+  // No pixels before the map's first frame, nor before the next one once its view is replaced.
+  const at = await page.waitForFunction(([lng, lt]) => {
     const map = (window as any).lm.maps[0];
     const x = (lng * Math.PI * 6378137) / 180;
     const y = Math.log(Math.tan(Math.PI / 4 + (lt * Math.PI) / 360)) * 6378137;
-    const [px, py] = map.getPixelFromCoordinate([x, y]);
+    const pixel = map.getPixelFromCoordinate([x, y]);
+    if (!pixel) return null;
     const box = map.getViewport().getBoundingClientRect();
-    return { x: box.left + px, y: box.top + py };
-  }, [lon, lat]);
+    return { x: box.left + pixel[0], y: box.top + pixel[1] };
+  }, [lon, lat], { timeout: 20_000 });
+  return (await at.jsonValue())!;
 }
 
 /** No place names offline: what asks for one (a storm's panel, the 3D map) goes without. */
