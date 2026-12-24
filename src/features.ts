@@ -39,6 +39,10 @@
  *   open, with its echo tops flagged and the freezing level through the
  *   storm, and its switch in the flight's settings. Without it no scale
  *   stands, whatever the setting says, and nothing is asked for one.
+ * - `outflowView`: in the flight, a storm's downburst and gust front drawn:
+ *   its key, the touch strip's button and the bar that says what the colours
+ *   are. Without it nothing switches the drawing on, in any build; the air
+ *   itself is flown in as before.
  */
 const offered = (value: string | undefined) => value === "1";
 
@@ -54,4 +58,5 @@ export const FEATURES = {
   chaseMode: offered(import.meta.env.VITE_FEATURE_CHASE_MODE),
   tiltTour: offered(import.meta.env.VITE_FEATURE_TILT_TOUR),
   stormScale: offered(import.meta.env.VITE_FEATURE_STORM_SCALE),
+  outflowView: offered(import.meta.env.VITE_FEATURE_OUTFLOW_VIEW),
 } as const;

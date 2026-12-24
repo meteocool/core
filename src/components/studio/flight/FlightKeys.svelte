@@ -60,7 +60,7 @@ const ROWS: Array<[string[], string]> = [
   ...(FEATURES.tiltTour ? [[["Y"], "tilts"] as [string[], string]] : []),
   [["E"], "bubble"],
   [["−", "+"], "bubble_size"],
-  [["Z"], "outflow"],
+  ...(FEATURES.outflowView ? [[["Z"], "outflow"] as [string[], string]] : []),
   [["R"], "record"],
   [["P"], "pause"],
   [["M"], "mute"],

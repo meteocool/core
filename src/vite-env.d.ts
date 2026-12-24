@@ -17,4 +17,5 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_CHASE_MODE?: string;
   readonly VITE_FEATURE_TILT_TOUR?: string;
   readonly VITE_FEATURE_STORM_SCALE?: string;
+  readonly VITE_FEATURE_OUTFLOW_VIEW?: string;
 }

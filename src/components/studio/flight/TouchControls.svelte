@@ -637,11 +637,13 @@ onDestroy(() => {
                 <Icon icon={faUpRightAndDownLeftFromCenter} /><span>{bubbleSaid(status.bubble.radius)}</span>
               </button>
             {/if}
-            <!-- A storm's downburst and gust front, drawn (lib/studio/flight/outflowView.ts). -->
-            <button type="button" class="key" class:lit={status.outflow !== null} tabindex="-1" aria-pressed={status.outflow !== null}
-              title={$_("studio.flight.keys.outflow")} on:click={act("outflow")}>
-              <Icon icon={faArrowsDownToLine} /><span>{$_("studio.flight.touch.outflow")}</span>
-            </button>
+            {#if FEATURES.outflowView}
+              <!-- A storm's downburst and gust front, drawn (lib/studio/flight/outflowView.ts). Where the build offers it (features.ts). -->
+              <button type="button" class="key" class:lit={status.outflow !== null} tabindex="-1" aria-pressed={status.outflow !== null}
+                title={$_("studio.flight.keys.outflow")} on:click={act("outflow")}>
+                <Icon icon={faArrowsDownToLine} /><span>{$_("studio.flight.touch.outflow")}</span>
+              </button>
+            {/if}
             <button type="button" class="key" class:lit={tilting} tabindex="-1" aria-pressed={tilting}
               title={$_("studio.flight.touch.tilt_title")} on:click={toggleTilt}>
               <Icon icon={faMobileScreen} /><span>{$_("studio.flight.touch.tilt")}</span>

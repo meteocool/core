@@ -15,6 +15,7 @@ const FLAGS = [
   "VITE_FEATURE_STORM_STYLES", "VITE_FEATURE_STUDIO", "VITE_FEATURE_METEOAIR", "VITE_FEATURE_PLACE_SEARCH",
   "VITE_FEATURE_STORM_TOUR", "VITE_FEATURE_SKYWATCH", "VITE_FEATURE_STORM_APPROACH",
   "VITE_FEATURE_SATELLITE_LIGHTNING", "VITE_FEATURE_CHASE_MODE", "VITE_FEATURE_TILT_TOUR", "VITE_FEATURE_STORM_SCALE",
+  "VITE_FEATURE_OUTFLOW_VIEW",
 ];
 
 /** Each flag the module reads is one the env files set, and the other way about. */
@@ -67,6 +68,23 @@ test("a storm cut open has a scale of heights beside it only where the build off
   const settings = readFileSync(`${root}src/components/studio/flight/FlightSettings.svelte`, "utf8");
   assert.equal([...settings.matchAll(/name: "stormScale"/g)].length, 1);
   assert.match(settings, /\.\.\.\(FEATURES\.stormScale \? \[\{ kind: "switch", name: "stormScale" \} as Row\] : \[\]\),/);
+});
+
+/** The drawing is switched on in one place, so the flight is given the flag and refuses there. */
+test("a storm's downburst and gust front are drawn only where the build offers it", () => {
+  const pilot = readFileSync(`${root}src/lib/studio/flight/pilot.ts`, "utf8");
+  const shows = pilot.slice(pilot.indexOf("  outflow(shown: boolean): void {"));
+  const refuses = shows.indexOf("if (shown && !this.options.outflowView) return;");
+  const sets = shows.indexOf("this.outflowSeen = shown;");
+  // Hiding is never refused; showing is, before anything of the drawing is read.
+  assert.ok(refuses > 0 && refuses < sets && sets < shows.indexOf("this.lookAtOutflow(true);"));
+  // And nothing else switches it on.
+  assert.equal([...pilot.matchAll(/this\.outflowSeen = /g)].length, 1);
+  const studio = readFileSync(`${root}src/components/studio/Studio.svelte`, "utf8");
+  assert.match(studio, /new Pilot\(.*outflowView: FEATURES\.outflowView.*\)/);
+  const flight = `${root}src/components/studio/flight/`;
+  assert.match(readFileSync(`${flight}FlightKeys.svelte`, "utf8"), /FEATURES\.outflowView \? \[\[\["Z"\], "outflow"\]/);
+  assert.match(readFileSync(`${flight}TouchControls.svelte`, "utf8"), /\{#if FEATURES\.outflowView\}\n(.*\n){1,3}.*on:click=\{act\("outflow"\)\}/);
 });
 
 test("production offers none of them", () => {

@@ -327,6 +327,7 @@ test("Z draws a storm's downburst and gust front: its key says what the colours 
   await expect(outflow).toHaveCount(0);
   expect((await telemetry(page, "outflowView")).shown).toBe(0);
 
+  // This build offers the drawing (src/features.ts): its key is among those the card lists, and switches it on.
   await page.keyboard.press("KeyZ");
   await expect(outflow).toBeVisible();
   await expect.poll(async () => (await telemetry(page, "outflowView")).shown, { timeout: 30_000 }).toBe(1);

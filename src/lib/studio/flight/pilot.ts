@@ -790,6 +790,8 @@ export class Pilot {
       tiltTour: boolean;
       /** Whether this build offers the scale of heights beside a storm cut open (features.ts): without it none stands, and nothing is asked for one. */
       stormScale: boolean;
+      /** Whether this build offers a storm's downburst and gust front drawn (features.ts): without it nothing switches the drawing on. */
+      outflowView: boolean;
     },
     /** What the reader settled before taking off (plan.ts). */
     private readonly flightPlan: FlightPlan,
@@ -1342,6 +1344,7 @@ export class Pilot {
    * Only a look: the flight is flown and scored as it is without it.
    */
   outflow(shown: boolean): void {
+    if (shown && !this.options.outflowView) return;
     this.outflowSeen = shown;
     // Read at once, not at the next look round: a paused flight has none.
     if (shown) {
