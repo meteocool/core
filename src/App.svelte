@@ -1907,7 +1907,7 @@ if (postInitCb) postInitCb(lm);
 {/if}
 
 <Map layerManager={lm} />
-{#if $toolbarVisible === "yes" && !flightOnly && $sharedActiveCap === "radar"}
+{#if FEATURES.placeSearch && $toolbarVisible === "yes" && !flightOnly && $sharedActiveCap === "radar"}
   <PlaceSearch layerManager={lm} />
 {/if}
 <!-- The glass veil over the map while the 3D map is brought up for the

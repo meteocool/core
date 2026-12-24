@@ -14,6 +14,8 @@
  *   offers it.
  * - `meteoair`: the flight, from the layer switcher's tile, the 3D map's Fly
  *   button and the point menu's "Fly from here".
+ * - `placeSearch`: the search for a place and the saved places, on the radar
+ *   map's top line. Without it a location that fails says so in a toast.
  */
 const offered = (value: string | undefined) => value === "1";
 
@@ -21,4 +23,5 @@ export const FEATURES = {
   stormStyles: offered(import.meta.env.VITE_FEATURE_STORM_STYLES),
   studio: offered(import.meta.env.VITE_FEATURE_STUDIO),
   meteoair: offered(import.meta.env.VITE_FEATURE_METEOAIR),
+  placeSearch: offered(import.meta.env.VITE_FEATURE_PLACE_SEARCH),
 } as const;

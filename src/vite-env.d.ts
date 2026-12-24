@@ -9,4 +9,5 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_STORM_STYLES?: string;
   readonly VITE_FEATURE_STUDIO?: string;
   readonly VITE_FEATURE_METEOAIR?: string;
+  readonly VITE_FEATURE_PLACE_SEARCH?: string;
 }
