@@ -258,6 +258,8 @@ test("Y takes the eye to one of the storm's radars: its beam is stepped tilt by 
   await expect(inspecting).toBeVisible();
   const tour = deck(page).getByRole("group", { name: "Tilt by tilt" });
   await expect(tour).toHaveCount(0);
+  // This build offers the tour (src/features.ts): its dish is on the chooser's bar.
+  await expect(inspecting.getByRole("button", { name: "See the storm from one of its radars, its beam tilt by tilt (Y)" })).toBeVisible();
   expect(await telemetry(page, "tilts")).toBeNull();
 
   // The tour's bar takes the chooser's place, and names the radar and how far it is from the storm.

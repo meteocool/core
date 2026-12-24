@@ -14,7 +14,7 @@ const root = new URL("../../", import.meta.url).pathname;
 const FLAGS = [
   "VITE_FEATURE_STORM_STYLES", "VITE_FEATURE_STUDIO", "VITE_FEATURE_METEOAIR", "VITE_FEATURE_PLACE_SEARCH",
   "VITE_FEATURE_STORM_TOUR", "VITE_FEATURE_SKYWATCH", "VITE_FEATURE_STORM_APPROACH",
-  "VITE_FEATURE_SATELLITE_LIGHTNING", "VITE_FEATURE_CHASE_MODE",
+  "VITE_FEATURE_SATELLITE_LIGHTNING", "VITE_FEATURE_CHASE_MODE", "VITE_FEATURE_TILT_TOUR",
 ];
 
 /** Each flag the module reads is one the env files set, and the other way about. */
@@ -32,6 +32,23 @@ test("storms on their way are only looked for where the build offers the line", 
   assert.match(starts[0], /= FEATURES\.stormApproach && .*\? startApproachFeed\(\) : null;$/);
   const player = readFileSync(`${root}src/components/NowcastPlayback.svelte`, "utf8");
   assert.doesNotMatch(player, /startApproachFeed/);
+});
+
+/** The one feature a flag keeps from starting at all: the flight is given the flag, and each way in asks it. */
+test("a storm is seen from its radars tilt by tilt only where the build offers it", () => {
+  const pilot = readFileSync(`${root}src/lib/studio/flight/pilot.ts`, "utf8");
+  const start = pilot.slice(pilot.indexOf("  tiltTour(on: boolean): void {"));
+  const leaves = start.indexOf("if (!on) {");
+  const refuses = start.indexOf("if (!this.options.tiltTour) return;");
+  const begins = start.indexOf("this.tour = {");
+  // Leaving is never refused; starting is, before anything of the tour is set up.
+  assert.ok(leaves > 0 && leaves < refuses && refuses < begins);
+  const studio = readFileSync(`${root}src/components/studio/Studio.svelte`, "utf8");
+  assert.match(studio, /new Pilot\(.*tiltTour: FEATURES\.tiltTour.*\)/);
+  const flight = `${root}src/components/studio/flight/`;
+  assert.match(readFileSync(`${flight}FlightKeys.svelte`, "utf8"), /FEATURES\.tiltTour \? \[\[\["Y"\], "tilts"\]/);
+  assert.match(readFileSync(`${flight}TouchControls.svelte`, "utf8"), /\{#if FEATURES\.tiltTour\}\n(.*\n){1,3}.*on:click=\{act\("tilts"\)\}/);
+  assert.match(readFileSync(`${flight}FlightDeck.svelte`, "utf8"), /\{#if FEATURES\.tiltTour\}\n(.*\n){1,2}.*pilot\.tiltTour\(true\)/);
 });
 
 test("production offers none of them", () => {

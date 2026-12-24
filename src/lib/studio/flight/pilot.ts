@@ -786,6 +786,8 @@ export class Pilot {
       /** Who made the aircraft's model, which a video with the aircraft in it says. */
       modelCredit: string;
       onLeave: () => void;
+      /** Whether this build offers a storm from one of its radars, tilt by tilt (features.ts): without it nothing starts that look. */
+      tiltTour: boolean;
     },
     /** What the reader settled before taking off (plan.ts). */
     private readonly flightPlan: FlightPlan,
@@ -1618,6 +1620,7 @@ export class Pilot {
       if (this.paused) this.refresh();
       return;
     }
+    if (!this.options.tiltTour) return;
     if (!this.inspected) this.inspectNext();
     const looked = this.inspected;
     if (!looked || this.wreck) return;

@@ -31,6 +31,10 @@
  *   from the reader, the locate button following them, and how an opened
  *   storm stands to them. Without it the mode is off, whatever the setting
  *   says.
+ * - `tiltTour`: in the flight, a storm seen from one of its radars with the
+ *   beam stepped up tilt by tilt: its key, the dish on the bar of a storm
+ *   looked into and the touch strip's button. This one is more than its ways
+ *   in: without it nothing starts the look, in any build.
  */
 const offered = (value: string | undefined) => value === "1";
 
@@ -44,4 +48,5 @@ export const FEATURES = {
   stormApproach: offered(import.meta.env.VITE_FEATURE_STORM_APPROACH),
   satelliteLightning: offered(import.meta.env.VITE_FEATURE_SATELLITE_LIGHTNING),
   chaseMode: offered(import.meta.env.VITE_FEATURE_CHASE_MODE),
+  tiltTour: offered(import.meta.env.VITE_FEATURE_TILT_TOUR),
 } as const;

@@ -31,6 +31,7 @@ import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
 import { faChevronUp } from "@fortawesome/free-solid-svg-icons/faChevronUp";
 import { faSatelliteDish } from "@fortawesome/free-solid-svg-icons/faSatelliteDish";
+import { FEATURES } from "../../../features";
 import { CUT_PUSH_KM, CUT_TURN_STEP } from "../../../lib/studio/flight/cut";
 import { dbzColour } from "../../../lib/cellVolume";
 import { STYLE_FIELD } from "../../../lib/cloudStyle";
@@ -1010,8 +1011,10 @@ const WARNINGS = {
         <Segmented label={$_("studio.flight.inspect.title")}
           options={INSPECT.map((mode) => ({ value: mode, label: $_(`studio.flight.inspect.${mode}`) }))}
           value={status.inspecting} on:change={(event) => pilot.inspectAs(event.detail)} />
-        <button type="button" class="tour" title={$_("studio.flight.tilts.start_title")} aria-label={$_("studio.flight.tilts.start_title")}
-          on:click={() => pilot.tiltTour(true)}><Icon icon={faSatelliteDish} /></button>
+        {#if FEATURES.tiltTour}
+          <button type="button" class="tour" title={$_("studio.flight.tilts.start_title")} aria-label={$_("studio.flight.tilts.start_title")}
+            on:click={() => pilot.tiltTour(true)}><Icon icon={faSatelliteDish} /></button>
+        {/if}
         <CloseDisc on:click={() => pilot.inspectAs(null)} />
       </div>
       {#if status.cut}

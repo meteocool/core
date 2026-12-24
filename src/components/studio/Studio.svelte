@@ -69,6 +69,7 @@ import { boardFlight, boardSitekey } from "../../lib/studio/flight/board/config"
 import { multiplayerChosen } from "../../lib/studio/flight/board/multiplayer";
 import type { BoardDeck } from "./flight/board/meteoairBoard";
 import { holdUpdates } from "../../lib/updateHold";
+import { FEATURES } from "../../features";
 
 /** The 3D map. */
 export let stage: Stage;
@@ -161,7 +162,7 @@ function unload(): void {
 }
 
 function takeOff(flightPlan: FlightPlan): void {
-  pilot = new Pilot(stage, { credits, modelCredit: $_(`studio.flight.model_credit.${flightPlan.aircraft}`), onLeave: () => cut(land) }, flightPlan);
+  pilot = new Pilot(stage, { credits, modelCredit: $_(`studio.flight.model_credit.${flightPlan.aircraft}`), onLeave: () => cut(land), tiltTour: FEATURES.tiltTour }, flightPlan);
   pilot.start();
   stopRecording = recordTrack(pilot, trackAsked);
   trackAsked = null;

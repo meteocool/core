@@ -10,6 +10,7 @@
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { onMount } from "svelte";
 import { _ } from "svelte-i18n";
+import { FEATURES } from "../../../features";
 import { fullscreenSupported } from "../../../lib/fullscreen";
 import { touchControls } from "../../../lib/studio/flight/touch";
 import { studioFlightOnly } from "../../../lib/studio/store";
@@ -55,7 +56,8 @@ const ROWS: Array<[string[], string]> = [
   [["T"], "section"],
   [[",", "."], "cut_turn"],
   [["[", "]"], "cut_push"],
-  [["Y"], "tilts"],
+  // Where the build offers it (features.ts).
+  ...(FEATURES.tiltTour ? [[["Y"], "tilts"] as [string[], string]] : []),
   [["E"], "bubble"],
   [["−", "+"], "bubble_size"],
   [["Z"], "outflow"],

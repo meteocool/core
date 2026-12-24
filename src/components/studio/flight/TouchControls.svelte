@@ -55,6 +55,7 @@ import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved
 import { faUpRightAndDownLeftFromCenter } from "@fortawesome/free-solid-svg-icons/faUpRightAndDownLeftFromCenter";
 import Icon from "../../Icon.svelte";
 import AwayPauseOption from "./AwayPauseOption.svelte";
+import { FEATURES } from "../../../features";
 import { fullscreen, fullscreenSupported, toggleFullscreen } from "../../../lib/fullscreen";
 import { masterLights } from "../../../lib/studio/flight/alarms";
 import { bubbleSaid } from "../../../lib/studio/flight/bubble";
@@ -618,11 +619,13 @@ onDestroy(() => {
             <button type="button" class="key" class:lit={status.section} tabindex="-1" aria-pressed={status.section} on:click={act("section")}>
               <Icon icon={faChartArea} /><span>{$_("studio.flight.touch.section")}</span>
             </button>
-            <!-- The storm from one of its radars, tilt by tilt: stepped from its own bar. -->
-            <button type="button" class="key" class:lit={status.tilts !== null} tabindex="-1" aria-pressed={status.tilts !== null}
-              title={$_("studio.flight.keys.tilts")} on:click={act("tilts")}>
-              <Icon icon={faSatelliteDish} /><span>{$_("studio.flight.touch.tilts")}</span>
-            </button>
+            {#if FEATURES.tiltTour}
+              <!-- The storm from one of its radars, tilt by tilt: stepped from its own bar. Where the build offers it (features.ts). -->
+              <button type="button" class="key" class:lit={status.tilts !== null} tabindex="-1" aria-pressed={status.tilts !== null}
+                title={$_("studio.flight.keys.tilts")} on:click={act("tilts")}>
+                <Icon icon={faSatelliteDish} /><span>{$_("studio.flight.touch.tilts")}</span>
+              </button>
+            {/if}
             <!-- The bubble of clear air round the aircraft, and, while it is up, the next of its sizes. -->
             <button type="button" class="key" class:lit={status.bubble !== null} tabindex="-1" aria-pressed={status.bubble !== null}
               title={$_("studio.flight.keys.bubble")} on:click={act("bubble")}>
