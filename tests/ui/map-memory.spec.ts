@@ -8,6 +8,8 @@ import { RADAR_VIEW, openRadar } from "./app";
  */
 
 test.skip(({ isMobile }) => !isMobile, "the app runs on phones");
+// The phone's own, whatever the run draws the rest at (playwright.config.ts).
+test.use({ deviceScaleFactor: 3 });
 
 test("in the app, the flat map draws at a 3x iPhone's full resolution", async ({ page }) => {
   await openRadar(page, `/ios.html${RADAR_VIEW.slice(1)}`);

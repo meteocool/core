@@ -29,20 +29,26 @@ concurrency:
 
 jobs:
   ui:
-    name: ${{ matrix.project }} ${{ matrix.shard }}/4
+    name: ${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.of }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       # Every shard reports, so one run names everything that is broken.
       fail-fast: false
       matrix:
-        project: [iphone, desktop]
-        shard: [1, 2, 3, 4]
         include:
-          - project: iphone
-            browser: webkit
-          - project: desktop
-            browser: chromium
+          - { project: iphone, browser: webkit, shard: 1, of: 4 }
+          - { project: iphone, browser: webkit, shard: 2, of: 4 }
+          - { project: iphone, browser: webkit, shard: 3, of: 4 }
+          - { project: iphone, browser: webkit, shard: 4, of: 4 }
+          - { project: desktop, browser: chromium, shard: 1, of: 8 }
+          - { project: desktop, browser: chromium, shard: 2, of: 8 }
+          - { project: desktop, browser: chromium, shard: 3, of: 8 }
+          - { project: desktop, browser: chromium, shard: 4, of: 8 }
+          - { project: desktop, browser: chromium, shard: 5, of: 8 }
+          - { project: desktop, browser: chromium, shard: 6, of: 8 }
+          - { project: desktop, browser: chromium, shard: 7, of: 8 }
+          - { project: desktop, browser: chromium, shard: 8, of: 8 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -54,8 +60,23 @@ jobs:
       - run: npm ci
       - name: browser
         run: npx playwright install --with-deps ${{ matrix.browser }}
+      # What Chromium draws the 3D map with here (playwright.config.ts), and a
+      # font about as wide as a phone's own in place of the system's, which is
+      # a good deal wider on Linux.
+      - name: software vulkan, font
+        run: |
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers fonts-liberation
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="strong"><family>system-ui</family><prefer><family>Liberation Sans</family></prefer></alias>
+            <alias binding="strong"><family>sans-serif</family><prefer><family>Liberation Sans</family></prefer></alias>
+          </fontconfig>
+          XML
       - name: ui tests
-        run: npm run test:ui -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4
+        run: npm run test:ui -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.of }}
       # The report, with a trace and a screenshot of each failure:
       # `npx playwright show-report <the unpacked folder>`.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

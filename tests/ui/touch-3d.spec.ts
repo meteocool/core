@@ -10,7 +10,8 @@ import { open3d } from "./app";
  */
 
 const { defaultBrowserType: _, ...pixel } = devices["Pixel 7"];
-test.use(pixel);
+// Its fingers are the test, not its pixels, which a software renderer draws slowly.
+test.use({ ...pixel, deviceScaleFactor: 1 });
 test.skip(({ browserName }) => browserName !== "chromium", "two fingers need the DevTools protocol");
 
 const MAP_3D = "/?layer=cells3d&latLonZ=50.50000,9.50000,7.00&pitch=30&bearing=0";

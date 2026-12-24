@@ -20,6 +20,26 @@ const PORT = 8130;
 const recording = Boolean(process.env.UI_RECORD);
 
 /**
+ * CI's machines run Linux on four cores without a GPU: the processor draws
+ * every pixel of both maps. So there one test runs at a time, with longer to
+ * wait, and the screen has fewer pixels for the same layout; a spec about
+ * pixels sets its own `deviceScaleFactor`.
+ */
+const ci = Boolean(process.env.CI);
+
+/**
+ * Chromium there draws with Mesa's software Vulkan (the workflow installs it)
+ * rather than its own SwiftShader, three times slower on the 3D map. Only the
+ * full browser can, not the headless shell Playwright runs by default.
+ */
+const softwareVulkan = {
+  channel: "chromium",
+  launchOptions: {
+    args: ["--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface", "--ignore-gpu-blocklist"],
+  },
+};
+
+/**
  * The dev server's proxy targets (vite.config.ts): nowhere, for the specs. A
  * request a page sends as it closes is past the test's answers, and would
  * reach the backend otherwise. The recorder reaches the server's default.
@@ -29,11 +49,12 @@ const nowhere = Object.fromEntries(["API", "SOCKET", "AIR", "DATA", "TILES", "GE
 export default defineConfig({
   testDir: "tests/ui",
   fullyParallel: true,
-  forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
+  forbidOnly: ci,
+  retries: ci ? 1 : 0,
+  workers: ci ? 1 : undefined,
   reporter: [["list"], ["html", { open: "never" }]],
-  timeout: 45_000,
-  expect: { timeout: 10_000 },
+  timeout: ci ? 90_000 : 45_000,
+  expect: { timeout: ci ? 20_000 : 10_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
     locale: "en-US",
@@ -47,8 +68,15 @@ export default defineConfig({
   projects: recording
     ? [{ name: "record", testMatch: "record.ts" }]
     : [
-      { name: "iphone", use: { ...devices["iPhone 15"] } },
-      { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+      { name: "iphone", use: { ...devices["iPhone 15"], ...(ci && { deviceScaleFactor: 1 }) } },
+      {
+        name: "desktop",
+        use: {
+          ...devices["Desktop Chrome"],
+          viewport: { width: 1440, height: 900 },
+          ...(ci && { deviceScaleFactor: 0.5, ...softwareVulkan }),
+        },
+      },
     ],
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
