@@ -45,3 +45,32 @@ export function setElementCentre(view: View, coordinate: Coordinate): void {
   const [dx, dy] = paddingOffset(view.padding, view.getResolution() ?? 0);
   view.setCenter([coordinate[0] - dx, coordinate[1] - dy]);
 }
+
+/**
+ * Give the View its padding without the map reporting a move.
+ *
+ * OpenLayers keeps what is on screen in place by moving the View's centre by
+ * what the padding changed. The two sums do not always cancel to the last
+ * bit, and a map drawn around a point one rounding error from the last one
+ * has moved as far as OpenLayers is concerned: the tray growing by a line
+ * was a `movestart`, which closed the point menu, dropped a finger's hold on
+ * the map and loaded again what a move loads again. So the centre is nudged
+ * until the map draws around the very point it drew around before.
+ */
+export function setPadding(view: View, padding: number[]): void {
+  if (!view.getCenter() || view.getResolution() === undefined) {
+    view.padding = padding;
+    return;
+  }
+  const drawn = view.getState().center;
+  view.padding = padding;
+  // One nudge settles it; the count is for a sum that rounds back and forth.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const now = view.getState().center;
+    const dx = drawn[0] - now[0];
+    const dy = drawn[1] - now[1];
+    if (dx === 0 && dy === 0) return;
+    const centre = view.getCenter()!;
+    view.setCenter([centre[0] + dx, centre[1] + dy]);
+  }
+}

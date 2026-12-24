@@ -4,6 +4,7 @@
   import { tick } from "svelte";
   import { get } from "svelte/store";
   import { DeviceDetect as dd } from "../lib/DeviceDetect";
+  import { setPadding } from "../lib/viewCentre";
 
   export let layerManager;
   let mapID;
@@ -117,7 +118,8 @@
    * not the padding did, and a moved centre is every map drawn again. Nothing
    * on screen moves with it either (the setter compensates), so during a
    * transition it waits for the bar to settle rather than redrawing the map
-   * under each frame of it.
+   * under each frame of it. `setPadding` keeps the rounding of that from
+   * counting as the map moving (lib/viewCentre.ts).
    *
    * Nor while the View is animating: moving the centre cancels the
    * animation. The apps' first position zooms in on the reader, and the
@@ -142,7 +144,7 @@
       cancelAnimationFrame(paddingFrame);
       paddingFrame = undefined;
     }
-    view.padding = [0, 0, occluded, 0];
+    setPadding(view, [0, 0, occluded, 0]);
     appliedPadding = occluded;
     paddedView = view;
   }
