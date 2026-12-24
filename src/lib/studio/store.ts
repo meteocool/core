@@ -104,6 +104,26 @@ export const flightReplan = writable<FlightReplan | null>(null);
  */
 export const flightPlanAsked = writable<boolean>(false);
 
+/**
+ * A storm's tour asked for (lib/studio/tour): the storm at this place taken
+ * apart and shown stop by stop, the camera flown from one part of it to the
+ * next. Studio shows the tour in place of its tools while this is set
+ * (components/studio/tour/StormTour.svelte).
+ *
+ * `alone` is a tour asked for from outside Studio (an opened storm's panel
+ * on the 3D map; `openTour` in session.ts): Studio is up for the tour and
+ * nothing else, on a phone as well, and goes when the tour does, with
+ * `back` run after it, which puts the reader's storm back. Without it the
+ * tour was started from Studio's tools, and ends back in them.
+ */
+export interface TourRequest {
+  lon: number;
+  lat: number;
+  alone: boolean;
+  back?: () => void;
+}
+export const tourRequest = writable<TourRequest | null>(null);
+
 /** Where a flight is seen from: the cockpit, outside the aircraft, or with no aircraft and nothing over the view. */
 export type FlightView = "cockpit" | "outside" | "clean";
 

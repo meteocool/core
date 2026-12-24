@@ -23,7 +23,7 @@ import PeelSlider from "./components/PeelSlider.svelte";
 import { DEFAULT_CLOUD_STYLE, mapStyleOf } from "./lib/cloudStyle";
 import { FEATURES } from "./features";
 import {
-  FLIGHT_BASEMAP, STUDIO_BASEMAP, flightPlanAsked, flightReplan, flightRequest, studioFlightOnly, studioFlying, studioOpen,
+  FLIGHT_BASEMAP, STUDIO_BASEMAP, flightPlanAsked, flightReplan, flightRequest, studioFlightOnly, studioFlying, studioOpen, tourRequest,
 } from "./lib/studio/store";
 import { closeStudio, openFlightPlan, openStudio, studioOffered } from "./lib/studio/session";
 import Logo from "./components/Logo.svelte";
@@ -1809,10 +1809,14 @@ window.enterForeground = () => wake("native bridge");
 function flightsMap(): boolean {
   return get(studioOpen) && (get(studioFlying) || get(flightPlanAsked) || get(studioFlightOnly));
 }
-/** The basemap on the map now: the flight's while it is the flight's, Studio's own while it is open, the map's otherwise. */
+/**
+ * The basemap on the map now: the flight's while it is the flight's, Studio's own while it is open, the map's otherwise.
+ * The map's too under a storm's tour that Studio is up for alone: the reader is on their own map, looking at one storm of it.
+ */
 function drawnBaseLayer(): string {
   if (flightsMap()) return resolveBaseLayer(FLIGHT_BASEMAP);
-  return resolveBaseLayer(window.settings.get(get(studioOpen) ? "studioBaseLayer" : "mapBaseLayer"));
+  const studios = get(studioOpen) && !get(tourRequest)?.alone;
+  return resolveBaseLayer(window.settings.get(studios ? "studioBaseLayer" : "mapBaseLayer"));
 }
 const baseLayerSub = colorSchemeDark.subscribe(() => {
   mapBaseLayer.set(drawnBaseLayer());

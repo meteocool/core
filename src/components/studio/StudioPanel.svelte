@@ -19,6 +19,8 @@ import { faVideo } from "@fortawesome/free-solid-svg-icons/faVideo";
 import { faCamera } from "@fortawesome/free-solid-svg-icons/faCamera";
 import { faCircleDot } from "@fortawesome/free-solid-svg-icons/faCircleDot";
 import { faPlane } from "@fortawesome/free-solid-svg-icons/faPlane";
+import { faRoute } from "@fortawesome/free-solid-svg-icons/faRoute";
+import { FEATURES } from "../../features";
 import { BASE_LAYERS } from "../../lib/baseLayers";
 import { mapBaseLayer } from "../../stores";
 import Icon from "../Icon.svelte";
@@ -43,6 +45,8 @@ export let director: Director;
 export let onclose: () => void;
 /** Take off from where the camera is (lib/studio/flight). */
 export let onfly: () => void;
+/** The tour of the strongest storm in view (lib/studio/tour). */
+export let ontour: () => void;
 
 /** As thick as a new slab is, and as thin and thick as one goes, km. */
 const SLAB_KM = 4;
@@ -277,6 +281,12 @@ function peel(event: Event) {
       title={$_("studio.flight.fly_title")}>
       <Icon icon={faPlane} /> {$_("studio.flight.fly")}
     </button>
+    {#if FEATURES.stormTour}
+      <button type="button" class="chip fly" on:click={ontour} disabled={$studioRecording !== null}
+        title={$_("studio.tour.studio_title")}>
+        <Icon icon={faRoute} /> {$_("studio.tour.studio_open")}
+      </button>
+    {/if}
 
     <h3 id="studio-basemap">{$_("studio.basemap")}</h3>
     <select class="basemap" value={basemap} aria-labelledby="studio-basemap" on:change={setBasemap}>
@@ -404,6 +414,7 @@ function peel(event: Event) {
   .chip:disabled { cursor: default; opacity: 0.45; }
   .chip.icon { width: var(--mc-pill-h); padding: 0; }
   .chip.fly { width: 100%; margin-top: 10px; }
+  .chip.fly + .chip.fly { margin-top: 6px; }
   .chip :global(svg) { width: 11px; height: 11px; }
 
   .planes {

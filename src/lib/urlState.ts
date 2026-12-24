@@ -57,7 +57,9 @@ import { onWake } from "./wakeup";
 import { radarSite } from "./radarSites";
 import { decodeStudio, encodeStudio } from "./studio/scene";
 import { closeStudio, openStudio, studioOffered } from "./studio/session";
-import { flightPlanAsked, studioFov, studioOpen, studioPlanes, studioPlayhead, studioScene, studioSelectedPlane } from "./studio/store";
+import {
+  flightPlanAsked, studioFov, studioOpen, studioPlanes, studioPlayhead, studioScene, studioSelectedPlane, tourRequest,
+} from "./studio/store";
 
 /** The setting each overlay is stored under, whose callback drives its store. */
 const OVERLAY_SETTINGS: Record<Overlay, string> = {
@@ -292,8 +294,9 @@ export function currentState(): LinkState | null {
     if (scan !== null && !tracked) state.time = scan;
     if (get(peelManual) && !storm) state.peel = get(peelLevel);
     state.style = get(cloudStyle);
-    // Studio, with the map as it stands and the scene made in it; not Studio opened for a flight alone, which has no scene to keep.
-    if (get(studioOpen) && !get(flightPlanAsked) && !storm && view?.pitch !== undefined && view.bearing !== undefined) {
+    // Studio, with the map as it stands and the scene made in it; not Studio opened for a flight alone, which has no scene to keep,
+    // nor while a storm's tour runs, whose planes and camera are the tour's and gone with it.
+    if (get(studioOpen) && !get(flightPlanAsked) && !get(tourRequest) && !storm && view?.pitch !== undefined && view.bearing !== undefined) {
       state.studio = encodeStudio({
         still: {
           // MapLibre's own zoom, one under the flat map's.
@@ -784,7 +787,7 @@ export function startUrlState({ lm, settings, stormmgr, stationmgr, cells3d, nan
     // and the scan on the map, not how far looking for one has got.
     derived([peelManual, peelLevel], ([manual, level]) => (manual ? level : null)),
     derived(cloudsTime, (time) => time.shown),
-    studioOpen, flightPlanAsked, studioPlanes, studioFov, studioScene,
+    studioOpen, flightPlanAsked, studioPlanes, studioFov, studioScene, tourRequest,
   ];
   const unsubscribers = watched.map((store) => store.subscribe(() => schedule()));
 

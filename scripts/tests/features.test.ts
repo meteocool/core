@@ -13,6 +13,7 @@ import { loadEnv } from "vite";
 const root = new URL("../../", import.meta.url).pathname;
 const FLAGS = [
   "VITE_FEATURE_STORM_STYLES", "VITE_FEATURE_STUDIO", "VITE_FEATURE_METEOAIR", "VITE_FEATURE_PLACE_SEARCH",
+  "VITE_FEATURE_STORM_TOUR",
 ];
 
 /** Each flag the module reads is one the env files set, and the other way about. */

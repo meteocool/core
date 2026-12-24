@@ -22,6 +22,7 @@ import type { ViewName } from "./camera";
 import type { AircraftScreen, AircraftView, TrafficPass, WeatherView } from "../../layers/aircraftLayer";
 import type { StormMark } from "./flight/marks";
 import type { CloudDeck } from "../cloudDeck";
+import type { Cutaway } from "../cellCutaway";
 import logoUrl from "../../assets/logo.svg";
 import { download, loadImage, RECORD_FPS, startRecording } from "./record";
 import type { Recording } from "./record";
@@ -230,6 +231,18 @@ export interface Stage {
   reflectivityAt(lon: number, lat: number, altitude: number): number | null;
   /** When the newest strike within `km` of a point struck, ms since the epoch; null with none recent. */
   strikeNear(lon: number, lat: number, km: number): number | null;
+  /**
+   * The storm volumes the map holds now, each the radar's own field in its
+   * box of sky: what the storm tour reads a storm's parts from
+   * (lib/studio/tour/anatomy.ts). Outside a flight too.
+   */
+  heldVolumes(): Cutaway[];
+  /**
+   * What puts a point of the map on the screen as it is drawn now: the
+   * matrix the map hands its own layers (Mercator's unit square, heights in
+   * its units), and the size of the map, CSS pixels. Null before the map is up.
+   */
+  projection(): { matrix: ArrayLike<number>; width: number; height: number } | null;
 }
 
 /**

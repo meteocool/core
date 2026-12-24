@@ -36,6 +36,7 @@ import StudioTimeline from "./StudioTimeline.svelte";
 import FlightDeck from "./flight/FlightDeck.svelte";
 import Preflight from "./flight/Preflight.svelte";
 import FlightLoading from "./flight/FlightLoading.svelte";
+import StormTour from "./tour/StormTour.svelte";
 import { Director } from "../../lib/studio/director";
 import type { Stage } from "../../lib/studio/director";
 import { FLIGHT_STYLE, Pilot } from "../../lib/studio/flight/pilot";
@@ -54,7 +55,9 @@ import { closeStudio } from "../../lib/studio/session";
 import { STUDIO_SUPPORT } from "../../lib/studio/support";
 import {
   flightPlanAsked, flightReplan, flightRequest, flightStatus, studioAspect, studioFlightOnly, studioFlying, studioPlaying, studioRecording,
+  tourRequest,
 } from "../../lib/studio/store";
+import { strongestNear } from "../../lib/studio/tour/anatomy";
 import type { FlightRequest } from "../../lib/studio/store";
 import { sendLink } from "../../lib/share";
 import { holdSideways } from "../../lib/sideways";
@@ -187,6 +190,30 @@ function joinBoard(flying: Pilot): void {
 function leaveBoard(): void {
   scoreboard?.leave();
   scoreboard = null;
+}
+
+/** A tour of the strongest storm the camera is looking at (lib/studio/tour); a word where there is none. Not while a scene records. */
+function tour(): void {
+  if (pilot || boarding || loading || $studioRecording !== null) return;
+  const camera = stage.studioCamera();
+  const seed = camera && strongestNear(stage.stormTiles(), camera);
+  if (!seed) {
+    reportNotice($_("studio.tour.studio_none"));
+    return;
+  }
+  director.pause();
+  tourRequest.set({ ...seed, alone: false });
+}
+
+/** The tour is over: back to Studio's tools, or out of Studio where it was up for the tour alone, to the storm it was asked from. */
+function endTour(): void {
+  const request = get(tourRequest);
+  if (!request?.alone) {
+    tourRequest.set(null);
+    return;
+  }
+  closeStudio();
+  request.back?.();
 }
 
 /** Put the plan away: back to Studio's tools, or off the flight's own page's map altogether. */
@@ -380,8 +407,8 @@ function keydown(event: KeyboardEvent) {
     }
     return;
   }
-  // The flight has keys of its own (lib/studio/flight/controls.ts), and so have its plan and its loading.
-  if ($studioFlying || planning || loading) return;
+  // The flight has keys of its own (lib/studio/flight/controls.ts), and so have its plan, its loading, and a storm's tour.
+  if ($studioFlying || planning || loading || $tourRequest) return;
   const target = event.target as HTMLElement | null;
   // A control with the focus keeps its own keys: Space presses a button.
   if (target?.closest("input, select, textarea, button, [role='radio'], [contenteditable]")) return;
@@ -414,6 +441,11 @@ function keydown(event: KeyboardEvent) {
     <!-- On the flight's own page its plan is that page's way in: put away, it is meteocool's map, not the page's words again. -->
     <Preflight {stage} multiplayerOffered={boardKey !== null} ontakeoff={(flightPlan) => cut(() => flyPlanned(flightPlan), TAKEOFF_HOLD_MS)}
       oncancel={$studioFlightOnly ? backToMap : () => cut(cancel)} onback={flightAlone ? backToMap : null} />
+  {:else if $tourRequest}
+    <!-- A storm's tour, in place of the tools; keyed, so another storm's is another tour. -->
+    {#key $tourRequest}
+      <StormTour {stage} {director} request={$tourRequest} onexit={endTour} />
+    {/key}
   {:else if !flightAlone}
   {#if frame && width && height}
     <div
@@ -427,7 +459,7 @@ function keydown(event: KeyboardEvent) {
       <span>{$studioAspect}</span>
     </div>
   {/if}
-  <StudioPanel {director} onclose={closeStudio} onfly={() => cut(plan)} />
+  <StudioPanel {director} onclose={closeStudio} onfly={() => cut(plan)} ontour={tour} />
   <StudioTimeline {director} {credits} />
   {#if $studioRecording !== null}
     <p class="rec" role="status">{$_("studio.recording_note")}</p>

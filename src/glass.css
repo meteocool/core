@@ -927,6 +927,8 @@ sl-button[disabled]::part(base) { opacity: 0.4; }
    over the view from the cockpit. The flight deck carries the credits. */
 .maplibre-host.flying .maplibregl-control-container,
 .maplibre-host.flying .studio-plane-handle { display: none; }
+/* Nor on a storm's tour, whose cuts are the tour's to place (components/studio/tour/StormTour.svelte). */
+.mc-touring .maplibre-host .studio-plane-handle { display: none; }
 .maplibre-host .maplibregl-ctrl-group:not(:empty) { box-shadow: var(--mc-glass-ring); }
 .maplibre-host .maplibregl-ctrl-group:hover { background: var(--mc-glass-fill-strong); }
 .maplibre-host .maplibregl-ctrl-group button {

@@ -198,6 +198,79 @@
       "recording": "Stop · {percent}%",
       "share_title": "Share a link that opens this scene in Studio"
     },
+    "tour": {
+      "open": "Tour this storm",
+      "open_title": "A guided tour inside this storm: its hail core, updraft, downburst and gust front",
+      "studio_open": "Storm tour",
+      "studio_title": "A guided tour inside the strongest storm in view",
+      "studio_none": "No storm in view to tour. Move the map to one.",
+      "label": "Storm tour",
+      "loading": "Reading the storm…",
+      "stop_of": "Stop {n} of {of}",
+      "play": "Play",
+      "pause": "Pause",
+      "again": "Play again",
+      "next": "Next stop",
+      "previous": "Previous stop",
+      "exit": "End tour",
+      "keys": "Space plays or pauses. Arrow keys change stop. Esc ends the tour.",
+      "manner": {
+        "measured": "Measured by radar",
+        "estimated": "Estimated from the rain radar measured",
+        "illustrated": "Illustration, not measured"
+      },
+      "tag": {
+        "measured": "measured",
+        "estimated": "estimated",
+        "illustrated": "illustration"
+      },
+      "name": {
+        "hail": "Hail core",
+        "updraft": "Updraft",
+        "downburst": "Downburst",
+        "front": "Gust front"
+      },
+      "value": {
+        "hail": "{dbz} dBZ",
+        "downburst": "{kmh} km/h down",
+        "front": "gusts {kmh} km/h"
+      },
+      "stop": {
+        "storm": {
+          "title": "The storm",
+          "text": "A thunderstorm reaching {km} km up, as radar saw it. The colours are the strength of its echo, from light rain at the edge to {dbz} dBZ in the core. Heights are drawn 1.5 times taller than life."
+        },
+        "hail": {
+          "title": "Hail core",
+          "text": "The storm, cut open. At its heart is echo of up to {dbz} dBZ, {low} to {high} km up. Echo this strong, this high, is often hail.",
+          "text_flag_too": "The storm, cut open. At its heart is echo of up to {dbz} dBZ, {low} to {high} km up. Echo this strong, this high, is often hail, and the radar network's hail detection marks this storm too.",
+          "text_flag_only": "The storm, cut open. The radar network's hail detection marks this storm. Its strongest echo aloft is {dbz} dBZ, {km} km up."
+        },
+        "updraft": {
+          "title": "Updraft",
+          "text_overhang": "Warm air rises here and feeds the storm. Radar sees rain and hail, not the air, so this is an illustration. It is drawn where strong echo hangs over weaker echo: rain and hail held up by rising air before they fall.",
+          "text_top": "Warm air rises here and feeds the storm. Radar sees rain and hail, not the air, so this is an illustration. It is drawn under the storm's highest top, where rising air reached furthest."
+        },
+        "downburst": {
+          "title": "Downburst",
+          "text": "Heavy rain drags the air down with it. From the weight of the rain radar measured here, the air is estimated to fall at about {kmh} km/h. Radar did not measure this wind: it is a model's estimate."
+        },
+        "front": {
+          "title": "Gust front",
+          "text": "At the ground the falling air spreads out under the storm. Its leading edge, the gust front, is estimated about {km} km beyond the heavy rain, with gusts of about {kmh} km/h behind it."
+        },
+        "whole": {
+          "title": "The whole storm",
+          "text": "Air rises into the storm. Rain and hail grow in it and fall. The air they drag down spreads out along the ground. Radar measured the echo; the rest is estimated or drawn, as marked."
+        }
+      },
+      "refused": {
+        "title": "No tour of this storm",
+        "none": "The radar's 3D picture of this storm did not load. Try again in a moment.",
+        "weak": "This storm is too weak for a tour: radar shows no hail core in it and no rain heavy enough for a downburst.",
+        "close": "Close"
+      }
+    },
     "flight": {
       "fly": "Fly",
       "fly_title": "Plan an airliner flight into the storms and fly it with keyboard or gamepad",

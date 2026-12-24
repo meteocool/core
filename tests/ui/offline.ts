@@ -122,6 +122,14 @@ const flatPng = (size: number, colour: number, channels: number, value: number |
 export const EMPTY_PNG = flatPng(256, 6, 4);
 
 /**
+ * A terrain tile of flat ground: mid grey, which the relief's encoding reads
+ * as 128.5 m everywhere. The transparent tile reads as a floor 32 km under
+ * the sea, which no camera looking at the map from the side can be worked
+ * out over; a spec that tilts the 3D map answers the relief with this.
+ */
+export const FLAT_TERRAIN_PNG = flatPng(256, 0, 1, 128);
+
+/**
  * A radar value tile with nothing in it: 512 pixels of greyscale 0, which
  * every value palette draws as nothing. Decoded and packed as a real one is
  * (lib/valuePng.ts), so a frame's tiles come out ready rather than failed,

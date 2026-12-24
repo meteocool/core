@@ -10,7 +10,7 @@ import { get } from "svelte/store";
 import { cloudStyle, peelLevel, peelManual } from "../../stores";
 import { isMapStyle, mapStyleOf } from "../cloudStyle";
 import { isHandheld } from "../gpuBudget";
-import { flightPlanAsked, flightRequest, studioOpen } from "./store";
+import { flightPlanAsked, flightRequest, studioOpen, tourRequest } from "./store";
 import { curtainDown, lower } from "../curtain";
 
 /** The peel as the reader had it before Studio took it. */
@@ -48,12 +48,34 @@ export function openFlightPlan(): void {
   });
 }
 
+/**
+ * The tour of the storm at a place (lib/studio/tour). From Studio, in place
+ * of its tools until it ends. From outside it, Studio is opened for the tour
+ * alone, its tools unseen, and closed when the tour ends, with `back` run
+ * after: the tour cuts storms with Studio's planes and tilts the camera as
+ * far as Studio does.
+ */
+export function openTour(at: { lon: number; lat: number }, back?: () => void): void {
+  if (get(tourRequest)) return;
+  if (get(studioOpen)) {
+    tourRequest.set({ ...at, alone: false });
+    return;
+  }
+  tourRequest.set({ ...at, alone: true, back });
+  openStudio();
+}
+
 export function closeStudio(): void {
   // A flight asked for and not flown yet goes with Studio, and is not flown the next time it opens.
   flightRequest.set(null);
   flightPlanAsked.set(false);
-  if (!get(studioOpen)) return;
+  if (!get(studioOpen)) {
+    tourRequest.set(null);
+    return;
+  }
   studioOpen.set(false);
+  // After Studio itself: put away first, a tour alone would show Studio's tools for the moment between.
+  tourRequest.set(null);
   if (peelBefore) {
     peelLevel.set(peelBefore.level);
     peelManual.set(peelBefore.manual);

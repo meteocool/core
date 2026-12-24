@@ -3814,6 +3814,20 @@ export default class Cells3DCapability extends Capability {
     return this.flightSupport?.reflectivityAt([...this.cutaways.values()].map(({ cutaway }) => cutaway), lon, lat, altitude) ?? null;
   }
 
+  heldVolumes(): Cutaway[] {
+    // Storms only, as `stormTiles` lists them: a fill tile is the weak rain between them.
+    return [...this.cutaways.values()].filter(({ fill }) => !fill).map(({ cutaway }) => cutaway);
+  }
+
+  projection(): { matrix: ArrayLike<number>; width: number; height: number } | null {
+    const gl = this.gl;
+    if (!gl) return null;
+    const { clientWidth: width, clientHeight: height } = gl.getContainer();
+    // The matrix a custom layer is given to draw by, asked for between frames.
+    const matrix = gl._camera?.transform?.getProjectionDataForCustomLayer?.(false)?.mainMatrix;
+    return matrix ? { matrix, width, height } : null;
+  }
+
   setTraffic(traffic: TrafficPass | null): void {
     this.trafficPass = this.flight ? traffic : null;
     this.aircraftLayer?.setTraffic(this.trafficPass);

@@ -51,6 +51,9 @@ import SourceBadge from "./SourceBadge.svelte";
 import Readings from "./Readings.svelte";
 import VolumeProvenance from "./VolumeProvenance.svelte";
 import { open3DAvailable, openStormIn3D } from "../lib/open3d";
+import { FEATURES } from "../features";
+import { openTour } from "../lib/studio/session";
+import { tourOffered } from "../lib/studio/tourOffer";
 import { BAND_NAMES, cellReadings, duration, reading } from "../lib/cellMetrics";
 import type { Reading } from "../lib/cellMetrics";
 import { placementLabel } from "../lib/cellPlacement";
@@ -220,6 +223,27 @@ $: latest = cellSeries[cellSeries.length - 1];
  */
 $: on3d = $sharedActiveCap === "cells3d";
 $: phone3d = on3d && $smallScreen;
+/**
+ * Whether the storm has a tour to offer (lib/studio/tour): on the 3D map,
+ * where this build offers it, for a storm whose volume opens and is strong
+ * enough to have anything inside worth one. A weaker storm is not offered it.
+ */
+$: tourable = FEATURES.stormTour && on3d && tourOffered(volume && { tier: volume.tier, peak_dbz: selection.volume?.peak_dbz });
+
+/**
+ * The tour of this storm. It closes the panel for the tour's own captions,
+ * and puts the storm back, open as it was, once the tour is over.
+ */
+function tour(): void {
+  const at = selection.volume ? [selection.volume.lon, selection.volume.lat] : positionOf(selection);
+  if (!at) return;
+  const opened = selection;
+  openTour({ lon: at[0], lat: at[1] }, () => {
+    selectedStorm.set(opened);
+    stormDetails.set(true);
+  });
+}
+
 /** KONRAD3D's forecast, only where its track is the storm's primary one (`forecastCell`). */
 $: forecast = forecastCell(selection)?.forecast ?? [];
 $: heading = headingOf(selection);
@@ -855,6 +879,12 @@ function close() {
       <SliceDial reference={heading != null ? "track" : "north"} />
     </div>
   {/if}
+  <!-- Inside the storm, part by part, on the map behind the panel. -->
+  {#if tourable}
+    <button type="button" class="open-3d tour" on:click={tour} title={$_("studio.tour.open_title")}>
+      {$_("studio.tour.open")}
+    </button>
+  {/if}
 
   <h3 class="section">{$_("storm.section.readings")}</h3>
   <Readings items={readings} />
@@ -1171,6 +1201,7 @@ function close() {
     -webkit-tap-highlight-color: transparent;
     transition: background-color var(--mc-motion-fast), transform var(--mc-motion-fast) var(--mc-ease);
   }
+  .open-3d.tour { margin: 0 0 14px; }
   .open-3d:hover { background: color-mix(in srgb, var(--mc-accent) 22%, transparent); }
   .open-3d:active { transform: scale(var(--mc-press)); }
   .open-3d:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: 2px; }
