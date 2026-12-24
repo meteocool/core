@@ -241,11 +241,14 @@ export interface StormScale {
  * it is drawn), and `farKm` how far along the cut the storm reaches on the
  * side away from the scale, which is as far as the sheet lies.
  */
+/** Whether a storm has a top to flag: none where no volume of it was read, and where it holds no echo that strong. */
+export const hasTops = (tops: readonly StormTop[] | null | undefined): tops is readonly StormTop[] => Boolean(tops?.length);
+
 export function scaleBeside(
   tops: readonly StormTop[] | null, cut: Pick<FlightCut, "lon" | "lat" | "facingDeg">, km: number, groundM = 0,
   freezingM: number | null | undefined = null, farKm = km,
 ): StormScale | null {
-  if (!tops?.length) return null;
+  if (!hasTops(tops)) return null;
   const level = freezingOver(freezingM, groundM);
   const highest = Math.max(...tops.map((top) => top.topM), level ?? 0);
   const headFt = Math.max(Math.ceil((highest * FEET + HEAD_ROOM_FT) / TICK_FT) * TICK_FT, HEAD_LEAST_FT);

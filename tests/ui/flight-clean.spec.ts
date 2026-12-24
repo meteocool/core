@@ -179,6 +179,8 @@ test("a storm cut open has a scale of heights beside it, with a flag at each of 
   await expect(inspecting.getByRole("radio", { name: "X-ray" })).toBeChecked();
   expect(await telemetry(page, "scale")).toBeNull();
   await expect(canvas).toBeHidden();
+  // And nothing is asked about the air over it: the freezing level is for a scale to carry.
+  expect(asked).toEqual([]);
 
   // Cut open, it stands in the cut once the storm's echo is held, a flag at each top the storm has.
   await page.keyboard.press("KeyI");
@@ -223,10 +225,11 @@ test("a storm cut open has a scale of heights beside it, with a flag at each of 
   // The 50 dBZ top stands above the level, so the gap is said: the difference of the two as the scale writes them, to
   // 500 ft, which is 8500 ft less 6500.
   expect(levelled.gapFt).toBe(2000);
-  // In the picture where its mark on the scale is: the mark, and never a gap without it.
+  // In the picture where its mark on the scale is: the mark, and never a gap without it. The scale may have left the
+  // picture as the flight went on, and then there is neither.
   const seen = await telemetry(page, "scale");
-  if (seen.freezing) expect(seen.freezing.heightM).toBe(2000);
-  else expect(seen.gapFt).toBeNull();
+  if (seen?.freezing) expect(seen.freezing.heightM).toBe(2000);
+  else expect(seen?.gapFt ?? null).toBeNull();
 
   // Switched off in the settings, it is gone at once, and stays gone for the next flight.
   await deck(page).getByRole("button", { name: "Settings" }).click();

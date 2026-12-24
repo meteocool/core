@@ -58,7 +58,7 @@ import type { StormMark } from "./marks";
 import { pathRuns, radarAt, radarsOf, rayRuns } from "./radarRays";
 import { motionOf, radarName, spinsNear, windPaint, windSiteOf } from "./windView";
 import type { Spin } from "./windView";
-import { alongCut, freezingOver, besideKm, scaleBeside, scaleSeen, stormTops } from "./stormScale";
+import { alongCut, freezingOver, besideKm, hasTops, scaleBeside, scaleSeen, stormTops } from "./stormScale";
 import type { ScaleSeen, StormScale, StormTop } from "./stormScale";
 import { BEAM_WIDTH_DEG } from "../../tiltLight";
 import { radarSite } from "../../radarSites";
@@ -1566,6 +1566,11 @@ export class Pilot {
     const now = performance.now();
     if (!this.tops || this.tops.lon !== lon || this.tops.lat !== lat || now - this.tops.at >= TOPS_EVERY_MS) {
       this.tops = { lon, lat, at: now, tops: stormTops(echo, looked.mark) };
+    }
+    // A storm with no top to flag has no scale, and its freezing level is not asked for.
+    if (!hasTops(this.tops.tops)) {
+      this.scale = null;
+      return;
     }
     const km = besideKm(echo, cut);
     // The sheet lies from the scale to as far the other way as the storm reaches, over whichever ground is higher: the storm's or the scale's.

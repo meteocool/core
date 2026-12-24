@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { destination, distanceM } from "../../src/lib/studio/flight/geo.ts";
 import {
-  alongCut, alongCutKm, BESIDE_CLEAR_KM, BESIDE_LEAST_KM, BESIDE_MOST_KM, besideDeg, besideKm, drawnUp, freezingOver, gapFt, scaleBeside, scaleSeen, SHEET_DEEP_KM,
-  spread, stormTops, TOP_LEVELS, TOPS_REACH_KM, TOPS_STEP_M, writtenFt,
+  alongCut, alongCutKm, BESIDE_CLEAR_KM, BESIDE_LEAST_KM, BESIDE_MOST_KM, besideDeg, besideKm, drawnUp, freezingOver, gapFt, hasTops, scaleBeside, scaleSeen,
+  SHEET_DEEP_KM, spread, stormTops, TOP_LEVELS, TOPS_REACH_KM, TOPS_STEP_M, writtenFt,
 } from "../../src/lib/studio/flight/stormScale.ts";
 import type { Echo, StormTop } from "../../src/lib/studio/flight/stormScale.ts";
 import { seenFrom } from "../../src/lib/studio/flight/view.ts";
@@ -61,6 +61,13 @@ test("where no volume reaches the storm there is no answer, which is not a storm
   assert.equal(stormTops(() => null, storm), null);
   assert.equal(scaleBeside(null, { ...storm, facingDeg: 180 }, 6), null);
   assert.equal(scaleBeside([], { ...storm, facingDeg: 180 }, 6), null);
+});
+
+test("a storm has tops to flag only where a volume of it was read and holds echo that strong", () => {
+  assert.equal(hasTops(null), false);
+  assert.equal(hasTops(stormTops(() => null, storm)), false);
+  assert.equal(hasTops(stormTops(() => -Infinity, storm)), false);
+  assert.equal(hasTops([{ dbz: 18, topM: 5000 }]), true);
 });
 
 test("the scale stands along the cut, to the right of someone looking at its face", () => {
