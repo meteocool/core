@@ -231,7 +231,7 @@
         "controls_touch": "Turn your phone sideways to fly.",
         "unavailable": "meteoair needs meteocool's 3D map, and this page does not have it.",
         "open_map": "Open the radar map",
-        "back": "{minutes, select, 60 {back in an hour} 90 {back in 1½ hours} 120 {back in 2 hours} other {back in {minutes} min}}",
+        "back": "Back",
         "loading": "Loading {percent}%",
         "loading_title": "Loading the aircraft, its cockpit and the soundtrack: {percent}%",
         "ready": "Ready for take-off",
