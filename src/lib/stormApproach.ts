@@ -276,9 +276,10 @@ export function trackedStorm(detail: StormDetail, strikes: TrackedStorm["strikes
 /**
  * What a listed storm may look like and still be worth a closer look. The
  * list has its centre only, and the largest storms reach 30 km from theirs;
- * its path has no times either, and may lack a frame.
+ * its path has no times either, may lack a frame, and leaps where the storm
+ * merged with another.
  */
-const LOOK = { missKm: 30, beyondKm: 30, minSpeedKmh: 20, strayKm: 6, leadMin: [-30, 60] } as const;
+const LOOK = { missKm: 30, beyondKm: 30, minSpeedKmh: 20, strayKm: 12, leadMin: [-30, 60] } as const;
 
 /**
  * How near to `point` a storm of the list, which has a path but neither times

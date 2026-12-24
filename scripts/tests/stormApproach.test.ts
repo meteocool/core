@@ -172,6 +172,9 @@ test("only a listed storm that seems to come this way is looked at closely", () 
   assert.equal(mayReach(storm(A, seen, path(40, -40, -35, -30)), HERE, NOW), null);
   assert.equal(mayReach(storm(A, seen, path(0, 45, 50, 55)), HERE, NOW), null);
   assert.equal(mayReach(storm(A, seen, path(0, -32, -31, -30)), HERE, NOW), null);
+  // Merged with another on the way, its path leaps from that one's: still a storm on its way.
+  assert.ok(mayReach(storm(A, seen, path(0, -75, -70, -65, -60, -30, -25, -20)), HERE, NOW));
+  assert.equal(mayReach(storm(A, seen, path(0, -75, -70, -10, -60, -30, -25, -20)), HERE, NOW), null);
   assert.equal(mayReach(storm(A, { ...seen, status: "ended" }, path(0, -40, -35, -30)), HERE, NOW), null);
   assert.equal(mayReach(storm(A, { last_seen: at(-40) }, path(0, -40, -35, -30)), HERE, NOW), null);
   assert.equal(mayReach(storm(A, seen, [place(-20, 0)]), HERE, NOW), null);
