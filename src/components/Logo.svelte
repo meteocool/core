@@ -1,4 +1,5 @@
 <script lang="ts">
+import { onDestroy } from "svelte";
 import logo from "../assets/logo.svg";
 // Both sheets load when first opened; neither is part of looking at the map.
 const loadAbout = () => import("./About.svelte");
@@ -8,6 +9,8 @@ import Icon from "./Icon.svelte";
 import { faGear } from "@fortawesome/free-solid-svg-icons/faGear";
 import { _ } from "svelte-i18n";
 import { logoStyle, sharedActiveCap } from "../stores";
+import { detourOrigin } from "../lib/open3d";
+import { studioOpen } from "../lib/studio/store";
 import { capabilityEnabled } from "../caps/enabled";
 
 export let layerManager;
@@ -31,12 +34,22 @@ function goToMainMap() {
 }
 
 /*
- * The maps a reader may not know how to leave: neither has the radar's tray
+ * The maps a reader may not know how to leave: none has the radar's tray
  * or player to say where they are. Under the logo, as the logo is what the
  * hint is about, so only where there is a logo, which $logoStyle already
  * decides (not in the apps, not in a screenshot).
+ *
+ * On the 3D map, not while Studio is up, whose panel takes that corner, nor
+ * after a detour from another map, which has a button of its own for the way
+ * back (BackFrom3D).
  */
-$: hinted = $sharedActiveCap === "precipTypes" || $sharedActiveCap === "lightning" || $sharedActiveCap === "clouds";
+$: hinted = $sharedActiveCap === "precipTypes" || $sharedActiveCap === "lightning" || $sharedActiveCap === "clouds"
+  || ($sharedActiveCap === "cells3d" && !$studioOpen && !$detourOrigin);
+/** The hint's room under the logo, for what stands in that corner below it (Guide3D). */
+let hintHeight = 0;
+$: hintRoom = hinted && $logoStyle === "full" && hintHeight ? `calc(${hintHeight}px + var(--mc-gutter))` : "0px";
+$: document.documentElement.style.setProperty("--mc-hint-h", hintRoom);
+onDestroy(() => document.documentElement.style.removeProperty("--mc-hint-h"));
 /** Tapped or clicked: what the primary pointer is, as the hint words it. */
 const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
@@ -184,7 +197,7 @@ function toggleSettings() {
     </button>
   </div>
   {#if hinted}
-    <button type="button" class="hint glass" on:click={goToMainMap}>
+    <button type="button" class="hint glass" bind:offsetHeight={hintHeight} on:click={goToMainMap}>
       {$_(touch ? "main_map_hint_tap" : "main_map_hint_click")}
     </button>
   {/if}
