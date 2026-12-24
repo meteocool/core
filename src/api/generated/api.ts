@@ -327,6 +327,7 @@ export interface paths {
          *
          *     A phone that can start an activity now and could not before is decided
          *     for at once: rain already due starts it without waiting for the next run.
+         *     Switched on over and over, it waits for the next run after all.
          *
          *     The activity is the phone's own location's, or with `place` one of its
          *     saved places' (Better Rain Alarm), each its own, started with that place
@@ -354,11 +355,12 @@ export interface paths {
          *
          *     `stormLog` turns the phone's storm log on or off, for its location and its
          *     places. Turning it off, or a registration without it, deletes the log.
+         *     `stormProximity` does the same for a storm heading for the phone.
          */
         post: operations["post_location_v3_mobile_location_post"];
         /**
          * Forget a push client's location.
-         * @description Remove a phone's own location and its storm log, its places' entries included.
+         * @description Remove a phone's own location, any storm heading for it, and its storm log, its places' entries included.
          *
          *     Its places and commutes stay (`PUT` them empty to forget them).
          *
@@ -428,6 +430,57 @@ export interface paths {
          *     routes at a time: one waiting too long for its turn is answered 503.
          */
         post: operations["route_forecast_v3_mobile_route_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/mobile/storm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The storm heading for a phone.
+         * @description The tracked storm on its way to the phone's registered location, or over it, worked out from radar as you ask.
+         *
+         *     Null when there is none, for a token that is not registered, and for a
+         *     phone whose registration does not have `stormProximity` on. A storm that
+         *     passed, turned away or faded is still answered for ten minutes, with how
+         *     it ended. Ask every 30 seconds or so while the app is open. The token is
+         *     taken from the header alone.
+         */
+        get: operations["get_storm_v3_mobile_storm_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/mobile/storm_activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store the tokens of a phone's storm Live Activity.
+         * @description Replace what is stored of the Live Activity of a storm heading for a registered phone.
+         *
+         *     Its own tokens, apart from the rain's: iOS issues them per activity type.
+         *     While the activity runs the rain's gives way to it, so report
+         *     `activityToken` as soon as it is there, and null once it is gone. One
+         *     reported when no storm is heading for the phone is ended.
+         */
+        post: operations["post_storm_activity_v3_mobile_storm_activity_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -985,7 +1038,7 @@ export interface paths {
          * French reflectivity tile metadata.
          * @description The newest French reflectivity composite -- one frame, not a timeseries.
          *
-         *     Meteo-France's twenty-three radars, composited by meteocool from their
+         *     Meteo-France's twenty-five radars, composited by meteocool from their
          *     lowest tilts; see `/switzerland` for why this is a route of its own.
          */
         get: operations["france_v3_radar_france_get"];
@@ -1612,6 +1665,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v4/ground-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What people report is falling, by area.
+         * @description Every area enough people reported from in the last hour, wherever it is.
+         *
+         *     An area is 0.1° a side, or 0.2° or 0.4° where fewer reported. It is here
+         *     once three phones in it reported and two gave the same answer. Draw it
+         *     as an area: where in it anyone was is not known. A phone's report is in
+         *     one area only, so an area may lie inside a larger one that counts others.
+         *     The answer changes every five minutes, not with every report.
+         */
+        get: operations["get_ground_reports_v4_ground_reports_get"];
+        put?: never;
+        /**
+         * Say what is falling here, and see what the radar reads.
+         * @description Report what is falling where the phone is; the answer is the radar's reading there.
+         *
+         *     The position is used to read the radar and is not kept. For an hour the
+         *     report may count towards the areas `GET` returns, a phone's newest in
+         *     place of its last; not every report is shown. A second report within five
+         *     minutes corrects the first. Where a radar reads the area, what was
+         *     reported is also kept for about 13 months to check the radar against,
+         *     even where the answer here is `no_reading`: with the 0.1° cell and the
+         *     hour it came from and a coarse form of what the radar read, without the
+         *     time, the position or anything that says who sent it.
+         */
+        post: operations["post_ground_report_v4_ground_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v4/storm-log": {
         parameters: {
             query?: never;
@@ -1645,6 +1737,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v4/storm-pass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * How a storm comes past a point.
+         * @description How the storm with that id on the storm map comes past someone who stays at the point.
+         *
+         *     Worked out from radar as you ask, from the storm's last half hour, and
+         *     said no finer than that supports: the time to five minutes and none more
+         *     than 20 minutes ahead, the distance in whole kilometres, a side from 3 km
+         *     on. A storm that merged into another is answered for that one. The
+         *     position is used for this answer and not kept. Ask when a storm is
+         *     selected, and at most every 30 seconds while it stays so. For someone
+         *     moving, and wherever this answers null or fails, work the pass out
+         *     yourself.
+         */
+        post: operations["post_storm_pass_v4_storm_pass_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1663,6 +1784,69 @@ export interface components {
          * @enum {string}
          */
         App: "meteocool" | "rainalarm";
+        /**
+         * ApproachingStorm
+         * @description The storm heading for a phone, as far as the radar supports saying it. Not an official warning.
+         */
+        ApproachingStorm: {
+            /**
+             * At
+             * @description When it arrives or comes closest, unix seconds, to five minutes; it may lie a few minutes back, when it is due any moment. Null more than 20 minutes ahead, and once the storm is here or past
+             */
+            at: number | null;
+            /**
+             * Away
+             * @description How far off its edge is by now, about, in km, the storm moved on since the radar saw it; 0 when it is overhead
+             */
+            away: number | null;
+            /**
+             * Hail
+             * @description Whether it carries hail; null where nobody looks for it, which is not no
+             */
+            hail: boolean | null;
+            headline: components["schemas"]["StormHeadline"];
+            /**
+             * Km
+             * @description How near it comes, about, in km; null when only the side can be told
+             */
+            km: number | null;
+            /**
+             * Observed
+             * @description When the radar saw what this is worked out from, unix seconds
+             */
+            observed: number;
+            /**
+             * Outcome
+             * @description How it ended; null while it goes on. `died`: the storm itself is gone.
+             */
+            outcome: ("passed" | "turned_away" | "died") | null;
+            /**
+             * Over
+             * @description Whether it is heading straight for the phone, or over it, rather than past it
+             */
+            over: boolean;
+            /**
+             * Phase
+             * @description `passing` is near and moving away
+             * @enum {string}
+             */
+            phase: "approaching" | "overhead" | "passing" | "ended";
+            /**
+             * Side
+             * @description The side of the phone it passes on, or is on while `passing`; null when none can be told
+             */
+            side: ("n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw") | null;
+            /**
+             * Strikes
+             * @description Lightning strikes within 10 km of the phone in the last ten minutes
+             */
+            strikes: number;
+            /**
+             * Top
+             * @description Its echo top, km above sea level; null where nobody measures it
+             */
+            top: number | null;
+        };
         /**
          * ArchiveCoverage
          * @description What the archive covers: the window of past steps a client may ask the timeline for.
@@ -2213,6 +2397,8 @@ export interface components {
              */
             until: number;
         };
+        /** @enum {string} */
+        Falling: "nothing" | "drizzle" | "rain" | "hail" | "snow";
         /**
          * FlashLayer
          * @description The newest vector tile set of satellite flashes, and every flash that has come since it was made.
@@ -2334,11 +2520,60 @@ export interface components {
          * @enum {string}
          */
         FrameSource: "observation" | "nowcast_phys";
+        /**
+         * GroundReportAnswer
+         * @description The radar's side of a report.
+         */
+        GroundReportAnswer: {
+            /** @description Null with `no_reading` */
+            radar: components["schemas"]["RadarReading"] | null;
+            /** @description How the two compare. `agrees`. `radar_wetter`: the radar sees more than was reported. `radar_drier`: it sees nothing there, or too little to count. `radar_nearby`: nothing there, but an echo within 3 km. `other_kind`: it sees something else falling. `strength_only`: it sees an echo and cannot say whether that is snow or hail. `no_reading`: no radar covers the place, or none has lately. A difference is not a mistake of the reporter's: rain can dry up below the beam, and a scan is minutes old. Treat a value you do not know as `no_reading`. */
+            verdict: components["schemas"]["Verdict"];
+        };
+        /**
+         * GroundReportRequest
+         * @description What is falling where the phone is.
+         */
+        GroundReportRequest: {
+            /**
+             * Accuracy
+             * @description How far off the position may be, in metres. One worse than a kilometre cannot be compared.
+             */
+            accuracy: number;
+            falling: components["schemas"]["Falling"];
+            /** @description The largest hailstones' diameter in millimetres, wanted with `hail` and refused with anything else. 5 stands for anything under a centimetre, 50 for five centimetres or more. */
+            hail_mm?: components["schemas"]["HailSize"] | null;
+            /**
+             * @description The language of the answer's `text`
+             * @default en
+             */
+            lang: components["schemas"]["Language"];
+            /**
+             * Lat
+             * @description EPSG:4326 latitude; not kept
+             */
+            lat: number;
+            /**
+             * Lon
+             * @description EPSG:4326 longitude; not kept
+             */
+            lon: number;
+        };
+        /**
+         * GroundReports
+         * @description What people reported in the last hour, by area.
+         */
+        GroundReports: {
+            /** Areas */
+            areas: components["schemas"]["ReportArea"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** @enum {integer} */
+        HailSize: 5 | 10 | 20 | 30 | 40 | 50;
         /**
          * Headline
          * @description What the rain at a place comes to, in words.
@@ -2370,7 +2605,7 @@ export interface components {
         };
         /**
          * IntensityWord
-         * @description What the rain alerts call a dBZ above `above`.
+         * @description What the rain alerts call a dBZ at or above `above`.
          */
         IntensityWord: {
             /** Above */
@@ -2541,6 +2776,12 @@ export interface components {
              * @default false
              */
             stormLog: boolean;
+            /**
+             * Stormproximity
+             * @description Whether the user wants to be told of a storm heading for the phone. Left out, it is off. Turning it off deletes what is kept of such a storm, and its Live Activity's tokens.
+             * @default false
+             */
+            stormProximity: boolean;
             /**
              * @description How the rain is alerted: `remind` again once the last was seen (the meteocool apps are alerted once a rain instead), `once` a rain, or `updating`, once and then replaced quietly as the forecast changes. A Live Activity is `/v3/mobile/live_activity`'s.
              * @default remind
@@ -2973,8 +3214,72 @@ export interface components {
              */
             words?: components["schemas"]["IntensityWord"][] | null;
         };
+        /**
+         * RadarReading
+         * @description What the radar reads where the report came from.
+         */
+        RadarReading: {
+            /**
+             * Dbz
+             * @description The echo's strength, dBZ; 0 where there is none. Under 7, below zero included, it is too weak to count as something falling
+             */
+            dbz: number;
+            /**
+             * Kind
+             * @description What the radar network says is falling; null where nothing says so, as where the echo is too weak or the network measures only its strength
+             */
+            kind: ("drizzle" | "rain" | "sleet" | "snow" | "graupel" | "hail") | null;
+            /**
+             * Measured At
+             * @description Unix seconds of the scan
+             */
+            measured_at: number;
+            /**
+             * Text
+             * @description How strong the echo is, in words, in the language asked for. Worded as rain unless `kind` is snow, and as hail from the strongest echoes where `kind` is hail or null; what falls is `kind`.
+             */
+            text: string;
+        };
         /** @description Also alert, once a rain, when rain at the threshold is this many km away in the run's first lead and not forecast to arrive within `ahead`: 0 for off, else 3 to 50. */
         Radius: number;
+        /**
+         * ReportArea
+         * @description An area people reported from, by its edges in degrees.
+         */
+        ReportArea: {
+            /**
+             * Answers
+             * @description The commonest first. An answer only one phone gave is left out
+             */
+            answers: components["schemas"]["ReportedAnswer"][];
+            /** East */
+            east: number;
+            /**
+             * Newest At
+             * @description Unix seconds of its newest report, to five minutes
+             */
+            newest_at: number;
+            /** North */
+            north: number;
+            /** South */
+            south: number;
+            /** West */
+            west: number;
+        };
+        /**
+         * ReportedAnswer
+         * @description What several people in an area said was falling.
+         */
+        ReportedAnswer: {
+            falling: components["schemas"]["Falling"];
+            /** @description A size at least two of them reached, in the steps a report gives it in; null but for hail */
+            hail_mm: components["schemas"]["HailSize"] | null;
+            /**
+             * Reports
+             * @description How many phones reported it, each counted once; never fewer than two
+             */
+            reports: number;
+        };
         Rings: number[][][];
         /**
          * RouteAdvice
@@ -3257,12 +3562,134 @@ export interface components {
             success: boolean;
         };
         /**
+         * StormActivityTokens
+         * @description What a phone can do with the Live Activity of a storm heading for it, which replaces what was stored.
+         */
+        StormActivityTokens: {
+            /**
+             * Activitytoken
+             * @description The running activity's update token, null when none runs
+             */
+            activityToken?: string | null;
+            /**
+             * Enabled
+             * @description Whether the user wants the Live Activity while a storm is heading for them
+             */
+            enabled: boolean;
+            /**
+             * Starttoken
+             * @description The push-to-start token of this activity's own type, null while `enabled` is false
+             */
+            startToken?: string | null;
+            /**
+             * Token
+             * @description The device's APNs token
+             */
+            token: string;
+        };
+        /**
+         * StormAnswer
+         * @description The storm heading for a phone, if there is one.
+         */
+        StormAnswer: {
+            /** @description Null when none is, and for a phone that did not ask to be told. One that ended is still here for ten minutes */
+            storm: components["schemas"]["ApproachingStorm"] | null;
+        };
+        /**
+         * StormHeadline
+         * @description The approach in words. The device fills in the time: `{at:arrival}` is the clock time of `times["arrival"]`.
+         */
+        StormHeadline: {
+            /**
+             * Detail
+             * @description Such as "Expected around {at:arrival}".
+             */
+            detail: string;
+            /**
+             * Times
+             * @description Unix seconds of each time the texts name
+             */
+            times: {
+                [key: string]: number;
+            };
+            /**
+             * Title
+             * @description Such as "Storm heading for you".
+             */
+            title: string;
+        };
+        /**
          * StormLog
          * @description A phone's storm log: the storms that passed it and its places, newest first.
          */
         StormLog: {
             /** Entries */
             entries: components["schemas"]["StormPassage"][];
+        };
+        /**
+         * StormPass
+         * @description How a storm comes past a point that stays, as far as the radar supports saying it. Not an official warning.
+         */
+        StormPass: {
+            /**
+             * At
+             * @description When it arrives or comes closest, unix seconds, to five minutes; it may lie a few minutes back, when it is due any moment. Null more than 20 minutes ahead, and once the storm is here or past
+             */
+            at: number | null;
+            /**
+             * Away
+             * @description How far off its edge is by now, about, in km, the storm moved on since the radar saw it; 0 when it is over the point
+             */
+            away: number;
+            /**
+             * Km
+             * @description How near it comes, about, in km; null when only the side can be told
+             */
+            km: number | null;
+            /**
+             * Observed
+             * @description When the radar saw what this is worked out from, unix seconds
+             */
+            observed: number;
+            /**
+             * Over
+             * @description Whether it is heading straight for the point, or over it, rather than past it
+             */
+            over: boolean;
+            /**
+             * Side
+             * @description The side of the point it passes on, or is on once it is past; null when none can be told
+             */
+            side: ("n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw") | null;
+        };
+        /**
+         * StormPassAnswer
+         * @description The pass of a storm, if anything can be said of it.
+         */
+        StormPassAnswer: {
+            /** @description Null when nothing can be said: a storm that is not known, has ended, does not move, has too few steps to tell where it is going, or comes closest more than an hour ahead. Work it out yourself then */
+            pass: components["schemas"]["StormPass"] | null;
+        };
+        /**
+         * StormPassRequest
+         * @description A storm on the map, and the point it is asked about.
+         */
+        StormPassRequest: {
+            /**
+             * Lat
+             * @description EPSG:4326 latitude; not kept
+             */
+            lat: number;
+            /**
+             * Lon
+             * @description EPSG:4326 longitude; not kept
+             */
+            lon: number;
+            /**
+             * Storm
+             * @description The storm's id, as the storm map has it
+             */
+            storm: string;
         };
         /**
          * StormPassage
@@ -3558,6 +3985,8 @@ export interface components {
             /** Upstream Time */
             upstream_time: number;
         };
+        /** @enum {string} */
+        Verdict: "agrees" | "radar_wetter" | "radar_drier" | "radar_nearby" | "other_kind" | "strength_only" | "no_reading";
         /**
          * VolumesRefresh
          * @description A nudge that one composite scan's radar volumes have been built.
@@ -4022,6 +4451,20 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Too many new tokens were checked: try again after `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The push provider could not check a new token: try again after `Retry-After`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     forecast_v3_mobile_forecast_get: {
@@ -4140,6 +4583,13 @@ export interface operations {
                     "application/json": components["schemas"]["StatusResponse"];
                 };
             };
+            /** @description A token the push provider says is dead. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4148,6 +4598,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Too many new tokens were checked: try again after `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The push provider could not check a new token: try again after `Retry-After`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -4222,6 +4686,20 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Too many new tokens were checked: try again after `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The push provider could not check a new token: try again after `Retry-After`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     route_forecast_v3_mobile_route_post: {
@@ -4278,6 +4756,85 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_storm_v3_mobile_storm_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The app's push token: its APNs device token in hex, or its FCM token */
+                "x-push-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StormAnswer"];
+                };
+            };
+            /** @description No push token in `X-Push-Token`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_storm_activity_v3_mobile_storm_activity_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StormActivityTokens"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusResponse"];
+                };
+            };
+            /** @description No push client has this token; register first. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -5269,6 +5826,90 @@ export interface operations {
             };
         };
     };
+    get_ground_reports_v4_ground_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroundReports"];
+                };
+            };
+            /** @description There are no ground reports on this server. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_ground_report_v4_ground_reports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The app's push token: its APNs device token in hex, or its FCM token. */
+                "x-push-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroundReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroundReportAnswer"];
+                };
+            };
+            /** @description No push token in `X-Push-Token`, or one its provider does not deliver to. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description There are no ground reports on this server. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The token's quota, or the checks of new tokens, ran out: try again after `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_storm_log_v4_storm_log_get: {
         parameters: {
             query?: {
@@ -5347,6 +5988,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    post_storm_pass_v4_storm_pass_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StormPassRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StormPassAnswer"];
+                };
+            };
+            /** @description This server does not foresee storms. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many from this address: try again after `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

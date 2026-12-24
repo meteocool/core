@@ -20,6 +20,155 @@
         "title": "App",
         "type": "string"
       },
+      "ApproachingStorm": {
+        "description": "The storm heading for a phone, as far as the radar supports saying it. Not an official warning.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it arrives or comes closest, unix seconds, to five minutes; it may lie a few minutes back, when it is due any moment. Null more than 20 minutes ahead, and once the storm is here or past",
+            "title": "At"
+          },
+          "away": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far off its edge is by now, about, in km, the storm moved on since the radar saw it; 0 when it is overhead",
+            "title": "Away"
+          },
+          "hail": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether it carries hail; null where nobody looks for it, which is not no",
+            "title": "Hail"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/StormHeadline"
+          },
+          "km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How near it comes, about, in km; null when only the side can be told",
+            "title": "Km"
+          },
+          "observed": {
+            "description": "When the radar saw what this is worked out from, unix seconds",
+            "title": "Observed",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "passed",
+                  "turned_away",
+                  "died"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it ended; null while it goes on. `died`: the storm itself is gone.",
+            "title": "Outcome"
+          },
+          "over": {
+            "description": "Whether it is heading straight for the phone, or over it, rather than past it",
+            "title": "Over",
+            "type": "boolean"
+          },
+          "phase": {
+            "description": "`passing` is near and moving away",
+            "enum": [
+              "approaching",
+              "overhead",
+              "passing",
+              "ended"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "n",
+                  "ne",
+                  "e",
+                  "se",
+                  "s",
+                  "sw",
+                  "w",
+                  "nw"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side of the phone it passes on, or is on while `passing`; null when none can be told",
+            "title": "Side"
+          },
+          "strikes": {
+            "description": "Lightning strikes within 10 km of the phone in the last ten minutes",
+            "title": "Strikes",
+            "type": "integer"
+          },
+          "top": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its echo top, km above sea level; null where nobody measures it",
+            "title": "Top"
+          }
+        },
+        "required": [
+          "phase",
+          "outcome",
+          "at",
+          "over",
+          "away",
+          "km",
+          "side",
+          "top",
+          "hail",
+          "strikes",
+          "observed",
+          "headline"
+        ],
+        "title": "ApproachingStorm",
+        "type": "object"
+      },
       "ArchiveCoverage": {
         "description": "What the archive covers: the window of past steps a client may ask the timeline for.",
         "properties": {
@@ -581,6 +730,7 @@
           "token": {
             "maxLength": 192,
             "minLength": 32,
+            "pattern": "^[A-Za-z0-9_:\\-]+$",
             "title": "Token",
             "type": "string"
           }
@@ -834,6 +984,7 @@
           "token": {
             "maxLength": 192,
             "minLength": 32,
+            "pattern": "^[A-Za-z0-9_:\\-]+$",
             "title": "Token",
             "type": "string"
           },
@@ -929,6 +1080,16 @@
         ],
         "title": "DepartureWindow",
         "type": "object"
+      },
+      "Falling": {
+        "enum": [
+          "nothing",
+          "drizzle",
+          "rain",
+          "hail",
+          "snow"
+        ],
+        "type": "string"
       },
       "FlashLayer": {
         "description": "The newest vector tile set of satellite flashes, and every flash that has come since it was made.\n\nA client draws both: together they hold each flash of the last hour once.",
@@ -1102,6 +1263,103 @@
         "title": "FrameSource",
         "type": "string"
       },
+      "GroundReportAnswer": {
+        "description": "The radar's side of a report.",
+        "properties": {
+          "radar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RadarReading"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null with `no_reading`"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict",
+            "description": "How the two compare. `agrees`. `radar_wetter`: the radar sees more than was reported. `radar_drier`: it sees nothing there, or too little to count. `radar_nearby`: nothing there, but an echo within 3 km. `other_kind`: it sees something else falling. `strength_only`: it sees an echo and cannot say whether that is snow or hail. `no_reading`: no radar covers the place, or none has lately. A difference is not a mistake of the reporter's: rain can dry up below the beam, and a scan is minutes old. Treat a value you do not know as `no_reading`."
+          }
+        },
+        "required": [
+          "verdict",
+          "radar"
+        ],
+        "title": "GroundReportAnswer",
+        "type": "object"
+      },
+      "GroundReportRequest": {
+        "additionalProperties": false,
+        "description": "What is falling where the phone is.",
+        "properties": {
+          "accuracy": {
+            "description": "How far off the position may be, in metres. One worse than a kilometre cannot be compared.",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Accuracy",
+            "type": "number"
+          },
+          "falling": {
+            "$ref": "#/components/schemas/Falling"
+          },
+          "hail_mm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HailSize"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The largest hailstones' diameter in millimetres, wanted with `hail` and refused with anything else. 5 stands for anything under a centimetre, 50 for five centimetres or more."
+          },
+          "lang": {
+            "$ref": "#/components/schemas/Language",
+            "default": "en",
+            "description": "The language of the answer's `text`"
+          },
+          "lat": {
+            "description": "EPSG:4326 latitude; not kept",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "description": "EPSG:4326 longitude; not kept",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "accuracy",
+          "falling"
+        ],
+        "title": "GroundReportRequest",
+        "type": "object"
+      },
+      "GroundReports": {
+        "description": "What people reported in the last hour, by area.",
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/ReportArea"
+            },
+            "title": "Areas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "areas"
+        ],
+        "title": "GroundReports",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1114,6 +1372,17 @@
         },
         "title": "HTTPValidationError",
         "type": "object"
+      },
+      "HailSize": {
+        "enum": [
+          5,
+          10,
+          20,
+          30,
+          40,
+          50
+        ],
+        "type": "integer"
       },
       "Headline": {
         "description": "What the rain at a place comes to, in words.\n\nThe device fills in the times, which it knows how to show: `{at:name}` in a\ntext is a clock time, `{in:name}` a countdown, each `times[name]` in unix\nseconds.",
@@ -1165,7 +1434,7 @@
         "type": "object"
       },
       "IntensityWord": {
-        "description": "What the rain alerts call a dBZ above `above`.",
+        "description": "What the rain alerts call a dBZ at or above `above`.",
         "properties": {
           "above": {
             "title": "Above",
@@ -1364,7 +1633,8 @@
           "token": {
             "description": "The device's APNs token",
             "maxLength": 192,
-            "minLength": 32,
+            "minLength": 64,
+            "pattern": "^[0-9a-fA-F]+$",
             "title": "Token",
             "type": "string"
           }
@@ -1500,6 +1770,12 @@
             "title": "Stormlog",
             "type": "boolean"
           },
+          "stormProximity": {
+            "default": false,
+            "description": "Whether the user wants to be told of a storm heading for the phone. Left out, it is off. Turning it off deletes what is kept of such a storm, and its Live Activity's tokens.",
+            "title": "Stormproximity",
+            "type": "boolean"
+          },
           "style": {
             "$ref": "#/components/schemas/AlertStyle",
             "default": "remind",
@@ -1514,6 +1790,7 @@
           "token": {
             "maxLength": 192,
             "minLength": 32,
+            "pattern": "^[A-Za-z0-9_:\\-]+$",
             "title": "Token",
             "type": "string"
           },
@@ -1926,6 +2203,7 @@
           "token": {
             "maxLength": 192,
             "minLength": 32,
+            "pattern": "^[A-Za-z0-9_:\\-]+$",
             "title": "Token",
             "type": "string"
           },
@@ -2308,11 +2586,134 @@
         "title": "RadarFrames",
         "type": "object"
       },
+      "RadarReading": {
+        "description": "What the radar reads where the report came from.",
+        "properties": {
+          "dbz": {
+            "description": "The echo's strength, dBZ; 0 where there is none. Under 7, below zero included, it is too weak to count as something falling",
+            "title": "Dbz",
+            "type": "number"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "drizzle",
+                  "rain",
+                  "sleet",
+                  "snow",
+                  "graupel",
+                  "hail"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the radar network says is falling; null where nothing says so, as where the echo is too weak or the network measures only its strength",
+            "title": "Kind"
+          },
+          "measured_at": {
+            "description": "Unix seconds of the scan",
+            "title": "Measured At",
+            "type": "integer"
+          },
+          "text": {
+            "description": "How strong the echo is, in words, in the language asked for. Worded as rain unless `kind` is snow, and as hail from the strongest echoes where `kind` is hail or null; what falls is `kind`.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dbz",
+          "text",
+          "kind",
+          "measured_at"
+        ],
+        "title": "RadarReading",
+        "type": "object"
+      },
       "Radius": {
         "description": "Also alert, once a rain, when rain at the threshold is this many km away in the run's first lead and not forecast to arrive within `ahead`: 0 for off, else 3 to 50.",
         "maximum": 50.0,
         "minimum": 0.0,
         "type": "integer"
+      },
+      "ReportArea": {
+        "description": "An area people reported from, by its edges in degrees.",
+        "properties": {
+          "answers": {
+            "description": "The commonest first. An answer only one phone gave is left out",
+            "items": {
+              "$ref": "#/components/schemas/ReportedAnswer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "east": {
+            "title": "East",
+            "type": "number"
+          },
+          "newest_at": {
+            "description": "Unix seconds of its newest report, to five minutes",
+            "title": "Newest At",
+            "type": "integer"
+          },
+          "north": {
+            "title": "North",
+            "type": "number"
+          },
+          "south": {
+            "title": "South",
+            "type": "number"
+          },
+          "west": {
+            "title": "West",
+            "type": "number"
+          }
+        },
+        "required": [
+          "south",
+          "west",
+          "north",
+          "east",
+          "newest_at",
+          "answers"
+        ],
+        "title": "ReportArea",
+        "type": "object"
+      },
+      "ReportedAnswer": {
+        "description": "What several people in an area said was falling.",
+        "properties": {
+          "falling": {
+            "$ref": "#/components/schemas/Falling"
+          },
+          "hail_mm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HailSize"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A size at least two of them reached, in the steps a report gives it in; null but for hail"
+          },
+          "reports": {
+            "description": "How many phones reported it, each counted once; never fewer than two",
+            "title": "Reports",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "falling",
+          "reports",
+          "hail_mm"
+        ],
+        "title": "ReportedAnswer",
+        "type": "object"
       },
       "Rings": {
         "items": {
@@ -2813,6 +3214,109 @@
         "title": "StatusResponse",
         "type": "object"
       },
+      "StormActivityTokens": {
+        "description": "What a phone can do with the Live Activity of a storm heading for it, which replaces what was stored.",
+        "properties": {
+          "activityToken": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "pattern": "^[0-9a-fA-F]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The running activity's update token, null when none runs",
+            "title": "Activitytoken"
+          },
+          "enabled": {
+            "description": "Whether the user wants the Live Activity while a storm is heading for them",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "startToken": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "pattern": "^[0-9a-fA-F]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The push-to-start token of this activity's own type, null while `enabled` is false",
+            "title": "Starttoken"
+          },
+          "token": {
+            "description": "The device's APNs token",
+            "maxLength": 192,
+            "minLength": 64,
+            "pattern": "^[0-9a-fA-F]+$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "enabled"
+        ],
+        "title": "StormActivityTokens",
+        "type": "object"
+      },
+      "StormAnswer": {
+        "description": "The storm heading for a phone, if there is one.",
+        "properties": {
+          "storm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApproachingStorm"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when none is, and for a phone that did not ask to be told. One that ended is still here for ten minutes"
+          }
+        },
+        "required": [
+          "storm"
+        ],
+        "title": "StormAnswer",
+        "type": "object"
+      },
+      "StormHeadline": {
+        "description": "The approach in words. The device fills in the time: `{at:arrival}` is the clock time of `times[\"arrival\"]`.",
+        "properties": {
+          "detail": {
+            "description": "Such as \"Expected around {at:arrival}\".",
+            "title": "Detail",
+            "type": "string"
+          },
+          "times": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Unix seconds of each time the texts name",
+            "title": "Times",
+            "type": "object"
+          },
+          "title": {
+            "description": "Such as \"Storm heading for you\".",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "detail",
+          "times"
+        ],
+        "title": "StormHeadline",
+        "type": "object"
+      },
       "StormLog": {
         "description": "A phone's storm log: the storms that passed it and its places, newest first.",
         "properties": {
@@ -2828,6 +3332,138 @@
           "entries"
         ],
         "title": "StormLog",
+        "type": "object"
+      },
+      "StormPass": {
+        "description": "How a storm comes past a point that stays, as far as the radar supports saying it. Not an official warning.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it arrives or comes closest, unix seconds, to five minutes; it may lie a few minutes back, when it is due any moment. Null more than 20 minutes ahead, and once the storm is here or past",
+            "title": "At"
+          },
+          "away": {
+            "description": "How far off its edge is by now, about, in km, the storm moved on since the radar saw it; 0 when it is over the point",
+            "title": "Away",
+            "type": "integer"
+          },
+          "km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How near it comes, about, in km; null when only the side can be told",
+            "title": "Km"
+          },
+          "observed": {
+            "description": "When the radar saw what this is worked out from, unix seconds",
+            "title": "Observed",
+            "type": "integer"
+          },
+          "over": {
+            "description": "Whether it is heading straight for the point, or over it, rather than past it",
+            "title": "Over",
+            "type": "boolean"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "n",
+                  "ne",
+                  "e",
+                  "se",
+                  "s",
+                  "sw",
+                  "w",
+                  "nw"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side of the point it passes on, or is on once it is past; null when none can be told",
+            "title": "Side"
+          }
+        },
+        "required": [
+          "at",
+          "over",
+          "away",
+          "km",
+          "side",
+          "observed"
+        ],
+        "title": "StormPass",
+        "type": "object"
+      },
+      "StormPassAnswer": {
+        "description": "The pass of a storm, if anything can be said of it.",
+        "properties": {
+          "pass": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StormPass"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nothing can be said: a storm that is not known, has ended, does not move, has too few steps to tell where it is going, or comes closest more than an hour ahead. Work it out yourself then"
+          }
+        },
+        "required": [
+          "pass"
+        ],
+        "title": "StormPassAnswer",
+        "type": "object"
+      },
+      "StormPassRequest": {
+        "additionalProperties": false,
+        "description": "A storm on the map, and the point it is asked about.",
+        "properties": {
+          "lat": {
+            "description": "EPSG:4326 latitude; not kept",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "description": "EPSG:4326 longitude; not kept",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          },
+          "storm": {
+            "description": "The storm's id, as the storm map has it",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[0-9A-Za-z_-]+$",
+            "title": "Storm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "storm",
+          "lat",
+          "lon"
+        ],
+        "title": "StormPassRequest",
         "type": "object"
       },
       "StormPassage": {
@@ -3241,6 +3877,7 @@
           "token": {
             "maxLength": 192,
             "minLength": 32,
+            "pattern": "^[A-Za-z0-9_:\\-]+$",
             "title": "Token",
             "type": "string"
           }
@@ -3344,6 +3981,18 @@
         ],
         "title": "VectorOverlay",
         "type": "object"
+      },
+      "Verdict": {
+        "enum": [
+          "agrees",
+          "radar_wetter",
+          "radar_drier",
+          "radar_nearby",
+          "other_kind",
+          "strength_only",
+          "no_reading"
+        ],
+        "type": "string"
       },
       "VolumesRefresh": {
         "description": "A nudge that one composite scan's radar volumes have been built.\n\nDeliberately not a third `cells`, though `/cells/volumes` serves them: that\nevent has the frontend refetch the flat map's tracks and the 3D map's cells\ntoo, and the volumes do not follow KONRAD3D. They are built from the DMAX\ncomposite and land tens of seconds after `data` announced the same scan's\ncells -- and a scan in which KONRAD3D warned about nothing can still have\nsome. Clients refetch `/cells/volumes`.",
@@ -3972,6 +4621,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many new tokens were checked: try again after `Retry-After`."
+          },
+          "503": {
+            "description": "The push provider could not check a new token: try again after `Retry-After`."
           }
         },
         "summary": "Replace the commutes a phone wants checked for rain.",
@@ -4103,7 +4758,7 @@
     },
     "/v3/mobile/live_activity": {
       "post": {
-        "description": "Replace what is stored of a registered phone's rain Live Activity.\n\nIts own route rather than fields on `/location`, whose model forbids\nunknown fields. `la_started` is left alone while the activity stays on:\na phone that swiped this rain's activity away sends no activity token,\nand must not be sent another start for the same rain. Switching it on\nasks for one, so it is forgotten then.\n\nA phone that can start an activity now and could not before is decided\nfor at once: rain already due starts it without waiting for the next run.\n\nThe activity is the phone's own location's, or with `place` one of its\nsaved places' (Better Rain Alarm), each its own, started with that place\nin its attributes. A place's is started by the next run, not at once.",
+        "description": "Replace what is stored of a registered phone's rain Live Activity.\n\nIts own route rather than fields on `/location`, whose model forbids\nunknown fields. `la_started` is left alone while the activity stays on:\na phone that swiped this rain's activity away sends no activity token,\nand must not be sent another start for the same rain. Switching it on\nasks for one, so it is forgotten then.\n\nA phone that can start an activity now and could not before is decided\nfor at once: rain already due starts it without waiting for the next run.\nSwitched on over and over, it waits for the next run after all.\n\nThe activity is the phone's own location's, or with `place` one of its\nsaved places' (Better Rain Alarm), each its own, started with that place\nin its attributes. A place's is started by the next run, not at once.",
         "operationId": "post_live_activity_v3_mobile_live_activity_post",
         "requestBody": {
           "content": {
@@ -4148,7 +4803,7 @@
     },
     "/v3/mobile/location": {
       "delete": {
-        "description": "Remove a phone's own location and its storm log, its places' entries included.\n\nIts places and commutes stay (`PUT` them empty to forget them).\n\n404 only for a token with no registration at all.",
+        "description": "Remove a phone's own location, any storm heading for it, and its storm log, its places' entries included.\n\nIts places and commutes stay (`PUT` them empty to forget them).\n\n404 only for a token with no registration at all.",
         "operationId": "unregister_v3_mobile_location_delete",
         "requestBody": {
           "content": {
@@ -4188,7 +4843,7 @@
         ]
       },
       "post": {
-        "description": "Upsert a phone's own location and its notification preferences; its places are left alone.\n\n`stormLog` turns the phone's storm log on or off, for its location and its\nplaces. Turning it off, or a registration without it, deletes the log.",
+        "description": "Upsert a phone's own location and its notification preferences; its places are left alone.\n\n`stormLog` turns the phone's storm log on or off, for its location and its\nplaces. Turning it off, or a registration without it, deletes the log.\n`stormProximity` does the same for a storm heading for the phone.",
         "operationId": "post_location_v3_mobile_location_post",
         "requestBody": {
           "content": {
@@ -4211,6 +4866,9 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "description": "A token the push provider says is dead."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4220,6 +4878,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many new tokens were checked: try again after `Retry-After`."
+          },
+          "503": {
+            "description": "The push provider could not check a new token: try again after `Retry-After`."
           }
         },
         "summary": "Register or refresh a push client.",
@@ -4265,6 +4929,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many new tokens were checked: try again after `Retry-After`."
+          },
+          "503": {
+            "description": "The push provider could not check a new token: try again after `Retry-After`."
           }
         },
         "summary": "Replace the places a phone wants alerts for.",
@@ -4339,6 +5009,109 @@
           }
         },
         "summary": "The rain along a trip, for each time to leave.",
+        "tags": [
+          "mobile"
+        ]
+      }
+    },
+    "/v3/mobile/storm": {
+      "get": {
+        "description": "The tracked storm on its way to the phone's registered location, or over it, worked out from radar as you ask.\n\nNull when there is none, for a token that is not registered, and for a\nphone whose registration does not have `stormProximity` on. A storm that\npassed, turned away or faded is still answered for ten minutes, with how\nit ended. Ask every 30 seconds or so while the app is open. The token is\ntaken from the header alone.",
+        "operationId": "get_storm_v3_mobile_storm_get",
+        "parameters": [
+          {
+            "description": "The app's push token: its APNs device token in hex, or its FCM token",
+            "in": "header",
+            "name": "x-push-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 192,
+                  "minLength": 32,
+                  "pattern": "^[A-Za-z0-9_:\\-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The app's push token: its APNs device token in hex, or its FCM token",
+              "title": "X-Push-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StormAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "No push token in `X-Push-Token`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The storm heading for a phone.",
+        "tags": [
+          "mobile"
+        ]
+      }
+    },
+    "/v3/mobile/storm_activity": {
+      "post": {
+        "description": "Replace what is stored of the Live Activity of a storm heading for a registered phone.\n\nIts own tokens, apart from the rain's: iOS issues them per activity type.\nWhile the activity runs the rain's gives way to it, so report\n`activityToken` as soon as it is there, and null once it is gone. One\nreported when no storm is heading for the phone is ended.",
+        "operationId": "post_storm_activity_v3_mobile_storm_activity_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StormActivityTokens"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No push client has this token; register first."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Store the tokens of a phone's storm Live Activity.",
         "tags": [
           "mobile"
         ]
@@ -4868,7 +5641,7 @@
     },
     "/v3/radar/france": {
       "get": {
-        "description": "The newest French reflectivity composite -- one frame, not a timeseries.\n\nMeteo-France's twenty-three radars, composited by meteocool from their\nlowest tilts; see `/switzerland` for why this is a route of its own.",
+        "description": "The newest French reflectivity composite -- one frame, not a timeseries.\n\nMeteo-France's twenty-five radars, composited by meteocool from their\nlowest tilts; see `/switzerland` for why this is a route of its own.",
         "operationId": "france_v3_radar_france_get",
         "responses": {
           "200": {
@@ -5675,6 +6448,100 @@
         ]
       }
     },
+    "/v4/ground-reports": {
+      "get": {
+        "description": "Every area enough people reported from in the last hour, wherever it is.\n\nAn area is 0.1\u00b0 a side, or 0.2\u00b0 or 0.4\u00b0 where fewer reported. It is here\nonce three phones in it reported and two gave the same answer. Draw it\nas an area: where in it anyone was is not known. A phone's report is in\none area only, so an area may lie inside a larger one that counts others.\nThe answer changes every five minutes, not with every report.",
+        "operationId": "get_ground_reports_v4_ground_reports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroundReports"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "There are no ground reports on this server."
+          }
+        },
+        "summary": "What people report is falling, by area.",
+        "tags": [
+          "ground reports"
+        ]
+      },
+      "post": {
+        "description": "Report what is falling where the phone is; the answer is the radar's reading there.\n\nThe position is used to read the radar and is not kept. For an hour the\nreport may count towards the areas `GET` returns, a phone's newest in\nplace of its last; not every report is shown. A second report within five\nminutes corrects the first. Where a radar reads the area, what was\nreported is also kept for about 13 months to check the radar against,\neven where the answer here is `no_reading`: with the 0.1\u00b0 cell and the\nhour it came from and a coarse form of what the radar read, without the\ntime, the position or anything that says who sent it.",
+        "operationId": "post_ground_report_v4_ground_reports_post",
+        "parameters": [
+          {
+            "description": "The app's push token: its APNs device token in hex, or its FCM token.",
+            "in": "header",
+            "name": "x-push-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The app's push token: its APNs device token in hex, or its FCM token.",
+              "title": "X-Push-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroundReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroundReportAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No push token in `X-Push-Token`, or one its provider does not deliver to."
+          },
+          "404": {
+            "description": "There are no ground reports on this server."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "The token's quota, or the checks of new tokens, ran out: try again after `Retry-After`."
+          }
+        },
+        "summary": "Say what is falling here, and see what the radar reads.",
+        "tags": [
+          "ground reports"
+        ]
+      }
+    },
     "/v4/storm-log": {
       "delete": {
         "description": "Delete every entry of the phone's storm log, its places' included.\n\nStorms that pass later are logged again while it is on.",
@@ -5690,6 +6557,7 @@
                 {
                   "maxLength": 192,
                   "minLength": 32,
+                  "pattern": "^[A-Za-z0-9_:\\-]+$",
                   "type": "string"
                 },
                 {
@@ -5759,6 +6627,7 @@
                 {
                   "maxLength": 192,
                   "minLength": 32,
+                  "pattern": "^[A-Za-z0-9_:\\-]+$",
                   "type": "string"
                 },
                 {
@@ -5798,6 +6667,54 @@
         "summary": "A phone's storm log, newest first.",
         "tags": [
           "storm log"
+        ]
+      }
+    },
+    "/v4/storm-pass": {
+      "post": {
+        "description": "How the storm with that id on the storm map comes past someone who stays at the point.\n\nWorked out from radar as you ask, from the storm's last half hour, and\nsaid no finer than that supports: the time to five minutes and none more\nthan 20 minutes ahead, the distance in whole kilometres, a side from 3 km\non. A storm that merged into another is answered for that one. The\nposition is used for this answer and not kept. Ask when a storm is\nselected, and at most every 30 seconds while it stays so. For someone\nmoving, and wherever this answers null or fails, work the pass out\nyourself.",
+        "operationId": "post_storm_pass_v4_storm_pass_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StormPassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StormPassAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "This server does not foresee storms."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many from this address: try again after `Retry-After`."
+          }
+        },
+        "summary": "How a storm comes past a point.",
+        "tags": [
+          "storms"
         ]
       }
     }
