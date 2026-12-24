@@ -413,6 +413,7 @@
       "speed": "bevægelse",
       "gust": "vindstød",
       "lightning": "lyn",
+      "flashes": "lyn kl. {time}",
       "area": "areal",
       "area_above": "areal >{dbz} dBZ",
       "system": "system",

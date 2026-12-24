@@ -25,7 +25,7 @@
  *   rain only.
  * - `satelliteLightning`: the satellites' lightning flashes over the radar
  *   map, from the storm key's switch. Without it they are not drawn, whatever
- *   the setting says.
+ *   the setting says. A storm's panel has its flashes a minute with it.
  */
 const offered = (value: string | undefined) => value === "1";
 

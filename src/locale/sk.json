@@ -413,6 +413,7 @@
       "speed": "pohyb",
       "gust": "nárazy vetra",
       "lightning": "blesky",
+      "flashes": "blesky o {time}",
       "area": "plocha",
       "area_above": "plocha >{dbz} dBZ",
       "system": "systém",

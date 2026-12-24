@@ -1928,6 +1928,8 @@ export interface components {
          * @description One storm and the tracks it is made of.
          */
         StormDetail: {
+            /** @description Its lightning flashes minute by minute, up to a day of them; null where none of it is known */
+            flashes?: components["schemas"]["StormFlashes"] | null;
             /**
              * Konrad3D
              * @description Its KONRAD3D tracks, as /cells/tracks
@@ -1957,6 +1959,23 @@ export interface components {
             type: "Feature";
         };
         /**
+         * StormFlashes
+         * @description The lightning flashes weather satellites saw in a storm, minute by minute.
+         */
+        StormFlashes: {
+            /**
+             * Minutes
+             * @description How many flashes began in each minute from `since` on. Null for a minute that is not known; nothing is known of the time after the last. Never read either as no lightning
+             */
+            minutes: (number | null)[];
+            /**
+             * Since
+             * Format: date-time
+             * @description The start of the first minute in `minutes`
+             */
+            since: string;
+        };
+        /**
          * StormProperties
          * @description A storm's current state, and the tracks it is made of.
          */
@@ -1974,6 +1993,16 @@ export interface components {
              * @default true
              */
             drawn: boolean;
+            /**
+             * Flash Rate
+             * @description Lightning flashes a minute that weather satellites saw in the storm: the mean of the five minutes up to `flash_rate_at`, or of those of them that are known, three at least. Flashes in the clouds and to the ground alike, each counted for one storm. Null where it is not known, which is not the same as no lightning. A satellite misses some flashes, more of them by day, and places the others to some ten kilometres, so 0 means that none was placed in this storm, not that there was no lightning
+             */
+            flash_rate?: number | null;
+            /**
+             * Flash Rate At
+             * @description The time `flash_rate` is known up to. It is minutes behind `last_seen` over Europe; nothing is known of the storm's flashes after it. Null while `flash_rate` is
+             */
+            flash_rate_at?: string | null;
             /**
              * Group
              * @description The id of the group it belongs to: the storms a viewer sees as one thing. See `/storms/groups`

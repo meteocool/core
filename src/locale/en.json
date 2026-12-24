@@ -1226,6 +1226,7 @@
       "speed": "motion",
       "gust": "gusts",
       "lightning": "lightning",
+      "flashes": "flashes at {time}",
       "area": "area",
       "area_above": "area >{dbz} dBZ",
       "system": "system",

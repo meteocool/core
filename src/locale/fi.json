@@ -413,6 +413,7 @@
       "speed": "liike",
       "gust": "puuskat",
       "lightning": "salamat",
+      "flashes": "salamat klo {time}",
       "area": "pinta-ala",
       "area_above": "pinta-ala >{dbz} dBZ",
       "system": "järjestelmä",

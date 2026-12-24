@@ -413,6 +413,7 @@
       "speed": "spostamento",
       "gust": "raffiche",
       "lightning": "fulmini",
+      "flashes": "fulmini alle {time}",
       "area": "area",
       "area_above": "area >{dbz} dBZ",
       "system": "sistema",

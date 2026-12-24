@@ -413,6 +413,7 @@
       "speed": "movimiento",
       "gust": "rachas",
       "lightning": "rayos",
+      "flashes": "rayos a las {time}",
       "area": "área",
       "area_above": "área >{dbz} dBZ",
       "system": "sistema",

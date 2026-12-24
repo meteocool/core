@@ -413,6 +413,7 @@
       "speed": "hreyfing",
       "gust": "hviður",
       "lightning": "eldingar",
+      "flashes": "eldingar {time}",
       "area": "flatarmál",
       "area_above": "svæði >{dbz} dBZ",
       "system": "kerfi",

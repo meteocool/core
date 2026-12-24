@@ -413,6 +413,7 @@
       "speed": "déplacement",
       "gust": "rafales",
       "lightning": "foudre",
+      "flashes": "éclairs à {time}",
       "area": "surface",
       "area_above": "surface >{dbz} dBZ",
       "system": "système",

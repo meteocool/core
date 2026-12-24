@@ -2929,6 +2929,17 @@
       "StormDetail": {
         "description": "One storm and the tracks it is made of.",
         "properties": {
+          "flashes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StormFlashes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its lightning flashes minute by minute, up to a day of them; null where none of it is known"
+          },
           "konrad3d": {
             "description": "Its KONRAD3D tracks, as /cells/tracks",
             "items": {
@@ -2983,6 +2994,38 @@
         "title": "StormFeature",
         "type": "object"
       },
+      "StormFlashes": {
+        "description": "The lightning flashes weather satellites saw in a storm, minute by minute.",
+        "properties": {
+          "minutes": {
+            "description": "How many flashes began in each minute from `since` on. Null for a minute that is not known; nothing is known of the time after the last. Never read either as no lightning",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Minutes",
+            "type": "array"
+          },
+          "since": {
+            "description": "The start of the first minute in `minutes`",
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "minutes"
+        ],
+        "title": "StormFlashes",
+        "type": "object"
+      },
       "StormProperties": {
         "description": "A storm's current state, and the tracks it is made of.",
         "properties": {
@@ -3000,6 +3043,32 @@
             "description": "Whether a map draws the storm. Always true for a notable storm. A storm that is not notable is drawn once its rating is high enough, and stays drawn until its rating falls well below that, so it does not blink on and off; a notable storm that loses its mark stays drawn the same way. A client that leaves out the storms for which this is false shows far fewer quiet dots. Every storm is still listed and still belongs to its group",
             "title": "Drawn",
             "type": "boolean"
+          },
+          "flash_rate": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lightning flashes a minute that weather satellites saw in the storm: the mean of the five minutes up to `flash_rate_at`, or of those of them that are known, three at least. Flashes in the clouds and to the ground alike, each counted for one storm. Null where it is not known, which is not the same as no lightning. A satellite misses some flashes, more of them by day, and places the others to some ten kilometres, so 0 means that none was placed in this storm, not that there was no lightning",
+            "title": "Flash Rate"
+          },
+          "flash_rate_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The time `flash_rate` is known up to. It is minutes behind `last_seen` over Europe; nothing is known of the storm's flashes after it. Null while `flash_rate` is",
+            "title": "Flash Rate At"
           },
           "group": {
             "anyOf": [

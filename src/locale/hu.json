@@ -413,6 +413,7 @@
       "speed": "mozgás",
       "gust": "széllökés",
       "lightning": "villámok",
+      "flashes": "villámok {time}",
       "area": "terület",
       "area_above": "terület >{dbz} dBZ",
       "system": "rendszer",

@@ -413,6 +413,7 @@
       "speed": "verplaatsing",
       "gust": "windstoten",
       "lightning": "bliksem",
+      "flashes": "flitsen om {time}",
       "area": "oppervlakte",
       "area_above": "oppervlakte >{dbz} dBZ",
       "system": "systeem",

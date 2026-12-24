@@ -413,6 +413,7 @@
       "speed": "kretanje",
       "gust": "udari vjetra",
       "lightning": "munje",
+      "flashes": "munje u {time}",
       "area": "površina",
       "area_above": "površina >{dbz} dBZ",
       "system": "sustav",

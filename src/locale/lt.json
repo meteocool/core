@@ -413,6 +413,7 @@
       "speed": "judėjimas",
       "gust": "gūsiai",
       "lightning": "žaibai",
+      "flashes": "žaibai {time}",
       "area": "plotas",
       "area_above": "plotas >{dbz} dBZ",
       "system": "sistema",

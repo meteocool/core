@@ -413,6 +413,7 @@
       "speed": "liikumine",
       "gust": "puhangud",
       "lightning": "välk",
+      "flashes": "välgud kell {time}",
       "area": "pindala",
       "area_above": "pindala >{dbz} dBZ",
       "system": "süsteem",

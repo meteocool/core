@@ -413,6 +413,7 @@
       "speed": "ruch",
       "gust": "porywy wiatru",
       "lightning": "wyładowania",
+      "flashes": "błyskawice {time}",
       "area": "powierzchnia",
       "area_above": "powierzchnia >{dbz} dBZ",
       "system": "układ",

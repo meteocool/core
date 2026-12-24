@@ -413,6 +413,7 @@
       "speed": "deplasare",
       "gust": "rafale",
       "lightning": "fulgere",
+      "flashes": "fulgere la {time}",
       "area": "suprafață",
       "area_above": "suprafață >{dbz} dBZ",
       "system": "sistem",

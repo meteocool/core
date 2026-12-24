@@ -413,6 +413,7 @@
       "speed": "förflyttning",
       "gust": "byar",
       "lightning": "blixtar",
+      "flashes": "blixtar kl. {time}",
       "area": "yta",
       "area_above": "yta >{dbz} dBZ",
       "system": "system",

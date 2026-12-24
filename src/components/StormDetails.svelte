@@ -36,7 +36,8 @@ import { cellStatus } from "../lib/cellStatus";
 import { stormStatus } from "../lib/stormStatus";
 import { MAX_FAMILY, missingRelatives } from "../lib/cellLineage";
 import { timeTicks } from "../lib/timeTicks";
-import { path, verticalScale } from "../lib/chartScale";
+import { fixedScale, niceTicks, path, verticalScale } from "../lib/chartScale";
+import { flashHistory, flashOperator, flashRate, perMinute } from "../lib/stormFlashes";
 import { fetchCellTrack, NothingPublished } from "../api";
 import { onWake } from "../lib/wakeup";
 import CellLineage from "./CellLineage.svelte";
@@ -333,7 +334,7 @@ function atX(t: number): number {
 }
 
 /**
- * The two panels.
+ * The two panels; the satellites' flashes make a third (`flashPanel`).
  *
  * Reflectivity leads in the cell's own severity colour, echo top follows in
  * plain ink: one series is the point and the other is context, which is
@@ -423,6 +424,38 @@ $: panels = [
 }).flatMap((panel) => (panel.scale ? [{ ...panel, scale: panel.scale }] : []));
 
 /**
+ * The satellites' flashes a minute over the same window, between the two:
+ * only for a storm that had one, as a flat line at nought says nothing the
+ * reading does not. From nought up, being a count.
+ */
+$: flashPoints = FEATURES.satelliteLightning && span
+  ? flashHistory(selection.detail?.flashes).filter(({ t }) => t >= span.from)
+  : [];
+$: flashPanel = (() => {
+  const known = flashPoints.filter((point): point is { t: number; v: number } => point.v !== null);
+  const most = Math.max(0, ...known.map((point) => point.v));
+  if (known.length < 2 || most === 0) return null;
+  const y0 = 58 - 5;
+  const ticks = niceTicks(0, most, 2);
+  const scale = fixedScale(0, Math.max(most * 1.1, ticks[ticks.length - 1]), ticks, y0, CHART.top);
+  return {
+    key: "flashes",
+    title: $_("storm.key.flashes"),
+    unit: "/min",
+    height: 58,
+    axis: false,
+    digits: most < 10 ? 1 : 0,
+    accent: false,
+    y0,
+    scale,
+    family: [] as string[],
+    path: path(flashPoints, atX, scale),
+    last: known[known.length - 1],
+  };
+})();
+$: charts = flashPanel ? [...panels.slice(0, 1), flashPanel, ...panels.slice(1)] : panels;
+
+/**
  * Whole minutes at a step that fits, from lib/timeTicks.ts.
  *
  * Three moments taken from the data (first reading, last reading, end of the
@@ -479,7 +512,7 @@ $: nowLabel = nowAt === null ? null : (plot.x1 - nowAt > 24
   : { x: nowAt - 3, anchor: "end" });
 
 /** The value gridlines, for the same reason: `panel.scale.at` is a function too. */
-$: gridlines = panels.map((panel) => panel.scale.ticks.map((value) => ({
+$: gridlines = charts.map((panel) => panel.scale.ticks.map((value) => ({
   value,
   y: panel.scale.at(value),
 })));
@@ -526,8 +559,22 @@ const systemReading = (count: number, t: Translate): Shown => ({
   fill: null,
 });
 
+/** The flashes a minute a satellite saw in it, and up to when that is known; null where it is not. */
+$: flashes = FEATURES.satelliteLightning ? flashRate(storm, selection.detail?.flashes, now) : null;
+
+/** The rate, under the time it is known up to: over Europe that is minutes behind the rest. */
+const flashReading = (known: { rate: number; until: number }, t: Translate): Shown => ({
+  key: "flashes",
+  label: t("storm.reading.flashes", { values: { time: clock(new Date(known.until).toISOString()) } }),
+  text: perMinute(known.rate),
+  band: null,
+  bandName: null,
+  fill: null,
+});
+
 $: readings = [
   ...(track ? cellReadings(track, (deg) => compass(deg, $_), $_) : trackerReadings($_)),
+  ...(flashes ? [flashReading(flashes, $_)] : []),
   ...(system ? [systemReading(system, $_)] : []),
 ];
 
@@ -955,10 +1002,10 @@ function close() {
     {/if}
   {/if}
 
-  {#if span && panels.length}
+  {#if span && charts.length}
     <h3 class="section">{$_("storm.section.history")}</h3>
     <div class="history">
-      {#each panels as panel, panelIndex (panel.key)}
+      {#each charts as panel, panelIndex (panel.key)}
         <figure>
           <figcaption>{panel.title}, {panel.unit}</figcaption>
           <svg viewBox="0 0 {CHART.width} {panel.height}" role="img"
@@ -1051,6 +1098,12 @@ function close() {
           <dd>
             {$_(`storm.source.${sources[0]}_long`)}{#if sources.length > 1}<br /><span class="also">{$_("storm.source.also", { values: { source: $_(`storm.source.${sources[1]}_long`) } })}</span>{/if}
           </dd>
+        </div>
+      {/if}
+      {#if flashes && stormPosition}
+        <div>
+          <dt>{$_("storm.key.flashes")}</dt>
+          <dd>{flashOperator(stormPosition[0])}</dd>
         </div>
       {/if}
       {#if forecast.length}

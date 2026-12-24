@@ -413,6 +413,7 @@
       "speed": "Zug",
       "gust": "Böen",
       "lightning": "Blitze",
+      "flashes": "Blitze um {time}",
       "area": "Fläche",
       "area_above": "Fläche >{dbz} dBZ",
       "system": "System",
