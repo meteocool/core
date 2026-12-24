@@ -2,8 +2,8 @@
   "about": "O aplikaciji",
   "url": "meteocool.com",
   "main_map": "Glavna karta",
-  "main_map_hint_tap": "Dodirni ovdje za povratak na glavnu kartu",
-  "main_map_hint_click": "Klikni ovdje za povratak na glavnu kartu",
+  "main_map_hint_tap": "Dodirni za povratak na glavnu kartu",
+  "main_map_hint_click": "Klikni za povratak na glavnu kartu",
   "last_updated": "Zadnje ažuriranje",
   "downloading_nowcast": "Izrada prognoze",
   "last_radar": "Radarski podaci od",
@@ -15,7 +15,7 @@
   "precipitation_here": "Oborina na tvojoj lokaciji",
   "connection_details": "Detalji veze",
   "title": "O aplikaciji meteocool",
-  "text1": "meteocool je besplatna GIS platforma koja prikuplja i vizualizira meteorološke podatke, s naglaskom na opasne vremenske pojave. Prilagođena je mobilnim uređajima, a možeš je koristiti da loviš nadolazeće nevrijeme ili da ga izbjegneš.",
+  "text1": "meteocool je besplatna vremenska karta koja objedinjuje radar, munje i prognoze, s naglaskom na opasne vremenske pojave. Napravljena je za mobitel, pa nevrijeme možeš loviti ili ga izbjeći.",
   "text2": "meteocool koristi radarske podatke meteoroloških službi Njemačke (DWD), Švicarske, Francuske, Češke, Poljske, Belgije, Slovačke, Litve, Estonije, Irske, Hrvatske, Danske, Nizozemske, Finske, Švedske, Norveške, Mađarske, Islanda, Malte, Austrije, Rumunjske, Španjolske i Sjedinjenih Američkih Država (NOAA/NWS, NOAA/NSSL MRMS, Environment Canada) te munje u stvarnom vremenu iz projekta blitzortung.org. meteocool obrađuje te podatke: preprojicira ih, dijeli na pločice i iz njih izračunava prognoze. Ni NOAA ni ostale meteorološke službe ne podržavaju niti preporučuju meteocool.",
   "credits_help": {
     "header": "Zasluge i pomoć",
@@ -23,8 +23,8 @@
     "text4": "Želiš i ti pomoći? Pogledaj <a href=\"https://github.com/meteocool\" rel=\"noreferrer\">meteocool na GitHubu</a>."
   },
   "other_things": {
-    "header": "Ostalo",
-    "list1": "<a href=\"mailto:support@meteocool.com\">javi nam se</a> ako imaš pitanja",
+    "header": "Kontakt i pravne informacije",
+    "list1": "<a href=\"mailto:support@meteocool.com\">piši nam e-poštom</a> ako imaš pitanja",
     "list2": "<a href=\"/privacy.html\">pravila privatnosti</a>",
     "list3": "<a href=\"/imprint.html#data\">izvori podataka i licence</a>"
   },
@@ -39,17 +39,48 @@
   "rain_and_thunderstorms": "Kiša i grmljavina",
   "precipitation_types": "Vrste oborine",
   "clouds": "Oblaci",
-  "storm_cells_3d": "Olujne ćelije 3D",
+  "storm_cells_3d": "3D olujne ćelije",
   "preparing_3d": "Pripremam 3D kartu…",
-  "loading_3d_words": ["Skeniranje", "Kruženje", "Pingiranje", "Pulsiranje", "Odašiljanje", "Osluškivanje odjeka", "Mjerenje udaljenosti", "Naginjanje antene", "Rotiranje", "Povratno raspršenje", "Polariziranje", "Dopplerski pomak", "Odmotavanje brzina", "Čišćenje smetnji", "Kalibriranje", "Rasteriziranje", "Slaganje kompozita", "Interpoliranje", "Vokselizacija", "Raymarching", "Nowcasting", "Pražnjenje baterije"],
-  "failed_3d": "3D karta se nije mogla učitati.",
+  "loading_3d_words": [
+    "Skeniranje",
+    "Kruženje",
+    "Pingiranje",
+    "Pulsiranje",
+    "Odašiljanje",
+    "Osluškivanje odjeka",
+    "Mjerenje udaljenosti",
+    "Naginjanje antene",
+    "Rotiranje",
+    "Povratno raspršenje",
+    "Polariziranje",
+    "Dopplerski pomak",
+    "Odmotavanje brzina",
+    "Čišćenje smetnji",
+    "Kalibriranje",
+    "Rasteriziranje",
+    "Slaganje kompozita",
+    "Interpoliranje",
+    "Vokselizacija",
+    "Raymarching",
+    "Kratkoročno prognoziranje",
+    "Pražnjenje baterije"
+  ],
+  "failed_3d": "3D karta nije se učitala. Provjeri vezu.",
   "guide_3d": {
     "title": "3D karta",
+    "fly": "Leti",
+    "fly_title": "Proleti kroz ove oluje uz meteoair",
     "back_to_map": "Natrag na glavnu kartu",
     "open": "Upravljanje i legenda",
     "pill": "Legenda",
     "peel": "Oljušti",
     "peel_aria": "Oljušti oluje do njihovih jezgri",
+    "quantity_group": "Po čemu su oluje obojene",
+    "quantity": {
+      "reflectivity": "dBZ",
+      "velocity": "V",
+      "srv": "SRV"
+    },
     "controls": "Upravljanje",
     "drag": "Povlačenje",
     "move": "Pomicanje karte",
@@ -68,6 +99,8 @@
     "clouds": "Olujni oblaci",
     "clouds_body": "Radarski odjek u 3D-u, obojen prema jačini. Ljuštenje uklanja slabi vanjski dio svakoga, prema jezgri.",
     "scale_aria": "Reflektivnost od {min} do {max} dBZ",
+    "clouds_wind_body": "Radarski odjek u 3D-u, obojen prema vjetru duž zrake najbližeg radara: zeleno prema radaru, crveno od radara, sivo gdje vjetar nije izmjeren. Svaki se oljušti do jezgre pa ponovno naraste.",
+    "wind_scale_aria": "Radijalna brzina od {max} m/s prema radaru do {max} m/s od radara",
     "box": "Kutije",
     "box_body": "Prostor u koji se oluja otvara, obojen prema njezinu maksimumu. Klikni unutar njega da otvoriš oluju. Posivljen je dok je radar jedan sken ispred njega.",
     "cut": "Presjek",
@@ -95,7 +128,7 @@
     "sky": "Nebo",
     "sky_body": "Bijeli oblak kakvim ga vidi satelit, obasjan suncem. Presječen pokazuje boje radara.",
     "tinted": "Obojeni",
-    "tinted_body": "Bijeli oblak, obojen ondje gdje je jeka u visini jaka.",
+    "tinted_body": "Bijeli oblak, s vrhom obojenim ondje gdje je odjek u visini jak.",
     "points": "Točke",
     "points_body": "Jedna točka za svaku vrijednost radarskog polja, veća ondje gdje je odjek jači."
   },
@@ -107,7 +140,7 @@
     "past_aria": "Oluje u {time}, ne uživo",
     "loading": "Tražim oluje u {time}…",
     "nothing": "Ovdje nema zabilježenih oluja u {time}",
-    "failed": "Nije uspjelo dohvaćanje oluja u {time}"
+    "failed": "Oluje u {time} nisu se mogle učitati"
   },
   "layer_switcher_placeholder": "Ako ti je meteocool koristan, uzvrati nekome kome je pomoć potrebna.",
   "snow": "Snijeg",
@@ -124,7 +157,20 @@
   "point_menu_share_sub": "Pošalji poveznicu na ovo mjesto",
   "point_menu_section": "Vertikalni presjek",
   "point_menu_section_sub": "Povucite liniju, vidite visinu oluje",
-  "dry_outlook_title_week": "Nema kiše na vidiku · sljedećih 7 dana",
+  "point_menu_fly": "Poleti odavde uz meteoair",
+  "point_menu_fly_sub": "Ravno prema sljedećoj oluji, u 3D-u",
+  "flight_track_title": "Tvoj let meteoairom",
+  "flight_track_meta": "{time} · {ago} · {distance} · do {level}",
+  "flight_track_just_now": "upravo sada",
+  "flight_track_resume": "Nastavi",
+  "flight_track_resume_sub": "Na {level}, odakle je let prekinut",
+  "flight_track_resume_crashed": "Od trenutka prije pada",
+  "flight_track_restart": "Leti ponovno od početka",
+  "flight_track_restart_sub": "S mjesta polijetanja, u oluje koje su sada na radaru",
+  "flight_track_delete": "Izbriši",
+  "flight_track_delete_sub": "Ukloni ovaj let s karte",
+  "flight_track_note": "Spremljeno samo u ovom pregledniku. Nestaje s karte unutar dva sata.",
+  "dry_outlook_title_week": "Nema kiše u sljedećih 7 dana",
   "dry_outlook_title_hours": "{hours, plural, =0 {Vjerojatno kiša unutar sat vremena} one {Vjerojatno kiša za # sat} few {Vjerojatno kiša za # sata} other {Vjerojatno kiša za # sati}}",
   "dry_outlook_title_days": "{days, plural, one {Vjerojatno kiša za # dan} few {Vjerojatno kiša za # dana} other {Vjerojatno kiša za # dana}}",
   "dry_outlook_title_tomorrow": "Vjerojatno kiša sutra",
@@ -136,11 +182,13 @@
   "catching_up": "Sustižem",
   "slow_connection": "Spora veza",
   "retry": "Pokušaj ponovno",
-  "load_failed": "Nije se moglo učitati.",
+  "load_failed": "Ovo se nije učitalo. Provjeri vezu.",
   "lightning_in": "Munje: {place}",
   "lightning_in_view": "Munje u prikazu",
   "lightning_none": "Na ovom području nema nedavnih munja. ⚡️",
-  "lightning_unavailable": "Statistika trenutačno nije dostupna.",
+  "lightning_unavailable": "Broj munja trenutačno nije dostupan.",
+  "lightning_summary_live": "{total, plural, one {# udar munje} few {# udara munja} other {# udara munja}} u zadnjih {minutes} min, najviše {peak} u minuti",
+  "lightning_summary_until": "{total, plural, one {# udar munje} few {# udara munja} other {# udara munja}} u {minutes} min do {until}, najviše {peak} u minuti",
   "radar_no_coverage": "Ovdje još nema radara",
   "radar_no_coverage_body": "Radar uživo dolazi od meteoroloških službi Njemačke, Švicarske, Francuske, Češke, Poljske, Belgije, Slovačke, Litve, Estonije, Irske, Hrvatske, Danske, Nizozemske, Finske, Švedske, Norveške, Mađarske, Islanda, Malte, Austrije, Rumunjske i Španjolske, pa pokriva samo te zemlje. Munje i prognostički modeli rade u cijelom svijetu.",
   "radar_no_coverage_body_us": "Radar uživo dolazi od meteoroloških službi Njemačke, Švicarske, Francuske, Češke, Poljske, Belgije, Slovačke, Litve, Estonije, Irske, Hrvatske, Danske, Nizozemske, Finske, Švedske, Norveške, Mađarske, Islanda, Malte, Austrije, Rumunjske, Španjolske i Sjedinjenih Američkih Država, pa pokriva samo te zemlje. Munje i prognostički modeli rade u cijelom svijetu.",
@@ -148,14 +196,14 @@
   "forecast_no_coverage_body": "Prognoza kiše dolazi od njemačke meteorološke službe, pa pokriva samo Njemačku i okolno područje. Drugdje radar prikazuje samo prošlost i sadašnjost.",
   "forecast_no_coverage_body_nowcast": "Ni prognoza njemačke meteorološke službe ni kratkoročna prognoza meteocoola trenutačno ne pokrivaju ovaj dio karte. Radar ondje prikazuje samo prošlost i sadašnjost.",
   "radar_feed_stopped": "Radarski podaci ne stižu",
-  "radar_feed_stopped_body": "Trenutačno ne primamo radarske podatke od meteorološke službe za ovaj dio karte. Radar je ondje zastario ili ga nema, a prognoze neće biti dok se podaci ne vrate.",
+  "radar_feed_stopped_body": "Ne primamo radarske podatke meteorološke službe za ovaj dio karte. Radar je ovdje zastario ili ga nema, a prognoza se vraća kad i podaci.",
   "outdated": "Zastarjelo",
   "degraded": "Otežan rad",
   "delayed": "Kasni",
   "notice_info": "Obavijest",
   "notice_warning": "Upozorenje",
   "forecast_feed_stopped": "Prognoza ne stiže",
-  "forecast_feed_stopped_body": "Radar je ovdje ažuran, ali prognoza za ovaj dio karte trenutačno se ne izrađuje. Vratit će se sama.",
+  "forecast_feed_stopped_body": "Radar je ovdje ažuran, ali prognoza za ovaj dio karte je pauzirana. Nastavit će se sama.",
   "status": {
     "title": "Stanje",
     "late": "Kasni na ovoj karti",
@@ -163,7 +211,7 @@
     "all_arriving_radar": "Sve na ovoj karti stiže. Najnovija radarska slika stara je {minutes} min.",
     "newest_radar": "Najnovija radarska slika stara je {minutes} min.",
     "stations_silent": "Nema novih mjerenja iz ovih zemalja: {countries}.",
-    "radar_behind": "Radar na ovoj karti je zastario. Učitavaju se noviji podaci.",
+    "radar_behind": "Radar na ovoj karti je zastario. Dohvaćamo novije podatke.",
     "where": "{what}, {place}",
     "europe": "Europa",
     "state_down": "Ništa novo od {time}",
@@ -189,7 +237,7 @@
       "offline": "Nema internetske veze. Karta prikazuje ono što je imala prije prekida.",
       "catching_up": "Sustiže se ono što je stiglo dok karta nije bila otvorena.",
       "slow": "Veza je spora pa ažuriranje karte može potrajati.",
-      "socket": "Veza uživo s meteocoolom je prekinuta. Karta umjesto toga svake minute traži nove podatke."
+      "socket": "Veza uživo s meteocoolom je prekinuta, pa karta umjesto toga svake minute provjerava ima li novih podataka."
     },
     "degraded": {
       "api_errors": "Neke usluge meteocoola ne odgovaraju.",
@@ -227,7 +275,7 @@
       "cyclosm": "CyclOSM (biciklizam)",
       "satellite": "Satelitska"
     },
-    "color_map": "Paleta boja radara",
+    "color_map": "Boje radara",
     "color_maps": {
       "classic": "Klasična",
       "nws": "NWS reflektivnost",
@@ -235,31 +283,33 @@
       "homeyer": "Homeyer (za poremećaj raspoznavanja boja)",
       "lang": "Lang"
     },
-    "color_map_hint": "Mijenja boje kojima se prikazuje oborina.",
+    "color_map_hint": "Određuje boje kiše, snijega i tuče na karti.",
     "map": "Karta",
-    "rotation": "Okretanje karte s dva prsta",
+    "rotation": "Okretanje s dva prsta",
     "rotation_hint": "Samo na 2D karti. 3D karta uvijek koristi sve geste dodirom, uključujući okretanje i naginjanje.",
     "solid_glass": "Neprozirni paneli pri pomicanju",
-    "solid_glass_hint": "Mutni paneli iznad karte postaju neprozirni dok pomičeš ili zumiraš kartu, pa se karta glatko pomiče i na sporijim mobitelima. Uključuje se automatski ako ovaj uređaj ne može pratiti.",
+    "solid_glass_hint": "Mutni paneli postaju neprozirni dok pomičeš ili zumiraš kartu, pa se ona glatko pomiče i na sporijim mobitelima. Uključuje se automatski ako ovaj uređaj ne može pratiti.",
     "map_3d": "3D karta",
     "konrad_cells": "KONRAD3D ćelije",
-    "konrad_cells_hint": "KONRAD3D je sustav njemačke meteorološke službe (DWD) za otkrivanje i praćenje grmljavinskih ćelija u njezinoj radarskoj mreži. Ono što crta nisu realistični volumeni oblaka: svaka ćelija je njezin obris na tlu, složen u slojeve čiju veličinu i visinu određuje nekoliko brojki koje KONRAD3D javlja za svaku razinu jačine. Ne slažu se s radarskim volumenima 3D karte i stižu nekoliko minuta nakon radara, pa preporučujemo da ovo ostane isključeno.",
+    "konrad_cells_hint": "Grmljavinske ćelije koje otkriva i prati njemačka meteorološka služba (DWD). Nisu realistični oblaci: svaka je obris na tlu, složen u slojeve prema nekoliko brojki koje DWD javlja. Ne slažu se s 3D radarskim oblacima i stižu nekoliko minuta nakon radara, pa preporučujemo da ovo ostane isključeno.",
     "full_resolution": "Puna rezolucija",
-    "full_resolution_hint": "Crta 3D kartu u punoj rezoluciji zaslona. Oštrije je, ali troši više nego dvostruko grafičke memorije, pa se na nekim mobitelima karta može srušiti i ponovno učitati.",
+    "full_resolution_hint": "Crta 3D kartu u punoj rezoluciji tvog zaslona. Oštrija je, ali troši više nego dvostruko grafičke memorije, pa se na nekim mobitelima karta može srušiti i ponovno učitati.",
+    "studio": "meteocool Studio",
+    "studio_hint": "Dodaje Studio na 3D kartu: presijeci oluje, kadriraj snimke kamere i snimi ih u video. Najbolje na računalu.",
     "terrain": "Teren",
-    "terrain_hint": "Podiže 3D kartu prema reljefu tla i sjenča brda, u stvarnom mjerilu. Preuzima visinske pločice dok pomičeš kartu.",
+    "terrain_hint": "Prikazuje brda i doline na 3D karti, u stvarnom mjerilu. Preuzima visinske podatke dok pomičeš kartu.",
     "playback": "Reprodukcija",
-    "playback_from_start": "Petlja od prije dva sata",
-    "playback_from_start_hint": "Reprodukcija počinje dva sata prije sadašnjeg trenutka, a ne sada, pa pokazuje kako je kiša stigla ovamo prije nego što pokaže kamo ide dalje.",
+    "playback_from_start": "Pokreni reprodukciju dva sata unatrag",
+    "playback_from_start_hint": "Reprodukcija počinje prije dva sata umjesto sada, pa prvo vidiš odakle je kiša došla, a zatim kamo ide.",
     "performance": "Performanse",
     "mode": "Način rada",
     "modes": {
       "production": "Standardni",
       "production_detail": "Trenutačno vrijeme. Preporučeno.",
       "experimental": "Eksperimentalne značajke",
-      "experimental_detail": "Trenutačno vrijeme, sa značajkama koje su još u razvoju. Moguće je neočekivano ponašanje. 🐛"
+      "experimental_detail": "Trenutačno vrijeme, uz značajke koje su još u razvoju. Neke možda neće raditi kako treba. 🐛"
     },
-    "mode_hint": "Ponovno učitava kartu u odabranom načinu rada, s istim prikazom. Svaki način rada ima vlastite postavke."
+    "mode_hint": "Ponovno učitava kartu u načinu rada koji odabereš, s istim prikazom. Svaki način rada ima vlastite postavke."
   },
   "storm": {
     "band": {
@@ -341,7 +391,7 @@
       "area": "površina",
       "area_above": "površina >{dbz} dBZ",
       "system": "sustav",
-      "system_value": "{count, plural, one {# ćelija} few {# ćelije} other {# ćelija}}"
+      "system_value": "{count, plural, one {# oluja} few {# oluje} other {# oluja}}"
     },
     "history": {
       "reflectivity": "Reflektivnost",
@@ -407,7 +457,16 @@
       "not_openable": "Nije dovoljno dobro vidljiva da bi se rasjekla: zrake radara pokrivaju premalo sloja od 3 do 8 km. Prikazana je na karti, ali bez presjeka.",
       "cappi_height": "Visina presjeka",
       "cappi_caption": "Sve iznad {km} km je odrezano. Povuci gore ili dolje da zadržiš visinu.",
-      "open_radar": "Otvori radar {radar}"
+      "open_radar": "Otvori radar {radar}",
+      "velocity": {
+        "group": "Po čemu je oluja obojena",
+        "legend": "Zeleno prema radaru, crveno od radara",
+        "from": "brzinu mjeri radar {radar}",
+        "nyquist": "Nyquist {value} m/s",
+        "not_unfolded": "brzina nije odmotana",
+        "none": "Mjerenje brzine nijednog radara ne doseže ovu oluju",
+        "relative": "relativno na kretanje {speed} km/h {direction}"
+      }
     },
     "cut": {
       "north_south": "presjek od sjevera prema jugu",
@@ -456,10 +515,10 @@
       "live_body": "Još se detektira. Bez prstena zadnji put je viđena prije nekog vremena.",
       "path": "Putanja",
       "path_body": "Kuda je prošla. Blijedi kad se više ne vidi.",
-      "join": "Spajanje ili dijeljenje",
+      "join": "Spajanje ili razdvajanje",
       "join_body": "Točkasto: jedna se oluja spojila s drugom ili se od nje odvojila.",
       "system": "Olujni sustav",
-      "system_body": "Oluje koje pripadaju zajedno, obrubljene kao jedna. Isprekidano: obris je iz drugog snimanja nego radarska slika.",
+      "system_body": "Oluje koje pripadaju zajedno, obrubljene kao jedna. Isprekidano: obris je iz drugog skena nego radarska slika.",
       "hail": "Tuča",
       "hail_body": "Crveni rub i ✦: DWD detektira tuču.",
       "rotation": "Rotacija",
@@ -467,7 +526,7 @@
       "forecast": "Prognoza",
       "forecast_body": "Za odabranu DWD oluju: gdje će vjerojatno biti, u minutama od sada.",
       "volume": "3D prikaz",
-      "volume_body": "Dodirnite za otvaranje oluje na 3D karti.",
+      "volume_body": "Dodirni za otvaranje oluje na 3D karti.",
       "mesocyclone": "Mezociklona",
       "mesocyclone_body": "Rotacija iz DWD-ova mezociklonskog proizvoda ili rotacijski potpis koji meteocool čita iz brzine radara.",
       "lightning": "Munje",
@@ -481,14 +540,14 @@
     "responding": "{count} od 21 modela",
     "comparing": "Uspoređujem modele…",
     "loading": "Pitam 21 meteorološki model…",
-    "error": "Nije moguće dohvatiti open-meteo.",
+    "error": "Open-Meteo, odakle dolaze prognoze, nije dostupan.",
     "today": "Danas",
     "tomorrow": "Sutra",
     "days_heading": "Sljedećih 7 dana",
     "days_aside": "dodirni dan za sve modele",
     "models": "{count, plural, one {# model} few {# modela} other {# modela}}",
     "tier": {
-      "high": "Slažu se",
+      "high": "Složno",
       "mid": "Djelomično",
       "low": "Nesigurno"
     },
@@ -550,12 +609,12 @@
   "chrome": {
     "archive": {
       "title": "Arhiva",
-      "lede": "Bilo koje proteklo razdoblje koje arhiv još čuva, kakvo je bilo: radar, munje, oluje i postaje.",
+      "lede": "Bilo koje proteklo razdoblje koje arhiva još čuva, onakvo kakvo je bilo: radar, munje, oluje i postaje.",
       "pill": "Arhiva",
       "pill_empty": "Arhiva je prazna",
       "choose": "Pogledaj unatrag",
       "empty": "Arhiva je prazna: još se ništa ne čuva.",
-      "failed": "Arhiva nije dostupna.",
+      "failed": "Arhiva nije dostupna. Provjeri vezu.",
       "retry": "Pokušaj ponovno",
       "loading": "Provjerava se što arhiva čuva…",
       "day": "Dan",
@@ -566,20 +625,27 @@
       "prev_month": "Prethodni mjesec",
       "next_month": "Sljedeći mjesec",
       "hours": "{hours} h",
-      "summary": "{from} do {to}, {steps} slika",
+      "summary": "{from} do {to}, broj slika: {steps}",
       "open": "Otvori",
       "back_to_live": "Natrag uživo",
       "pill_live": "{time}, natrag uživo",
-      "no_past": "Nije u arhivi. Vratite se uživo da biste ga vidjeli.",
-      "refused": "To razdoblje nije u arhivi. Natrag uživo.",
+      "no_past": "Nema u arhivi. Vrati se uživo da to vidiš.",
+      "refused": "To vrijeme nije u arhivi, pa je karta ponovno uživo.",
       "storm_days": "Svi olujni dani"
     },
     "locate_me": "Pronađi me",
+    "locate_error": {
+      "permission_denied": "Pristup lokaciji je blokiran. Dopusti ga u postavkama preglednika i pokušaj ponovno.",
+      "position_unavailable": "Tvoja lokacija trenutačno nije dostupna. Provjeri lokacijske usluge na uređaju i pokušaj ponovno.",
+      "timeout": "Određivanje lokacije trajalo je predugo. Prijeđi na mjesto s boljim signalom ili pokušaj ponovno.",
+      "unsupported": "Ovaj preglednik ne podržava pristup lokaciji ili ova stranica ne koristi HTTPS."
+    },
     "layer_switcher": "Slojevi karte",
     "new": "Novo",
     "playback": {
       "lightning": "Munje uživo",
       "cells": "Olujne ćelije",
+      "radar_sites": "Lokacije radara",
       "motion": "Kretanje oborine",
       "map_layers": "Slojevi karte",
       "back_to_latest": "Natrag na sada",
@@ -670,7 +736,7 @@
       "fell_back_short": "kasni",
       "fell_back": "Proizvod {product} kasni ili nije dostupan; dok ne sustigne, prikazuje se {fallback}.",
       "forecast_short": "prognoza",
-      "forecast": "Prognoza: {product}, bez obzira na odabrani proizvod. Odabir ponovno vrijedi za sadašnjost i prošlost."
+      "forecast": "Prognoza uvijek prikazuje {product}. Tvoj odabir vrijedi za sadašnjost i prošlost."
     },
     "scales": {
       "precipitation_types": "Vrste<br />oborine",
@@ -696,7 +762,8 @@
     "alt": {
       "app_store": "Poveznica na iOS App Store",
       "play_store": "Poveznica na Google Play Store",
-      "fdroid": "Poveznica na F-Droid"
+      "fdroid": "Poveznica na F-Droid",
+      "github": "meteocool na GitHubu"
     },
     "degraded": {
       "api_errors": "pogreške poslužitelja",
@@ -856,7 +923,7 @@
     "title": "meteocool vremenski radar",
     "title_about": "{subject} · meteocool",
     "copied": "Poveznica je kopirana",
-    "copy_failed": "Poveznica se nije mogla kopirati",
+    "copy_failed": "Poveznica se nije mogla kopirati. Kopiraj je iz polja iznad.",
     "stale": "Ova poveznica podijeljena je {ago}. Vrijeme se od tada možda promijenilo.",
     "stale_storm": "Ova poveznica podijeljena je {ago}. Oluja se od tada možda pomaknula ili promijenila.",
     "link": "Poveznica",
@@ -921,7 +988,7 @@
     },
     "tops": {
       "title": "Vrhovi odjeka i VIL",
-      "p1": "Osim ta dva, izbornik nudi i treću vrstu slike, očitanu iz istih elevacija kao meteocoolov maksimum stupca i u istom prolazu. Vrh odjeka je visina iznad mora do koje odjek još doseže određenu jačinu. Pri 18 dBZ to je vrh kiše i snijega oluje: kod većine kiša nekoliko kilometara, u dubokoj oluji više od 10 km. Vrhovi pri 45 i 50 dBZ pokazuju koliko visoko seže jaka jezgra; iznad nulte izoterme u njoj raste tuča.",
+      "p1": "Uz te dvije izbornik nudi i treću vrstu slike, očitanu iz istih elevacija kao meteocoolov maksimum stupca i u istom prolazu. Vrh odjeka je visina iznad mora do koje odjek još doseže određenu jačinu. Pri 18 dBZ to je vrh kiše i snijega oluje: kod većine kiša nekoliko kilometara, u dubokoj oluji više od 10 km. Vrhovi pri 45 i 50 dBZ pokazuju koliko visoko seže jaka jezgra; visoko iznad nulte izoterme u njoj raste tuča.",
       "p2": "VIL, vertikalno integrirana tekuća voda, zbraja vodu koju odjek predstavlja kroz cijeli stupac, u kilogramima po četvornom metru: kod većine kiša ispod 2, iznad 20 samo u jakoj jezgri. Broji samo vodu između najniže i najviše zrake radara, ništa ispod ni iznad.",
       "p3": "Radar vidi samo onoliko visoko koliko sežu njegove elevacije. Blizu radara MeteoSwissa, od kojih meteocool ne dobiva ništa iznad 2,5°, i točno iznad svakog radara zrake prolaze ispod vrha oluje, pa vrh ispada prenizak, a VIL premalen. Daleko od svih radara čak je i najniža zraka kilometrima visoko i široka, pa vrh može ispasti previsok. Svaka karta prikazuje najviši vrh i najviše vode koje je ondje vidio bilo koji radar, jednom po petominutnom ciklusu i, kao maksimum stupca, jedan ili dva skena iza."
     },
@@ -982,7 +1049,7 @@
       "note": "Vremena za meteocool su medijani tijekom jednog dana. Vremena za DWD su trenuci kad su se pojavile njegove datoteke, tijekom nekoliko ciklusa."
     },
     "made": {
-      "title": "Što meteocool izrađuje i iz čega",
+      "title": "Što meteocool izrađuje iz kojih podataka",
       "caption": "Narančaste linije su 3D oblaci. Maksimum stupca govori gdje su oluje: DMAX za Njemačku, NOAA-in MRMS za Sjedinjene Američke Države, meteocoolov vlastiti za ostale zemlje. Sirovi prolazi popunjavaju kutiju svake oluje.",
       "col_measured": "Izmjereno",
       "col_published": "Objavljeno",
@@ -1093,79 +1160,6 @@
     "why": {
       "title": "Zašto 3D oblaci kasne za ravnim radarom",
       "p1": "Ravna karta dolazi iz oborinskog skena, koji je gotov pola minute nakon početka ciklusa. 3D oblaku treba svih deset elevacija, a zadnja završava pet minuta nakon početka ciklusa. Zato se oblaci za neki ciklus ne mogu pojaviti prije otprilike šest minuta, dok je ravna slika tog ciklusa gotova za manje od tri."
-    }
-  },
-  "stations": {
-    "toast": {
-      "station_gone": "Ta postaja u posljednje vrijeme nije javila podatke."
-    },
-    "pill": "Postaje",
-    "toggle": "Prikaži meteorološke postaje",
-    "observed": "Izmjereno {time}",
-    "none": "Nema mjerenja",
-    "close": "Sakrij meteorološke postaje",
-    "not_global": "Mjerenja postaja još nisu dostupna u cijelom svijetu. Zasad pokrivaju samo Njemačku.",
-    "choice": {
-      "group": "Parametar",
-      "wind": "Vjetar",
-      "gusts": "Udari",
-      "temperature": "Temp.",
-      "precipitation": "Oborina",
-      "humidity": "Vlaga",
-      "pressure": "Tlak"
-    },
-    "parameter": {
-      "wind": "Vjetar",
-      "wind_direction": "Smjer vjetra",
-      "gusts": "Udari",
-      "gusts_1h": "Udari, 1 h",
-      "gust_direction": "Smjer udara",
-      "temperature": "Temperatura",
-      "precipitation": "Oborina, 10 min",
-      "precipitation_1h": "Oborina, 1 h",
-      "humidity": "Vlaga",
-      "pressure": "Tlak na razini mora"
-    },
-    "sheet": {
-      "place": "{state} · {height} m · izmjereno {time}",
-      "measured": "izmjereno {time}",
-      "silent": "Ova postaja trenutačno ne javlja podatke.",
-      "silent_since": "Zadnje mjerenje: {time}.",
-      "latest": "Najnovije vrijednosti",
-      "source": "Podaci: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Podaci: EUMETNET (CC BY 4.0)"
-    },
-    "history": {
-      "title": "Povijest",
-      "window": {
-        "group": "Razdoblje",
-        "day": "24 h",
-        "three_days": "3 dana",
-        "week": "7 dana"
-      },
-      "panel": {
-        "temperature": "Temperatura i rosište",
-        "precipitation": "Oborina",
-        "sunshine": "Sijanje sunca",
-        "humidity": "Vlažnost",
-        "pressure": "Tlak na razini mora",
-        "wind": "Vjetar i udari",
-        "direction": "Smjer vjetra"
-      },
-      "stat": {
-        "max": "maks",
-        "min": "min",
-        "mean": "prosjek",
-        "total": "ukupno",
-        "change": "promjena",
-        "gust": "najjači udar"
-      },
-      "series": {
-        "dew_point": "rosište",
-        "gusts": "udar"
-      },
-      "aria": "{title} u razdoblju, u {unit}",
-      "none": "Nema povijesti s ove postaje."
     }
   },
   "site": {
@@ -1291,6 +1285,79 @@
       "rate_zero": "0 /s"
     }
   },
+  "stations": {
+    "toast": {
+      "station_gone": "Ta postaja u posljednje vrijeme nije javila podatke."
+    },
+    "pill": "Postaje",
+    "toggle": "Prikaži meteorološke postaje",
+    "observed": "Izmjereno {time}",
+    "none": "Nema mjerenja",
+    "close": "Sakrij meteorološke postaje",
+    "not_global": "Mjerenja postaja još nisu dostupna u cijelom svijetu. Zasad pokrivaju samo Njemačku.",
+    "choice": {
+      "group": "Parametar",
+      "wind": "Vjetar",
+      "gusts": "Udari",
+      "temperature": "Temp.",
+      "precipitation": "Oborina",
+      "humidity": "Vlažnost",
+      "pressure": "Tlak"
+    },
+    "parameter": {
+      "wind": "Vjetar",
+      "wind_direction": "Smjer vjetra",
+      "gusts": "Udari",
+      "gusts_1h": "Udari, 1 h",
+      "gust_direction": "Smjer udara",
+      "temperature": "Temperatura",
+      "precipitation": "Oborina, 10 min",
+      "precipitation_1h": "Oborina, 1 h",
+      "humidity": "Vlažnost",
+      "pressure": "Tlak na razini mora"
+    },
+    "sheet": {
+      "place": "{state} · {height} m · izmjereno {time}",
+      "measured": "izmjereno {time}",
+      "silent": "Ova postaja trenutačno ne javlja podatke.",
+      "silent_since": "Zadnje mjerenje: {time}.",
+      "latest": "Najnovije vrijednosti",
+      "source": "Podaci: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Podaci: EUMETNET (CC BY 4.0)"
+    },
+    "history": {
+      "title": "Povijest",
+      "window": {
+        "group": "Razdoblje",
+        "day": "24 h",
+        "three_days": "3 dana",
+        "week": "7 dana"
+      },
+      "panel": {
+        "temperature": "Temperatura i rosište",
+        "precipitation": "Oborina",
+        "sunshine": "Sijanje sunca",
+        "humidity": "Vlažnost",
+        "pressure": "Tlak na razini mora",
+        "wind": "Vjetar i udari",
+        "direction": "Smjer vjetra"
+      },
+      "stat": {
+        "max": "maks",
+        "min": "min",
+        "mean": "prosjek",
+        "total": "ukupno",
+        "change": "promjena",
+        "gust": "najjači udar"
+      },
+      "series": {
+        "dew_point": "rosište",
+        "gusts": "udar"
+      },
+      "aria": "{title} u razdoblju, u {unit}",
+      "none": "Nema povijesti s ove postaje."
+    }
+  },
   "meet": {
     "title": "meet you cool",
     "intro": "Radari u tvojoj blizini traže nekoga s kim bi skenirali nebo.",
@@ -1314,7 +1381,7 @@
     "matches": "Spojevi",
     "matches_none": "Još nema spojeva. Povuci udesno radar koji ti se sviđa.",
     "match_waiting": "Čeka se prva poruka",
-    "empty_title": "Upoznali ste se sa svim radarima",
+    "empty_title": "Upoznati su svi radari",
     "empty_text": "Bilo ih je svih {count}. Možda neki zaslužuje drugu priliku.",
     "start_over": "Kreni ispočetka",
     "tag": {
@@ -1329,11 +1396,11 @@
   "signature": {
     "title": "Rotacijski potpis",
     "vrot": "Brzina rotacije {value} m/s",
-    "depth": "{count} elevacije, od {lowest} do {highest} km visine",
+    "depth": "Broj elevacija: {count}, od {lowest} do {highest} km visine",
     "range": "{range} km od {site}",
     "persistent": "Viđen i u prethodnom ciklusu",
     "agrees": "DWD ovdje otkriva mezociklonu",
-    "disagrees": "Nema DWD-ove detekcije ovdje"
+    "disagrees": "Ovdje nema DWD-ove detekcije"
   },
   "section": {
     "title": "Vertikalni presjek",
@@ -1369,5 +1436,93 @@
       "too_far_sub": "Presjek može biti dug najviše {max} km",
       "cancel": "Odustani od presjeka"
     }
+  },
+  "satellites": {
+    "button": "O satelitima",
+    "title": "Meteorološki sateliti",
+    "pick": "Satelit",
+    "model_alt": "{name}, polako se okreće",
+    "model_nasa": "Model: NASA, pojednostavljeno",
+    "model_ours": "Model: meteocool, pojednostavljeno; omjeri djelomično procijenjeni",
+    "about": {
+      "meteosat-12": "Oblaci iznad Europe na ovoj karti izmjereni su iz snimaka satelita Meteosat-12, prvog iz treće generacije Meteosata.",
+      "goes-19": "Oblaci iznad Sjedinjenih Američkih Država na ovoj karti izmjereni su iz snimaka satelita GOES-19, posljednjeg od četiri satelita te vrste. On promatra i Sunce te oluje koje s njega kreću prema Zemlji."
+    },
+    "operator": "Operater",
+    "builder": "Proizvođač",
+    "launched": "Lansiranje",
+    "service": "Početak rada",
+    "place": "Položaj",
+    "over": {
+      "meteosat-12": "Iznad ekvatora na 0°, u Gvinejskom zaljevu",
+      "goes-19": "Iznad ekvatora na 75,2° zapadno, u Južnoj Americi"
+    },
+    "mass": "Masa pri lansiranju",
+    "mass_value": "{mass} t, od toga oko {fuel} t goriva",
+    "size": "Veličina",
+    "size_folded": "{size} m, sklopljen za lansiranje",
+    "power": "Snaga",
+    "camera": "Kamera",
+    "camera_value": "{name}, broj kanala: {count}",
+    "detail": "Najmanji detalj",
+    "detail_value": "{fine} do {coarse} km, točno ispod satelita",
+    "every": "Nova snimka",
+    "every_value": "Svakih {minutes} min, cijeli Zemljin disk",
+    "every_area": "Svakih {minutes} min, Sjedinjene Američke Države svakih {area} min",
+    "lightning": "Kamera za munje",
+    "lightning_value": "{count} snimaka u sekundi",
+    "life": "Predviđeni vijek",
+    "life_value": "{years} godina",
+    "orbit": {
+      "title": "Uvijek iznad istog mjesta",
+      "p1": "Oba satelita lete {height} km iznad ekvatora, brzinom od oko 3 km u sekundi. Na toj visini jedan krug oko Zemlje traje točno koliko i Zemljin okret, pa ostaju iznad istog mjesta. To se zove geostacionarna orbita. Uvijek vide istu stranu Zemlje i mogu snimati iste oblake svakih nekoliko minuta.",
+      "p2": "Cijena je udaljenost, gotovo tri Zemljina promjera. Što je neko mjesto dalje od ekvatora, to ga satelit više gleda sa strane, a polove uopće ne vidi.",
+      "caption": "U mjerilu, gledano odozgo iznad Sjevernog pola: svaki satelit vidi stranu Zemlje između svojih dviju linija."
+    },
+    "measure": {
+      "title": "Kako mjere oblake",
+      "p1": "Kamera istodobno snima 16 slika, svaku u drugom pojasu svjetlosti, od plave do daleko u infracrveno područje. Njihova usporedba pokazuje što se nalazi u kojoj točki.",
+      "cloud": "Oblak ili vedro.",
+      "cloud_how": "Oblaci su na sunčevoj svjetlosti uglavnom svjetliji od tla, a u infracrvenom području hladniji, što vrijedi i noću.",
+      "height": "Koliko visoko.",
+      "height_how": "Infracrvena slika pokazuje koliko je hladan vrh oblaka. Meteorološki model govori koliko je hladan zrak na pojedinoj visini. Ondje gdje se to dvoje poklapa nalazi se vrh oblaka.",
+      "thin": "Tanki velovi.",
+      "thin_how": "Kroz tanke ledene oblake prosijava toplo tlo, pa se čine pretoplima, a time i preniskima. To pomažu ispraviti kanali u kojima vodena para ili ugljikov dioksid upijaju toplinu tla.",
+      "type": "Koja vrsta.",
+      "type_how": "Visina i prozirnost otkrivaju vrstu oblaka. Blisko infracrveno svjetlo danju razlikuje led od vode jer ga led manje odbija.",
+      "axis": "Temperatura zraka",
+      "caption": "Primjer u prosječnom zraku: satelit na vrhu oblaka mjeri {celsius} °C. Zrak je toliko hladan na visini od oko {km} km."
+    },
+    "limits": {
+      "title": "Što ne mogu vidjeti",
+      "below": "Što je ispod.",
+      "below_how": "Satelit vidi vrh najvišeg oblaka. Niži oblaci i kiša ostaju skriveni ispod njega, a za kišu služi radar.",
+      "slant": "Gdje točno.",
+      "slant_how": "Gledani sa strane, visoki oblaci izgledaju dalje od ekvatora nego što jesu. Iznad Njemačke je vrh na 10 km pomaknut za oko 16 km. Karta vraća oblake na njihovo pravo mjesto.",
+      "age": "Sadašnji trenutak.",
+      "age_how": "Snimanje i mjerenje oblaka na snimci traje neko vrijeme, pa karta uvijek kasni nekoliko minuta. Koliko je stara, piše pokraj legende."
+    },
+    "sources": "Izvori"
+  },
+  "places": {
+    "open": "Traži mjesto",
+    "suggest": "Odaberi mjesto",
+    "field": "Mjesto ili grad",
+    "clear": "Očisti pretragu",
+    "saved": "Spremljena mjesta",
+    "edit": "Uredi",
+    "done": "Gotovo",
+    "save": "Spremi: {name}",
+    "saved_now": "Spremljeno: {name}",
+    "remove": "Ukloni: {name}",
+    "rename": "Naziv mjesta {name}",
+    "unnamed": "Točka na karti",
+    "empty": "Potraži mjesto pa ga spremi da te ovdje čeka sljedeći put.",
+    "searching": "Pretraživanje…",
+    "found": "{count, plural, one {Pronađeno # mjesto} few {Pronađena # mjesta} other {Pronađeno # mjesta}}",
+    "none": "Nema rezultata za „{query}”. Upiši puni naziv, na primjer „Hamburg”.",
+    "failed": "Pretraga nije uspjela. Provjeri vezu i pokušaj ponovno.",
+    "kept_here": "Spremljeno samo na ovom uređaju.",
+    "not_kept": "Ovaj preglednik ne dopušta da meteocool išta spremi. Tvoja mjesta nestaju kad zatvoriš stranicu."
   }
 }

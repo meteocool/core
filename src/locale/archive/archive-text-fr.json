@@ -5,8 +5,8 @@
   "region_label": "Région",
   "region_eu": "Europe",
   "region_na": "Amérique du Nord",
-  "in_eu": "Europe",
-  "in_na": "Amérique du Nord",
+  "in_eu": "l’Europe",
+  "in_na": "l’Amérique du Nord",
   "page_title": "{day} – Archives des orages | meteocool",
   "page_title_hub": "Archives des orages – données radar et foudre libres et ouvertes, jour par jour | meteocool",
 

@@ -2,8 +2,8 @@
   "about": "Apie",
   "url": "meteocool.com",
   "main_map": "Pagrindinis žemėlapis",
-  "main_map_hint_tap": "Bakstelėk čia, kad grįžtum į pagrindinį žemėlapį",
-  "main_map_hint_click": "Spustelėk čia, kad grįžtum į pagrindinį žemėlapį",
+  "main_map_hint_tap": "Bakstelėk, kad grįžtum į pagrindinį žemėlapį",
+  "main_map_hint_click": "Spustelėk, kad grįžtum į pagrindinį žemėlapį",
   "last_updated": "Atnaujinta",
   "downloading_nowcast": "Prognozuojama",
   "last_radar": "Radaro duomenys:",
@@ -15,7 +15,7 @@
   "precipitation_here": "Krituliai tavo vietoje",
   "connection_details": "Ryšio informacija",
   "title": "Apie meteocool",
-  "text1": "meteocool – nemokama GIS platforma, kuri renka ir vaizduoja orų duomenis, ypač apie pavojingus reiškinius. Ji pritaikyta mobiliesiems įrenginiams: gali ja naudotis, kad galėtum vytis artėjančius orus arba jų išvengti.",
+  "text1": "meteocool – nemokamas orų žemėlapis, kuriame radaras, žaibai ir prognozės sudėti į vieną vietą, daugiausia dėmesio skiriant pavojingiems reiškiniams. Jis sukurtas tavo telefonui, kad galėtum vytis orus arba jų išvengti.",
   "text2": "meteocool naudoja Vokietijos (DWD), Šveicarijos, Prancūzijos, Čekijos, Lenkijos, Belgijos, Slovakijos, Lietuvos, Estijos, Airijos, Kroatijos, Danijos, Nyderlandų, Suomijos, Švedijos, Norvegijos, Vengrijos, Islandijos, Maltos, Austrijos, Rumunijos, Ispanijos ir Jungtinių Valstijų (NOAA/NWS, NOAA/NSSL MRMS, Environment Canada) meteorologijos tarnybų radarų duomenis bei realaus laiko žaibų duomenis iš projekto blitzortung.org. meteocool šiuos duomenis apdoroja: perprojektuoja, suskaido į plyteles ir pagal juos skaičiuoja prognozes. Nei NOAA, nei kitos meteorologijos tarnybos meteocool neremia ir nerekomenduoja.",
   "credits_help": {
     "header": "Padėkos ir pagalba",
@@ -23,8 +23,8 @@
     "text4": "Nori padėti ir tu? Užsuk į <a href=\"https://github.com/meteocool\" rel=\"noreferrer\">meteocool GitHub puslapį</a>."
   },
   "other_things": {
-    "header": "Kita",
-    "list1": "<a href=\"mailto:support@meteocool.com\">parašyk mums</a>, jei turi klausimų",
+    "header": "Kontaktai ir teisinė informacija",
+    "list1": "<a href=\"mailto:support@meteocool.com\">parašyk mums el. paštu</a>, jei turi klausimų",
     "list2": "<a href=\"/privacy.html\">privatumo politika</a>",
     "list3": "<a href=\"/imprint.html#data\">duomenų šaltiniai ir licencijos</a>"
   },
@@ -39,17 +39,48 @@
   "rain_and_thunderstorms": "Lietus ir perkūnija",
   "precipitation_types": "Kritulių tipai",
   "clouds": "Debesys",
-  "storm_cells_3d": "Audrų celės 3D",
+  "storm_cells_3d": "3D audrų celės",
   "preparing_3d": "Ruošiamas 3D žemėlapis…",
-  "loading_3d_words": ["Skenuojama", "Šluojama", "Pinguojama", "Pulsuojama", "Spinduliuojama", "Klausomasi aido", "Matuojami atstumai", "Kreipiama antena", "Sukamasi", "Sklaidoma atgal", "Poliarizuojama", "Doplerio poslinkiai", "Painiojami greičiai", "Valomas triukšmas", "Kalibruojama", "Tiesiamas tinklelis", "Lipdomi kompozitai", "Interpoliuojama", "Vokselizuojama", "Žygiuoja spinduliai", "Prognozuojama", "Sekinama baterija"],
-  "failed_3d": "Nepavyko įkelti 3D žemėlapio.",
+  "loading_3d_words": [
+    "Skenuojama",
+    "Šluojama",
+    "Pinguojama",
+    "Pulsuojama",
+    "Spinduliuojama",
+    "Klausomasi aido",
+    "Matuojami atstumai",
+    "Kreipiama antena",
+    "Sukamasi",
+    "Sklaidoma atgal",
+    "Poliarizuojama",
+    "Doplerio poslinkiai",
+    "Išskleidžiami greičiai",
+    "Valomas triukšmas",
+    "Kalibruojama",
+    "Tiesiamas tinklelis",
+    "Lipdomi kompozitai",
+    "Interpoliuojama",
+    "Vokselizuojama",
+    "Žygiuoja spinduliai",
+    "Prognozuojama",
+    "Sekinama baterija"
+  ],
+  "failed_3d": "3D žemėlapis neįsikėlė. Patikrink ryšį.",
   "guide_3d": {
     "title": "3D žemėlapis",
+    "fly": "Skristi",
+    "fly_title": "Skristi per šias audras su meteoair",
     "back_to_map": "Atgal į pagrindinį žemėlapį",
     "open": "Valdymas ir legenda",
     "pill": "Legenda",
     "peel": "Lukštenti",
     "peel_aria": "Nulukštenk audras iki jų branduolių",
+    "quantity_group": "Pagal ką nuspalvintos audros",
+    "quantity": {
+      "reflectivity": "dBZ",
+      "velocity": "V",
+      "srv": "SRV"
+    },
     "controls": "Valdymas",
     "drag": "Vilkimas",
     "move": "Pastumti žemėlapį",
@@ -68,6 +99,8 @@
     "clouds": "Audros debesys",
     "clouds_body": "Radaro aidas 3D, nuspalvintas pagal stiprį. Lukštenimas pašalina silpną kiekvieno debesies išorę, iki branduolio.",
     "scale_aria": "Atspindingumas nuo {min} iki {max} dBZ",
+    "clouds_wind_body": "Radaro aidas 3D, nuspalvintas pagal vėją išilgai artimiausio radaro pluošto: žalia – radaro link, raudona – nuo jo, pilka – kur vėjas neišmatuotas. Kiekvienas debesis nulukštenamas iki branduolio ir vėl užauga.",
+    "wind_scale_aria": "Radialinis greitis nuo {max} m/s radaro link iki {max} m/s nuo radaro",
     "box": "Dėžės",
     "box_body": "Erdvė, kurioje audra atveriama, nuspalvinta pagal jos maksimumą. Spustelėk jos viduje, kad atvertum audrą. Pilka, kol radaras yra vienu skenavimu priekyje.",
     "cut": "Pjūvis",
@@ -75,7 +108,7 @@
     "faint": "Blanki",
     "faint_body": "Per mažai radaro pluoštų, kad būtų galima perpjauti.",
     "lightning": "Žaibai",
-    "lightning_body": "Pastarųjų {minutes} min žaibo iškrovos.",
+    "lightning_body": "Pastarųjų {minutes} min žaibo išlydžiai.",
     "ground": "Lietus ant žemės",
     "ground_body": "Plokščias radaro žemėlapis.",
     "cells": "KONRAD3D celės",
@@ -107,7 +140,7 @@
     "past_aria": "Audros {time}, ne tiesiogiai",
     "loading": "Ieškoma audrų {time}…",
     "nothing": "{time} čia audrų neužfiksuota",
-    "failed": "Nepavyko rasti audrų {time}"
+    "failed": "Nepavyko įkelti audrų {time}"
   },
   "layer_switcher_placeholder": "Jei esi dėkingas už meteocool, padėk kam nors, kam reikia pagalbos.",
   "snow": "Sniegas",
@@ -124,7 +157,20 @@
   "point_menu_share_sub": "Siųsk nuorodą į šią vietą",
   "point_menu_section": "Vertikalus pjūvis",
   "point_menu_section_sub": "Nubrėžkite liniją, pamatykite audros aukštį",
-  "dry_outlook_title_week": "Lietaus nenumatoma · artimiausios 7 dienos",
+  "point_menu_fly": "Skristi iš čia su meteoair",
+  "point_menu_fly_sub": "Tiesiai artimiausios audros link, 3D",
+  "flight_track_title": "Tavo meteoair skrydis",
+  "flight_track_meta": "{time} · {ago} · {distance} · iki {level}",
+  "flight_track_just_now": "ką tik",
+  "flight_track_resume": "Tęsti",
+  "flight_track_resume_sub": "{level}, nuo ten, kur baigei",
+  "flight_track_resume_crashed": "Nuo akimirkos prieš pat katastrofą",
+  "flight_track_restart": "Skristi iš naujo nuo pradžių",
+  "flight_track_restart_sub": "Iš ten, kur pakilta, į dabar radare matomas audras",
+  "flight_track_delete": "Ištrinti",
+  "flight_track_delete_sub": "Pašalinti šį skrydį iš žemėlapio",
+  "flight_track_note": "Išsaugota tik šioje naršyklėje. Per dvi valandas išblunka iš žemėlapio.",
+  "dry_outlook_title_week": "Artimiausias 7 dienas lietaus nebus",
   "dry_outlook_title_hours": "{hours, plural, =0 {Lietus tikėtinas per valandą} one {Lietus tikėtinas po # valandos} few {Lietus tikėtinas po # valandų} many {Lietus tikėtinas po # valandos} other {Lietus tikėtinas po # valandų}}",
   "dry_outlook_title_days": "{days, plural, one {Lietus tikėtinas po # dienos} few {Lietus tikėtinas po # dienų} many {Lietus tikėtinas po # dienos} other {Lietus tikėtinas po # dienų}}",
   "dry_outlook_title_tomorrow": "Lietus tikėtinas rytoj",
@@ -136,11 +182,13 @@
   "catching_up": "Pasivejama",
   "slow_connection": "Lėtas ryšys",
   "retry": "Bandyti dar kartą",
-  "load_failed": "Nepavyko įkelti.",
+  "load_failed": "Neįsikėlė. Patikrink ryšį.",
   "lightning_in": "Žaibai: {place}",
   "lightning_in_view": "Žaibai matomoje srityje",
   "lightning_none": "Šioje vietovėje pastaruoju metu žaibų nebuvo. ⚡️",
-  "lightning_unavailable": "Statistika šiuo metu nepasiekiama.",
+  "lightning_unavailable": "Žaibų skaičius šiuo metu nepasiekiamas.",
+  "lightning_summary_live": "{total, plural, one {# žaibo išlydis} few {# žaibo išlydžiai} many {# žaibo išlydžio} other {# žaibo išlydžių}} per pastarąsias {minutes} min, daugiausia per minutę: {peak}",
+  "lightning_summary_until": "{total, plural, one {# žaibo išlydis} few {# žaibo išlydžiai} many {# žaibo išlydžio} other {# žaibo išlydžių}} per {minutes} min iki {until}, daugiausia per minutę: {peak}",
   "radar_no_coverage": "Čia radaro dar nėra",
   "radar_no_coverage_body": "Tiesioginis radaras gaunamas iš Vokietijos, Šveicarijos, Prancūzijos, Čekijos, Lenkijos, Belgijos, Slovakijos, Lietuvos, Estijos, Airijos, Kroatijos, Danijos, Nyderlandų, Suomijos, Švedijos, Norvegijos, Vengrijos, Islandijos, Maltos, Austrijos, Rumunijos ir Ispanijos meteorologijos tarnybų, todėl apima tik šias šalis. Žaibai ir prognozių modeliai veikia visame pasaulyje.",
   "radar_no_coverage_body_us": "Tiesioginis radaras gaunamas iš Vokietijos, Šveicarijos, Prancūzijos, Čekijos, Lenkijos, Belgijos, Slovakijos, Lietuvos, Estijos, Airijos, Kroatijos, Danijos, Nyderlandų, Suomijos, Švedijos, Norvegijos, Vengrijos, Islandijos, Maltos, Austrijos, Rumunijos, Ispanijos ir Jungtinių Valstijų meteorologijos tarnybų, todėl apima tik šias šalis. Žaibai ir prognozių modeliai veikia visame pasaulyje.",
@@ -148,22 +196,22 @@
   "forecast_no_coverage_body": "Kritulių prognozę teikia Vokietijos meteorologijos tarnyba, todėl ji apima tik Vokietiją ir jos apylinkes. Kitur radaras rodo tik praeitį ir dabartį.",
   "forecast_no_coverage_body_nowcast": "Šiuo metu šios žemėlapio dalies neapima nei Vokietijos meteorologijos tarnybos prognozė, nei meteocool trumpalaikė prognozė. Radaras čia rodo tik praeitį ir dabartį.",
   "radar_feed_stopped": "Radaro duomenys negaunami",
-  "radar_feed_stopped_body": "Šiuo metu negauname radaro duomenų iš meteorologijos tarnybos šiai žemėlapio daliai. Radaro vaizdas ten pasenęs arba jo nėra, o prognozės nebus, kol duomenys negrįš.",
+  "radar_feed_stopped_body": "Negauname radaro duomenų iš meteorologijos tarnybos šiai žemėlapio daliai. Radaro vaizdas čia pasenęs arba jo nėra, o prognozė grįš kartu su duomenimis.",
   "outdated": "Pasenę",
   "degraded": "Sutrikimai",
   "delayed": "Vėluoja",
   "notice_info": "Pranešimas",
   "notice_warning": "Įspėjimas",
   "forecast_feed_stopped": "Prognozė negaunama",
-  "forecast_feed_stopped_body": "Radaro vaizdas čia naujas, bet šios žemėlapio dalies prognozė šiuo metu neskaičiuojama. Ji grįš savaime.",
+  "forecast_feed_stopped_body": "Radaro vaizdas čia naujas, bet šios žemėlapio dalies prognozė pristabdyta. Ji atsinaujins savaime.",
   "status": {
     "title": "Būsena",
     "late": "Vėluoja šiame žemėlapyje",
     "all_arriving": "Visi šio žemėlapio duomenys gaunami.",
-    "all_arriving_radar": "Visi šio žemėlapio duomenys gaunami. Naujausias radaro vaizdas yra {minutes} min. senumo.",
+    "all_arriving_radar": "Visi šio žemėlapio duomenys gaunami. Naujausias radaro vaizdas yra {minutes} min senumo.",
     "newest_radar": "Naujausias radaro vaizdas yra {minutes} min. senumo.",
     "stations_silent": "Nėra naujų matavimų iš šių šalių: {countries}.",
-    "radar_behind": "Šio žemėlapio radaro vaizdas pasenęs. Kraunami naujesni duomenys.",
+    "radar_behind": "Šio žemėlapio radaro vaizdas pasenęs. Įkeliame naujesnius duomenis.",
     "where": "{what}, {place}",
     "europe": "Europa",
     "state_down": "Nieko naujo nuo {time}",
@@ -182,14 +230,14 @@
       "alerts": "Įspėjimai apie lietų",
       "lightning": "Žaibai",
       "stations": "Meteorologijos stotys",
-      "storms": "Audros celės"
+      "storms": "Audrų celės"
     },
     "connection": {
       "title": "Ryšys",
       "offline": "Nėra interneto ryšio. Žemėlapis rodo tai, ką turėjo prieš nutrūkstant ryšiui.",
       "catching_up": "Pasivejama tai, kas atėjo, kol žemėlapis buvo uždarytas.",
       "slow": "Ryšys lėtas, todėl žemėlapis gali atsinaujinti negreitai.",
-      "socket": "Tiesioginis ryšys su meteocool nutrūko. Žemėlapis vietoj to kas minutę užklausia naujų duomenų."
+      "socket": "Tiesioginis ryšys su meteocool nutrūko, todėl žemėlapis naujų duomenų ieško kas minutę."
     },
     "degraded": {
       "api_errors": "Kai kurios meteocool paslaugos neatsako.",
@@ -227,39 +275,41 @@
       "cyclosm": "CyclOSM (dviračiams)",
       "satellite": "Palydovinis"
     },
-    "color_map": "Radaro spalvų skalė",
+    "color_map": "Radaro spalvos",
     "color_maps": {
       "classic": "Klasikinė",
       "nws": "NWS Reflectivity",
       "pyart_stepseq": "PyArt StepSeq",
-      "homeyer": "Homeyer (sutrikusiam spalvų matymui)",
+      "homeyer": "Homeyer (tinka sutrikus spalvų matymui)",
       "lang": "Lang"
     },
-    "color_map_hint": "Pakeičia spalvas, kuriomis piešiami krituliai.",
+    "color_map_hint": "Nustato lietaus, sniego ir krušos spalvas žemėlapyje.",
     "map": "Žemėlapis",
-    "rotation": "Žemėlapio sukimas dviem pirštais",
+    "rotation": "Sukimas dviem pirštais",
     "rotation_hint": "Tik 2D žemėlapyje. 3D žemėlapis visada naudoja visus lietimo gestus, įskaitant sukimą ir pakreipimą.",
     "solid_glass": "Nepermatomi skydeliai judant",
-    "solid_glass_hint": "Kol stumdai ar keiti mastelį, matinio stiklo skydeliai virš žemėlapio tampa nepermatomi, todėl lėtesniuose telefonuose žemėlapis juda sklandžiai. Įsijungia automatiškai, jei šiam įrenginiui sunkiai sekasi.",
+    "solid_glass_hint": "Kol stumdai žemėlapį ar keiti mastelį, matinio stiklo skydeliai tampa nepermatomi, todėl lėtesniuose telefonuose žemėlapis juda sklandžiai. Įsijungia savaime, jei šiam įrenginiui sunkiai sekasi.",
     "map_3d": "3D žemėlapis",
     "konrad_cells": "KONRAD3D celės",
-    "konrad_cells_hint": "KONRAD3D – tai Vokietijos meteorologijos tarnybos (DWD) sistema, kuri jos radarų tinkle aptinka ir seka perkūnijos celes. Tai, ką ji piešia, nėra tikroviški debesų tūriai: kiekviena celė yra jos kontūras ant žemės, sukrautas pakopomis, kurių dydis ir aukštis paimti iš kelių skaičių, KONRAD3D pateikiamų kiekvienam intensyvumo lygiui. Jos nedera su 3D žemėlapio radaro tūriais ir atkeliauja keliomis minutėmis vėliau nei radaras, todėl siūlome šią parinktį palikti išjungtą.",
+    "konrad_cells_hint": "Perkūnijos celės, kurias aptinka ir seka Vokietijos meteorologijos tarnyba (DWD). Tai nėra tikroviški debesys: kiekviena celė – kontūras ant žemės, sukrautas pakopomis pagal kelis DWD pateikiamus skaičius. Jos nedera su 3D radaro debesimis ir atkeliauja keliomis minutėmis vėliau nei radaras, todėl siūlome šią parinktį palikti išjungtą.",
     "full_resolution": "Visa raiška",
-    "full_resolution_hint": "Piešia 3D žemėlapį visa ekrano raiška. Ryškiau, bet naudoja daugiau nei dvigubai daugiau grafikos atminties, todėl kai kuriuose telefonuose žemėlapis gali užstrigti ir persikrauti.",
+    "full_resolution_hint": "Piešia 3D žemėlapį visa tavo ekrano raiška. Vaizdas ryškesnis, bet naudoja daugiau nei dvigubai daugiau grafikos atminties, todėl kai kuriuose telefonuose žemėlapis gali užstrigti ir persikrauti.",
+    "studio": "meteocool Studio",
+    "studio_hint": "Prideda Studio prie 3D žemėlapio: pjauk audras, kadruok vaizdus ir įrašyk juos į vaizdo įrašą. Geriausia kompiuteryje.",
     "terrain": "Reljefas",
-    "terrain_hint": "Iškelia 3D žemėlapį pagal žemės reljefą ir šešėliuoja kalvas tikru masteliu. Stumdant žemėlapį atsisiunčia aukščių plyteles.",
+    "terrain_hint": "Rodo kalvas ir slėnius 3D žemėlapyje tikru masteliu. Stumdant žemėlapį atsisiunčia aukščių duomenis.",
     "playback": "Atkūrimas",
-    "playback_from_start": "Kartoti nuo dviejų valandų atgal",
-    "playback_from_start_hint": "Atkūrimas prasideda dvi valandas prieš dabartį, o ne nuo dabar, todėl matai, iš kur lietus atkeliavo, prieš pamatydamas, kur jis keliaus toliau.",
+    "playback_from_start": "Pradėti atkūrimą prieš dvi valandas",
+    "playback_from_start_hint": "Atkūrimas prasideda prieš dvi valandas, o ne nuo dabar, todėl pirma matai, iš kur lietus atkeliavo, o tik tada – kur jis keliauja.",
     "performance": "Našumas",
     "mode": "Režimas",
     "modes": {
       "production": "Įprastas",
       "production_detail": "Dabartiniai orai. Rekomenduojama.",
       "experimental": "Eksperimentinės funkcijos",
-      "experimental_detail": "Dabartiniai orai su dar kuriamomis funkcijomis. Gali veikti netikėtai. 🐛"
+      "experimental_detail": "Dabartiniai orai ir dar kuriamos funkcijos. Kai kurios gali veikti ne taip, kaip tikimasi. 🐛"
     },
-    "mode_hint": "Iš naujo įkelia žemėlapį pasirinktu režimu, tame pačiame vaizde. Kiekvienas režimas turi savo nustatymus."
+    "mode_hint": "Iš naujo įkelia žemėlapį tavo pasirinktu režimu, tame pačiame vaizde. Kiekvienas režimas turi savo nustatymus."
   },
   "storm": {
     "band": {
@@ -341,7 +391,7 @@
       "area": "plotas",
       "area_above": "plotas >{dbz} dBZ",
       "system": "sistema",
-      "system_value": "{count, plural, one {# celė} few {# celės} many {# celės} other {# celių}}"
+      "system_value": "{count, plural, one {# audra} few {# audros} many {# audros} other {# audrų}}"
     },
     "history": {
       "reflectivity": "Atspindingumas",
@@ -407,7 +457,16 @@
       "not_openable": "Matoma per prastai, kad būtų galima perpjauti: radarų pluoštai apima per mažą 3–8 km sluoksnio dalį. Nupiešta žemėlapyje, bet be pjūvio.",
       "cappi_height": "Pjūvio aukštis",
       "cappi_caption": "Viskas virš {km} km nupjauta. Vilk aukštyn arba žemyn, kad pasirinktum aukštį.",
-      "open_radar": "Atidaryti radarą {radar}"
+      "open_radar": "Atidaryti radarą {radar}",
+      "velocity": {
+        "group": "Pagal ką nuspalvinta audra",
+        "legend": "Žalia – radaro link, raudona – nuo radaro",
+        "from": "greičio duomenys: radaras {radar}",
+        "nyquist": "Naikvisto greitis {value} m/s",
+        "not_unfolded": "neišskleista",
+        "none": "Nė vieno radaro greičio matavimai nesiekia šios audros",
+        "relative": "atėmus judėjimą {speed} km/h į {direction}"
+      }
     },
     "cut": {
       "north_south": "pjūvis iš šiaurės į pietus",
@@ -467,11 +526,11 @@
       "forecast": "Prognozė",
       "forecast_body": "Pasirinktai DWD audrai: kur ji tikėtinai bus, minutėmis nuo dabar.",
       "volume": "3D vaizdas",
-      "volume_body": "Bakstelėkite, kad atidarytumėte audrą 3D žemėlapyje.",
+      "volume_body": "Bakstelėk, kad atvertum audrą 3D žemėlapyje.",
       "mesocyclone": "Mezociklonas",
       "mesocyclone_body": "Sukimasis iš DWD mezociklonų produkto arba sukimosi požymis, kurį meteocool nuskaito iš radaro greičio.",
       "lightning": "Žaibai",
-      "lightning_body": "Iškrovos iš blitzortung.org, blunka per pusvalandį.",
+      "lightning_body": "Išlydžiai iš blitzortung.org, blunka per pusvalandį.",
       "show": "Rodyti žemėlapyje: {mark}"
     }
   },
@@ -481,7 +540,7 @@
     "responding": "{count} iš 21 modelio",
     "comparing": "Lyginami modeliai…",
     "loading": "Klausiama 21 orų modelio…",
-    "error": "Nepavyko pasiekti open-meteo.",
+    "error": "Nepavyko pasiekti Open-Meteo, iš kur gaunamos prognozės.",
     "today": "Šiandien",
     "tomorrow": "Rytoj",
     "days_heading": "Artimiausios 7 dienos",
@@ -555,7 +614,7 @@
       "pill_empty": "Archyvas tuščias",
       "choose": "Pažvelgti atgal",
       "empty": "Archyvas tuščias: kol kas nieko nesaugoma.",
-      "failed": "Nepavyko pasiekti archyvo.",
+      "failed": "Nepavyko pasiekti archyvo. Patikrink ryšį.",
       "retry": "Bandyti dar kartą",
       "loading": "Tikrinama, ką saugo archyvas…",
       "day": "Diena",
@@ -568,18 +627,25 @@
       "hours": "{hours} val.",
       "summary": "{from}–{to}, kadrų: {steps}",
       "open": "Atverti",
-      "back_to_live": "Grįžti į tiesioginį",
-      "pill_live": "{time}, grįžti į tiesioginį",
-      "no_past": "Archyve nėra. Grįžkite į tiesioginį, kad pamatytumėte.",
-      "refused": "Šio laikotarpio archyve nėra. Grįžtama į tiesioginį.",
+      "back_to_live": "Grįžti į tiesioginį vaizdą",
+      "pill_live": "{time}, grįžti į tiesioginį vaizdą",
+      "no_past": "Archyve nėra. Kad pamatytum, grįžk į tiesioginį vaizdą.",
+      "refused": "Šio laiko archyve nėra, todėl žemėlapis vėl rodo tiesioginį vaizdą.",
       "storm_days": "Visos perkūnijos dienos"
     },
     "locate_me": "Rasti mane",
+    "locate_error": {
+      "permission_denied": "Prieiga prie vietos užblokuota. Leisk ją naršyklės nustatymuose ir bandyk dar kartą.",
+      "position_unavailable": "Tavo vieta šiuo metu nepasiekiama. Patikrink įrenginio vietos nustatymo paslaugas ir bandyk dar kartą.",
+      "timeout": "Nustatyti vietą užtruko per ilgai. Pereik ten, kur geresnis signalas, arba bandyk dar kartą.",
+      "unsupported": "Ši naršyklė nepalaiko vietos nustatymo arba šis puslapis nenaudoja HTTPS."
+    },
     "layer_switcher": "Žemėlapio sluoksniai",
     "new": "Nauja",
     "playback": {
       "lightning": "Žaibai realiu laiku",
       "cells": "Audrų celės",
+      "radar_sites": "Radarų vietos",
       "motion": "Kritulių judėjimas",
       "map_layers": "Žemėlapio sluoksniai",
       "back_to_latest": "Grįžti į dabartį",
@@ -670,7 +736,7 @@
       "fell_back_short": "vėluoja",
       "fell_back": "{product} vėluoja arba nepasiekiamas; kol jis pasivys, rodomas {fallback}.",
       "forecast_short": "prognozė",
-      "forecast": "Prognozė: {product}, nesvarbu, koks produktas pasirinktas. Dabarčiai ir praeičiai vėl taikomas tavo pasirinkimas."
+      "forecast": "Prognozėje visada rodoma: {product}. Tavo pasirinkimas taikomas dabarčiai ir praeičiai."
     },
     "scales": {
       "precipitation_types": "Kritulių<br />tipai",
@@ -696,7 +762,8 @@
     "alt": {
       "app_store": "Nuoroda į iOS App Store",
       "play_store": "Nuoroda į Google Play Store",
-      "fdroid": "Nuoroda į F-Droid"
+      "fdroid": "Nuoroda į F-Droid",
+      "github": "meteocool „GitHub“ svetainėje"
     },
     "degraded": {
       "api_errors": "serverio klaidos",
@@ -840,7 +907,7 @@
       "off": "išj.",
       "used": "panaudota",
       "quota": "kvota",
-      "of_quota": "kvotos",
+      "of_quota": "kvotos dalis",
       "n_entries": "{count, plural, one {# įrašas} few {# įrašai} many {# įrašo} other {# įrašų}}",
       "cache_storage": "talpyklos saugykla",
       "empty": "tuščia",
@@ -856,20 +923,20 @@
     "title": "meteocool orų radaras",
     "title_about": "{subject} · meteocool",
     "copied": "Nuoroda nukopijuota",
-    "copy_failed": "Nepavyko nukopijuoti nuorodos",
+    "copy_failed": "Nepavyko nukopijuoti nuorodos. Nukopijuok ją iš lauko viršuje.",
     "stale": "Šia nuoroda pasidalyta {ago}. Nuo to laiko orai galėjo pasikeisti.",
     "stale_storm": "Šia nuoroda pasidalyta {ago}. Nuo to laiko audra galėjo pasislinkti ar pasikeisti.",
     "link": "Nuoroda",
     "copy": "Kopijuoti",
     "copied_short": "Nukopijuota",
     "preview_loading": "Kuriama peržiūra…",
-    "preview_failed": "Peržiūros sukurti nepavyko.",
+    "preview_failed": "Nepavyko sukurti peržiūros.",
     "retry": "Bandyti dar kartą",
     "preview_alt": "Bendrinamo žemėlapio peržiūra",
     "save": "Išsaugoti vaizdą",
     "more": "Daugiau",
     "email": "El. paštas",
-    "instagram_saved": "Vaizdas išsaugotas. Paskelbkite jį „Instagram“; nuoroda yra iškarpinėje."
+    "instagram_saved": "Vaizdas išsaugotas. Paskelbk jį „Instagram“; nuoroda yra iškarpinėje."
   },
   "radar_help": {
     "open": "Kaip veikia radaras",
@@ -901,7 +968,7 @@
     },
     "tilts": {
       "title": "Dešimt kampų sudaro vieną tūrį",
-      "p1": "Po kiekvieno apsisukimo antena pakyla arba nusileidžia ir vėl sukasi. DWD radarai naudoja dešimt kampų: 0,5; 1,5; 2,5; 3,5; 4,5; 5,5; 8; 12; 17 ir 25 laipsnius. Kartu jie sudaro tūrinį skenavimą. Tik turint visus dešimt galima matyti, kaip aukštai siekia audra ir ar jos branduolys pasviręs.",
+      "p1": "Po kiekvieno apsisukimo antena pakreipiama aukštyn arba žemyn ir vėl apsisuka. DWD radarai naudoja dešimt kampų: 0,5; 1,5; 2,5; 3,5; 4,5; 5,5; 8; 12; 17 ir 25 laipsnius. Kartu jie sudaro tūrinį skenavimą. Tik turint visus dešimt galima matyti, kaip aukštai siekia audra ir ar jos branduolys pasviręs.",
       "reach": "Kaip toli siekia skenavimas, priklauso nuo jo kampo. Žemieji kampai, iki 5,5°, siekia 180 km. 8° kampas siekia 124 km, o statieji – tik 60 km.",
       "p2": "Žemė po pluoštu išlinksta tolyn. Net žemiausias kampas 180 km atstumu yra 3,5 km virš žemės, todėl toli nuo radaro jis nemato lietaus, krintančio iš žemų debesų. Pluoštas taip pat platėja: jis 1° pločio, o tai 180 km atstumu sudaro 3 km. O tiesiai virš radaro yra kūgis, į kurį nežiūri joks kampas.",
       "p3": "Audra, esanti toli nuo vieno radaro, dažnai būna arti kito. Todėl meteocool kiekvieną 3D debesį užpildo duomenimis iš visų jį pasiekiančių radarų, iš bet kurios šalies.",
@@ -921,7 +988,7 @@
     },
     "tops": {
       "title": "Aido viršūnės ir VIL",
-      "p1": "Be šių dviejų, sąrašas siūlo ir trečią vaizdo rūšį, nuskaitomą iš tų pačių kampų kaip meteocool stulpelio maksimumas ir to paties apdorojimo metu. Aido viršūnė – tai aukštis virš jūros lygio, iki kurio aidas dar pasiekia tam tikrą stiprumą. Ties 18 dBZ tai audros lietaus ir sniego viršutinė riba: dažniausiai kelių kilometrų aukštyje, gilioje audroje – virš 10 km. Viršūnės ties 45 ir 50 dBZ rodo, kaip aukštai siekia stiprus branduolys; virš nulinės izotermos jame auga kruša.",
+      "p1": "Be šių dviejų, sąrašas siūlo ir trečią vaizdo rūšį, nuskaitomą iš tų pačių kampų kaip meteocool stulpelio maksimumas ir to paties apdorojimo metu. Aido viršūnė – tai aukštis virš jūros lygio, iki kurio aidas dar pasiekia tam tikrą stiprumą. Ties 18 dBZ tai audros lietaus ir sniego viršutinė riba: dažniausiai kelių kilometrų aukštyje, gilioje audroje – virš 10 km. Viršūnės ties 45 ir 50 dBZ rodo, kaip aukštai siekia stiprus branduolys; gerokai virš nulinės izotermos jame auga kruša.",
       "p2": "VIL, vertikaliai integruotas skystas vanduo, sudeda vandenį, kurį rodo aidas, per visą stulpelį, kilogramais kvadratiniam metrui: dažniausiai mažiau nei 2, daugiau nei 20 tik stipriame branduolyje. Jis skaičiuoja tik vandenį tarp žemiausio ir aukščiausio radaro pluošto, nieko žemiau ar aukščiau.",
       "p3": "Radaras mato tik tiek aukštai, kiek siekia jo kampai. Prie MeteoSwiss radarų, iš kurių meteocool negauna nieko aukščiau 2,5°, ir tiesiai virš bet kurio radaro pluoštai praeina po audros viršūne, todėl viršūnė išeina per žema, o VIL per mažas. Toli nuo visų radarų net žemiausias pluoštas yra kelių kilometrų aukštyje ir platus, todėl viršūnė gali išeiti per aukšta. Kiekvienas žemėlapis rodo aukščiausią viršūnę ir daugiausia vandens, kurį ten matė bet kuris radaras, kartą per penkių minučių ciklą ir, kaip stulpelio maksimumas, vienu ar dviem skenavimais atsilikęs."
     },
@@ -934,7 +1001,7 @@
       "title": "Penkios minutės, minutė po minutės",
       "p1": "Kiekvienas Vokietijos radaras kas penkias minutes pradeda naują ciklą: :00, :05, :10 ir t. t. Ciklas pavadinamas pagal minutę, kurią jis prasideda. Ciklo viduje tvarka visada ta pati.",
       "p2": "Pirmiausia atliekamas kritulių skenavimas. Tai vienas žemas skenavimas, sekantis reljefą, ir jis trunka apie 30 sekundžių. Iš šio skenavimo DWD sudaro plokščią radaro žemėlapį, todėl žemėlapis pasirodo anksti.",
-      "p3": "Tada eina dešimt tūrinio skenavimo kampų tokia tvarka: 5,5; 4,5; 3,5; 2,5; 1,5 ir 0,5, tada 8; 12; 17 ir 25. 0,5° skenavimas baigiamas maždaug trečią ciklo minutę. 25° skenavimas baigiasi maždaug po penkių minučių, kaip tik prasidedant kitam ciklui. Kiekvieno skenavimo failas pasiekia viešą EUMETNET neapdorotų radaro duomenų saugyklą maždaug po dviejų minučių nuo nuskenavimo.",
+      "p3": "Tada eina dešimt tūrinio skenavimo kampų tokia tvarka: 5,5; 4,5; 3,5; 2,5; 1,5 ir 0,5, tada 8; 12; 17 ir 25. 0,5° skenavimas baigiamas maždaug trečią ciklo minutę. 25° skenavimas baigiasi maždaug po penkių minučių, kaip tik prasidedant kitam ciklui. Kiekvieno skenavimo failas viešą EUMETNET neapdorotų radaro duomenų saugyklą pasiekia praėjus maždaug dviem minutėms po nuskenavimo.",
       "caption": "Vienas ciklas, prasidedantis T. Viršutinė eilutė: ką daro antena. Vidurinė eilutė: kada pasirodo DWD failai ir neapdoroti skenavimai. Apatinė eilutė: kada juos parodo meteocool.",
       "minute": "+{n} min",
       "t": "T (pvz., 12:05)",
@@ -982,7 +1049,7 @@
       "note": "meteocool laikai – paros medianos. DWD laikai – kada pasirodė jos failai, per kelis ciklus."
     },
     "made": {
-      "title": "Ką meteocool sukuria iš ko",
+      "title": "Ką meteocool sukuria iš kurių duomenų",
       "caption": "Oranžinės linijos – 3D debesys. Stulpelio maksimumas parodo, kur yra audros: DMAX Vokietijai, NOAA MRMS – Jungtinėms Valstijoms, meteocool savasis – kitoms šalims. Neapdoroti skenavimai užpildo kiekvienos audros dėžę.",
       "col_measured": "Išmatuota",
       "col_published": "Paskelbta",
@@ -1031,7 +1098,7 @@
       "meso_how": "DWD aptikimai virš Vokietijos, rodomi taip, kaip paskelbti. Šalia jų – sukimosi požymiai, kuriuos meteocool kartą per ciklą nuskaito iš radarų greičio.",
       "lightning": "Žaibai",
       "lightning_from": "Blitzortung",
-      "lightning_how": "Iškrovos atkeliauja po vieną ir pasirodo iškart. Žaibų plytelės perkuriamos kas penkias minutes."
+      "lightning_how": "Išlydžiai atkeliauja po vieną ir pasirodo iškart. Žaibų plytelės perkuriamos kas penkias minutes."
     },
     "nodes": {
       "pcp": "Kritulių skenavimas",
@@ -1056,7 +1123,7 @@
       "meso_sub": "XML",
       "sweeps": "Neapdoroti skenavimai",
       "sweeps_sub": "EUMETNET saugykla, visi kampai",
-      "strk": "Iškrovos",
+      "strk": "Išlydžiai",
       "strk_sub": "tiesiogiai, po vieną",
       "us": "JAV radarai",
       "us_sub": "NEXRAD, NOAA",
@@ -1093,79 +1160,6 @@
     "why": {
       "title": "Kodėl 3D debesys atsilieka nuo plokščio radaro",
       "p1": "Plokščias žemėlapis sudaromas iš kritulių skenavimo, kuris baigiamas po pusės minutės nuo ciklo pradžios. 3D debesiui reikia visų dešimties kampų, o paskutinis baigiasi praėjus penkioms minutėms nuo ciklo pradžios. Todėl ciklo debesys negali pasirodyti anksčiau nei maždaug po šešių minučių, o to paties ciklo plokščias kadras paskelbiamas greičiau nei po trijų."
-    }
-  },
-  "stations": {
-    "toast": {
-      "station_gone": "Ši stotis pastaruoju metu duomenų neperdavė."
-    },
-    "pill": "Stotys",
-    "toggle": "Rodyti meteorologijos stotis",
-    "observed": "Išmatuota {time}",
-    "none": "Matavimų nėra",
-    "close": "Slėpti meteorologijos stotis",
-    "not_global": "Stočių matavimai dar neprieinami visame pasaulyje. Kol kas jie apima tik Vokietiją.",
-    "choice": {
-      "group": "Parametras",
-      "wind": "Vėjas",
-      "gusts": "Gūsiai",
-      "temperature": "Temp.",
-      "precipitation": "Krituliai",
-      "humidity": "Drėgmė",
-      "pressure": "Slėgis"
-    },
-    "parameter": {
-      "wind": "Vėjas",
-      "wind_direction": "Vėjo kryptis",
-      "gusts": "Gūsiai",
-      "gusts_1h": "Gūsiai, 1 h",
-      "gust_direction": "Gūsių kryptis",
-      "temperature": "Temperatūra",
-      "precipitation": "Krituliai, 10 min",
-      "precipitation_1h": "Krituliai, 1 h",
-      "humidity": "Drėgmė",
-      "pressure": "Slėgis jūros lygyje"
-    },
-    "sheet": {
-      "place": "{state} · {height} m · išmatuota {time}",
-      "measured": "išmatuota {time}",
-      "silent": "Ši stotis šiuo metu neperduoda duomenų.",
-      "silent_since": "Paskutinis matavimas: {time}.",
-      "latest": "Naujausios reikšmės",
-      "source": "Duomenys: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Duomenys: EUMETNET (CC BY 4.0)"
-    },
-    "history": {
-      "title": "Istorija",
-      "window": {
-        "group": "Laikotarpis",
-        "day": "24 val.",
-        "three_days": "3 dienos",
-        "week": "7 dienos"
-      },
-      "panel": {
-        "temperature": "Temperatūra ir rasos taškas",
-        "precipitation": "Krituliai",
-        "sunshine": "Saulės spindėjimas",
-        "humidity": "Drėgmė",
-        "pressure": "Slėgis jūros lygyje",
-        "wind": "Vėjas ir gūsiai",
-        "direction": "Vėjo kryptis"
-      },
-      "stat": {
-        "max": "maks.",
-        "min": "min.",
-        "mean": "vidurkis",
-        "total": "iš viso",
-        "change": "pokytis",
-        "gust": "stipriausias gūsis"
-      },
-      "series": {
-        "dew_point": "rasos taškas",
-        "gusts": "gūsis"
-      },
-      "aria": "{title} per laikotarpį, {unit}",
-      "none": "Šios stoties istorijos nėra."
     }
   },
   "site": {
@@ -1291,6 +1285,79 @@
       "rate_zero": "0 /s"
     }
   },
+  "stations": {
+    "toast": {
+      "station_gone": "Ši stotis pastaruoju metu duomenų neperdavė."
+    },
+    "pill": "Stotys",
+    "toggle": "Rodyti meteorologijos stotis",
+    "observed": "Išmatuota {time}",
+    "none": "Matavimų nėra",
+    "close": "Slėpti meteorologijos stotis",
+    "not_global": "Stočių matavimai dar neprieinami visame pasaulyje. Kol kas jie apima tik Vokietiją.",
+    "choice": {
+      "group": "Parametras",
+      "wind": "Vėjas",
+      "gusts": "Gūsiai",
+      "temperature": "Temp.",
+      "precipitation": "Krituliai",
+      "humidity": "Drėgmė",
+      "pressure": "Slėgis"
+    },
+    "parameter": {
+      "wind": "Vėjas",
+      "wind_direction": "Vėjo kryptis",
+      "gusts": "Gūsiai",
+      "gusts_1h": "Gūsiai, 1 h",
+      "gust_direction": "Gūsių kryptis",
+      "temperature": "Temperatūra",
+      "precipitation": "Krituliai, 10 min",
+      "precipitation_1h": "Krituliai, 1 h",
+      "humidity": "Drėgmė",
+      "pressure": "Slėgis jūros lygyje"
+    },
+    "sheet": {
+      "place": "{state} · {height} m · išmatuota {time}",
+      "measured": "išmatuota {time}",
+      "silent": "Ši stotis šiuo metu neperduoda duomenų.",
+      "silent_since": "Paskutinis matavimas: {time}.",
+      "latest": "Naujausios reikšmės",
+      "source": "Duomenys: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Duomenys: EUMETNET (CC BY 4.0)"
+    },
+    "history": {
+      "title": "Istorija",
+      "window": {
+        "group": "Laikotarpis",
+        "day": "24 val.",
+        "three_days": "3 dienos",
+        "week": "7 dienos"
+      },
+      "panel": {
+        "temperature": "Temperatūra ir rasos taškas",
+        "precipitation": "Krituliai",
+        "sunshine": "Saulės spindėjimas",
+        "humidity": "Drėgmė",
+        "pressure": "Slėgis jūros lygyje",
+        "wind": "Vėjas ir gūsiai",
+        "direction": "Vėjo kryptis"
+      },
+      "stat": {
+        "max": "maks.",
+        "min": "min.",
+        "mean": "vidurkis",
+        "total": "iš viso",
+        "change": "pokytis",
+        "gust": "stipriausias gūsis"
+      },
+      "series": {
+        "dew_point": "rasos taškas",
+        "gusts": "gūsis"
+      },
+      "aria": "{title} per laikotarpį, {unit}",
+      "none": "Šios stoties istorijos nėra."
+    }
+  },
   "meet": {
     "title": "meet you cool",
     "intro": "Netoliese esantys radarai ieško, su kuo kartu skenuoti dangų.",
@@ -1329,8 +1396,8 @@
   "signature": {
     "title": "Sukimosi požymis",
     "vrot": "Sukimosi greitis {value} m/s",
-    "depth": "{count} pakylos, nuo {lowest} iki {highest} km aukštyje",
-    "range": "{range} km nuo {site}",
+    "depth": "Kampų: {count}, nuo {lowest} iki {highest} km aukštyje",
+    "range": "{range} km nuo radaro {site}",
     "persistent": "Matytas ir ankstesniame cikle",
     "agrees": "DWD čia aptinka mezocikloną",
     "disagrees": "DWD čia nieko neaptiko"
@@ -1369,5 +1436,93 @@
       "too_far_sub": "Pjūvis gali būti ne ilgesnis kaip {max} km",
       "cancel": "Atšaukti pjūvį"
     }
+  },
+  "satellites": {
+    "button": "Apie palydovus",
+    "title": "Meteorologiniai palydovai",
+    "pick": "Palydovas",
+    "model_alt": "{name}, lėtai sukasi",
+    "model_nasa": "Modelis: NASA, supaprastintas",
+    "model_ours": "Modelis: meteocool, supaprastintas; dalis proporcijų apytikrės",
+    "about": {
+      "meteosat-12": "Debesys virš Europos šiame žemėlapyje išmatuoti iš Meteosat-12 – pirmojo trečiosios kartos „Meteosat“ palydovo – vaizdų.",
+      "goes-19": "Debesys virš Jungtinių Valstijų šiame žemėlapyje išmatuoti iš GOES-19 – paskutinio iš keturių tokių palydovų – vaizdų. Jis taip pat stebi Saulę, kad pastebėtų į Žemę skriejančias audras."
+    },
+    "operator": "Operatorius",
+    "builder": "Gamintojas",
+    "launched": "Paleistas",
+    "service": "Darbo pradžia",
+    "place": "Vieta",
+    "over": {
+      "meteosat-12": "Virš pusiaujo ties 0°, Gvinėjos įlankoje",
+      "goes-19": "Virš pusiaujo ties 75,2° V, Pietų Amerikoje"
+    },
+    "mass": "Masė paleidžiant",
+    "mass_value": "{mass} t, iš jų apie {fuel} t degalų",
+    "size": "Dydis",
+    "size_folded": "{size} m, suskleistas paleidimui",
+    "power": "Galia",
+    "camera": "Kamera",
+    "camera_value": "{name}, kanalų: {count}",
+    "detail": "Mažiausia detalė",
+    "detail_value": "nuo {fine} iki {coarse} km, tiesiai po palydovu",
+    "every": "Naujas vaizdas",
+    "every_value": "Kas {minutes} min, visas diskas",
+    "every_area": "Kas {minutes} min, Jungtinės Valstijos – kas {area} min",
+    "lightning": "Žaibų kamera",
+    "lightning_value": "{count} vaizdų per sekundę",
+    "life": "Numatyta veikti",
+    "life_value": "{years} m.",
+    "orbit": {
+      "title": "Visada virš tos pačios vietos",
+      "p1": "Abu palydovai skrieja {height} km aukštyje virš pusiaujo, maždaug 3 km per sekundę greičiu. Tokiame aukštyje vienas ratas aplink Žemę trunka lygiai tiek pat, kiek vienas Žemės apsisukimas, todėl jie lieka virš tos pačios vietos. Tai vadinama geostacionariąja orbita. Jie visada mato tą pačią Žemės pusę ir gali fotografuoti tuos pačius debesis kas kelias minutes.",
+      "p2": "Kaina už tai – atstumas, beveik trys Žemės skersmenys. Kuo vieta toliau nuo pusiaujo, tuo labiau iš šono palydovas ją mato, o ašigalių nemato visai.",
+      "caption": "Tikruoju masteliu, žiūrint iš viršaus į Šiaurės ašigalį: kiekvienas palydovas mato Žemės pusę tarp dviejų savo linijų."
+    },
+    "measure": {
+      "title": "Kaip jie matuoja debesis",
+      "p1": "Kamera vienu metu daro 16 vaizdų, kiekvieną kitame šviesos ruože – nuo mėlynos iki infraraudonosios srities gilumos. Juos palyginus matyti, kas yra kiekviename taške.",
+      "cloud": "Debesuota ar giedra.",
+      "cloud_how": "Saulės šviesoje debesys dažniausiai šviesesni už žemę, o infraraudonuosiuose spinduliuose – šaltesni; pastarasis būdas veikia ir naktį.",
+      "height": "Kaip aukštai.",
+      "height_how": "Infraraudonieji spinduliai parodo, kokia šalta debesies viršūnė. Orų modelis pasako, koks šaltas oras kiekviename aukštyje. Kur šios vertės sutampa, ten ir yra debesies viršūnė.",
+      "thin": "Ploni šydai.",
+      "thin_how": "Pro ploną ledinį debesį persišviečia šilta žemė, todėl jis atrodo per šiltas, vadinasi, ir per žemas. Tai ištaisyti padeda kanalai, kuriuose žemės šilumą sugeria vandens garai arba anglies dioksidas.",
+      "type": "Kokia rūšis.",
+      "type_how": "Debesies rūšį parodo aukštis ir skaidrumas. Dieną artimoji infraraudonoji šviesa padeda atskirti ledą nuo vandens, nes ledas jos atspindi mažiau.",
+      "axis": "Oro temperatūra",
+      "caption": "Pavyzdys vidutinėmis oro sąlygomis: debesies viršūnėje palydovas išmatuoja {celsius} °C. Tiek šaltas oras yra maždaug {km} km aukštyje."
+    },
+    "limits": {
+      "title": "Ko jie nemato",
+      "below": "Kas yra apačioje.",
+      "below_how": "Palydovas mato viršutinio debesies viršų. Žemesni debesys ir lietus lieka po juo pasislėpę, o lietui matyti yra radaras.",
+      "slant": "Kur tiksliai.",
+      "slant_how": "Žiūrint iš šono atrodo, kad aukšti debesys yra toliau nuo pusiaujo nei iš tikrųjų. Virš Vokietijos 10 km aukštyje esanti viršūnė pasislenka maždaug 16 km. Žemėlapyje debesys grąžinami į tikrąją vietą.",
+      "age": "Kas vyksta dabar.",
+      "age_how": "Padaryti vaizdą ir išmatuoti jame debesis šiek tiek užtrunka, todėl žemėlapis visada keliomis minutėmis atsilieka. Kokio senumo vaizdas, parašyta šalia legendos."
+    },
+    "sources": "Šaltiniai"
+  },
+  "places": {
+    "open": "Ieškoti vietos",
+    "suggest": "Pasirinkti vietą",
+    "field": "Miestas ar miestelis",
+    "clear": "Išvalyti paiešką",
+    "saved": "Išsaugotos vietos",
+    "edit": "Keisti",
+    "done": "Atlikta",
+    "save": "Išsaugoti: {name}",
+    "saved_now": "Išsaugota: {name}",
+    "remove": "Pašalinti: {name}",
+    "rename": "Vietos pavadinimas: {name}",
+    "unnamed": "Taškas žemėlapyje",
+    "empty": "Susirask miestą ir išsaugok jį, kad kitą kartą rastum čia.",
+    "searching": "Ieškoma…",
+    "found": "{count, plural, one {Rasta # vieta} few {Rastos # vietos} many {Rasta # vietos} other {Rasta # vietų}}",
+    "none": "Pagal užklausą „{query}“ nieko nerasta. Įvesk visą pavadinimą, pavyzdžiui, „Hamburg“.",
+    "failed": "Paieška nepavyko. Patikrink ryšį ir bandyk dar kartą.",
+    "kept_here": "Išsaugota tik šiame įrenginyje.",
+    "not_kept": "Ši naršyklė neleidžia meteocool nieko išsaugoti. Uždarius puslapį tavo vietos dings."
   }
 }

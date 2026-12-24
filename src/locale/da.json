@@ -2,8 +2,8 @@
   "about": "Om",
   "url": "meteocool.com",
   "main_map": "Hovedkort",
-  "main_map_hint_tap": "Tryk her for at gå tilbage til hovedkortet",
-  "main_map_hint_click": "Klik her for at gå tilbage til hovedkortet",
+  "main_map_hint_tap": "Tryk for at gå tilbage til hovedkortet",
+  "main_map_hint_click": "Klik for at gå tilbage til hovedkortet",
   "last_updated": "Sidst opdateret",
   "downloading_nowcast": "Beregner prognose",
   "last_radar": "Radardata fra",
@@ -15,7 +15,7 @@
   "precipitation_here": "Nedbør på din placering",
   "connection_details": "Forbindelsesdetaljer",
   "title": "Om meteocool",
-  "text1": "meteocool er en gratis GIS-platform, der samler og visualiserer vejrdata med fokus på voldsomt vejr. Den er optimeret til mobile enheder, og du kan bruge den til at jagte vejret, der er på vej, eller til at undgå det.",
+  "text1": "meteocool er et gratis vejrkort, der samler radar, lyn og prognoser med fokus på voldsomt vejr. Det er lavet til din telefon, så du kan jagte vejret eller undgå det.",
   "text2": "meteocool bruger radardata fra vejrtjenesterne i Tyskland (DWD), Schweiz, Frankrig, Tjekkiet, Polen, Belgien, Slovakiet, Litauen, Estland, Irland, Kroatien, Danmark, Nederlandene, Finland, Sverige, Norge, Ungarn, Østrig, Rumænien og Spanien, på Island og Malta og i USA (NOAA/NWS, NOAA/NSSL MRMS, Environment Canada) samt lyn i realtid fra projektet blitzortung.org. meteocool bearbejder dataene: de omprojiceres, deles i fliser og bruges til prognoser. Hverken NOAA eller de andre vejrtjenester står bag eller anbefaler meteocool.",
   "credits_help": {
     "header": "Medvirkende og hjælp",
@@ -23,8 +23,8 @@
     "text4": "Vil du også hjælpe? Se <a href=\"https://github.com/meteocool\" rel=\"noreferrer\">meteocool på GitHub</a>."
   },
   "other_things": {
-    "header": "Andet",
-    "list1": "<a href=\"mailto:support@meteocool.com\">kontakt os</a>, hvis du har spørgsmål",
+    "header": "Kontakt og jura",
+    "list1": "<a href=\"mailto:support@meteocool.com\">skriv til os</a>, hvis du har spørgsmål",
     "list2": "<a href=\"/privacy.html\">privatlivspolitik</a>",
     "list3": "<a href=\"/imprint.html#data\">datakilder og licenser</a>"
   },
@@ -41,15 +41,46 @@
   "clouds": "Skyer",
   "storm_cells_3d": "Uvejrsceller i 3D",
   "preparing_3d": "Forbereder 3D-kortet…",
-  "loading_3d_words": ["Scanner", "Fejer himlen", "Pinger", "Pulserer", "Sender stråler", "Lytter efter ekko", "Pejler", "Vipper antennen", "Roterer", "Tilbagespreder", "Polariserer", "Doppler-forskyder", "Folder ud", "Fjerner støj", "Kalibrerer", "Lægger i gitter", "Sammensætter", "Interpolerer", "Voxeliserer", "Raymarcher", "Nowcaster", "Dræner batteriet"],
-  "failed_3d": "3D-kortet kunne ikke indlæses.",
+  "loading_3d_words": [
+    "Scanner",
+    "Fejer himlen",
+    "Pinger",
+    "Pulserer",
+    "Sender stråler",
+    "Lytter efter ekko",
+    "Pejler",
+    "Vipper antennen",
+    "Roterer",
+    "Tilbagespreder",
+    "Polariserer",
+    "Doppler-forskyder",
+    "Folder ud",
+    "Fjerner støj",
+    "Kalibrerer",
+    "Lægger i gitter",
+    "Sammensætter",
+    "Interpolerer",
+    "Voxeliserer",
+    "Raymarcher",
+    "Nowcaster",
+    "Dræner batteriet"
+  ],
+  "failed_3d": "3D-kortet blev ikke indlæst. Tjek din forbindelse.",
   "guide_3d": {
     "title": "3D-kort",
+    "fly": "Flyv",
+    "fly_title": "Flyv gennem disse uvejr med meteoair",
     "back_to_map": "Tilbage til hovedkortet",
     "open": "Betjening og signaturforklaring",
     "pill": "Forklaring",
     "peel": "Skræl",
     "peel_aria": "Skræl uvejrene ned til kernen",
+    "quantity_group": "Hvad uvejrene er farvet efter",
+    "quantity": {
+      "reflectivity": "dBZ",
+      "velocity": "V",
+      "srv": "SRV"
+    },
     "controls": "Betjening",
     "drag": "Træk",
     "move": "Flyt kortet",
@@ -68,6 +99,8 @@
     "clouds": "Uvejrsskyer",
     "clouds_body": "Radarekko i 3D, farvet efter styrke. Skrælningen fjerner det svage ydre af hver sky, ind mod kernen.",
     "scale_aria": "Reflektivitet fra {min} til {max} dBZ",
+    "clouds_wind_body": "Radarekko i 3D, farvet efter vinden langs den nærmeste radars stråle: grøn mod radaren, rød væk fra den, grå, hvor den ikke målte nogen. Hver sky skrælles ned til kernen og vokser ud igen.",
+    "wind_scale_aria": "Radialhastighed fra {max} m/s mod radaren til {max} m/s væk fra den",
     "box": "Kasser",
     "box_body": "Rummet, som et uvejr åbner sig i, farvet efter dets maksimum. Klik inde i kassen for at åbne uvejret. Grå, mens radaren er et scan foran.",
     "cut": "Skåret op",
@@ -107,7 +140,7 @@
     "past_aria": "Uvejr kl. {time}, ikke live",
     "loading": "Leder efter uvejrene kl. {time}…",
     "nothing": "Ingen registrerede uvejr her kl. {time}",
-    "failed": "Kunne ikke slå uvejrene op kl. {time}"
+    "failed": "Kunne ikke indlæse uvejrene kl. {time}"
   },
   "layer_switcher_placeholder": "Hvis du er glad for meteocool, så giv noget videre til en, der har brug for det.",
   "snow": "Sne",
@@ -124,7 +157,20 @@
   "point_menu_share_sub": "Send et link til dette sted",
   "point_menu_section": "Tværsnit",
   "point_menu_section_sub": "Tegn en linje, se bygens højde",
-  "dry_outlook_title_week": "Ingen regn i sigte · de næste 7 dage",
+  "point_menu_fly": "Flyv herfra med meteoair",
+  "point_menu_fly_sub": "Direkte mod det næste uvejr, i 3D",
+  "flight_track_title": "Din meteoair-flyvning",
+  "flight_track_meta": "{time} · {ago} · {distance} · op til {level}",
+  "flight_track_just_now": "lige nu",
+  "flight_track_resume": "Fortsæt",
+  "flight_track_resume_sub": "I {level}, hvor du slap",
+  "flight_track_resume_crashed": "Fra lige før styrtet",
+  "flight_track_restart": "Flyv igen fra starten",
+  "flight_track_restart_sub": "Fra det sted, den begyndte, ind i de uvejr, der er på radaren nu",
+  "flight_track_delete": "Slet",
+  "flight_track_delete_sub": "Fjern denne flyvning fra kortet",
+  "flight_track_note": "Gemmes kun i denne browser. Forsvinder gradvist fra kortet inden for to timer.",
+  "dry_outlook_title_week": "Ingen regn de næste 7 dage",
   "dry_outlook_title_hours": "{hours, plural, =0 {Sandsynligvis regn inden for en time} one {Sandsynligvis regn om # time} other {Sandsynligvis regn om # timer}}",
   "dry_outlook_title_days": "{days, plural, one {Sandsynligvis regn om # dag} other {Sandsynligvis regn om # dage}}",
   "dry_outlook_title_tomorrow": "Sandsynligvis regn i morgen",
@@ -136,26 +182,28 @@
   "catching_up": "Indhenter",
   "slow_connection": "Langsom forbindelse",
   "retry": "Prøv igen",
-  "load_failed": "Kunne ikke indlæses.",
+  "load_failed": "Det blev ikke indlæst. Tjek din forbindelse.",
   "lightning_in": "Lyn i {place}",
   "lightning_in_view": "Lyn i udsnittet",
   "lightning_none": "Ingen lyn i området for nylig. ⚡️",
-  "lightning_unavailable": "Statistikken er ikke tilgængelig lige nu.",
+  "lightning_unavailable": "Antallet af lyn er ikke tilgængeligt lige nu.",
+  "lightning_summary_live": "{total, plural, one {# nedslag} other {# nedslag}} inden for de seneste {minutes} minutter, op til {peak} pr. minut",
+  "lightning_summary_until": "{total, plural, one {# nedslag} other {# nedslag}} i de {minutes} minutter frem til {until}, op til {peak} pr. minut",
   "radar_no_coverage": "Ingen radar her endnu",
   "radar_no_coverage_body": "Live-radaren kommer fra vejrtjenesterne i Tyskland, Schweiz, Frankrig, Tjekkiet, Polen, Belgien, Slovakiet, Litauen, Estland, Irland, Kroatien, Danmark, Nederlandene, Finland, Sverige, Norge, Ungarn, Østrig, Rumænien og Spanien samt på Island og Malta, så den dækker kun de lande. Lyn og prognosemodellerne virker i hele verden.",
   "radar_no_coverage_body_us": "Live-radaren kommer fra vejrtjenesterne i Tyskland, Schweiz, Frankrig, Tjekkiet, Polen, Belgien, Slovakiet, Litauen, Estland, Irland, Kroatien, Danmark, Nederlandene, Finland, Sverige, Norge, Ungarn, Østrig, Rumænien og Spanien, på Island og Malta og i USA, så den dækker kun de lande. Lyn og prognosemodellerne virker i hele verden.",
   "forecast_no_coverage": "Ingen prognose her",
   "forecast_no_coverage_body": "Regnprognosen kommer fra den tyske vejrtjeneste, så den dækker kun Tyskland og området omkring. Andre steder viser radaren kun fortid og nutid.",
-  "forecast_no_coverage_body_nowcast": "Hverken den tyske vejrtjenestes prognose eller meteocools korttidsprognose dækker denne del af kortet lige nu. Radaren viser her kun fortid og nutid.",
+  "forecast_no_coverage_body_nowcast": "Hverken den tyske vejrtjenestes prognose eller meteocools korttidsprognose dækker denne del af kortet på dette tidspunkt. Radaren viser her kun fortid og nutid.",
   "radar_feed_stopped": "Ingen radardata lige nu",
-  "radar_feed_stopped_body": "Vi modtager i øjeblikket ikke radardata fra vejrtjenesten for denne del af kortet. Radaren er forældet eller mangler der, og der er ingen prognose, før dataene er tilbage.",
+  "radar_feed_stopped_body": "Vi får ikke radardata fra vejrtjenesten for denne del af kortet. Radaren her er forældet eller mangler, og prognosen kommer tilbage, når dataene gør.",
   "outdated": "Forældet",
   "degraded": "Nedsat",
   "delayed": "Forsinket",
   "notice_info": "Meddelelse",
   "notice_warning": "Advarsel",
   "forecast_feed_stopped": "Prognosen kommer ikke",
-  "forecast_feed_stopped_body": "Radaren er opdateret her, men prognosen for denne del af kortet bliver ikke lavet lige nu. Den kommer tilbage af sig selv.",
+  "forecast_feed_stopped_body": "Radaren her er opdateret, men prognosen for denne del af kortet er på pause. Den kommer i gang igen af sig selv.",
   "status": {
     "title": "Status",
     "late": "Forsinket på dette kort",
@@ -163,7 +211,7 @@
     "all_arriving_radar": "Alt på dette kort kommer ind. Det nyeste radarbillede er {minutes} min gammelt.",
     "newest_radar": "Det nyeste radarbillede er {minutes} min gammelt.",
     "stations_silent": "Ingen nye målinger fra: {countries}.",
-    "radar_behind": "Radaren på dette kort er forældet. Nyere data hentes.",
+    "radar_behind": "Radaren på dette kort er forældet. Vi henter nyere data.",
     "where": "{what}, {place}",
     "europe": "Europa",
     "state_down": "Intet nyt siden {time}",
@@ -182,14 +230,14 @@
       "alerts": "Regnvarsler",
       "lightning": "Lyn",
       "stations": "Vejrstationer",
-      "storms": "Tordenceller"
+      "storms": "Uvejrsceller"
     },
     "connection": {
       "title": "Forbindelse",
       "offline": "Ingen internetforbindelse. Kortet viser det, det havde, før forbindelsen røg.",
       "catching_up": "Indhenter det, der kom, mens kortet var lukket.",
       "slow": "Forbindelsen er langsom, så kortet kan være længe om at opdatere.",
-      "socket": "Live-forbindelsen til meteocool er afbrudt. Kortet spørger i stedet efter nye data hvert minut."
+      "socket": "Live-forbindelsen til meteocool er afbrudt, så kortet søger i stedet efter nye data hvert minut."
     },
     "degraded": {
       "api_errors": "Nogle af meteocools tjenester svarer ikke.",
@@ -227,37 +275,39 @@
       "cyclosm": "CyclOSM (cykling)",
       "satellite": "Satellit"
     },
-    "color_map": "Radarfarveskala",
+    "color_map": "Radarfarver",
     "color_maps": {
       "classic": "Klassisk",
       "nws": "NWS Reflectivity",
       "pyart_stepseq": "PyArt StepSeq",
-      "homeyer": "Homeyer (farvesynsdefekt)",
+      "homeyer": "Homeyer (egnet til farveblinde)",
       "lang": "Lang"
     },
-    "color_map_hint": "Ændrer de farver, nedbøren tegnes med.",
+    "color_map_hint": "Bestemmer farverne for regn, sne og hagl på kortet.",
     "map": "Kort",
-    "rotation": "Kortrotation med to fingre",
+    "rotation": "Rotation med to fingre",
     "rotation_hint": "Kun på 2D-kortet. 3D-kortet bruger altid alle berøringsbevægelser, også drejning og vipning.",
-    "solid_glass": "Faste paneler under bevægelse",
-    "solid_glass_hint": "Gør de matte glaspaneler over kortet uigennemsigtige, mens du panorerer eller zoomer, så kortet bevæger sig glat på langsommere telefoner. Slås automatisk til, hvis enheden har svært ved at følge med.",
+    "solid_glass": "Uigennemsigtige paneler under bevægelse",
+    "solid_glass_hint": "Gør de matte paneler uigennemsigtige, mens du panorerer eller zoomer, så kortet bevæger sig glat på langsommere telefoner. Slås til af sig selv, hvis enheden har svært ved at følge med.",
     "map_3d": "3D-kort",
     "konrad_cells": "KONRAD3D-celler",
-    "konrad_cells_hint": "KONRAD3D er den tyske vejrtjenestes (DWD) registrering og sporing af uvejrsceller i dens radarnetværk. Det, der tegnes, er ikke realistiske skyvolumener: hver celle er dens omrids på jorden, stablet i lag, hvis størrelse og højde følger af nogle få tal, som KONRAD3D melder for hvert intensitetsniveau. De passer dårligt sammen med 3D-kortets radarvolumener og kommer minutter efter radaren, så vi anbefaler at lade dem være slået fra.",
+    "konrad_cells_hint": "Tordenvejrsceller, som den tyske vejrtjeneste (DWD) registrerer og sporer. De er ikke realistiske skyer: hver celle er et omrids på jorden, stablet i lag ud fra nogle få tal, som DWD melder. De passer dårligt sammen med 3D-radarskyerne og kommer minutter efter radaren, så vi anbefaler at lade dem være slået fra.",
     "full_resolution": "Fuld opløsning",
-    "full_resolution_hint": "Tegner 3D-kortet i skærmens fulde opløsning. Skarpere, men bruger mere end dobbelt så meget grafikhukommelse, så på nogle telefoner kan kortet gå ned og genindlæses.",
+    "full_resolution_hint": "Tegner 3D-kortet i skærmens fulde opløsning. Det er skarpere, men bruger mere end dobbelt så meget grafikhukommelse, så på nogle telefoner kan kortet gå ned og genindlæses.",
+    "studio": "meteocool Studio",
+    "studio_hint": "Føjer Studio til 3D-kortet: skær gennem uvejr, komponér kamerabilleder, og optag dem som video. Bedst på en computer.",
     "terrain": "Terræn",
-    "terrain_hint": "Løfter 3D-kortet op i landskabets relief og skygger bakkerne i korrekt målestok. Henter højdefliser, mens du flytter kortet.",
+    "terrain_hint": "Viser bakker og dale på 3D-kortet i korrekt målestok. Henter højdedata, mens du flytter kortet.",
     "playback": "Afspilning",
-    "playback_from_start": "Afspil fra to timer tilbage",
-    "playback_from_start_hint": "Afspilningen starter to timer før nu i stedet for ved nu, så du ser, hvordan regnen kom hertil, før du ser, hvor den skal hen.",
+    "playback_from_start": "Start afspilning to timer tilbage",
+    "playback_from_start_hint": "Afspilningen starter for to timer siden i stedet for nu, så du ser, hvor regnen kom fra, før du ser, hvor den er på vej hen.",
     "performance": "Ydeevne",
     "mode": "Tilstand",
     "modes": {
       "production": "Produktion",
       "production_detail": "Aktuelt vejr. Anbefales.",
       "experimental": "Eksperimentelle funktioner",
-      "experimental_detail": "Aktuelt vejr med funktioner, der stadig er under udvikling. Kan opføre sig uventet. 🐛"
+      "experimental_detail": "Aktuelt vejr plus funktioner, der stadig er under udvikling. Nogle virker måske ikke som forventet. 🐛"
     },
     "mode_hint": "Genindlæser kortet i den valgte tilstand med samme udsnit. Hver tilstand har sine egne indstillinger."
   },
@@ -341,7 +391,7 @@
       "area": "areal",
       "area_above": "areal >{dbz} dBZ",
       "system": "system",
-      "system_value": "{count, plural, one {# celle} other {# celler}}"
+      "system_value": "{count, plural, one {# uvejr} other {# uvejr}}"
     },
     "history": {
       "reflectivity": "Reflektivitet",
@@ -407,7 +457,16 @@
       "not_openable": "Ikke set godt nok til at blive skåret op: radarernes stråler dækker for lidt af laget i 3–8 km. Tegnet på kortet, men uden snit.",
       "cappi_height": "Snittets højde",
       "cappi_caption": "Alt over {km} km er skåret væk. Træk op eller ned for at holde en højde.",
-      "open_radar": "Åbn radaren {radar}"
+      "open_radar": "Åbn radaren {radar}",
+      "velocity": {
+        "group": "Hvad uvejret er farvet efter",
+        "legend": "Grøn mod radaren, rød væk fra den",
+        "from": "hastighed fra {radar}",
+        "nyquist": "Nyquist {value} m/s",
+        "not_unfolded": "ikke dealiaseret",
+        "none": "Ingen radars hastighedsmåling når dette uvejr",
+        "relative": "i forhold til {speed} km/h {direction}"
+      }
     },
     "cut": {
       "north_south": "snit fra nord til syd",
@@ -438,8 +497,8 @@
     "source": {
       "dwd": "DWD",
       "meteocool": "meteocool",
-      "dwd_long": "DWD's tordenvejrssporing (KONRAD3D)",
-      "meteocool_long": "meteocools tordenvejrssporing",
+      "dwd_long": "DWD’s uvejrssporing (KONRAD3D)",
+      "meteocool_long": "meteocools uvejrssporing",
       "also": "også fulgt af {source}"
     },
     "key": {
@@ -459,7 +518,7 @@
       "join": "Sammensmeltning eller deling",
       "join_body": "Prikket: et uvejr løb sammen med et andet eller brød ud fra det.",
       "system": "Uvejrssystem",
-      "system_body": "Uvejr, der hører sammen, omridset som ét. Stiplet: omridset er fra en anden skanning end radarbilledet.",
+      "system_body": "Uvejr, der hører sammen, omridset som ét. Stiplet: omridset er fra et andet scan end radarbilledet.",
       "hail": "Hagl",
       "hail_body": "Rød kant og ✦: DWD registrerer hagl.",
       "rotation": "Rotation",
@@ -481,7 +540,7 @@
     "responding": "{count} af 21 modeller",
     "comparing": "Sammenligner modeller…",
     "loading": "Spørger 21 vejrmodeller…",
-    "error": "Kunne ikke få forbindelse til open-meteo.",
+    "error": "Kunne ikke få forbindelse til Open-Meteo, hvor prognoserne kommer fra.",
     "today": "I dag",
     "tomorrow": "I morgen",
     "days_heading": "De næste 7 dage",
@@ -555,7 +614,7 @@
       "pill_empty": "Arkivet er tomt",
       "choose": "Se tilbage",
       "empty": "Arkivet er tomt: der gemmes intet endnu.",
-      "failed": "Arkivet kunne ikke nås.",
+      "failed": "Arkivet kunne ikke nås. Tjek din forbindelse.",
       "retry": "Prøv igen",
       "loading": "Slår op, hvad arkivet gemmer…",
       "day": "Dag",
@@ -571,15 +630,22 @@
       "back_to_live": "Tilbage til live",
       "pill_live": "{time}, tilbage til live",
       "no_past": "Ikke i arkivet. Gå tilbage til live for at se det.",
-      "refused": "Det tidsrum er ikke i arkivet. Tilbage til live.",
+      "refused": "Det tidspunkt er ikke i arkivet, så kortet er tilbage på live.",
       "storm_days": "Alle tordenvejrsdage"
     },
     "locate_me": "Find min placering",
+    "locate_error": {
+      "permission_denied": "Adgang til din placering er blokeret. Tillad den i browserens indstillinger, og prøv igen.",
+      "position_unavailable": "Din placering er ikke tilgængelig lige nu. Tjek enhedens lokalitetstjenester, og prøv igen.",
+      "timeout": "Det tog for lang tid at finde din placering. Gå et sted hen med bedre signal, eller prøv igen.",
+      "unsupported": "Denne browser understøtter ikke adgang til placering, eller siden bruger ikke HTTPS."
+    },
     "layer_switcher": "Kortlag",
     "new": "Ny",
     "playback": {
       "lightning": "Lyn live",
       "cells": "Uvejrsceller",
+      "radar_sites": "Radarstationer",
       "motion": "Nedbørens bevægelse",
       "map_layers": "Kortlag",
       "back_to_latest": "Tilbage til nu",
@@ -601,7 +667,7 @@
       "group_lowest_hint": "Regnen nærmest jorden",
       "group_column": "Søjlemaksimum",
       "group_column_hint": "Kraftigste ekko i enhver højde, ikke nødvendigvis regn ved jorden",
-      "group_tops": "Ekkotoppe & VIL",
+      "group_tops": "Ekkotoppe og VIL",
       "group_tops_hint": "Hvor højt ekkoet når op, og hvor meget vand søjlen rummer",
       "group_heights": "Reflektivitet i en højde",
       "group_heights_hint": "Ekkoet skåret vandret i en højde over havet",
@@ -668,9 +734,9 @@
       "unavailable": "ikke tilgængelig",
       "gave_up": "{product} er ikke tilgængeligt, så kortet er skiftet til {fallback}.",
       "fell_back_short": "bagud",
-      "fell_back": "{product} er bagud eller ikke tilgængeligt; {fallback} vises, indtil det har indhentet.",
+      "fell_back": "{product} er bagud eller ikke tilgængeligt; {fallback} vises, indtil det er ajour igen.",
       "forecast_short": "prognose",
-      "forecast": "Prognose: {product}, uanset hvilket produkt der er valgt. Valget gælder igen for nutid og fortid."
+      "forecast": "Prognosen viser altid {product}. Dit valg gælder for nutid og fortid."
     },
     "scales": {
       "precipitation_types": "Nedbørs-<br />typer",
@@ -696,7 +762,8 @@
     "alt": {
       "app_store": "Link til iOS App Store",
       "play_store": "Link til Google Play Butik",
-      "fdroid": "Link til F-Droid"
+      "fdroid": "Link til F-Droid",
+      "github": "meteocool på GitHub"
     },
     "degraded": {
       "api_errors": "backendfejl",
@@ -856,14 +923,14 @@
     "title": "meteocool-vejrradar",
     "title_about": "{subject} · meteocool",
     "copied": "Link kopieret",
-    "copy_failed": "Kunne ikke kopiere linket",
+    "copy_failed": "Kunne ikke kopiere linket. Kopiér det fra feltet ovenfor.",
     "stale": "Dette link blev delt {ago}. Vejret kan have ændret sig siden.",
     "stale_storm": "Dette link blev delt {ago}. Uvejret kan have flyttet sig eller ændret sig siden.",
     "link": "Link",
     "copy": "Kopiér",
     "copied_short": "Kopieret",
     "preview_loading": "Laver forhåndsvisning…",
-    "preview_failed": "Forhåndsvisningen kunne ikke laves.",
+    "preview_failed": "Kunne ikke lave forhåndsvisningen.",
     "retry": "Prøv igen",
     "preview_alt": "Forhåndsvisning af det delte kort",
     "save": "Gem billede",
@@ -921,7 +988,7 @@
     },
     "tops": {
       "title": "Ekkotoppe og VIL",
-      "p1": "Ud over de to tilbyder vælgeren en tredje slags billede, læst op gennem de samme vinkler som meteocools søjlemaksimum og i samme gennemløb. En ekkotop er, hvor højt over havet ekkoet stadig når en bestemt styrke. Ved 18 dBZ er det toppen af et uvejrs regn og sne: et par kilometer oppe i det meste regn, over 10 km i et dybt uvejr. Toppene ved 45 og 50 dBZ viser, hvor højt den kraftige kerne når op; over nulgradsgrænsen er det der, hagl vokser.",
+      "p1": "Ud over de to tilbyder vælgeren en tredje slags billede, læst op gennem de samme vinkler som meteocools søjlemaksimum og i samme gennemløb. En ekkotop er, hvor højt over havet ekkoet stadig når en bestemt styrke. Ved 18 dBZ er det toppen af et uvejrs regn og sne: nogle få kilometer oppe i det meste regn, over 10 km i et dybt uvejr. Toppene ved 45 og 50 dBZ viser, hvor højt den kraftige kerne når op; langt over nulgradsgrænsen er det der, hagl vokser.",
       "p2": "VIL, vertikalt integreret flydende vand, lægger det vand sammen, som ekkoet står for, gennem hele søjlen, i kilogram pr. kvadratmeter: under 2 i det meste regn, over 20 kun i en kraftig kerne. Det tæller kun vandet mellem en radars laveste og højeste stråle, intet under den ene eller over den anden.",
       "p3": "En radar ser kun så højt, som dens vinkler når. Nær MeteoSwiss' radarer, hvorfra meteocool intet får over 2,5°, og lige over enhver radar passerer strålerne under toppen af et uvejr, så toppen bliver for lav og VIL for lille. Langt fra alle radarer er selv den laveste stråle flere kilometer oppe og bred, og en top kan blive for høj. Hvert kort viser den højeste top og det meste vand, nogen radar så der, én gang pr. femminutterscyklus og, ligesom søjlemaksimum, et eller to scan bagud."
     },
@@ -982,7 +1049,7 @@
       "note": "meteocools tider er medianer over et døgn. DWD's tider er, hvornår filerne dukkede op, over flere cyklusser."
     },
     "made": {
-      "title": "Hvad meteocool laver ud fra hvad",
+      "title": "Hvad meteocool laver ud fra hvilke data",
       "caption": "De orange linjer er 3D-skyerne. Et søjlemaksimum fortæller, hvor uvejrene er: DMAX for Tyskland, NOAA's MRMS for USA, meteocools eget for de andre lande. De rå sweeps fylder hvert uvejrs kasse.",
       "col_measured": "Målt",
       "col_published": "Udgivet",
@@ -1013,22 +1080,22 @@
       "echotops_how": "Hvor højt over hvert punkt ekkoet når 18, 45 og 50 dBZ, læst op gennem hver radars vinkler i søjlemaksimummets gennemløb; den højeste af alle radarer, der når derhen. Én gang pr. cyklus, et eller to scan bagud. For lav nær MeteoSwiss' radarer og lige over enhver radar. Vises kun, når det er valgt i vælgeren for radarprodukt.",
       "vil": "Europæisk VIL",
       "vil_from": "rå sweeps, alle vinkler",
-      "vil_how": "Det flydende vand i hver søjle, i kg/m², efter Greene og Clark fra de samme vinkler i samme gennemløb, kun talt mellem den laveste og den højeste stråle; det meste af alle radarer. Én gang pr. cyklus, et eller to scan bagud. Vises kun, når det er valgt i vælgeren for radarprodukt.",
+      "vil_how": "Det flydende vand i hver søjle, i kg/m², efter Greene og Clark fra de samme vinkler i samme gennemløb, kun talt mellem den laveste og den højeste stråle; den højeste værdi fra nogen radar. Én gang pr. cyklus, et eller to scan bagud. Vises kun, når det er valgt i vælgeren for radarprodukt.",
       "cappi": "Europæisk CAPPI",
       "cappi_from": "rå sweeps, alle vinkler",
       "cappi_how": "Reflektiviteten i 2, 3, 5 og 8 km over havet, læst mellem de to vinkler fra hver radar over og under højden, i søjlemaksimummets gennemløb; den kraftigste af alle radarer. Tomt, hvor ingen radars vinkler når på begge sider. Én gang pr. cyklus, et eller to scan bagud. Vises kun, når det er valgt i vælgeren for radarprodukt.",
       "us": "Radarkort, USA",
       "us_from": "MRMS",
-      "us_how": "NOAA's egen komposit, søjlemaksimum, ekkotoppe ved 18 dBZ og VIL, hvert andet minut. meteocool deler dem i fliser, farver dem og regner sin korttidsprognose på kompositten.",
+      "us_how": "NOAA’s eget komposit, søjlemaksimum, ekkotoppe ved 18 dBZ og VIL, hvert andet minut. meteocool deler dem i fliser, farver dem og regner sin korttidsprognose på kompositet.",
       "cells": "Uvejrsceller og -baner",
       "cells_from": "KONRAD3D, DMAX",
       "cells_how": "DWD's registrering og sporing af celler. For hver celle skærer meteocool det faktiske omrids ved hver styrke ud af DMAX.",
       "clouds": "3D-skyer",
       "clouds_from": "DMAX eller meteocools søjlemaksimum plus rå sweeps",
       "clouds_how": "Søjlemaksimummet fortæller, hvor uvejrene er. For hvert uvejr fylder meteocool en kasse med sweeps fra alle radarer, der når det, hvor ældre sweeps tæller mindre. Et uvejr, som radarerne har set godt nok, kan skæres op.",
-      "meso": "Mesocyklon-markeringer",
+      "meso": "Mesocyklonmærker",
       "meso_from": "DWD's mesocyklonfil, hastighed fra de rå sweeps",
-      "meso_how": "DWD's detektioner over Tyskland, vist som de udgives. Ved siden af dem rotationssignaturer, som meteocool én gang pr. cyklus læser ud af radarernes hastighed.",
+      "meso_how": "DWD’s registreringer over Tyskland, vist som de udgives. Ved siden af dem rotationssignaturer, som meteocool én gang pr. cyklus læser ud af radarernes hastighed.",
       "lightning": "Lyn",
       "lightning_from": "Blitzortung",
       "lightning_how": "Nedslagene kommer ét ad gangen og vises med det samme. Lynfliserne bygges igen hvert femte minut."
@@ -1070,7 +1137,7 @@
       "m_hg_sub": "og sneområder",
       "m_cell": "Uvejrsceller",
       "m_cell_sub": "baner, omrids",
-      "m_meso": "Mesocyklon-markeringer",
+      "m_meso": "Mesocyklonmærker",
       "m_3d": "3D-skyer",
       "m_3d_sub": "én kasse pr. uvejr",
       "m_net": "Radarkort, 21 lande",
@@ -1093,79 +1160,6 @@
     "why": {
       "title": "Hvorfor 3D-skyerne halter efter den flade radar",
       "p1": "Det flade kort kommer fra nedbørsscannet, som er færdigt et halvt minut inde i cyklussen. En 3D-sky kræver alle ti vinkler, og den sidste slutter fem minutter inde i cyklussen. Derfor kan skyerne for en cyklus ikke dukke op før efter cirka seks minutter, mens cyklussens flade billede er ude efter under tre."
-    }
-  },
-  "stations": {
-    "toast": {
-      "station_gone": "Den station har ikke meldt noget for nylig."
-    },
-    "pill": "Stationer",
-    "toggle": "Vis vejrstationer",
-    "observed": "Målt {time}",
-    "none": "Ingen målinger",
-    "close": "Skjul vejrstationerne",
-    "not_global": "Stationsmålinger er endnu ikke tilgængelige i hele verden. Indtil videre dækker de kun Tyskland.",
-    "choice": {
-      "group": "Parameter",
-      "wind": "Vind",
-      "gusts": "Vindstød",
-      "temperature": "Temp.",
-      "precipitation": "Nedbør",
-      "humidity": "Fugt",
-      "pressure": "Tryk"
-    },
-    "parameter": {
-      "wind": "Vind",
-      "wind_direction": "Vindretning",
-      "gusts": "Vindstød",
-      "gusts_1h": "Vindstød, 1 h",
-      "gust_direction": "Vindstødsretning",
-      "temperature": "Temperatur",
-      "precipitation": "Nedbør, 10 min",
-      "precipitation_1h": "Nedbør, 1 h",
-      "humidity": "Luftfugtighed",
-      "pressure": "Lufttryk ved havniveau"
-    },
-    "sheet": {
-      "place": "{state} · {height} m · målt {time}",
-      "measured": "målt {time}",
-      "silent": "Denne station melder ikke noget lige nu.",
-      "silent_since": "Seneste måling: {time}.",
-      "latest": "Seneste værdier",
-      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Data: EUMETNET (CC BY 4.0)"
-    },
-    "history": {
-      "title": "Forløb",
-      "window": {
-        "group": "Periode",
-        "day": "24 t",
-        "three_days": "3 dage",
-        "week": "7 dage"
-      },
-      "panel": {
-        "temperature": "Temperatur og dugpunkt",
-        "precipitation": "Nedbør",
-        "sunshine": "Solskin",
-        "humidity": "Luftfugtighed",
-        "pressure": "Lufttryk ved havniveau",
-        "wind": "Vind og vindstød",
-        "direction": "Vindretning"
-      },
-      "stat": {
-        "max": "maks",
-        "min": "min",
-        "mean": "middel",
-        "total": "i alt",
-        "change": "ændring",
-        "gust": "kraftigste vindstød"
-      },
-      "series": {
-        "dew_point": "dugpunkt",
-        "gusts": "vindstød"
-      },
-      "aria": "{title} i perioden, i {unit}",
-      "none": "Intet forløb fra denne station."
     }
   },
   "site": {
@@ -1291,6 +1285,79 @@
       "rate_zero": "0 /s"
     }
   },
+  "stations": {
+    "toast": {
+      "station_gone": "Den station har ikke meldt noget for nylig."
+    },
+    "pill": "Stationer",
+    "toggle": "Vis vejrstationer",
+    "observed": "Målt {time}",
+    "none": "Ingen målinger",
+    "close": "Skjul vejrstationerne",
+    "not_global": "Stationsmålinger er endnu ikke tilgængelige i hele verden. Indtil videre dækker de kun Tyskland.",
+    "choice": {
+      "group": "Stationsparameter",
+      "wind": "Vind",
+      "gusts": "Vindstød",
+      "temperature": "Temp.",
+      "precipitation": "Nedbør",
+      "humidity": "Fugt",
+      "pressure": "Tryk"
+    },
+    "parameter": {
+      "wind": "Vind",
+      "wind_direction": "Vindretning",
+      "gusts": "Vindstød",
+      "gusts_1h": "Vindstød, 1 h",
+      "gust_direction": "Vindstødsretning",
+      "temperature": "Temperatur",
+      "precipitation": "Nedbør, 10 min",
+      "precipitation_1h": "Nedbør, 1 h",
+      "humidity": "Luftfugtighed",
+      "pressure": "Lufttryk ved havniveau"
+    },
+    "sheet": {
+      "place": "{state} · {height} m · målt {time}",
+      "measured": "målt {time}",
+      "silent": "Denne station melder ikke noget lige nu.",
+      "silent_since": "Seneste måling: {time}.",
+      "latest": "Seneste værdier",
+      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Data: EUMETNET (CC BY 4.0)"
+    },
+    "history": {
+      "title": "Forløb",
+      "window": {
+        "group": "Periode",
+        "day": "24 t",
+        "three_days": "3 dage",
+        "week": "7 dage"
+      },
+      "panel": {
+        "temperature": "Temperatur og dugpunkt",
+        "precipitation": "Nedbør",
+        "sunshine": "Solskin",
+        "humidity": "Luftfugtighed",
+        "pressure": "Lufttryk ved havniveau",
+        "wind": "Vind og vindstød",
+        "direction": "Vindretning"
+      },
+      "stat": {
+        "max": "maks",
+        "min": "min",
+        "mean": "middel",
+        "total": "i alt",
+        "change": "ændring",
+        "gust": "kraftigste vindstød"
+      },
+      "series": {
+        "dew_point": "dugpunkt",
+        "gusts": "vindstød"
+      },
+      "aria": "{title} i perioden, i {unit}",
+      "none": "Intet forløb fra denne station."
+    }
+  },
   "meet": {
     "title": "meet you cool",
     "intro": "Radarer i nærheden leder efter nogen at scanne himlen med.",
@@ -1329,11 +1396,11 @@
   "signature": {
     "title": "Rotationssignatur",
     "vrot": "Rotationshastighed {value} m/s",
-    "depth": "{count} elevationer, {lowest} til {highest} km oppe",
+    "depth": "{count} vinkler, {lowest} til {highest} km oppe",
     "range": "{range} km fra {site}",
     "persistent": "Set også i forrige cyklus",
     "agrees": "DWD registrerer en mesocyklon her",
-    "disagrees": "Ingen DWD-detektion her"
+    "disagrees": "Ingen DWD-registrering her"
   },
   "section": {
     "title": "Tværsnit",
@@ -1369,5 +1436,93 @@
       "too_far_sub": "Et tværsnit kan højst være {max} km langt",
       "cancel": "Annuller tværsnittet"
     }
+  },
+  "satellites": {
+    "button": "Om satellitterne",
+    "title": "Vejrsatellitter",
+    "pick": "Satellit",
+    "model_alt": "{name}, der drejer langsomt",
+    "model_nasa": "Model: NASA, forenklet",
+    "model_ours": "Model: meteocool, forenklet; proportionerne er delvist anslået",
+    "about": {
+      "meteosat-12": "Skyerne over Europa på dette kort er målt ud fra billeder fra Meteosat-12, den første i tredje generation af Meteosat-satellitter.",
+      "goes-19": "Skyerne over USA på dette kort er målt ud fra billeder fra GOES-19, den sidste af fire satellitter af sin slags. Den holder også øje med solen for at opdage solstorme på vej mod Jorden."
+    },
+    "operator": "Operatør",
+    "builder": "Bygget af",
+    "launched": "Opsendt",
+    "service": "I drift siden",
+    "place": "Står over",
+    "over": {
+      "meteosat-12": "Ækvator ved 0°, i Guineabugten",
+      "goes-19": "Ækvator ved 75,2° V, i Sydamerika"
+    },
+    "mass": "Masse ved opsendelse",
+    "mass_value": "{mass} t, heraf ca. {fuel} t brændstof",
+    "size": "Størrelse",
+    "size_folded": "{size} m, foldet sammen til opsendelsen",
+    "power": "Effekt",
+    "camera": "Kamera",
+    "camera_value": "{name}, {count} kanaler",
+    "detail": "Mindste detalje",
+    "detail_value": "{fine} til {coarse} km, lodret under satellitten",
+    "every": "Nyt billede",
+    "every_value": "Hvert {minutes}. minut, hele jordskiven",
+    "every_area": "Hvert {minutes}. minut, USA hvert {area}. minut",
+    "lightning": "Lynkamera",
+    "lightning_value": "{count} billeder i sekundet",
+    "life": "Bygget til at holde",
+    "life_value": "{years} år",
+    "orbit": {
+      "title": "Altid over samme sted",
+      "p1": "Begge satellitter flyver {height} km over ækvator med omkring 3 km i sekundet. I den højde tager en tur rundt om Jorden præcis lige så lang tid, som Jorden er om at dreje en omgang, så de bliver over samme punkt. Det kaldes en geostationær bane. De ser altid samme side af Jorden og kan fotografere de samme skyer med få minutters mellemrum.",
+      "p2": "Prisen er afstanden, som er næsten tre gange Jordens diameter. Jo længere et sted ligger fra ækvator, jo mere ser satellitten det fra siden, og polerne kan den slet ikke se.",
+      "caption": "I korrekt målestok, set oppefra over Nordpolen: hver satellit ser den side af Jorden, der ligger mellem dens to linjer."
+    },
+    "measure": {
+      "title": "Sådan måler de skyer",
+      "p1": "Kameraet tager 16 billeder på én gang, hvert i sit bånd af lyset, fra blåt til langt ude i det infrarøde. En sammenligning af dem viser, hvad der er i hvert punkt.",
+      "cloud": "Sky eller klart.",
+      "cloud_how": "Skyer er for det meste lysere end jorden i sollys og koldere i infrarødt, hvilket også virker om natten.",
+      "height": "Hvor højt.",
+      "height_how": "Det infrarøde viser, hvor kold toppen af en sky er. En vejrmodel fortæller, hvor kold luften er i hver højde. Dér, hvor de to passer sammen, er skyens top.",
+      "thin": "Tynde slør.",
+      "thin_how": "Den varme jord skinner gennem tynde isskyer, så de ser for varme ud og dermed for lave. Kanaler, hvor vanddamp eller kuldioxid absorberer varmen fra jorden, hjælper med at rette det.",
+      "type": "Hvilken type.",
+      "type_how": "Højde og gennemsigtighed giver skytypen. Om dagen skelner nærinfrarødt lys is fra vand, fordi is reflekterer mindre af det.",
+      "axis": "Lufttemperatur",
+      "caption": "Et eksempel med gennemsnitlig luft: satellitten måler {celsius} °C på toppen af en sky. Så kold er luften i en højde af ca. {km} km."
+    },
+    "limits": {
+      "title": "Hvad de ikke kan se",
+      "below": "Hvad der er nedenunder.",
+      "below_how": "En satellit ser toppen af den øverste sky. Lavere skyer og regn er skjult under den, og regnen er det, vi har radaren til.",
+      "slant": "Hvor præcis.",
+      "slant_how": "Set fra siden ser høje skyer ud til at ligge længere fra ækvator, end de gør. Over Tyskland er en skytop i 10 km højde forskudt med ca. 16 km. Kortet flytter skyerne tilbage til der, hvor de er.",
+      "age": "Lige nu.",
+      "age_how": "Det tager lidt tid at tage et billede og måle skyerne på det, så kortet er altid nogle minutter bagud. Hvor gammelt det er, står ved siden af signaturforklaringen."
+    },
+    "sources": "Kilder"
+  },
+  "places": {
+    "open": "Søg efter et sted",
+    "suggest": "Vælg et sted",
+    "field": "By",
+    "clear": "Ryd søgningen",
+    "saved": "Gemte steder",
+    "edit": "Rediger",
+    "done": "Færdig",
+    "save": "Gem {name}",
+    "saved_now": "{name} er gemt",
+    "remove": "Fjern {name}",
+    "rename": "Navn på {name}",
+    "unnamed": "Punkt på kortet",
+    "empty": "Søg efter en by, og gem den, så har du den her næste gang.",
+    "searching": "Søger…",
+    "found": "{count, plural, one {# sted fundet} other {# steder fundet}}",
+    "none": "Intet fundet for »{query}«. Skriv hele navnet, for eksempel »Hamburg«.",
+    "failed": "Søgningen virkede ikke. Tjek din forbindelse, og prøv igen.",
+    "kept_here": "Gemmes kun på denne enhed.",
+    "not_kept": "Denne browser lader ikke meteocool gemme noget. Dine steder forsvinder, når du lukker siden."
   }
 }

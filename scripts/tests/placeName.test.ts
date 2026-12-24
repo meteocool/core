@@ -6,13 +6,13 @@ import { placeNameForLocale } from "../../src/layers/placeName.ts";
 test("map names use the device language, then English, then the local name", () => {
   const country = new Feature({
     name: "Deutschland", "name:de": "Deutschland", "name:en": "Germany",
-    "name:fr": "Allemagne", "name:zh-Hans": "德国", "name:zh-Hant": "德國",
+    "name:fr": "Allemagne", "name:no": "Tyskland", "name:zh-Hans": "德国", "name:zh-Hant": "德國",
   });
   for (const [locale, expected] of [
     ["en-US", "Germany"], ["de-AT", "Deutschland"], ["fr-CA", "Allemagne"],
     ["eo", "Germany"], [null, "Germany"], ["", "Germany"], ["not_a_locale", "Germany"],
     ["zh-CN", "德国"], ["zh-TW", "德國"], ["zh-Hant-HK", "德國"],
-    ["zh-Hans-TW", "德国"], ["FR-ca", "Allemagne"],
+    ["zh-Hans-TW", "德国"], ["FR-ca", "Allemagne"], ["nb", "Tyskland"], ["nn-NO", "Tyskland"], ["no", "Tyskland"],
   ]) {
     assert.equal(placeNameForLocale(locale)(country), expected, String(locale));
   }

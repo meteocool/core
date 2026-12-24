@@ -15,10 +15,14 @@ import { normaliseLocale, type AppLocale } from "./choose";
 const LOADERS: Record<Exclude<AppLocale, "en">, () => Promise<Locale>> = {
   de: () => import("date-fns/locale/de").then((m) => m.de),
   fr: () => import("date-fns/locale/fr").then((m) => m.fr),
+  it: () => import("date-fns/locale/it").then((m) => m.it),
+  es: () => import("date-fns/locale/es").then((m) => m.es),
   pl: () => import("date-fns/locale/pl").then((m) => m.pl),
   nl: () => import("date-fns/locale/nl").then((m) => m.nl),
   cs: () => import("date-fns/locale/cs").then((m) => m.cs),
   sk: () => import("date-fns/locale/sk").then((m) => m.sk),
+  hu: () => import("date-fns/locale/hu").then((m) => m.hu),
+  ro: () => import("date-fns/locale/ro").then((m) => m.ro),
   lt: () => import("date-fns/locale/lt").then((m) => m.lt),
   et: () => import("date-fns/locale/et").then((m) => m.et),
   hr: () => import("date-fns/locale/hr").then((m) => m.hr),
@@ -26,6 +30,7 @@ const LOADERS: Record<Exclude<AppLocale, "en">, () => Promise<Locale>> = {
   fi: () => import("date-fns/locale/fi").then((m) => m.fi),
   sv: () => import("date-fns/locale/sv").then((m) => m.sv),
   nb: () => import("date-fns/locale/nb").then((m) => m.nb),
+  is: () => import("date-fns/locale/is").then((m) => m.is),
 };
 
 let current: Locale = enUS;

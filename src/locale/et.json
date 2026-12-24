@@ -2,8 +2,8 @@
   "about": "Teave",
   "url": "meteocool.com",
   "main_map": "Põhikaart",
-  "main_map_hint_tap": "Puuduta siin, et naasta põhikaardile",
-  "main_map_hint_click": "Klõpsa siin, et naasta põhikaardile",
+  "main_map_hint_tap": "Puuduta, et naasta põhikaardile",
+  "main_map_hint_click": "Klõpsa, et naasta põhikaardile",
   "last_updated": "Viimati uuendatud",
   "downloading_nowcast": "Prognoosin",
   "last_radar": "Radariandmed seisuga",
@@ -15,7 +15,7 @@
   "precipitation_here": "Sademed sinu asukohas",
   "connection_details": "Ühenduse üksikasjad",
   "title": "Teave meteocooli kohta",
-  "text1": "meteocool on tasuta GIS-platvorm, mis kogub ja visualiseerib ilmaandmeid, keskendudes ohtlikule ilmale. See on loodud eelkõige mobiilseadmetele ning sellega saad lähenevat ilma taga ajada või sellest hoopis eemale hoida.",
+  "text1": "meteocool on tasuta ilmakaart, mis toob kokku radari, välgu ja prognoosid, keskendudes ohtlikule ilmale. See on tehtud sinu telefoni jaoks, et saaksid ilma taga ajada või sellest eemale hoida.",
   "text2": "meteocool kasutab Saksamaa (DWD), Šveitsi, Prantsusmaa, Tšehhi, Poola, Belgia, Slovakkia, Leedu, Eesti, Iirimaa, Horvaatia, Taani, Hollandi, Soome, Rootsi, Norra, Ungari, Islandi, Malta, Austria, Rumeenia, Hispaania ja Ameerika Ühendriikide (NOAA/NWS, NOAA/NSSL MRMS, Environment Canada) ilmateenistuste radariandmeid ning projekti blitzortung.org reaalajas välguandmeid. meteocool töötleb neid andmeid: projitseerib need ümber, jagab paanideks ja arvutab nende põhjal prognoose. Ei NOAA ega teised ilmateenistused ei toeta ega soovita meteocooli.",
   "credits_help": {
     "header": "Tegijad ja abi",
@@ -23,8 +23,8 @@
     "text4": "Tahad ka aidata? Vaata <a href=\"https://github.com/meteocool\" rel=\"noreferrer\">meteocooli GitHubis</a>."
   },
   "other_things": {
-    "header": "Muu",
-    "list1": "küsimuste korral <a href=\"mailto:support@meteocool.com\">võta meiega ühendust</a>",
+    "header": "Kontakt ja õiguslik teave",
+    "list1": "küsimuste korral <a href=\"mailto:support@meteocool.com\">kirjuta meile</a>",
     "list2": "<a href=\"/privacy.html\">privaatsuspoliitika</a>",
     "list3": "<a href=\"/imprint.html#data\">andmeallikad ja litsentsid</a>"
   },
@@ -39,17 +39,48 @@
   "rain_and_thunderstorms": "Vihm ja äike",
   "precipitation_types": "Sademete liigid",
   "clouds": "Pilved",
-  "storm_cells_3d": "Äikeserakud 3D",
+  "storm_cells_3d": "3D-äikeserakud",
   "preparing_3d": "Valmistan 3D-kaarti ette…",
-  "loading_3d_words": ["Skaneerin", "Pühin taevast", "Pingin", "Pulseerin", "Kiirgan", "Kuulan kaja", "Mõõdan kaugust", "Kallutan antenni", "Pööran", "Hajutan tagasi", "Polariseerin", "Dopplerdan", "Harutan kiirusi lahti", "Rookin müra", "Kalibreerin", "Ruudustan", "Liidan kokku", "Interpoleerin", "Vokseldan", "Marsin kiirtega", "Lühiprognoosin", "Tühjendan akut"],
-  "failed_3d": "3D-kaarti ei õnnestunud laadida.",
+  "loading_3d_words": [
+    "Skaneerin",
+    "Pühin taevast",
+    "Pingin",
+    "Pulseerin",
+    "Kiirgan",
+    "Kuulan kaja",
+    "Mõõdan kaugust",
+    "Kallutan antenni",
+    "Pööran",
+    "Hajutan tagasi",
+    "Polariseerin",
+    "Dopplerdan",
+    "Harutan kiirusi lahti",
+    "Rookin müra",
+    "Kalibreerin",
+    "Ruudustan",
+    "Liidan kokku",
+    "Interpoleerin",
+    "Vokseldan",
+    "Marsin kiirtega",
+    "Lühiprognoosin",
+    "Tühjendan akut"
+  ],
+  "failed_3d": "3D-kaarti ei õnnestunud laadida. Kontrolli ühendust.",
   "guide_3d": {
     "title": "3D-kaart",
+    "fly": "Lenda",
+    "fly_title": "Lenda meteoairiga läbi nende äikesepilvede",
     "back_to_map": "Tagasi põhikaardile",
     "open": "Juhtimine ja legend",
     "pill": "Legend",
     "peel": "Koori",
     "peel_aria": "Koori äikesepilved tuumani",
+    "quantity_group": "Mille järgi äikesed on värvitud",
+    "quantity": {
+      "reflectivity": "dBZ",
+      "velocity": "V",
+      "srv": "SRV"
+    },
     "controls": "Juhtimine",
     "drag": "Lohista",
     "move": "Liiguta kaarti",
@@ -68,6 +99,8 @@
     "clouds": "Äikesepilved",
     "clouds_body": "Radarikaja 3D-s, värvitud tugevuse järgi. Koorimine jätab igast pilvest välja nõrga väliskihi, tuuma suunas.",
     "scale_aria": "Peegelduvus {min} kuni {max} dBZ",
+    "clouds_wind_body": "Radarikaja 3D-s, värvitud lähima radari kiire sihis puhuva tuule järgi: roheline radari poole, punane radarist eemale, hall seal, kus tuult ei mõõdetud. Iga pilv koorub tuumani ja kasvab siis tagasi.",
+    "wind_scale_aria": "Radiaalkiirus: {max} m/s radari poole kuni {max} m/s radarist eemale",
     "box": "Kastid",
     "box_body": "Ruum, kuhu äike avaneb, värvitud selle tipptugevuse järgi. Äikese avamiseks klõpsa kasti sees. Hall, kui radar on sellest ühe skaneeringu võrra ees.",
     "cut": "Lahtilõige",
@@ -90,7 +123,7 @@
     "cloud_body": "Valgustatud pilv kõigest alates nõrgast vihmast.",
     "glow": "Helendus",
     "glow_body": "Läbipaistev valgus alates nõrgimast kajast, iga tugevus oma värviga.",
-    "shells": "Koored",
+    "shells": "Kestad",
     "shells_body": "Pind iga 10 dBZ järel, üksteise sees nagu sibula kihid.",
     "sky": "Taevas",
     "sky_body": "Valge pilv, nagu satelliit seda näeb, päikesest valgustatud. Läbi lõigatuna näitab see radari värve.",
@@ -107,7 +140,7 @@
     "past_aria": "Äikesed seisuga {time}, mitte reaalajas",
     "loading": "Otsin äikesi seisuga {time}…",
     "nothing": "Seisuga {time} pole siin ühtegi äikest registreeritud",
-    "failed": "Äikesi seisuga {time} ei õnnestunud otsida"
+    "failed": "Äikesi seisuga {time} ei õnnestunud laadida"
   },
   "layer_switcher_placeholder": "Kui oled meteocooli eest tänulik, tee omakorda midagi head kellelegi, kes abi vajab.",
   "snow": "Lumi",
@@ -124,7 +157,20 @@
   "point_menu_share_sub": "Saada link selle kohani",
   "point_menu_section": "Ristlõige",
   "point_menu_section_sub": "Tõmba joon, näe äikese kõrgust",
-  "dry_outlook_title_week": "Vihma ei paista · järgmised 7 päeva",
+  "point_menu_fly": "Lenda siit meteoairiga",
+  "point_menu_fly_sub": "Otse järgmise äikese poole, 3D-s",
+  "flight_track_title": "Sinu meteoairi lend",
+  "flight_track_meta": "{time} · {ago} · {distance} · kuni {level}",
+  "flight_track_just_now": "äsja",
+  "flight_track_resume": "Jätka",
+  "flight_track_resume_sub": "Kõrgusel {level}, sealt, kus pooleli jäi",
+  "flight_track_resume_crashed": "Hetkest vahetult enne allakukkumist",
+  "flight_track_restart": "Lenda uuesti algusest",
+  "flight_track_restart_sub": "Stardikohast praegu radaril olevasse äikesesse",
+  "flight_track_delete": "Kustuta",
+  "flight_track_delete_sub": "Eemalda see lend kaardilt",
+  "flight_track_note": "Salvestatud ainult selles brauseris. Tuhmub kaardilt kahe tunni jooksul.",
+  "dry_outlook_title_week": "Järgmisel 7 päeval vihma pole",
   "dry_outlook_title_hours": "{hours, plural, =0 {Vihm tõenäoliselt tunni jooksul} one {Vihm tõenäoliselt # tunni pärast} other {Vihm tõenäoliselt # tunni pärast}}",
   "dry_outlook_title_days": "{days, plural, one {Vihm tõenäoliselt # päeva pärast} other {Vihm tõenäoliselt # päeva pärast}}",
   "dry_outlook_title_tomorrow": "Vihm tõenäoliselt homme",
@@ -136,11 +182,13 @@
   "catching_up": "Jõuan järele",
   "slow_connection": "Aeglane ühendus",
   "retry": "Proovi uuesti",
-  "load_failed": "Laadimine ebaõnnestus.",
+  "load_failed": "Laadimine ebaõnnestus. Kontrolli ühendust.",
   "lightning_in": "Välgud: {place}",
   "lightning_in_view": "Välgud kaardivaates",
   "lightning_none": "Selles piirkonnas pole hiljuti välku olnud. ⚡️",
-  "lightning_unavailable": "Statistika pole praegu saadaval.",
+  "lightning_unavailable": "Välkude arvud pole praegu saadaval.",
+  "lightning_summary_live": "{total, plural, one {# välgulöök} other {# välgulööki}} viimase {minutes} minuti jooksul, kõige rohkem {peak} minutis",
+  "lightning_summary_until": "{total, plural, one {# välgulöök} other {# välgulööki}} kell {until} lõppenud {minutes} minuti jooksul, kõige rohkem {peak} minutis",
   "radar_no_coverage": "Siin veel radarit pole",
   "radar_no_coverage_body": "Reaalajas radar tuleb Saksamaa, Šveitsi, Prantsusmaa, Tšehhi, Poola, Belgia, Slovakkia, Leedu, Eesti, Iirimaa, Horvaatia, Taani, Hollandi, Soome, Rootsi, Norra, Ungari, Islandi, Malta, Austria, Rumeenia ja Hispaania ilmateenistustelt, seega katab see ainult neid riike. Välk ja prognoosimudelid töötavad kogu maailmas.",
   "radar_no_coverage_body_us": "Reaalajas radar tuleb Saksamaa, Šveitsi, Prantsusmaa, Tšehhi, Poola, Belgia, Slovakkia, Leedu, Eesti, Iirimaa, Horvaatia, Taani, Hollandi, Soome, Rootsi, Norra, Ungari, Islandi, Malta, Austria, Rumeenia, Hispaania ja Ameerika Ühendriikide ilmateenistustelt, seega katab see ainult neid riike. Välk ja prognoosimudelid töötavad kogu maailmas.",
@@ -148,14 +196,14 @@
   "forecast_no_coverage_body": "Vihmaprognoos tuleb Saksamaa ilmateenistuselt, seega katab see ainult Saksamaad ja selle ümbrust. Mujal näitab radar ainult möödunut ja praegust.",
   "forecast_no_coverage_body_nowcast": "Seda kaardiosa ei kata praegu Saksa ilmateenistuse prognoos ega ka meteocooli lühiprognoos. Radar näitab seal ainult möödunut ja praegust.",
   "radar_feed_stopped": "Radariandmed ei saabu",
-  "radar_feed_stopped_body": "Me ei saa praegu ilmateenistuselt selle kaardiosa radariandmeid. Radar on seal aegunud või puudub ning prognoosi pole enne, kui andmed tagasi on.",
+  "radar_feed_stopped_body": "Me ei saa ilmateenistuselt selle kaardiosa radariandmeid. Radar on siin aegunud või puudub ning prognoos naaseb koos andmetega.",
   "outdated": "Aegunud",
   "degraded": "Häiritud",
   "delayed": "Hilinenud",
   "notice_info": "Teade",
   "notice_warning": "Hoiatus",
   "forecast_feed_stopped": "Prognoos ei saabu",
-  "forecast_feed_stopped_body": "Radar on siin ajakohane, kuid selle kaardiosa prognoosi praegu ei koostata. See tuleb ise tagasi.",
+  "forecast_feed_stopped_body": "Radar on siin ajakohane, kuid selle kaardiosa prognoos on peatunud. See jätkub ise.",
   "status": {
     "title": "Olek",
     "late": "Hilinenud sellel kaardil",
@@ -163,7 +211,7 @@
     "all_arriving_radar": "Kõik sellel kaardil saabub. Uusim radaripilt on {minutes} min vana.",
     "newest_radar": "Uusim radaripilt on {minutes} min vana.",
     "stations_silent": "Uusi mõõtmisi pole järgmistest riikidest: {countries}.",
-    "radar_behind": "Selle kaardi radar on aegunud. Uuemaid andmeid laaditakse.",
+    "radar_behind": "Selle kaardi radar on aegunud. Laadime uuemaid andmeid.",
     "where": "{what}, {place}",
     "europe": "Euroopa",
     "state_down": "Midagi uut pole alates {time}",
@@ -189,7 +237,7 @@
       "offline": "Internetiühendus puudub. Kaart näitab seda, mis tal oli enne ühenduse katkemist.",
       "catching_up": "Jõuan järele sellele, mis saabus ajal, kui kaart oli suletud.",
       "slow": "Ühendus on aeglane, seega võib kaardi uuendamine võtta aega.",
-      "socket": "Otseühendus meteocooliga on katkenud. Kaart küsib selle asemel iga minut uusi andmeid."
+      "socket": "Otseühendus meteocooliga on katkenud, seega kontrollib kaart uusi andmeid hoopis iga minut."
     },
     "degraded": {
       "api_errors": "Mõned meteocooli teenused ei vasta.",
@@ -227,39 +275,41 @@
       "cyclosm": "CyclOSM (rattasõit)",
       "satellite": "Satelliit"
     },
-    "color_map": "Radari värviskaala",
+    "color_map": "Radari värvid",
     "color_maps": {
       "classic": "Klassikaline",
       "nws": "NWS Reflectivity",
       "pyart_stepseq": "PyArt StepSeq",
-      "homeyer": "Homeyer (värvinägemise häire)",
+      "homeyer": "Homeyer (sobib värvipimedatele)",
       "lang": "Lang"
     },
-    "color_map_hint": "Muudab värve, millega sademed kaardile joonistatakse.",
+    "color_map_hint": "Määrab vihma, lume ja rahe värvid kaardil.",
     "map": "Kaart",
-    "rotation": "Kaardi pööramine kahe sõrmega",
+    "rotation": "Pööramine kahe sõrmega",
     "rotation_hint": "Ainult 2D-kaardil. 3D-kaart kasutab alati kõiki puutežeste, sealhulgas pööramist ja kallutamist.",
     "solid_glass": "Liikumisel läbipaistmatud paneelid",
-    "solid_glass_hint": "Muudab kaardi kohal olevad mattklaasist paneelid kaardi nihutamise ja suumimise ajaks läbipaistmatuks, et kaart liiguks ka aeglasemas telefonis sujuvalt. Lülitub automaatselt sisse, kui see seade jääb hätta.",
+    "solid_glass_hint": "Muudab mattklaasist paneelid kaardi nihutamise ja suumimise ajaks läbipaistmatuks, et kaart liiguks ka aeglasemas telefonis sujuvalt. Lülitub ise sisse, kui see seade jääb hätta.",
     "map_3d": "3D-kaart",
     "konrad_cells": "KONRAD3D rakud",
-    "konrad_cells_hint": "KONRAD3D on Saksa ilmateenistuse (DWD) süsteem, mis tuvastab ja jälgib tema radarivõrgus äikeserakke. Joonistatu ei ole realistlik pilve ruumala: iga rakk on tema kontuur maapinnal, laotud astmeteks, mille suurus ja kõrgus tulenevad mõnest arvust, mida KONRAD3D iga tugevusastme kohta edastab. Need ei sobi kokku 3D-kaardi radarimahtudega ja saabuvad radarist mitu minutit hiljem, seega soovitame selle välja lülitatuks jätta.",
+    "konrad_cells_hint": "Saksa ilmateenistuse (DWD) tuvastatud ja jälgitud äikeserakud. Need ei ole realistlikud pilved: igaüks on kontuur maapinnal, laotud astmeteks mõne DWD edastatud arvu järgi. Need ei sobi kokku 3D-radaripilvedega ja saabuvad radarist mitu minutit hiljem, seega soovitame selle välja lülitatuks jätta.",
     "full_resolution": "Täislahutus",
-    "full_resolution_hint": "Joonistab 3D-kaardi ekraani täislahutusega. Teravam, kuid kasutab üle kahe korra rohkem graafikamälu, nii et mõnes telefonis võib kaart kokku joosta ja uuesti laadida.",
+    "full_resolution_hint": "Joonistab 3D-kaardi sinu ekraani täislahutusega. See on teravam, kuid kasutab üle kahe korra rohkem graafikamälu, nii et mõnes telefonis võib kaart kokku joosta ja uuesti laadida.",
+    "studio": "meteocool Studio",
+    "studio_hint": "Lisab 3D-kaardile Studio: lõika äikesepilvi lahti, sea paika kaamerakaadrid ja salvesta need videona. Sobib kõige paremini arvutis.",
     "terrain": "Maastik",
-    "terrain_hint": "Tõstab 3D-kaardi maapinna reljeefi järgi ja varjutab künkad, tegelikus mõõtkavas. Laadib kaardi liigutamisel alla kõrgusandmete paane.",
+    "terrain_hint": "Näitab 3D-kaardil künkaid ja orge tegelikus mõõtkavas. Laadib kaardi liigutamisel alla kõrgusandmeid.",
     "playback": "Taasesitus",
-    "playback_from_start": "Kordus alates kahe tunni tagusest",
-    "playback_from_start_hint": "Taasesitus algab praeguse hetke asemel kaks tundi tagasi, nii et näed enne, kuidas vihm siia jõudis, ja alles siis, kuhu see edasi liigub.",
+    "playback_from_start": "Alusta taasesitust kahe tunni tagant",
+    "playback_from_start_hint": "Taasesitus algab praeguse hetke asemel kahe tunni tagant, nii et näed enne, kust vihm tuli, ja alles siis, kuhu see liigub.",
     "performance": "Jõudlus",
     "mode": "Režiim",
     "modes": {
       "production": "Tavaline",
       "production_detail": "Praegune ilm. Soovitatav.",
       "experimental": "Katselised funktsioonid",
-      "experimental_detail": "Praegune ilm koos veel arendatavate funktsioonidega. Võib käituda ootamatult. 🐛"
+      "experimental_detail": "Praegune ilm koos veel arendatavate funktsioonidega. Mõni neist ei pruugi ootuspäraselt töötada. 🐛"
     },
-    "mode_hint": "Laadib kaardi valitud režiimis samas vaates uuesti. Igal režiimil on oma seaded."
+    "mode_hint": "Laadib kaardi sinu valitud režiimis samas vaates uuesti. Igal režiimil on oma seaded."
   },
   "storm": {
     "band": {
@@ -341,7 +391,7 @@
       "area": "pindala",
       "area_above": "pindala >{dbz} dBZ",
       "system": "süsteem",
-      "system_value": "{count, plural, one {# rakk} other {# rakku}}"
+      "system_value": "{count, plural, one {# äike} other {# äikest}}"
     },
     "history": {
       "reflectivity": "Peegelduvus",
@@ -407,7 +457,16 @@
       "not_openable": "Pole piisavalt hästi näha, et lahti lõigata: radarikiired katavad 3–8 km kihist liiga vähe. Kaardil on see näha, kuid läbilõiget ei ole.",
       "cappi_height": "Lõike kõrgus",
       "cappi_caption": "Kõik üle {km} km on ära lõigatud. Kõrguse hoidmiseks lohista üles või alla.",
-      "open_radar": "Ava radar {radar}"
+      "open_radar": "Ava radar {radar}",
+      "velocity": {
+        "group": "Mille järgi äike on värvitud",
+        "legend": "Roheline radari poole, punane radarist eemale",
+        "from": "kiiruse mõõtis radar {radar}",
+        "nyquist": "Nyquisti kiirus {value} m/s",
+        "not_unfolded": "lahti voltimata",
+        "none": "Ühegi radari kiirusmõõtmised ei ulatu selle äikeseni",
+        "relative": "maha arvatud liikumine {speed} km/h {direction}"
+      }
     },
     "cut": {
       "north_south": "lõige põhjast lõunasse",
@@ -481,7 +540,7 @@
     "responding": "Mudeleid: {count}/21",
     "comparing": "Võrdlen mudeleid…",
     "loading": "Küsin 21 ilmamudelilt…",
-    "error": "Ei saanud ühendust open-meteoga.",
+    "error": "Ei saanud ühendust Open-Meteoga, kust prognoosid tulevad.",
     "today": "Täna",
     "tomorrow": "Homme",
     "days_heading": "Järgmised 7 päeva",
@@ -550,12 +609,12 @@
   "chrome": {
     "archive": {
       "title": "Arhiiv",
-      "lede": "Iga möödunud ajavahemik, mida arhiiv veel hoiab, sellisena, nagu see oli: radar, välgulöögid, tormid ja jaamad.",
+      "lede": "Iga möödunud ajavahemik, mida arhiiv veel hoiab, sellisena, nagu see oli: radar, välgulöögid, äikesed ja jaamad.",
       "pill": "Arhiiv",
       "pill_empty": "Arhiiv on tühi",
       "choose": "Vaata tagasi",
       "empty": "Arhiiv on tühi: veel ei säilitata midagi.",
-      "failed": "Arhiiviga ei saadud ühendust.",
+      "failed": "Arhiiviga ei õnnestunud ühendust saada. Kontrolli internetiühendust.",
       "retry": "Proovi uuesti",
       "loading": "Arhiivi sisu päritakse…",
       "day": "Päev",
@@ -565,22 +624,29 @@
       "minute": "Minut",
       "prev_month": "Eelmine kuu",
       "next_month": "Järgmine kuu",
-      "hours": "{hours} t",
+      "hours": "{hours} h",
       "summary": "{from} kuni {to}, {steps} kaadrit",
       "open": "Ava",
       "back_to_live": "Tagasi otsepilti",
       "pill_live": "{time}, tagasi otsepilti",
       "no_past": "Arhiivis pole. Selle nägemiseks mine tagasi otsepilti.",
-      "refused": "Seda ajavahemikku arhiivis pole. Tagasi otsepilti.",
+      "refused": "Seda aega arhiivis pole, seega on kaart tagasi otsepildis.",
       "storm_days": "Kõik äikesepäevad"
     },
     "locate_me": "Leia mind",
+    "locate_error": {
+      "permission_denied": "Juurdepääs asukohale on blokeeritud. Luba see brauseri seadetes ja proovi uuesti.",
+      "position_unavailable": "Sinu asukoht pole praegu saadaval. Kontrolli seadme asukohateenuseid ja proovi uuesti.",
+      "timeout": "Asukoha leidmine võttis liiga kaua aega. Mine parema leviga kohta või proovi uuesti.",
+      "unsupported": "See brauser ei toeta asukoha kasutamist või see leht ei kasuta HTTPS-i."
+    },
     "layer_switcher": "Kaardikihid",
     "new": "Uus",
     "playback": {
       "lightning": "Välk reaalajas",
       "cells": "Äikeserakud",
-      "motion": "Sademete liikumine",
+      "radar_sites": "Radarijaamad",
+      "motion": "Vihma liikumine",
       "map_layers": "Kaardikihid",
       "back_to_latest": "Tagasi praegusesse",
       "play": "Esita",
@@ -626,17 +692,17 @@
       "dmax_hint": "Saksamaa DWD-lt, ümberringi meteocooli Euroopa sambamaksimum; üks skaneering maas",
       "dmax_grid": "Ruudustik: 250 × 250 m (Saksamaa), ~180 × 280 m (mujal)",
       "echotop18": "Kaja ülapiir 18 dBZ",
-      "echotop18_short": "Tipp 18",
+      "echotop18_short": "Ülapiir 18",
       "echotop18_option": "Ülapiir 18 dBZ juures",
       "echotop18_hint": "Kui kõrgele merepinnast ulatub vihma või lume kaja; üks või kaks skaneeringut maas",
       "echotop18_grid": "Ruudustik: ~180 × 280 m",
       "echotop45": "Kaja ülapiir 45 dBZ",
-      "echotop45_short": "Tipp 45",
+      "echotop45_short": "Ülapiir 45",
       "echotop45_option": "Ülapiir 45 dBZ juures",
       "echotop45_hint": "Kui kõrgele ulatub äikese tuum; nullkraadi piirist kõrgemal kasvab seal rahe",
       "echotop45_grid": "Ruudustik: ~180 × 280 m",
       "echotop50": "Kaja ülapiir 50 dBZ",
-      "echotop50_short": "Tipp 50",
+      "echotop50_short": "Ülapiir 50",
       "echotop50_option": "Ülapiir 50 dBZ juures",
       "echotop50_hint": "Kui kõrgele ulatub ainult tuuma tugevaim osa",
       "echotop50_grid": "Ruudustik: ~180 × 280 m",
@@ -670,7 +736,7 @@
       "fell_back_short": "maas",
       "fell_back": "{product} on maas või pole saadaval; kuni see järele jõuab, näidatakse toodet {fallback}.",
       "forecast_short": "prognoos",
-      "forecast": "Prognoos: {product}, olenemata valitud tootest. Valik kehtib taas praeguse hetke ja mineviku kohta."
+      "forecast": "Prognoos näitab alati toodet {product}. Sinu valik kehtib praeguse hetke ja mineviku kohta."
     },
     "scales": {
       "precipitation_types": "Sademete<br />liigid",
@@ -696,7 +762,8 @@
     "alt": {
       "app_store": "Link iOS App Store'i",
       "play_store": "Link Google Play poodi",
-      "fdroid": "Link F-Droidi"
+      "fdroid": "Link F-Droidi",
+      "github": "meteocool GitHubis"
     },
     "degraded": {
       "api_errors": "taustaserveri vead",
@@ -856,7 +923,7 @@
     "title": "meteocooli ilmaradar",
     "title_about": "{subject} · meteocool",
     "copied": "Link kopeeritud",
-    "copy_failed": "Linki ei õnnestunud kopeerida",
+    "copy_failed": "Linki ei õnnestunud kopeerida. Kopeeri see ülalolevalt väljalt.",
     "stale": "Seda linki jagati {ago}. Ilm võib vahepeal olla muutunud.",
     "stale_storm": "Seda linki jagati {ago}. Äike võib vahepeal olla liikunud või muutunud.",
     "link": "Link",
@@ -921,7 +988,7 @@
     },
     "tops": {
       "title": "Kaja ülapiirid ja VIL",
-      "p1": "Lisaks neile kahele pakub valik kolmandat liiki pilti, mis loetakse samadelt tõusunurkadelt kui meteocooli sambamaksimum ja samas läbimises. Kaja ülapiir on kõrgus merepinnast, milleni kaja veel teatud tugevuse saavutab. 18 dBZ juures on see äikese vihma ja lume ülemine piir: enamasti mõne kilomeetri kõrgusel, sügavas äikeses üle 10 km. 45 ja 50 dBZ ülapiirid näitavad, kui kõrgele tugev tuum ulatub; nullkraadi piirist kõrgemal kasvab seal rahe.",
+      "p1": "Lisaks neile kahele pakub valik kolmandat liiki pilti, mis loetakse samadelt tõusunurkadelt kui meteocooli sambamaksimum ja samas läbimises. Kaja ülapiir on kõrgus merepinnast, milleni kaja veel teatud tugevuse saavutab. 18 dBZ juures on see äikese vihma ja lume ülemine piir: enamasti mõne kilomeetri kõrgusel, sügavas äikeses üle 10 km. 45 ja 50 dBZ ülapiirid näitavad, kui kõrgele tugev tuum ulatub; nullkraadi piirist palju kõrgemal kasvab seal rahe.",
       "p2": "VIL ehk vertikaalselt integreeritud vedel vesi liidab kokku vee, mida kaja tähistab, kogu sambas, kilogrammides ruutmeetri kohta: enamasti alla 2, üle 20 ainult tugevas tuumas. See arvestab ainult vett radari madalaima ja kõrgeima kiire vahel, mitte midagi allpool ega ülalpool.",
       "p3": "Radar näeb ainult nii kõrgele, kui tema tõusunurgad ulatuvad. MeteoSwissi radarite lähedal, millelt meteocool ei saa midagi üle 2,5°, ja otse iga radari kohal läbivad kiired äikese tipu alt, nii et ülapiir jääb liiga madalaks ja VIL liiga väikeseks. Kõigist radaritest kaugel on isegi madalaim kiir kilomeetrite kõrgusel ja lai ning ülapiir võib tulla liiga kõrge. Iga kaart näitab kõrgeimat ülapiiri ja kõige rohkem vett, mida mõni radar seal nägi, kord viieminutilise tsükli jooksul ja nagu sambamaksimum üks või kaks skaneeringut maas."
     },
@@ -982,7 +1049,7 @@
       "note": "meteocooli ajad on ööpäeva mediaanid. DWD ajad näitavad, millal selle failid mitme tsükli jooksul ilmusid."
     },
     "made": {
-      "title": "Mida meteocool millest teeb",
+      "title": "Mida meteocool millistest andmetest teeb",
       "caption": "Oranžid jooned on 3D-pilved. Sambamaksimum näitab, kus äikesed on: Saksamaa kohta DMAX, Ameerika Ühendriikide kohta NOAA MRMS, teiste riikide kohta meteocooli oma. Toorskaneeringud täidavad iga äikese kasti.",
       "col_measured": "Mõõdetud",
       "col_published": "Avaldatud",
@@ -1019,7 +1086,7 @@
       "cappi_how": "Peegeldumine 2, 3, 5 ja 8 km kõrgusel merepinnast, loetuna iga radari kõrgusest üleval ja all oleva tõusunurga vahelt, sambamaksimumi läbimisel; kõige tugevam radar. Tühi seal, kus ühegi radari tõusunurgad ei ulatu mõlemale poole. Kord tsüklis, üks või kaks skaneeringut maas. Näidatakse ainult siis, kui see on radaritoote valikus valitud.",
       "us": "Radarikaart, USA",
       "us_from": "MRMS",
-      "us_how": "NOAA enda koondpilt, sambamaksimum, 18 dBZ kaja ülapiirid ja VIL iga kahe minuti järel. meteocool lõikab need paanideks, värvib need ja arvutab koondpildilt oma lühiprognoosi.",
+      "us_how": "NOAA enda liitpilt, sambamaksimum, 18 dBZ kaja ülapiirid ja VIL iga kahe minuti järel. meteocool lõikab need paanideks, värvib need ja arvutab liitpildilt oma lühiprognoosi.",
       "cells": "Äikeserakud ja liikumisteed",
       "cells_from": "KONRAD3D, DMAX",
       "cells_how": "DWD rakkude tuvastamine ja jälgimine. Iga raku jaoks lõikab meteocool DMAX-ist välja tegeliku kontuuri iga tugevusastme kohta.",
@@ -1086,86 +1153,13 @@
       "m_cappi": "Euroopa CAPPI",
       "m_cappi_sub": "2, 3, 5, 8 km, kõik nurgad",
       "m_us": "Radarikaart, USA",
-      "m_us_sub": "koondpilt, ülapiirid, VIL",
+      "m_us_sub": "liitpilt, ülapiirid, VIL",
       "m_lt": "Välk",
       "m_lt_sub": "reaalajas ja paanidena"
     },
     "why": {
       "title": "Miks 3D-pilved jäävad tasasest radarist maha",
       "p1": "Tasane kaart tuleb sademeskaneeringust, mis on valmis pool minutit pärast tsükli algust. 3D-pilv vajab kõiki kümmet tõusunurka ja viimane neist lõpeb viis minutit pärast tsükli algust. Seega ei saa tsükli pilved ilmuda enne umbes kuut minutit, samas kui sama tsükli tasane kaader on väljas vähem kui kolme minutiga."
-    }
-  },
-  "stations": {
-    "toast": {
-      "station_gone": "See jaam pole viimasel ajal andmeid saatnud."
-    },
-    "pill": "Jaamad",
-    "toggle": "Näita ilmajaamu",
-    "observed": "Mõõdetud {time}",
-    "none": "Mõõtmisi pole",
-    "close": "Peida ilmajaamad",
-    "not_global": "Jaamade mõõtmised ei ole veel kogu maailmas saadaval. Praegu hõlmavad need ainult Saksamaad.",
-    "choice": {
-      "group": "Näitaja",
-      "wind": "Tuul",
-      "gusts": "Puhangud",
-      "temperature": "Temp.",
-      "precipitation": "Sademed",
-      "humidity": "Niiskus",
-      "pressure": "Rõhk"
-    },
-    "parameter": {
-      "wind": "Tuul",
-      "wind_direction": "Tuule suund",
-      "gusts": "Puhangud",
-      "gusts_1h": "Puhangud, 1 h",
-      "gust_direction": "Puhangute suund",
-      "temperature": "Temperatuur",
-      "precipitation": "Sademed, 10 min",
-      "precipitation_1h": "Sademed, 1 h",
-      "humidity": "Niiskus",
-      "pressure": "Õhurõhk merepinnal"
-    },
-    "sheet": {
-      "place": "{state} · {height} m · mõõdetud {time}",
-      "measured": "mõõdetud {time}",
-      "silent": "See jaam ei saada praegu andmeid.",
-      "silent_since": "Viimane mõõtmine: {time}.",
-      "latest": "Viimased väärtused",
-      "source": "Andmed: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Andmed: EUMETNET (CC BY 4.0)"
-    },
-    "history": {
-      "title": "Ajalugu",
-      "window": {
-        "group": "Periood",
-        "day": "24 h",
-        "three_days": "3 päeva",
-        "week": "7 päeva"
-      },
-      "panel": {
-        "temperature": "Temperatuur ja kastepunkt",
-        "precipitation": "Sademed",
-        "sunshine": "Päikesepaiste",
-        "humidity": "Niiskus",
-        "pressure": "Õhurõhk merepinnal",
-        "wind": "Tuul ja puhangud",
-        "direction": "Tuule suund"
-      },
-      "stat": {
-        "max": "maks",
-        "min": "min",
-        "mean": "keskmine",
-        "total": "kokku",
-        "change": "muutus",
-        "gust": "tugevaim puhang"
-      },
-      "series": {
-        "dew_point": "kastepunkt",
-        "gusts": "puhang"
-      },
-      "aria": "{title} perioodi jooksul, ühikus {unit}",
-      "none": "Sellelt jaamalt ajalugu pole."
     }
   },
   "site": {
@@ -1291,6 +1285,79 @@
       "rate_zero": "0 /s"
     }
   },
+  "stations": {
+    "toast": {
+      "station_gone": "See jaam pole viimasel ajal andmeid saatnud."
+    },
+    "pill": "Jaamad",
+    "toggle": "Näita ilmajaamu",
+    "observed": "Mõõdetud {time}",
+    "none": "Mõõtmisi pole",
+    "close": "Peida ilmajaamad",
+    "not_global": "Jaamade mõõtmised ei ole veel kogu maailmas saadaval. Praegu hõlmavad need ainult Saksamaad.",
+    "choice": {
+      "group": "Näitaja",
+      "wind": "Tuul",
+      "gusts": "Puhangud",
+      "temperature": "Temp.",
+      "precipitation": "Sademed",
+      "humidity": "Niiskus",
+      "pressure": "Rõhk"
+    },
+    "parameter": {
+      "wind": "Tuul",
+      "wind_direction": "Tuule suund",
+      "gusts": "Puhangud",
+      "gusts_1h": "Puhangud, 1 h",
+      "gust_direction": "Puhangute suund",
+      "temperature": "Temperatuur",
+      "precipitation": "Sademed, 10 min",
+      "precipitation_1h": "Sademed, 1 h",
+      "humidity": "Niiskus",
+      "pressure": "Õhurõhk merepinnal"
+    },
+    "sheet": {
+      "place": "{state} · {height} m · mõõdetud {time}",
+      "measured": "mõõdetud {time}",
+      "silent": "See jaam ei saada praegu andmeid.",
+      "silent_since": "Viimane mõõtmine: {time}.",
+      "latest": "Viimased väärtused",
+      "source": "Andmed: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Andmed: EUMETNET (CC BY 4.0)"
+    },
+    "history": {
+      "title": "Ajalugu",
+      "window": {
+        "group": "Periood",
+        "day": "24 h",
+        "three_days": "3 päeva",
+        "week": "7 päeva"
+      },
+      "panel": {
+        "temperature": "Temperatuur ja kastepunkt",
+        "precipitation": "Sademed",
+        "sunshine": "Päikesepaiste",
+        "humidity": "Niiskus",
+        "pressure": "Õhurõhk merepinnal",
+        "wind": "Tuul ja puhangud",
+        "direction": "Tuule suund"
+      },
+      "stat": {
+        "max": "maks",
+        "min": "min",
+        "mean": "keskmine",
+        "total": "kokku",
+        "change": "muutus",
+        "gust": "tugevaim puhang"
+      },
+      "series": {
+        "dew_point": "kastepunkt",
+        "gusts": "puhang"
+      },
+      "aria": "{title} perioodi jooksul, ühikus {unit}",
+      "none": "Sellelt jaamalt ajalugu pole."
+    }
+  },
   "meet": {
     "title": "meet you cool",
     "intro": "Sinu lähedal olevad radarid otsivad kedagi, kellega koos taevast skaneerida.",
@@ -1329,7 +1396,7 @@
   "signature": {
     "title": "Pöörlemise tunnus",
     "vrot": "Pöörlemiskiirus {value} m/s",
-    "depth": "{count} kaldenurka, {lowest} kuni {highest} km kõrgusel",
+    "depth": "{count} tõusunurka, {lowest} kuni {highest} km kõrgusel",
     "range": "{range} km radarist {site}",
     "persistent": "Nähtud ka eelmises tsüklis",
     "agrees": "DWD tuvastab siin mesotsükloni",
@@ -1369,5 +1436,93 @@
       "too_far_sub": "Ristlõige võib olla kuni {max} km pikk",
       "cancel": "Loobu ristlõikest"
     }
+  },
+  "satellites": {
+    "button": "Teave satelliitide kohta",
+    "title": "Ilmasatelliidid",
+    "pick": "Satelliit",
+    "model_alt": "{name}, aeglaselt pöörlev",
+    "model_nasa": "Mudel: NASA, lihtsustatud",
+    "model_ours": "Mudel: meteocool, lihtsustatud; mõõtmete suhted osaliselt hinnangulised",
+    "about": {
+      "meteosat-12": "Euroopa pilved sellel kaardil on mõõdetud piltidelt, mille teeb Meteosat-12, esimene kolmanda põlvkonna Meteosat.",
+      "goes-19": "Ameerika Ühendriikide pilved sellel kaardil on mõõdetud piltidelt, mille teeb GOES-19, neljast omataolisest satelliidist viimane. See jälgib ka Päikest, et märgata Maa poole teel olevaid torme."
+    },
+    "operator": "Käitaja",
+    "builder": "Ehitaja",
+    "launched": "Üles saadetud",
+    "service": "Töö algus",
+    "place": "Asukoht",
+    "over": {
+      "meteosat-12": "Ekvaatori kohal, 0°, Guinea lahes",
+      "goes-19": "Ekvaatori kohal, 75,2° läänepikkust, Lõuna-Ameerikas"
+    },
+    "mass": "Stardimass",
+    "mass_value": "{mass} t, millest kütust umbes {fuel} t",
+    "size": "Mõõtmed",
+    "size_folded": "{size} m, stardiks kokku pakitud",
+    "power": "Võimsus",
+    "camera": "Kaamera",
+    "camera_value": "{name}, {count} kanalit",
+    "detail": "Väikseim detail",
+    "detail_value": "{fine} kuni {coarse} km, otse satelliidi all",
+    "every": "Uus pilt",
+    "every_value": "Iga {minutes} minuti järel, kogu ketas",
+    "every_area": "Iga {minutes} minuti järel, Ameerika Ühendriigid iga {area} minuti järel",
+    "lightning": "Välgukaamera",
+    "lightning_value": "{count} pilti sekundis",
+    "life": "Kavandatud tööiga",
+    "life_value": "{years} aastat",
+    "orbit": {
+      "title": "Alati sama koha kohal",
+      "p1": "Mõlemad satelliidid lendavad {height} km kõrgusel ekvaatori kohal, kiirusega umbes 3 km sekundis. Sellel kõrgusel kestab üks tiir ümber Maa täpselt sama kaua, kui Maal kulub pöördeks, nii et satelliidid püsivad sama koha kohal. Seda nimetatakse geostatsionaarseks orbiidiks. Nad näevad alati Maa sama poolt ja saavad samu pilvi pildistada iga mõne minuti järel.",
+      "p2": "Hinnaks on kaugus, peaaegu kolm Maa läbimõõtu. Mida kaugemal ekvaatorist koht on, seda rohkem vaatab satelliit seda külje pealt, ja poolusi ei näe ta üldse.",
+      "caption": "Õiges mõõtkavas, vaade põhjapooluse kohalt: kumbki satelliit näeb seda Maa poolt, mis jääb tema kahe joone vahele."
+    },
+    "measure": {
+      "title": "Kuidas nad pilvi mõõdavad",
+      "p1": "Kaamera teeb korraga 16 pilti, igaühe eri valgusribas, sinisest kuni sügavale infrapunasesse. Neid võrreldes selgub, mis igas punktis on.",
+      "cloud": "Pilves või selge.",
+      "cloud_how": "Pilved on päikesevalguses enamasti maapinnast heledamad ja infrapunases külmemad; viimane toimib ka öösel.",
+      "height": "Kui kõrgel.",
+      "height_how": "Infrapuna näitab, kui külm on pilve ülapind. Ilmamudel ütleb, kui külm on õhk igal kõrgusel. Kus need kaks kokku langevad, seal on pilve ülapiir.",
+      "thin": "Õhukesed loorid.",
+      "thin_how": "Soe maapind kumab õhukesest jääpilvest läbi, mistõttu pilv näib liiga soe ja seega liiga madal. Seda aitavad parandada kanalid, milles veeaur või süsihappegaas neelab maapinna soojust.",
+      "type": "Mis liiki.",
+      "type_how": "Pilve liik selgub kõrgusest ja läbipaistvusest. Päeval eristab lähiinfrapunane valgus jääd veest, sest jää peegeldab seda vähem.",
+      "axis": "Õhutemperatuur",
+      "caption": "Näide keskmise õhu korral: satelliit mõõdab pilve ülapinnal {celsius} °C. Nii külm on õhk umbes {km} km kõrgusel."
+    },
+    "limits": {
+      "title": "Mida nad ei näe",
+      "below": "Mis on allpool.",
+      "below_how": "Satelliit näeb kõige ülemise pilve ülapinda. Madalamad pilved ja vihm jäävad selle alla peitu, ja vihma jaoks ongi radar.",
+      "slant": "Kus täpselt.",
+      "slant_how": "Külje pealt vaadates paistavad kõrged pilved olevat ekvaatorist kaugemal, kui nad tegelikult on. Saksamaa kohal on 10 km kõrgusel olev ülapiir nihkes umbes 16 km. Kaart nihutab pilved tagasi õigesse kohta.",
+      "age": "Mis toimub praegu.",
+      "age_how": "Pildi tegemine ja pilvede mõõtmine võtab veidi aega, seega on kaart alati mõni minut maas. Kui vana see on, seisab legendi kõrval."
+    },
+    "sources": "Allikad"
+  },
+  "places": {
+    "open": "Otsi kohta",
+    "suggest": "Vali koht",
+    "field": "Linn või asula",
+    "clear": "Tühjenda otsing",
+    "saved": "Salvestatud kohad",
+    "edit": "Muuda",
+    "done": "Valmis",
+    "save": "Salvesta: {name}",
+    "saved_now": "Salvestatud: {name}",
+    "remove": "Eemalda: {name}",
+    "rename": "Koha nimi: {name}",
+    "unnamed": "Punkt kaardil",
+    "empty": "Otsi linn üles ja salvesta see, et see oleks järgmisel korral siin olemas.",
+    "searching": "Otsin…",
+    "found": "{count, plural, one {Leitud # koht} other {Leitud # kohta}}",
+    "none": "„{query}“ kohta ei leitud midagi. Kirjuta täisnimi, näiteks „Hamburg“.",
+    "failed": "Otsing ei õnnestunud. Kontrolli ühendust ja proovi uuesti.",
+    "kept_here": "Salvestatud ainult selles seadmes.",
+    "not_kept": "See brauser ei lase meteocoolil midagi salvestada. Kui lehe sulged, on sinu kohad kadunud."
   }
 }

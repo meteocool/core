@@ -8,7 +8,7 @@ import { siteCode } from "./radarSites";
  * A chunk per country for the facts, and one per language and country for
  * the texts, each fetched on first use: a lazy glob is a dynamic import per
  * file, so none of it is in the app's own bundle, and a reader fetches the
- * texts of their own language and English, never all fourteen.
+ * texts of their own language and English, never all of them.
  */
 const factFiles = import.meta.glob<RadarFactsFile>("../radarInfo/radar-info-*.json", { import: "default" });
 const textFiles = import.meta.glob<RadarTextFile>("../radarInfo/text/radar-text-*.json", { import: "default" });

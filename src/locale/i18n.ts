@@ -19,10 +19,14 @@ import { chooseLocale } from "./choose";
 addMessages("en", en);
 register("de", () => import("./de.json"));
 register("fr", () => import("./fr.json"));
+register("it", () => import("./it.json"));
+register("es", () => import("./es.json"));
 register("pl", () => import("./pl.json"));
 register("nl", () => import("./nl.json"));
 register("cs", () => import("./cs.json"));
 register("sk", () => import("./sk.json"));
+register("hu", () => import("./hu.json"));
+register("ro", () => import("./ro.json"));
 register("lt", () => import("./lt.json"));
 register("et", () => import("./et.json"));
 register("hr", () => import("./hr.json"));
@@ -30,6 +34,7 @@ register("da", () => import("./da.json"));
 register("fi", () => import("./fi.json"));
 register("sv", () => import("./sv.json"));
 register("nb", () => import("./nb.json"));
+register("is", () => import("./is.json"));
 
 /* The browser's language, or `?lang=`: choose.ts. What `init` hands back
    rejects when the chosen catalogue cannot be fetched; `i18nReady` below is

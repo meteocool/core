@@ -47,7 +47,7 @@
     ],
     nl: [
       "Deze browser is te oud voor meteocool",
-      "Hij kan de regenradar niet tonen. Werk hem bij. Op een iPhone of iPad heeft meteocool iOS 15.4 of nieuwer nodig.",
+      "Hij kan de buienradar niet tonen. Werk hem bij. Op een iPhone of iPad heeft meteocool iOS 15.4 of nieuwer nodig.",
     ],
     cs: [
       "Tento prohlížeč je pro meteocool příliš starý",

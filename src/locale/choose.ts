@@ -10,7 +10,9 @@
  * Pure but for the defaults, which read the page: the tests hand it the
  * sources.
  */
-export const LOCALES = ["en", "de", "fr", "pl", "nl", "cs", "sk", "lt", "et", "hr", "da", "fi", "sv", "nb"] as const;
+export const LOCALES = [
+  "en", "de", "fr", "it", "es", "pl", "nl", "cs", "sk", "hu", "ro", "lt", "et", "hr", "da", "fi", "sv", "nb", "is",
+] as const;
 export type AppLocale = (typeof LOCALES)[number];
 
 /** The URL parameter that overrides the browser's language. */

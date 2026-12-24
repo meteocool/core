@@ -12,6 +12,7 @@ import { mount } from "svelte";
 import type { LayerManager } from "../LayerManager";
 import { studioFlightOnly } from "./store";
 import { readFlightLink, withoutFlightLink } from "./flightLink";
+import { loadStudioText } from "../../locale/studio";
 import { holdSideways } from "../sideways";
 
 export const FLIGHT_PAGE_HASH = "#meteoair";
@@ -79,7 +80,7 @@ export async function showFlightPage(layerManager: LayerManager): Promise<void> 
   const link = readFlightLink(window.location.search);
   // In the apps the whole page is the flight's, on its side for as long as it is up (lib/sideways.ts).
   holdSideways();
-  const { default: Landing } = await import("../../components/meteoair/Landing.svelte");
+  const [{ default: Landing }] = await Promise.all([import("../../components/meteoair/Landing.svelte"), loadStudioText()]);
   mount(Landing, { target: document.body, props: { layerManager, link } });
 }
 

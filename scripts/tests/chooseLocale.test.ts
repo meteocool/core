@@ -15,7 +15,9 @@ test("region and case do not matter, languages we lack are null", () => {
   assert.equal(normaliseLocale("sk"), "sk");
   assert.equal(normaliseLocale("fi-FI"), "fi");
   assert.equal(normaliseLocale("sv-FI"), "sv");
-  assert.equal(normaliseLocale("it-IT"), null);
+  assert.equal(normaliseLocale("it-CH"), "it");
+  assert.equal(normaliseLocale("es-US"), "es");
+  assert.equal(normaliseLocale("pt-BR"), null);
   assert.equal(normaliseLocale(""), null);
   assert.equal(normaliseLocale(null), null);
 });
@@ -31,16 +33,16 @@ test("the URL beats the browser", () => {
 });
 
 test("a URL language we lack falls through to the browser", () => {
-  assert.equal(chooseLocale({ url: "it", browser: ["de-CH", "en"] }), "de");
+  assert.equal(chooseLocale({ url: "pt", browser: ["de-CH", "en"] }), "de");
 });
 
 test("the browser's first language we have wins, in its order", () => {
-  assert.equal(chooseLocale({ browser: ["it-IT", "de-AT", "en-GB"] }), "de");
+  assert.equal(chooseLocale({ browser: ["pt-PT", "de-AT", "en-GB"] }), "de");
   assert.equal(chooseLocale({ browser: ["nl-BE", "de-DE"] }), "nl");
   assert.equal(chooseLocale({ browser: ["en-GB", "de-DE"] }), "en");
 });
 
 test("nothing we have is English", () => {
-  assert.equal(chooseLocale({ browser: ["it", "es"] }), "en");
+  assert.equal(chooseLocale({ browser: ["pt", "ja"] }), "en");
   assert.equal(chooseLocale({}), "en");
 });

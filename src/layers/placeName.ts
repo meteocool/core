@@ -13,6 +13,8 @@ export function placeNameKeys(locale: string | null): string[] {
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
   }
+  // The tiles and OpenStreetMap have Norwegian, either written form, as "no".
+  if (language === "nb" || language === "nn") language = "no";
   return [`name:${language}`, "name:en", "name"];
 }
 

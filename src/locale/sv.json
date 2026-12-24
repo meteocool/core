@@ -2,8 +2,8 @@
   "about": "Om",
   "url": "meteocool.com",
   "main_map": "Huvudkarta",
-  "main_map_hint_tap": "Tryck här för att gå tillbaka till huvudkartan",
-  "main_map_hint_click": "Klicka här för att gå tillbaka till huvudkartan",
+  "main_map_hint_tap": "Tryck för att gå tillbaka till huvudkartan",
+  "main_map_hint_click": "Klicka för att gå tillbaka till huvudkartan",
   "last_updated": "Uppdaterad",
   "downloading_nowcast": "Beräknar prognos",
   "last_radar": "Radardata från",
@@ -15,16 +15,16 @@
   "precipitation_here": "Nederbörd där du är",
   "connection_details": "Anslutningsdetaljer",
   "title": "Om meteocool",
-  "text1": "meteocool är en gratis GIS-plattform som samlar och visualiserar väderdata, med fokus på oväder. Den är optimerad för mobila enheter, och du kan använda den för att jaga vädret som är på väg, eller för att undvika det.",
+  "text1": "meteocool är en gratis väderkarta som samlar radar, blixtar och prognoser, med fokus på oväder. Den är gjord för telefonen, så att du kan jaga vädret eller undvika det.",
   "text2": "meteocool använder radardata från vädertjänsterna i Tyskland (DWD), Schweiz, Frankrike, Tjeckien, Polen, Belgien, Slovakien, Litauen, Estland, Irland, Kroatien, Danmark, Nederländerna, Finland, Sverige, Norge, Ungern, Österrike, Rumänien och Spanien, på Island och Malta och i USA (NOAA/NWS, NOAA/NSSL MRMS, Environment Canada), och blixtar i realtid från projektet blitzortung.org. meteocool bearbetar uppgifterna: de projiceras om, delas upp i rutor och används för prognoser. Varken NOAA eller de andra vädertjänsterna står bakom eller rekommenderar meteocool.",
   "credits_help": {
-    "header": "Tack & hjälp",
+    "header": "Tack och hjälp",
     "text1": "meteocool görs av <a href=\"https://github.com/v4lli\">Valentin</a>, <a href=\"https://github.com/pew\">Jonas</a>, <a href=\"https://github.com/Wheedman\">Jeremias</a>, <a href=\"https://github.com/Nina2244\">Nina</a>, <a href=\"https://github.com/Flowm\">Flo</a> och NessArt.",
     "text4": "Vill du också hjälpa till? Kolla in <a href=\"https://github.com/meteocool\" rel=\"noreferrer\">meteocool på GitHub</a>."
   },
   "other_things": {
-    "header": "Övrigt",
-    "list1": "<a href=\"mailto:support@meteocool.com\">kontakta oss</a> om du har frågor",
+    "header": "Kontakt och juridisk information",
+    "list1": "<a href=\"mailto:support@meteocool.com\">mejla oss</a> om du har frågor",
     "list2": "<a href=\"/privacy.html\">integritetspolicy</a>",
     "list3": "<a href=\"/imprint.html#data\">datakällor och licenser</a>"
   },
@@ -36,20 +36,51 @@
   "now": "Nu",
   "latest": "Senaste",
   "demo": "Demo",
-  "rain_and_thunderstorms": "Regn & åska",
+  "rain_and_thunderstorms": "Regn och åska",
   "precipitation_types": "Nederbördstyper",
   "clouds": "Moln",
-  "storm_cells_3d": "Åskceller 3D",
+  "storm_cells_3d": "Åskceller i 3D",
   "preparing_3d": "Förbereder 3D-kartan…",
-  "loading_3d_words": ["Skannar", "Sveper", "Pingar", "Pulsar", "Strålar", "Ekar", "Pejlar", "Lutar", "Roterar", "Återsprider", "Polariserar", "Dopplerförskjuter", "Vecklar ut", "Rensar brus", "Kalibrerar", "Lägger rutnät", "Sammanfogar", "Interpolerar", "Voxeliserar", "Strålmarscherar", "Nowcastar", "Tömmer batteriet"],
-  "failed_3d": "3D-kartan kunde inte laddas.",
+  "loading_3d_words": [
+    "Skannar",
+    "Sveper",
+    "Pingar",
+    "Pulsar",
+    "Strålar",
+    "Ekar",
+    "Pejlar",
+    "Lutar",
+    "Roterar",
+    "Återsprider",
+    "Polariserar",
+    "Dopplerförskjuter",
+    "Vecklar ut",
+    "Rensar brus",
+    "Kalibrerar",
+    "Lägger rutnät",
+    "Sammanfogar",
+    "Interpolerar",
+    "Voxeliserar",
+    "Strålmarscherar",
+    "Nowcastar",
+    "Tömmer batteriet"
+  ],
+  "failed_3d": "3D-kartan laddades inte. Kontrollera anslutningen.",
   "guide_3d": {
     "title": "3D-karta",
+    "fly": "Flyg",
+    "fly_title": "Flyg genom de här åskvädren med meteoair",
     "back_to_map": "Tillbaka till huvudkartan",
     "open": "Reglage och teckenförklaring",
     "pill": "Teckenförklaring",
     "peel": "Skala av",
     "peel_aria": "Skala av åskvädren ner till kärnan",
+    "quantity_group": "Vad åskvädren är färgade efter",
+    "quantity": {
+      "reflectivity": "dBZ",
+      "velocity": "V",
+      "srv": "SRV"
+    },
     "controls": "Reglage",
     "drag": "Dra",
     "move": "Flytta kartan",
@@ -68,6 +99,8 @@
     "clouds": "Åskmoln",
     "clouds_body": "Radareko i 3D, färgat efter styrka. Skalningen tar bort det svaga yttre av varje moln, in mot kärnan.",
     "scale_aria": "Reflektivitet från {min} till {max} dBZ",
+    "clouds_wind_body": "Radareko i 3D, färgat efter vinden längs den närmaste radarns stråle: grönt mot radarn, rött från den, grått där den inte mätte någon. Varje moln skalas av ner till kärnan och växer ut igen.",
+    "wind_scale_aria": "Radialhastighet från {max} m/s mot radarn till {max} m/s från den",
     "box": "Lådor",
     "box_body": "Utrymmet som ett åskväder öppnas i, färgat efter sitt maxvärde. Klicka inuti för att öppna åskvädret. Gråtonat medan radarn ligger en skanning före.",
     "cut": "Uppskuret",
@@ -83,9 +116,9 @@
     "heights": "Höjderna ritas {scale} gånger högre än i verkligheten."
   },
   "style_3d": {
-    "title": "Ovädersstil",
-    "choose": "Välj hur ovädren ritas",
-    "aria": "Ovädersstil: {style}",
+    "title": "Åskvädersstil",
+    "choose": "Välj hur åskvädren ritas",
+    "aria": "Åskvädersstil: {style}",
     "cloud": "Moln",
     "cloud_body": "Ett belyst moln av allt från lätt regn och uppåt.",
     "glow": "Glöd",
@@ -107,7 +140,7 @@
     "past_aria": "Åskväder kl. {time}, inte live",
     "loading": "Letar efter åskvädren kl. {time}…",
     "nothing": "Inga åskväder registrerade här kl. {time}",
-    "failed": "Kunde inte hämta åskvädren kl. {time}"
+    "failed": "Kunde inte ladda åskvädren kl. {time}"
   },
   "layer_switcher_placeholder": "Om du är tacksam för meteocool, ge något tillbaka till någon som behöver det.",
   "snow": "Snö",
@@ -124,7 +157,20 @@
   "point_menu_share_sub": "Skicka en länk till den här platsen",
   "point_menu_section": "Tvärsnitt",
   "point_menu_section_sub": "Dra en linje, se ovädrets höjd",
-  "dry_outlook_title_week": "Inget regn i sikte · kommande 7 dagar",
+  "point_menu_fly": "Flyg härifrån med meteoair",
+  "point_menu_fly_sub": "Rakt mot nästa åskväder, i 3D",
+  "flight_track_title": "Din meteoair-flygning",
+  "flight_track_meta": "{time} · {ago} · {distance} · upp till {level}",
+  "flight_track_just_now": "nyss",
+  "flight_track_resume": "Fortsätt",
+  "flight_track_resume_sub": "På {level}, där du slutade",
+  "flight_track_resume_crashed": "Från strax före haveriet",
+  "flight_track_restart": "Flyg igen från början",
+  "flight_track_restart_sub": "Från startplatsen, in i åskvädren som nu syns på radarn",
+  "flight_track_delete": "Radera",
+  "flight_track_delete_sub": "Ta bort flygningen från kartan",
+  "flight_track_note": "Sparas bara i den här webbläsaren. Bleknar bort från kartan inom två timmar.",
+  "dry_outlook_title_week": "Inget regn de kommande 7 dagarna",
   "dry_outlook_title_hours": "{hours, plural, =0 {Regn troligt inom en timme} one {Regn troligt om # timme} other {Regn troligt om # timmar}}",
   "dry_outlook_title_days": "{days, plural, one {Regn troligt om # dag} other {Regn troligt om # dagar}}",
   "dry_outlook_title_tomorrow": "Regn troligt i morgon",
@@ -136,26 +182,28 @@
   "catching_up": "Hämtar ikapp",
   "slow_connection": "Långsam anslutning",
   "retry": "Försök igen",
-  "load_failed": "Kunde inte laddas.",
+  "load_failed": "Kunde inte laddas. Kontrollera anslutningen.",
   "lightning_in": "Blixtar i {place}",
   "lightning_in_view": "Blixtar i kartvyn",
   "lightning_none": "Inga blixtar i det här området den senaste tiden. ⚡️",
-  "lightning_unavailable": "Statistiken är inte tillgänglig just nu.",
+  "lightning_unavailable": "Antalet blixtar är inte tillgängligt just nu.",
+  "lightning_summary_live": "{total, plural, one {# nedslag} other {# nedslag}} under de senaste {minutes} minuterna, som mest {peak} per minut",
+  "lightning_summary_until": "{total, plural, one {# nedslag} other {# nedslag}} under de {minutes} minuterna fram till {until}, som mest {peak} per minut",
   "radar_no_coverage": "Ingen radar här än",
   "radar_no_coverage_body": "Liveradarn kommer från vädertjänsterna i Tyskland, Schweiz, Frankrike, Tjeckien, Polen, Belgien, Slovakien, Litauen, Estland, Irland, Kroatien, Danmark, Nederländerna, Finland, Sverige, Norge, Ungern, Österrike, Rumänien och Spanien samt på Island och Malta, så den täcker bara de länderna. Blixtar och prognosmodellerna fungerar i hela världen.",
   "radar_no_coverage_body_us": "Liveradarn kommer från vädertjänsterna i Tyskland, Schweiz, Frankrike, Tjeckien, Polen, Belgien, Slovakien, Litauen, Estland, Irland, Kroatien, Danmark, Nederländerna, Finland, Sverige, Norge, Ungern, Österrike, Rumänien och Spanien, på Island och Malta och i USA, så den täcker bara de länderna. Blixtar och prognosmodellerna fungerar i hela världen.",
   "forecast_no_coverage": "Ingen prognos här",
   "forecast_no_coverage_body": "Regnprognosen kommer från den tyska vädertjänsten och täcker därför bara Tyskland med omnejd. Radarn på andra håll visar bara det som har varit och det som är nu.",
   "forecast_no_coverage_body_nowcast": "Varken den tyska vädertjänstens prognos eller meteocools korttidsprognos täcker den här delen av kartan just nu. Radarn där visar bara det som har varit och det som är nu.",
-  "radar_feed_stopped": "Inga radardata just nu",
-  "radar_feed_stopped_body": "Vi tar för närvarande inte emot radardata från vädertjänsten för den här delen av kartan. Radarn där är inaktuell eller saknas, och det finns ingen prognos förrän data är tillbaka.",
+  "radar_feed_stopped": "Radardata kommer inte in",
+  "radar_feed_stopped_body": "Vi får inga radardata från vädertjänsten för den här delen av kartan. Radarn här är inaktuell eller saknas, och prognosen kommer tillbaka när data gör det.",
   "outdated": "Inaktuell",
   "degraded": "Begränsad",
   "delayed": "Försenat",
   "notice_info": "Meddelande",
   "notice_warning": "Varning",
-  "forecast_feed_stopped": "Prognosen kommer inte",
-  "forecast_feed_stopped_body": "Radarn är aktuell här, men prognosen för den här delen av kartan tas inte fram just nu. Den kommer tillbaka av sig själv.",
+  "forecast_feed_stopped": "Prognosen kommer inte in",
+  "forecast_feed_stopped_body": "Radarn är aktuell här, men prognosen för den här delen av kartan är pausad. Den återupptas av sig själv.",
   "status": {
     "title": "Status",
     "late": "Försenat på den här kartan",
@@ -163,7 +211,7 @@
     "all_arriving_radar": "Allt på den här kartan kommer in. Den senaste radarbilden är {minutes} min gammal.",
     "newest_radar": "Den senaste radarbilden är {minutes} min gammal.",
     "stations_silent": "Inga nya mätningar från: {countries}.",
-    "radar_behind": "Radarn på den här kartan är inaktuell. Nyare data hämtas.",
+    "radar_behind": "Radarn på den här kartan är inaktuell. Vi hämtar nyare data.",
     "where": "{what}, {place}",
     "europe": "Europa",
     "state_down": "Inget nytt sedan {time}",
@@ -189,13 +237,13 @@
       "offline": "Ingen internetanslutning. Kartan visar det den hade innan anslutningen bröts.",
       "catching_up": "Hämtar ikapp det som kom medan kartan var stängd.",
       "slow": "Anslutningen är långsam, så kartan kan ta en stund att uppdatera.",
-      "socket": "Liveanslutningen till meteocool är bruten. Kartan frågar i stället efter nya data varje minut."
+      "socket": "Liveanslutningen till meteocool är bruten, så kartan söker i stället efter nya data varje minut."
     },
     "degraded": {
       "api_errors": "Några av meteocools tjänster svarar inte.",
       "slow_responses": "meteocool svarar långsamt.",
       "stale_publish": "Ingen ny radarbild har kommit på längre tid än vanligt.",
-      "tile_errors": "Många radarrutor laddas inte, så delar av kartan kan vara tomma."
+      "tile_errors": "Många radarplattor laddas inte, så delar av kartan kan vara tomma."
     }
   },
   "show_for_my_location": "Visa för min plats",
@@ -227,39 +275,41 @@
       "cyclosm": "CyclOSM (cykel)",
       "satellite": "Satellit"
     },
-    "color_map": "Radarns färgskala",
+    "color_map": "Radarns färger",
     "color_maps": {
       "classic": "Klassisk",
       "nws": "NWS Reflectivity",
       "pyart_stepseq": "PyArt StepSeq",
-      "homeyer": "Homeyer (nedsatt färgseende)",
+      "homeyer": "Homeyer (för färgblinda)",
       "lang": "Lang"
     },
-    "color_map_hint": "Ändrar färgerna som nederbörden ritas i.",
+    "color_map_hint": "Anger färgerna för regn, snö och hagel på kartan.",
     "map": "Karta",
-    "rotation": "Rotera kartan med två fingrar",
+    "rotation": "Rotera med två fingrar",
     "rotation_hint": "Bara på 2D-kartan. 3D-kartan använder alltid alla pekgester, även för att vrida och luta.",
     "solid_glass": "Täckande paneler vid rörelse",
-    "solid_glass_hint": "Gör de frostade panelerna över kartan täckande medan du panorerar eller zoomar, så att kartan rör sig mjukt även på långsammare telefoner. Slås på automatiskt om den här enheten har svårt att hänga med.",
+    "solid_glass_hint": "Gör de frostade panelerna täckande medan du panorerar eller zoomar, så att kartan rör sig mjukt på långsammare telefoner. Slås på av sig själv om den här enheten har svårt att hänga med.",
     "map_3d": "3D-karta",
     "konrad_cells": "KONRAD3D-celler",
-    "konrad_cells_hint": "KONRAD3D är den tyska vädertjänstens (DWD) detektering och spårning av åskceller i dess radarnätverk. Det som ritas är inte realistiska molnvolymer: varje cell är sin kontur vid marken, staplad i nivåer vars storlek och höjd bygger på några få värden som KONRAD3D rapporterar per intensitetsnivå. De krockar med 3D-kartans radarvolymer och kommer minuter efter radarn, så vi rekommenderar att du låter detta vara avstängt.",
+    "konrad_cells_hint": "Åskceller som upptäcks och spåras av den tyska vädertjänsten (DWD). De är inte realistiska moln: var och en är en kontur på marken, staplad i nivåer utifrån några få värden som DWD rapporterar. De krockar med 3D-radarmolnen och kommer minuter efter radarn, så vi rekommenderar att du låter detta vara avstängt.",
     "full_resolution": "Full upplösning",
-    "full_resolution_hint": "Ritar 3D-kartan i skärmens fulla upplösning. Skarpare, men använder mer än dubbelt så mycket grafikminne, så på vissa telefoner kan kartan krascha och laddas om.",
+    "full_resolution_hint": "Ritar 3D-kartan i skärmens fulla upplösning. Den blir skarpare men använder mer än dubbelt så mycket grafikminne, så vissa telefoner kan krascha och ladda om kartan.",
+    "studio": "meteocool Studio",
+    "studio_hint": "Lägger till Studio på 3D-kartan: skär genom åskväder, komponera kamerabilder och spela in dem som video. Fungerar bäst på dator.",
     "terrain": "Terräng",
-    "terrain_hint": "Lyfter 3D-kartan efter terrängens relief och skuggar dess kullar, i verklig skala. Laddar ner höjddata medan du flyttar kartan.",
+    "terrain_hint": "Visar kullar och dalar på 3D-kartan, i verklig skala. Laddar ner höjddata medan du flyttar kartan.",
     "playback": "Uppspelning",
-    "playback_from_start": "Loopa från två timmar bakåt",
-    "playback_from_start_hint": "Uppspelningen börjar två timmar före nu i stället för vid nu, så att den visar hur regnet kom hit innan den visar vart det tar vägen.",
+    "playback_from_start": "Börja uppspelningen två timmar bakåt",
+    "playback_from_start_hint": "Uppspelningen börjar för två timmar sedan i stället för nu, så att du ser varifrån regnet kom innan du ser vart det är på väg.",
     "performance": "Prestanda",
     "mode": "Läge",
     "modes": {
       "production": "Produktion",
       "production_detail": "Aktuellt väder. Rekommenderas.",
       "experimental": "Experimentella funktioner",
-      "experimental_detail": "Aktuellt väder, med funktioner som fortfarande utvecklas. Kan bete sig oväntat. 🐛"
+      "experimental_detail": "Aktuellt väder, plus funktioner som fortfarande utvecklas. Vissa kanske inte fungerar som väntat. 🐛"
     },
-    "mode_hint": "Laddar om kartan i det valda läget, med samma vy. Varje läge har sina egna inställningar."
+    "mode_hint": "Laddar om kartan i det läge du väljer, med samma vy. Varje läge har sina egna inställningar."
   },
   "storm": {
     "band": {
@@ -341,7 +391,7 @@
       "area": "yta",
       "area_above": "yta >{dbz} dBZ",
       "system": "system",
-      "system_value": "{count, plural, one {# cell} other {# celler}}"
+      "system_value": "{count, plural, one {# åskväder} other {# åskväder}}"
     },
     "history": {
       "reflectivity": "Reflektivitet",
@@ -407,7 +457,16 @@
       "not_openable": "Inte tillräckligt väl sett för att skäras upp: radarernas strålar täcker för lite av skiktet 3–8 km. Ritas på kartan, men utan genomskärning.",
       "cappi_height": "Snittets höjd",
       "cappi_caption": "Allt ovanför {km} km är bortskuret. Dra uppåt eller nedåt för att hålla en höjd.",
-      "open_radar": "Öppna radarn {radar}"
+      "open_radar": "Öppna radarn {radar}",
+      "velocity": {
+        "group": "Vad åskvädret är färgat efter",
+        "legend": "Grönt mot radarn, rött från den",
+        "from": "hastighet från {radar}",
+        "nyquist": "Nyquist {value} m/s",
+        "not_unfolded": "inte vikningskorrigerad",
+        "none": "Ingen radars hastighetsmätning når det här åskvädret",
+        "relative": "i förhållande till {speed} km/h {direction}"
+      }
     },
     "cut": {
       "north_south": "snitt från norr till söder",
@@ -438,18 +497,18 @@
     "source": {
       "dwd": "DWD",
       "meteocool": "meteocool",
-      "dwd_long": "DWD:s ovädersspårning (KONRAD3D)",
-      "meteocool_long": "meteocools ovädersspårning",
+      "dwd_long": "DWD:s åskvädersspårning (KONRAD3D)",
+      "meteocool_long": "meteocools åskvädersspårning",
       "also": "följs även av {source}"
     },
     "key": {
-      "pill": "Oväder",
-      "open": "Vad ovädersmarkeringarna betyder",
+      "pill": "Åskväder",
+      "open": "Vad åskvädersmarkeringarna betyder",
       "germany_only": "Endast Tyskland",
-      "title": "Ovädersmarkeringar",
-      "dwd": "DWD-oväder",
+      "title": "Åskvädersmarkeringar",
+      "dwd": "DWD-åskväder",
       "dwd_body": "Följs av tyska vädertjänsten över Tyskland. Har prognos och flaggar hagel och rotation.",
-      "meteocool": "meteocool-oväder",
+      "meteocool": "meteocool-åskväder",
       "meteocool_body": "Följs av meteocool på radarn i hela Europa och USA. Ingen prognos, hagel- eller rotationsflagga.",
       "strength": "Styrka",
       "live": "Aktivt",
@@ -457,17 +516,17 @@
       "path": "Bana",
       "path_body": "Var det har varit. Bleknar när det inte längre syns.",
       "join": "Sammanslagning eller delning",
-      "join_body": "Prickad: ett oväder gick upp i ett annat eller bröt sig loss från det.",
-      "system": "Ovädersystem",
-      "system_body": "Oväder som hör ihop, med en gemensam kontur. Streckad: konturen kommer från en annan skanning än radarbilden.",
+      "join_body": "Prickad: ett åskväder gick upp i ett annat eller bröt sig loss från det.",
+      "system": "Åskväderssystem",
+      "system_body": "Åskväder som hör ihop, med en gemensam kontur. Streckad: konturen kommer från en annan skanning än radarbilden.",
       "hail": "Hagel",
       "hail_body": "Röd kant och ✦: DWD upptäcker hagel.",
       "rotation": "Rotation",
       "rotation_body": "↻: DWD upptäcker en roterande uppvind (mesocyklon).",
       "forecast": "Prognos",
-      "forecast_body": "För ett valt DWD-oväder: var det troligen kommer att vara, i minuter från nu.",
+      "forecast_body": "För ett valt DWD-åskväder: var det troligen kommer att vara, i minuter från nu.",
       "volume": "3D-vy",
-      "volume_body": "Tryck för att öppna ovädret på 3D-kartan.",
+      "volume_body": "Tryck för att öppna åskvädret på 3D-kartan.",
       "mesocyclone": "Mesocyklon",
       "mesocyclone_body": "En rotation ur DWD:s mesocyklonprodukt, eller en rotationssignatur som meteocool läser ur en radars hastighet.",
       "lightning": "Blixtar",
@@ -481,7 +540,7 @@
     "responding": "{count} av 21 modeller",
     "comparing": "Jämför modeller…",
     "loading": "Frågar 21 vädermodeller…",
-    "error": "Kunde inte nå open-meteo.",
+    "error": "Kunde inte nå Open-Meteo, som prognoserna kommer från.",
     "today": "I dag",
     "tomorrow": "I morgon",
     "days_heading": "Kommande 7 dagar",
@@ -550,12 +609,12 @@
   "chrome": {
     "archive": {
       "title": "Arkiv",
-      "lede": "Vilket tidsfönster som helst som arkivet fortfarande har kvar, som det var: radarn, blixtarna, ovädren och stationerna.",
+      "lede": "Vilket tidsfönster som helst som arkivet fortfarande har kvar, som det var: radarn, blixtarna, åskvädren och stationerna.",
       "pill": "Arkiv",
       "pill_empty": "Arkivet är tomt",
       "choose": "Se tillbaka",
       "empty": "Arkivet är tomt: inget sparas ännu.",
-      "failed": "Arkivet kunde inte nås.",
+      "failed": "Kunde inte nå arkivet. Kontrollera anslutningen.",
       "retry": "Försök igen",
       "loading": "Kollar vad arkivet sparar…",
       "day": "Dag",
@@ -570,16 +629,23 @@
       "open": "Öppna",
       "back_to_live": "Tillbaka till live",
       "pill_live": "{time}, tillbaka till live",
-      "no_past": "Inte i arkivet. Gå tillbaka till live för att se det.",
-      "refused": "Det tidsfönstret finns inte i arkivet. Tillbaka till live.",
+      "no_past": "Finns inte i arkivet. Gå tillbaka till live för att se det.",
+      "refused": "Den tiden finns inte i arkivet, så kartan är tillbaka till live.",
       "storm_days": "Alla åskdagar"
     },
     "locate_me": "Visa min plats",
+    "locate_error": {
+      "permission_denied": "Platsåtkomsten är blockerad. Tillåt den i webbläsarens inställningar och försök igen.",
+      "position_unavailable": "Din plats är inte tillgänglig just nu. Kontrollera enhetens platstjänster och försök igen.",
+      "timeout": "Det tog för lång tid att hitta din plats. Gå till ett ställe med bättre signal eller försök igen.",
+      "unsupported": "Den här webbläsaren stöder inte platsåtkomst, eller så använder sidan inte HTTPS."
+    },
     "layer_switcher": "Kartlager",
     "new": "Ny",
     "playback": {
       "lightning": "Blixtar i realtid",
       "cells": "Åskceller",
+      "radar_sites": "Radarstationer",
       "motion": "Nederbördens rörelse",
       "map_layers": "Kartlager",
       "back_to_latest": "Tillbaka till nu",
@@ -670,7 +736,7 @@
       "fell_back_short": "efter",
       "fell_back": "{product} ligger efter eller är inte tillgänglig; {fallback} visas tills den hämtat ikapp.",
       "forecast_short": "prognos",
-      "forecast": "Prognos: {product}, oavsett vilken produkt som är vald. Valet gäller igen för nuet och det förflutna."
+      "forecast": "Prognosen visar alltid {product}. Ditt val gäller nuet och det förflutna."
     },
     "scales": {
       "precipitation_types": "Nederbörds-<br />typer",
@@ -696,7 +762,8 @@
     "alt": {
       "app_store": "Länk till iOS App Store",
       "play_store": "Länk till Google Play Butik",
-      "fdroid": "Länk till F-Droid"
+      "fdroid": "Länk till F-Droid",
+      "github": "meteocool på GitHub"
     },
     "degraded": {
       "api_errors": "backendfel",
@@ -705,7 +772,7 @@
       "slow_responses_reason": "p95 {p95} ms över {count} svar",
       "stale_publish": "publiceringstakt",
       "stale_publish_reason": "ingen ny bild på {minutes} min efter förväntad tid",
-      "tile_errors": "radarrutor",
+      "tile_errors": "radarplattor",
       "tile_errors_reason": "{failed} av {asked} misslyckades de senaste två minuterna"
     },
     "diagnostics": {
@@ -856,14 +923,14 @@
     "title": "meteocool väderradar",
     "title_about": "{subject} · meteocool",
     "copied": "Länken har kopierats",
-    "copy_failed": "Kunde inte kopiera länken",
+    "copy_failed": "Kunde inte kopiera länken. Kopiera den från fältet ovan.",
     "stale": "Den här länken delades {ago}. Vädret kan ha ändrats sedan dess.",
     "stale_storm": "Den här länken delades {ago}. Åskvädret kan ha flyttat sig eller förändrats sedan dess.",
     "link": "Länk",
     "copy": "Kopiera",
     "copied_short": "Kopierad",
     "preview_loading": "Skapar förhandsvisning…",
-    "preview_failed": "Förhandsvisningen kunde inte skapas.",
+    "preview_failed": "Kunde inte skapa förhandsvisningen.",
     "retry": "Försök igen",
     "preview_alt": "Förhandsvisning av den delade kartan",
     "save": "Spara bild",
@@ -921,7 +988,7 @@
     },
     "tops": {
       "title": "Ekotoppar och VIL",
-      "p1": "Utöver de två erbjuder väljaren en tredje sorts bild, läst upp genom samma vinklar som meteocools kolumnmaximum och i samma körning. En ekotopp är hur högt över havet ekot fortfarande når en viss styrka. Vid 18 dBZ är det toppen av ett åskväders regn och snö: ett par kilometer upp i det mesta regnet, över 10 km i ett djupt åskväder. Topparna vid 45 och 50 dBZ visar hur högt den starka kärnan når; ovanför nollgradersgränsen är det där hagel växer.",
+      "p1": "Utöver de två erbjuder väljaren en tredje sorts bild, läst upp genom samma vinklar som meteocools kolumnmaximum och i samma körning. En ekotopp är hur högt över havet ekot fortfarande når en viss styrka. Vid 18 dBZ är det toppen av ett åskväders regn och snö: några kilometer upp i det mesta regnet, över 10 km i ett djupt åskväder. Topparna vid 45 och 50 dBZ visar hur högt den starka kärnan når; högt ovanför nollgradersgränsen är det där hagel växer.",
       "p2": "VIL, vertikalt integrerat flytande vatten, summerar vattnet som ekot står för genom hela kolumnen, i kilogram per kvadratmeter: under 2 i det mesta regnet, över 20 bara i en stark kärna. Det räknar bara vattnet mellan radarns lägsta och högsta stråle, inget under eller över.",
       "p3": "En radar ser bara så högt som dess vinklar når. Nära MeteoSwiss radarer, från vilka meteocool inte får något över 2,5°, och rakt ovanför varje radar passerar strålarna under ett åskväders topp, så toppen blir för låg och VIL för litet. Långt från alla radarer är även den lägsta strålen flera kilometer upp och bred, och en topp kan bli för hög. Varje karta visar den högsta toppen och mest vatten som någon radar såg där, en gång per femminuterscykel och, liksom kolumnmaximum, en eller två skanningar efter."
     },
@@ -982,7 +1049,7 @@
       "note": "meteocools tider är medianer över ett dygn. DWD:s tider är när filerna dök upp, över flera cykler."
     },
     "made": {
-      "title": "Vad meteocool gör av vad",
+      "title": "Vad meteocool gör av vilka data",
       "caption": "De orange linjerna är 3D-molnen. Ett kolumnmaximum visar var åskvädren finns: DMAX för Tyskland, NOAA:s MRMS för USA, meteocools eget för de andra länderna. De råa svepen fyller varje åskväders låda.",
       "col_measured": "Uppmätt",
       "col_published": "Publicerat",
@@ -1019,7 +1086,7 @@
       "cappi_how": "Reflektiviteten på 2, 3, 5 och 8 km över havet, läst mellan de två vinklarna från varje radar över och under höjden, i kolumnmaximumets genomgång; den kraftigaste av alla radarer. Tom där ingen radars vinklar når på båda sidor. En gång per cykel, en eller två skanningar efter. Visas bara när det väljs i radarproduktväljaren.",
       "us": "Radarkarta, USA",
       "us_from": "MRMS",
-      "us_how": "NOAA:s egen komposit, kolumnmax, ekotoppar vid 18 dBZ och VIL, varannan minut. meteocool delar dem i rutor, färgar dem och räknar sin korttidsprognos på kompositen.",
+      "us_how": "NOAA:s egen komposit, kolumnmax, ekotoppar vid 18 dBZ och VIL, varannan minut. meteocool delar upp dem i plattor, färgar dem och räknar sin korttidsprognos på kompositen.",
       "cells": "Åskceller och banor",
       "cells_from": "KONRAD3D, DMAX",
       "cells_how": "DWD:s celldetektering och spårning. För varje cell skär meteocool ut den verkliga konturen vid varje styrka ur DMAX.",
@@ -1093,79 +1160,6 @@
     "why": {
       "title": "Varför 3D-molnen släpar efter den platta radarn",
       "p1": "Den platta kartan kommer från nederbördsskanningen, som är klar en halv minut in i cykeln. Ett 3D-moln behöver alla tio vinklar, och den sista slutar fem minuter in i cykeln. Därför kan en cykels moln inte dyka upp förrän efter ungefär sex minuter, medan samma cykels platta bild är ute efter mindre än tre."
-    }
-  },
-  "stations": {
-    "toast": {
-      "station_gone": "Den stationen har inte rapporterat på sistone."
-    },
-    "pill": "Stationer",
-    "toggle": "Visa väderstationer",
-    "observed": "Uppmätt {time}",
-    "none": "Inga observationer",
-    "close": "Dölj väderstationerna",
-    "not_global": "Stationsmätningar finns ännu inte för hela världen. Tills vidare täcker de bara Tyskland.",
-    "choice": {
-      "group": "Parameter",
-      "wind": "Vind",
-      "gusts": "Byar",
-      "temperature": "Temp.",
-      "precipitation": "Nederbörd",
-      "humidity": "Fukt",
-      "pressure": "Tryck"
-    },
-    "parameter": {
-      "wind": "Vind",
-      "wind_direction": "Vindriktning",
-      "gusts": "Byar",
-      "gusts_1h": "Byar, 1 h",
-      "gust_direction": "Byarnas riktning",
-      "temperature": "Temperatur",
-      "precipitation": "Nederbörd, 10 min",
-      "precipitation_1h": "Nederbörd, 1 h",
-      "humidity": "Luftfuktighet",
-      "pressure": "Lufttryck vid havsytan"
-    },
-    "sheet": {
-      "place": "{state} · {height} m · uppmätt {time}",
-      "measured": "uppmätt {time}",
-      "silent": "Den här stationen rapporterar inte just nu.",
-      "silent_since": "Senaste mätning: {time}.",
-      "latest": "Senaste värden",
-      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Data: EUMETNET (CC BY 4.0)"
-    },
-    "history": {
-      "title": "Historik",
-      "window": {
-        "group": "Period",
-        "day": "24 h",
-        "three_days": "3 dagar",
-        "week": "7 dagar"
-      },
-      "panel": {
-        "temperature": "Temperatur och daggpunkt",
-        "precipitation": "Nederbörd",
-        "sunshine": "Solsken",
-        "humidity": "Luftfuktighet",
-        "pressure": "Lufttryck vid havsnivå",
-        "wind": "Vind och byar",
-        "direction": "Vindriktning"
-      },
-      "stat": {
-        "max": "max",
-        "min": "min",
-        "mean": "medel",
-        "total": "totalt",
-        "change": "ändring",
-        "gust": "kraftigaste by"
-      },
-      "series": {
-        "dew_point": "daggpunkt",
-        "gusts": "by"
-      },
-      "aria": "{title} under perioden, i {unit}",
-      "none": "Ingen historik från den här stationen."
     }
   },
   "site": {
@@ -1291,6 +1285,79 @@
       "rate_zero": "0 /s"
     }
   },
+  "stations": {
+    "toast": {
+      "station_gone": "Den stationen har inte rapporterat på sistone."
+    },
+    "pill": "Stationer",
+    "toggle": "Visa väderstationer",
+    "observed": "Uppmätt {time}",
+    "none": "Inga observationer",
+    "close": "Dölj väderstationerna",
+    "not_global": "Stationsmätningar finns ännu inte för hela världen. Tills vidare täcker de bara Tyskland.",
+    "choice": {
+      "group": "Stationsparameter",
+      "wind": "Vind",
+      "gusts": "Byar",
+      "temperature": "Temp.",
+      "precipitation": "Nederbörd",
+      "humidity": "Fukt",
+      "pressure": "Tryck"
+    },
+    "parameter": {
+      "wind": "Vind",
+      "wind_direction": "Vindriktning",
+      "gusts": "Byar",
+      "gusts_1h": "Byar, 1 h",
+      "gust_direction": "Byarnas riktning",
+      "temperature": "Temperatur",
+      "precipitation": "Nederbörd, 10 min",
+      "precipitation_1h": "Nederbörd, 1 h",
+      "humidity": "Luftfuktighet",
+      "pressure": "Lufttryck vid havsnivå"
+    },
+    "sheet": {
+      "place": "{state} · {height} m · uppmätt {time}",
+      "measured": "uppmätt {time}",
+      "silent": "Den här stationen rapporterar inte just nu.",
+      "silent_since": "Senaste mätning: {time}.",
+      "latest": "Senaste värden",
+      "source": "Data: Deutscher Wetterdienst (CC BY 4.0)",
+      "sourceEumetnet": "Data: EUMETNET (CC BY 4.0)"
+    },
+    "history": {
+      "title": "Historik",
+      "window": {
+        "group": "Period",
+        "day": "24 h",
+        "three_days": "3 dagar",
+        "week": "7 dagar"
+      },
+      "panel": {
+        "temperature": "Temperatur och daggpunkt",
+        "precipitation": "Nederbörd",
+        "sunshine": "Solsken",
+        "humidity": "Luftfuktighet",
+        "pressure": "Lufttryck vid havsnivå",
+        "wind": "Vind och byar",
+        "direction": "Vindriktning"
+      },
+      "stat": {
+        "max": "max",
+        "min": "min",
+        "mean": "medel",
+        "total": "totalt",
+        "change": "ändring",
+        "gust": "kraftigaste by"
+      },
+      "series": {
+        "dew_point": "daggpunkt",
+        "gusts": "by"
+      },
+      "aria": "{title} under perioden, i {unit}",
+      "none": "Ingen historik från den här stationen."
+    }
+  },
   "meet": {
     "title": "meet you cool",
     "intro": "Radarer nära dig söker någon att skanna himlen med.",
@@ -1329,7 +1396,7 @@
   "signature": {
     "title": "Rotationssignatur",
     "vrot": "Rotationshastighet {value} m/s",
-    "depth": "{count} elevationer, {lowest} till {highest} km upp",
+    "depth": "{count} vinklar, {lowest} till {highest} km upp",
     "range": "{range} km från {site}",
     "persistent": "Sågs även i förra cykeln",
     "agrees": "DWD upptäcker en mesocyklon här",
@@ -1369,5 +1436,93 @@
       "too_far_sub": "Ett tvärsnitt kan vara högst {max} km långt",
       "cancel": "Avbryt tvärsnittet"
     }
+  },
+  "satellites": {
+    "button": "Om satelliterna",
+    "title": "Vädersatelliter",
+    "pick": "Satellit",
+    "model_alt": "{name}, som roterar långsamt",
+    "model_nasa": "Modell: NASA, förenklad",
+    "model_ours": "Modell: meteocool, förenklad; proportionerna är delvis uppskattade",
+    "about": {
+      "meteosat-12": "Molnen över Europa på den här kartan mäts utifrån bilderna från Meteosat-12, den första i tredje generationen Meteosat-satelliter.",
+      "goes-19": "Molnen över USA på den här kartan mäts utifrån bilderna från GOES-19, den sista av fyra satelliter av sitt slag. Den bevakar också solen för att upptäcka solstormar på väg mot jorden."
+    },
+    "operator": "Operatör",
+    "builder": "Byggd av",
+    "launched": "Uppskjuten",
+    "service": "I drift sedan",
+    "place": "Står över",
+    "over": {
+      "meteosat-12": "Ekvatorn vid 0°, i Guineabukten",
+      "goes-19": "Ekvatorn vid 75,2° V, i Sydamerika"
+    },
+    "mass": "Massa vid uppskjutning",
+    "mass_value": "{mass} t, varav ungefär {fuel} t bränsle",
+    "size": "Storlek",
+    "size_folded": "{size} m, hopfälld för uppskjutning",
+    "power": "Effekt",
+    "camera": "Kamera",
+    "camera_value": "{name}, {count} kanaler",
+    "detail": "Minsta detalj",
+    "detail_value": "{fine} till {coarse} km, rakt under satelliten",
+    "every": "Ny bild",
+    "every_value": "Var {minutes}:e minut, hela jordskivan",
+    "every_area": "Var {minutes}:e minut, USA var {area}:e minut",
+    "lightning": "Blixtkamera",
+    "lightning_value": "{count} bilder per sekund",
+    "life": "Byggd för att hålla",
+    "life_value": "{years} år",
+    "orbit": {
+      "title": "Alltid över samma plats",
+      "p1": "Båda satelliterna flyger {height} km över ekvatorn, i ungefär 3 km per sekund. På den höjden tar ett varv runt jorden exakt lika lång tid som jorden tar på sig att snurra ett varv, så de stannar över samma punkt. Det kallas en geostationär bana. De ser alltid samma sida av jorden och kan fotografera samma moln med några minuters mellanrum.",
+      "p2": "Priset är avståndet, nästan tre gånger jordens diameter. Ju längre från ekvatorn en plats ligger, desto mer ser satelliten den från sidan, och polerna kan den inte se alls.",
+      "caption": "Skalenligt, sett uppifrån över Nordpolen: varje satellit ser den sida av jorden som ligger mellan dess två linjer."
+    },
+    "measure": {
+      "title": "Så mäter de moln",
+      "p1": "Kameran tar 16 bilder på en gång, var och en i sitt band av ljuset, från blått till långt in i det infraröda. När bilderna jämförs syns det vad som finns i varje punkt.",
+      "cloud": "Moln eller klart.",
+      "cloud_how": "Moln är oftast ljusare än marken i solljus och kallare i infrarött, vilket fungerar även på natten.",
+      "height": "Hur högt.",
+      "height_how": "Det infraröda visar hur kall toppen av ett moln är. En vädermodell säger hur kall luften är på varje höjd. Där de två stämmer överens ligger molnets topp.",
+      "thin": "Tunna slöjor.",
+      "thin_how": "Den varma marken lyser igenom tunna ismoln, så att de ser för varma ut och därmed för låga. Kanaler där vattenånga eller koldioxid absorberar markens värme hjälper till att rätta till det.",
+      "type": "Vilken typ.",
+      "type_how": "Höjd och genomskinlighet ger molntypen. På dagen skiljer nära infrarött ljus is från vatten, eftersom is reflekterar mindre av det.",
+      "axis": "Lufttemperatur",
+      "caption": "Ett exempel med genomsnittlig luft: satelliten mäter {celsius} °C på toppen av ett moln. Så kall är luften på ungefär {km} km höjd."
+    },
+    "limits": {
+      "title": "Vad de inte kan se",
+      "below": "Vad som finns under.",
+      "below_how": "En satellit ser toppen av det översta molnet. Lägre moln och regn döljs under det, och regnet är det vi har radarn till.",
+      "slant": "Exakt var.",
+      "slant_how": "Sett från sidan verkar höga moln ligga längre från ekvatorn än de gör. Över Tyskland är en molntopp på 10 km förskjuten med ungefär 16 km. Kartan flyttar tillbaka molnen dit de är.",
+      "age": "Just nu.",
+      "age_how": "Det tar en stund att ta en bild och mäta molnen i den, så kartan ligger alltid några minuter efter. Hur gammal den är står bredvid teckenförklaringen."
+    },
+    "sources": "Källor"
+  },
+  "places": {
+    "open": "Sök efter en plats",
+    "suggest": "Välj en plats",
+    "field": "Ort",
+    "clear": "Rensa sökningen",
+    "saved": "Sparade platser",
+    "edit": "Redigera",
+    "done": "Klar",
+    "save": "Spara {name}",
+    "saved_now": "{name} har sparats",
+    "remove": "Ta bort {name}",
+    "rename": "Namn på {name}",
+    "unnamed": "Punkt på kartan",
+    "empty": "Sök efter en ort och spara den, så finns den här nästa gång.",
+    "searching": "Söker…",
+    "found": "{count, plural, one {# plats hittades} other {# platser hittades}}",
+    "none": "Inget hittades för ”{query}”. Skriv hela namnet, till exempel ”Hamburg”.",
+    "failed": "Sökningen fungerade inte. Kontrollera anslutningen och försök igen.",
+    "kept_here": "Sparas bara på den här enheten.",
+    "not_kept": "Den här webbläsaren låter inte meteocool spara något. Dina platser försvinner när du stänger sidan."
   }
 }

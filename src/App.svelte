@@ -7,6 +7,7 @@ import View from "ol/View";
 import { EXTENT as WEB_MERCATOR_EXTENT } from "ol/proj/epsg3857";
 // The catalogues and the language in use, set up before anything renders.
 import "./locale/i18n";
+import { loadStudioText } from "./locale/studio";
 import { _, locale } from "svelte-i18n";
 
 import { io } from "socket.io-client";
@@ -1281,7 +1282,8 @@ sharedActiveCap.subscribe((cap) => { if (cap !== "cells3d") forget3DOrigin(); })
 sharedActiveCap.subscribe((cap) => { if (cap !== "cells3d") closeStudio(); });
 // Its button, where this build offers it (features.ts); a Studio link opens it regardless (lib/urlState.ts).
 const studioOnOffer = FEATURES.studio && studioOffered();
-const loadStudio = () => import("./components/studio/Studio.svelte");
+const loadStudio = () => Promise.all([import("./components/studio/Studio.svelte"), loadStudioText()])
+  .then(([module]) => module);
 let leaving3D = false;
 function backFrom3D(): void {
   const origin = origin3D();

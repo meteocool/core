@@ -8,6 +8,7 @@ import { viteStaticCopy } from "vite-plugin-static-copy";
 import { VitePWA } from "vite-plugin-pwa";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { matchHtmlEntrypoint, transformResourceHints } from "./src/lib/resourceHints";
+import { LOCALES } from "./src/locale/choose";
 
 const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 // The oldest browsers `src/browserCheck.js` lets in: what it asks after came in these.
@@ -210,6 +211,7 @@ export default defineConfig(({ mode }) => {
             // worker caches it on first use instead (src/sw.ts).
             "**/maplibre-gl*",
             "**/imprint.html",
+            "privacy/**",
             // scripts/licences.mjs writes it for the apps; the page never reads it.
             "third-party-licences.json",
             "**/_headers",
@@ -223,6 +225,8 @@ export default defineConfig(({ mode }) => {
             "**/RadarInfo-*",
             "**/radar-info-*",
             "**/radar-text-*",
+            // Studio's and the flight's strings (src/locale/studio.ts), left to first use.
+            "**/studio-text-*",
             "radars/**",
             // The page about the clouds' satellites, likewise.
             "**/SatelliteInfo-*",
@@ -284,6 +288,7 @@ export default defineConfig(({ mode }) => {
               archive: here("archive.html"),
               imprint: here("imprint.html"),
               privacy: here("privacy.html"),
+              ...Object.fromEntries(LOCALES.filter((l) => l !== "en").map((l) => [`privacy-${l}`, here(`privacy/${l}.html`)])),
             },
           },
         },
