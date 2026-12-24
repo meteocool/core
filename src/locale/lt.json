@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Lietus ir perkūnija",
   "precipitation_types": "Kritulių tipai",
+  "clouds": "Debesys",
   "storm_cells_3d": "Audrų celės 3D",
   "preparing_3d": "Ruošiamas 3D žemėlapis…",
   "loading_3d_words": ["Skenuojama", "Šluojama", "Pinguojama", "Pulsuojama", "Spinduliuojama", "Klausomasi aido", "Matuojami atstumai", "Kreipiama antena", "Sukamasi", "Sklaidoma atgal", "Poliarizuojama", "Doplerio poslinkiai", "Painiojami greičiai", "Valomas triukšmas", "Kalibruojama", "Tiesiamas tinklelis", "Lipdomi kompozitai", "Interpoliuojama", "Vokselizuojama", "Žygiuoja spinduliai", "Prognozuojama", "Sekinama baterija"],
@@ -588,6 +589,11 @@
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
       "timeline": "Radaro laiko juosta"
     },
+    "clouds": {
+      "pick": "Pagal ką nuspalvinti debesys",
+      "type": "Rūšis",
+      "height": "Aukštis"
+    },
     "radar_product": {
       "title": "Radaro produktas",
       "choose": "Pasirink radaro produktą",
@@ -668,6 +674,18 @@
     },
     "scales": {
       "precipitation_types": "Kritulių<br />tipai",
+      "cloud_top": "Debesų viršūnė virš jūros lygio ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Žemi",
+        "medium": "Viduriniai",
+        "high": "Aukšti",
+        "very_high": "Labai aukšti",
+        "veil": "Šydas",
+        "veil_over_cloud": "Šydas virš debesų",
+        "broken": "Padriki",
+        "dust": "Dulkės",
+        "ash": "Pelenai"
+      },
       "colormap": "Spalvų skalė: {name} ({min} – {max} dBZ)",
       "echotop": "Aido viršūnė virš jūros lygio ({min} – {max} km)",
       "vil": "Vertikaliai integruotas skystas vanduo ({min} – {max} kg/m²)",

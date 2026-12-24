@@ -38,6 +38,7 @@
   "demo": "Démo",
   "rain_and_thunderstorms": "Pluie et orages",
   "precipitation_types": "Types de précipitations",
+  "clouds": "Nuages",
   "storm_cells_3d": "Cellules orageuses 3D",
   "preparing_3d": "Préparation de la carte 3D…",
   "loading_3d_words": ["Balayage", "Sondage", "Télémétrie", "Inclinaison", "Rotation", "Rétrodiffusion", "Polarisation", "Effet Doppler", "Dépliement", "Filtrage des échos fixes", "Étalonnage", "Maillage", "Interpolation", "Voxelisation", "Lancer de rayons", "Prévision immédiate", "Vidage de la batterie"],
@@ -589,6 +590,11 @@
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
       "timeline": "Chronologie radar"
     },
+    "clouds": {
+      "pick": "Selon quoi les nuages sont colorés",
+      "type": "Type",
+      "height": "Altitude"
+    },
     "radar_product": {
       "title": "Produit radar",
       "choose": "Choisir le produit radar",
@@ -669,6 +675,18 @@
     },
     "scales": {
       "precipitation_types": "Types de<br />précipitations",
+      "cloud_top": "Sommet des nuages au-dessus du niveau de la mer ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Bas",
+        "medium": "Moyens",
+        "high": "Élevés",
+        "very_high": "Très élevés",
+        "veil": "Voile",
+        "veil_over_cloud": "Voile sur nuages",
+        "broken": "Fragmentés",
+        "dust": "Poussière",
+        "ash": "Cendres"
+      },
       "colormap": "Palette : {name} ({min} – {max} dBZ)",
       "echotop": "Sommet d'écho au-dessus du niveau de la mer ({min} – {max} km)",
       "vil": "Eau liquide intégrée verticalement ({min} – {max} kg/m²)",

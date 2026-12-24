@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Regn og tordenvejr",
   "precipitation_types": "Nedbørstyper",
+  "clouds": "Skyer",
   "storm_cells_3d": "Uvejrsceller i 3D",
   "preparing_3d": "Forbereder 3D-kortet…",
   "loading_3d_words": ["Scanner", "Fejer himlen", "Pinger", "Pulserer", "Sender stråler", "Lytter efter ekko", "Pejler", "Vipper antennen", "Roterer", "Tilbagespreder", "Polariserer", "Doppler-forskyder", "Folder ud", "Fjerner støj", "Kalibrerer", "Lægger i gitter", "Sammensætter", "Interpolerer", "Voxeliserer", "Raymarcher", "Nowcaster", "Dræner batteriet"],
@@ -588,6 +589,11 @@
       "offset_hours_minutes": "{sign}{hours}t{minutes}min",
       "timeline": "Radartidslinje"
     },
+    "clouds": {
+      "pick": "Hvad skyerne er farvet efter",
+      "type": "Type",
+      "height": "Højde"
+    },
     "radar_product": {
       "title": "Radarprodukt",
       "choose": "Vælg radarprodukt",
@@ -668,6 +674,18 @@
     },
     "scales": {
       "precipitation_types": "Nedbørs-<br />typer",
+      "cloud_top": "Skytop over havet ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Lave",
+        "medium": "Mellemhøje",
+        "high": "Høje",
+        "very_high": "Meget høje",
+        "veil": "Slør",
+        "veil_over_cloud": "Slør over skyer",
+        "broken": "Spredte",
+        "dust": "Støv",
+        "ash": "Aske"
+      },
       "colormap": "Farveskala: {name} ({min} – {max} dBZ)",
       "echotop": "Ekkotop over havet ({min} – {max} km)",
       "vil": "Vertikalt integreret flydende vand ({min} – {max} kg/m²)",

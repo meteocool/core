@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Sade ja ukkonen",
   "precipitation_types": "Sateen olomuoto",
+  "clouds": "Pilvet",
   "storm_cells_3d": "Ukkossolut 3D",
   "preparing_3d": "Valmistellaan 3D-karttaa…",
   "loading_3d_words": ["Keilataan", "Pyyhkäistään", "Pingataan", "Sykitään", "Säteilytetään", "Kaiutetaan", "Mitataan matkaa", "Kallistetaan", "Pyöritetään", "Sirotetaan takaisin", "Polarisoidaan", "Dopplerisoidaan", "Oiotaan laskostumia", "Siivotaan välkettä", "Kalibroidaan", "Ruudutetaan", "Yhdistellään", "Interpoloidaan", "Vokselisoidaan", "Marssitetaan säteitä", "Lähiennustetaan", "Syödään akkua"],
@@ -588,6 +589,11 @@
       "offset_hours_minutes": "{sign}{hours} h {minutes} min",
       "timeline": "Tutkan aikajana"
     },
+    "clouds": {
+      "pick": "Minkä mukaan pilvet on väritetty",
+      "type": "Tyyppi",
+      "height": "Korkeus"
+    },
     "radar_product": {
       "title": "Tutkatuote",
       "choose": "Valitse tutkatuote",
@@ -668,6 +674,18 @@
     },
     "scales": {
       "precipitation_types": "Sateen<br />olomuoto",
+      "cloud_top": "Pilven yläraja merenpinnasta ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Matala",
+        "medium": "Keskikorkea",
+        "high": "Korkea",
+        "very_high": "Hyvin korkea",
+        "veil": "Harso",
+        "veil_over_cloud": "Harso pilven yllä",
+        "broken": "Rakoileva",
+        "dust": "Pöly",
+        "ash": "Tuhka"
+      },
       "colormap": "Väriasteikko: {name} ({min} – {max} dBZ)",
       "echotop": "Kaikukorkeus merenpinnasta ({min} – {max} km)",
       "vil": "Pystysuunnassa integroitu nestemäinen vesi ({min} – {max} kg/m²)",

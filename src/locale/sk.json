@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Dážď a búrky",
   "precipitation_types": "Typy zrážok",
+  "clouds": "Oblačnosť",
   "storm_cells_3d": "Búrkové bunky 3D",
   "preparing_3d": "Pripravuje sa 3D mapa…",
   "loading_3d_words": ["Skenovanie", "Pingovanie", "Pulzovanie", "Zameriavanie", "Otáčanie", "Nakláňanie", "Spätný rozptyl", "Polarizovanie", "Filtrovanie rušenia", "Kalibrovanie", "Interpolovanie", "Voxelizovanie", "Vybíjanie batérie"],
@@ -589,6 +590,11 @@
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
       "timeline": "Časová os radaru"
     },
+    "clouds": {
+      "pick": "Podľa čoho sú oblaky zafarbené",
+      "type": "Druh",
+      "height": "Výška"
+    },
     "radar_product": {
       "title": "Radarový produkt",
       "choose": "Vyber radarový produkt",
@@ -669,6 +675,18 @@
     },
     "scales": {
       "precipitation_types": "Typy<br />zrážok",
+      "cloud_top": "Horná hranica oblačnosti nad hladinou mora ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Nízka",
+        "medium": "Stredná",
+        "high": "Vysoká",
+        "very_high": "Veľmi vysoká",
+        "veil": "Závoj",
+        "veil_over_cloud": "Závoj nad oblačnosťou",
+        "broken": "Roztrhaná",
+        "dust": "Prach",
+        "ash": "Popol"
+      },
       "colormap": "Farebná škála: {name} ({min} – {max} dBZ)",
       "echotop": "Echotop nad hladinou mora ({min} – {max} km)",
       "vil": "Vertikálne integrovaná kvapalná voda ({min} – {max} kg/m²)",

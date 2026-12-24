@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Regn & åska",
   "precipitation_types": "Nederbördstyper",
+  "clouds": "Moln",
   "storm_cells_3d": "Åskceller 3D",
   "preparing_3d": "Förbereder 3D-kartan…",
   "loading_3d_words": ["Skannar", "Sveper", "Pingar", "Pulsar", "Strålar", "Ekar", "Pejlar", "Lutar", "Roterar", "Återsprider", "Polariserar", "Dopplerförskjuter", "Vecklar ut", "Rensar brus", "Kalibrerar", "Lägger rutnät", "Sammanfogar", "Interpolerar", "Voxeliserar", "Strålmarscherar", "Nowcastar", "Tömmer batteriet"],
@@ -588,6 +589,11 @@
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
       "timeline": "Radarns tidslinje"
     },
+    "clouds": {
+      "pick": "Vad molnen är färgade efter",
+      "type": "Typ",
+      "height": "Höjd"
+    },
     "radar_product": {
       "title": "Radarprodukt",
       "choose": "Välj radarprodukt",
@@ -668,6 +674,18 @@
     },
     "scales": {
       "precipitation_types": "Nederbörds-<br />typer",
+      "cloud_top": "Molntopp över havet ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Låga",
+        "medium": "Medelhöga",
+        "high": "Höga",
+        "very_high": "Mycket höga",
+        "veil": "Slöja",
+        "veil_over_cloud": "Slöja över moln",
+        "broken": "Uppbrutna",
+        "dust": "Stoft",
+        "ash": "Aska"
+      },
       "colormap": "Färgskala: {name} ({min} – {max} dBZ)",
       "echotop": "Ekotopp över havet ({min} – {max} km)",
       "vil": "Vertikalt integrerat flytande vatten ({min} – {max} kg/m²)",

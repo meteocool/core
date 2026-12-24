@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Kiša i grmljavina",
   "precipitation_types": "Vrste oborine",
+  "clouds": "Oblaci",
   "storm_cells_3d": "Olujne ćelije 3D",
   "preparing_3d": "Pripremam 3D kartu…",
   "loading_3d_words": ["Skeniranje", "Kruženje", "Pingiranje", "Pulsiranje", "Odašiljanje", "Osluškivanje odjeka", "Mjerenje udaljenosti", "Naginjanje antene", "Rotiranje", "Povratno raspršenje", "Polariziranje", "Dopplerski pomak", "Odmotavanje brzina", "Čišćenje smetnji", "Kalibriranje", "Rasteriziranje", "Slaganje kompozita", "Interpoliranje", "Vokselizacija", "Raymarching", "Nowcasting", "Pražnjenje baterije"],
@@ -588,6 +589,11 @@
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
       "timeline": "Radarska vremenska crta"
     },
+    "clouds": {
+      "pick": "Po čemu su oblaci obojeni",
+      "type": "Vrsta",
+      "height": "Visina"
+    },
     "radar_product": {
       "title": "Radarski proizvod",
       "choose": "Odaberi radarski proizvod",
@@ -668,6 +674,18 @@
     },
     "scales": {
       "precipitation_types": "Vrste<br />oborine",
+      "cloud_top": "Vrh oblaka iznad mora ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Niski",
+        "medium": "Srednji",
+        "high": "Visoki",
+        "very_high": "Vrlo visoki",
+        "veil": "Veo",
+        "veil_over_cloud": "Veo iznad oblaka",
+        "broken": "Razlomljeni",
+        "dust": "Prašina",
+        "ash": "Pepeo"
+      },
       "colormap": "Paleta boja: {name} ({min} – {max} dBZ)",
       "echotop": "Vrh odjeka iznad mora ({min} – {max} km)",
       "vil": "Vertikalno integrirana tekuća voda ({min} – {max} kg/m²)",

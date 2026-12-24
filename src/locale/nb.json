@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Regn og tordenvær",
   "precipitation_types": "Nedbørtyper",
+  "clouds": "Skyer",
   "storm_cells_3d": "Tordenceller 3D",
   "preparing_3d": "Gjør klar 3D-kartet…",
   "loading_3d_words": ["Skanner", "Sveiper", "Pinger", "Pulserer", "Peiler", "Lytter etter ekko", "Måler avstand", "Vipper antennen", "Roterer", "Tilbakesprer", "Polariserer", "Dopplerforskyver", "Avfolder", "Fjerner støy", "Kalibrerer", "Legger på rutenett", "Setter sammen", "Interpolerer", "Vokseliserer", "Raymarcher", "Korttidsvarsler", "Tømmer batteriet"],
@@ -588,6 +589,11 @@
       "offset_hours_minutes": "{sign}{hours}t{minutes}min",
       "timeline": "Radartidslinje"
     },
+    "clouds": {
+      "pick": "Hva skyene er farget etter",
+      "type": "Type",
+      "height": "Høyde"
+    },
     "radar_product": {
       "title": "Radarprodukt",
       "choose": "Velg radarprodukt",
@@ -668,6 +674,18 @@
     },
     "scales": {
       "precipitation_types": "Nedbør-<br />typer",
+      "cloud_top": "Skytopp over havet ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Lave",
+        "medium": "Mellomhøye",
+        "high": "Høye",
+        "very_high": "Svært høye",
+        "veil": "Slør",
+        "veil_over_cloud": "Slør over skyer",
+        "broken": "Oppbrutte",
+        "dust": "Støv",
+        "ash": "Aske"
+      },
       "colormap": "Fargeskala: {name} ({min} – {max} dBZ)",
       "echotop": "Ekkotopp over havet ({min} – {max} km)",
       "vil": "Vertikalt integrert flytende vann ({min} – {max} kg/m²)",

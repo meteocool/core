@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Vihm ja äike",
   "precipitation_types": "Sademete liigid",
+  "clouds": "Pilved",
   "storm_cells_3d": "Äikeserakud 3D",
   "preparing_3d": "Valmistan 3D-kaarti ette…",
   "loading_3d_words": ["Skaneerin", "Pühin taevast", "Pingin", "Pulseerin", "Kiirgan", "Kuulan kaja", "Mõõdan kaugust", "Kallutan antenni", "Pööran", "Hajutan tagasi", "Polariseerin", "Dopplerdan", "Harutan kiirusi lahti", "Rookin müra", "Kalibreerin", "Ruudustan", "Liidan kokku", "Interpoleerin", "Vokseldan", "Marsin kiirtega", "Lühiprognoosin", "Tühjendan akut"],
@@ -588,6 +589,11 @@
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
       "timeline": "Radari ajatelg"
     },
+    "clouds": {
+      "pick": "Mille järgi pilved on värvitud",
+      "type": "Liik",
+      "height": "Kõrgus"
+    },
     "radar_product": {
       "title": "Radaritoode",
       "choose": "Vali radaritoode",
@@ -668,6 +674,18 @@
     },
     "scales": {
       "precipitation_types": "Sademete<br />liigid",
+      "cloud_top": "Pilvede ülapiir merepinnast ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Madalad",
+        "medium": "Keskmised",
+        "high": "Kõrged",
+        "very_high": "Väga kõrged",
+        "veil": "Loor",
+        "veil_over_cloud": "Loor pilvede kohal",
+        "broken": "Hõredad",
+        "dust": "Tolm",
+        "ash": "Tuhk"
+      },
       "colormap": "Värviskaala: {name} ({min} – {max} dBZ)",
       "echotop": "Kaja ülapiir merepinnast ({min} – {max} km)",
       "vil": "Vertikaalselt integreeritud vedel vesi ({min} – {max} kg/m²)",

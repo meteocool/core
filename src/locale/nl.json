@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Regen & onweer",
   "precipitation_types": "Neerslagtypen",
+  "clouds": "Wolken",
   "storm_cells_3d": "Onweerscellen 3D",
   "preparing_3d": "3D-kaart wordt voorbereid…",
   "loading_3d_words": ["Scannen", "Aftasten", "Pingen", "Pulseren", "Peilen", "Roteren", "Kantelen", "Terugverstrooien", "Polariseren", "Ontvouwen", "Ontstoren", "Kalibreren", "Rasteren", "Interpoleren", "Voxeliseren", "Nowcasten", "Batterij leegtrekken"],
@@ -589,6 +590,11 @@
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
       "timeline": "Radartijdlijn"
     },
+    "clouds": {
+      "pick": "Waarop de wolken zijn ingekleurd",
+      "type": "Soort",
+      "height": "Hoogte"
+    },
     "radar_product": {
       "title": "Radarproduct",
       "choose": "Kies het radarproduct",
@@ -669,6 +675,18 @@
     },
     "scales": {
       "precipitation_types": "Neerslag<br />typen",
+      "cloud_top": "Wolkentop boven zeeniveau ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Laag",
+        "medium": "Middelhoog",
+        "high": "Hoog",
+        "very_high": "Zeer hoog",
+        "veil": "Sluier",
+        "veil_over_cloud": "Sluier boven wolken",
+        "broken": "Gebroken",
+        "dust": "Stof",
+        "ash": "As"
+      },
       "colormap": "Kleurenschaal: {name} ({min} – {max} dBZ)",
       "echotop": "Echotop boven zeeniveau ({min} – {max} km)",
       "vil": "Verticaal geïntegreerd vloeibaar water ({min} – {max} kg/m²)",

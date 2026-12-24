@@ -38,6 +38,7 @@
   "demo": "Demo",
   "rain_and_thunderstorms": "Deszcz i burze",
   "precipitation_types": "Rodzaje opadów",
+  "clouds": "Chmury",
   "storm_cells_3d": "Komórki burzowe 3D",
   "preparing_3d": "Przygotowywanie mapy 3D…",
   "loading_3d_words": ["Skanowanie", "Pingowanie", "Pulsowanie", "Namierzanie", "Obracanie", "Pochylanie", "Rozpraszanie wsteczne", "Polaryzowanie", "Filtrowanie zakłóceń", "Kalibrowanie", "Interpolowanie", "Wokselizowanie", "Rozładowywanie baterii"],
@@ -589,6 +590,11 @@
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
       "timeline": "Oś czasu radaru"
     },
+    "clouds": {
+      "pick": "Według czego pokolorowano chmury",
+      "type": "Rodzaj",
+      "height": "Wysokość"
+    },
     "radar_product": {
       "title": "Produkt radarowy",
       "choose": "Wybierz produkt radarowy",
@@ -669,6 +675,18 @@
     },
     "scales": {
       "precipitation_types": "Rodzaje<br />opadów",
+      "cloud_top": "Wierzchołek chmur nad poziomem morza ({min} – {max} km)",
+      "cloud_type": {
+        "low": "Niskie",
+        "medium": "Średnie",
+        "high": "Wysokie",
+        "very_high": "Bardzo wysokie",
+        "veil": "Zasłona",
+        "veil_over_cloud": "Zasłona nad chmurami",
+        "broken": "Postrzępione",
+        "dust": "Pył",
+        "ash": "Popiół"
+      },
       "colormap": "Paleta kolorów: {name} ({min} – {max} dBZ)",
       "echotop": "Wierzchołek echa nad poziomem morza ({min} – {max} km)",
       "vil": "Pionowo zintegrowana woda ciekła ({min} – {max} kg/m²)",
