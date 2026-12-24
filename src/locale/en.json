@@ -810,6 +810,11 @@
   "sleet": "Sleet",
   "lightning": "Live lightning",
   "n/a": "n/a",
+  "point_more": {
+    "label": "More",
+    "aria": "More for this place",
+    "title": "Forecast, cross-section and more for this place. A long press or right-click anywhere on the map opens this too."
+  },
   "point_menu_title": "At this location",
   "point_menu_precipitation": "Radar",
   "point_menu_precipitation_sub": "Past two hours and nowcast",

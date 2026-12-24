@@ -285,6 +285,7 @@ function swallowAfterSwipe(event: MouseEvent) {
   class:open={reveal > 0}
   class:swiping
   class:tappable
+  data-closes-on-tap={reveal > 0 ? "" : undefined}
   use:swipeAway={{ onStart, onMove, onEnd }}
   use:closeFromOutside
   on:pointerdown={onDown}

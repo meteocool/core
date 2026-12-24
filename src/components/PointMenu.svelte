@@ -4,9 +4,9 @@
  * the forecast for it, a cross-section from it, a flight from it towards the
  * next storm, or a link to it to send someone.
  *
- * The model comparison asks about a point too, and the hold is the map's one
- * "tell me about here" gesture, so the hold asks which question was meant: a
- * context menu, the way a long press works everywhere else on the platform.
+ * A tap answers the first of these outright. The hold asks which question was
+ * meant: a context menu, the way a long press works everywhere else on the
+ * platform. The "More" beside a tapped point opens it too (PointMore).
  *
  * Headed with the place's name, looked up as it opens, and "At this
  * location" until that answer lands or when there is none.
@@ -189,7 +189,8 @@ async function place(point: [number, number] | null) {
   const room = !pixel ? 0 : side === "left" ? pixel[0] - 8 : width - pixel[0] - 8;
   lean = side === "center" ? 0 : Math.max(0, Math.min(LEAN, room));
   overlay.setPositioning(`${below ? "top" : "bottom"}-${side}` as Positioning);
-  overlay.setOffset([side === "left" ? -lean : side === "right" ? lean : 0, 0]);
+  // And the dot's middle on the point, where a tapped one has its ring.
+  overlay.setOffset([side === "left" ? -lean : side === "right" ? lean : 0, below ? -DOT_HALF : DOT_HALF]);
   overlay.setPosition(coordinate);
   // Where the keyboard goes, so Escape and the arrow keys reach it.
   requestAnimationFrame(() => menu?.querySelector("button")?.focus({ preventScroll: true }));
@@ -223,7 +224,10 @@ $: if ($sharedActiveCap !== "radar" || $selectedStorm) close();
 function precipitation() {
   const point = $pointMenuAt;
   close();
-  if (point) inspectLatLon.set(point);
+  // Not for the point the strip has already: written again, it would wait
+  // for a grid nothing asks for.
+  const held = $inspectLatLon;
+  if (point && (point[0] !== held?.[0] || point[1] !== held?.[1])) inspectLatLon.set(point);
 }
 
 function forecast() {

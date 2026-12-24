@@ -32,7 +32,7 @@ import BottomToolbar from "./components/BottomToolbar.svelte";
 
 import RadarCapability from "./caps/RadarCapability";
 
-import { LayerManager } from "./lib/LayerManager";
+import { INSPECT_MARK_PX, LayerManager } from "./lib/LayerManager";
 import { capabilityEnabled } from "./caps/enabled";
 import { progress } from "./lib/progress";
 import Settings from "./lib/Settings";
@@ -54,7 +54,7 @@ import {
   shareDialog,
   mapView, satelliteInfoOpen, siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
   motionLayerVisible,
-  archiveStep, archiveWindow, socketDown, pointMenuAt,
+  archiveStep, archiveWindow, socketDown, inspectLatLon, pointMenuAt,
   sectionLine, sectionPlacing,
 } from "./stores";
 import { cleanupStatusFeed, initStatusFeed, refreshStatus } from "./lib/statusFeed";
@@ -160,6 +160,9 @@ const loadCompare = (sheet: boolean) => () => Promise.all([loadModelCompare(), s
 import StormSelectionHint from "./components/StormSelectionHint.svelte";
 import PointMenu from "./components/PointMenu.svelte";
 import PlaceSearch from "./components/PlaceSearch.svelte";
+import PointMore from "./components/PointMore.svelte";
+import { currentPress } from "./lib/mapPress";
+import { haptic } from "./lib/haptics";
 import SectionHint from "./components/SectionHint.svelte";
 import SectionPanel from "./components/SectionPanel.svelte";
 import makeSectionLine from "./layers/sectionLine";
@@ -1301,13 +1304,11 @@ const finePointer = typeof window === "undefined" || !window.matchMedia
   : window.matchMedia("(hover: hover) and (pointer: fine)");
 
 /*
- * Tapping a storm opens its history.
- *
- * The long press is already the radar's "what is falling here" gesture, and it
- * asks about a point rather than about an object, so cells take the plain tap
- * instead. `forEachFeatureAtPixel` stops at the first cell feature under the
- * finger, which may be the path or the forecast dots as easily as the centroid;
- * they all carry their track's code.
+ * Tapping a storm opens its history, and tapping the map beside everything on
+ * it the precipitation at that point (`askHere`), so an object under the
+ * finger always goes before the place it is at. `forEachFeatureAtPixel` stops
+ * at the first cell feature under the finger, which may be the path or the
+ * forecast dots as easily as the centroid; they all carry their track's code.
  *
  * A cell before a "3D" tag, when the finger is on both: the tag sits beside
  * its core, which is usually inside a cell, so it caught taps aimed at the
@@ -1379,6 +1380,66 @@ lm.forEachMap((map) => {
 
   if (map.get("capability") === "radar") onDestroy(sections.attach(map));
 
+  /**
+   * A tap on none of the marks puts away what a tap beside it does: a
+   * station's sheet, the selected storm, and, past its reach, an open radar,
+   * and then only it, since the storm a storm-relative sweep is read against
+   * stays selected. Whether there was any of it.
+   */
+  const putAway = (coordinate: number[]): boolean => {
+    let open = false;
+    if (stationLayer.layer.getVisible() && get(selectedStation)) {
+      selectedStation.set(null);
+      open = true;
+    }
+    if (get(siteMode)) {
+      const [lon, lat] = toLonLat(coordinate);
+      if (!siteSweeps.reaches(lon, lat)) {
+        siteSweeps.close();
+        return true;
+      }
+    }
+    if (get(cellLayerVisible) && get(selectedStorm)) {
+      selectedStorm.set(null);
+      stormDetails.set(false);
+      open = true;
+    }
+    return open;
+  };
+
+  /**
+   * What is falling here: the tapped point's precipitation in the tray, as
+   * the point menu's "Radar" opens it; tapped elsewhere, the point moves.
+   * Tapped on its own marker, the rest there is to ask (PointMenu).
+   *
+   * Only where the tray can answer: on the radar, at its full size, with its
+   * player up and not under a phone's sheet, and not in a past window, which
+   * has no strip for a point.
+   */
+  const askHere = (coordinate: number[]) => {
+    if (map.get("capability") !== "radar" || map.getTargetElement()?.id !== "map") return;
+    if (get(bottomToolbarMode) !== "player" || get(archiveWindow)) return;
+    if (get(smallScreen) && (get(sectionLine) || get(modelCompareAt))) return;
+    const asked = get(inspectLatLon);
+    if (asked) {
+      const [x, y] = map.getPixelFromCoordinate(fromLonLat([asked[1], asked[0]]));
+      const [tapX, tapY] = map.getPixelFromCoordinate(coordinate);
+      if (Math.hypot(x - tapX, y - tapY) <= INSPECT_MARK_PX) {
+        pointMenuAt.set(asked);
+        return;
+      }
+    }
+    haptic("tick");
+    const [lon, lat] = toLonLat(coordinate);
+    inspectLatLon.set([lat, lon]);
+  };
+
+  /* The press a tap came from, kept from its release: the tap itself is only
+     reported once a second one has had its chance, and another press may have
+     begun by then. */
+  let press = currentPress();
+  map.on("click", () => { press = currentPress(); });
+
   map.on("singleclick", (event) => {
     /* A line being drawn takes the tap as its other end, before anything
        under it; and a tap on one of its handles is a hold that did not move. */
@@ -1388,6 +1449,12 @@ lm.forEachMap((map) => {
       return;
     }
     if (sections.handleAt(map, event.pixel as [number, number])) return;
+    /* The release of a hold, whose answer is the point menu: a mark under the
+       finger does not open over it. */
+    if (press.held) {
+      putAway(event.coordinate);
+      return;
+    }
     /* A radar's mark opens it in site mode, before anything under it: the
        mark is a fixed place, and a storm passing over it is tapped beside it.
        Tapped again, the open radar closes, as its tray's close does; a greyed
@@ -1473,32 +1540,28 @@ lm.forEachMap((map) => {
         (feature) => feature.get("observed") as ShownStation | undefined,
         { layerFilter: (layer) => layer === stationLayer.layer, hitTolerance: 10 },
       );
-      selectedStation.set(station ?? null);
-      if (station) return;
-    }
-    /* With a radar open, a click past its reach that hits no storm or cloud
-       closes it, and only it: the storm a storm-relative sweep is read
-       against stays selected. */
-    if (!code && get(siteMode)) {
-      const [lon, lat] = toLonLat(event.coordinate);
-      if (!siteSweeps.reaches(lon, lat)) {
-        siteSweeps.close();
+      if (station) {
+        selectedStation.set(station);
         return;
       }
     }
-    if (!cellsShown) return;
+    /* Nothing under the finger. What was open goes, and that is all the tap
+       does; with nothing to put away, it asks about the place. */
+    if (!code) {
+      if (!putAway(event.coordinate) && press.plain) askHere(event.coordinate);
+      return;
+    }
     const current = get(selectedStorm);
     const next = nextSelection(
       { code: current?.id ?? (current?.cell ? `cell:${current.cell.code}` : null), details: get(stormDetails) },
-      code ?? null,
+      code,
       get(smallScreen),
     );
-    const tapped = next.code ? stormmgr.stormFor(next.code) : undefined;
+    const tapped = stormmgr.stormFor(code);
     // A storm the map holds, kept with what is known of it if it is the open
     // one; a mark of the open selection the map does not hold (a cell's
     // forecast before its storm is found) leaves it as it is.
     if (tapped) selectedStorm.set(withStorm(current, tapped));
-    else if (!next.code) selectedStorm.set(null);
     stormDetails.set(next.details);
   });
 
@@ -1943,6 +2006,7 @@ if (postInitCb) postInitCb(lm);
 {/if}
 {#if !flightOnly}
   <PointMenu layerManager={lm} />
+  {#if !screenshot}<PointMore layerManager={lm} />{/if}
   <FlightTrackCard layerManager={lm} />
 {/if}
 

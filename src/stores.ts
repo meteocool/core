@@ -107,9 +107,10 @@ export const inspectLatLon = writable<[number, number] | null>(null);
  */
 export const dryAtUser = writable<boolean>(false);
 /**
- * A point the map was held down on, as [lat, lon], while the choice of what
- * to ask about it is up (the precipitation there, or the forecast). Null
- * when no choice is being offered. See PointMenu.
+ * A point the map was held down on, or a tapped one whose "More" was pressed,
+ * as [lat, lon], while the choice of what to ask about it is up (the
+ * precipitation there, or the forecast). Null when no choice is being
+ * offered. See PointMenu.
  */
 export const pointMenuAt = writable<[number, number] | null>(null);
 /**
@@ -120,8 +121,8 @@ export const pointMenuAt = writable<[number, number] | null>(null);
  */
 export const modelCompareAt = writable<{ lat: number; lon: number; hours?: number } | null>(null);
 /**
- * Bumped on every tap on the map, whichever layer is showing. Separate from
- * inspectLatLon because a tap means "I am asking about the map" to strips that
+ * Bumped on every hold on the map, whichever layer is showing. Separate from
+ * inspectLatLon because a hold means "I am asking about the map" to strips that
  * have nothing to do with a point (the lightning histogram covers the whole
  * viewport), while only the radar strip wants the coordinate and the marker.
  */

@@ -41,6 +41,7 @@ import type { CapabilityOptions } from "../caps/options";
 import { elementCentre } from "./viewCentre";
 import { isScreenshot } from "./screenshot";
 import { reportMapMotion } from "./mapMotion";
+import { pressAnswered, watchPresses } from "./mapPress";
 import { HANDHELD_RELEASE_AFTER_MS, RELEASE_AFTER_MS, releaseWhileHidden } from "./hiddenMaps";
 import { HANDHELD_RADAR_TILES, isHandheld } from "./gpuBudget";
 import { releaseIdleLayers } from "./idleLayers";
@@ -87,6 +88,10 @@ export interface LayerManagerOptions {
 const LONG_PRESS_MS = 450;
 const LONG_PRESS_SLOP = 10;
 
+/** The inspected point's ring, and how near its middle a tap is one on it, in px. */
+const INSPECT_RING_PX = 11;
+export const INSPECT_MARK_PX = INSPECT_RING_PX + 3;
+
 /**
  * Manages the reflectivity + forecast layers shown on the map. should be called MapManager XXX
  */
@@ -129,6 +134,8 @@ export class LayerManager {
   /** Active explicit Locate me request, deduplicated across clicks and controls. */
   locateInFlight: Promise<void> | null;
 
+  private unwatchPresses: () => void;
+
   constructor(options: LayerManagerOptions) {
     this.options = options;
     this.settings = options.settings;
@@ -139,6 +146,7 @@ export class LayerManager {
     this.inspectFeatures = [];
     this.currentCap = null;
     this.locateInFlight = null;
+    this.unwatchPresses = watchPresses(() => Boolean(this.getCurrentMap()?.getView().getAnimating()));
 
     options.capabilities.forEach((capability) => {
       const newMap = this.mapFactory(capability.options.hasBaseLayer);
@@ -326,13 +334,13 @@ export class LayerManager {
         // A dark halo first, so the white ring holds up over a light basemap.
         new Style({
           image: new CircleStyle({
-            radius: 11,
+            radius: INSPECT_RING_PX,
             stroke: new Stroke({ color: "rgba(0, 0, 0, 0.35)", width: 5 }),
           }),
         }),
         new Style({
           image: new CircleStyle({
-            radius: 11,
+            radius: INSPECT_RING_PX,
             stroke: new Stroke({ color: "#fff", width: 2.5 }),
           }),
         }),
@@ -379,11 +387,10 @@ export class LayerManager {
     });
     // The flight's page drawn on its side in the apps reads the map's pointer in the picture (lib/sideways.ts).
     followSideways(newMap);
-    /* Pressing and holding the map asks what the weather is doing there.
-       Not a tap: a tap is how you dismiss things, re-centre and poke at a
-       map, and every one of those threw the forecast strip
-       up over the view. A hold is a decision, and it is the gesture the
-       platform already uses everywhere else to mean "tell me about this".
+    /* Pressing and holding the map offers everything there is to ask about
+       the point (PointMenu). A plain tap asks the first of those by itself,
+       what is falling there, and is App.svelte's, after what it may have
+       hit; the point's marker leads on to the rest (PointMore).
 
        On the viewport's own pointer events rather than OpenLayers' map events,
        because OL only types a subset of them; the map coordinate still comes
@@ -405,10 +412,10 @@ export class LayerManager {
       haptic("bump");
       if (capability !== "radar") return;
       const [clickedLon, clickedLat] = toLonLat(coordinate);
-      // Not straight to the strip any more: a held point has two questions
-      // it can be asking (what is falling there, and what the weather
-      // models say), so the hold offers both (PointMenu), and the choice
-      // sets `inspectLatLon` or opens the comparison.
+      // Not straight to the strip, as a tap goes: the hold offers every
+      // question there is about the point, and the choice sets
+      // `inspectLatLon`, opens the comparison and so on.
+      pressAnswered();
       pointMenuAt.set([clickedLat, clickedLon]);
     };
 
@@ -424,6 +431,8 @@ export class LayerManager {
       // Secondary buttons are the context menu's; see below. A second finger
       // means a pinch, which is a zoom and never a question.
       if (event.button > 0 || !event.isPrimary) return;
+      // Nor one on what stands on the map: the menu itself, a point's "More".
+      if ((event.target as HTMLElement | null)?.closest(".ol-overlay-container")) return;
       if (get(sharedActiveCap) !== newMap.get("capability")) return;
       pressOrigin = [event.clientX, event.clientY];
       const coordinate = newMap.getEventCoordinate(event);
@@ -679,6 +688,7 @@ export class LayerManager {
    * to be told; destroy() is optional on Capability and most do not define it.
    */
   destroy() {
+    this.unwatchPresses();
     Object.values(this.capabilities).forEach((cap) => cap.destroy?.());
   }
 }
