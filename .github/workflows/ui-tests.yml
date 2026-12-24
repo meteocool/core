@@ -1,0 +1,67 @@
+# The UI tests (tests/ui, Playwright) in an iPhone's WebKit and a desktop
+# Chromium.
+#
+# On `develop` they run beside the deploy and hold nothing up: a failure is a
+# notice about what is already on next. On `main` deploy-production.yml calls
+# this workflow and deploys only once every job in it has passed, so there is
+# no push trigger for `main` here.
+#
+# No secrets: a pull request from a fork runs this too.
+name: ui-tests
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# On develop a run in progress finishes and the newest push waits behind it:
+# cancelling would leave a busy day without a single result. The prefix keeps
+# the group apart from the caller's, which `github.workflow` names in a called
+# workflow; sharing it would have the two wait for each other.
+concurrency:
+  group: ui-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ui:
+    name: ${{ matrix.project }} ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Every shard reports, so one run names everything that is broken.
+      fail-fast: false
+      matrix:
+        project: [iphone, desktop]
+        shard: [1, 2, 3, 4]
+        include:
+          - project: iphone
+            browser: webkit
+          - project: desktop
+            browser: chromium
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: ui tests
+        run: npm run test:ui -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4
+      # The report, with a trace and a screenshot of each failure:
+      # `npx playwright show-report <the unpacked folder>`.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ failure() }}
+        with:
+          name: ui-report-${{ matrix.project }}-${{ matrix.shard }}
+          path: playwright-report
+          retention-days: 7
+          if-no-files-found: ignore

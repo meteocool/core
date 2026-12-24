@@ -5,8 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
  *
  * They catch what the unit tests under scripts/tests cannot, a change in one
  * part of the screen breaking another (a sheet that hides the tray, a pill
- * that covers another). Not in CI yet: run `npm run test:ui` before pushing
- * develop.
+ * that covers another). CI runs them (.github/workflows/ui-tests.yml): beside
+ * the deploy on develop, and before it on main, where a failure stops it.
  *
  * Offline: the backend's answers are recorded once and replayed, on the
  * recording's clock, so a run depends on nothing but the repository

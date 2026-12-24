@@ -12,7 +12,15 @@ npx playwright test radar-menu --project=iphone   # one file, one browser
 npx playwright show-report               # the last run, with traces of failures
 ```
 
-Run them before pushing develop. They are not in CI yet.
+CI runs all of them (`.github/workflows/ui-tests.yml`), so there is no need to
+before a push. On develop they run beside the deploy to next, and a failure is
+a notice; on main, nothing is deployed to production until they pass. A failed
+job keeps its report, with traces, as an artifact for a week:
+
+```
+gh run download <run id> --name ui-report-iphone-1 --dir /tmp/ui-report
+npx playwright show-report /tmp/ui-report
+```
 
 ## Offline, on a recorded clock
 

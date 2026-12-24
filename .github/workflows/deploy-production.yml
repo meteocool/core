@@ -1,6 +1,7 @@
 # Deploys meteocool.com and app.meteocool.com on every push to `main`: the
 # `production` Worker mode in cloudflare.config.ts, built in Vite's production
-# mode.
+# mode. Nothing is deployed unless the types, the unit tests and the UI tests
+# all pass on the commit being deployed.
 #
 # The same rules as deploy.yml keep the Cloudflare token reachable from as
 # little as possible: push only, never a pull_request trigger; the token lives
@@ -40,6 +41,10 @@ jobs:
       - name: test
         run: npm test
 
+  # Beside `check` and `build`, not after them: it is the slowest of the three.
+  ui-tests:
+    uses: ./.github/workflows/ui-tests.yml
+
   build:
     needs: check
     runs-on: ubuntu-latest
@@ -62,7 +67,7 @@ jobs:
           if-no-files-found: error
 
   deploy:
-    needs: build
+    needs: [build, ui-tests]
     runs-on: ubuntu-latest
     environment:
       name: production
