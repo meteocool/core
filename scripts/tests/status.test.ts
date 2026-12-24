@@ -205,11 +205,13 @@ test("Germany's ground is DWD's reach, less the networks'", () => {
   assert.equal(inView(de, POLAND, STATUS_COVERAGE), false);
 });
 
-test("Hungary's radar is on screen over Budapest, and no neighbour's is", () => {
+test("Hungary's radar is on screen over Szeged, and Slovakia's over Budapest", () => {
+  const szeged: Extent4326 = [20, 46.15, 20.3, 46.35];
   const budapest: Extent4326 = [18.8, 47.3, 19.3, 47.7];
-  assert.equal(inView(component("radar", "down", "hu"), budapest, STATUS_COVERAGE), true);
-  for (const domain of ["sk", "hr", "de"]) {
-    assert.equal(inView(component("radar", "down", domain), budapest, STATUS_COVERAGE), false, domain);
+  for (const domain of ["hu", "sk", "hr", "ro", "de"]) {
+    const radar = component("radar", "down", domain);
+    assert.equal(inView(radar, szeged, STATUS_COVERAGE), domain === "hu", `${domain} over Szeged`);
+    assert.equal(inView(radar, budapest, STATUS_COVERAGE), domain === "sk", `${domain} over Budapest`);
   }
 });
 

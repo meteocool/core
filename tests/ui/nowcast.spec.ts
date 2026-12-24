@@ -75,8 +75,8 @@ test("it is always asked for, and France has a forecast to its run's last lead",
 });
 
 for (const [network, where, view] of [
-  ["hu", "Budapest", "47.50000,19.04000,9.00"], ["mt", "Valletta", "35.90000,14.51000,8.00"],
-  ["at", "Freistadt", "48.51000,14.50000,12.00"],
+  ["hu", "Szeged", "46.25000,20.15000,9.00"], ["sk", "Budapest", "47.50000,19.04000,9.00"],
+  ["mt", "Valletta", "35.90000,14.51000,8.00"], ["at", "Freistadt", "48.51000,14.50000,12.00"],
   ["ro", "Bucharest", "44.43000,26.10000,8.00"], ["es", "Madrid", "40.42000,-3.70000,8.00"],
 ] as const) {
   test(`${where} has a forecast to its run's last lead`, async ({ page }) => {

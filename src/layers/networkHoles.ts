@@ -13,8 +13,8 @@ export type NetworkCode = Exclude<NetworkEvent["network"], "dmax">;
 
 /**
  * DWD tiles with the other networks' ground cut out of them: their
- * countries, and beyond every border the ground one of their radars is the
- * nearest to (`extents.ts`).
+ * countries, for the most part, and beyond every border the ground one of
+ * their radars is the nearest to (`extents.ts`).
  *
  * There their own layers should be on screen.
  * Stacking them on top of DWD is not enough: every palette here is partly

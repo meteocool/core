@@ -103,12 +103,7 @@ const INSIDE: Place[] = [
   ["Narvik", 68.44, 17.43, "no", "Andøya 106, Kiruna 156"],
   ["Kirkenes", 69.73, 30.05, "no", "Berlevåg 95"],
   ["Alta", 69.97, 23.27, "no", "Hasvik 77"],
-  ["Budapest", 47.50, 19.04, "hu", "Budapest 13"],
-  ["Győr", 47.69, 17.63, "hu", "Malý Javorník 72 is nearer, Budapest 120"],
-  ["Sopron", 47.68, 16.58, "hu", "Malý Javorník 77 is nearer, Pogányvár 119"],
   ["Szombathely", 47.23, 16.62, "hu", "Pogányvár 72"],
-  ["Miskolc", 48.10, 20.78, "hu", "Kojšovská hoľa 77 is nearer, Napkor 84"],
-  ["Salgótarján", 48.10, 19.80, "hu", "Španí laz 43 is nearer, Budapest 88"],
   ["Debrecen", 47.53, 21.63, "hu", "Napkor 52"],
   ["Szeged", 46.25, 20.15, "hu", "Szentes 48"],
   ["Pécs", 46.07, 18.23, "hu", "Hármashegy 15"],
@@ -148,6 +143,35 @@ const INSIDE: Place[] = [
 
 test("inside its own borders a network draws, though another's radar is nearer", () => {
   assert.deepEqual(drawnAt(INSIDE), expected(INSIDE));
+});
+
+/**
+ * Two countries share their ground: in Hungary the nearest radar draws,
+ * whoever's it is, and what is nearest to Budapest's or Maruri-Jatabe's is
+ * a neighbour's where one of its radars is near enough.
+ */
+const SHARED: Place[] = [
+  ["Budapest", 47.50, 19.04, "sk", "Budapest 13, Španí laz 84"],
+  ["Komárom", 47.74, 18.12, "sk", "Budapest 87, Malý Javorník 92"],
+  ["Tatabánya", 47.57, 18.40, "sk", "Budapest 61, Španí laz 98"],
+  ["Székesfehérvár", 47.19, 18.41, "sk", "Budapest 64, Španí laz 133"],
+  ["Győr", 47.69, 17.63, "sk", "Malý Javorník 72, Budapest 120"],
+  ["Sopron", 47.68, 16.58, "sk", "Malý Javorník 77, Pogányvár 119"],
+  ["Miskolc", 48.10, 20.78, "sk", "Kojšovská hoľa 77, Napkor 84"],
+  ["Salgótarján", 48.10, 19.80, "sk", "Španí laz 43, Budapest 88"],
+  ["Barcs", 45.96, 17.46, "hr", "Bilogora is nearer than Hármashegy"],
+  ["Berettyóújfalu", 47.22, 21.53, "ro", "Oradea 34, Napkor 87"],
+  ["Szolnok", 47.17, 20.18, "hu", "Szentes 63, Budapest 80"],
+  ["Kecskemét", 46.91, 19.69, "hu", "Szentes 64, Budapest 70"],
+  ["San Sebastián", 43.32, -1.98, "fr", "Maruri-Jatabe 70, Momuy 116"],
+  ["Pamplona", 42.81, -1.64, "fr", "Maruri-Jatabe 118, Momuy 123"],
+  ["the Bay of Biscay", 43.80, -2.00, "fr"],
+  ["Vitoria", 42.85, -2.67, "es", "Maruri-Jatabe 63, Momuy 188"],
+  ["Logroño", 42.47, -2.45, "es", "Maruri-Jatabe 108, Momuy 211"],
+];
+
+test("in Hungary and by the Bay of Biscay, neighbours draw some of a country's own ground", () => {
+  assert.deepEqual(drawnAt(SHARED), expected(SHARED));
 });
 
 /** Outside every border the nearest radar that reaches draws, whatever its network, DWD's within its 150 km outline. */
@@ -279,7 +303,7 @@ test("Ireland's nowcast covers Ireland's ground", () => {
 
 test("the nowcast covers the ground of Hungary, Malta, Austria, Romania and Spain", () => {
   for (const [, lat, lon, network] of [
-    ["Budapest", 47.50, 19.04, "hu"], ["Szeged", 46.25, 20.15, "hu"],
+    ["Budapest", 47.50, 19.04, "sk"], ["Szeged", 46.25, 20.15, "hu"],
     ["Valletta", 35.90, 14.51, "mt"], ["Ragusa", 36.93, 14.73, "mt"], ["Linz", 48.31, 14.29, "at"],
     ["Bucharest", 44.43, 26.10, "ro"], ["Chișinău", 47.01, 28.86, "ro"],
     ["Madrid", 40.42, -3.70, "es"], ["Palma", 39.57, 2.65, "es"],

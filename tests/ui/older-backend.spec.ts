@@ -31,7 +31,7 @@ async function olderBackend(page: Page): Promise<(string | null)[]> {
 }
 
 for (const [where, view, neighbour] of [
-  ["Barcelona", "41.39000,2.17000,9.00", "fr"], ["Budapest", "47.50000,19.04000,9.00", "sk"], ["Linz", "48.31000,14.29000,9.00", "cz"],
+  ["Barcelona", "41.39000,2.17000,9.00", "fr"], ["Szeged", "46.25000,20.15000,9.00", "sk"], ["Linz", "48.31000,14.29000,9.00", "cz"],
 ] as const) {
   test(`over ${where}, a backend without its network is asked about the neighbour's`, async ({ page }) => {
     const named = await olderBackend(page);
@@ -49,13 +49,17 @@ test("where only a network the backend lacks would draw, the player says there i
   await expect(page.getByText("No radar here yet")).toBeVisible();
 });
 
-test("over Barcelona, a backend with Spain is asked about Spain", async ({ page }) => {
-  await noGeocoder(page);
-  const named: (string | null)[] = [];
-  page.on("request", (request) => {
-    const url = new URL(request.url());
-    if (url.pathname === "/v3/radar/timeseries") named.push(url.searchParams.get("network"));
+for (const [where, view, network] of [
+  ["Barcelona", "41.39000,2.17000,9.00", "es"], ["Szeged", "46.25000,20.15000,9.00", "hu"], ["Budapest", "47.50000,19.04000,9.00", "sk"],
+] as const) {
+  test(`over ${where}, a backend with every network is asked about the one drawn there`, async ({ page }) => {
+    await noGeocoder(page);
+    const named: (string | null)[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === "/v3/radar/timeseries") named.push(url.searchParams.get("network"));
+    });
+    await openRadar(page, `/?layer=radar&latLonZ=${view}&point=${view.split(",").slice(0, 2).join()}`);
+    await expect.poll(() => named.at(-1)).toBe(network);
   });
-  await openRadar(page, "/?layer=radar&latLonZ=41.39000,2.17000,9.00&point=41.39000,2.17000");
-  await expect.poll(() => named.at(-1)).toBe("es");
-});
+}

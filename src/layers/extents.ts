@@ -3606,7 +3606,9 @@ dwdCoverageInv.appendLinearRing(
  * neither measured; these shapes make sure exactly one does.
  *
  *   - Inside a network's own borders, only that network draws: it is the
- *     national radar for that ground.
+ *     national radar for that ground. Two countries share theirs: Hungary,
+ *     where the nearest radar draws whoever's it is, and around Budapest
+ *     Slovakia's, and Spain, where France's draws San Sebastián and Pamplona.
  *   - Elsewhere the nearest radar that reaches wins, whatever network it is,
  *     DWD's sites reaching their 150 km outline. Rotterdam is drawn from
  *     Belgium's Helchteren at 114 km rather than France's Avesnes at 205, and
@@ -3639,7 +3641,7 @@ type Rings = number[][][];
 
 /** Where the Swiss layer may draw: Switzerland, plus the ground beyond every border its radars are nearest to. */
 export const chExclusiveCoverage: Rings = coverage.domains.ch.exclusive;
-/** Where the French layer may draw. */
+/** Where the French layer may draw: France, and San Sebastián, Pamplona and the ground its radars are nearest to beyond it. */
 export const frExclusiveCoverage: Rings = coverage.domains.fr.exclusive;
 /** Where the Czech layer may draw. */
 export const czExclusiveCoverage: Rings = coverage.domains.cz.exclusive;
@@ -3647,7 +3649,7 @@ export const czExclusiveCoverage: Rings = coverage.domains.cz.exclusive;
 export const plExclusiveCoverage: Rings = coverage.domains.pl.exclusive;
 /** Where the Belgian layer may draw. */
 export const beExclusiveCoverage: Rings = coverage.domains.be.exclusive;
-/** Where the Slovak layer may draw. */
+/** Where the Slovak layer may draw: Slovakia, and Vienna, Budapest and northern Hungary beyond it. */
 export const skExclusiveCoverage: Rings = coverage.domains.sk.exclusive;
 
 /**
@@ -3689,8 +3691,8 @@ export const seExclusiveCoverage: Rings = coverage.domains.se.exclusive;
 /** Where the Norwegian layer may draw: Norway, and the Kola peninsula beyond it. */
 export const noExclusiveCoverage: Rings = coverage.domains.no.exclusive;
 /**
- * Where the Hungarian layer may draw: Hungary, and Burgenland, southern
- * Styria, the Vojvodina's north, Transcarpathia and western Transylvania
+ * Where the Hungarian layer may draw: Hungary's south and east, and
+ * southern Burgenland and Styria, the Vojvodina's north and Transcarpathia
  * beyond it.
  */
 export const huExclusiveCoverage: Rings = coverage.domains.hu.exclusive;
@@ -3702,7 +3704,7 @@ export const mtExclusiveCoverage: Rings = coverage.domains.mt.exclusive;
 export const atExclusiveCoverage: Rings = coverage.domains.at.exclusive;
 /** Where the Romanian layer may draw: Romania, and Moldova, northern Bulgaria, eastern Serbia and the Black Sea's coast beyond it. */
 export const roExclusiveCoverage: Rings = coverage.domains.ro.exclusive;
-/** Where the Spanish layer may draw: the mainland and the Balearic Islands, and most of Portugal and northern Morocco beyond them. */
+/** Where the Spanish layer may draw: the mainland but its corner by France, and the Balearic Islands, and most of Portugal and northern Morocco beyond them. */
 export const esExclusiveCoverage: Rings = coverage.domains.es.exclusive;
 
 /** Lithuania's, empty: no DWD radar sweeps it or any ground its radars are nearest to. */
