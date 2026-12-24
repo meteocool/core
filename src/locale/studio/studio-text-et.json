@@ -707,5 +707,75 @@
     "licences_loading": "Laadin loendit…",
     "licences_failed": "Loendit ei õnnestunud laadida. Selle leiad õigusliku teabe lehelt.",
     "licences_all": "Õiguslik teave, andmeallikad ja avatud lähtekoodiga tarkvara"
+  },
+  "tour": {
+    "studio_open": "Äikese ringkäik",
+    "studio_title": "Juhitud ringkäik tugevaima nähtava äikese sees",
+    "studio_none": "Ringkäiguks pole nähtaval ühtegi äikest. Liiguta kaart äikese juurde.",
+    "loading": "Loen äikest…",
+    "stop_of": "Peatus {n}/{of}",
+    "play": "Esita",
+    "pause": "Peata",
+    "again": "Esita uuesti",
+    "next": "Järgmine peatus",
+    "previous": "Eelmine peatus",
+    "exit": "Lõpeta ringkäik",
+    "keys": "Tühik: esita või peata. Nooleklahvid: vaheta peatust. Esc: lõpeta ringkäik.",
+    "manner": {
+      "measured": "Radariga mõõdetud",
+      "estimated": "Hinnatud radari mõõdetud saju põhjal",
+      "illustrated": "Illustratsioon, pole mõõdetud"
+    },
+    "tag": {
+      "measured": "mõõdetud",
+      "estimated": "hinnatud",
+      "illustrated": "illustratsioon"
+    },
+    "name": {
+      "hail": "Rahetuum",
+      "updraft": "Tõusev õhuvool",
+      "downburst": "Laskuv puhang",
+      "front": "Puhangufront"
+    },
+    "value": {
+      "downburst": "{kmh} km/h alla",
+      "front": "puhangud {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Äike",
+        "text": "Äike, mis ulatub {km} km kõrgusele, nagu radar seda nägi. Värvid näitavad kaja tugevust, nõrgast vihmast servas kuni {dbz} dBZ-ni tuumas. Kõrgused on joonistatud tegelikust 1,5 korda suuremana."
+      },
+      "hail": {
+        "text": "Äike, lahti lõigatud. Selle sees on kuni {dbz} dBZ kaja, {low} kuni {high} km kõrgusel. Nii tugev kaja nii kõrgel on sageli rahe.",
+        "text_flag_too": "Äike, lahti lõigatud. Selle sees on kuni {dbz} dBZ kaja, {low} kuni {high} km kõrgusel. Nii tugev kaja nii kõrgel on sageli rahe, ja ka radarivõrgu rahetuvastus märgib selle äikese.",
+        "text_flag_only": "Äike, lahti lõigatud. Radarivõrgu rahetuvastus märgib selle äikese. Selle tugevaim kaja kõrgemal on {dbz} dBZ, {km} km kõrgusel.",
+        "title": "Rahetuum"
+      },
+      "updraft": {
+        "text_overhang": "Siin tõuseb soe õhk ja toidab äikest. Radar näeb vihma ja rahet, mitte õhku, seega on see illustratsioon. See on joonistatud sinna, kus tugev kaja ripub nõrgema kohal: tõusev õhk hoiab vihma ja rahet üleval, enne kui need langevad.",
+        "text_top": "Siin tõuseb soe õhk ja toidab äikest. Radar näeb vihma ja rahet, mitte õhku, seega on see illustratsioon. See on joonistatud äikese kõrgeima tipu alla, kus tõusev õhk jõudis kõige kõrgemale.",
+        "title": "Tõusev õhuvool"
+      },
+      "downburst": {
+        "text": "Tugev vihm tõmbab õhu endaga alla. Radari siin mõõdetud vihma kaalu põhjal langeb õhk hinnanguliselt umbes {kmh} km/h. Radar seda tuult ei mõõtnud: see on mudeli hinnang.",
+        "title": "Laskuv puhang"
+      },
+      "front": {
+        "text": "Maapinnal valgub langev õhk äikese all laiali. Selle esiserv, puhangufront, on hinnanguliselt umbes {km} km tugevast vihmast väljaspool ja selle taga on puhangud umbes {kmh} km/h.",
+        "title": "Puhangufront"
+      },
+      "whole": {
+        "title": "Kogu äike",
+        "text": "Õhk tõuseb äikesesse. Vihm ja rahe kasvavad selles ja langevad. Õhk, mille nad kaasa tõmbavad, valgub mööda maapinda laiali. Radar mõõtis kaja; ülejäänu on hinnatud või joonistatud, nagu märgitud."
+      }
+    },
+    "refused": {
+      "title": "Selles äikeses ringkäiku pole",
+      "none": "Radari 3D-pilti sellest äikesest ei laaditud. Proovi hetke pärast uuesti.",
+      "weak": "See äike on ringkäiguks liiga nõrk: radar ei näita rahetuuma ega laskuva puhangu jaoks piisavalt tugevat vihma.",
+      "close": "Sulge"
+    },
+    "label": "Äikese ringkäik"
   }
 }

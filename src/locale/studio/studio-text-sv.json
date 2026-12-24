@@ -707,5 +707,75 @@
     "licences_loading": "Laddar listan…",
     "licences_failed": "Listan kunde inte laddas. Den finns på sidan med juridisk information.",
     "licences_all": "Juridisk information, datakällor och programvara med öppen källkod"
+  },
+  "tour": {
+    "studio_open": "Åskvädersrundtur",
+    "studio_title": "En guidad rundtur inuti det kraftigaste åskvädret i bild",
+    "studio_none": "Inget åskväder i bild att visa runt i. Flytta kartan till ett.",
+    "loading": "Läser av åskvädret…",
+    "stop_of": "Stopp {n} av {of}",
+    "play": "Spela upp",
+    "pause": "Pausa",
+    "again": "Spela igen",
+    "next": "Nästa stopp",
+    "previous": "Föregående stopp",
+    "exit": "Avsluta rundturen",
+    "keys": "Mellanslag: spela upp eller pausa. Piltangenter: byt stopp. Esc: avsluta rundturen.",
+    "manner": {
+      "measured": "Uppmätt av radarn",
+      "estimated": "Uppskattat från regnet som radarn mätte",
+      "illustrated": "Illustration, inte uppmätt"
+    },
+    "tag": {
+      "measured": "uppmätt",
+      "estimated": "uppskattat",
+      "illustrated": "illustration"
+    },
+    "name": {
+      "hail": "Hagelkärna",
+      "updraft": "Uppvind",
+      "downburst": "Fallby",
+      "front": "Byfront"
+    },
+    "value": {
+      "downburst": "{kmh} km/h nedåt",
+      "front": "byar {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Åskvädret",
+        "text": "Ett åskväder som når {km} km upp, så som radarn såg det. Färgerna visar ekots styrka, från lätt regn i kanten till {dbz} dBZ i kärnan. Höjderna är tecknade 1,5 gånger större än i verkligheten."
+      },
+      "hail": {
+        "text": "Åskvädret, uppskuret. Inuti finns ett eko på upp till {dbz} dBZ, {low} till {high} km upp. Ett så starkt eko så högt upp är ofta hagel.",
+        "text_flag_too": "Åskvädret, uppskuret. Inuti finns ett eko på upp till {dbz} dBZ, {low} till {high} km upp. Ett så starkt eko så högt upp är ofta hagel, och radarnätets hageldetektering markerar också det här åskvädret.",
+        "text_flag_only": "Åskvädret, uppskuret. Radarnätets hageldetektering markerar det här åskvädret. Det starkaste ekot på höjden är {dbz} dBZ, {km} km upp.",
+        "title": "Hagelkärna"
+      },
+      "updraft": {
+        "text_overhang": "Här stiger varm luft och ger åskvädret näring. Radarn ser regn och hagel, inte luften, så det här är en illustration. Den är tecknad där ett starkt eko hänger över ett svagare: regn och hagel som hålls uppe av stigande luft innan de faller.",
+        "text_top": "Här stiger varm luft och ger åskvädret näring. Radarn ser regn och hagel, inte luften, så det här är en illustration. Den är tecknad under åskvädrets högsta topp, där den stigande luften nådde längst.",
+        "title": "Uppvind"
+      },
+      "downburst": {
+        "text": "Kraftigt regn drar luften med sig nedåt. Utifrån tyngden av regnet som radarn mätte här uppskattas luften falla med omkring {kmh} km/h. Radarn har inte mätt den här vinden: det är en modells uppskattning.",
+        "title": "Fallby"
+      },
+      "front": {
+        "text": "Vid marken breder den fallande luften ut sig under åskvädret. Dess främre kant, byfronten, uppskattas ligga omkring {km} km utanför det kraftiga regnet, med byar på omkring {kmh} km/h bakom sig.",
+        "title": "Byfront"
+      },
+      "whole": {
+        "title": "Hela åskvädret",
+        "text": "Luft stiger upp i åskvädret. Regn och hagel växer i det och faller. Luften de drar med sig breder ut sig längs marken. Radarn mätte ekot; resten är uppskattat eller tecknat, som det står."
+      }
+    },
+    "refused": {
+      "title": "Ingen rundtur i det här åskvädret",
+      "none": "Radarns 3D-bild av åskvädret laddades inte. Försök igen om en stund.",
+      "weak": "Åskvädret är för svagt för en rundtur: radarn visar ingen hagelkärna och inget regn som är kraftigt nog för en fallby.",
+      "close": "Stäng"
+    },
+    "label": "Åskvädersrundtur"
   }
 }

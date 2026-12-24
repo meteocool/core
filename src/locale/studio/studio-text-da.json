@@ -707,5 +707,75 @@
     "licences_loading": "Indlæser listen…",
     "licences_failed": "Listen kunne ikke indlæses. Den findes på kolofonsiden.",
     "licences_all": "Kolofon, datakilder og open source-software"
+  },
+  "tour": {
+    "studio_open": "Rundtur i uvejret",
+    "studio_title": "En guidet rundtur inde i det kraftigste uvejr på skærmen",
+    "studio_none": "Der er intet uvejr at vise rundt i. Flyt kortet hen til et.",
+    "loading": "Aflæser uvejret…",
+    "stop_of": "Stop {n} af {of}",
+    "play": "Afspil",
+    "pause": "Pause",
+    "again": "Afspil igen",
+    "next": "Næste stop",
+    "previous": "Forrige stop",
+    "exit": "Afslut rundturen",
+    "keys": "Mellemrum: afspil eller pause. Piletaster: skift stop. Esc: afslut rundturen.",
+    "manner": {
+      "measured": "Målt af radaren",
+      "estimated": "Anslået ud fra den regn, radaren målte",
+      "illustrated": "Illustration, ikke målt"
+    },
+    "tag": {
+      "measured": "målt",
+      "estimated": "anslået",
+      "illustrated": "illustration"
+    },
+    "name": {
+      "hail": "Haglkerne",
+      "updraft": "Opvind",
+      "downburst": "Downburst",
+      "front": "Vindstødsfront"
+    },
+    "value": {
+      "downburst": "{kmh} km/t nedad",
+      "front": "vindstød {kmh} km/t"
+    },
+    "stop": {
+      "storm": {
+        "title": "Uvejret",
+        "text": "Et tordenvejr, der når {km} km op, som radaren så det. Farverne viser ekkoets styrke, fra let regn i kanten til {dbz} dBZ i kernen. Højderne er tegnet 1,5 gange større end i virkeligheden."
+      },
+      "hail": {
+        "text": "Uvejret, skåret op. Inde i det er der et ekko på op til {dbz} dBZ, {low} til {high} km oppe. Så kraftigt et ekko så højt oppe er ofte hagl.",
+        "text_flag_too": "Uvejret, skåret op. Inde i det er der et ekko på op til {dbz} dBZ, {low} til {high} km oppe. Så kraftigt et ekko så højt oppe er ofte hagl, og radarnettets haglregistrering markerer også dette uvejr.",
+        "text_flag_only": "Uvejret, skåret op. Radarnettets haglregistrering markerer dette uvejr. Det kraftigste ekko i højden er {dbz} dBZ, {km} km oppe.",
+        "title": "Haglkerne"
+      },
+      "updraft": {
+        "text_overhang": "Her stiger varm luft op og giver uvejret næring. Radaren ser regn og hagl, ikke luften, så dette er en illustration. Den er tegnet, hvor et kraftigt ekko hænger over et svagere: regn og hagl, der holdes oppe af stigende luft, før de falder.",
+        "text_top": "Her stiger varm luft op og giver uvejret næring. Radaren ser regn og hagl, ikke luften, så dette er en illustration. Den er tegnet under uvejrets højeste top, hvor den stigende luft nåede længst op.",
+        "title": "Opvind"
+      },
+      "downburst": {
+        "text": "Kraftig regn trækker luften med ned. Ud fra vægten af den regn, radaren målte her, anslås luften at falde med omkring {kmh} km/t. Radaren har ikke målt denne vind: det er en models skøn.",
+        "title": "Downburst"
+      },
+      "front": {
+        "text": "Ved jorden breder den faldende luft sig ud under uvejret. Dens forreste kant, vindstødsfronten, anslås at ligge omkring {km} km uden for den kraftige regn, med vindstød på omkring {kmh} km/t bag sig.",
+        "title": "Vindstødsfront"
+      },
+      "whole": {
+        "title": "Hele uvejret",
+        "text": "Luft stiger op i uvejret. Regn og hagl vokser i det og falder. Luften, de trækker med ned, breder sig langs jorden. Radaren målte ekkoet; resten er anslået eller tegnet, som angivet."
+      }
+    },
+    "refused": {
+      "title": "Ingen rundtur i dette uvejr",
+      "none": "Radarens 3D-billede af uvejret blev ikke hentet. Prøv igen om lidt.",
+      "weak": "Uvejret er for svagt til en rundtur: radaren viser ingen haglkerne og ingen regn, der er kraftig nok til en downburst.",
+      "close": "Luk"
+    },
+    "label": "Rundtur i uvejret"
   }
 }

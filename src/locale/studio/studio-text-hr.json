@@ -707,5 +707,75 @@
     "licences_loading": "Učitavam popis…",
     "licences_failed": "Popis se nije mogao učitati. Nalazi se na stranici impresuma.",
     "licences_all": "Impresum, izvori podataka i softver otvorenog koda"
+  },
+  "tour": {
+    "studio_open": "Obilazak oluje",
+    "studio_title": "Vođeni obilazak unutrašnjosti najjače oluje u prikazu",
+    "studio_none": "U prikazu nema oluje za obilazak. Pomakni kartu do neke.",
+    "loading": "Očitavanje oluje…",
+    "stop_of": "Stanica {n} od {of}",
+    "play": "Reproduciraj",
+    "pause": "Pauza",
+    "again": "Reproduciraj ponovno",
+    "next": "Sljedeća stanica",
+    "previous": "Prethodna stanica",
+    "exit": "Završi obilazak",
+    "keys": "Razmaknica: reprodukcija ili pauza. Strelice: promjena stanice. Esc: kraj obilaska.",
+    "manner": {
+      "measured": "Izmjereno radarom",
+      "estimated": "Procijenjeno iz kiše koju je izmjerio radar",
+      "illustrated": "Ilustracija, nije izmjereno"
+    },
+    "tag": {
+      "measured": "izmjereno",
+      "estimated": "procijenjeno",
+      "illustrated": "ilustracija"
+    },
+    "name": {
+      "hail": "Jezgra tuče",
+      "updraft": "Uzlazna struja",
+      "downburst": "Downburst",
+      "front": "Fronta udara vjetra"
+    },
+    "value": {
+      "downburst": "{kmh} km/h prema dolje",
+      "front": "udari {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Oluja",
+        "text": "Grmljavinska oluja visoka {km} km, kako ju je vidio radar. Boje pokazuju jačinu odjeka, od slabe kiše na rubu do {dbz} dBZ u jezgri. Visine su nacrtane 1,5 puta veće nego u stvarnosti."
+      },
+      "hail": {
+        "text": "Oluja u presjeku. U njezinoj je unutrašnjosti odjek do {dbz} dBZ, na visini od {low} do {high} km. Tako jak odjek tako visoko često je tuča.",
+        "text_flag_too": "Oluja u presjeku. U njezinoj je unutrašnjosti odjek do {dbz} dBZ, na visini od {low} do {high} km. Tako jak odjek tako visoko često je tuča, a ovu oluju označava i prepoznavanje tuče radarske mreže.",
+        "text_flag_only": "Oluja u presjeku. Prepoznavanje tuče radarske mreže označava ovu oluju. Njezin najjači odjek u visini iznosi {dbz} dBZ, na {km} km.",
+        "title": "Jezgra tuče"
+      },
+      "updraft": {
+        "text_overhang": "Ovdje se diže topli zrak i hrani oluju. Radar vidi kišu i tuču, a ne zrak, pa je ovo ilustracija. Nacrtana je ondje gdje jak odjek visi iznad slabijeg: kiša i tuča koje zrak u usponu drži gore prije nego što padnu.",
+        "text_top": "Ovdje se diže topli zrak i hrani oluju. Radar vidi kišu i tuču, a ne zrak, pa je ovo ilustracija. Nacrtana je ispod najvišeg vrha oluje, gdje je zrak dospio najviše.",
+        "title": "Uzlazna struja"
+      },
+      "downburst": {
+        "text": "Jaka kiša povlači zrak prema dolje. Prema težini kiše koju je radar ovdje izmjerio, procjenjuje se da zrak pada oko {kmh} km/h. Radar nije izmjerio ovaj vjetar: to je procjena modela.",
+        "title": "Downburst"
+      },
+      "front": {
+        "text": "Pri tlu se zrak koji pada širi ispod oluje. Njegov prednji rub, fronta udara vjetra, prema procjeni je oko {km} km izvan jake kiše, a iza njega udari dosežu oko {kmh} km/h.",
+        "title": "Fronta udara vjetra"
+      },
+      "whole": {
+        "title": "Cijela oluja",
+        "text": "Zrak se diže u oluju. U njoj rastu kiša i tuča, pa padaju. Zrak koji povlače širi se pri tlu. Radar je izmjerio odjek; ostalo je procijenjeno ili nacrtano, kako je označeno."
+      }
+    },
+    "refused": {
+      "title": "Nema obilaska ove oluje",
+      "none": "Radarska 3D slika ove oluje nije se učitala. Pokušaj ponovno za koji trenutak.",
+      "weak": "Ova je oluja preslaba za obilazak: radar u njoj ne pokazuje jezgru tuče ni kišu dovoljno jaku za downburst.",
+      "close": "Zatvori"
+    },
+    "label": "Obilazak oluje"
   }
 }

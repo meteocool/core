@@ -707,5 +707,75 @@
     "licences_loading": "Načítava sa zoznam…",
     "licences_failed": "Zoznam sa nepodarilo načítať. Nájdeš ho na stránke s impressom.",
     "licences_all": "Impressum, zdroje údajov a open source softvér"
+  },
+  "tour": {
+    "studio_open": "Prehliadka búrky",
+    "studio_title": "Prehliadka vnútra najsilnejšej búrky v zábere",
+    "studio_none": "V zábere nie je žiadna búrka na prehliadku. Presuň mapu k nejakej.",
+    "loading": "Načítava sa búrka…",
+    "stop_of": "Zastávka {n} z {of}",
+    "play": "Prehrať",
+    "pause": "Pozastaviť",
+    "again": "Prehrať znova",
+    "next": "Ďalšia zastávka",
+    "previous": "Predchádzajúca zastávka",
+    "exit": "Ukončiť prehliadku",
+    "keys": "Medzerník: prehrať alebo pozastaviť. Šípky: zmeniť zastávku. Esc: ukončiť prehliadku.",
+    "manner": {
+      "measured": "Zmerané radarom",
+      "estimated": "Odhad z dažďa zmeraného radarom",
+      "illustrated": "Ilustrácia, nemerané"
+    },
+    "tag": {
+      "measured": "zmerané",
+      "estimated": "odhad",
+      "illustrated": "ilustrácia"
+    },
+    "name": {
+      "hail": "Jadro s krúpami",
+      "updraft": "Výstupný prúd",
+      "downburst": "Downburst",
+      "front": "Gust fronta"
+    },
+    "value": {
+      "downburst": "{kmh} km/h nadol",
+      "front": "nárazy {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Búrka",
+        "text": "Búrka siahajúca do výšky {km} km, ako ju videl radar. Farby ukazujú silu odrazu, od slabého dažďa na okraji po {dbz} dBZ v jadre. Výšky sú nakreslené 1,5-krát väčšie než v skutočnosti."
+      },
+      "hail": {
+        "text": "Búrka v reze. V jej vnútri je odraz až {dbz} dBZ, vo výške {low} až {high} km. Taký silný odraz tak vysoko sú často krúpy.",
+        "text_flag_too": "Búrka v reze. V jej vnútri je odraz až {dbz} dBZ, vo výške {low} až {high} km. Taký silný odraz tak vysoko sú často krúpy a túto búrku označuje aj detekcia krúp radarovej siete.",
+        "text_flag_only": "Búrka v reze. Detekcia krúp radarovej siete túto búrku označuje. Jej najsilnejší odraz vo výške má {dbz} dBZ, {km} km vysoko.",
+        "title": "Jadro s krúpami"
+      },
+      "updraft": {
+        "text_overhang": "Tu stúpa teplý vzduch a živí búrku. Radar vidí dážď a krúpy, nie vzduch, takže je to ilustrácia. Je nakreslená tam, kde silný odraz visí nad slabším: dážď a krúpy, ktoré stúpajúci vzduch drží hore, kým nespadnú.",
+        "text_top": "Tu stúpa teplý vzduch a živí búrku. Radar vidí dážď a krúpy, nie vzduch, takže je to ilustrácia. Je nakreslená pod najvyšším vrcholom búrky, kam stúpajúci vzduch dosiahol najvyššie.",
+        "title": "Výstupný prúd"
+      },
+      "downburst": {
+        "text": "Silný dážď strháva vzduch nadol. Podľa hmotnosti dažďa, ktorý tu radar zmeral, padá vzduch odhadom asi {kmh} km/h. Radar tento vietor nemeral: je to odhad modelu.",
+        "title": "Downburst"
+      },
+      "front": {
+        "text": "Pri zemi sa padajúci vzduch pod búrkou rozlieva. Jeho čelo, gust fronta, je odhadom asi {km} km za okrajom silného dažďa a za ním sú nárazy asi {kmh} km/h.",
+        "title": "Gust fronta"
+      },
+      "whole": {
+        "title": "Celá búrka",
+        "text": "Vzduch stúpa do búrky. Rastú v nej dažďové kvapky a krúpy a padajú. Vzduch, ktorý strhávajú, sa rozlieva pri zemi. Radar zmeral odraz; zvyšok je odhadnutý alebo nakreslený, ako je vyznačené."
+      }
+    },
+    "refused": {
+      "title": "Túto búrku nemožno prezrieť",
+      "none": "3D snímka tejto búrky sa nenačítala. Skús to o chvíľu znova.",
+      "weak": "Táto búrka je na prehliadku príliš slabá: radar v nej neukazuje jadro s krúpami ani dážď dosť silný na downburst.",
+      "close": "Zavrieť"
+    },
+    "label": "Prehliadka búrky"
   }
 }

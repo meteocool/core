@@ -707,5 +707,75 @@
     "licences_loading": "Cargando la lista…",
     "licences_failed": "No se ha podido cargar la lista. Está en la página del aviso legal.",
     "licences_all": "Aviso legal, fuentes de datos y software de código abierto"
+  },
+  "tour": {
+    "studio_open": "Recorrido por la tormenta",
+    "studio_title": "Un recorrido guiado por dentro de la tormenta más fuerte a la vista",
+    "studio_none": "No hay ninguna tormenta a la vista. Mueve el mapa hasta una.",
+    "loading": "Leyendo la tormenta…",
+    "stop_of": "Parada {n} de {of}",
+    "play": "Reproducir",
+    "pause": "Pausa",
+    "again": "Reproducir de nuevo",
+    "next": "Parada siguiente",
+    "previous": "Parada anterior",
+    "exit": "Terminar el recorrido",
+    "keys": "Espacio: reproducir o pausar. Flechas: cambiar de parada. Esc: terminar el recorrido.",
+    "manner": {
+      "measured": "Medido por el radar",
+      "estimated": "Estimado a partir de la lluvia medida por el radar",
+      "illustrated": "Ilustración, no medido"
+    },
+    "tag": {
+      "measured": "medido",
+      "estimated": "estimado",
+      "illustrated": "ilustración"
+    },
+    "name": {
+      "hail": "Núcleo de granizo",
+      "updraft": "Corriente ascendente",
+      "downburst": "Reventón",
+      "front": "Frente de ráfagas"
+    },
+    "value": {
+      "downburst": "{kmh} km/h hacia abajo",
+      "front": "rachas {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "La tormenta",
+        "text": "Una tormenta que llega a {km} km de altura, tal como la vio el radar. Los colores muestran la fuerza de su eco, desde lluvia débil en el borde hasta {dbz} dBZ en el núcleo. Las alturas se dibujan 1,5 veces mayores que en la realidad."
+      },
+      "hail": {
+        "text": "La tormenta, abierta por un corte. En su centro hay un eco de hasta {dbz} dBZ, entre {low} y {high} km de altura. Un eco tan fuerte, tan alto, suele ser granizo.",
+        "text_flag_too": "La tormenta, abierta por un corte. En su centro hay un eco de hasta {dbz} dBZ, entre {low} y {high} km de altura. Un eco tan fuerte, tan alto, suele ser granizo, y la detección de granizo de la red de radares también marca esta tormenta.",
+        "text_flag_only": "La tormenta, abierta por un corte. La detección de granizo de la red de radares marca esta tormenta. Su eco más fuerte en altura es de {dbz} dBZ, a {km} km.",
+        "title": "Núcleo de granizo"
+      },
+      "updraft": {
+        "text_overhang": "Aquí el aire cálido sube y alimenta la tormenta. El radar ve la lluvia y el granizo, no el aire, así que esto es una ilustración. Está dibujada donde un eco fuerte cuelga sobre otro más débil: lluvia y granizo sostenidos por el aire que sube, antes de caer.",
+        "text_top": "Aquí el aire cálido sube y alimenta la tormenta. El radar ve la lluvia y el granizo, no el aire, así que esto es una ilustración. Está dibujada bajo la cima más alta de la tormenta, donde el aire llegó más arriba.",
+        "title": "Corriente ascendente"
+      },
+      "downburst": {
+        "text": "La lluvia fuerte arrastra el aire hacia abajo. Por el peso de la lluvia que midió aquí el radar, se estima que el aire cae a unos {kmh} km/h. El radar no midió este viento: es la estimación de un modelo.",
+        "title": "Reventón"
+      },
+      "front": {
+        "text": "En el suelo, el aire que cae se extiende bajo la tormenta. Su borde delantero, el frente de ráfagas, se estima a unos {km} km más allá de la lluvia fuerte, con rachas de unos {kmh} km/h detrás.",
+        "title": "Frente de ráfagas"
+      },
+      "whole": {
+        "title": "La tormenta entera",
+        "text": "El aire sube a la tormenta. En ella crecen la lluvia y el granizo, y caen. El aire que arrastran se extiende por el suelo. El radar midió el eco; el resto está estimado o dibujado, como se indica."
+      }
+    },
+    "refused": {
+      "title": "Sin recorrido por esta tormenta",
+      "none": "La imagen 3D de esta tormenta no se ha cargado. Inténtalo de nuevo en un momento.",
+      "weak": "Esta tormenta es demasiado débil para un recorrido: el radar no muestra núcleo de granizo ni lluvia lo bastante fuerte para un reventón.",
+      "close": "Cerrar"
+    },
+    "label": "Recorrido por la tormenta"
   }
 }

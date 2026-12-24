@@ -707,5 +707,75 @@
     "licences_loading": "Wczytywanie listy…",
     "licences_failed": "Nie udało się wczytać listy. Znajdziesz ją w nocie prawnej.",
     "licences_all": "Nota prawna, źródła danych i oprogramowanie open source"
+  },
+  "tour": {
+    "studio_open": "Zwiedzanie burzy",
+    "studio_title": "Oprowadzanie po wnętrzu najsilniejszej widocznej burzy",
+    "studio_none": "Nie widać burzy do zwiedzania. Przesuń mapę do jakiejś.",
+    "loading": "Odczytywanie burzy…",
+    "stop_of": "Przystanek {n} z {of}",
+    "play": "Odtwórz",
+    "pause": "Wstrzymaj",
+    "again": "Odtwórz ponownie",
+    "next": "Następny przystanek",
+    "previous": "Poprzedni przystanek",
+    "exit": "Zakończ zwiedzanie",
+    "keys": "Spacja: odtwórz lub wstrzymaj. Strzałki: zmień przystanek. Esc: zakończ zwiedzanie.",
+    "manner": {
+      "measured": "Zmierzone przez radar",
+      "estimated": "Oszacowane na podstawie deszczu zmierzonego przez radar",
+      "illustrated": "Ilustracja, nie pomiar"
+    },
+    "tag": {
+      "measured": "zmierzone",
+      "estimated": "oszacowane",
+      "illustrated": "ilustracja"
+    },
+    "name": {
+      "hail": "Rdzeń gradowy",
+      "updraft": "Prąd wstępujący",
+      "downburst": "Downburst",
+      "front": "Front szkwałowy"
+    },
+    "value": {
+      "downburst": "{kmh} km/h w dół",
+      "front": "porywy {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Burza",
+        "text": "Burza sięgająca {km} km, tak jak widział ją radar. Kolory pokazują siłę echa, od słabego deszczu na skraju do {dbz} dBZ w rdzeniu. Wysokości są narysowane 1,5 raza większe niż w rzeczywistości."
+      },
+      "hail": {
+        "text": "Burza w przekroju. W jej wnętrzu jest echo do {dbz} dBZ, na wysokości od {low} do {high} km. Tak silne echo tak wysoko to często grad.",
+        "text_flag_too": "Burza w przekroju. W jej wnętrzu jest echo do {dbz} dBZ, na wysokości od {low} do {high} km. Tak silne echo tak wysoko to często grad, a wykrywanie gradu sieci radarowej też oznacza tę burzę.",
+        "text_flag_only": "Burza w przekroju. Wykrywanie gradu sieci radarowej oznacza tę burzę. Jej najsilniejsze echo w górze ma {dbz} dBZ, na wysokości {km} km.",
+        "title": "Rdzeń gradowy"
+      },
+      "updraft": {
+        "text_overhang": "Tu wznosi się ciepłe powietrze i zasila burzę. Radar widzi deszcz i grad, a nie powietrze, więc to ilustracja. Jest narysowana tam, gdzie silne echo wisi nad słabszym: to deszcz i grad podtrzymywane przez wznoszące się powietrze, zanim spadną.",
+        "text_top": "Tu wznosi się ciepłe powietrze i zasila burzę. Radar widzi deszcz i grad, a nie powietrze, więc to ilustracja. Jest narysowana pod najwyższym szczytem burzy, gdzie powietrze wzniosło się najwyżej.",
+        "title": "Prąd wstępujący"
+      },
+      "downburst": {
+        "text": "Ulewny deszcz ciągnie powietrze w dół. Z ciężaru deszczu zmierzonego tu przez radar wynika, że powietrze opada z prędkością szacowaną na około {kmh} km/h. Radar nie zmierzył tego wiatru: to oszacowanie modelu.",
+        "title": "Downburst"
+      },
+      "front": {
+        "text": "Przy ziemi opadające powietrze rozpływa się pod burzą. Jego przednia krawędź, front szkwałowy, leży według szacunku około {km} km poza ulewnym deszczem, a za nią porywy sięgają około {kmh} km/h.",
+        "title": "Front szkwałowy"
+      },
+      "whole": {
+        "title": "Cała burza",
+        "text": "Powietrze wznosi się do burzy. Rosną w niej krople deszczu i grad, po czym spadają. Powietrze, które ciągną za sobą, rozpływa się przy ziemi. Radar zmierzył echo; reszta jest oszacowana lub narysowana, jak zaznaczono."
+      }
+    },
+    "refused": {
+      "title": "Tej burzy nie można zwiedzić",
+      "none": "Obraz 3D tej burzy się nie wczytał. Spróbuj ponownie za chwilę.",
+      "weak": "Ta burza jest za słaba na zwiedzanie: radar nie pokazuje w niej rdzenia gradowego ani deszczu dość silnego na downburst.",
+      "close": "Zamknij"
+    },
+    "label": "Zwiedzanie burzy"
   }
 }

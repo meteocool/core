@@ -707,5 +707,75 @@
     "licences_loading": "Ladataan luetteloa…",
     "licences_failed": "Luetteloa ei voitu ladata. Se on julkaisutiedoissa.",
     "licences_all": "Julkaisutiedot, tietolähteet ja avoimen lähdekoodin ohjelmistot"
+  },
+  "tour": {
+    "studio_open": "Ukkoskierros",
+    "studio_title": "Opastettu kierros näkyvissä olevan voimakkaimman ukkosen sisällä",
+    "studio_none": "Näkyvissä ei ole ukkosta kierrosta varten. Siirrä kartta ukkosen kohdalle.",
+    "loading": "Luetaan ukkosta…",
+    "stop_of": "Pysähdys {n}/{of}",
+    "play": "Toista",
+    "pause": "Keskeytä",
+    "again": "Toista uudelleen",
+    "next": "Seuraava pysähdys",
+    "previous": "Edellinen pysähdys",
+    "exit": "Lopeta kierros",
+    "keys": "Välilyönti: toista tai keskeytä. Nuolinäppäimet: vaihda pysähdystä. Esc: lopeta kierros.",
+    "manner": {
+      "measured": "Tutkan mittaama",
+      "estimated": "Arvioitu tutkan mittaamasta sateesta",
+      "illustrated": "Havainnekuva, ei mitattu"
+    },
+    "tag": {
+      "measured": "mitattu",
+      "estimated": "arvioitu",
+      "illustrated": "havainnekuva"
+    },
+    "name": {
+      "hail": "Raeydin",
+      "updraft": "Nousuvirtaus",
+      "downburst": "Syöksyvirtaus",
+      "front": "Puuskarintama"
+    },
+    "value": {
+      "downburst": "{kmh} km/h alaspäin",
+      "front": "puuskat {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Ukkonen",
+        "text": "Ukkonen, joka ulottuu {km} km:n korkeuteen, sellaisena kuin tutka sen näki. Värit kertovat kaiun voimakkuuden, reunan heikosta sateesta ytimen {dbz} dBZ:iin. Korkeudet on piirretty 1,5-kertaisina todellisiin nähden."
+      },
+      "hail": {
+        "text": "Ukkonen avattuna. Sen sisällä on jopa {dbz} dBZ:n kaiku {low}–{high} km:n korkeudessa. Näin voimakas kaiku näin korkealla on usein rakeita.",
+        "text_flag_too": "Ukkonen avattuna. Sen sisällä on jopa {dbz} dBZ:n kaiku {low}–{high} km:n korkeudessa. Näin voimakas kaiku näin korkealla on usein rakeita, ja myös tutkaverkon raetunnistus merkitsee tämän ukkosen.",
+        "text_flag_only": "Ukkonen avattuna. Tutkaverkon raetunnistus merkitsee tämän ukkosen. Sen voimakkain kaiku ylhäällä on {dbz} dBZ, {km} km:n korkeudessa.",
+        "title": "Raeydin"
+      },
+      "updraft": {
+        "text_overhang": "Lämmin ilma nousee tässä ja ruokkii ukkosta. Tutka näkee sateen ja rakeet, ei ilmaa, joten tämä on havainnekuva. Se on piirretty kohtaan, jossa voimakas kaiku on heikomman yllä: nouseva ilma kannattelee sadetta ja rakeita ennen kuin ne putoavat.",
+        "text_top": "Lämmin ilma nousee tässä ja ruokkii ukkosta. Tutka näkee sateen ja rakeet, ei ilmaa, joten tämä on havainnekuva. Se on piirretty ukkosen korkeimman huipun alle, missä nouseva ilma ylsi korkeimmalle.",
+        "title": "Nousuvirtaus"
+      },
+      "downburst": {
+        "text": "Rankka sade vetää ilmaa mukanaan alas. Tutkan tässä mittaaman sateen painosta arvioidaan, että ilma putoaa noin {kmh} km/h. Tutka ei mitannut tätä tuulta: se on mallin arvio.",
+        "title": "Syöksyvirtaus"
+      },
+      "front": {
+        "text": "Maanpinnalla putoava ilma leviää ukkosen alla. Sen etureuna, puuskarintama, on arviolta noin {km} km rankan sateen ulkopuolella, ja sen takana puuskat ovat noin {kmh} km/h.",
+        "title": "Puuskarintama"
+      },
+      "whole": {
+        "title": "Koko ukkonen",
+        "text": "Ilma nousee ukkoseen. Sade ja rakeet kasvavat siinä ja putoavat. Niiden mukanaan vetämä ilma leviää maata pitkin. Tutka mittasi kaiun; muu on arvioitu tai piirretty, kuten merkitty."
+      }
+    },
+    "refused": {
+      "title": "Tästä ukkosesta ei ole kierrosta",
+      "none": "Tutkan 3D-kuva tästä ukkosesta ei latautunut. Yritä hetken päästä uudelleen.",
+      "weak": "Tämä ukkonen on liian heikko kierrokseen: tutka ei näytä raeydintä eikä syöksyvirtaukseen riittävän rankkaa sadetta.",
+      "close": "Sulje"
+    },
+    "label": "Ukkoskierros"
   }
 }

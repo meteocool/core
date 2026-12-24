@@ -199,8 +199,6 @@
       "share_title": "Share a link that opens this scene in Studio"
     },
     "tour": {
-      "open": "Tour this storm",
-      "open_title": "A guided tour inside this storm: its hail core, updraft, downburst and gust front",
       "studio_open": "Storm tour",
       "studio_title": "A guided tour inside the strongest storm in view",
       "studio_none": "No storm in view to tour. Move the map to one.",
@@ -1235,6 +1233,8 @@
     "model_at": "at {time}",
     "model_aria": "Three-dimensional model of the storm cell's reflectivity structure",
     "open_3d": "Open on the 3D map",
+    "tour": "Tour this storm",
+    "tour_title": "A guided tour inside this storm: its hail core, updraft, downburst and gust front",
     "fact": {
       "observed": "Observed",
       "radar": "Radar",

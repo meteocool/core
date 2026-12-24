@@ -707,5 +707,75 @@
     "licences_loading": "Liste wird geladen…",
     "licences_failed": "Die Liste konnte nicht geladen werden. Sie steht auf der Impressumsseite.",
     "licences_all": "Impressum, Datenquellen und Open-Source-Software"
+  },
+  "tour": {
+    "studio_open": "Gewitter-Rundgang",
+    "studio_title": "Ein geführter Rundgang durch das stärkste Gewitter im Bild",
+    "studio_none": "Kein Gewitter für einen Rundgang im Bild. Verschiebe die Karte zu einem.",
+    "loading": "Gewitter wird ausgelesen…",
+    "stop_of": "Station {n} von {of}",
+    "play": "Abspielen",
+    "pause": "Pause",
+    "again": "Noch einmal abspielen",
+    "next": "Nächste Station",
+    "previous": "Vorherige Station",
+    "exit": "Rundgang beenden",
+    "keys": "Leertaste: abspielen oder anhalten. Pfeiltasten: Station wechseln. Esc: Rundgang beenden.",
+    "manner": {
+      "measured": "Vom Radar gemessen",
+      "estimated": "Geschätzt aus dem gemessenen Regen",
+      "illustrated": "Illustration, nicht gemessen"
+    },
+    "tag": {
+      "measured": "gemessen",
+      "estimated": "geschätzt",
+      "illustrated": "Illustration"
+    },
+    "name": {
+      "hail": "Hagelkern",
+      "updraft": "Aufwind",
+      "downburst": "Fallböe",
+      "front": "Böenfront"
+    },
+    "value": {
+      "downburst": "{kmh} km/h abwärts",
+      "front": "Böen {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Das Gewitter",
+        "text": "Ein Gewitter, das {km} km hoch reicht, wie das Radar es sah. Die Farben zeigen die Stärke des Echos, von leichtem Regen am Rand bis {dbz} dBZ im Kern. Höhen sind 1,5-mal so hoch gezeichnet wie in Wirklichkeit."
+      },
+      "hail": {
+        "text": "Das Gewitter, aufgeschnitten. In seinem Innern liegt ein Echo von bis zu {dbz} dBZ, in {low} bis {high} km Höhe. Ein so starkes Echo in dieser Höhe ist oft Hagel.",
+        "text_flag_too": "Das Gewitter, aufgeschnitten. In seinem Innern liegt ein Echo von bis zu {dbz} dBZ, in {low} bis {high} km Höhe. Ein so starkes Echo in dieser Höhe ist oft Hagel, und auch die Hagelerkennung des Radarnetzes markiert dieses Gewitter.",
+        "text_flag_only": "Das Gewitter, aufgeschnitten. Die Hagelerkennung des Radarnetzes markiert dieses Gewitter. Sein stärkstes Echo in der Höhe hat {dbz} dBZ, in {km} km Höhe.",
+        "title": "Hagelkern"
+      },
+      "updraft": {
+        "text_overhang": "Hier steigt warme Luft auf und nährt das Gewitter. Das Radar sieht Regen und Hagel, nicht die Luft. Deshalb ist das eine Illustration. Sie steht dort, wo ein starkes Echo über einem schwächeren hängt: Regen und Hagel, die von aufsteigender Luft gehalten werden, bevor sie fallen.",
+        "text_top": "Hier steigt warme Luft auf und nährt das Gewitter. Das Radar sieht Regen und Hagel, nicht die Luft. Deshalb ist das eine Illustration. Sie steht unter der höchsten Stelle des Gewitters, wo die aufsteigende Luft am weitesten kam.",
+        "title": "Aufwind"
+      },
+      "downburst": {
+        "text": "Starker Regen reißt die Luft mit nach unten. Aus dem Gewicht des hier gemessenen Regens ergibt sich, dass die Luft mit etwa {kmh} km/h fällt. Das Radar hat diesen Wind nicht gemessen: Es ist die Schätzung eines Modells.",
+        "title": "Fallböe"
+      },
+      "front": {
+        "text": "Am Boden breitet sich die fallende Luft unter dem Gewitter aus. Ihr vorderer Rand, die Böenfront, liegt geschätzt etwa {km} km außerhalb des starken Regens, mit Böen von etwa {kmh} km/h dahinter.",
+        "title": "Böenfront"
+      },
+      "whole": {
+        "title": "Das ganze Gewitter",
+        "text": "Luft steigt in das Gewitter auf. Darin wachsen Regen und Hagel und fallen. Die Luft, die sie mitreißen, breitet sich am Boden aus. Das Radar hat das Echo gemessen, der Rest ist geschätzt oder gezeichnet, wie angegeben."
+      }
+    },
+    "refused": {
+      "title": "Kein Rundgang durch dieses Gewitter",
+      "none": "Das 3D-Bild dieses Gewitters wurde nicht geladen. Versuche es gleich noch einmal.",
+      "weak": "Dieses Gewitter ist zu schwach für einen Rundgang: Das Radar zeigt keinen Hagelkern und keinen Regen, der stark genug für eine Fallböe ist.",
+      "close": "Schließen"
+    },
+    "label": "Gewitter-Rundgang"
   }
 }

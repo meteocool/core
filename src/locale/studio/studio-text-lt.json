@@ -707,5 +707,75 @@
     "licences_loading": "Įkeliamas sąrašas…",
     "licences_failed": "Nepavyko įkelti sąrašo. Jis yra rekvizitų puslapyje.",
     "licences_all": "Rekvizitai, duomenų šaltiniai ir atvirojo kodo programinė įranga"
+  },
+  "tour": {
+    "studio_open": "Audros apžvalga",
+    "studio_title": "Apžvalga stipriausios matomos audros viduje",
+    "studio_none": "Nėra matomos audros, kurią būtų galima apžiūrėti. Perkelk žemėlapį prie audros.",
+    "loading": "Skaitoma audra…",
+    "stop_of": "{n} stotelė iš {of}",
+    "play": "Leisti",
+    "pause": "Pauzė",
+    "again": "Leisti dar kartą",
+    "next": "Kita stotelė",
+    "previous": "Ankstesnė stotelė",
+    "exit": "Baigti apžvalgą",
+    "keys": "Tarpas: leisti arba pristabdyti. Rodyklės: keisti stotelę. Esc: baigti apžvalgą.",
+    "manner": {
+      "measured": "Išmatuota radaru",
+      "estimated": "Įvertinta pagal radaro išmatuotą lietų",
+      "illustrated": "Iliustracija, neišmatuota"
+    },
+    "tag": {
+      "measured": "išmatuota",
+      "estimated": "įvertinta",
+      "illustrated": "iliustracija"
+    },
+    "name": {
+      "hail": "Krušos branduolys",
+      "updraft": "Kylantis oro srautas",
+      "downburst": "Krintantis oro srautas",
+      "front": "Gūsių frontas"
+    },
+    "value": {
+      "downburst": "{kmh} km/h žemyn",
+      "front": "gūsiai {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Audra",
+        "text": "Audra, siekianti {km} km aukštį, tokia, kokią ją matė radaras. Spalvos rodo aido stiprumą: nuo silpno lietaus pakraštyje iki {dbz} dBZ branduolyje. Aukščiai nupiešti 1,5 karto didesni nei iš tikrųjų."
+      },
+      "hail": {
+        "text": "Perpjauta audra. Jos viduje yra iki {dbz} dBZ aidas, {low}–{high} km aukštyje. Toks stiprus aidas taip aukštai dažnai būna kruša.",
+        "text_flag_too": "Perpjauta audra. Jos viduje yra iki {dbz} dBZ aidas, {low}–{high} km aukštyje. Toks stiprus aidas taip aukštai dažnai būna kruša, be to, šią audrą pažymi ir radarų tinklo krušos aptikimas.",
+        "text_flag_only": "Perpjauta audra. Radarų tinklo krušos aptikimas pažymi šią audrą. Stipriausias jos aidas aukštai yra {dbz} dBZ, {km} km aukštyje.",
+        "title": "Krušos branduolys"
+      },
+      "updraft": {
+        "text_overhang": "Čia kyla šiltas oras ir maitina audrą. Radaras mato lietų ir krušą, o ne orą, todėl tai iliustracija. Ji nupiešta ten, kur stiprus aidas kabo virš silpnesnio: kylantis oras laiko lietų ir krušą, kol jie nukrinta.",
+        "text_top": "Čia kyla šiltas oras ir maitina audrą. Radaras mato lietų ir krušą, o ne orą, todėl tai iliustracija. Ji nupiešta po aukščiausia audros viršūne, kur kylantis oras pasiekė aukščiausiai.",
+        "title": "Kylantis oro srautas"
+      },
+      "downburst": {
+        "text": "Smarkus lietus traukia orą žemyn. Pagal čia radaro išmatuoto lietaus svorį spėjama, kad oras krinta maždaug {kmh} km/h greičiu. Radaras šio vėjo neišmatavo: tai modelio įvertis.",
+        "title": "Krintantis oro srautas"
+      },
+      "front": {
+        "text": "Prie žemės krintantis oras pasklinda po audra. Jo priekinis kraštas, gūsių frontas, spėjamas maždaug už {km} km nuo smarkaus lietaus, o už jo gūsiai siekia maždaug {kmh} km/h.",
+        "title": "Gūsių frontas"
+      },
+      "whole": {
+        "title": "Visa audra",
+        "text": "Oras kyla į audrą. Joje auga lietaus lašai ir kruša, tada krinta. Jų traukiamas oras pasklinda pažeme. Radaras išmatavo aidą; visa kita įvertinta arba nupiešta, kaip pažymėta."
+      }
+    },
+    "refused": {
+      "title": "Šios audros apžiūrėti negalima",
+      "none": "Radaro 3D vaizdas apie šią audrą neįsikėlė. Netrukus bandyk dar kartą.",
+      "weak": "Ši audra per silpna apžvalgai: radaras nerodo nei krušos branduolio, nei pakankamai smarkaus lietaus krintančiam oro srautui.",
+      "close": "Uždaryti"
+    },
+    "label": "Audros apžvalga"
   }
 }

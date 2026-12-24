@@ -707,5 +707,75 @@
     "licences_loading": "Caricamento dell’elenco…",
     "licences_failed": "Impossibile caricare l’elenco. Si trova nella pagina delle note legali.",
     "licences_all": "Note legali, fonti dei dati e software open source"
+  },
+  "tour": {
+    "studio_open": "Visita al temporale",
+    "studio_title": "Una visita guidata dentro il temporale più forte sullo schermo",
+    "studio_none": "Nessun temporale da visitare sullo schermo. Sposta la mappa su uno.",
+    "loading": "Lettura del temporale…",
+    "stop_of": "Tappa {n} di {of}",
+    "play": "Riproduci",
+    "pause": "Pausa",
+    "again": "Riproduci di nuovo",
+    "next": "Tappa successiva",
+    "previous": "Tappa precedente",
+    "exit": "Termina la visita",
+    "keys": "Spazio: riproduci o pausa. Frecce: cambia tappa. Esc: termina la visita.",
+    "manner": {
+      "measured": "Misurato dal radar",
+      "estimated": "Stimato dalla pioggia misurata dal radar",
+      "illustrated": "Illustrazione, non misurato"
+    },
+    "tag": {
+      "measured": "misurato",
+      "estimated": "stimato",
+      "illustrated": "illustrazione"
+    },
+    "name": {
+      "hail": "Nucleo di grandine",
+      "updraft": "Corrente ascensionale",
+      "downburst": "Downburst",
+      "front": "Fronte delle raffiche"
+    },
+    "value": {
+      "downburst": "{kmh} km/h verso il basso",
+      "front": "raffiche {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Il temporale",
+        "text": "Un temporale alto {km} km, come l’ha visto il radar. I colori indicano la forza dell’eco, dalla pioggia debole ai bordi fino a {dbz} dBZ nel nucleo. Le altezze sono disegnate 1,5 volte più grandi del vero."
+      },
+      "hail": {
+        "text": "Il temporale, aperto in sezione. Al centro c’è un’eco fino a {dbz} dBZ, tra {low} e {high} km di quota. Un’eco così forte, così in alto, è spesso grandine.",
+        "text_flag_too": "Il temporale, aperto in sezione. Al centro c’è un’eco fino a {dbz} dBZ, tra {low} e {high} km di quota. Un’eco così forte, così in alto, è spesso grandine, e anche il rilevamento della grandine della rete radar segnala questo temporale.",
+        "text_flag_only": "Il temporale, aperto in sezione. Il rilevamento della grandine della rete radar segnala questo temporale. La sua eco più forte in quota è di {dbz} dBZ, a {km} km.",
+        "title": "Nucleo di grandine"
+      },
+      "updraft": {
+        "text_overhang": "Qui l’aria calda sale e alimenta il temporale. Il radar vede pioggia e grandine, non l’aria: questa è quindi un’illustrazione. È disegnata dove un’eco forte sovrasta un’eco più debole: pioggia e grandine sostenute dall’aria che sale, prima di cadere.",
+        "text_top": "Qui l’aria calda sale e alimenta il temporale. Il radar vede pioggia e grandine, non l’aria: questa è quindi un’illustrazione. È disegnata sotto la cima più alta del temporale, dove l’aria è salita di più.",
+        "title": "Corrente ascensionale"
+      },
+      "downburst": {
+        "text": "La pioggia forte trascina l’aria verso il basso. Dal peso della pioggia misurata qui dal radar si stima che l’aria scenda a circa {kmh} km/h. Il radar non ha misurato questo vento: è la stima di un modello.",
+        "title": "Downburst"
+      },
+      "front": {
+        "text": "Al suolo l’aria che scende si allarga sotto il temporale. Il suo bordo avanzato, il fronte delle raffiche, è stimato a circa {km} km oltre la pioggia forte, con raffiche di circa {kmh} km/h alle spalle.",
+        "title": "Fronte delle raffiche"
+      },
+      "whole": {
+        "title": "Il temporale intero",
+        "text": "L’aria sale nel temporale. Pioggia e grandine vi crescono e cadono. L’aria che trascinano si allarga al suolo. Il radar ha misurato l’eco; il resto è stimato o disegnato, come indicato."
+      }
+    },
+    "refused": {
+      "title": "Nessuna visita per questo temporale",
+      "none": "L’immagine 3D di questo temporale non è stata caricata. Riprova tra un attimo.",
+      "weak": "Questo temporale è troppo debole per una visita: il radar non mostra né un nucleo di grandine né pioggia abbastanza forte per un downburst.",
+      "close": "Chiudi"
+    },
+    "label": "Visita al temporale"
   }
 }

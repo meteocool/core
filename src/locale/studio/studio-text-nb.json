@@ -707,5 +707,75 @@
     "licences_loading": "Laster listen…",
     "licences_failed": "Listen kunne ikke lastes. Den finnes på siden med juridisk informasjon.",
     "licences_all": "Juridisk informasjon, datakilder og åpen kildekode"
+  },
+  "tour": {
+    "studio_open": "Omvisning i tordenvær",
+    "studio_title": "En omvisning inne i det kraftigste tordenværet i bildet",
+    "studio_none": "Ingen tordenvær i bildet å vise rundt i. Flytt kartet til et.",
+    "loading": "Leser av tordenværet …",
+    "stop_of": "Stopp {n} av {of}",
+    "play": "Spill av",
+    "pause": "Pause",
+    "again": "Spill av på nytt",
+    "next": "Neste stopp",
+    "previous": "Forrige stopp",
+    "exit": "Avslutt omvisningen",
+    "keys": "Mellomrom: spill av eller pause. Piltaster: bytt stopp. Esc: avslutt omvisningen.",
+    "manner": {
+      "measured": "Målt av radaren",
+      "estimated": "Anslått ut fra regnet radaren målte",
+      "illustrated": "Illustrasjon, ikke målt"
+    },
+    "tag": {
+      "measured": "målt",
+      "estimated": "anslått",
+      "illustrated": "illustrasjon"
+    },
+    "name": {
+      "hail": "Haglkjerne",
+      "updraft": "Oppvind",
+      "downburst": "Downburst",
+      "front": "Vindkastfront"
+    },
+    "value": {
+      "downburst": "{kmh} km/t nedover",
+      "front": "vindkast {kmh} km/t"
+    },
+    "stop": {
+      "storm": {
+        "title": "Tordenværet",
+        "text": "Et tordenvær som når {km} km opp, slik radaren så det. Fargene viser styrken på ekkoet, fra lett regn i kanten til {dbz} dBZ i kjernen. Høydene er tegnet 1,5 ganger større enn i virkeligheten."
+      },
+      "hail": {
+        "text": "Tordenværet, skåret opp. Inni er det et ekko på opptil {dbz} dBZ, {low} til {high} km opp. Et så kraftig ekko så høyt oppe er ofte hagl.",
+        "text_flag_too": "Tordenværet, skåret opp. Inni er det et ekko på opptil {dbz} dBZ, {low} til {high} km opp. Et så kraftig ekko så høyt oppe er ofte hagl, og hagldeteksjonen i radarnettet markerer også dette tordenværet.",
+        "text_flag_only": "Tordenværet, skåret opp. Hagldeteksjonen i radarnettet markerer dette tordenværet. Det kraftigste ekkoet i høyden er {dbz} dBZ, {km} km opp.",
+        "title": "Haglkjerne"
+      },
+      "updraft": {
+        "text_overhang": "Her stiger varm luft og gir tordenværet næring. Radaren ser regn og hagl, ikke luften, så dette er en illustrasjon. Den er tegnet der et kraftig ekko henger over et svakere: regn og hagl som holdes oppe av stigende luft før de faller.",
+        "text_top": "Her stiger varm luft og gir tordenværet næring. Radaren ser regn og hagl, ikke luften, så dette er en illustrasjon. Den er tegnet under den høyeste toppen i tordenværet, der den stigende luften nådde lengst opp.",
+        "title": "Oppvind"
+      },
+      "downburst": {
+        "text": "Kraftig regn drar luften med seg ned. Ut fra vekten av regnet radaren målte her, anslås luften å falle med omtrent {kmh} km/t. Radaren har ikke målt denne vinden: det er anslaget til en modell.",
+        "title": "Downburst"
+      },
+      "front": {
+        "text": "Ved bakken brer den fallende luften seg ut under tordenværet. Den fremste kanten, vindkastfronten, anslås å ligge omtrent {km} km utenfor det kraftige regnet, med vindkast på omtrent {kmh} km/t bak seg.",
+        "title": "Vindkastfront"
+      },
+      "whole": {
+        "title": "Hele tordenværet",
+        "text": "Luft stiger opp i tordenværet. Regn og hagl vokser i det og faller. Luften de drar med seg, brer seg ut langs bakken. Radaren målte ekkoet; resten er anslått eller tegnet, som angitt."
+      }
+    },
+    "refused": {
+      "title": "Ingen omvisning i dette tordenværet",
+      "none": "Radarens 3D-bilde av tordenværet ble ikke lastet. Prøv igjen om litt.",
+      "weak": "Dette tordenværet er for svakt til en omvisning: radaren viser ingen haglkjerne og ikke kraftig nok regn til en downburst.",
+      "close": "Lukk"
+    },
+    "label": "Omvisning i tordenvær"
   }
 }

@@ -707,5 +707,75 @@
     "licences_loading": "Lijst laden…",
     "licences_failed": "De lijst kon niet worden geladen. Je vindt hem op de colofonpagina.",
     "licences_all": "Colofon, gegevensbronnen en opensourcesoftware"
+  },
+  "tour": {
+    "studio_open": "Rondleiding door een bui",
+    "studio_title": "Een rondleiding binnen in de zwaarste bui in beeld",
+    "studio_none": "Geen bui in beeld voor een rondleiding. Verplaats de kaart naar een bui.",
+    "loading": "De bui wordt gelezen…",
+    "stop_of": "Stop {n} van {of}",
+    "play": "Afspelen",
+    "pause": "Pauzeren",
+    "again": "Opnieuw afspelen",
+    "next": "Volgende stop",
+    "previous": "Vorige stop",
+    "exit": "Rondleiding beëindigen",
+    "keys": "Spatiebalk: afspelen of pauzeren. Pijltjestoetsen: andere stop. Esc: rondleiding beëindigen.",
+    "manner": {
+      "measured": "Gemeten door de radar",
+      "estimated": "Geschat uit de regen die de radar mat",
+      "illustrated": "Illustratie, niet gemeten"
+    },
+    "tag": {
+      "measured": "gemeten",
+      "estimated": "geschat",
+      "illustrated": "illustratie"
+    },
+    "name": {
+      "hail": "Hagelkern",
+      "updraft": "Stijgstroom",
+      "downburst": "Downburst",
+      "front": "Windstotenfront"
+    },
+    "value": {
+      "downburst": "{kmh} km/u omlaag",
+      "front": "windstoten {kmh} km/u"
+    },
+    "stop": {
+      "storm": {
+        "title": "De bui",
+        "text": "Een onweersbui tot {km} km hoog, zoals de radar die zag. De kleuren tonen de sterkte van de echo, van lichte regen aan de rand tot {dbz} dBZ in de kern. Hoogtes zijn 1,5 keer zo groot getekend als in het echt."
+      },
+      "hail": {
+        "text": "De bui, opengesneden. Binnenin zit een echo tot {dbz} dBZ, op {low} tot {high} km hoogte. Een echo die zo sterk is, zo hoog, is vaak hagel.",
+        "text_flag_too": "De bui, opengesneden. Binnenin zit een echo tot {dbz} dBZ, op {low} tot {high} km hoogte. Een echo die zo sterk is, zo hoog, is vaak hagel, en ook de hageldetectie van het radarnetwerk markeert deze bui.",
+        "text_flag_only": "De bui, opengesneden. De hageldetectie van het radarnetwerk markeert deze bui. De sterkste echo in de hoogte is {dbz} dBZ, op {km} km.",
+        "title": "Hagelkern"
+      },
+      "updraft": {
+        "text_overhang": "Hier stijgt warme lucht op die de bui voedt. De radar ziet regen en hagel, niet de lucht, dus dit is een illustratie. Die staat waar een sterke echo boven een zwakkere hangt: regen en hagel die door stijgende lucht omhoog worden gehouden voordat ze vallen.",
+        "text_top": "Hier stijgt warme lucht op die de bui voedt. De radar ziet regen en hagel, niet de lucht, dus dit is een illustratie. Die staat onder de hoogste top van de bui, waar de stijgende lucht het verst kwam.",
+        "title": "Stijgstroom"
+      },
+      "downburst": {
+        "text": "Zware regen sleurt de lucht mee omlaag. Uit het gewicht van de regen die de radar hier mat, volgt dat de lucht naar schatting met ongeveer {kmh} km/u daalt. De radar heeft deze wind niet gemeten: het is de schatting van een model.",
+        "title": "Downburst"
+      },
+      "front": {
+        "text": "Bij de grond spreidt de dalende lucht zich onder de bui uit. De voorste rand, het windstotenfront, ligt naar schatting ongeveer {km} km buiten de zware regen, met windstoten van ongeveer {kmh} km/u erachter.",
+        "title": "Windstotenfront"
+      },
+      "whole": {
+        "title": "De hele bui",
+        "text": "Lucht stijgt op in de bui. Daarin groeien regen en hagel, en die vallen. De lucht die ze meesleuren spreidt zich over de grond uit. De radar heeft de echo gemeten; de rest is geschat of getekend, zoals aangegeven."
+      }
+    },
+    "refused": {
+      "title": "Geen rondleiding door deze bui",
+      "none": "Het 3D-beeld van deze bui is niet geladen. Probeer het zo nog eens.",
+      "weak": "Deze bui is te zwak voor een rondleiding: de radar toont geen hagelkern en geen regen die zwaar genoeg is voor een downburst.",
+      "close": "Sluiten"
+    },
+    "label": "Rondleiding door een bui"
   }
 }

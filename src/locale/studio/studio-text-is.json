@@ -707,5 +707,75 @@
     "licences_loading": "Sæki listann…",
     "licences_failed": "Ekki tókst að sækja listann. Hann er á síðunni um útgefanda.",
     "licences_all": "Útgefandi, gagnaveitur og opinn hugbúnaður"
+  },
+  "tour": {
+    "studio_open": "Ferð um þrumuveður",
+    "studio_title": "Leiðsögn um öflugasta þrumuveðrið á skjánum að innan",
+    "studio_none": "Ekkert þrumuveður á skjánum til að skoða. Færðu kortið að einu slíku.",
+    "loading": "Les þrumuveðrið…",
+    "stop_of": "Viðkoma {n} af {of}",
+    "play": "Spila",
+    "pause": "Hlé",
+    "again": "Spila aftur",
+    "next": "Næsta viðkoma",
+    "previous": "Fyrri viðkoma",
+    "exit": "Ljúka ferðinni",
+    "keys": "Bilstöng: spila eða gera hlé. Örvalyklar: skipta um viðkomu. Esc: ljúka ferðinni.",
+    "manner": {
+      "measured": "Mælt með ratsjá",
+      "estimated": "Áætlað út frá regninu sem ratsjáin mældi",
+      "illustrated": "Skýringarmynd, ekki mælt"
+    },
+    "tag": {
+      "measured": "mælt",
+      "estimated": "áætlað",
+      "illustrated": "skýringarmynd"
+    },
+    "name": {
+      "hail": "Haglkjarni",
+      "updraft": "Uppstreymi",
+      "downburst": "Fallhviða",
+      "front": "Hviðuskil"
+    },
+    "value": {
+      "downburst": "{kmh} km/klst. niður",
+      "front": "hviður {kmh} km/klst."
+    },
+    "stop": {
+      "storm": {
+        "title": "Þrumuveðrið",
+        "text": "Þrumuveður sem nær {km} km upp, eins og ratsjáin sá það. Litirnir sýna styrk endurvarpsins, frá lítilli rigningu í jaðrinum að {dbz} dBZ í kjarnanum. Hæðir eru teiknaðar 1,5 sinnum meiri en í raun."
+      },
+      "hail": {
+        "text": "Þrumuveðrið, skorið í sundur. Innst er endurvarp allt að {dbz} dBZ, í {low} til {high} km hæð. Svo sterkt endurvarp svo hátt uppi er oft hagl.",
+        "text_flag_too": "Þrumuveðrið, skorið í sundur. Innst er endurvarp allt að {dbz} dBZ, í {low} til {high} km hæð. Svo sterkt endurvarp svo hátt uppi er oft hagl, og haglgreining ratsjárnetsins merkir þetta þrumuveður líka.",
+        "text_flag_only": "Þrumuveðrið, skorið í sundur. Haglgreining ratsjárnetsins merkir þetta þrumuveður. Sterkasta endurvarpið í hæð er {dbz} dBZ, í {km} km.",
+        "title": "Haglkjarni"
+      },
+      "updraft": {
+        "text_overhang": "Hér stígur hlýtt loft upp og nærir þrumuveðrið. Ratsjáin sér regn og hagl, ekki loftið, svo þetta er skýringarmynd. Hún er teiknuð þar sem sterkt endurvarp hangir yfir veikara: regn og hagl sem uppstreymið heldur á lofti áður en það fellur.",
+        "text_top": "Hér stígur hlýtt loft upp og nærir þrumuveðrið. Ratsjáin sér regn og hagl, ekki loftið, svo þetta er skýringarmynd. Hún er teiknuð undir hæsta toppi þrumuveðursins, þar sem loftið náði hæst.",
+        "title": "Uppstreymi"
+      },
+      "downburst": {
+        "text": "Mikil rigning dregur loftið með sér niður. Út frá þyngd regnsins sem ratsjáin mældi hér er áætlað að loftið falli á um {kmh} km/klst. Ratsjáin mældi ekki þennan vind: þetta er áætlun líkans.",
+        "title": "Fallhviða"
+      },
+      "front": {
+        "text": "Við jörð breiðist loftið sem fellur út undir þrumuveðrinu. Fremsti jaðar þess, hviðuskilin, er áætlaður um {km} km utan við miklu rigninguna, með hviðum um {kmh} km/klst. fyrir aftan.",
+        "title": "Hviðuskil"
+      },
+      "whole": {
+        "title": "Allt þrumuveðrið",
+        "text": "Loft stígur upp í þrumuveðrið. Regn og hagl vaxa í því og falla. Loftið sem þau draga með sér breiðist út við jörð. Ratsjáin mældi endurvarpið; hitt er áætlað eða teiknað, eins og merkt er."
+      }
+    },
+    "refused": {
+      "title": "Engin ferð um þetta þrumuveður",
+      "none": "Þrívíddarmynd ratsjárinnar af þessu þrumuveðri hlóðst ekki. Reyndu aftur eftir smástund.",
+      "weak": "Þetta þrumuveður er of veikt fyrir ferð: ratsjáin sýnir engan haglkjarna og ekki nógu mikla rigningu fyrir fallhviðu.",
+      "close": "Loka"
+    },
+    "label": "Ferð um þrumuveður"
   }
 }

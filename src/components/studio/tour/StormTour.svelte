@@ -33,6 +33,7 @@ import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
 import Icon from "../../Icon.svelte";
 import CloseDisc from "../../CloseDisc.svelte";
 import { cloudStyle, peelLevel, peelManual, volumeQuantity } from "../../../stores";
+import { currentLocale } from "../../../locale/t";
 import type { Director, Stage } from "../../../lib/studio/director";
 import { reflectivityAt } from "../../../lib/studio/flight/weather";
 import { distanceM, wrap180 } from "../../../lib/studio/flight/geo";
@@ -200,7 +201,7 @@ async function read(): Promise<void> {
 
 /* ---- The words ---- */
 
-const km = (metres: number) => (metres / 1000).toFixed(1);
+const km = (metres: number) => (metres / 1000).toLocaleString(currentLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** A speed in m/s as km/h, to the nearest five: neither model is surer than that. */
 const kmh = (ms: number) => Math.round((ms * 3.6) / 5) * 5;
 

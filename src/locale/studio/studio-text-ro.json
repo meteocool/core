@@ -707,5 +707,75 @@
     "licences_loading": "Se încarcă lista…",
     "licences_failed": "Lista nu a putut fi încărcată. O găsești pe pagina cu informații legale.",
     "licences_all": "Informații legale, surse de date și software open source"
+  },
+  "tour": {
+    "studio_open": "Turul furtunii",
+    "studio_title": "Un tur ghidat în interiorul celei mai puternice furtuni din imagine",
+    "studio_none": "Nicio furtună de vizitat în imagine. Mută harta la una.",
+    "loading": "Se citește furtuna…",
+    "stop_of": "Oprirea {n} din {of}",
+    "play": "Redă",
+    "pause": "Pauză",
+    "again": "Redă din nou",
+    "next": "Oprirea următoare",
+    "previous": "Oprirea anterioară",
+    "exit": "Încheie turul",
+    "keys": "Spațiu: redare sau pauză. Săgeți: schimbă oprirea. Esc: încheie turul.",
+    "manner": {
+      "measured": "Măsurat de radar",
+      "estimated": "Estimat din ploaia măsurată de radar",
+      "illustrated": "Ilustrație, nemăsurat"
+    },
+    "tag": {
+      "measured": "măsurat",
+      "estimated": "estimat",
+      "illustrated": "ilustrație"
+    },
+    "name": {
+      "hail": "Nucleu de grindină",
+      "updraft": "Curent ascendent",
+      "downburst": "Rafală descendentă",
+      "front": "Front de rafală"
+    },
+    "value": {
+      "downburst": "{kmh} km/h în jos",
+      "front": "rafale {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Furtuna",
+        "text": "O furtună care ajunge la {km} km înălțime, așa cum a văzut-o radarul. Culorile arată puterea ecoului, de la ploaie slabă la margine până la {dbz} dBZ în nucleu. Înălțimile sunt desenate de 1,5 ori mai mari decât în realitate."
+      },
+      "hail": {
+        "text": "Furtuna, tăiată în secțiune. În interior este un ecou de până la {dbz} dBZ, între {low} și {high} km înălțime. Un ecou atât de puternic, atât de sus, este adesea grindină.",
+        "text_flag_too": "Furtuna, tăiată în secțiune. În interior este un ecou de până la {dbz} dBZ, între {low} și {high} km înălțime. Un ecou atât de puternic, atât de sus, este adesea grindină, iar detectarea grindinei din rețeaua radar marchează și ea această furtună.",
+        "text_flag_only": "Furtuna, tăiată în secțiune. Detectarea grindinei din rețeaua radar marchează această furtună. Cel mai puternic ecou de la înălțime are {dbz} dBZ, la {km} km.",
+        "title": "Nucleu de grindină"
+      },
+      "updraft": {
+        "text_overhang": "Aici aerul cald urcă și alimentează furtuna. Radarul vede ploaia și grindina, nu aerul, deci aceasta este o ilustrație. Este desenată acolo unde un ecou puternic atârnă deasupra unuia mai slab: ploaie și grindină ținute sus de aerul care urcă, înainte să cadă.",
+        "text_top": "Aici aerul cald urcă și alimentează furtuna. Radarul vede ploaia și grindina, nu aerul, deci aceasta este o ilustrație. Este desenată sub cel mai înalt vârf al furtunii, unde aerul a urcat cel mai sus.",
+        "title": "Curent ascendent"
+      },
+      "downburst": {
+        "text": "Ploaia puternică trage aerul în jos. Din greutatea ploii măsurate aici de radar se estimează că aerul coboară cu aproximativ {kmh} km/h. Radarul nu a măsurat acest vânt: este estimarea unui model.",
+        "title": "Rafală descendentă"
+      },
+      "front": {
+        "text": "La sol, aerul care coboară se împrăștie sub furtună. Marginea lui din față, frontul de rafală, este estimată la aproximativ {km} km dincolo de ploaia puternică, cu rafale de aproximativ {kmh} km/h în spate.",
+        "title": "Front de rafală"
+      },
+      "whole": {
+        "title": "Furtuna întreagă",
+        "text": "Aerul urcă în furtună. Ploaia și grindina cresc în ea și cad. Aerul pe care îl trag după ele se împrăștie la sol. Radarul a măsurat ecoul; restul este estimat sau desenat, după cum este marcat."
+      }
+    },
+    "refused": {
+      "title": "Fără tur pentru această furtună",
+      "none": "Imaginea 3D a acestei furtuni nu s-a încărcat. Încearcă din nou peste o clipă.",
+      "weak": "Această furtună este prea slabă pentru un tur: radarul nu arată un nucleu de grindină și nici ploaie destul de puternică pentru o rafală descendentă.",
+      "close": "Închide"
+    },
+    "label": "Turul furtunii"
   }
 }

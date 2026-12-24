@@ -881,8 +881,8 @@ function close() {
   {/if}
   <!-- Inside the storm, part by part, on the map behind the panel. -->
   {#if tourable}
-    <button type="button" class="open-3d tour" on:click={tour} title={$_("studio.tour.open_title")}>
-      {$_("studio.tour.open")}
+    <button type="button" class="open-3d tour" on:click={tour} title={$_("storm.tour_title")}>
+      {$_("storm.tour")}
     </button>
   {/if}
 

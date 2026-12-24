@@ -707,5 +707,75 @@
     "licences_loading": "A lista betöltése…",
     "licences_failed": "A listát nem sikerült betölteni. Az impresszum oldalán megtalálod.",
     "licences_all": "Impresszum, adatforrások és nyílt forráskódú szoftverek"
+  },
+  "tour": {
+    "studio_open": "Zivatarséta",
+    "studio_title": "Vezetett séta a látható legerősebb zivatar belsejében",
+    "studio_none": "Nincs a képen bejárható zivatar. Mozgasd a térképet egyhez.",
+    "loading": "Zivatar beolvasása…",
+    "stop_of": "{n}. megálló, összesen {of}",
+    "play": "Lejátszás",
+    "pause": "Szünet",
+    "again": "Lejátszás újra",
+    "next": "Következő megálló",
+    "previous": "Előző megálló",
+    "exit": "Séta befejezése",
+    "keys": "Szóköz: lejátszás vagy szünet. Nyilak: megállóváltás. Esc: a séta befejezése.",
+    "manner": {
+      "measured": "Radarral mérve",
+      "estimated": "A radarral mért esőből becsülve",
+      "illustrated": "Illusztráció, nem mérés"
+    },
+    "tag": {
+      "measured": "mért",
+      "estimated": "becsült",
+      "illustrated": "illusztráció"
+    },
+    "name": {
+      "hail": "Jégmag",
+      "updraft": "Feláramlás",
+      "downburst": "Downburst",
+      "front": "Kifutószél"
+    },
+    "value": {
+      "downburst": "{kmh} km/h lefelé",
+      "front": "széllökések {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "A zivatar",
+        "text": "{km} km magasra nyúló zivatar, ahogy a radar látta. A színek a visszaverődés erősségét mutatják, a szélén lévő gyenge esőtől a magban mért {dbz} dBZ-ig. A magasságokat a valóságosnál 1,5-szer nagyobbra rajzoltuk."
+      },
+      "hail": {
+        "text": "A zivatar felvágva. A belsejében akár {dbz} dBZ-s visszaverődés van, {low} és {high} km közötti magasságban. Az ilyen erős visszaverődés ilyen magasan gyakran jégeső.",
+        "text_flag_too": "A zivatar felvágva. A belsejében akár {dbz} dBZ-s visszaverődés van, {low} és {high} km közötti magasságban. Az ilyen erős visszaverődés ilyen magasan gyakran jégeső, és a radarhálózat jégesőfelismerése is megjelöli ezt a zivatart.",
+        "text_flag_only": "A zivatar felvágva. A radarhálózat jégesőfelismerése megjelöli ezt a zivatart. A legerősebb visszaverődés a magasban {dbz} dBZ, {km} km-en.",
+        "title": "Jégmag"
+      },
+      "updraft": {
+        "text_overhang": "Itt meleg levegő emelkedik fel, és táplálja a zivatart. A radar az esőt és a jeget látja, a levegőt nem, ezért ez illusztráció. Oda rajzoltuk, ahol erős visszaverődés függ egy gyengébb felett: az emelkedő levegő tartja fent az esőt és a jeget, mielőtt lehullanának.",
+        "text_top": "Itt meleg levegő emelkedik fel, és táplálja a zivatart. A radar az esőt és a jeget látja, a levegőt nem, ezért ez illusztráció. A zivatar legmagasabb csúcsa alá rajzoltuk, ahol az emelkedő levegő a legmagasabbra jutott.",
+        "title": "Feláramlás"
+      },
+      "downburst": {
+        "text": "A heves eső magával rántja lefelé a levegőt. Az itt mért eső súlyából becsülve a levegő körülbelül {kmh} km/h-val zuhan. Ezt a szelet a radar nem mérte: egy modell becslése.",
+        "title": "Downburst"
+      },
+      "front": {
+        "text": "A talajnál a lezúduló levegő szétterül a zivatar alatt. Az elülső széle, a kifutószél, becslés szerint körülbelül {km} km-rel a heves esőn túl jár, mögötte körülbelül {kmh} km/h-s széllökésekkel.",
+        "title": "Kifutószél"
+      },
+      "whole": {
+        "title": "A teljes zivatar",
+        "text": "A levegő felemelkedik a zivatarba. Benne eső és jég növekszik, majd lehull. A magukkal rántott levegő szétterül a talajon. A radar a visszaverődést mérte; a többi becslés vagy rajz, ahogy jelöltük."
+      }
+    },
+    "refused": {
+      "title": "Ebben a zivatarban nincs séta",
+      "none": "A radar 3D-képe erről a zivatarról nem töltődött be. Próbáld újra egy pillanat múlva.",
+      "weak": "Ez a zivatar túl gyenge a sétához: a radar nem mutat benne jégmagot, sem downbursthöz elég heves esőt.",
+      "close": "Bezárás"
+    },
+    "label": "Zivatarséta"
   }
 }

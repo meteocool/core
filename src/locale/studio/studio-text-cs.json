@@ -707,5 +707,75 @@
     "licences_loading": "Načítá se seznam…",
     "licences_failed": "Seznam se nepodařilo načíst. Najdeš ho na stránce s tiráží.",
     "licences_all": "Tiráž, zdroje dat a open source software"
+  },
+  "tour": {
+    "studio_open": "Prohlídka bouřky",
+    "studio_title": "Prohlídka nitra nejsilnější bouřky v záběru",
+    "studio_none": "V záběru není žádná bouřka k prohlídce. Přesuň mapu k nějaké.",
+    "loading": "Načítá se bouřka…",
+    "stop_of": "Zastávka {n} z {of}",
+    "play": "Přehrát",
+    "pause": "Pozastavit",
+    "again": "Přehrát znovu",
+    "next": "Další zastávka",
+    "previous": "Předchozí zastávka",
+    "exit": "Ukončit prohlídku",
+    "keys": "Mezerník: přehrát nebo pozastavit. Šipky: změnit zastávku. Esc: ukončit prohlídku.",
+    "manner": {
+      "measured": "Změřeno radarem",
+      "estimated": "Odhad z deště změřeného radarem",
+      "illustrated": "Ilustrace, neměřeno"
+    },
+    "tag": {
+      "measured": "změřeno",
+      "estimated": "odhad",
+      "illustrated": "ilustrace"
+    },
+    "name": {
+      "hail": "Jádro s kroupami",
+      "updraft": "Výstupný proud",
+      "downburst": "Downburst",
+      "front": "Gust fronta"
+    },
+    "value": {
+      "downburst": "{kmh} km/h dolů",
+      "front": "nárazy {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "Bouřka",
+        "text": "Bouřka sahající do výšky {km} km, jak ji viděl radar. Barvy ukazují sílu odrazu, od slabého deště na okraji po {dbz} dBZ v jádru. Výšky jsou nakreslené 1,5krát větší než ve skutečnosti."
+      },
+      "hail": {
+        "text": "Bouřka v řezu. V jejím nitru je odraz až {dbz} dBZ, ve výšce {low} až {high} km. Tak silný odraz tak vysoko jsou často kroupy.",
+        "text_flag_too": "Bouřka v řezu. V jejím nitru je odraz až {dbz} dBZ, ve výšce {low} až {high} km. Tak silný odraz tak vysoko jsou často kroupy a tuto bouřku označuje i detekce krup radarové sítě.",
+        "text_flag_only": "Bouřka v řezu. Detekce krup radarové sítě tuto bouřku označuje. Její nejsilnější odraz ve výšce má {dbz} dBZ, {km} km vysoko.",
+        "title": "Jádro s kroupami"
+      },
+      "updraft": {
+        "text_overhang": "Tady stoupá teplý vzduch a živí bouřku. Radar vidí déšť a kroupy, ne vzduch, takže je to ilustrace. Je nakreslená tam, kde silný odraz visí nad slabším: déšť a kroupy, které stoupající vzduch drží nahoře, než spadnou.",
+        "text_top": "Tady stoupá teplý vzduch a živí bouřku. Radar vidí déšť a kroupy, ne vzduch, takže je to ilustrace. Je nakreslená pod nejvyšším vrcholem bouřky, kam stoupající vzduch dosáhl nejvýš.",
+        "title": "Výstupný proud"
+      },
+      "downburst": {
+        "text": "Silný déšť strhává vzduch dolů. Podle hmotnosti deště, který tu radar změřil, padá vzduch odhadem asi {kmh} km/h. Radar tento vítr neměřil: je to odhad modelu.",
+        "title": "Downburst"
+      },
+      "front": {
+        "text": "U země se padající vzduch pod bouřkou rozlévá. Jeho čelo, gust fronta, je odhadem asi {km} km za okrajem silného deště a za ním jsou nárazy asi {kmh} km/h.",
+        "title": "Gust fronta"
+      },
+      "whole": {
+        "title": "Celá bouřka",
+        "text": "Vzduch stoupá do bouřky. Rostou v ní dešťové kapky a kroupy a padají. Vzduch, který strhávají, se rozlévá při zemi. Radar změřil odraz; zbytek je odhadnutý nebo nakreslený, jak je vyznačeno."
+      }
+    },
+    "refused": {
+      "title": "Tuto bouřku nelze prohlédnout",
+      "none": "3D snímek této bouřky se nenačetl. Zkus to za chvíli znovu.",
+      "weak": "Tato bouřka je na prohlídku příliš slabá: radar v ní neukazuje jádro s kroupami ani déšť dost silný na downburst.",
+      "close": "Zavřít"
+    },
+    "label": "Prohlídka bouřky"
   }
 }

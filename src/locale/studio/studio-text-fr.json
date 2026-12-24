@@ -707,5 +707,75 @@
     "licences_loading": "Chargement de la liste…",
     "licences_failed": "Impossible de charger la liste. Elle se trouve sur la page des mentions légales.",
     "licences_all": "Mentions légales, sources des données et logiciels open source"
+  },
+  "tour": {
+    "studio_open": "Visite d’orage",
+    "studio_title": "Une visite guidée de l’intérieur de l’orage le plus fort à l’écran",
+    "studio_none": "Aucun orage à visiter à l’écran. Déplacez la carte vers un orage.",
+    "loading": "Lecture de l’orage…",
+    "stop_of": "Étape {n} sur {of}",
+    "play": "Lecture",
+    "pause": "Pause",
+    "again": "Rejouer",
+    "next": "Étape suivante",
+    "previous": "Étape précédente",
+    "exit": "Terminer la visite",
+    "keys": "Espace : lecture ou pause. Flèches : changer d’étape. Échap : terminer la visite.",
+    "manner": {
+      "measured": "Mesuré par le radar",
+      "estimated": "Estimé d’après la pluie mesurée par le radar",
+      "illustrated": "Illustration, non mesuré"
+    },
+    "tag": {
+      "measured": "mesuré",
+      "estimated": "estimé",
+      "illustrated": "illustration"
+    },
+    "name": {
+      "hail": "Cœur de grêle",
+      "updraft": "Courant ascendant",
+      "downburst": "Rafale descendante",
+      "front": "Front de rafales"
+    },
+    "value": {
+      "downburst": "{kmh} km/h vers le bas",
+      "front": "rafales {kmh} km/h"
+    },
+    "stop": {
+      "storm": {
+        "title": "L’orage",
+        "text": "Un orage qui monte à {km} km, tel que le radar l’a vu. Les couleurs montrent la force de son écho, de la pluie faible au bord jusqu’à {dbz} dBZ au cœur. Les hauteurs sont dessinées 1,5 fois plus grandes qu’en réalité."
+      },
+      "hail": {
+        "text": "L’orage, ouvert en coupe. En son cœur, un écho atteint {dbz} dBZ, entre {low} et {high} km d’altitude. Un écho aussi fort, aussi haut, est souvent de la grêle.",
+        "text_flag_too": "L’orage, ouvert en coupe. En son cœur, un écho atteint {dbz} dBZ, entre {low} et {high} km d’altitude. Un écho aussi fort, aussi haut, est souvent de la grêle, et la détection de grêle du réseau radar signale aussi cet orage.",
+        "text_flag_only": "L’orage, ouvert en coupe. La détection de grêle du réseau radar signale cet orage. Son écho le plus fort en altitude est de {dbz} dBZ, à {km} km.",
+        "title": "Cœur de grêle"
+      },
+      "updraft": {
+        "text_overhang": "De l’air chaud monte ici et alimente l’orage. Le radar voit la pluie et la grêle, pas l’air : ceci est donc une illustration. Elle est placée là où un écho fort surplombe un écho plus faible : de la pluie et de la grêle retenues par l’air qui monte, avant de tomber.",
+        "text_top": "De l’air chaud monte ici et alimente l’orage. Le radar voit la pluie et la grêle, pas l’air : ceci est donc une illustration. Elle est placée sous le plus haut sommet de l’orage, là où l’air est monté le plus loin.",
+        "title": "Courant ascendant"
+      },
+      "downburst": {
+        "text": "La forte pluie entraîne l’air vers le bas. D’après le poids de la pluie mesurée ici par le radar, l’air descendrait à environ {kmh} km/h. Le radar n’a pas mesuré ce vent : c’est l’estimation d’un modèle.",
+        "title": "Rafale descendante"
+      },
+      "front": {
+        "text": "Au sol, l’air qui descend s’étale sous l’orage. Son bord avant, le front de rafales, est estimé à environ {km} km au-delà de la forte pluie, avec des rafales d’environ {kmh} km/h derrière lui.",
+        "title": "Front de rafales"
+      },
+      "whole": {
+        "title": "L’orage entier",
+        "text": "L’air monte dans l’orage. La pluie et la grêle y grossissent, puis tombent. L’air qu’elles entraînent s’étale au sol. Le radar a mesuré l’écho ; le reste est estimé ou dessiné, comme indiqué."
+      }
+    },
+    "refused": {
+      "title": "Pas de visite de cet orage",
+      "none": "L’image 3D de cet orage n’a pas été chargée. Réessayez dans un instant.",
+      "weak": "Cet orage est trop faible pour une visite : le radar n’y montre ni cœur de grêle ni pluie assez forte pour une rafale descendante.",
+      "close": "Fermer"
+    },
+    "label": "Visite d’orage"
   }
 }
