@@ -946,6 +946,9 @@ function takeFrameRequest() {
     seekTo = target;
     fsm.showScrollbar();
   } else {
+    // A player that has only just opened parks once more in a moment (`onShowScrollbar`), which would take it off this frame again.
+    window.clearTimeout(parkTimer);
+    parkTimer = undefined;
     shown = target;
   }
   sliderChangedHandler(target);

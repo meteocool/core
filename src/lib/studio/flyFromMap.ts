@@ -10,7 +10,7 @@
  * were.
  */
 import { get } from "svelte/store";
-import { mapView, sharedActiveCap } from "../../stores";
+import { archiveStep, frameRequest, mapView, sharedActiveCap } from "../../stores";
 import { FEATURES } from "../../features";
 import { openStudio } from "./session";
 import { flightRequest } from "./store";
@@ -43,6 +43,7 @@ export function flyFromMap(layerManager: LayerManager, start: FlightStart, reque
   if (!cells3d) return;
   const from = layerManager.currentCap ?? "radar";
   const was = get(mapView);
+  const moment = get(archiveStep);
   flightRequest.set({
     ...request,
     start,
@@ -53,6 +54,8 @@ export function flyFromMap(layerManager: LayerManager, start: FlightStart, reque
       // does any move of it still to be reported, such as the landing's.
       if (was) cells3d.setCamera({ lat: was.lat, lon: was.lon, zoom: was.zoom });
       layerManager.setTarget(from, MAP_TARGET);
+      // At the past moment they were looking at: the switch puts the player at the window's end.
+      if (moment !== null && get(archiveStep) !== null) frameRequest.set(moment);
     },
   });
   cells3d.setCamera({ lat: start.lat, lon: start.lon, zoom: FLY_ZOOM, pitch: 60, bearing: start.heading ?? 0 });
