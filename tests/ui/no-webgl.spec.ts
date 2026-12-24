@@ -71,12 +71,14 @@ async function picture(page: Page, look = ""): Promise<number[]> {
 const GROUND = [246, 244, 240];
 
 /**
- * The same of a browser with WebGL, for its colour: a slow machine may put
- * that canvas on screen a moment after the page says it is drawn.
+ * The same of a browser with WebGL, for its colour. The map is drawn again
+ * while the rain is not in it: WebKit on Linux leaves that canvas's last frame
+ * off the screen in one picture of five (December 2026), until the next one.
  */
 async function pictureWithWebgl(page: Page, look = ""): Promise<number[]> {
   let colour = await picture(page, look);
   await expect.poll(async () => {
+    await page.evaluate(() => (window as any).lm.maps[0].render());
     colour = await middle(page);
     return apart(colour, GROUND);
   }).toBeGreaterThan(40);
