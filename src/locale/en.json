@@ -406,7 +406,7 @@
         "radarBeams": "Radar beams",
         "radarBeams_hint": "While you look into a storm, a beam from each radar that saw it, brighter the lower that radar saw into it.",
         "stormScale": "Height scale",
-        "stormScale_hint": "Beside a storm you have cut open, a scale of heights with a flag at its 18, 45 and 50 dBZ tops: how high the storm, its core and its strongest echo reach.",
+        "stormScale_hint": "Beside a storm you have cut open, a scale of heights with a flag at its 18, 45 and 50 dBZ tops: how high the storm, its core and its strongest echo reach. Where the weather model has one, the freezing level lies through the storm as a faint sheet, marked 0 °C on the scale, with how far the 50 dBZ top stands above it: far above the freezing level is where hail grows.",
         "satelliteClouds": "Satellite clouds",
         "satelliteClouds_hint": "Cloud the radar cannot see, as a weather satellite measured it: a white layer up to its tops, a few minutes behind the sky. Experimental.",
         "sundogs": "Sundogs",

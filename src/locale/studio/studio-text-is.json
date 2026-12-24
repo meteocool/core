@@ -214,7 +214,7 @@
       "radarBeams": "Veðursjárgeislar",
       "radarBeams_hint": "Þegar þú horfir inn í þrumuveður sést geisli frá hverri veðursjá sem sá það, bjartari eftir því sem hún sá neðar í það.",
       "stormScale": "Hæðarkvarði",
-      "stormScale_hint": "Við hliðina á þrumuveðri sem þú hefur skorið stendur hæðarkvarði með flaggi við toppa 18, 45 og 50 dBZ: hversu hátt þrumuveðrið, kjarni þess og sterkasta endurvarp þess ná.",
+      "stormScale_hint": "Við hliðina á þrumuveðri sem þú hefur skorið stendur hæðarkvarði með flaggi við toppa 18, 45 og 50 dBZ: hversu hátt þrumuveðrið, kjarni þess og sterkasta endurvarp þess ná. Þar sem veðurlíkanið gefur hana liggur frostmarkshæðin sem dauf flöt í gegnum þrumuveðrið, merkt 0 °C á kvarðanum, ásamt því hve langt 50 dBZ-toppurinn nær upp fyrir hana: hátt ofan frostmarkshæðar er það þar sem hagl vex.",
       "satelliteClouds": "Ský frá gervitungli",
       "satelliteClouds_hint": "Ský sem veðursjáin sér ekki, eins og veðurtungl mældi þau: hvítt lag upp að toppum þeirra, nokkrum mínútum á eftir himninum. Á tilraunastigi.",
       "sundogs": "Hjásólir",

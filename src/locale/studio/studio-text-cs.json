@@ -214,7 +214,7 @@
       "radarBeams": "Radarové paprsky",
       "radarBeams_hint": "Když nahlížíš do bouřky, vede do ní paprsek z každého radaru, který ji viděl, tím jasnější, čím níž do ní viděl.",
       "stormScale": "Výšková stupnice",
-      "stormScale_hint": "Vedle rozříznuté bouřky stojí výšková stupnice s praporkem u vrcholů odrazu 18, 45 a 50 dBZ: jak vysoko sahá bouřka, její jádro a její nejsilnější odraz.",
+      "stormScale_hint": "Vedle rozříznuté bouřky stojí výšková stupnice s praporkem u vrcholů odrazu 18, 45 a 50 dBZ: jak vysoko sahá bouřka, její jádro a její nejsilnější odraz. Kde ji předpovědní model udává, prochází bouřkou jako slabá plocha nulová izoterma, na stupnici značená 0 °C, i s tím, jak vysoko nad ní stojí vrchol 50 dBZ: vysoko nad nulovou izotermou rostou kroupy.",
       "satelliteClouds": "Oblačnost z družice",
       "satelliteClouds_hint": "Oblačnost, kterou radar nevidí, jak ji změřila meteorologická družice: bílá vrstva až po její horní hranici, o pár minut pozadu za oblohou. Experimentální.",
       "sundogs": "Vedlejší slunce",

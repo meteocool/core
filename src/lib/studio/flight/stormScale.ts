@@ -3,7 +3,9 @@
  * at each of its echo tops: how high the storm reaches (18 dBZ), how high
  * its core does (45 dBZ), and how high the echo that large hail is read
  * from (50 dBZ). A cut shows what is inside a storm; this says how high up
- * it is.
+ * it is. And where the weather models say how high the air is at freezing
+ * over the storm, that level too: as a sheet lying through the storm, which
+ * meets the scale at a mark of its own.
  *
  * ## Whose Tops
  *
@@ -26,7 +28,20 @@
  * than it is and the aircraft at its own size, so a height is placed in the
  * picture by the caller's `place`, which knows by how much (`drawnUp`), and
  * labelled with the true one, as a flight level: what the flight deck reads
- * every other height in.
+ * every other height in. To 500 ft here (`writtenFt`), finer than the deck
+ * writes a level elsewhere, so that two tops a layer of the radar's
+ * volume apart are not written as one.
+ *
+ * ## The Freezing Level
+ *
+ * One height for the whole storm: the weather models' for the place and
+ * hour, which the caller asks for. It is not the radar's and not measured
+ * here, and it is left out wherever there is none: where the air is colder
+ * than freezing all the way down, where the answer does not say, and where
+ * it would lie in the ground. Strong echo standing well above it is what
+ * hail is read from, so where the 50 dBZ top stands above it the scale says
+ * by how much (`gapFt`): the difference of the two heights as they are
+ * written, and nothing about hail, which two heights do not settle.
  *
  * Pure: the radar is read through the function given, and the screen
  * through `place` and `project`, so the tests can say.
@@ -63,6 +78,15 @@ export const TICK_NAMED_FT = 10_000;
 const HEAD_ROOM_FT = 1000;
 const HEAD_LEAST_FT = 20_000;
 
+/** How far behind the cut's face the freezing level's sheet lies, km: into the storm that is left standing. */
+export const SHEET_DEEP_KM = 8;
+/** The sheet as a mesh: so many strips along the cut at most, each about so long, and so many deep. */
+const SHEET_STRIP_KM = 2;
+const SHEET_STRIPS_MOST = 32;
+const SHEET_ROWS = 4;
+/** Heights on the scale are written to this many feet. */
+export const WRITTEN_FT = 500;
+
 /** The rain a storm's body is made of, dBZ; a gap in it this long along the cut is its end, km; and as far as it is followed. */
 export const BODY_DBZ = 30;
 const BODY_GAP_KM = 3;
@@ -80,6 +104,33 @@ export interface StormTop {
   topM: number;
   lon: number;
   lat: number;
+}
+
+/** A true height as the scale writes it, feet: to the nearest `WRITTEN_FT`. */
+export const writtenFt = (heightM: number): number => Math.round((heightM * FEET) / WRITTEN_FT) * WRITTEN_FT;
+
+/**
+ * The freezing level as far as it is drawn, metres above the sea: the
+ * height given, where it is one and lies over ground `groundM` high. Null
+ * for none (the air colder than freezing all the way down), for an answer
+ * that does not say, and for a level at or under the ground.
+ */
+export function freezingOver(freezingM: number | null | undefined, groundM = 0): number | null {
+  if (typeof freezingM !== "number" || !Number.isFinite(freezingM)) return null;
+  return freezingM > Math.max(groundM, 0) ? freezingM : null;
+}
+
+/**
+ * How far the 50 dBZ top stands above the freezing level, feet: the
+ * difference of the two as they are written, so the three numbers on the
+ * scale agree. Null where there is no such top or no such level, and where
+ * the top does not stand above it as written.
+ */
+export function gapFt(tops: readonly StormTop[], freezingM: number | null): number | null {
+  const top = tops.find((one) => one.dbz === 50);
+  if (!top || freezingM === null) return null;
+  const gap = writtenFt(top.topM) - writtenFt(freezingM);
+  return gap > 0 ? gap : null;
 }
 
 /** How far above the aircraft a true height is drawn, metres, in a world drawn `tall` times as tall as it is. */
@@ -171,18 +222,32 @@ export interface StormScale {
   ticks: Array<{ heightM: number; named: boolean }>;
   /** The storm's tops, the weakest echo's first, each with where along the cut it stands, km. */
   flags: Array<StormTop & { km: number }>;
+  /**
+   * The freezing level, where there is one over the ground: how high, and
+   * its sheet as rows of places, each row along the cut from the storm's far
+   * side to the scale, the first on the cut's face and the last
+   * `SHEET_DEEP_KM` behind it.
+   */
+  freezing: { heightM: number; sheet: Array<Array<[number, number]>> } | null;
+  /** How far the 50 dBZ top stands above the freezing level, as written, feet; null where it does not. */
+  gapFt: number | null;
 }
 
 /**
  * The scale for a storm's tops beside a cut, standing on ground `groundM`
  * high; null for a storm with no top to flag, which is one no volume
- * reaches or one without echo.
+ * reaches or one without echo. `freezingM` is how high the air is at
+ * freezing over the storm, if that is known (`freezingOver` says whether
+ * it is drawn), and `farKm` how far along the cut the storm reaches on the
+ * side away from the scale, which is as far as the sheet lies.
  */
 export function scaleBeside(
   tops: readonly StormTop[] | null, cut: Pick<FlightCut, "lon" | "lat" | "facingDeg">, km: number, groundM = 0,
+  freezingM: number | null | undefined = null, farKm = km,
 ): StormScale | null {
   if (!tops?.length) return null;
-  const highest = Math.max(...tops.map((top) => top.topM));
+  const level = freezingOver(freezingM, groundM);
+  const highest = Math.max(...tops.map((top) => top.topM), level ?? 0);
   const headFt = Math.max(Math.ceil((highest * FEET + HEAD_ROOM_FT) / TICK_FT) * TICK_FT, HEAD_LEAST_FT);
   const footM = Math.max(groundM, 0);
   const ticks: StormScale["ticks"] = [];
@@ -193,7 +258,18 @@ export function scaleBeside(
   return {
     lon, lat, km, footM, headM: headFt / FEET, ticks,
     flags: tops.map((top) => ({ ...top, km: alongCutKm(cut, top.lon, top.lat) })),
+    freezing: level === null ? null : { heightM: level, sheet: sheetBehind(cut, -Math.abs(farKm), km) },
+    gapFt: gapFt(tops, level),
   };
+}
+
+/** The places of a level sheet behind a cut's face, from `fromKm` to `toKm` along it: rows from the face back, each along the cut. */
+function sheetBehind(cut: Pick<FlightCut, "lon" | "lat" | "facingDeg">, fromKm: number, toKm: number): Array<Array<[number, number]>> {
+  const strips = Math.min(Math.max(Math.ceil((toKm - fromKm) / SHEET_STRIP_KM), 1), SHEET_STRIPS_MOST);
+  return Array.from({ length: SHEET_ROWS + 1 }, (_row, row) => Array.from({ length: strips + 1 }, (_column, column): [number, number] => {
+    const [lon, lat] = alongCut(cut, fromKm + ((toKm - fromKm) * column) / strips);
+    return row === 0 ? [lon, lat] : destination(lon, lat, wrap360(cut.facingDeg + 180), ((SHEET_DEEP_KM * row) / SHEET_ROWS) * 1000);
+  }));
 }
 
 /** A point on the screen, 0 to 1 across and down it. */
@@ -213,6 +289,14 @@ export interface ScaleSeen {
   ticks: Array<Point & { heightM: number; named: boolean }>;
   /** The flags that are, the highest first; and from each, the level line along the cut to where its top stands, as runs. */
   flags: Array<Point & { dbz: TopLevel; topM: number; level: RayPoint[][] }>;
+  /**
+   * The freezing level, where its mark on the scale is in the picture: the
+   * mark, the line its sheet meets the cut's face in, as runs, and what of
+   * the sheet can be seen, as four-cornered pieces.
+   */
+  freezing: (Point & { heightM: number; edge: RayPoint[][]; sheet: Point[][] }) | null;
+  /** How far the 50 dBZ top stands above it, feet; null where it does not, and where the two are not both in the picture. */
+  gapFt: number | null;
 }
 
 /** Points sampled along the scale, and along each flag's level line. */
@@ -266,7 +350,35 @@ export function scaleSeen(
     );
     return [{ ...point, dbz: flag.dbz, topM: flag.topM, level }];
   });
-  return { pole, up, out, ticks, flags };
+  const freezing = scale.freezing && sheetSeen(scale.freezing, at(scale.freezing.heightM), place, project, visible);
+  return { pole, up, out, ticks, flags, freezing, gapFt: freezing && flags.some((flag) => flag.dbz === 50) ? scale.gapFt : null };
+}
+
+/** The freezing level's sheet in an eye's picture, given where its mark on the scale is; null where that is not in the picture. */
+function sheetSeen(
+  freezing: NonNullable<StormScale["freezing"]>, mark: Point | null,
+  place: (lon: number, lat: number, heightM: number) => Vec3, project: (point: Vec3) => Point | null, visible: (point: Vec3) => boolean,
+): ScaleSeen["freezing"] {
+  if (!mark) return null;
+  const { heightM, sheet } = freezing;
+  const placed = sheet.map((row) => row.map(([lon, lat]) => place(lon, lat, heightM)));
+  const seen = placed.map((row) => row.map((point) => (visible(point) ? project(point) : null)));
+  // Where the sheet meets the cut's face: its first row, followed from place to place.
+  const face = placed[0];
+  const edge = face.length < 2 ? [] : pathRuns((t) => {
+    const along = Math.min(t * (face.length - 1), face.length - 1 - 1e-9);
+    const [from, to, part] = [face[Math.floor(along)], face[Math.floor(along) + 1], along - Math.floor(along)];
+    return [from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part, from[2] + (to[2] - from[2]) * part];
+  }, project, visible, (face.length - 1) * 2);
+  // A piece of the sheet is seen where all four of its corners are.
+  const pieces: Point[][] = [];
+  for (let row = 0; row + 1 < seen.length; row++) {
+    for (let column = 0; column + 1 < seen[row].length; column++) {
+      const corners = [seen[row][column], seen[row][column + 1], seen[row + 1][column + 1], seen[row + 1][column]];
+      if (corners.every((corner) => corner !== null)) pieces.push(corners as Point[]);
+    }
+  }
+  return { ...mark, heightM, edge, sheet: pieces };
 }
 
 /**

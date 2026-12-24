@@ -214,7 +214,7 @@
       "radarBeams": "Radarstrålar",
       "radarBeams_hint": "Medan du ser in i ett åskväder: en stråle från varje radar som såg det, ljusare ju lägre ner i det radarn såg.",
       "stormScale": "Höjdskala",
-      "stormScale_hint": "Bredvid ett uppskuret åskväder: en höjdskala med en flagga vid topparna för 18, 45 och 50 dBZ, alltså hur högt åskvädret, dess kärna och dess starkaste eko når.",
+      "stormScale_hint": "Bredvid ett uppskuret åskväder: en höjdskala med en flagga vid topparna för 18, 45 och 50 dBZ, alltså hur högt åskvädret, dess kärna och dess starkaste eko når. Där vädermodellen anger den ligger nollgradersgränsen som en svag yta genom åskvädret, märkt 0 °C på skalan, med hur långt 50 dBZ-toppen står över den: högt ovanför nollgradersgränsen är det där hagel växer.",
       "satelliteClouds": "Satellitmoln",
       "satelliteClouds_hint": "Moln som radarn inte kan se, så som en vädersatellit mätte dem: ett vitt skikt upp till molntopparna, några minuter efter. Experimentellt.",
       "sundogs": "Vädersolar",

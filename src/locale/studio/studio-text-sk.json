@@ -214,7 +214,7 @@
       "radarBeams": "Radarové lúče",
       "radarBeams_hint": "Kým sa pozeráš do búrky, uvidíš lúč z každého radaru, ktorý ju videl; čím nižšie do nej radar videl, tým je jasnejší.",
       "stormScale": "Výšková stupnica",
-      "stormScale_hint": "Vedľa rozrezanej búrky stojí výšková stupnica so zástavkou pri vrcholoch odrazu 18, 45 a 50 dBZ: ako vysoko siaha búrka, jej jadro a jej najsilnejší odraz.",
+      "stormScale_hint": "Vedľa rozrezanej búrky stojí výšková stupnica so zástavkou pri vrcholoch odrazu 18, 45 a 50 dBZ: ako vysoko siaha búrka, jej jadro a jej najsilnejší odraz. Kde ju predpovedný model udáva, prechádza búrkou ako slabá plocha nulová izoterma, na stupnici označená 0 °C, aj s tým, ako vysoko nad ňou stojí vrchol 50 dBZ: vysoko nad nulovou izotermou rastú krúpy.",
       "satelliteClouds": "Oblačnosť z družice",
       "satelliteClouds_hint": "Oblačnosť, ktorú radar nevidí, ako ju zmerala meteorologická družica: biela vrstva až po jej hornú hranicu, o pár minút pozadu za oblohou. Experimentálne.",
       "sundogs": "Vedľajšie slnká",

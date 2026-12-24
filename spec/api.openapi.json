@@ -3363,6 +3363,18 @@
       "WindAloft": {
         "description": "The wind by height over a place in one hour, from a weather model.",
         "properties": {
+          "freezing_level_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The height above sea level the air is 0 \u00b0C at, metres; null where the air is colder all the way down or the model gives none",
+            "title": "Freezing Level M"
+          },
           "latitude": {
             "description": "The latitude of the centre of the quarter-degree cell the wind is for",
             "title": "Latitude",
@@ -5589,7 +5601,7 @@
     },
     "/v3/wind/aloft": {
       "get": {
-        "description": "The wind at 850, 700, 500, 300, 250 and 200 hPa, about 1.5 to 12 km up, from a weather model.\n\nWeather data by Open-Meteo.com, CC BY 4.0: attribute it. For the\nquarter-degree cell the place is in and the whole UTC hour nearest `at`,\nso ask with the cell's centre and a whole hour to share answers with\nother clients. Each level gives its height, the mean wind and the\ndirection it blows from; a level the model has no value at is left out.\nHours from 90 days back to 3 days ahead. A 404 is no wind for the place\nand hour just now: out of that range, or not to be had at the moment.\nCached a day for a past hour, an hour for the current or a coming one.",
+        "description": "The wind at 850, 700, 500, 300, 250 and 200 hPa, about 1.5 to 12 km up, from a weather model.\n\nWeather data by Open-Meteo.com, CC BY 4.0: attribute it. For the\nquarter-degree cell the place is in and the whole UTC hour nearest `at`,\nso ask with the cell's centre and a whole hour to share answers with\nother clients. Each level gives its height, the mean wind and the\ndirection it blows from; a level the model has no value at is left out.\n`freezing_level_m` is the height the air is 0 \u00b0C at, and null where the\nair is colder than that all the way down or the model gives none.\nHours from 90 days back to 3 days ahead. A 404 is no wind for the place\nand hour just now: out of that range, or not to be had at the moment.\nCached a day for a past hour, an hour for the current or a coming one.",
         "operationId": "aloft_v3_wind_aloft_get",
         "parameters": [
           {

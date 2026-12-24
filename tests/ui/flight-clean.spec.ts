@@ -151,7 +151,18 @@ test("E puts a bubble of clear air round the aircraft: its size is set from its 
   expect((await telemetry(page, "bubble")).used).toBe(true);
 });
 
-test("a storm cut open has a scale of heights beside it, with a flag at each of its echo tops; the settings take it away", async ({ page }) => {
+test("a storm cut open has a scale of heights beside it, with a flag at each of its echo tops and the freezing level; the settings take it away", async ({ page }) => {
+  // The weather model's answer for the storm's place and hour: still air, at freezing 2000 m up.
+  const asked: string[] = [];
+  await page.route("**/v3/wind/aloft**", (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({
+      json: {
+        latitude: 43.625, longitude: 5.125, time: "2026-11-25T16:00:00Z", freezing_level_m: 2000,
+        levels: [{ pressure_hpa: 500, height_m: 5500, speed_ms: 0, from_deg: 0 }],
+      },
+    });
+  });
   await page.goto(FLIGHT);
   await expect(deck(page)).toBeVisible({ timeout: 150_000 });
   await curtainUp(page);
@@ -184,6 +195,29 @@ test("a storm cut open has a scale of heights beside it, with a flag at each of 
   // Beside the storm, in the cut: some kilometres along it from the cut's point.
   expect(scale.km).toBeGreaterThanOrEqual(5);
   await expect(canvas).toBeVisible();
+
+  // The freezing level, asked for by the middle of the storm's quarter-degree cell and the whole hour, lies through the storm and is on the scale.
+  await expect.poll(async () => (await stood())?.freezing?.heightM ?? null, { timeout: 30_000 }).toBe(2000);
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.every((url) => /latitude=-?\d+\.(125|375|625|875)&longitude=-?\d+\.(125|375|625|875)&at=\d+$/.test(url))).toBe(true);
+  expect(asked.every((url) => Number(new URL(url).searchParams.get("at")) % 3600 === 0)).toBe(true);
+  const levelled = await stood();
+  expect(levelled.headM).toBeGreaterThan(2000);
+  expect(levelled.footM).toBeLessThan(2000);
+  // Its sheet: rows of places from the cut's face back, each from the storm's far side to the scale itself.
+  const rows: Array<Array<[number, number]>> = levelled.freezing.sheet;
+  expect(rows.length).toBeGreaterThan(1);
+  expect(rows[0].length).toBeGreaterThan(1);
+  expect(rows[0][rows[0].length - 1][0]).toBeCloseTo(levelled.lon, 6);
+  expect(rows[0][rows[0].length - 1][1]).toBeCloseTo(levelled.lat, 6);
+  // The gap is said only where the 50 dBZ top stands above the level, and is then the difference of the two as the scale writes them, to 500 ft.
+  const written = (metres: number) => Math.round((metres * 3.28084) / 500) * 500;
+  const core = levelled.flags.find((flag: { dbz: number }) => flag.dbz === 50);
+  expect(levelled.gapFt).toBe(core && written(core.topM) > written(2000) ? written(core.topM) - written(2000) : null);
+  // In the picture where its mark on the scale is: the mark, and never a gap without it.
+  const seen = await telemetry(page, "scale");
+  if (seen.freezing) expect(seen.freezing.heightM).toBe(2000);
+  else expect(seen.gapFt).toBeNull();
 
   // Switched off in the settings, it is gone at once, and stays gone for the next flight.
   await deck(page).getByRole("button", { name: "Settings" }).click();

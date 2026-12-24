@@ -64,7 +64,7 @@ import { velocityGradient } from "../../../lib/volumeVelocity";
 import type { Box } from "../../../lib/studio/flight/boxes";
 import { drawRays } from "./rays";
 import { drawScale } from "./stormScale";
-import { spread } from "../../../lib/studio/flight/stormScale";
+import { spread, writtenFt } from "../../../lib/studio/flight/stormScale";
 import { drawTilts } from "./tilts";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
 import { kindOf, masterLights } from "../../../lib/studio/flight/alarms";
@@ -343,7 +343,11 @@ function drawStormScale(telemetry: Telemetry): void {
   // Out of the page while it is empty, as the beams' canvas is.
   scale.hidden = !scaleDrawn;
   scaleFont ||= getComputedStyle(scale).fontFamily;
-  drawScale(scale, telemetry.scale, { level, top: (dbz, metres) => `${dbz} dBZ · ${level(metres)}`, font: scaleFont }, spread);
+  // To 500 ft here, so that the 50 dBZ top, the freezing level and the gap between them agree as written.
+  const written = (metres: number) => `FL${String(writtenFt(metres) / 100).padStart(3, "0")}`;
+  drawScale(scale, telemetry.scale, {
+    level, top: (dbz, metres) => `${dbz} dBZ · ${written(metres)}`, freezing: (metres) => `0 °C · ${written(metres)}`, gap: (feet) => `${feet} ft`, font: scaleFont,
+  }, spread);
   // Not over the close-up of a pilot picked: the view is drawn there.
   const closeUp = board?.traffic.closeUp;
   if (closeUp && closeUp.id !== null && closeUp.rect.w > 0) {

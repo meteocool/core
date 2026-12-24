@@ -1,6 +1,8 @@
 /**
  * The wind high over a flight, as the weather models have it: what blows
- * the storms' anvils out (cloudShape.ts `anvilBlownBy`). Asked of the
+ * the storms' anvils out (cloudShape.ts `anvilBlownBy`); and from the same
+ * answer how high the air is at freezing, which a storm that is cut open
+ * has drawn through it (stormScale.ts). Asked of the
  * backend by quarter-degree cell and by hour, so a flight asks once or
  * twice, and never with where the aircraft is. Quietly: a backend that
  * has none leaves the anvils to the storms' own motion.
@@ -50,30 +52,58 @@ export function windAtKm(levels: readonly WindLevel[], km: number): WindAloft | 
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 
-const kept = new Map<string, { levels: Promise<WindLevel[] | null>; againAt: number }>();
+/** The air over a place in one hour, as the answer has it: the wind by height, and how high it is at freezing. */
+interface Aloft {
+  levels: WindLevel[];
+  /** Metres above the sea the air is 0 °C at; null where it is colder all the way down, or the answer does not say. */
+  freezingM: number | null;
+}
 
-/** The wind by height over a place at a time, unix seconds; null where there is none to be had. */
-export function windLevels(lon: number, lat: number, seconds: number): Promise<WindLevel[] | null> {
+/** The freezing level an answer gives, metres: a height, or null for none, for an answer without one and for anything else. */
+export function freezingOf(answer: { freezing_level_m?: unknown }): number | null {
+  const height = answer.freezing_level_m;
+  return typeof height === "number" && Number.isFinite(height) ? height : null;
+}
+
+const kept = new Map<string, { aloft: Promise<Aloft | null>; againAt: number }>();
+
+/** The air over a place at a time, unix seconds; null where there is none to be had. */
+function aloftAt(lon: number, lat: number, seconds: number): Promise<Aloft | null> {
   const [east, north] = windCell(lon, lat);
   const at = Math.round(seconds / HOUR_SECONDS) * HOUR_SECONDS;
   const key = `${east},${north},${at}`;
   const held = kept.get(key);
-  if (held && Date.now() < held.againAt) return held.levels;
+  if (held && Date.now() < held.againAt) return held.aloft;
   // One that was answered is never asked again; one that failed, later.
-  const asked = { levels: Promise.resolve<WindLevel[] | null>(null), againAt: Infinity };
-  asked.levels = timedFetch(`${v3APIBaseUrl}/wind/aloft?latitude=${north}&longitude=${east}&at=${at}`)
-    .then(async (response) => (response.ok ? ((await response.json()) as { levels?: WindLevel[] }).levels ?? null : null))
+  const asked = { aloft: Promise.resolve<Aloft | null>(null), againAt: Infinity };
+  asked.aloft = timedFetch(`${v3APIBaseUrl}/wind/aloft?latitude=${north}&longitude=${east}&at=${at}`)
+    .then(async (response) => (response.ok ? ((await response.json()) as { levels?: WindLevel[]; freezing_level_m?: unknown }) : null))
     .catch(() => null)
-    .then((levels) => {
-      if (levels?.length) return levels;
+    .then((answer) => {
+      if (answer?.levels?.length) return { levels: answer.levels, freezingM: freezingOf(answer) };
       asked.againAt = Date.now() + AGAIN_MS;
       return null;
     });
   kept.delete(key);
   kept.set(key, asked);
   if (kept.size > KEPT) kept.delete(kept.keys().next().value!);
-  return asked.levels;
+  return asked.aloft;
 }
+
+/** The wind by height over a place at a time, unix seconds; null where there is none to be had. */
+export const windLevels = (lon: number, lat: number, seconds: number): Promise<WindLevel[] | null> => (
+  aloftAt(lon, lat, seconds).then((aloft) => aloft?.levels ?? null)
+);
+
+/**
+ * How high the air is at freezing over a place at a time, metres above the
+ * sea, as the weather models have it: the same answer the wind is from, so
+ * a flight that has asked for the one has the other. Null where the air is
+ * colder than that all the way down, and where there is no answer.
+ */
+export const freezingLevelAloft = (lon: number, lat: number, seconds: number): Promise<number | null> => (
+  aloftAt(lon, lat, seconds).then((aloft) => aloft?.freezingM ?? null)
+);
 
 /** How high the anvils' wind is read, km: about 250 hPa. */
 const ANVIL_WIND_KM = 10.5;

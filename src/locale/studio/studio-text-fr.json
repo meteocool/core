@@ -214,7 +214,7 @@
       "radarBeams": "Faisceaux radar",
       "radarBeams_hint": "Quand vous regardez dans un orage, un faisceau part de chaque radar qui l’a vu, d’autant plus lumineux que ce radar l’a vu bas.",
       "stormScale": "Échelle des hauteurs",
-      "stormScale_hint": "À côté d’un orage vu en coupe, une échelle des hauteurs avec un fanion aux sommets de 18, 45 et 50 dBZ : jusqu’où montent l’orage, son cœur et son écho le plus fort.",
+      "stormScale_hint": "À côté d’un orage vu en coupe, une échelle des hauteurs avec un fanion aux sommets de 18, 45 et 50 dBZ : jusqu’où montent l’orage, son cœur et son écho le plus fort. Là où le modèle météo la donne, l’isotherme 0 °C traverse l’orage en une nappe légère, marquée 0 °C sur l’échelle, avec la hauteur dont le sommet de 50 dBZ la dépasse : c’est bien au-dessus de l’isotherme 0 °C que grossit la grêle.",
       "satelliteClouds": "Nuages satellite",
       "satelliteClouds_hint": "Les nuages que le radar ne voit pas, tels qu’un satellite météo les a mesurés : une couche blanche jusqu’à leur sommet, avec quelques minutes de retard sur le ciel. Expérimental.",
       "sundogs": "Parhélies",

@@ -214,7 +214,7 @@
       "radarBeams": "Radarstrahlen",
       "radarBeams_hint": "Während du in ein Gewitter blickst, zeigt sich ein Strahl von jedem Radar, das es gesehen hat, heller, je tiefer dieses Radar hineinsah.",
       "stormScale": "Höhenskala",
-      "stormScale_hint": "Neben einem aufgeschnittenen Gewitter steht eine Höhenskala mit einer Fahne an den Obergrenzen von 18, 45 und 50 dBZ: wie hoch das Gewitter, sein Kern und sein stärkstes Echo reichen.",
+      "stormScale_hint": "Neben einem aufgeschnittenen Gewitter steht eine Höhenskala mit einer Fahne an den Obergrenzen von 18, 45 und 50 dBZ: wie hoch das Gewitter, sein Kern und sein stärkstes Echo reichen. Wo das Wettermodell sie angibt, liegt die Nullgradgrenze als blasse Fläche im Gewitter, an der Skala mit 0 °C markiert, dazu der Abstand der 50-dBZ-Obergrenze darüber: Weit über der Nullgradgrenze wächst Hagel.",
       "satelliteClouds": "Satellitenwolken",
       "satelliteClouds_hint": "Wolken, die das Radar nicht sieht, gemessen von einem Wettersatelliten: eine weiße Schicht bis zu ihrer Obergrenze, dem Himmel ein paar Minuten hinterher. Experimentell.",
       "sundogs": "Nebensonnen",

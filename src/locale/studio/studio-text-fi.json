@@ -214,7 +214,7 @@
       "radarBeams": "Tutkakeilat",
       "radarBeams_hint": "Kun katsot ukkospilven sisään, siihen osuu keila jokaisesta sen nähneestä tutkasta, sitä kirkkaampi mitä alemmas tutka siihen näki.",
       "stormScale": "Korkeusasteikko",
-      "stormScale_hint": "Auki leikatun ukkospilven vieressä on korkeusasteikko, jossa on lippu 18, 45 ja 50 dBZ:n huippujen kohdalla: kuinka korkealle ukkospilvi, sen ydin ja sen voimakkain kaiku ulottuvat.",
+      "stormScale_hint": "Auki leikatun ukkospilven vieressä on korkeusasteikko, jossa on lippu 18, 45 ja 50 dBZ:n huippujen kohdalla: kuinka korkealle ukkospilvi, sen ydin ja sen voimakkain kaiku ulottuvat. Kun säämalli antaa sen, nollaraja kulkee ukkospilven läpi himmeänä tasona, asteikolla merkittynä 0 °C, ja sen vieressä näkyy, kuinka paljon sen yläpuolelle 50 dBZ:n huippu ulottuu: korkealla nollarajan yläpuolella kasvavat rakeet.",
       "satelliteClouds": "Satelliittipilvet",
       "satelliteClouds_hint": "Pilvet, joita tutka ei näe, sellaisina kuin sääsatelliitti ne mittasi: valkoinen kerros pilvien ylärajaan asti, muutaman minuutin taivasta jäljessä. Kokeellinen.",
       "sundogs": "Sivuauringot",

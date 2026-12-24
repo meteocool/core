@@ -214,7 +214,7 @@
       "radarBeams": "Haces de radar",
       "radarBeams_hint": "Mientras miras dentro de una tormenta, un haz de cada radar que la vio, más brillante cuanto más abajo vio ese radar en ella.",
       "stormScale": "Escala de alturas",
-      "stormScale_hint": "Junto a una tormenta que has abierto, una escala de alturas con una bandera en los topes de 18, 45 y 50 dBZ: hasta dónde llegan la tormenta, su núcleo y su eco más fuerte.",
+      "stormScale_hint": "Junto a una tormenta que has abierto, una escala de alturas con una bandera en los topes de 18, 45 y 50 dBZ: hasta dónde llegan la tormenta, su núcleo y su eco más fuerte. Donde el modelo meteorológico lo da, el nivel de congelación atraviesa la tormenta como una lámina tenue, marcado con 0 °C en la escala, junto con cuánto lo supera el tope de 50 dBZ: muy por encima del nivel de congelación es donde crece el granizo.",
       "satelliteClouds": "Nubes de satélite",
       "satelliteClouds_hint": "Nubes que el radar no puede ver, tal como las midió un satélite meteorológico: una capa blanca hasta su tope, unos minutos por detrás del cielo. Experimental.",
       "sundogs": "Parhelios",

@@ -1597,6 +1597,8 @@ export interface paths {
          *     so ask with the cell's centre and a whole hour to share answers with
          *     other clients. Each level gives its height, the mean wind and the
          *     direction it blows from; a level the model has no value at is left out.
+         *     `freezing_level_m` is the height the air is 0 °C at, and null where the
+         *     air is colder than that all the way down or the model gives none.
          *     Hours from 90 days back to 3 days ahead. A 404 is no wind for the place
          *     and hour just now: out of that range, or not to be had at the moment.
          *     Cached a day for a past hour, an hour for the current or a coming one.
@@ -3579,6 +3581,11 @@ export interface components {
          * @description The wind by height over a place in one hour, from a weather model.
          */
         WindAloft: {
+            /**
+             * Freezing Level M
+             * @description The height above sea level the air is 0 °C at, metres; null where the air is colder all the way down or the model gives none
+             */
+            freezing_level_m?: number | null;
             /**
              * Latitude
              * @description The latitude of the centre of the quarter-degree cell the wind is for

@@ -214,7 +214,7 @@
       "radarBeams": "Radarsugarak",
       "radarBeams_hint": "Amíg belenézel egy zivatarba, egy-egy sugár minden radartól, amelyik látta; annál fényesebb, minél alacsonyabban látott bele a radar.",
       "stormScale": "Magassági skála",
-      "stormScale_hint": "A felvágott zivatar mellett magassági skála áll, zászlóval a 18, 45 és 50 dBZ-s tetőknél: meddig ér fel a zivatar, a magja és a legerősebb visszhangja.",
+      "stormScale_hint": "A felvágott zivatar mellett magassági skála áll, zászlóval a 18, 45 és 50 dBZ-s tetőknél: meddig ér fel a zivatar, a magja és a legerősebb visszhangja. Ahol az időjárási modell megadja, a fagyszint halvány lapként húzódik át a zivataron, a skálán 0 °C jelöli, és látszik, mennyivel ér fölé az 50 dBZ-s tető: jóval a fagyszint felett nőnek a jégszemek.",
       "satelliteClouds": "Műholdas felhők",
       "satelliteClouds_hint": "Felhőzet, amelyet a radar nem lát, ahogy egy időjárási műhold mérte: fehér réteg a felhőtetőkig, az égbolthoz képest néhány perc késéssel. Kísérleti.",
       "sundogs": "Melléknapok",

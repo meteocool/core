@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { destination, distanceM } from "../../src/lib/studio/flight/geo.ts";
 import {
-  alongCut, alongCutKm, BESIDE_CLEAR_KM, BESIDE_LEAST_KM, BESIDE_MOST_KM, besideDeg, besideKm, drawnUp, scaleBeside, scaleSeen, spread, stormTops,
-  TOP_LEVELS, TOPS_REACH_KM, TOPS_STEP_M,
+  alongCut, alongCutKm, BESIDE_CLEAR_KM, BESIDE_LEAST_KM, BESIDE_MOST_KM, besideDeg, besideKm, drawnUp, freezingOver, gapFt, scaleBeside, scaleSeen, SHEET_DEEP_KM,
+  spread, stormTops, TOP_LEVELS, TOPS_REACH_KM, TOPS_STEP_M, writtenFt,
 } from "../../src/lib/studio/flight/stormScale.ts";
 import type { Echo, StormTop } from "../../src/lib/studio/flight/stormScale.ts";
 import { seenFrom } from "../../src/lib/studio/flight/view.ts";
@@ -196,4 +196,119 @@ test("labels too close to read are moved apart, sharing the move, and others are
   assert.deepEqual(spread([100, 104, 118], 16), [100 + 22 / 3 - 16, 100 + 22 / 3, 100 + 22 / 3 + 16]);
   assert.deepEqual(spread([50, 50, 50], 10), [40, 50, 60]);
   assert.deepEqual(spread([], 16), []);
+});
+
+test("the freezing level is drawn where there is one over the ground, and not where the answer has none", () => {
+  assert.equal(freezingOver(3260), 3260);
+  // An answer from before it was given says nothing; null is air colder than freezing all the way down.
+  assert.equal(freezingOver(undefined), null);
+  assert.equal(freezingOver(null), null);
+  assert.equal(freezingOver(Number.NaN), null);
+  // In the ground, or at it, there is no level to draw: over high ground, and under the sea.
+  assert.equal(freezingOver(1800, 2100), null);
+  assert.equal(freezingOver(2100, 2100), null);
+  assert.equal(freezingOver(2101, 2100), 2101);
+  assert.equal(freezingOver(-40), null);
+  assert.equal(freezingOver(0), null);
+
+  const cut = { ...storm, facingDeg: 180 };
+  for (const none of [undefined, null, Number.NaN, 0]) {
+    const scale = scaleBeside(tops, cut, 7, 0, none)!;
+    assert.equal(scale.freezing, null);
+    assert.equal(scale.gapFt, null);
+    const seen = scaleSeen(scale, cut, place({ lon: storm.lon, lat: storm.lat - 40 / 111.195 }), project(1.6), undefined, 1.6)!;
+    assert.equal(seen.freezing, null);
+    assert.equal(seen.gapFt, null);
+    assert.equal(seen.flags.length, 3);
+  }
+  // The scale stands on ground higher than the level: none there either.
+  assert.equal(scaleBeside(tops, cut, 7, 2400, 2000)!.freezing, null);
+});
+
+test("heights on the scale are written to 500 ft, and the gap is the difference of the two as written", () => {
+  assert.equal(writtenFt(3472), 11_500);
+  assert.equal(writtenFt(2000), 6500);
+  const core = (topM: number): StormTop[] => [{ dbz: 18, topM: 11_000, ...storm }, { dbz: 45, topM: Math.max(topM, 7000), ...storm }, { dbz: 50, topM, ...storm }];
+  // The 50 dBZ top at 11 500 ft as written over a freezing level at 6500 ft.
+  assert.equal(gapFt(core(3472), 2000), 5000);
+  // Not above it: under it, and level with it as the two are written.
+  assert.equal(gapFt(core(3472), 4200), null);
+  assert.equal(gapFt(core(3472), 3440), null);
+  // No freezing level, and a storm with no echo that strong: nothing to say.
+  assert.equal(gapFt(core(3472), null), null);
+  assert.equal(gapFt(core(3472).slice(0, 2), 2000), null);
+  const cut = { ...storm, facingDeg: 180 };
+  assert.equal(scaleBeside(core(3472), cut, 7, 0, 2000)!.gapFt, 5000);
+  assert.equal(scaleBeside(core(3472), cut, 7, 0, 4200)!.gapFt, null);
+});
+
+test("a freezing level above the storm's top is on the scale too, which stands over it", () => {
+  const cut = { ...storm, facingDeg: 180 };
+  const shallow: StormTop[] = [{ dbz: 18, topM: 4000, ...storm }, { dbz: 45, topM: 3000, ...storm }, { dbz: 50, topM: 2600, ...storm }];
+  assert.equal(Math.round(scaleBeside(shallow, cut, 7)!.headM * FEET), 20_000);
+  // Taller than any storm's would be, to show the scale grows with it: over the level, to the next tick with room to spare.
+  const scale = scaleBeside(shallow, cut, 7, 0, 6500)!;
+  assert.equal(scale.freezing!.heightM, 6500);
+  assert.equal(Math.round(scale.headM * FEET), 25_000);
+  assert.equal(scale.gapFt, null);
+  const seen = scaleSeen(scale, cut, place({ lon: storm.lon, lat: storm.lat - 40 / 111.195 }), project(1.6), undefined, 1.6)!;
+  assert.ok(seen.freezing!.y < seen.flags[0].y, "the level is over the highest flag");
+  assert.equal(seen.gapFt, null);
+});
+
+test("the freezing level's sheet lies level behind the cut's face, from the storm's far side to the scale", () => {
+  const cut = { ...storm, facingDeg: 180 };
+  const scale = scaleBeside(tops, cut, 7, 0, 3260, 9)!;
+  const { sheet } = scale.freezing!;
+  const [face, back] = [sheet[0], sheet[sheet.length - 1]];
+  // Along the cut from nine kilometres the other way to the scale itself.
+  assert.ok(Math.abs(alongCutKm(cut, ...face[0]) + 9) < 0.01 && Math.abs(alongCutKm(cut, ...face[face.length - 1]) - 7) < 0.01);
+  assert.ok(distanceM(...face[face.length - 1], scale.lon, scale.lat) < 1);
+  // The first row is on the face; the last so far behind it, on the side the storm is left standing: north of a cut facing south.
+  for (const [index, [lon, lat]] of back.entries()) {
+    assert.ok(Math.abs(distanceM(lon, lat, ...face[index]) - SHEET_DEEP_KM * 1000) < 5);
+    assert.ok(lat > face[index][1]);
+  }
+  // Left to itself the sheet reaches as far the other way as the scale stands.
+  const even = scaleBeside(tops, cut, 7, 0, 3260)!.freezing!.sheet[0];
+  assert.ok(Math.abs(alongCutKm(cut, ...even[0]) + 7) < 0.01);
+});
+
+test("seen, the freezing level meets the scale at its own height, its line runs level across the cut, and only what is in the picture is filled", () => {
+  const cut = { ...storm, facingDeg: 180 };
+  const scale = scaleBeside(tops, cut, 7, 0, 3260, 9)!;
+  const eye = { lon: storm.lon, lat: storm.lat - 40 / 111.195 };
+  const seen = scaleSeen(scale, cut, place(eye), project(1.6), undefined, 1.6)!;
+  const level = seen.freezing!;
+  const half = Math.tan((30 * Math.PI) / 180);
+  assert.ok(Math.abs(level.y - (0.5 - (0.5 * (3260 - aircraftM) * VERTICAL_SCALE) / (40_000 * half))) < 2e-3);
+  assert.ok(Math.abs(level.x - seen.pole[0][0].x) < 1e-9);
+  // Under every top of this storm, whose strongest echo stands above it: the gap is said.
+  assert.ok(seen.flags.every((flag) => flag.y < level.y));
+  assert.equal(seen.gapFt, scale.gapFt);
+  assert.ok(seen.gapFt! > 0);
+  // The line on the face: one run, level, from west of the storm to the scale.
+  assert.equal(level.edge.length, 1);
+  const [west, east] = [level.edge[0][0], level.edge[0][level.edge[0].length - 1]];
+  assert.ok(west.x < 0.5 && Math.abs(east.x - level.x) < 1e-9);
+  assert.ok(level.edge[0].every((point) => Math.abs(point.y - level.y) < 1e-3));
+  // The whole sheet is in the picture: every piece of it, four corners each, further back the higher on the screen from below it.
+  assert.equal(level.sheet.length, (scale.freezing!.sheet.length - 1) * (scale.freezing!.sheet[0].length - 1));
+  assert.ok(level.sheet.every((piece) => piece.length === 4));
+  // Level with the eye's own height it is seen edge on; this one is below the eye, so its far side is higher up the screen.
+  assert.ok(Math.min(...level.sheet.flatMap((piece) => piece.map((corner) => corner.y))) < level.y - 1e-3);
+
+  // Out of the windows west of the storm's middle: the pieces there are left out, and the line stops there.
+  const windows = (point: Vec3) => point[1] > 0;
+  const part = scaleSeen(scale, cut, place(eye), project(1.6), windows, 1.6)!.freezing!;
+  assert.ok(part.sheet.length > 0 && part.sheet.length < level.sheet.length);
+  assert.ok(part.sheet.every((piece) => piece.every((corner) => corner.x >= 0.5 - 1e-9)));
+  assert.ok(part.edge[0][0].x >= 0.5 - 1e-9);
+  // With the 50 dBZ flag out of the picture, or the level's own mark, there is no gap to draw.
+  const low = scaleSeen(scale, cut, place(eye), project(1.6), (point) => -point[2] < drawnUp(5000, aircraftM, VERTICAL_SCALE), 1.6)!;
+  assert.ok(low.freezing !== null && !low.flags.some((flag) => flag.dbz === 50));
+  assert.equal(low.gapFt, null);
+  const high = scaleSeen(scale, cut, place(eye), project(1.6), (point) => -point[2] > drawnUp(5000, aircraftM, VERTICAL_SCALE), 1.6)!;
+  assert.equal(high.freezing, null);
+  assert.equal(high.gapFt, null);
 });

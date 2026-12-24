@@ -58,7 +58,7 @@ import type { StormMark } from "./marks";
 import { pathRuns, radarAt, radarsOf, rayRuns } from "./radarRays";
 import { motionOf, radarName, spinsNear, windPaint, windSiteOf } from "./windView";
 import type { Spin } from "./windView";
-import { alongCut, besideKm, scaleBeside, scaleSeen, stormTops } from "./stormScale";
+import { alongCut, freezingOver, besideKm, scaleBeside, scaleSeen, stormTops } from "./stormScale";
 import type { ScaleSeen, StormScale, StormTop } from "./stormScale";
 import { BEAM_WIDTH_DEG } from "../../tiltLight";
 import { radarSite } from "../../radarSites";
@@ -70,6 +70,7 @@ import { nightLightOf } from "./night";
 import { beamOverGround, darkness, groundBeam, lampsInCloud, lampsNow, lampsShown } from "./aircraftLights";
 import { CLOUD_QUALITY_LEAST, flightSettings, fovOf, framesMost, RENDER_SCALE_LEAST } from "./settings";
 import { FlightWind, overGround, type Wind } from "./wind";
+import { freezingLevelAloft, windCell } from "./windAloft";
 import { sunReaching } from "./shade";
 import { sunApart, type SunPlace } from "./sun";
 import { skyTime, sunBearing, sunNow } from "./sunNow";
@@ -302,6 +303,8 @@ const ON_DECK: ReadonlySet<FlightAction> = new Set<FlightAction>([
 
 /** How often the tops of the storm being cut open are read again from the map's volumes, ms. */
 const TOPS_EVERY_MS = 3000;
+/** A freezing level that was not to be had is asked for again after so long, ms. */
+const FREEZING_AGAIN_MS = 60_000;
 
 /** How a cut to a new start fades: out, then in, seconds. */
 const FADE_OUT_S = 0.35;
@@ -726,6 +729,8 @@ export class Pilot {
   private scale: StormScale | null = null;
   private stormScale = true;
   private tops: { lon: number; lat: number; at: number; tops: StormTop[] | null } | null = null;
+  /** How high the air is at freezing over the storm being cut open, metres: which cell and hour it is for, when it was asked, and the answer once there is one. */
+  private freezing: { key: string; at: number; heightM: number | null } | null = null;
 
   /**
    * The tour of the storm looked into from its radars (tiltTour.ts): which
@@ -1543,7 +1548,8 @@ export class Pilot {
   /**
    * Stand the scale of heights beside the storm being cut open, in the cut
    * as it stands now, on the ground there; none while nothing is cut open,
-   * the reader has it off, or the map holds no echo of the storm. The
+   * the reader has it off, or the map holds no echo of the storm. With the
+   * freezing level over the storm, once that has been answered. The
    * storm's tops are read again every few seconds, since the volumes they
    * are read from come in and are replaced; where the scale stands, every
    * time, since the cut moves.
@@ -1562,7 +1568,32 @@ export class Pilot {
       this.tops = { lon, lat, at: now, tops: stormTops(echo, looked.mark) };
     }
     const km = besideKm(echo, cut);
-    this.scale = scaleBeside(this.tops.tops, cut, km, this.stage.groundElevation(...alongCut(cut, km)) ?? 0);
+    // The sheet lies from the scale to as far the other way as the storm reaches, over whichever ground is higher: the storm's or the scale's.
+    const farKm = besideKm(echo, { ...cut, facingDeg: cut.facingDeg + 180 });
+    const groundM = this.stage.groundElevation(...alongCut(cut, km)) ?? 0;
+    const freezingM = freezingOver(this.freezingAt(lon, lat, now), this.stage.groundElevation(cut.lon, cut.lat) ?? 0);
+    this.scale = scaleBeside(this.tops.tops, cut, km, groundM, freezingM, farKm);
+  }
+
+  /**
+   * How high the air is at freezing over a storm in the hour being flown,
+   * metres above the sea; null until the answer is there, and where there
+   * is none. Asked once for a cell and hour, and the scale stood again when
+   * the answer comes; one that was not to be had is asked for again later.
+   */
+  private freezingAt(lon: number, lat: number, now: number): number | null {
+    const moment = get(archiveStep) ?? Date.now() / 1000;
+    const key = `${windCell(lon, lat).join(",")},${Math.round(moment / 3600)}`;
+    const held = this.freezing;
+    if (held?.key === key && (held.heightM !== null || now - held.at < FREEZING_AGAIN_MS)) return held.heightM;
+    const asked = { key, at: now, heightM: null as number | null };
+    this.freezing = asked;
+    void freezingLevelAloft(lon, lat, moment).then((heightM) => {
+      if (this.freezing !== asked || heightM === null) return;
+      asked.heightM = heightM;
+      this.standScale();
+    });
+    return null;
   }
 
   /**

@@ -214,7 +214,7 @@
       "radarBeams": "Radarbundels",
       "radarBeams_hint": "Zolang je in een bui kijkt: een bundel van elke radar die haar zag, helderder naarmate die radar er lager in keek.",
       "stormScale": "Hoogteschaal",
-      "stormScale_hint": "Naast een opengesneden bui staat een hoogteschaal met een vlag bij de toppen van 18, 45 en 50 dBZ: hoe hoog de bui, haar kern en haar sterkste echo reiken.",
+      "stormScale_hint": "Naast een opengesneden bui staat een hoogteschaal met een vlag bij de toppen van 18, 45 en 50 dBZ: hoe hoog de bui, haar kern en haar sterkste echo reiken. Waar het weermodel die geeft, ligt de nulgradengrens als een vaag vlak door de bui, op de schaal gemerkt met 0 °C, met hoe ver de top van 50 dBZ erboven staat: ver boven de nulgradengrens groeit hagel.",
       "satelliteClouds": "Satellietwolken",
       "satelliteClouds_hint": "Wolken die de radar niet ziet, zoals een weersatelliet ze heeft gemeten: een witte laag tot aan de toppen, die een paar minuten achterloopt op de lucht. Experimenteel.",
       "sundogs": "Bijzonnen",

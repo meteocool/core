@@ -214,7 +214,7 @@
       "radarBeams": "Radarų pluoštai",
       "radarBeams_hint": "Kol žiūri į audros vidų, rodomas pluoštas iš kiekvieno ją mačiusio radaro: kuo žemiau tas radaras į ją pažvelgė, tuo ryškesnis.",
       "stormScale": "Aukščio skalė",
-      "stormScale_hint": "Šalia perpjautos audros stovi aukščio skalė su vėliavėle ties 18, 45 ir 50 dBZ viršūnėmis: kaip aukštai siekia audra, jos branduolys ir stipriausias jos aidas.",
+      "stormScale_hint": "Šalia perpjautos audros stovi aukščio skalė su vėliavėle ties 18, 45 ir 50 dBZ viršūnėmis: kaip aukštai siekia audra, jos branduolys ir stipriausias jos aidas. Kur orų modelis ją pateikia, nulinė izoterma eina per audrą kaip blyški plokštuma, skalėje pažymėta 0 °C, kartu su tuo, kiek virš jos iškilusi 50 dBZ viršūnė: aukštai virš nulinės izotermos auga kruša.",
       "satelliteClouds": "Palydoviniai debesys",
       "satelliteClouds_hint": "Debesys, kurių radaras nemato, tokie, kokius išmatavo meteorologinis palydovas: baltas sluoksnis iki pat jų viršūnių, keliomis minutėmis atsiliekantis nuo tikro dangaus. Eksperimentinė funkcija.",
       "sundogs": "Parheliai",

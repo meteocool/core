@@ -214,7 +214,7 @@
       "radarBeams": "Wiązki radarowe",
       "radarBeams_hint": "Gdy zaglądasz do wnętrza burzy: wiązka od każdego radaru, który ją widział, tym jaśniejsza, im niżej ten radar w nią zajrzał.",
       "stormScale": "Skala wysokości",
-      "stormScale_hint": "Obok burzy w przekroju stoi skala wysokości z flagą przy wierzchołkach echa 18, 45 i 50 dBZ: jak wysoko sięgają burza, jej jądro i jej najsilniejsze echo.",
+      "stormScale_hint": "Obok burzy w przekroju stoi skala wysokości z flagą przy wierzchołkach echa 18, 45 i 50 dBZ: jak wysoko sięgają burza, jej jądro i jej najsilniejsze echo. Tam, gdzie podaje ją model pogody, izoterma zera przechodzi przez burzę jako blada płaszczyzna, oznaczona na skali 0 °C, wraz z tym, jak wysoko ponad nią sięga wierzchołek 50 dBZ: wysoko ponad izotermą zera rośnie grad.",
       "satelliteClouds": "Chmury z satelity",
       "satelliteClouds_hint": "Chmury, których radar nie widzi, zmierzone przez satelitę pogodowego: biała warstwa sięgająca ich wierzchołków, opóźniona o kilka minut względem nieba. Funkcja eksperymentalna.",
       "sundogs": "Słońca poboczne",

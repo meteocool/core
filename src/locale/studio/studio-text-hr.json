@@ -214,7 +214,7 @@
       "radarBeams": "Radarske zrake",
       "radarBeams_hint": "Dok gledaš u oluju, zraka iz svakog radara koji ju je vidio, to svjetlija što je niže taj radar vidio u nju.",
       "stormScale": "Visinska ljestvica",
-      "stormScale_hint": "Uz oluju u presjeku stoji visinska ljestvica sa zastavicom na vrhovima odjeka od 18, 45 i 50 dBZ: dokle sežu oluja, njezina jezgra i njezin najjači odjek.",
+      "stormScale_hint": "Uz oluju u presjeku stoji visinska ljestvica sa zastavicom na vrhovima odjeka od 18, 45 i 50 dBZ: dokle sežu oluja, njezina jezgra i njezin najjači odjek. Gdje je vremenski model daje, nulta izoterma prolazi kroz oluju kao blijeda ploha, na ljestvici označena s 0 °C, uz to koliko je vrh od 50 dBZ iznad nje: visoko iznad nulte izoterme raste tuča.",
       "satelliteClouds": "Satelitski oblaci",
       "satelliteClouds_hint": "Oblaci koje radar ne vidi, onako kako ih je izmjerio meteorološki satelit: bijeli sloj do njihovih vrhova, s nekoliko minuta zakašnjenja u odnosu na nebo. Eksperimentalno.",
       "sundogs": "Pasunca",
