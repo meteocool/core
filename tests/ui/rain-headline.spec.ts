@@ -157,8 +157,13 @@ async function serveStormAt(page: Page, east: number, speed: number): Promise<vo
   }));
 }
 
-/** The storm's line fits its row whole: a part that does not is on a second line, which is cut off. */
+/**
+ * The storm's line fits its row whole: a part that does not is on a second
+ * line, which is cut off. Set in a font about as wide as a phone's own: the
+ * one a Linux machine has in its place is a good deal wider.
+ */
 async function whole(page: Page): Promise<void> {
+  await page.addStyleTag({ content: ":root { --mc-font: Arial, 'Liberation Sans', sans-serif !important; }" });
   const line = (await headline(page).boundingBox())!;
   const when = (await headline(page).locator(".detail").boundingBox())!;
   expect(when.y + when.height).toBeLessThanOrEqual(line.y + line.height + 1);
