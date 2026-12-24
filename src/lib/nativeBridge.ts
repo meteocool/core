@@ -75,6 +75,26 @@ export interface AndroidBridge {
    * define it, so callers must check it exists.
    */
   postMessage?(message: NativeMessage): void;
+  /** The reader's saved places, as the JSON of a `PlaceForApp[]`; only apps with chase teams define it. */
+  savedPlaces?(places: string): void;
+  /** Where the reader wants the team's pin, as the JSON of a `{lat, lon}`; only apps with chase teams define it. */
+  chasePin?(at: string): void;
+}
+
+/** A saved place as an app is handed it (lib/savedPlaces.ts). */
+export interface PlaceForApp {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+/** What the app the page runs in calls to drive the map's chase (lib/chase/bridge.ts). */
+export interface ChaseBridge {
+  /** The solo pieces of storm chasing mode on or off, for this page load, whatever the setting says. */
+  setMode(on: boolean): void;
+  /** Draw this team, watched with its `watch` key; null for none. `auth` is for the shared map alone. */
+  setTeam(team: { api?: string; team: string; watch: string; auth?: string | null; shared?: boolean | null } | null): void;
 }
 
 declare global {
@@ -112,8 +132,14 @@ declare global {
     webkit?: {
       messageHandlers: {
         scriptHandler: { postMessage(message: NativeMessage): void };
+        /** Only apps with chase teams have these two. */
+        savedPlaces?: { postMessage(places: PlaceForApp[]): void };
+        chasePin?: { postMessage(at: { lat: number; lon: number }): void };
       };
     };
+
+    /** Defined by lib/chase/bridge.ts where the build offers storm chasing mode. */
+    meteocoolChase?: ChaseBridge;
 
     /** Debugging handles, attached for use from the console. */
     ll?: unknown;
@@ -171,6 +197,44 @@ export function requestNativeSettings(): void {
   }
   const android = androidBridge();
   if (typeof android?.requestSettings === "function") callAndroid(() => android.requestSettings());
+}
+
+/**
+ * Hand the app the reader's saved places, the whole list each time. False in
+ * a browser and in an app from before chase teams, which has nowhere to take
+ * them.
+ */
+export function postSavedPlaces(places: readonly PlaceForApp[]): boolean {
+  const list = places.map(({ id, name, lat, lon }) => ({ id, name, lat, lon }));
+  const ios = typeof window !== "undefined" ? window.webkit?.messageHandlers?.savedPlaces : undefined;
+  if (ios) {
+    ios.postMessage(list);
+    return true;
+  }
+  const android = androidBridge();
+  if (typeof android?.savedPlaces !== "function") return false;
+  callAndroid(() => android.savedPlaces!(JSON.stringify(list)));
+  return true;
+}
+
+/** Whether the app the page runs in takes a pin for its team. */
+export function takesChasePin(): boolean {
+  if (typeof window !== "undefined" && window.webkit?.messageHandlers?.chasePin) return true;
+  return typeof androidBridge()?.chasePin === "function";
+}
+
+/** Hand the app where the reader wants the team's pin: the app sends it, the page never does. */
+export function postChasePin(at: { lat: number; lon: number }): boolean {
+  const pin = { lat: at.lat, lon: at.lon };
+  const ios = typeof window !== "undefined" ? window.webkit?.messageHandlers?.chasePin : undefined;
+  if (ios) {
+    ios.postMessage(pin);
+    return true;
+  }
+  const android = androidBridge();
+  if (typeof android?.chasePin !== "function") return false;
+  callAndroid(() => android.chasePin!(JSON.stringify(pin)));
+  return true;
 }
 
 let openDrawers = 0;
