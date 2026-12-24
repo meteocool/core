@@ -311,7 +311,7 @@ test("stations that do not say how high they stand are left out of the cloud bas
 test("the briefing says where it freezes, and minds a level in the ice", async () => {
   const { briefing, planFrom } = await import("../../src/lib/studio/flight/plan.ts");
   const plan = planFrom({ lon: 10, lat: 50, heading: 90, altitude: 7300, target: null }, "sky");
-  const line = (altitude: number, base?: { km: number; stations: number; warmer: number }) => (
+  const line = (altitude: number, base?: { km: number; stations: number; warmer: number | null }) => (
     briefing({ ...plan, altitude }, [], null, base).find((each) => each.item === "freezing")!
   );
   assert.match(line(7300).text, /^FL076 · ICE IN CLD TO FL177 · STD ATMOS$/);
@@ -319,6 +319,8 @@ test("the briefing says where it freezes, and minds a level in the ice", async (
   assert.match(line(4000).text, /FL131 IS IN IT/);
   assert.equal(line(4000).caution, true);
   assert.match(line(7300, { km: 1.2, stations: 5, warmer: 6.5 }).text, /^FL109 · ICE IN CLD TO FL209$/);
+  // A base that was measured, with no station near to say how warm the air is.
+  assert.match(line(7300, { km: 1.2, stations: 5, warmer: null }).text, /· STD ATMOS$/);
 });
 
 test("rain round the eye hides a far bolt as a thin cloud would, and never more than the thickest rain can", () => {

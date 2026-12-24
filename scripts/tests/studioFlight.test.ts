@@ -21,7 +21,7 @@ import { actionOf, controlInput, gamepadInput, isFlightKey, merged } from "../..
 import { screenRect } from "../../src/layers/cellVolumeLayer.ts";
 import { attitudeOf, cockpitEye, inAircraft, outsideEye, rotation, seenFrom } from "../../src/lib/studio/flight/view.ts";
 import { coresOf, flatOffset, markAltitude, marksNear } from "../../src/lib/studio/flight/marks.ts";
-import { BASE_RANGE_KM, cloudBase, condensationLevel } from "../../src/lib/studio/flight/cloudBase.ts";
+import { BASE_RANGE_KM, baseMoved, cloudBase, condensationLevel, heightMeant } from "../../src/lib/studio/flight/cloudBase.ts";
 import { parseModel, VERTEX_BYTES } from "../../src/lib/studio/flight/model.ts";
 import {
   ALTITUDE_RANGE, approachOf, atKnots, briefing, flightLevel, headed, highGround, knotsRange, levelled, machRange, movedTo, planFrom, position,
@@ -1029,10 +1029,48 @@ test("the cloud base is the middle one of the stations in reach that are not in 
   assert.equal(cloudBase([station(10, 50, 60), station(10, 50, 60), station(10, 50, 60)], 10, 50)!.km, BASE_RANGE_KM[1]);
 });
 
+test("where the cloud base is measured, that is the base, and the stations' air says only how warm it is", () => {
+  const station = (lon: number) => ({ lon, lat: 50, elevation: 400, temperature: 20, dewPoint: 10 });
+  const air = [station(9.9), station(10), station(10.1)];
+  const site = (lon: number, base: number) => ({ lon, lat: 50, base });
+  const sites = [site(10, 700), site(10.2, 900), site(9.8, 2400)];
+  const base = cloudBase(air, 10, 50, sites)!;
+  assert.deepEqual([base.km, base.stations, base.measured], [0.9, 3, true]);
+  assert.equal(base.warmer, cloudBase(air, 10, 50)!.warmer);
+  assert.equal(cloudBase(air, 10, 50)!.measured, false);
+  // Without a station's air it is still the base, and how warm it is nobody says.
+  assert.deepEqual(cloudBase([], 10, 50, sites), { km: 0.9, stations: 3, measured: true, warmer: null });
+  // Too few of them, and it is worked out as elsewhere.
+  assert.deepEqual(cloudBase(air, 10, 50, sites.slice(1)), cloudBase(air, 10, 50));
+});
+
+test("measured bases count from near by, from further where those are few, and never from high cloud", () => {
+  const site = (km: number, base: number) => ({ lon: 10, lat: 50 + km / 111.195, base });
+  const near = [site(10, 700), site(40, 800), site(90, 900)];
+  assert.equal(cloudBase([], 10, 50, [...near, site(120, 3000), site(130, 3000), site(140, 3000)])!.km, 0.8);
+  assert.equal(cloudBase([], 10, 50, [...near.slice(1), site(120, 1000), site(150, 1100)])!.km, 0.95);
+  assert.equal(cloudBase([], 10, 50, [...near.slice(1), site(170, 1000)]), null);
+  assert.equal(cloudBase([], 10, 50, [...near.slice(1), site(20, 6000)]), null);
+});
+
+test("a base given as the bottom of a class is taken for the middle of it", () => {
+  assert.equal(heightMeant("dmi", 300), 450);
+  assert.equal(heightMeant("dmi", 2000), 2250);
+  // One that was measured, the open class at the top, and another service's.
+  assert.deepEqual([heightMeant("dmi", 340), heightMeant("dmi", 2500), heightMeant("dwd", 300)], [340, 2500, 300]);
+});
+
+test("the clouds are drawn again only for a base that has moved by more than the measurements differ", () => {
+  assert.equal(baseMoved(1.2, 1.3), false);
+  assert.equal(baseMoved(1.2, 1.0), true);
+  assert.equal(baseMoved(1.2, 1.4), true);
+});
+
 test("the briefing says where the clouds begin, and whether stations said so", () => {
   const plan = planFrom({ lon: 10, lat: 50, heading: 90, altitude: 7300, target: null }, "sky");
   const line = (lines: ReturnType<typeof briefing>) => lines.find((each) => each.item === "base")!.text;
   assert.match(line(briefing(plan, [], null)), /^4900 FT · ASSUMED/);
   assert.match(line(briefing(plan, [], null, { km: 0.9, stations: 7 })), /^3000 FT · FROM 7 STATIONS$/);
+  assert.match(line(briefing(plan, [], null, { km: 0.9, stations: 7, measured: true })), /^3000 FT · MEASURED AT 7 STATIONS$/);
   assert.match(line(briefing({ ...plan, altitude: 1600 }, [], null, { km: 2.1, stations: 1 })), /FROM 1 STATION · FL052 IS UNDER IT/);
 });

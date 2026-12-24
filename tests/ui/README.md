@@ -51,6 +51,9 @@ A run never reaches a backend. `test.ts` gives every spec a page that:
   themselves are Borkum's real ones (`fixtures/sweeps`). And it answers
   every station's `/stations/{station}/observations` from München-Stadt's
   day (`fixtures/api/GET_stations_station_observations.json`);
+- answers `/stations/cloud-bases` from
+  `fixtures/api/GET_stations_cloud_bases.json`, eighteen places round Fulda as
+  a backend gave them on 24 December 2026: the recorded day has none;
 - answers the echo tops and VIL (`/v3/radar/echotop18`, `echotop45`,
   `echotop50`, `vil`) with the 404 a backend gives before their first frame,
   written by hand until a recording has them; `column-products.spec.ts`

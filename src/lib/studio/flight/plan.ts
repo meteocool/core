@@ -501,8 +501,8 @@ export interface BriefingLine {
  */
 export function briefing(
   plan: FlightPlan, systems: readonly StormSystem[], scan: number | null,
-  /** Where the clouds begin, km above the sea, how many stations said so (none for the usual base), and how much warmer than standard the air is. */
-  base: { km: number; stations: number; warmer?: number } = { km: USUAL_BASE_KM, stations: 0 },
+  /** Where the clouds begin, km above the sea, from how many stations (none for the usual base), whether measured, and how much warmer than standard the air is. */
+  base: { km: number; stations: number; measured?: boolean; warmer?: number | null } = { km: USUAL_BASE_KM, stations: 0 },
   warp = 4,
   /** Which way the sun stands from the start, degrees. */
   sunBearing = SUN_BEARING,
@@ -549,18 +549,18 @@ export function briefing(
   lines.push({
     item: "base",
     text: `${baseFeet} FT`
-      + (base.stations ? ` · FROM ${base.stations} ${base.stations === 1 ? "STATION" : "STATIONS"}` : " · ASSUMED, NO STATIONS IN REACH")
+      + (base.stations ? ` · ${base.measured ? "MEASURED AT" : "FROM"} ${base.stations} ${base.stations === 1 ? "STATION" : "STATIONS"}` : " · ASSUMED, NO STATIONS IN REACH")
       + (plan.altitude < base.km * 1000 ? ` · ${level} IS UNDER IT, IN THE RAIN` : ""),
   });
   // Where rain turns to ice, and where ice builds on an aircraft in cloud: from freezing to twenty below.
-  const freezing = freezingLevel(base.warmer);
+  const freezing = freezingLevel(base.warmer ?? 0);
   const icingTop = freezing + (20 / 6.5) * 1000;
   const inIce = plan.altitude > freezing && plan.altitude < icingTop;
   lines.push({
     item: "freezing",
     text: `${flightLevel(freezing)} · ICE IN CLD TO ${flightLevel(icingTop)}`
       + (inIce ? ` · ${level} IS IN IT` : "")
-      + (base.stations ? "" : " · STD ATMOS"),
+      + (typeof base.warmer === "number" ? "" : " · STD ATMOS"),
     caution: inIce,
   });
   lines.push({

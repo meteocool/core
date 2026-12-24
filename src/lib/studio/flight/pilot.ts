@@ -36,7 +36,7 @@ import type { FlightPlan } from "./plan";
 import type { FlightSnapshot, FlightStart } from "../flightLink";
 import { chooseApproach, towards } from "./spawn";
 import type { Approach } from "./spawn";
-import { USUAL_BASE_KM } from "./cloudBase";
+import { baseMoved, USUAL_BASE_KM } from "./cloudBase";
 import { cloudBaseAt } from "./stationAir";
 import { CloudCover } from "./cloudCover";
 import { cloudHit, type CloudHit, type PickedCloud, type SeenCloud } from "./cloudPick";
@@ -535,6 +535,7 @@ export class Pilot {
   private dt = 0;
   /** Where the clouds begin, km above the sea, and how much warmer than standard the air is, degrees; see `findBase`. */
   private baseKm = USUAL_BASE_KM;
+  private baseFound = false;
   private warmer = 0;
   /** How far the air has gone past the aircraft since take-off, metres in its frame: what carries the rain past the eye. */
   private travel: [number, number, number] = [0, 0, 0];
@@ -2165,14 +2166,18 @@ export class Pilot {
   /**
    * Ask the weather stations round the aircraft where the clouds begin, and
    * have the map draw them from there; the usual base where they do not say.
+   * After the first answer only a base that has moved by enough counts.
    */
   private findBase(): void {
     const { state, time } = this.telemetry;
     this.baseAt = time;
     void cloudBaseAt(state.lon, state.lat).then((base) => {
       if (this.stopped) return;
-      this.baseKm = base?.km ?? USUAL_BASE_KM;
       this.warmer = base?.warmer ?? 0;
+      const km = base?.km ?? USUAL_BASE_KM;
+      if (this.baseFound && !baseMoved(this.baseKm, km)) return;
+      this.baseFound = true;
+      this.baseKm = km;
       this.stage.setCloudBase(this.baseKm);
     });
   }

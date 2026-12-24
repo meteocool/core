@@ -1,0 +1,444 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "json": {
+  "type": "FeatureCollection",
+  "at": "2026-12-24T12:41:28.787161Z",
+  "since": "2026-12-24T10:41:28.787161Z",
+  "features": [
+   {
+    "type": "Feature",
+    "id": "dwd:10427",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      8.48907,
+      51.18026
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10427",
+     "name": "Kahler Asten",
+     "elevation_m": 839.0,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 20,
+     "layers_m": [
+      20
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10441",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      9.35896,
+      51.28345
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10441",
+     "name": "Schauenburg-Elgersha",
+     "elevation_m": 317.0,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 340,
+     "layers_m": [
+      340,
+      770,
+      1050
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10449",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      10.31235,
+      51.3932
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10449",
+     "name": "Leinefelde",
+     "elevation_m": 355.9,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 480,
+     "layers_m": [
+      480,
+      750,
+      8170
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10532",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      8.6439,
+      50.60172
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10532",
+     "name": "Giessen/Wettenberg",
+     "elevation_m": 203.2,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 630,
+     "layers_m": [
+      630,
+      1370
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10534",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      9.22463,
+      50.5084
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10534",
+     "name": "Hoherodskopf/Vogelsb",
+     "elevation_m": 739.8,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 10,
+     "layers_m": [
+      10
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10537",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      9.02243,
+      50.75134
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10537",
+     "name": "Neu-Ulrichstein",
+     "elevation_m": 350.0,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 500,
+     "layers_m": [
+      500,
+      1350,
+      1670
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10540",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      10.36211,
+      51.00074
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10540",
+     "name": "Eisenach",
+     "elevation_m": 311.9,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 1230,
+     "layers_m": [
+      1230,
+      1580
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10542",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      9.73769,
+      50.85196
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10542",
+     "name": "Hersfeld, Bad",
+     "elevation_m": 272.2,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 260,
+     "layers_m": [
+      260,
+      500,
+      830
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10544",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      9.94273,
+      50.49726
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10544",
+     "name": "Wasserkuppe",
+     "elevation_m": 920.4,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 10,
+     "layers_m": [
+      10
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10548",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      10.37714,
+      50.56113
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10548",
+     "name": "Meiningen",
+     "elevation_m": 450.0,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 180,
+     "layers_m": [
+      180,
+      330,
+      580
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10552",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      10.7696,
+      50.65452
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10552",
+     "name": "Schmuecke",
+     "elevation_m": 937.6,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 280,
+     "layers_m": [
+      280,
+      730,
+      970
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10635",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      8.44688,
+      50.2218
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10635",
+     "name": "Kleiner Feldberg/Tau",
+     "elevation_m": 822.1,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 10,
+     "layers_m": [
+      10
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10637",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      8.52129,
+      50.02591
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10637",
+     "name": "Frankfurt/Main",
+     "elevation_m": 99.7,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 640,
+     "layers_m": [
+      640
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10641",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      8.78617,
+      50.08995
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10641",
+     "name": "Offenbach-Wetterpark",
+     "elevation_m": 118.6,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 650,
+     "layers_m": [
+      650
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10646",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      9.42377,
+      50.00829
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10646",
+     "name": "Neuhuetten/Spessart",
+     "elevation_m": 339.5,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 230,
+     "layers_m": [
+      230,
+      340
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10648",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      9.09972,
+      49.71769
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10648",
+     "name": "Michelstadt-Vielbrun",
+     "elevation_m": 452.8,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 140,
+     "layers_m": [
+      140,
+      270
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10655",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      9.95763,
+      49.77038
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10655",
+     "name": "Wuerzburg",
+     "elevation_m": 268.0,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 520,
+     "layers_m": [
+      520,
+      780,
+      1750
+     ]
+    }
+   },
+   {
+    "type": "Feature",
+    "id": "dwd:10658",
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      10.07924,
+      50.22399
+     ]
+    },
+    "properties": {
+     "source": "dwd",
+     "site": "10658",
+     "name": "Kissingen, Bad",
+     "elevation_m": 281.7,
+     "observed_at": "2026-12-24T12:00:00Z",
+     "no_cloud": false,
+     "base_m": 440,
+     "layers_m": [
+      440,
+      720
+     ]
+    }
+   }
+  ]
+ }
+}

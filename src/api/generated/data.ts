@@ -171,6 +171,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stations/cloud-bases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every place's newest measured cloud base at a time, metres above ground.
+         * @description One feature per place, from the ceilometers and station reports of several countries.
+         *
+         *     Where sources measure within a kilometre of each other, the first of
+         *     `dwd`, `knmi`, `esoh`, `dmi`, `cloudnet`, `eprofile` with a report in the window is shown.
+         *
+         *     Licence of every source: CC BY 4.0, except `eprofile`, which is for non-commercial use and is
+         *     returned only where it has been enabled. Credit those shown:
+         *     "Deutscher Wetterdienst"; "KNMI" (`knmi`, and `esoh` with "EUMETNET E-SOH"); "DMI";
+         *     "ACTRIS Cloudnet"; "EUMETNET E-PROFILE". Heights are converted to whole metres.
+         */
+        get: operations["cloud_bases_stations_cloud_bases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stations/observations": {
         parameters: {
             query?: never;
@@ -721,6 +749,99 @@ export interface components {
              * @description Reference time of the run, milliseconds since the epoch
              */
             reference_time: number;
+        };
+        /**
+         * CloudBaseCollection
+         * @description The cloud bases at a time, as a GeoJSON feature collection.
+         */
+        CloudBaseCollection: {
+            /**
+             * At
+             * Format: date-time
+             * @description The time shown
+             */
+            at: string;
+            /** Features */
+            features: components["schemas"]["CloudBaseFeature"][];
+            /**
+             * Since
+             * Format: date-time
+             * @description The oldest a report shown can be
+             */
+            since: string;
+            /**
+             * Type
+             * @default FeatureCollection
+             * @constant
+             */
+            type: "FeatureCollection";
+        };
+        /**
+         * CloudBaseFeature
+         * @description One place's cloud bases as a GeoJSON feature.
+         */
+        CloudBaseFeature: {
+            geometry: components["schemas"]["StationPoint"];
+            /**
+             * Id
+             * @description `source:site`
+             */
+            id: string;
+            properties: components["schemas"]["CloudBaseValues"];
+            /**
+             * Type
+             * @default Feature
+             * @constant
+             */
+            type: "Feature";
+        };
+        /**
+         * CloudBaseValues
+         * @description The cloud bases over one place, from the newest report in the window. Heights are metres above ground.
+         */
+        CloudBaseValues: {
+            /**
+             * Base M
+             * @description The lowest cloud base, metres above ground; absent when `no_cloud`. Most of `dmi`'s are the lower bound of a class (0, 50, 100, 200, 300, 600, 1000, 1500, 2000), so 300 stands for 300 to 600
+             */
+            base_m?: number | null;
+            /**
+             * Elevation M
+             * @description The site's height above sea level; absent where the source gives none
+             */
+            elevation_m?: number | null;
+            /**
+             * Layers M
+             * @description The base of every layer the source reported, metres above ground, lowest first; the first is `base_m`. Only `dwd` and `knmi` report more than the lowest. Empty when `no_cloud`
+             */
+            layers_m: number[];
+            /**
+             * Name
+             * @description The site's name, as the source has it
+             */
+            name: string;
+            /**
+             * No Cloud
+             * @description True when the source reported that there was no cloud. A site that did not report anything about clouds is not listed, so a missing site never means a clear sky
+             */
+            no_cloud: boolean;
+            /**
+             * Observed At
+             * Format: date-time
+             * @description End of the ten minutes the report is for, UTC
+             */
+            observed_at: string;
+            /**
+             * Site
+             * @description The source's own id of the site
+             */
+            site: string;
+            /**
+             * Source
+             * @description Who measured it, and so whom to credit: `dwd` Deutscher Wetterdienst; `esoh` KNMI, through EUMETNET's E-SOH; `dmi` Danish Meteorological Institute; `knmi` KNMI; `cloudnet` ACTRIS Cloudnet and the site; `eprofile` EUMETNET's E-PROFILE
+             * @enum {string}
+             */
+            source: "dwd" | "esoh" | "dmi" | "knmi" | "cloudnet" | "eprofile";
         };
         /**
          * CurrentCells
@@ -2648,6 +2769,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StationCollection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cloud_bases_stations_cloud_bases_get: {
+        parameters: {
+            query?: {
+                /** @description The time to show, UTC; defaults to now. Reports are never from after it */
+                at?: string | null;
+                /** @description How old a report may be and still be shown, the same for every site. By default each site's own: twice its interval, never less than an hour, and two hours for `cloudnet`. Reports come 5 to 40 minutes after their time, those of `cloudnet` up to an hour */
+                max_age_minutes?: number | null;
+                /** @description Viewport as `west,south,east,north` in WGS84 degrees */
+                bbox?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudBaseCollection"];
                 };
             };
             /** @description Validation Error */

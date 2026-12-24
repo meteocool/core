@@ -810,6 +810,153 @@
         "title": "CellsRefresh",
         "type": "object"
       },
+      "CloudBaseCollection": {
+        "description": "The cloud bases at a time, as a GeoJSON feature collection.",
+        "properties": {
+          "at": {
+            "description": "The time shown",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/CloudBaseFeature"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "since": {
+            "description": "The oldest a report shown can be",
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "type": {
+            "const": "FeatureCollection",
+            "default": "FeatureCollection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "since",
+          "features"
+        ],
+        "title": "CloudBaseCollection",
+        "type": "object"
+      },
+      "CloudBaseFeature": {
+        "description": "One place's cloud bases as a GeoJSON feature.",
+        "properties": {
+          "geometry": {
+            "$ref": "#/components/schemas/StationPoint"
+          },
+          "id": {
+            "description": "`source:site`",
+            "title": "Id",
+            "type": "string"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/CloudBaseValues"
+          },
+          "type": {
+            "const": "Feature",
+            "default": "Feature",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "geometry",
+          "properties"
+        ],
+        "title": "CloudBaseFeature",
+        "type": "object"
+      },
+      "CloudBaseValues": {
+        "description": "The cloud bases over one place, from the newest report in the window. Heights are metres above ground.",
+        "properties": {
+          "base_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lowest cloud base, metres above ground; absent when `no_cloud`. Most of `dmi`'s are the lower bound of a class (0, 50, 100, 200, 300, 600, 1000, 1500, 2000), so 300 stands for 300 to 600",
+            "title": "Base M"
+          },
+          "elevation_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The site's height above sea level; absent where the source gives none",
+            "title": "Elevation M"
+          },
+          "layers_m": {
+            "description": "The base of every layer the source reported, metres above ground, lowest first; the first is `base_m`. Only `dwd` and `knmi` report more than the lowest. Empty when `no_cloud`",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Layers M",
+            "type": "array"
+          },
+          "name": {
+            "description": "The site's name, as the source has it",
+            "title": "Name",
+            "type": "string"
+          },
+          "no_cloud": {
+            "description": "True when the source reported that there was no cloud. A site that did not report anything about clouds is not listed, so a missing site never means a clear sky",
+            "title": "No Cloud",
+            "type": "boolean"
+          },
+          "observed_at": {
+            "description": "End of the ten minutes the report is for, UTC",
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "site": {
+            "description": "The source's own id of the site",
+            "title": "Site",
+            "type": "string"
+          },
+          "source": {
+            "description": "Who measured it, and so whom to credit: `dwd` Deutscher Wetterdienst; `esoh` KNMI, through EUMETNET's E-SOH; `dmi` Danish Meteorological Institute; `knmi` KNMI; `cloudnet` ACTRIS Cloudnet and the site; `eprofile` EUMETNET's E-PROFILE",
+            "enum": [
+              "dwd",
+              "esoh",
+              "dmi",
+              "knmi",
+              "cloudnet",
+              "eprofile"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "site",
+          "name",
+          "observed_at",
+          "no_cloud",
+          "layers_m"
+        ],
+        "title": "CloudBaseValues",
+        "type": "object"
+      },
       "CurrentCells": {
         "description": "Every cell in the most recent run.",
         "properties": {
@@ -3787,7 +3934,7 @@
     "contact": {
       "email": "valentin@meteocool.com"
     },
-    "description": "\nLive lightning strikes, DWD mesocyclone detections beside the rotation\nsignatures read from the radars' velocity, tracked thunderstorm\ncells from DWD's KONRAD3D, the storms fused from every product's tracks, and\nthe observations of weather stations: DWD's in Germany, every ten minutes, and\nthose EUMETNET's members publish for the rest of Europe.\n\nTwo coordinate conventions, for historical reasons. `/lightning_cache` and\n`/mesocyclones` serve projected **EPSG:3857 metres** in fields named `lat` and\n`lon`, kept as-is for existing clients. `/cells`, `/storms` and `/stations` are RFC 7946 GeoJSON:\n**WGS84 degrees**, `[lon, lat]`.\n",
+    "description": "\nLive lightning strikes, DWD mesocyclone detections beside the rotation\nsignatures read from the radars' velocity, tracked thunderstorm\ncells from DWD's KONRAD3D, the storms fused from every product's tracks, and\nthe observations of weather stations: DWD's in Germany, every ten minutes, and\nthose EUMETNET's members publish for the rest of Europe; and the cloud bases\nthat ceilometers and stations of several countries report.\n\nTwo coordinate conventions, for historical reasons. `/lightning_cache` and\n`/mesocyclones` serve projected **EPSG:3857 metres** in fields named `lat` and\n`lon`, kept as-is for existing clients. `/cells`, `/storms` and `/stations` are RFC 7946 GeoJSON:\n**WGS84 degrees**, `[lon, lat]`.\n",
     "title": "meteocool data",
     "version": "4.0.0"
   },
@@ -4296,6 +4443,100 @@
           }
         },
         "summary": "Every weather station that currently publishes observations: DWD's in Germany, and EUMETNET's members' elsewhere in Europe.",
+        "tags": [
+          "stations"
+        ]
+      }
+    },
+    "/stations/cloud-bases": {
+      "get": {
+        "description": "One feature per place, from the ceilometers and station reports of several countries.\n\nWhere sources measure within a kilometre of each other, the first of\n`dwd`, `knmi`, `esoh`, `dmi`, `cloudnet`, `eprofile` with a report in the window is shown.\n\nLicence of every source: CC BY 4.0, except `eprofile`, which is for non-commercial use and is\nreturned only where it has been enabled. Credit those shown:\n\"Deutscher Wetterdienst\"; \"KNMI\" (`knmi`, and `esoh` with \"EUMETNET E-SOH\"); \"DMI\";\n\"ACTRIS Cloudnet\"; \"EUMETNET E-PROFILE\". Heights are converted to whole metres.",
+        "operationId": "cloud_bases_stations_cloud_bases_get",
+        "parameters": [
+          {
+            "description": "The time to show, UTC; defaults to now. Reports are never from after it",
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time to show, UTC; defaults to now. Reports are never from after it",
+              "title": "At"
+            }
+          },
+          {
+            "description": "How old a report may be and still be shown, the same for every site. By default each site's own: twice its interval, never less than an hour, and two hours for `cloudnet`. Reports come 5 to 40 minutes after their time, those of `cloudnet` up to an hour",
+            "in": "query",
+            "name": "max_age_minutes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": 10,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How old a report may be and still be shown, the same for every site. By default each site's own: twice its interval, never less than an hour, and two hours for `cloudnet`. Reports come 5 to 40 minutes after their time, those of `cloudnet` up to an hour",
+              "title": "Max Age Minutes"
+            }
+          },
+          {
+            "description": "Viewport as `west,south,east,north` in WGS84 degrees",
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Viewport as `west,south,east,north` in WGS84 degrees",
+              "examples": [
+                "5,47,16,56"
+              ],
+              "title": "Bbox"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudBaseCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Every place's newest measured cloud base at a time, metres above ground.",
         "tags": [
           "stations"
         ]

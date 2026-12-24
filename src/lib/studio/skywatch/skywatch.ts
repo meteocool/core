@@ -33,7 +33,7 @@ import { VERTICAL_SCALE } from "../../../layers/terrain";
 import type { Bolt } from "../../../layers/weatherPass";
 import type { Stage } from "../director";
 import { studioFlying, studioFov } from "../store";
-import { USUAL_BASE_KM } from "../flight/cloudBase";
+import { baseMoved, USUAL_BASE_KM } from "../flight/cloudBase";
 import { CloudCover } from "../flight/cloudCover";
 import { FramePace } from "../flight/framePace";
 import { bearingDeg, distanceM } from "../flight/geo";
@@ -163,6 +163,7 @@ export class Skywatch {
   private slowAt = -Infinity;
   private baseAt = -Infinity;
   private baseKm = USUAL_BASE_KM;
+  private baseFound = false;
   private stopped = false;
   private readonly reducedMotion = prefersReducedMotion();
   private sharpness = new Sharpness(settledQuality, isHandheld() ? HANDHELD_STOPS : []);
@@ -474,7 +475,10 @@ export class Skywatch {
     this.baseAt = this.time;
     void cloudBaseAt(this.spot.lon, this.spot.lat).then((base) => {
       if (this.stopped) return;
-      this.baseKm = base?.km ?? USUAL_BASE_KM;
+      const km = base?.km ?? USUAL_BASE_KM;
+      if (this.baseFound && !baseMoved(this.baseKm, km)) return;
+      this.baseFound = true;
+      this.baseKm = km;
       this.stage.setCloudBase(this.baseKm);
     });
   }

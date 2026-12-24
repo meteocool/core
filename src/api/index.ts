@@ -946,6 +946,16 @@ export function fetchStationObservations(
 }
 
 /**
+ * Every place's newest measured cloud base, at `at` or now. `optional` for
+ * the same reason as the stations' values.
+ */
+export function fetchCloudBases(at: Date | null, nanobar?: Progress) {
+  const query: { at?: string } = at ? { at: at.toISOString() } : {};
+  return request(nanobar, "/stations/cloud-bases", () =>
+    dataClient.GET("/stations/cloud-bases", { params: { query } }), { optional: true });
+}
+
+/**
  * Every weather station there is, where it stands and what it measures,
  * without its values: those that have stopped reporting are listed for days
  * more. `optional` for the same reason as their values.

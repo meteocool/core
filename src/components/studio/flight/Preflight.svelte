@@ -58,6 +58,7 @@ import { labelsOnly, releaseLabels } from "../../../layers/vector";
 import type RadarCapability from "../../../caps/RadarCapability";
 import type { Stage } from "../../../lib/studio/director";
 import { indicatedFromTrue, machOf } from "../../../lib/studio/flight/atmosphere";
+import type { CloudBase } from "../../../lib/studio/flight/cloudBase";
 import { cloudBaseAt } from "../../../lib/studio/flight/stationAir";
 import { destination, distanceM } from "../../../lib/studio/flight/geo";
 import { FLIGHT_STYLE } from "../../../lib/studio/flight/pilot";
@@ -231,7 +232,7 @@ const listTimer = setInterval(() => {
 }, LIST_MS);
 
 /* Where the clouds begin over the start, as the stations there have it; asked again once the start has moved. */
-let base: { km: number; stations: number; warmer: number } | undefined;
+let base: CloudBase | undefined;
 let baseFor = "";
 function askBase(lon: number, lat: number): void {
   const where = `${lon.toFixed(1)},${lat.toFixed(1)}`;
