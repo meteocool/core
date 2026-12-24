@@ -40,6 +40,7 @@ import {
 } from "./archivePage";
 import type { ApiAnswer, ArchiveApi } from "./archivePage";
 import { dayOf } from "../src/lib/archiveLinks";
+import { CHASE_PATH } from "../src/lib/chase/link";
 import { FLIGHT_CARD, flightCardPathOf, PREVIEW_HEIGHT, PREVIEW_WIDTH, previewPathOf } from "../src/lib/sharePreview";
 
 interface Env {
@@ -314,6 +315,21 @@ async function staticFile(request: Request, env: Env): Promise<Response> {
 const NOINDEX = { "X-Robots-Tag": "noindex" };
 
 /**
+ * `/chase`, the path a chase team's links name (src/lib/chase/link.ts): the
+ * map's own page, which reads the team and its key from the fragment. The
+ * fragment never comes here, so there is nothing of a team to write into the
+ * page, and no card: a link unfurled in a messenger says nothing about it.
+ * Never indexed, on any hostname, and not kept by a shared cache.
+ */
+async function chasePage(request: Request, env: Env): Promise<Response> {
+  const assetUrl = new URL(request.url);
+  assetUrl.pathname = "/index.html";
+  assetUrl.search = "";
+  const response = await env.ASSETS.fetch(new Request(assetUrl, request));
+  return withHeaders(response, response.status, { ...NOINDEX, "Cache-Control": "private, no-cache", "Referrer-Policy": "no-referrer" });
+}
+
+/**
  * `/archive`: the shell, indexed, with a list of the most recent storm days
  * written into its words, so a crawler reaches the day pages without script.
  * Without the archive the static words stay.
@@ -456,6 +472,7 @@ export default {
     if (pathname === FLIGHT_PAGE_PATH) {
       return searchParams.has("fly") ? flightLinkPage(request, url, env) : forSearch(await staticFile(request, env), url, env, flightPageCard(url));
     }
+    if (pathname === CHASE_PATH && (request.method === "GET" || request.method === "HEAD")) return chasePage(request, env);
     if (pathname !== "/") {
       return forSearch(await staticFile(request, env), url, env);
     }

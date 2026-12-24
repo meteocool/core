@@ -124,7 +124,7 @@ if (process.env.CF_PAGES && !process.env.MC_ALLOW_PAGES_BUILD) {
 /**
  * `@cloudflare/vite-plugin` attaches an `upgrade` listener that forwards every
  * non-Vite WebSocket straight into Miniflare, even for paths handled by Vite's
- * `server.proxy` (`/socket.io`, `/v3/air`), which then crashes Miniflare on
+ * `server.proxy` (`/socket.io`, `/v3/air`, `/v3/chase`), which then crashes Miniflare on
  * `env.ASSETS.fetch` and conflicts with Vite's own WS proxy. Skip the Worker
  * upgrade handler for those proxied paths so Vite proxies them normally.
  */
@@ -147,7 +147,7 @@ function cloudflareWithWsProxy(): Plugin[] {
           if (beforeUpgrade.has(listener)) continue;
           httpServer.off("upgrade", listener);
           httpServer.on("upgrade", (req, socket, head) => {
-            if (req.url && (req.url.startsWith("/socket.io") || req.url.startsWith("/v3/air"))) return;
+            if (req.url && ["/socket.io", "/v3/air", "/v3/chase"].some((path) => req.url!.startsWith(path))) return;
             (listener as (...args: unknown[]) => void)(req, socket, head);
           });
         }
@@ -309,6 +309,8 @@ export default defineConfig(({ mode }) => {
         "/socket.io": { target: SOCKET, ws: true, changeOrigin: true, configure: asBrowser },
         // Before /v3, which would take it otherwise.
         "/v3/air": { target: AIR, ws: true, changeOrigin: true, configure: asBrowser },
+        // The chase API's sockets, on the API's own origin; also before /v3.
+        "/v3/chase": { target: API, ws: true, changeOrigin: true, configure: asBrowser },
         "/v3": { target: API, changeOrigin: true, configure: asBrowser },
         "/lightning_cache": { target: DATA, changeOrigin: true, configure: asBrowser },
         "/cells": { target: DATA, changeOrigin: true, configure: asBrowser },
