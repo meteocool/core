@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { destination, distanceM } from "../../src/lib/studio/flight/geo.ts";
+import {
+  alongCut, alongCutKm, BESIDE_CLEAR_KM, BESIDE_LEAST_KM, BESIDE_MOST_KM, besideDeg, besideKm, drawnUp, scaleBeside, scaleSeen, spread, stormTops,
+  TOP_LEVELS, TOPS_REACH_KM, TOPS_STEP_M,
+} from "../../src/lib/studio/flight/stormScale.ts";
+import type { Echo, StormTop } from "../../src/lib/studio/flight/stormScale.ts";
+import { seenFrom } from "../../src/lib/studio/flight/view.ts";
+import type { Vec3 } from "../../src/lib/studio/flight/view.ts";
+import { VERTICAL_SCALE } from "../../src/layers/terrain.ts";
+
+// Over the Po valley, as the beams' tests have it.
+const storm = { lon: 9.2, lat: 45.6 };
+const FEET = 3.28084;
+
+/** A storm as towers of echo: each within `km` of its middle, of one strength from the ground up to a height; clear air between them. */
+const towers = (...of: Array<{ lon: number; lat: number; km: number; dbz: number; topM: number }>): Echo => (lon, lat, altitude) => {
+  let found = -Infinity;
+  for (const tower of of) {
+    if (distanceM(tower.lon, tower.lat, lon, lat) <= tower.km * 1000 && altitude <= tower.topM) found = Math.max(found, tower.dbz);
+  }
+  return found;
+};
+
+test("a storm's tops are the highest its echo of each strength stands, the weakest echo's first", () => {
+  const [coreLon, coreLat] = destination(storm.lon, storm.lat, 70, 4000);
+  const tops = stormTops(towers(
+    { ...storm, km: 9, dbz: 25, topM: 11_000 },
+    { ...storm, km: 5, dbz: 47, topM: 8000 },
+    { lon: coreLon, lat: coreLat, km: 1.6, dbz: 58, topM: 6400 },
+  ), storm)!;
+  assert.deepEqual(tops.map((top) => top.dbz), [...TOP_LEVELS]);
+  // To within a layer of the volume. The cloud ends with the layer round 10 750 m, so at that layer's top; the core's echo
+  // falls to 45 dBZ a little over the highest layer with 47, and the strongest to 50 most of the way from 58 to that 47.
+  assert.deepEqual(tops.map((top) => Math.round(top.topM)), [11_000, Math.round(7750 + (500 * 2) / 22), Math.round(6250 + (500 * 8) / 11)]);
+  // The strongest echo's top is over the core, which is not where the mark is.
+  assert.ok(distanceM(tops[2].lon, tops[2].lat, coreLon, coreLat) < 1700);
+});
+
+test("a top is read between the highest layer with echo that strong and the layer above it", () => {
+  // One column, the same everywhere: 55 dBZ up to the layer round 3250 m, 32.5 in the next, fading out above.
+  const layers: Array<[number, number]> = [[3250, 55], [3750, 32.5], [4250, 21], [4750, 17], [5250, 9]];
+  const echo: Echo = (_lon, _lat, altitude) => (altitude > 5500 ? -Infinity : (layers.find(([middle]) => Math.abs(altitude - middle) <= 250) ?? [0, 55])[1]);
+  const tops = stormTops(echo, storm)!;
+  // 18 dBZ lies a quarter of the way from 21 to 17; 45 and 50 between 55 and 32.5, the stronger the lower.
+  assert.deepEqual(tops.map((top) => Math.round(top.topM)), [4250 + 375, Math.round(3250 + (500 * 10) / 22.5), Math.round(3250 + (500 * 5) / 22.5)]);
+  assert.ok(tops[2].topM < tops[1].topM && tops[1].topM < tops[0].topM);
+  assert.equal(TOPS_STEP_M, 500);
+});
+
+test("a storm with no echo that strong has no top of it, and one further off than its own reach lends none", () => {
+  const [farLon, farLat] = destination(storm.lon, storm.lat, 200, (TOPS_REACH_KM + 4) * 1000);
+  const tops = stormTops(towers({ ...storm, km: 6, dbz: 46, topM: 7000 }, { lon: farLon, lat: farLat, km: 2, dbz: 60, topM: 12_000 }), storm)!;
+  assert.deepEqual(tops.map((top) => top.dbz), [18, 45]);
+  assert.ok(tops.every((top) => top.topM <= 7000));
+  assert.deepEqual(stormTops(towers(), storm), []);
+});
+
+test("where no volume reaches the storm there is no answer, which is not a storm without echo", () => {
+  assert.equal(stormTops(() => null, storm), null);
+  assert.equal(scaleBeside(null, { ...storm, facingDeg: 180 }, 6), null);
+  assert.equal(scaleBeside([], { ...storm, facingDeg: 180 }, 6), null);
+});
+
+test("the scale stands along the cut, to the right of someone looking at its face", () => {
+  // A cut facing south is looked at from the south, looking north: its right is the east.
+  const cut = { ...storm, facingDeg: 180 };
+  assert.equal(besideDeg(cut), 90);
+  assert.equal(besideDeg({ facingDeg: 30 }), 300);
+  const [lon, lat] = alongCut(cut, 8);
+  assert.ok(lon > storm.lon && Math.abs(lat - storm.lat) < 0.001);
+  assert.ok(Math.abs(alongCutKm(cut, lon, lat) - 8) < 0.05);
+  const [west] = alongCut(cut, -3);
+  assert.ok(west < storm.lon);
+  assert.ok(Math.abs(alongCutKm(cut, west, storm.lat) + 3) < 0.05);
+  // A place off the cut is as far along it as where it meets the cut square on.
+  assert.ok(Math.abs(alongCutKm(cut, ...destination(lon, lat, 0, 5000)) - 8) < 0.1);
+});
+
+test("it stands clear of the storm's body along the cut, not in it, and no further than a storm is wide", () => {
+  const cut = { ...storm, facingDeg: 180 };
+  const wide = (km: number) => besideKm(towers({ ...storm, km, dbz: 40, topM: 9000 }), cut);
+  assert.equal(wide(9.5), 9 + BESIDE_CLEAR_KM);
+  // A shower narrower than the least still has it a little way off.
+  assert.equal(wide(1.5), BESIDE_LEAST_KM);
+  assert.equal(besideKm(towers(), cut), BESIDE_LEAST_KM);
+  // A line of storms along the cut is not followed to its end.
+  assert.equal(wide(80), BESIDE_MOST_KM + BESIDE_CLEAR_KM);
+  // Weak rain round the storm is not its body, and another storm past a gap is not this one.
+  const [lon, lat] = alongCut(cut, 16);
+  const echo = towers({ ...storm, km: 30, dbz: 22, topM: 9000 }, { ...storm, km: 6.5, dbz: 45, topM: 9000 }, { lon, lat, km: 3, dbz: 50, topM: 9000 });
+  assert.equal(besideKm(echo, cut), 6 + BESIDE_CLEAR_KM);
+});
+
+const tops: StormTop[] = [
+  { dbz: 18, topM: 11_125, lon: storm.lon, lat: storm.lat },
+  { dbz: 45, topM: 8125, lon: storm.lon, lat: storm.lat },
+  { dbz: 50, topM: 6375, ...(([lon, lat]) => ({ lon, lat }))(destination(storm.lon, storm.lat, 90, 3000)) },
+];
+
+test("the scale runs from the ground to a round level over the storm's top, ticked every 5000 ft and named every 10 000", () => {
+  const cut = { ...storm, facingDeg: 180 };
+  const scale = scaleBeside(tops, cut, 7, 420)!;
+  assert.equal(scale.footM, 420);
+  // 11 125 m is 36 500 ft: the next tick with room over it is 40 000.
+  assert.equal(Math.round(scale.headM * FEET), 40_000);
+  assert.deepEqual(scale.ticks.map((tick) => Math.round(tick.heightM * FEET)), [5000, 10_000, 15_000, 20_000, 25_000, 30_000, 35_000, 40_000]);
+  assert.deepEqual(scale.ticks.filter((tick) => tick.named).map((tick) => Math.round(tick.heightM * FEET)), [10_000, 20_000, 30_000, 40_000]);
+  assert.ok(distanceM(scale.lon, scale.lat, storm.lon, storm.lat) > 6900 && distanceM(scale.lon, scale.lat, storm.lon, storm.lat) < 7100);
+  // Each flag knows where along the cut its top stands: the core's is three kilometres east, towards the scale.
+  assert.deepEqual(scale.flags.map((flag) => Math.round(flag.km)), [0, 0, 3]);
+  // A low shower still has a scale worth reading, and one on high ground starts at its first tick over the ground.
+  const low = scaleBeside([{ dbz: 18, topM: 3100, lon: storm.lon, lat: storm.lat }], cut, 5, 1700)!;
+  assert.equal(Math.round(low.headM * FEET), 20_000);
+  assert.equal(Math.round(low.ticks[0].heightM * FEET), 10_000);
+});
+
+test("a height is drawn as much taller as the world is, from the aircraft's own height", () => {
+  assert.equal(drawnUp(9000, 9000, VERTICAL_SCALE), 0);
+  assert.equal(drawnUp(11_000, 9000, VERTICAL_SCALE), 2000 * VERTICAL_SCALE);
+  assert.equal(drawnUp(0, 6000, VERTICAL_SCALE), -6000 * VERTICAL_SCALE);
+});
+
+/** An eye level with the aircraft, looking north at a storm 40 km ahead; places are put as the map draws them. */
+const aircraftM = 6000;
+const camera = { heading: 0, pitch: 0, roll: 0 };
+const place = (from: { lon: number; lat: number }) => (lon: number, lat: number, heightM: number): Vec3 => {
+  const metres = 111_195;
+  return [(lat - from.lat) * metres, (lon - from.lon) * metres * Math.cos((from.lat * Math.PI) / 180), -drawnUp(heightM, aircraftM, VERTICAL_SCALE)];
+};
+const project = (aspect: number) => (point: Vec3) => seenFrom(camera, point, 60, aspect);
+
+test("seen from the south, the scale is upright, east of the storm, with its labels on the side away from it", () => {
+  const cut = { ...storm, facingDeg: 180 };
+  const scale = scaleBeside(tops, cut, 7)!;
+  const eye = { lon: storm.lon, lat: storm.lat - 40 / 111.195 };
+  const seen = scaleSeen(scale, cut, place(eye), project(1.6), undefined, 1.6)!;
+  assert.equal(seen.pole.length, 1);
+  const [foot, head] = [seen.pole[0][0], seen.pole[0][seen.pole[0].length - 1]];
+  assert.ok(Math.abs(head.x - foot.x) < 1e-9 && head.y < foot.y);
+  assert.ok(foot.x > 0.5);
+  assert.ok(Math.abs(seen.up.x) < 1e-9 && Math.abs(seen.up.y + 1) < 1e-9);
+  // The storm is to its left on the screen, so away from it is to the right.
+  assert.deepEqual([Math.round(seen.out.x), Math.round(seen.out.y)], [1, 0]);
+  // The highest flag first: down the screen.
+  assert.deepEqual(seen.flags.map((flag) => flag.dbz), [18, 45, 50]);
+  assert.ok(seen.flags[0].y < seen.flags[1].y && seen.flags[1].y < seen.flags[2].y);
+  // From the other side of the storm the scale is on the left, and away from the storm is to the left.
+  const behind = { lon: storm.lon, lat: storm.lat + 40 / 111.195 };
+  const south = { heading: 180, pitch: 0, roll: 0 };
+  const from = scaleSeen(scale, cut, (lon, lat, heightM) => place(behind)(lon, lat, heightM), (point) => seenFrom(south, point, 60, 1.6), undefined, 1.6)!;
+  assert.ok(from.pole[0][0].x < 0.5);
+  assert.equal(Math.round(from.out.x), -1);
+});
+
+test("a flag is as high on the scale as its top is drawn: taller than true by the world's stretch", () => {
+  const cut = { ...storm, facingDeg: 180 };
+  const scale = scaleBeside(tops, cut, 7)!;
+  const eye = { lon: storm.lon, lat: storm.lat - 40 / 111.195 };
+  const seen = scaleSeen(scale, cut, place(eye), project(1.6), undefined, 1.6)!;
+  const half = Math.tan((30 * Math.PI) / 180);
+  const ahead = 40_000;
+  for (const flag of seen.flags) {
+    // Level with the eye is the middle of the picture; above it, as far as the drawn height over the aircraft's is.
+    const expected = 0.5 - (0.5 * (flag.topM - aircraftM) * VERTICAL_SCALE) / (ahead * half);
+    assert.ok(Math.abs(flag.y - expected) < 2e-3, `${flag.dbz} dBZ at ${flag.y}, not ${expected}`);
+  }
+  const named = seen.ticks.find((tick) => Math.round(tick.heightM * FEET) === 30_000)!;
+  assert.ok(Math.abs(named.y - (0.5 - (0.5 * (30_000 / FEET - aircraftM) * VERTICAL_SCALE) / (ahead * half))) < 2e-3);
+  // Each flag's line runs level along the cut from the scale to where its top stands.
+  const core = seen.flags.find((flag) => flag.dbz === 50)!;
+  const line = core.level[0];
+  assert.ok(Math.abs(line[0].x - core.x) < 1e-9 && Math.abs(line[line.length - 1].y - core.y) < 1e-4);
+  assert.ok(line[line.length - 1].x > 0.5 && line[line.length - 1].x < core.x, "the core is east of the cut's point, short of the scale");
+});
+
+test("what is behind the eye or out of the windows is left out, and a scale wholly so is none", () => {
+  const cut = { ...storm, facingDeg: 180 };
+  const scale = scaleBeside(tops, cut, 7)!;
+  const eye = { lon: storm.lon, lat: storm.lat - 40 / 111.195 };
+  const away = { heading: 180, pitch: 0, roll: 0 };
+  assert.equal(scaleSeen(scale, cut, place(eye), (point) => seenFrom(away, point, 60, 1.6)), null);
+  // Only what is above the eye is seen: the scale's upper part, and the flags on it.
+  const seen = scaleSeen(scale, cut, place(eye), project(1.6), (point) => point[2] < 0, 1.6)!;
+  assert.ok(seen.pole[0][0].t > 0.3);
+  assert.ok(seen.ticks.every((tick) => tick.heightM > aircraftM));
+  assert.deepEqual(seen.flags.map((flag) => flag.dbz), [18, 45, 50]);
+});
+
+test("labels too close to read are moved apart, sharing the move, and others are left where they belong", () => {
+  assert.deepEqual(spread([10, 60, 120], 16), [10, 60, 120]);
+  assert.deepEqual(spread([100, 104], 16), [94, 110]);
+  assert.deepEqual(spread([100, 104, 200], 16), [94, 110, 200]);
+  // A pair moved apart runs into a third, and the three share it.
+  assert.deepEqual(spread([100, 104, 118], 16), [100 + 22 / 3 - 16, 100 + 22 / 3, 100 + 22 / 3 + 16]);
+  assert.deepEqual(spread([50, 50, 50], 10), [40, 50, 60]);
+  assert.deepEqual(spread([], 16), []);
+});

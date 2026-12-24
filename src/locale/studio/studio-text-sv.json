@@ -213,6 +213,8 @@
       "soundVolume": "Volym för flygplansljud",
       "radarBeams": "Radarstrålar",
       "radarBeams_hint": "Medan du ser in i ett åskväder: en stråle från varje radar som såg det, ljusare ju lägre ner i det radarn såg.",
+      "stormScale": "Höjdskala",
+      "stormScale_hint": "Bredvid ett uppskuret åskväder: en höjdskala med en flagga vid topparna för 18, 45 och 50 dBZ, alltså hur högt åskvädret, dess kärna och dess starkaste eko når.",
       "satelliteClouds": "Satellitmoln",
       "satelliteClouds_hint": "Moln som radarn inte kan se, så som en vädersatellit mätte dem: ett vitt skikt upp till molntopparna, några minuter efter. Experimentellt.",
       "sundogs": "Vädersolar",

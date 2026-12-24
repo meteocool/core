@@ -60,6 +60,8 @@ import { bubbleSaid, bubbleShare } from "../../../lib/studio/flight/bubble";
 import { velocityGradient } from "../../../lib/volumeVelocity";
 import type { Box } from "../../../lib/studio/flight/boxes";
 import { drawRays } from "./rays";
+import { drawScale } from "./stormScale";
+import { spread } from "../../../lib/studio/flight/stormScale";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
 import { kindOf, masterLights } from "../../../lib/studio/flight/alarms";
 import type { CockpitPick } from "../../../lib/studio/flight/cockpit";
@@ -125,6 +127,10 @@ let beamsDrawn = false;
 /* The rotation found in a storm looked into by its wind (lib/studio/flight/windView.ts): a turning ring where each is, and what was measured of it. */
 const SPINS = Array.from({ length: SPINS_SHOWN }, (_unused, index) => index);
 let spins: Array<HTMLElement | null> = SPINS.map(() => null);
+/* The scale of heights beside a storm cut open, with its echo tops flagged (./stormScale.ts). */
+let scale: HTMLCanvasElement | null = null;
+let scaleDrawn = false;
+let scaleFont = "";
 /* The wind's colours, toward the radar on the left: beside what they mean, in the chooser. */
 const WIND_RAMP = velocityGradient();
 /* Whether the settings are up, docked at the side of the view (FlightSettings.svelte). */
@@ -293,6 +299,23 @@ function drawSpins(telemetry: Telemetry): void {
     write(name as HTMLElement, spin.vrot === null ? rotation : `${rotation} · ${Math.round(spin.vrot)} m/s`);
     write(detail as HTMLElement, spin.highM > spin.lowM ? `${level(spin.lowM)}–${level(spin.highM)}` : level(spin.lowM));
   });
+}
+
+/** The scale beside the storm cut open: its heights as flight levels, as every other height here is. */
+function drawStormScale(telemetry: Telemetry): void {
+  // Nothing to do while no storm is cut open, once the last scale has been cleared away.
+  if (!scale || (!telemetry.scale && !scaleDrawn)) return;
+  scaleDrawn = telemetry.scale !== null;
+  // Out of the page while it is empty, as the beams' canvas is.
+  scale.hidden = !scaleDrawn;
+  scaleFont ||= getComputedStyle(scale).fontFamily;
+  drawScale(scale, telemetry.scale, { level, top: (dbz, metres) => `${dbz} dBZ · ${level(metres)}`, font: scaleFont }, spread);
+  // Not over the close-up of a pilot picked: the view is drawn there.
+  const closeUp = board?.traffic.closeUp;
+  if (closeUp && closeUp.id !== null && closeUp.rect.w > 0) {
+    const box = frameBox(scale);
+    scale.getContext("2d")?.clearRect(closeUp.rect.x * box.width, closeUp.rect.y * box.height, closeUp.rect.w * box.width, closeUp.rect.h * box.height);
+  }
 }
 
 /** Whether the browser puts a page over the whole screen: the disc beside the way out. */
@@ -497,6 +520,7 @@ function frame(telemetry: Telemetry): void {
   drawMarks(telemetry);
   drawBeams(telemetry);
   drawSpins(telemetry);
+  drawStormScale(telemetry);
   if (status.view === "clean") return;
   if (status.view === "cockpit") cockpit?.draw(telemetry, { status, scan: $cloudsTime.shown ?? $cloudsTime.newest, brakes: pilot.brakes, others: board?.traffic?.traffic.list, colormap: $radarColormap, radarTiles });
   write(throttle, `${Math.round(state.throttle * 100)}%`);
@@ -744,6 +768,8 @@ const WARNINGS = {
   <div class="marks" bind:clientWidth={marksWidth} bind:clientHeight={marksHeight}>
     <!-- Drawn every frame, and nothing to point at: what is under it is the storms' marks and the map. -->
     <canvas class="rays" bind:this={rays} aria-hidden="true" hidden></canvas>
+    <!-- Said by the storm's mark too, as far as its top goes: this shows how high the rest of it stands. -->
+    <canvas class="rays storm-scale" bind:this={scale} aria-hidden="true" hidden></canvas>
     {#each RADARS as index (index)}
       <div class="radar" bind:this={radars[index]} aria-hidden="true"><i></i><span></span><span></span></div>
     {/each}

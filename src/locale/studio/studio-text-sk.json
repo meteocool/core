@@ -213,6 +213,8 @@
       "soundVolume": "Hlasitosť zvukov lietadla",
       "radarBeams": "Radarové lúče",
       "radarBeams_hint": "Kým sa pozeráš do búrky, uvidíš lúč z každého radaru, ktorý ju videl; čím nižšie do nej radar videl, tým je jasnejší.",
+      "stormScale": "Výšková stupnica",
+      "stormScale_hint": "Vedľa rozrezanej búrky stojí výšková stupnica so zástavkou pri vrcholoch odrazu 18, 45 a 50 dBZ: ako vysoko siaha búrka, jej jadro a jej najsilnejší odraz.",
       "satelliteClouds": "Oblačnosť z družice",
       "satelliteClouds_hint": "Oblačnosť, ktorú radar nevidí, ako ju zmerala meteorologická družica: biela vrstva až po jej hornú hranicu, o pár minút pozadu za oblohou. Experimentálne.",
       "sundogs": "Vedľajšie slnká",

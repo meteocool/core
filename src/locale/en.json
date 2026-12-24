@@ -405,6 +405,8 @@
         "soundVolume": "Aircraft sound volume",
         "radarBeams": "Radar beams",
         "radarBeams_hint": "While you look into a storm, a beam from each radar that saw it, brighter the lower that radar saw into it.",
+        "stormScale": "Height scale",
+        "stormScale_hint": "Beside a storm you have cut open, a scale of heights with a flag at its 18, 45 and 50 dBZ tops: how high the storm, its core and its strongest echo reach.",
         "satelliteClouds": "Satellite clouds",
         "satelliteClouds_hint": "Cloud the radar cannot see, as a weather satellite measured it: a white layer up to its tops, a few minutes behind the sky. Experimental.",
         "sundogs": "Sundogs",

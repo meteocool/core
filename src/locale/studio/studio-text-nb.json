@@ -213,6 +213,8 @@
       "soundVolume": "Volum på flylyder",
       "radarBeams": "Radarstråler",
       "radarBeams_hint": "Mens du ser inn i et tordenvær: én stråle fra hver radar som så det, sterkere jo lavere radaren så inn i det.",
+      "stormScale": "Høydeskala",
+      "stormScale_hint": "Ved siden av et oppskåret tordenvær: en høydeskala med et flagg ved toppene for 18, 45 og 50 dBZ, altså hvor høyt tordenværet, kjernen og det sterkeste ekkoet når.",
       "satelliteClouds": "Satellittskyer",
       "satelliteClouds_hint": "Skyer radaren ikke kan se, slik en værsatellitt målte dem: et hvitt lag opp til skytoppene, noen minutter på etterskudd. Eksperimentelt.",
       "sundogs": "Bisoler",

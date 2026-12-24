@@ -213,6 +213,8 @@
       "soundVolume": "Lennuki helitugevus",
       "radarBeams": "Radarikiired",
       "radarBeams_hint": "Kui vaatad äikese sisse, näed kiirt igast radarist, mis seda nägi, seda heledamat, mida madalamale radar sellesse nägi.",
+      "stormScale": "Kõrgusskaala",
+      "stormScale_hint": "Lahti lõigatud äikese kõrval on kõrgusskaala, millel on lipp 18, 45 ja 50 dBZ ülapiiri juures: kui kõrgele ulatuvad äike, selle tuum ja selle tugevaim kaja.",
       "satelliteClouds": "Satelliidipilved",
       "satelliteClouds_hint": "Pilved, mida radar ei näe, nii nagu ilmasatelliit need mõõtis: valge kiht kuni pilvede ülapiirini, taevast mõni minut maas. Katseline.",
       "sundogs": "Kõrvalpäikesed",

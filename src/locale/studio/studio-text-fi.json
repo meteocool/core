@@ -213,6 +213,8 @@
       "soundVolume": "Lentokoneen äänten voimakkuus",
       "radarBeams": "Tutkakeilat",
       "radarBeams_hint": "Kun katsot ukkospilven sisään, siihen osuu keila jokaisesta sen nähneestä tutkasta, sitä kirkkaampi mitä alemmas tutka siihen näki.",
+      "stormScale": "Korkeusasteikko",
+      "stormScale_hint": "Auki leikatun ukkospilven vieressä on korkeusasteikko, jossa on lippu 18, 45 ja 50 dBZ:n huippujen kohdalla: kuinka korkealle ukkospilvi, sen ydin ja sen voimakkain kaiku ulottuvat.",
       "satelliteClouds": "Satelliittipilvet",
       "satelliteClouds_hint": "Pilvet, joita tutka ei näe, sellaisina kuin sääsatelliitti ne mittasi: valkoinen kerros pilvien ylärajaan asti, muutaman minuutin taivasta jäljessä. Kokeellinen.",
       "sundogs": "Sivuauringot",

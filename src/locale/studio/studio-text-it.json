@@ -213,6 +213,8 @@
       "soundVolume": "Volume dei suoni dell’aereo",
       "radarBeams": "Fasci radar",
       "radarBeams_hint": "Mentre guardi dentro un temporale, un fascio da ogni radar che lo ha visto, tanto più luminoso quanto più in basso quel radar ci ha visto dentro.",
+      "stormScale": "Scala delle altezze",
+      "stormScale_hint": "Accanto a un temporale sezionato, una scala delle altezze con una bandierina alle sommità di 18, 45 e 50 dBZ: fin dove arrivano il temporale, il suo nucleo e la sua eco più forte.",
       "satelliteClouds": "Nubi dal satellite",
       "satelliteClouds_hint": "Le nubi che il radar non vede, come le ha misurate un satellite meteorologico: uno strato bianco fino alla loro sommità, qualche minuto indietro rispetto al cielo. Sperimentale.",
       "sundogs": "Pareli",

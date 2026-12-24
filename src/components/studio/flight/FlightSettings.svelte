@@ -46,6 +46,7 @@ const SECTIONS: Array<{ id: string; rows: Row[] }> = [
     id: "sky",
     rows: [
       { kind: "switch", name: "radarBeams" },
+      { kind: "switch", name: "stormScale" },
       { kind: "switch", name: "satelliteClouds" },
       { kind: "switch", name: "sundogs", needs: ["satelliteClouds"] },
       { kind: "switch", name: "realSun" },

@@ -213,6 +213,8 @@
       "soundVolume": "Hljóðstyrkur flugvélar",
       "radarBeams": "Veðursjárgeislar",
       "radarBeams_hint": "Þegar þú horfir inn í þrumuveður sést geisli frá hverri veðursjá sem sá það, bjartari eftir því sem hún sá neðar í það.",
+      "stormScale": "Hæðarkvarði",
+      "stormScale_hint": "Við hliðina á þrumuveðri sem þú hefur skorið stendur hæðarkvarði með flaggi við toppa 18, 45 og 50 dBZ: hversu hátt þrumuveðrið, kjarni þess og sterkasta endurvarp þess ná.",
       "satelliteClouds": "Ský frá gervitungli",
       "satelliteClouds_hint": "Ský sem veðursjáin sér ekki, eins og veðurtungl mældi þau: hvítt lag upp að toppum þeirra, nokkrum mínútum á eftir himninum. Á tilraunastigi.",
       "sundogs": "Hjásólir",

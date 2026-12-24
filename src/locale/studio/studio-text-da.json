@@ -213,6 +213,8 @@
       "soundVolume": "Flylydenes lydstyrke",
       "radarBeams": "Radarstråler",
       "radarBeams_hint": "Mens du ser ind i et uvejr: en stråle fra hver radar, der så det, lysere jo lavere radaren så ind i det.",
+      "stormScale": "Højdeskala",
+      "stormScale_hint": "Ved siden af et uvejr, du har skåret op: en højdeskala med et flag ved toppene for 18, 45 og 50 dBZ, altså hvor højt uvejret, dets kerne og dets kraftigste ekko når.",
       "satelliteClouds": "Satellitskyer",
       "satelliteClouds_hint": "Skyer, som radaren ikke kan se, målt af en vejrsatellit: et hvidt lag op til skytoppene, nogle minutter bagud. Eksperimentelt.",
       "sundogs": "Bisole",

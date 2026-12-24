@@ -6,6 +6,7 @@ import { AURORA_OFFERED } from "../../src/lib/studio/flight/aurora.ts";
 
 test("a first flight has the radar beams off", () => {
   assert.equal(DEFAULT_SETTINGS.radarBeams, false);
+  assert.equal(DEFAULT_SETTINGS.stormScale, true);
   assert.deepEqual(readSettings(null), DEFAULT_SETTINGS);
 });
 

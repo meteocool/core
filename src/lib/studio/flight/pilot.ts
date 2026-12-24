@@ -58,6 +58,8 @@ import type { StormMark } from "./marks";
 import { pathRuns, radarAt, radarsOf, rayRuns } from "./radarRays";
 import { motionOf, radarName, spinsNear, windPaint, windSiteOf } from "./windView";
 import type { Spin } from "./windView";
+import { alongCut, besideKm, scaleBeside, scaleSeen, stormTops } from "./stormScale";
+import type { ScaleSeen, StormScale, StormTop } from "./stormScale";
 import { flightLight, lightOf, PAINTED_LIGHT, SUN_STEP, sunMoved, trailTint } from "./light";
 import { nightLightOf } from "./night";
 import { beamOverGround, darkness, groundBeam, lampsInCloud, lampsNow, lampsShown } from "./aircraftLights";
@@ -284,6 +286,9 @@ const ON_DECK: ReadonlySet<FlightAction> = new Set<FlightAction>([
   "gear", "flapsOut", "flapsIn", "speedbrake", "autobrake", "parkingBrake", "silence",
 ]);
 
+/** How often the tops of the storm being cut open are read again from the map's volumes, ms. */
+const TOPS_EVERY_MS = 3000;
+
 /** How a cut to a new start fades: out, then in, seconds. */
 const FADE_OUT_S = 0.35;
 const FADE_IN_S = 0.6;
@@ -365,6 +370,8 @@ export interface Telemetry {
    * (windView.ts), each where it is on the screen, half way up what turns.
    */
   spins: Array<{ spin: Spin; x: number; y: number }>;
+  /** The scale of heights beside the storm being cut open, with its echo tops flagged (stormScale.ts), as it is on the screen; null with none. */
+  scale: ScaleSeen | null;
   /**
    * What the captain's tablet charts (efb.ts): the storms round the
    * aircraft, the marked ones with what was measured of them; and the
@@ -671,6 +678,14 @@ export class Pilot {
   private raysSince = 0;
   /** The rotation in the storm looked into by its wind, found now and then (`applyInspection`). */
   private spins: Spin[] = [];
+  /**
+   * The scale of heights beside the storm being cut open (stormScale.ts),
+   * stood now and then (`applyInspection`); whether the reader has it at all
+   * (settings.ts); and the storm's tops as last read, of which storm and when (ms).
+   */
+  private scale: StormScale | null = null;
+  private stormScale = true;
+  private tops: { lon: number; lat: number; at: number; tops: StormTop[] | null } | null = null;
   /** The satellite's clouds marked in the view, chosen now and then (`pinClouds`), when they last were, and the one picked (`pickCloudMark`). */
   private pins: CloudMark[] = [];
   private pinsAt = -Infinity;
@@ -740,7 +755,7 @@ export class Pilot {
       state: this.startState(), ias: 0, mach: 0, ground: null, radarAltitude: null, target: null, airport: null, dbz: null,
       cloud: 0, rain: 0, turbulence: 0, severity: 0, wind: null, hail: 0, ice: 0, frost: 0, wet: 0, charge: 0, sun: 1, sky: 1, draft: 0, temperature: 0,
       fps: 60, quality: 1,
-      storms: stage.stormTiles(), marks: [], cloudMarks: [], rays: null, spins: [], cut: null, chart: { storms: [], target: null }, section: null,
+      storms: stage.stormTiles(), marks: [], cloudMarks: [], rays: null, spins: [], scale: null, cut: null, chart: { storms: [], target: null }, section: null,
       fade: 0, flash: 0, brake: false, time: 0,
       gear: this.gearAtStart, flapLever: 0, rolled: 0, score: NO_SCORE, best: bestScore(), flight: 1, flown: 0,
       bubble: { radius: 0, used: false },
@@ -791,6 +806,10 @@ export class Pilot {
       // Turned on with a storm already looked into, its beams grow out from it as if it had just been picked.
       if (settings.radarBeams && !this.radarBeams) this.raysSince = this.telemetry.time;
       this.radarBeams = settings.radarBeams;
+      if (settings.stormScale !== this.stormScale) {
+        this.stormScale = settings.stormScale;
+        this.standScale();
+      }
       this.satelliteClouds = settings.satelliteClouds;
       // Switched off, its deck goes at once; switched on, it is asked for with the next slow look round.
       if (!settings.satelliteClouds) this.cloudCover.rest();
@@ -1335,6 +1354,7 @@ export class Pilot {
         distanceM(this.telemetry.state.lon, this.telemetry.state.lat, looked.mark.lon, looked.mark.lat) / 1000)
       : null;
     this.telemetry.cut = cut;
+    this.standScale();
     const peeling = peels(looked?.mode);
     // By its wind: less its own motion where it is tracked, and its rotation marked. A past window keeps no rotation.
     const wind = looked?.mode === "wind" ? { motion: motionOf(looked.mark), site: windSiteOf(looked.mark, this.telemetry.storms) } : null;
@@ -1349,6 +1369,31 @@ export class Pilot {
       peel: looked && peeling ? { level: this.peelSetting, coreDbz: Math.round(looked.mark.peakDbz) } : null,
       wind: windOf,
     });
+  }
+
+  /**
+   * Stand the scale of heights beside the storm being cut open, in the cut
+   * as it stands now, on the ground there; none while nothing is cut open,
+   * the reader has it off, or the map holds no echo of the storm. The
+   * storm's tops are read again every few seconds, since the volumes they
+   * are read from come in and are replaced; where the scale stands, every
+   * time, since the cut moves.
+   */
+  private standScale(): void {
+    const { cut } = this.telemetry;
+    const looked = this.inspected;
+    if (!cut || !looked || !this.stormScale) {
+      this.scale = null;
+      return;
+    }
+    const { lon, lat } = looked.mark;
+    const echo = (atLon: number, atLat: number, altitude: number) => this.stage.reflectivityAt(atLon, atLat, altitude);
+    const now = performance.now();
+    if (!this.tops || this.tops.lon !== lon || this.tops.lat !== lat || now - this.tops.at >= TOPS_EVERY_MS) {
+      this.tops = { lon, lat, at: now, tops: stormTops(echo, looked.mark) };
+    }
+    const km = besideKm(echo, cut);
+    this.scale = scaleBeside(this.tops.tops, cut, km, this.stage.groundElevation(...alongCut(cut, km)) ?? 0);
   }
 
   /**
@@ -2738,6 +2783,7 @@ export class Pilot {
     this.telemetry.cloudMarks = this.seenPins(eye, view === "cockpit");
     this.telemetry.rays = this.beams(eye, view === "cockpit");
     this.telemetry.spins = this.seenSpins(eye, view === "cockpit");
+    this.telemetry.scale = this.seenScale(eye, view === "cockpit");
 
     // The weather going past: carried by the air, which goes the other way to the aircraft.
     const path = (state.flightPath * Math.PI) / 180;
@@ -2879,6 +2925,18 @@ export class Pilot {
       if (at) placed.push({ spin, x: at.x, y: at.y });
     }
     return placed;
+  }
+
+  /** The scale beside the storm being cut open, as this eye sees it; from the seat, what the windows show of it. */
+  private seenScale(eye: Eye, fromSeat: boolean): Telemetry["scale"] {
+    const { cut } = this.telemetry;
+    if (!this.scale || !cut) return null;
+    const canvas = this.stage.canvas();
+    const aspect = (canvas?.clientWidth || 1) / (canvas?.clientHeight || 1);
+    const visible = fromSeat && this.craft.deck ? (point: Vec3) => throughWindows(inAircraft(this.telemetry.state, point)) : undefined;
+    return scaleSeen(
+      this.scale, cut, (lon, lat, heightM) => this.fromEye(eye, lon, lat, heightM), (point) => seenFrom(eye, point, this.fov, aspect), visible, aspect,
+    );
   }
 
   /**

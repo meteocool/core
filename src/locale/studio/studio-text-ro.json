@@ -213,6 +213,8 @@
       "soundVolume": "Volumul avionului",
       "radarBeams": "Fascicule radar",
       "radarBeams_hint": "Când privești în interiorul unei furtuni, câte un fascicul de la fiecare radar care a văzut-o, cu atât mai luminos cu cât radarul a văzut mai jos în ea.",
+      "stormScale": "Scară de înălțimi",
+      "stormScale_hint": "Lângă o furtună văzută în secțiune, o scară de înălțimi cu un steguleț la vârfurile de 18, 45 și 50 dBZ: până unde ajung furtuna, nucleul ei și cel mai puternic ecou al ei.",
       "satelliteClouds": "Nori din satelit",
       "satelliteClouds_hint": "Nori pe care radarul nu îi vede, așa cum i-a măsurat un satelit meteorologic: un strat alb până la vârfurile lor, cu câteva minute în urma cerului. Experimental.",
       "sundogs": "Parhelii",

@@ -150,3 +150,58 @@ test("E puts a bubble of clear air round the aircraft: its size is set from its 
   await expect.poll(async () => (await telemetry(page, "bubble")).radius, { timeout: 30_000 }).toBe(0);
   expect((await telemetry(page, "bubble")).used).toBe(true);
 });
+
+test("a storm cut open has a scale of heights beside it, with a flag at each of its echo tops; the settings take it away", async ({ page }) => {
+  await page.goto(FLIGHT);
+  await expect(deck(page)).toBeVisible({ timeout: 150_000 });
+  await curtainUp(page);
+  const canvas = deck(page).locator("canvas.storm-scale");
+  const inspecting = deck(page).getByRole("group", { name: "Look into the storm" });
+  await expect.poll(async () => (await telemetry(page, "marks")).length, { timeout: 60_000 }).toBeGreaterThan(0);
+
+  // Seen through, a storm has no scale: there is no cut for it to stand in.
+  await page.keyboard.press("KeyI");
+  await expect(inspecting.getByRole("radio", { name: "X-ray" })).toBeChecked();
+  expect(await telemetry(page, "scale")).toBeNull();
+  await expect(canvas).toBeHidden();
+
+  // Cut open, it stands in the cut once the storm's echo is held, a flag at each top the storm has.
+  await page.keyboard.press("KeyI");
+  await expect(inspecting.getByRole("radio", { name: "Cut open" })).toBeChecked();
+  const stood = () => page.evaluate(() => (window as any).flightPilot.scale);
+  await expect.poll(async () => (await stood())?.flags.length ?? 0, { timeout: 90_000 }).toBeGreaterThan(0);
+  const scale = await stood();
+  const tops: Array<{ dbz: number; topM: number }> = scale.flags;
+  // The weakest echo first, which reaches highest; and none but the three strengths.
+  expect(tops[0].dbz).toBe(18);
+  expect(tops.every((top) => [18, 45, 50].includes(top.dbz))).toBe(true);
+  for (let index = 1; index < tops.length; index += 1) expect(tops[index].topM).toBeLessThanOrEqual(tops[index - 1].topM);
+  // From the ground to over the storm's top, in true metres, with a tick every 5000 ft.
+  expect(scale.headM).toBeGreaterThan(tops[0].topM);
+  expect(scale.footM).toBeLessThan(tops[0].topM);
+  expect(scale.ticks.length).toBeGreaterThanOrEqual(4);
+  expect(Math.round((scale.ticks[1].heightM - scale.ticks[0].heightM) * 3.28084)).toBe(5000);
+  // Beside the storm, in the cut: some kilometres along it from the cut's point.
+  expect(scale.km).toBeGreaterThanOrEqual(5);
+  await expect(canvas).toBeVisible();
+
+  // Switched off in the settings, it is gone at once, and stays gone for the next flight.
+  await deck(page).getByRole("button", { name: "Settings" }).click();
+  const settings = page.getByRole("region", { name: "Settings" });
+  const scaleSwitch = settings.getByRole("switch", { name: /Height scale/ });
+  await expect(scaleSwitch).toBeChecked();
+  await scaleSwitch.click();
+  await expect(scaleSwitch).not.toBeChecked();
+  await expect.poll(stood).toBeNull();
+  await expect(canvas).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem("meteoairSettings"))).toContain("\"stormScale\":false");
+  await scaleSwitch.click();
+  await expect.poll(async () => (await stood())?.flags.length ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
+  await settings.getByRole("button", { name: "Close the settings" }).click();
+
+  // Peeled, the storm has no cut, and no scale.
+  await page.keyboard.press("KeyI");
+  await expect(inspecting.getByRole("radio", { name: "Peeled" })).toBeChecked();
+  await expect.poll(stood).toBeNull();
+  await expect(canvas).toBeHidden();
+});

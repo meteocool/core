@@ -12,6 +12,8 @@ import { writable } from "svelte/store";
 export interface FlightSettings {
   /** Beams from the radars that saw a storm to its mark while it is looked into (radarRays.ts). */
   radarBeams: boolean;
+  /** A scale of heights beside a storm that is cut open, with its echo tops flagged (stormScale.ts). */
+  stormScale: boolean;
   /** The cloud a satellite measured where the radar saw none, as a deck under the radar's clouds (cloudCover.ts). */
   satelliteClouds: boolean;
   /** The sun where it stood when the radar looked, and the light it gives there, in place of one afternoon for every flight (light.ts). */
@@ -149,7 +151,7 @@ export const framesMost = (settings: Pick<FlightSettings, "frameLimit">): number
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
-  radarBeams: false, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
+  radarBeams: false, stormScale: true, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
   realNight: false, reuseClouds: true, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
   wetGround: false, aurora: false, sunRays: false, eyeAdapts: false, anvilPouches: false,
   puffShadows: false, cloudWisps: false, stormAnatomy: false,
