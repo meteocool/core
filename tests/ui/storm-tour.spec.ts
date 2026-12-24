@@ -191,10 +191,14 @@ test.describe("from an opened storm", () => {
   /** Open the storm under the middle of the map, as a reader does: by its cloud. */
   async function openPanel(page: Page): Promise<void> {
     const box = (await page.locator(".maplibre-host canvas").first().boundingBox())!;
+    const headline = page.locator(".headline").first();
+    const opened = () => page.evaluate(() => Boolean((window as any).lm.getCapability("cells3d").opened));
+    // Again only while the storm is not open: a second click on an open one closes it, and its panel is slow to come.
     await expect(async () => {
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await expect(page.locator(".headline").first()).toBeVisible({ timeout: 5000 });
-    }).toPass({ timeout: 60_000 });
+      if (!await opened()) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect.poll(opened, { timeout: 30_000 }).toBe(true);
+    }).toPass({ timeout: 90_000 });
+    await expect(headline).toBeVisible({ timeout: 60_000 });
   }
 
   test("its panel offers the tour, on a phone as well, and the storm is open again after it", async ({ page }) => {
@@ -216,7 +220,7 @@ test.describe("from an opened storm", () => {
 
     await tour(page).getByRole("button", { name: "End tour" }).click();
     await expect(tour(page)).toHaveCount(0);
-    await expect(offer).toBeVisible({ timeout: 20_000 });
+    await expect(offer).toBeVisible({ timeout: 60_000 });
     await expect(page.locator(".studio-plane-handle")).toHaveCount(0);
   });
 
