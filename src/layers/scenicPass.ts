@@ -23,6 +23,7 @@ import { flightLight, SUN_TONE_GLSL } from "../lib/studio/flight/light";
 import type { NightLight } from "../lib/studio/flight/night";
 import { followed, outlineAt, surround, type Surround } from "../lib/studio/flight/outline";
 import { flightSettings } from "../lib/studio/flight/settings";
+import { raysNow } from "../lib/studio/flight/sunRays";
 import { STYLE_FIELD } from "../lib/cloudStyle";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
@@ -34,7 +35,7 @@ import { makeEyePass, type EyePass } from "./eyePass";
 import { makeNightPass, type NightPass } from "./nightPass";
 import { asideOf, makeRayWeave, wayKmOf, wovenScale } from "./rayWeave";
 import { makeStormOutline, pointsWithin, type Front, type StormOutline, type Within } from "./stormOutline";
-import { makeSunRays, type SunRays } from "./sunRays";
+import { eyeKmOf, makeSunRays, type SunRays } from "./sunRays";
 import { VERTICAL_SCALE } from "./terrain";
 import { makeWetGround } from "./wetGround";
 
@@ -2309,9 +2310,12 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     },
 
     fillCockpit() {
-      // The sun's rays, and the eye, look at all of the clouds' picture, or of what they are laid over.
+      // The sun's rays, and the eye, look at all of the clouds' picture, or of what they are laid over:
+      // the rays only in a frame that has any, which one with the sun well out of the picture has not.
       const { sunRays, eyeAdapts } = get(flightSettings);
-      return begun && !sunRays && !eyeAdapts && cockpitMask(context).fill();
+      if (!begun || eyeAdapts) return false;
+      if (sunRays && sunMain && raysNow(sunMain, flightLight.now, eyeKmOf(sunMain))) return false;
+      return cockpitMask(context).fill();
     },
 
     drawnSoFar(unit, wayUnit) {
