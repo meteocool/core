@@ -183,11 +183,12 @@ export interface paths {
          * @description One feature per place, from the ceilometers and station reports of several countries.
          *
          *     Where sources measure within a kilometre of each other, the first of
-         *     `dwd`, `knmi`, `esoh`, `dmi`, `cloudnet`, `eprofile` with a report in the window is shown.
+         *     `dwd`, `knmi`, `esoh`, `dmi`, `cloudnet`, `eprofile`, `synop` with a report in the window
+         *     is shown.
          *
          *     Licence of every source: CC BY 4.0, except `eprofile`, which is for non-commercial use and is
          *     returned only where it has been enabled. Credit those shown:
-         *     "Deutscher Wetterdienst"; "KNMI" (`knmi`, and `esoh` with "EUMETNET E-SOH"); "DMI";
+         *     "Deutscher Wetterdienst" (`dwd` and `synop`); "KNMI" (`knmi`, and `esoh` with "EUMETNET E-SOH"); "DMI";
          *     "ACTRIS Cloudnet"; "EUMETNET E-PROFILE". Heights are converted to whole metres.
          */
         get: operations["cloud_bases_stations_cloud_bases_get"];
@@ -802,7 +803,7 @@ export interface components {
         CloudBaseValues: {
             /**
              * Base M
-             * @description The lowest cloud base, metres above ground; absent when `no_cloud`. Most of `dmi`'s are the lower bound of a class (0, 50, 100, 200, 300, 600, 1000, 1500, 2000), so 300 stands for 300 to 600
+             * @description The lowest cloud base, metres above ground; absent when `no_cloud`. Most of `dmi`'s are the lower bound of a class (0, 50, 100, 200, 300, 600, 1000, 1500, 2000), so 300 stands for 300 to 600, and so do some of `synop`'s
              */
             base_m?: number | null;
             /**
@@ -812,7 +813,7 @@ export interface components {
             elevation_m?: number | null;
             /**
              * Layers M
-             * @description The base of every layer the source reported, metres above ground, lowest first; the first is `base_m`. Only `dwd` and `knmi` report more than the lowest. Empty when `no_cloud`
+             * @description The base of every layer the source reported, metres above ground, lowest first; the first is `base_m`. Only `dwd`, `knmi` and `synop` report more than the lowest. Empty when `no_cloud`
              */
             layers_m: number[];
             /**
@@ -838,10 +839,10 @@ export interface components {
             site: string;
             /**
              * Source
-             * @description Who measured it, and so whom to credit: `dwd` Deutscher Wetterdienst; `esoh` KNMI, through EUMETNET's E-SOH; `dmi` Danish Meteorological Institute; `knmi` KNMI; `cloudnet` ACTRIS Cloudnet and the site; `eprofile` EUMETNET's E-PROFILE
+             * @description Who measured it, and so whom to credit: `dwd` Deutscher Wetterdienst; `esoh` KNMI, through EUMETNET's E-SOH; `dmi` Danish Meteorological Institute; `knmi` KNMI; `cloudnet` ACTRIS Cloudnet and the site; `eprofile` EUMETNET's E-PROFILE; `synop` Deutscher Wetterdienst, which passes on the hourly reports of Europe's weather services, read while E-SOH has nothing
              * @enum {string}
              */
-            source: "dwd" | "esoh" | "dmi" | "knmi" | "cloudnet" | "eprofile";
+            source: "dwd" | "esoh" | "dmi" | "knmi" | "cloudnet" | "eprofile" | "synop";
         };
         /**
          * CurrentCells
@@ -1429,7 +1430,7 @@ export interface components {
             pressure_msl_hpa?: number | null;
             /**
              * Source
-             * @description Who publishes its values: `dwd`, Germany's weather service, for a German station; `esoh`, the observations hub of EUMETNET, the European national weather services, for one elsewhere in Europe. Values from `esoh` are EUMETNET's, under CC BY 4.0
+             * @description Who publishes its values: `dwd`, Germany's weather service, for a German station; `esoh`, the observations hub of EUMETNET, the European national weather services, for one elsewhere in Europe. Values from `esoh` are EUMETNET's, under CC BY 4.0. While that hub has nothing, observations of a station elsewhere in Europe can say `dwd`: its hourly report, as Germany's weather service passes it on
              * @enum {string}
              */
             source: "dwd" | "esoh";
@@ -1853,7 +1854,7 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Who publishes its values: `dwd`, Germany's weather service, for a German station; `esoh`, the observations hub of EUMETNET, the European national weather services, for one elsewhere in Europe. Values from `esoh` are EUMETNET's, under CC BY 4.0
+             * @description Who publishes its values: `dwd`, Germany's weather service, for a German station; `esoh`, the observations hub of EUMETNET, the European national weather services, for one elsewhere in Europe. Values from `esoh` are EUMETNET's, under CC BY 4.0. While that hub has nothing, observations of a station elsewhere in Europe can say `dwd`: its hourly report, as Germany's weather service passes it on
              * @enum {string}
              */
             source: "dwd" | "esoh";
