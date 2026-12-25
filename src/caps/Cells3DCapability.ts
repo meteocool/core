@@ -3962,9 +3962,14 @@ export default class Cells3DCapability extends Capability {
     // keeps all of its own until that has not been enough, and then loses
     // pixels by the root, a share of the work being that share of the pixels:
     // down to half a screen's points each way, where nothing else has kept it moving.
-    this.gl?.setPixelRatio(Math.max(Math.min(full, 0.5), full * Math.min(1, Math.sqrt(next / MAP_WHOLE_QUALITY))));
+    const ratio = Math.max(Math.min(full, 0.5), full * Math.min(1, Math.sqrt(next / MAP_WHOLE_QUALITY)));
+    // Not set again where it stays: setting it empties the map's canvas, even to the size it has.
+    const resized = this.gl !== null && this.gl.getPixelRatio() !== ratio;
+    if (resized) this.gl?.setPixelRatio(ratio);
     this.applyCloudDetail();
     if (this.gl) this.flightSupport?.water.quality(this.gl, next);
+    // And drawn again before the screen is: the emptied canvas was seen, black, until the map's next frame came.
+    if (resized && this.flightPose) this.gl?.redraw();
   }
 
   /**

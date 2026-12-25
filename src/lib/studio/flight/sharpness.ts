@@ -18,6 +18,13 @@
  * at a tenth of its sharpness as at all of it: when half the work has been
  * given up without the frames coming a quarter faster, it is given back,
  * and nothing more is given up for a while, longer each time that happens.
+ *
+ * What a phone has left at its last stop is seen when it goes, and a phone
+ * that has slowed its own GPU down draws thirty frames a second without it
+ * as with it. So that is given up only while it brings frames: tried once,
+ * given back where it brought none, and not tried again until the frames
+ * are other than they were; and where it did bring some, tried now and then
+ * whether the flight can do with it again.
  */
 
 /** The fewest frames a second a flight should have, and how many are plenty. */
@@ -57,6 +64,8 @@ export const LONGEST_FRAME_S = 8;
  * flight's own doing.
  */
 export const HELPED = 1.25;
+/** The same for the last step there is, down to the least: it is only half the work, and may end at a screen held to thirty. */
+export const HELPED_LAST = 1.1;
 /** How long nothing is given up after a way down that did not help, seconds; doubled each time, up to the most. */
 export const HOLD_S = 20;
 export const HOLD_MOST_S = 160;
@@ -82,6 +91,9 @@ export class Sharpness {
   private descent: { quality: number; fps: number } | null = null;
   private held = 0;
   private holdS = HOLD_S;
+  /** The frames a second at which a phone's last stop was found to cost none, and how long there have been fewer since, seconds. */
+  private heldFps = 0;
+  private fewer = 0;
 
   /**
    * `stops`: where a phone's way down halts to see whether that has been enough, the highest first; smooth frames come
@@ -96,6 +108,27 @@ export class Sharpness {
   /** Whether there is sharpness that is only given for smooth frames. */
   private get smooth(): boolean {
     return this.smoothAbove !== null && this.quality > this.smoothAbove;
+  }
+
+  /** Whether a phone has gone under its last stop, which is only for keeping the flight moving. */
+  private get under(): boolean {
+    return this.smoothAbove !== null && this.quality < this.smoothAbove - 1e-6;
+  }
+
+  /** Whether the way down under way has given up enough to tell, and has brought next to no frames. */
+  private get inVain(): boolean {
+    const { descent } = this;
+    if (!descent) return false;
+    if (this.quality <= QUALITY_LEAST) return this.fps < descent.fps * HELPED_LAST;
+    return this.quality <= descent.quality / 2 && this.fps < descent.fps * HELPED;
+  }
+
+  /** Nothing given up for a while: on a phone for the longest there is, or until its frames are other than they are now. */
+  private hold(): void {
+    this.held = this.smoothAbove === null ? this.holdS : HOLD_MOST_S;
+    this.holdS = Math.min(HOLD_MOST_S, this.holdS * 2);
+    this.heldFps = this.fps;
+    this.fewer = 0;
   }
 
   /** Fewer frames a second than this are too few at the sharpness there is now. */
@@ -126,27 +159,36 @@ export class Sharpness {
     if (this.enough > DESCENT_DONE_S) this.descent = null;
     // Frames plenty for a while: whatever was in the way has gone.
     if (this.plenty > 6) this.holdS = HOLD_S;
+    if (this.smoothAbove !== null && this.held > 0) {
+      this.fewer = this.fps * HELPED_LAST < this.heldFps ? this.fewer + Math.min(elapsed, HITCH_PHONE_S) : 0;
+      if (this.fewer > SLOW_S || this.plenty > 6) this.held = 0;
+    }
     const patience = smooth && this.sinceRaised < RAISE_FELT_S ? SLOW_RAISED_S : smooth ? SLOW_SMOOTH_S : SLOW_S;
-    if (this.tooSlow > patience && this.quality > QUALITY_LEAST && this.held === 0) {
-      const descent = this.descent ?? { quality: this.quality, fps: this.fps };
-      if (this.quality <= descent.quality / 2 && this.fps < descent.fps * HELPED) {
-        // Half of it given up for nothing: all of it back, but for what a phone only has while its frames are smooth.
-        this.quality = Math.min(descent.quality, this.smoothAbove ?? 1);
-        this.descent = null;
-        this.held = this.holdS;
-        this.holdS = Math.min(HOLD_MOST_S, this.holdS * 2);
-      } else {
-        this.descent = descent;
-        // A long way short of enough is made up in one step, not in six.
-        // For smoothness alone, no further than where that ends: what is under it is only for keeping the flight moving.
-        const floor = this.stops.find((stop) => stop < this.quality - 1e-6) ?? QUALITY_LEAST;
-        const step = smooth && this.fps < Math.min(FPS_ROUGH, least) ? 1 : this.fps < least * 0.625 ? 0.3 : 0.15;
-        // On the stop itself where it comes to it, not a rounding over it.
-        this.quality = this.quality - step < floor + 1e-6 ? floor : this.quality - step;
-        this.raiseS = this.sinceRaised < RAISE_TRIED_S ? Math.min(RAISE_MOST_S, this.raiseS * 2) : RAISE_S;
-        this.sinceRaised = Infinity;
-        this.sinceLowered = 0;
-      }
+    const lower = this.tooSlow > patience && this.held === 0;
+    if (lower && this.descent && this.inVain) {
+      // Given up for nothing: all of it back, but for what a phone only has while its frames are smooth.
+      this.quality = Math.min(this.descent.quality, this.smoothAbove ?? 1);
+      this.descent = null;
+      this.hold();
+    } else if (lower && this.quality > QUALITY_LEAST) {
+      // Under a phone's last stop, what is given up is judged by what it brings itself, not by what the way there did.
+      const last = this.smoothAbove !== null && !smooth;
+      if (!this.descent || (last && this.descent.quality > this.quality && !this.under)) this.descent = { quality: this.quality, fps: this.fps };
+      // A long way short of enough is made up in one step, not in six.
+      // For smoothness alone, no further than where that ends: what is under it is only for keeping the flight moving.
+      const floor = this.stops.find((stop) => stop < this.quality - 1e-6) ?? QUALITY_LEAST;
+      const step = smooth && this.fps < Math.min(FPS_ROUGH, least) ? 1 : this.fps < least * 0.625 ? 0.3 : 0.15;
+      // On the stop itself where it comes to it, not a rounding over it.
+      this.quality = this.quality - step < floor + 1e-6 ? floor : this.quality - step;
+      this.raiseS = this.sinceRaised < RAISE_TRIED_S ? Math.min(RAISE_MOST_S, this.raiseS * 2) : RAISE_S;
+      this.sinceRaised = Infinity;
+      this.sinceLowered = 0;
+    } else if (this.under && this.plenty <= 6 && this.sinceLowered > this.raiseS) {
+      // Back at a phone's last stop, frames plenty or not: whether they are fewer there now is only found out there.
+      this.hold();
+      this.quality = this.smoothAbove ?? 1;
+      this.descent = null;
+      this.sinceRaised = 0;
     } else if (this.plenty > 6 && this.quality < 1 && this.sinceLowered > this.raiseS) {
       // Not straight back to where it was just too much: that only goes round again.
       // And no further than the next stop, where the way down would halt.
@@ -154,6 +196,8 @@ export class Sharpness {
       this.quality = ceiling - this.quality < 0.15 + 1e-6 ? ceiling : this.quality + 0.15;
       this.sinceRaised = 0;
     } else {
+      // The last step down has been worth it: what the frames do from here on is not its doing.
+      if (lower) this.descent = null;
       return null;
     }
     this.tooSlow = 0;

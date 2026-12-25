@@ -208,3 +208,46 @@ test("a phone's way up halts at each stop as its way down does", () => {
   const seen = [...new Set(fly(sharpness, 200, () => 60))];
   assert.deepEqual(seen.slice(0, 3), [0.2, WARM, PHONE]);
 });
+
+/** A phone's stops as the flight has them, and its frames once it has slowed its own GPU down: thirty at the last stop and under it, fewer over it. */
+const STOPS = [PHONE, WARM, 0.2] as const;
+const slowedDown = (quality: number) => (quality > 0.21 ? 20 : 29.5);
+
+test("a phone that has slowed itself down keeps its last stop: less brought it no frames", () => {
+  const sharpness = new Sharpness(WARM, STOPS);
+  // Smooth at first, as measured, then thirty a second for five minutes.
+  fly(sharpness, 40, (quality) => (quality > 0.21 ? 45 : 58));
+  assert.equal(sharpness.quality, 0.2);
+  const seen = fly(sharpness, 300, slowedDown);
+  assert.equal(sharpness.quality, 0.2);
+  const under = seen.filter((quality) => quality < 0.2).length / seen.length;
+  assert.ok(under > 0 && under < 0.03, `${under} of it under the last stop`);
+  // Tried once, and once more after the longest hold: not every twenty seconds.
+  assert.equal(seen.filter((quality, i) => i > 0 && quality < seen[i - 1]).length, 2);
+});
+
+test("a phone goes under its last stop for as long as that brings frames, and comes back when it no longer has to", () => {
+  const sharpness = new Sharpness(0.2, STOPS);
+  // In a cloud: twenty a second at the last stop, thirty under it.
+  const seen = fly(sharpness, 120, (quality) => (quality > 0.15 ? 20 : 30));
+  assert.equal(sharpness.quality, QUALITY_LEAST);
+  assert.ok(seen.filter((quality) => quality === QUALITY_LEAST).length / seen.length > 0.85);
+  // Out of it, no more than thirty either way.
+  fly(sharpness, 130, slowedDown);
+  assert.equal(sharpness.quality, 0.2);
+});
+
+test("a phone held at its last stop goes under it at once when there is more to draw", () => {
+  const sharpness = new Sharpness(0.2, STOPS);
+  fly(sharpness, 30, slowedDown);
+  assert.equal(sharpness.quality, 0.2);
+  fly(sharpness, 5, (quality) => (quality > 0.15 ? 18 : 27));
+  assert.equal(sharpness.quality, QUALITY_LEAST);
+});
+
+test("a flight that begins at the least there is, from the last one, is given its last stop back", () => {
+  const sharpness = new Sharpness(QUALITY_LEAST, STOPS);
+  const seen = fly(sharpness, 60, slowedDown);
+  assert.equal(sharpness.quality, 0.2);
+  assert.ok(seen.filter((quality) => quality < 0.2).length / seen.length < 0.2);
+});
