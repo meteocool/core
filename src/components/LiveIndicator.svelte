@@ -269,12 +269,14 @@ onDestroy(() => {
     display: inline-flex;
     font-size: 8px;
     color: var(--mc-red);
-    transition: color 300ms ease;   /* colour only: no layout, no backdrop re-read */
+    /* No layout, no backdrop re-read. The blink fades by opacity, not colour:
+       a colour is painted anew for every frame, all day. */
+    transition: color 300ms ease, opacity 300ms ease;
   }
 
   /* toggled every second by use:blink; name and !important must survive */
   .circle-container-light-red {
-    color: var(--mc-red-dim) !important;
+    opacity: 0.45 !important;
   }
 
   /* A warning holds its colour: only the live dot blinks. */
@@ -331,7 +333,7 @@ onDestroy(() => {
       transition: none;
     }
     .circle-container-light-red {
-      color: var(--mc-red) !important;
+      opacity: 1 !important;
     }
     .circle-container.catching_up {
       animation: none;

@@ -185,7 +185,6 @@
   --mc-accent-strong: #0062cc;
   --mc-accent-tint: rgba(0, 122, 255, 0.14);
   --mc-red: #ff3b30;
-  --mc-red-dim: rgba(255, 59, 48, 0.45);
   /* One strand of a spread plot. Low enough that fifteen of them overlaid
      read as a cloud with visible density instead of a black mass; the
      ordinary secondary-ink alpha saturates after about four. */
@@ -373,7 +372,6 @@
   --mc-accent-strong: #409cff;
   --mc-accent-tint: rgba(10, 132, 255, 0.24);
   --mc-red: #ff453a;
-  --mc-red-dim: rgba(255, 69, 58, 0.45);
   --mc-plot-thicket: rgba(235, 235, 245, 0.18);
   --mc-red-tint: rgba(255, 69, 58, 0.22);
   --mc-red-veil: rgba(255, 69, 58, 0.32);
