@@ -57,10 +57,11 @@ test("a storm cut open has a scale of heights beside it only where the build off
   const pilot = readFileSync(`${root}src/lib/studio/flight/pilot.ts`, "utf8");
   const stand = pilot.slice(pilot.indexOf("  private standScale(): void {"));
   const refuses = stand.indexOf("if (!cut || !looked || !this.stormScale || !this.options.stormScale) {");
-  const [reads, asks] = [stand.indexOf("stormTops("), stand.indexOf("this.freezingAt(")];
+  const [reads, asks] = [stand.indexOf("beginTops("), stand.indexOf("this.freezingAt(")];
   // Refused before the storm's echo is read or the freezing level asked for.
   assert.ok(refuses > 0 && refuses < reads && reads < asks);
-  // And nothing else asks for the freezing level.
+  // And nothing else begins a reading, or asks for the freezing level.
+  assert.equal([...pilot.matchAll(/beginTops\(/g)].length, 1);
   assert.equal([...pilot.matchAll(/this\.freezingAt\(/g)].length, 1);
   assert.equal([...pilot.matchAll(/freezingLevelAloft\(/g)].length, 1);
   const studio = readFileSync(`${root}src/components/studio/Studio.svelte`, "utf8");

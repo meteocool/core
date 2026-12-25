@@ -136,6 +136,21 @@ export function gapFt(tops: readonly StormTop[], freezingM: number | null): numb
 /** How far above the aircraft a true height is drawn, metres, in a world drawn `tall` times as tall as it is. */
 export const drawnUp = (heightM: number, aircraftM: number, tall: number): number => (heightM - aircraftM) * tall;
 
+/** How many rows of columns the tops are read in on either side of the storm's mark. */
+const TOPS_ROWS_OUT = Math.floor(TOPS_REACH_KM / TOPS_GRID_KM);
+
+/** A reading of a storm's tops under way: round where, the row of columns it has got to, whether any volume has reached it, and the highest tops so far. */
+export interface TopsReading {
+  lon: number;
+  lat: number;
+  row: number;
+  read: boolean;
+  best: Map<TopLevel, StormTop>;
+}
+
+/** A reading of the tops of a storm marked at a place, begun. */
+export const beginTops = ({ lon, lat }: { lon: number; lat: number }): TopsReading => ({ lon, lat, row: -TOPS_ROWS_OUT, read: false, best: new Map() });
+
 /**
  * A storm's echo tops, the weakest echo's first: for each of `TOP_LEVELS`
  * the highest that echo of that strength stands in any column round the
@@ -145,13 +160,16 @@ export const drawnUp = (heightM: number, aircraftM: number, tall: number): numbe
  * radar's tilts; half a layer up where the layer above has no echo at all.
  * Null where no volume reaches the storm at all, which is no answer yet
  * and not a storm without echo.
+ *
+ * Read so many `rows` of columns on from where the reading had got to, all
+ * of them at once being most of a frame's time; undefined until the last
+ * of them is read.
  */
-export function stormTops(echo: Echo, at: { lon: number; lat: number }): StormTop[] | null {
-  const best = new Map<TopLevel, StormTop>();
-  let read = false;
-  const steps = Math.floor(TOPS_REACH_KM / TOPS_GRID_KM);
-  for (let north = -steps; north <= steps; north++) {
-    for (let east = -steps; east <= steps; east++) {
+export function readTops(at: TopsReading, echo: Echo, rows = 1): StormTop[] | null | undefined {
+  const { best } = at;
+  const to = Math.min(at.row + rows - 1, TOPS_ROWS_OUT);
+  for (let north = at.row; north <= to; north++) {
+    for (let east = -TOPS_ROWS_OUT; east <= TOPS_ROWS_OUT; east++) {
       const km = Math.hypot(north, east) * TOPS_GRID_KM;
       if (km > TOPS_REACH_KM) continue;
       const [lon, lat] = km === 0 ? [at.lon, at.lat] : destination(at.lon, at.lat, wrap360((Math.atan2(east, north) * 180) / Math.PI), km * 1000);
@@ -163,7 +181,7 @@ export function stormTops(echo: Echo, at: { lon: number; lat: number }): StormTo
       for (let altitude = TOPS_CEILING_M; altitude + TOPS_STEP_M > floor && wanted < TOP_LEVELS.length; altitude -= TOPS_STEP_M) {
         const dbz = echo(lon, lat, altitude);
         if (dbz === null) continue;
-        read = true;
+        at.read = true;
         while (wanted < TOP_LEVELS.length && dbz >= TOP_LEVELS[wanted]) {
           const level = TOP_LEVELS[wanted];
           const topM = altitude + TOPS_STEP_M * (Number.isFinite(above) ? (dbz - level) / (dbz - above) : 0.5);
@@ -174,9 +192,13 @@ export function stormTops(echo: Echo, at: { lon: number; lat: number }): StormTo
       }
     }
   }
-  if (!read) return null;
-  return TOP_LEVELS.flatMap((level) => best.get(level) ?? []);
+  at.row = to + 1;
+  if (to < TOPS_ROWS_OUT) return undefined;
+  return at.read ? TOP_LEVELS.flatMap((level) => best.get(level) ?? []) : null;
 }
+
+/** A storm's echo tops read in one go (`readTops`). */
+export const stormTops = (echo: Echo, at: { lon: number; lat: number }): StormTop[] | null => readTops(beginTops(at), echo, Infinity) ?? null;
 
 /** The compass direction the scale stands in from the cut's point: along the cut, to the right of someone looking at its face. */
 export const besideDeg = (cut: Pick<FlightCut, "facingDeg">): number => wrap360(cut.facingDeg - 90);

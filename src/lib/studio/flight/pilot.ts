@@ -58,8 +58,8 @@ import type { StormMark } from "./marks";
 import { pathRuns, radarAt, radarsOf, rayRuns } from "./radarRays";
 import { motionOf, radarName, spinsNear, windPaint, windSiteOf } from "./windView";
 import type { Spin } from "./windView";
-import { alongCut, freezingOver, besideKm, hasTops, scaleBeside, scaleSeen, stormTops } from "./stormScale";
-import type { ScaleSeen, StormScale, StormTop } from "./stormScale";
+import { alongCut, beginTops, freezingOver, besideKm, hasTops, readTops, scaleBeside, scaleSeen } from "./stormScale";
+import type { ScaleSeen, StormScale, StormTop, TopsReading } from "./stormScale";
 import { BEAM_WIDTH_DEG } from "../../tiltLight";
 import { radarSite } from "../../radarSites";
 import { scanOf } from "./tiltScan";
@@ -729,11 +729,13 @@ export class Pilot {
   /**
    * The scale of heights beside the storm being cut open (stormScale.ts),
    * stood now and then (`applyInspection`); whether the reader has it at all
-   * (settings.ts); and the storm's tops as last read, of which storm and when (ms).
+   * (settings.ts); the storm's tops as last read, where its mark was and
+   * when (ms); and a reading of them under way (`topsOn`).
    */
   private scale: StormScale | null = null;
   private stormScale = true;
   private tops: { lon: number; lat: number; at: number; tops: StormTop[] | null } | null = null;
+  private topsReading: TopsReading | null = null;
   /** How high the air is at freezing over the storm being cut open, metres: which cell and hour it is for, when it was asked, and the answer once there is one. */
   private freezing: { key: string; at: number; heightM: number | null } | null = null;
 
@@ -1507,6 +1509,7 @@ export class Pilot {
       this.cutSetting = cut;
       this.raysSince = this.telemetry.time;
       this.rayRadars = next ? radarsOf(next.mark, this.telemetry.storms) : [];
+      [this.tops, this.topsReading] = [null, null];
     }
     // Looked into another way, or let go of, the eye is the aircraft's again (`tiltTour`).
     this.tour = null;
@@ -1572,33 +1575,50 @@ export class Pilot {
    * the reader has it off, or the map holds no echo of the storm. With the
    * freezing level over the storm, once that has been answered. The
    * storm's tops are read again every few seconds, since the volumes they
-   * are read from come in and are replaced; where the scale stands, every
-   * time, since the cut moves.
+   * are read from come in and are replaced, a row a frame (`topsOn`), the
+   * scale standing by the last ones till then; where it stands is read
+   * every time, since the cut moves.
    */
   private standScale(): void {
     const { cut } = this.telemetry;
     const looked = this.inspected;
     if (!cut || !looked || !this.stormScale || !this.options.stormScale) {
-      this.scale = null;
+      [this.scale, this.topsReading] = [null, null];
       return;
     }
     const { lon, lat } = looked.mark;
-    const echo = (atLon: number, atLat: number, altitude: number) => this.stage.reflectivityAt(atLon, atLat, altitude);
     const now = performance.now();
-    if (!this.tops || this.tops.lon !== lon || this.tops.lat !== lat || now - this.tops.at >= TOPS_EVERY_MS) {
-      this.tops = { lon, lat, at: now, tops: stormTops(echo, looked.mark) };
-    }
-    // A storm with no top to flag has no scale, and its freezing level is not asked for.
-    if (!hasTops(this.tops.tops)) {
+    const { tops } = this;
+    if (!this.topsReading && (!tops || tops.lon !== lon || tops.lat !== lat || now - tops.at >= TOPS_EVERY_MS)) this.topsReading = beginTops(looked.mark);
+    // A storm with no top to flag, or none read yet, has no scale, and its freezing level is not asked for.
+    if (!tops || !hasTops(tops.tops)) {
       this.scale = null;
       return;
     }
+    const echo = (atLon: number, atLat: number, altitude: number) => this.stage.reflectivityAt(atLon, atLat, altitude);
     const km = besideKm(echo, cut);
     // The sheet lies from the scale to as far the other way as the storm reaches, over whichever ground is higher: the storm's or the scale's.
     const farKm = besideKm(echo, { ...cut, facingDeg: cut.facingDeg + 180 });
     const groundM = this.stage.groundElevation(...alongCut(cut, km)) ?? 0;
     const freezingM = freezingOver(this.freezingAt(lon, lat, now), this.stage.groundElevation(cut.lon, cut.lat) ?? 0);
-    this.scale = scaleBeside(this.tops.tops, cut, km, groundM, freezingM, farKm);
+    this.scale = scaleBeside(tops.tops, cut, km, groundM, freezingM, farKm);
+  }
+
+  /**
+   * The next row of a reading of the storm's tops, if one is under way, and
+   * the scale stood by them after the last; whether that was it. More rows
+   * in a longer frame, so that it takes as long however fast the frames come.
+   */
+  private topsOn(): boolean {
+    const reading = this.topsReading;
+    if (!reading) return false;
+    const rows = Math.max(Math.round(this.dt * 60), 1);
+    const tops = readTops(reading, (lon, lat, altitude) => this.stage.reflectivityAt(lon, lat, altitude), rows);
+    if (tops === undefined) return false;
+    this.tops = { lon: reading.lon, lat: reading.lat, at: performance.now(), tops };
+    this.topsReading = null;
+    this.standScale();
+    return true;
   }
 
   /**
@@ -2142,6 +2162,8 @@ export class Pilot {
     this.dt = dt;
     if (this.paused || this.held()) {
       if (this.recording) this.stage.repaint();
+      // A storm cut open while the flight stands still gets its scale all the same, once its tops are read.
+      if (this.topsOn() && this.paused) this.refresh();
       if (!this.held()) this.moveOn(dt);
       return;
     }
@@ -2157,6 +2179,7 @@ export class Pilot {
 
     telemetry.time += dt;
     if (telemetry.time - this.slowAt >= SLOW_S) this.slow();
+    this.topsOn();
     this.place();
     for (const listener of this.listeners) listener(telemetry);
     // Heard as it is seen: from outside where the picture has cut out of the cockpit.

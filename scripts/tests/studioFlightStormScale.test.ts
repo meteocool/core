@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { destination, distanceM } from "../../src/lib/studio/flight/geo.ts";
 import {
-  alongCut, alongCutKm, BESIDE_CLEAR_KM, BESIDE_LEAST_KM, BESIDE_MOST_KM, besideDeg, besideKm, drawnUp, freezingOver, gapFt, hasTops, scaleBeside, scaleSeen,
-  SHEET_DEEP_KM, spread, stormTops, TOP_LEVELS, TOPS_REACH_KM, TOPS_STEP_M, writtenFt,
+  alongCut, alongCutKm, beginTops, BESIDE_CLEAR_KM, BESIDE_LEAST_KM, BESIDE_MOST_KM, besideDeg, besideKm, drawnUp, freezingOver, gapFt, hasTops, scaleBeside, scaleSeen,
+  readTops, SHEET_DEEP_KM, spread, stormTops, TOP_LEVELS, TOPS_REACH_KM, TOPS_STEP_M, writtenFt,
 } from "../../src/lib/studio/flight/stormScale.ts";
 import type { Echo, StormTop } from "../../src/lib/studio/flight/stormScale.ts";
 import { seenFrom } from "../../src/lib/studio/flight/view.ts";
@@ -55,6 +55,31 @@ test("a storm with no echo that strong has no top of it, and one further off tha
   assert.deepEqual(tops.map((top) => top.dbz), [18, 45]);
   assert.ok(tops.every((top) => top.topM <= 7000));
   assert.deepEqual(stormTops(towers(), storm), []);
+});
+
+test("tops read a row at a time are the ones read in one go, and no answer till the last row", () => {
+  const [coreLon, coreLat] = destination(storm.lon, storm.lat, 70, 4000);
+  const echo = towers({ ...storm, km: 9, dbz: 25, topM: 11_000 }, { ...storm, km: 5, dbz: 47, topM: 8000 }, { lon: coreLon, lat: coreLat, km: 1.6, dbz: 58, topM: 6400 });
+  let asked = 0;
+  const counted: Echo = (lon, lat, altitude) => {
+    asked += 1;
+    return echo(lon, lat, altitude);
+  };
+  const reading = beginTops(storm);
+  const [each, answers]: [number[], Array<StormTop[] | null | undefined>] = [[], []];
+  while (answers.at(-1) === undefined) {
+    const before = asked;
+    answers.push(readTops(reading, counted));
+    each.push(asked - before);
+  }
+  assert.deepEqual(answers.at(-1), stormTops(echo, storm));
+  assert.equal(answers.length, 2 * TOPS_REACH_KM + 1);
+  // No one row is more than a small part of the whole.
+  assert.ok(Math.max(...each) < asked / 12, `${Math.max(...each)} of ${asked}`);
+  // Where no volume reaches, that is the answer, and only at the end.
+  const none = beginTops(storm);
+  for (let row = 0; row < 2 * TOPS_REACH_KM; row++) assert.equal(readTops(none, () => null), undefined);
+  assert.equal(readTops(none, () => null), null);
 });
 
 test("where no volume reaches the storm there is no answer, which is not a storm without echo", () => {
