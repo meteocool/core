@@ -43,9 +43,12 @@ test("a first flight has no aurora, and one switched to it keeps it", () => {
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, aurora: true })).aurora, true);
 });
 
-test("a first flight has no sun rays, and one switched to them keeps them", () => {
-  assert.equal(DEFAULT_SETTINGS.sunRays, false);
-  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, sunRays: true })).sunRays, true);
+test("a first flight has the sun's rays, and one kept before they were for everyone gets them once", () => {
+  assert.equal(DEFAULT_SETTINGS.sunRays, true);
+  // Kept off only because every setting is kept with the one that was changed: not a choice, before version 6.
+  assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, sunRays: false, version: 5 })).sunRays, true);
+  // Switched off since, they stay off.
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, sunRays: false })).sunRays, false);
 });
 
 test("a first flight has no pouches under the anvils, and one switched to them keeps them", () => {

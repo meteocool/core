@@ -74,7 +74,8 @@ export interface FlightSettings {
   aurora: boolean;
   /**
    * Shafts of sunlight and shadow fanning out through the haze from a sun
-   * behind or at the edge of cloud (layers/sunRays.ts). A trial.
+   * behind or at the edge of cloud (layers/sunRays.ts). A trial, as a first
+   * flight has it.
    */
   sunRays: boolean;
   /**
@@ -146,7 +147,7 @@ export const framesMost = (settings: Pick<FlightSettings, "frameLimit">): number
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, stormScale: true, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
   realNight: false, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
-  wetGround: false, aurora: false, sunRays: false, eyeAdapts: false, anvilPouches: false,
+  wetGround: false, aurora: false, sunRays: true, eyeAdapts: false, anvilPouches: false,
   puffShadows: false, cloudWisps: false, stormAnatomy: false,
   // A third of the way from 45 to 90 degrees is the 60 a flight has always had.
   renderScale: 1, cloudQuality: 1, fieldOfView: 1 / 3, frameLimit: "60", autoQuality: true,
@@ -160,8 +161,8 @@ export const SETTINGS_KEY = "meteoairSettings";
  * choice was changed for everyone names the version that did it: a value
  * kept before then is dropped once, for the new choice.
  */
-export const SETTINGS_VERSION = 5;
-const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4 };
+export const SETTINGS_VERSION = 6;
+const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4, sunRays: 6 };
 
 /** The settings as they are kept, with their version. */
 export function keptSettings(settings: FlightSettings): string {
