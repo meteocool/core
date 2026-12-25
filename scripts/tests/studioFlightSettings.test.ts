@@ -55,16 +55,18 @@ test("a first flight has the sun's rays, and one kept before they were for every
 
 test("a first flight has no pouches under the anvils, and one switched to them keeps them", () => {
   assert.equal(DEFAULT_SETTINGS.anvilPouches, false);
-  for (const name of ["puffShadows", "stormAnatomy"] as const) assert.equal(DEFAULT_SETTINGS[name], false);
+  assert.equal(DEFAULT_SETTINGS.puffShadows, false);
   assert.equal(readSettings(JSON.stringify({ radarBeams: true })).anvilPouches, false);
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, anvilPouches: true })).anvilPouches, true);
 });
 
-test("a first flight has wispy edges on its clouds, and one kept before they were for everyone gets them once", () => {
-  assert.equal(DEFAULT_SETTINGS.cloudWisps, true);
-  assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, cloudWisps: false, version: 5 })).cloudWisps, true);
-  // Switched off since, they stay off.
-  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, cloudWisps: false })).cloudWisps, false);
+test("a first flight has wispy cloud edges and what a strong storm has under its base, and one kept before they were for everyone gets them once", () => {
+  for (const name of ["cloudWisps", "stormAnatomy"] as const) {
+    assert.equal(DEFAULT_SETTINGS[name], true);
+    assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, [name]: false, version: 5 }))[name], true);
+    // Switched off since, they stay off.
+    assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, [name]: false }))[name], false);
+  }
 });
 
 test("a first flight has the finer clouds, and one kept before they were for everyone gets them once", () => {

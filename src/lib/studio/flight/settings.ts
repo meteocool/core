@@ -96,8 +96,8 @@ export interface FlightSettings {
   /**
    * What a strong storm has under its base, by rule: a shelf along its
    * leading edge, a lowered base under its strongest updraft, ragged scud,
-   * and light rain that does not reach the ground (cloudscapeFine.ts). A
-   * trial; nothing without `fineClouds`.
+   * and light rain that does not reach the ground (cloudscapeFine.ts).
+   * Nothing without `fineClouds`.
    */
   stormAnatomy: boolean;
   /**
@@ -142,7 +142,7 @@ export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, stormScale: true, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
   realNight: false, realWind: false, sundogs: true, aircraftLights: false, stormHazards: false,
   wetGround: false, aurora: false, sunRays: true, anvilPouches: false,
-  puffShadows: false, cloudWisps: true, stormAnatomy: false,
+  puffShadows: false, cloudWisps: true, stormAnatomy: true,
   // A third of the way from 45 to 90 degrees is the 60 a flight has always had.
   renderScale: 1, cloudQuality: 1, fieldOfView: 1 / 3, frameLimit: "60", autoQuality: true,
 };
@@ -156,7 +156,7 @@ export const SETTINGS_KEY = "meteoairSettings";
  * kept before then is dropped once, for the new choice.
  */
 export const SETTINGS_VERSION = 6;
-const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4, sunRays: 6, sundogs: 6, cloudWisps: 6 };
+const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4, sunRays: 6, sundogs: 6, cloudWisps: 6, stormAnatomy: 6 };
 
 /** The settings as they are kept, with their version. */
 export function keptSettings(settings: FlightSettings): string {
