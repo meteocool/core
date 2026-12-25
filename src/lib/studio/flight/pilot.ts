@@ -69,7 +69,7 @@ import { flightLight, lightOf, PAINTED_LIGHT, SUN_STEP, sunMoved, trailTint } fr
 import { nightLightOf } from "./night";
 import { beamOverGround, darkness, groundBeam, lampsInCloud, lampsNow, lampsShown } from "./aircraftLights";
 import { CLOUD_QUALITY_LEAST, flightSettings, fovOf, framesMost, RENDER_SCALE_LEAST } from "./settings";
-import { FlightWind, overGround, type Wind } from "./wind";
+import { REAL_WIND_OFFERED, FlightWind, overGround, type Wind } from "./wind";
 import { freezingLevelAloft, windCell } from "./windAloft";
 import { sunReaching } from "./shade";
 import { sunApart, type SunPlace } from "./sun";
@@ -902,8 +902,8 @@ export class Pilot {
       this.fineClouds = sky;
       this.aircraftLights = settings.aircraftLights;
       // Switched off, the aircraft flies in still air again at once.
-      this.realWind = settings.realWind;
-      if (!settings.realWind) this.wind.rest();
+      this.realWind = REAL_WIND_OFFERED && settings.realWind;
+      if (!this.realWind) this.wind.rest();
       this.stormHazards = settings.stormHazards;
       if (!settings.stormHazards) this.calmStorms();
       if (this.outflowSeen) this.status({ outflow: this.outflowSays() });

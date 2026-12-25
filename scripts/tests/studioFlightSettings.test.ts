@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DEFAULT_SETTINGS, fovOf, framesMost, keptSettings, readSettings } from "../../src/lib/studio/flight/settings.ts";
 import { AURORA_OFFERED } from "../../src/lib/studio/flight/aurora.ts";
+import { REAL_WIND_OFFERED } from "../../src/lib/studio/flight/wind.ts";
 
 test("a first flight has the radar beams off", () => {
   assert.equal(DEFAULT_SETTINGS.radarBeams, false);
@@ -150,6 +151,13 @@ test("every setting that is on or off has a switch on the card, with a name and 
     assert.ok(card.includes(`{ kind: "switch", name: "${name}"`), `${name} has no switch`);
     assert.ok(settings[name] && settings[`${name}_hint`], `${name} has no words`);
   }
+});
+
+test("while there is no wind by height it is not on offer: its switch is hidden, and the aircraft flies in still air whatever is kept", () => {
+  assert.equal(REAL_WIND_OFFERED, false);
+  const read = (path: string) => readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
+  assert.match(read("components/studio/flight/FlightSettings.svelte"), /REAL_WIND_OFFERED \? \[\{ kind: "switch", name: "realWind" \} as Row\] : \[\]/);
+  assert.match(read("lib/studio/flight/pilot.ts"), /this\.realWind = REAL_WIND_OFFERED && settings\.realWind;/);
 });
 
 test("while the aurora is not on offer it has no switch, and no picture asks for it whatever is kept", () => {

@@ -38,7 +38,8 @@ export interface FlightSettings {
   /**
    * The aircraft carried by the weather models' wind at its height
    * (wind.ts), so that its track and speed over the ground are no longer
-   * its heading and airspeed. A trial; still air where no wind is to be had.
+   * its heading and airspeed. A trial; no switch while no wind is to be had
+   * (`REAL_WIND_OFFERED`).
    */
   realWind: boolean;
   /**
@@ -156,7 +157,9 @@ export const SETTINGS_KEY = "meteoairSettings";
  * kept before then is dropped once, for the new choice.
  */
 export const SETTINGS_VERSION = 6;
-const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4, sunRays: 6, sundogs: 6, cloudWisps: 6, stormAnatomy: 6 };
+const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = {
+  cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4, sunRays: 6, sundogs: 6, cloudWisps: 6, stormAnatomy: 6,
+};
 
 /** The settings as they are kept, with their version. */
 export function keptSettings(settings: FlightSettings): string {

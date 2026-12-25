@@ -16,6 +16,7 @@ import { _ } from "svelte-i18n";
 import { flightSettings, setFlightSetting } from "../../../lib/studio/flight/settings";
 import { CLOUD_QUALITY_LEAST, FOV_RANGE, FRAME_LIMITS, RENDER_SCALE_LEAST } from "../../../lib/studio/flight/settings";
 import type { FlightSettings, FrameLimit } from "../../../lib/studio/flight/settings";
+import { REAL_WIND_OFFERED } from "../../../lib/studio/flight/wind";
 import CloseDisc from "../../CloseDisc.svelte";
 import { FEATURES } from "../../../features";
 
@@ -56,7 +57,7 @@ const SECTIONS: Array<{ id: string; rows: Row[] }> = [
       { kind: "switch", name: "sunRays" },
       { kind: "switch", name: "cloudShadows" },
       { kind: "switch", name: "wetGround" },
-      { kind: "switch", name: "realWind" },
+      ...(REAL_WIND_OFFERED ? [{ kind: "switch", name: "realWind" } as Row] : []),
       { kind: "switch", name: "stormHazards" },
     ],
   },

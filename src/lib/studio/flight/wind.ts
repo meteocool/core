@@ -22,6 +22,13 @@ import { wrap360 } from "./geo";
 import type { AircraftState } from "./physics";
 import { windAtKm, windCell, windLevels, type WindLevel } from "./windAloft";
 
+/**
+ * Whether the real wind is on offer. There is no wind by height to be had
+ * for now, so it has no switch, and the aircraft flies in still air: also
+ * where somebody's kept settings have the wind on.
+ */
+export const REAL_WIND_OFFERED: boolean = false;
+
 /** A wind, m/s to the east and to the north. */
 export type Wind = readonly [number, number];
 
