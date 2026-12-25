@@ -301,18 +301,19 @@ export function drawOutflow(field: OutflowField, ground: (lon: number, lat: numb
   return { lon: field.lon, lat: field.lat, streaks: streaks.slice(0, streakAt), ground: laid, down, out: fastest };
 }
 
-/** A reading of the columns under way: the corner it is read from, the row it has got to, and what it has found. */
+/** A reading of the columns under way: the corner it is read from, how many columns out from it, the row it has got to, and what it has found. */
 export interface OutflowReading {
   lon: number;
   lat: number;
+  out: number;
   row: number;
   columns: number[];
 }
 
 /** A reading begun for an aircraft at a place: from the corner the columns it flies in are read from. */
-export function beginReading(lon: number, lat: number): OutflowReading {
+export function beginReading(lon: number, lat: number, out: number = VIEW_COLUMNS_OUT): OutflowReading {
   const corner = outflowGrid(lon, lat);
-  return { lon: corner.lon, lat: corner.lat, row: -VIEW_COLUMNS_OUT, columns: [] };
+  return { lon: corner.lon, lat: corner.lat, out, row: -out, columns: [] };
 }
 
 /**
@@ -324,11 +325,12 @@ export function readOn(
   reading: OutflowReading, echo: (lon: number, lat: number, altitude: number) => number | null, ground: (lon: number, lat: number) => number | null,
   rows = VIEW_ROWS_A_LOOK,
 ): OutflowField | null | undefined {
-  const to = Math.min(reading.row + rows - 1, VIEW_COLUMNS_OUT);
-  const found = readOutflow(echo, ground, reading.lon, reading.lat, VIEW_COLUMNS_OUT, [reading.row, to]);
+  const { out } = reading;
+  const to = Math.min(reading.row + rows - 1, out);
+  const found = readOutflow(echo, ground, reading.lon, reading.lat, out, [reading.row, to]);
   if (found) for (const value of found.columns) reading.columns.push(value);
   reading.row = to + 1;
-  if (to < VIEW_COLUMNS_OUT) return undefined;
+  if (to < out) return undefined;
   return reading.columns.length ? { lon: reading.lon, lat: reading.lat, columns: Float64Array.from(reading.columns) } : null;
 }
 
@@ -339,11 +341,11 @@ export interface OutflowRead {
   at: number;
 }
 
-/** Whether the columns are to be read again for an aircraft at a place: never read, read from another corner, or `VIEW_READ_S` ago. */
-export function outflowStale(read: OutflowRead | null, lon: number, lat: number, time: number): boolean {
+/** Whether the columns are to be read again for an aircraft at a place: never read, read from another corner, or `every` seconds ago. */
+export function outflowStale(read: OutflowRead | null, lon: number, lat: number, time: number, every: number = VIEW_READ_S): boolean {
   if (!read) return true;
   const corner = outflowGrid(lon, lat);
-  return corner.lon !== read.lon || corner.lat !== read.lat || Math.abs(time - read.at) >= VIEW_READ_S;
+  return corner.lon !== read.lon || corner.lat !== read.lat || Math.abs(time - read.at) >= every;
 }
 
 /** Whether two readings are the same columns: nothing to make again. */

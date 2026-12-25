@@ -118,7 +118,7 @@ import { merged } from "./controls";
 import { NO_INPUT } from "./physics";
 import type { ControlInput } from "./physics";
 import { lookedAlong } from "./view";
-import { NO_SHEAR, OUTFLOW_TOP_M, outflowAt, readOutflow, shearStep } from "./outflow";
+import { COLUMNS_OUT, NO_SHEAR, OUTFLOW_TOP_M, outflowAt, shearStep } from "./outflow";
 import type { OutflowAir, OutflowField, ShearMemory } from "./outflow";
 import { beginReading, drawOutflow, outflowLife, outflowRun, outflowSaid, outflowShown, outflowStale, readOn, sameOutflow, STREAK_FLOATS } from "./outflowView";
 import type { OutflowDrawn, OutflowNow, OutflowRead, OutflowReading } from "./outflowView";
@@ -312,6 +312,8 @@ const FADE_IN_S = 0.6;
 
 /** How often the map's slower answers are asked again, seconds: the ground ahead, the storm list, the strikes. */
 const SLOW_S = 0.25;
+/** How often the columns of rain an aircraft flies in are read again over the same ground, seconds. */
+const OUTFLOW_READ_S = 2;
 /** How long after a paused flight has gone on to another storm its picture is still made again, seconds: the storm's clouds and marks come in meanwhile. */
 const SETTLE_S = 15;
 
@@ -626,13 +628,15 @@ export class Pilot {
   private realWind = false;
   /**
    * Storms acting on the flight (settings.ts `stormHazards`): the columns of
-   * rain round the aircraft, read with each slow look round, and the outflow
-   * they make where it is (outflow.ts); the windshear warning's memory; the
+   * rain round the aircraft, from where and when they were read, a reading
+   * under way, and the outflow they make where it is (outflow.ts); the windshear warning's memory; the
    * last lightning strike on the aircraft, when (seconds flown) and its
    * number; and the hail met so far (hazards.ts).
    */
   private stormHazards = false;
   private outflowField: OutflowField | null = null;
+  private outflowFlown: OutflowRead | null = null;
+  private outflowFlying: OutflowReading | null = null;
   private outflowNow: OutflowAir | null = null;
   private shear: ShearMemory = NO_SHEAR;
   private struckAt: { time: number; seed: number } | null = null;
@@ -663,7 +667,8 @@ export class Pilot {
   private outflowShownNow = 0;
   private outflowRead: OutflowRead | null = null;
   private outflowReading: OutflowReading | null = null;
-  private readonly outflowGround = new Map<string, number | null>();
+  private readonly outflowGround = new Map<string, number>();
+  private outflowGroundOf: number | null = null;
   private outflowLooked: OutflowField | null = null;
   private outflowDrawn: OutflowDrawn | null = null;
   private outflowRan = { by: 0, at: 0 };
@@ -1373,20 +1378,10 @@ export class Pilot {
     const { state, time } = this.telemetry;
     if (!this.outflowReading && outflowStale(this.outflowRead, state.lon, state.lat, time)) {
       this.outflowReading = beginReading(state.lon, state.lat);
-      // Another row of columns stands on other ground all along it: what was kept of the last is of no more use.
-      if (this.outflowRead?.lat !== this.outflowReading.lat || this.outflowGround.size > 6000) this.outflowGround.clear();
       this.outflowRead = { lon: this.outflowReading.lon, lat: this.outflowReading.lat, at: time };
     }
     if (!this.outflowReading) return;
-    const ground = (lon: number, lat: number) => {
-      const key = `${Math.round(lon * 1e6)},${Math.round(lat * 1e6)}`;
-      let floor = this.outflowGround.get(key);
-      if (floor === undefined) {
-        floor = this.stage.groundElevation(lon, lat);
-        this.outflowGround.set(key, floor);
-      }
-      return floor;
-    };
+    const ground = this.outflowFloors(this.outflowReading.lat);
     const field = readOn(this.outflowReading, (lon, lat, altitude) => this.stage.reflectivityAt(lon, lat, altitude), ground, all ? Infinity : undefined);
     if (field === undefined) return;
     this.outflowReading = null;
@@ -1394,6 +1389,25 @@ export class Pilot {
     this.outflowLooked = field;
     this.outflowDrawn = field && drawOutflow(field, ground);
     this.status({ outflow: this.outflowSays() });
+  }
+
+  /**
+   * How high the ground is where the columns stand, kept once it is known:
+   * for a reading from the corner at `lat`. Another row of columns stands
+   * on other ground all along it, so what was kept of the last goes.
+   */
+  private outflowFloors(lat: number): (lon: number, lat: number) => number | null {
+    if (this.outflowGroundOf !== lat || this.outflowGround.size > 6000) this.outflowGround.clear();
+    this.outflowGroundOf = lat;
+    return (at, on) => {
+      const key = `${Math.round(at * 1e6)},${Math.round(on * 1e6)}`;
+      const kept = this.outflowGround.get(key);
+      if (kept !== undefined) return kept;
+      const floor = this.stage.groundElevation(at, on);
+      // Ground that is not there yet is asked for again.
+      if (floor !== null) this.outflowGround.set(key, floor);
+      return floor;
+    };
   }
 
   /**
@@ -1407,7 +1421,7 @@ export class Pilot {
     // Gone, what was made of it goes too.
     if (!this.outflowSeen && this.outflowShownNow <= 0) {
       [this.outflowRead, this.outflowReading, this.outflowLooked, this.outflowDrawn] = [null, null, null, null];
-      this.outflowGround.clear();
+      if (!this.outflowFlown) this.outflowGround.clear();
     }
     // A reading under way goes on with every frame, a few rows each: what is drawn is the air flown in again within a few of them.
     if (this.outflowReading) this.lookAtOutflow();
@@ -2208,6 +2222,7 @@ export class Pilot {
     const flown = dt * warp;
     this.airTime += flown;
     telemetry.flown += flown;
+    this.outflowOn();
     // A storm's outflow, where it is flown in one: in place of the rain's own drag on the air (outflow.ts).
     const outflow = this.stormHazards && this.outflowField && !state.onGround && !state.crash
       ? outflowAt(this.outflowField, lon, lat, altitude - floor - this.standM) : null;
@@ -2839,18 +2854,38 @@ export class Pilot {
     this.sound?.strikeNear(this.bubbleNow);
   }
 
-  /** The columns of rain round the aircraft, read again with each slow look round, while low enough for them to matter. */
+  /**
+   * The columns of rain round the aircraft, while it is low enough for them
+   * to matter. They stand still on the ground, so a reading of them is only
+   * begun from another corner of their grid, or every `OUTFLOW_READ_S` for
+   * what the radar has seen since. It goes on a row a frame (`outflowOn`),
+   * all of them at once being milliseconds of one frame; till it is done
+   * the aircraft flies in the ones read before.
+   */
   private readOutflow(): void {
-    const { state } = this.telemetry;
+    const { state, time } = this.telemetry;
     const floor = Math.max(this.stage.groundElevation(state.lon, state.lat) ?? 0, 0);
-    this.outflowField = this.stormHazards && !state.onGround && !state.crash && state.altitude - floor < OUTFLOW_TOP_M[1]
-      ? readOutflow((lon, lat, altitude) => this.stage.reflectivityAt(lon, lat, altitude), (lon, lat) => this.stage.groundElevation(lon, lat), state.lon, state.lat)
-      : null;
+    if (!this.stormHazards || state.onGround || state.crash || state.altitude - floor >= OUTFLOW_TOP_M[1]) {
+      [this.outflowField, this.outflowFlown, this.outflowFlying] = [null, null, null];
+      return;
+    }
+    if (this.outflowFlying || !outflowStale(this.outflowFlown, state.lon, state.lat, time, OUTFLOW_READ_S)) return;
+    this.outflowFlying = beginReading(state.lon, state.lat, COLUMNS_OUT);
+    this.outflowFlown = { lon: this.outflowFlying.lon, lat: this.outflowFlying.lat, at: time };
+  }
+
+  /** The next row of a reading of the columns flown in, if one is under way. */
+  private outflowOn(): void {
+    const reading = this.outflowFlying;
+    if (!reading) return;
+    const field = readOn(reading, (lon, lat, altitude) => this.stage.reflectivityAt(lon, lat, altitude), this.outflowFloors(reading.lat), 1);
+    if (field === undefined) return;
+    [this.outflowField, this.outflowFlying] = [field, null];
   }
 
   /** Nothing of a storm's doing: for a new aircraft, or with storms set not to act. */
   private calmStorms(): void {
-    this.outflowField = null;
+    [this.outflowField, this.outflowFlown, this.outflowFlying] = [null, null, null];
     this.outflowNow = null;
     this.shear = NO_SHEAR;
     this.shearWarning = false;

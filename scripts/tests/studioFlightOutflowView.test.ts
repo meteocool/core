@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { offsetM } from "../../src/lib/studio/flight/geo.ts";
 import {
-  COLUMN_SPACING_M, downShare, FRONT_BAND_M, FRONT_M, OUTFLOW_DEPTH_M, OUTFLOW_MOST, OUTFLOW_TOP_M, outflowAt, outflowGrid, outflowOver, outflowShare, readOutflow,
+  COLUMN_SPACING_M, COLUMNS_OUT, downShare, FRONT_BAND_M, FRONT_M, OUTFLOW_DEPTH_M, OUTFLOW_MOST, OUTFLOW_TOP_M, outflowAt, outflowGrid, outflowOver,
+  outflowShare, readOutflow,
 } from "../../src/lib/studio/flight/outflow.ts";
 import type { OutflowField } from "../../src/lib/studio/flight/outflow.ts";
 import {
@@ -236,6 +237,12 @@ test("a reading taken a few rows at a time is the reading taken at once, from th
     // And all of it in one look where that is asked.
     assert.ok(sameOutflow(readOn(beginReading(...at(east, north)), core(5), () => 0, Infinity) ?? null, whole));
   }
+  // The columns flown in are read a row a frame, and are the ones read at once.
+  const flying = beginReading(...at(0, 0), COLUMNS_OUT);
+  let [field, frames] = [readOn(flying, core(5), () => 0, 1), 1];
+  while (field === undefined) [field, frames] = [readOn(flying, core(5), () => 0, 1), frames + 1];
+  assert.equal(frames, 2 * COLUMNS_OUT + 1);
+  assert.deepEqual(field, flown(5));
   // No rain, no columns: null once it is through, not before.
   const dry = beginReading(LON, LAT);
   assert.equal(readOn(dry, () => 10, () => 0), undefined);
@@ -272,6 +279,10 @@ test("the columns are read again from another corner, or after a while, and not 
   assert.ok(outflowStale(read, ...at(COLUMN_SPACING_M, 0), 101));
   assert.ok(outflowStale(read, ...at(0, COLUMN_SPACING_M), 101));
   assert.ok(outflowStale(read, LON, LAT, 100 + VIEW_READ_S));
+  // The ones flown in are read oftener, and from another corner at once all the same.
+  assert.ok(!outflowStale(read, LON, LAT, 101.9, 2));
+  assert.ok(outflowStale(read, LON, LAT, 102, 2));
+  assert.ok(outflowStale(read, ...at(COLUMN_SPACING_M, 0), 100.1, 2));
   // The corner is the one the columns flown in are read from.
   const field = flown(3)!;
   assert.deepEqual([field.lon, field.lat], [corner.lon, corner.lat]);

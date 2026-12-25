@@ -55,7 +55,7 @@ const AIR_DENSITY = 1.1;
 
 /** How far apart the columns are, metres, and how many of them out from the middle each way. */
 export const COLUMN_SPACING_M = 750;
-const COLUMNS_OUT = 6;
+export const COLUMNS_OUT = 6;
 /**
  * Each column is read every so many metres from the ground up to this
  * height, metres: finer than the radar's own levels, so that a column whose
