@@ -190,7 +190,8 @@
       "close": "Lukk innstillingene",
       "section": {
         "sound": "Lyd",
-        "sky": "Himmel og vær",
+        "flight": "Flyging",
+        "sky": "Himmel og lys",
         "clouds": "Skyer",
         "graphics": "Grafikk"
       },

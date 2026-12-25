@@ -45,10 +45,18 @@ const [narrow, wide] = FOV_RANGE;
 const SECTIONS: Array<{ id: string; rows: Row[] }> = [
   { id: "sound", rows: [percent("musicVolume"), percent("soundVolume")] },
   {
-    id: "sky",
+    // What the flight is and what it tells of a storm; under it, only how it looks.
+    id: "flight",
     rows: [
+      { kind: "switch", name: "stormHazards" },
+      ...(REAL_WIND_OFFERED ? [{ kind: "switch", name: "realWind" } as Row] : []),
       { kind: "switch", name: "radarBeams" },
       ...(FEATURES.stormScale ? [{ kind: "switch", name: "stormScale" } as Row] : []),
+    ],
+  },
+  {
+    id: "sky",
+    rows: [
       { kind: "switch", name: "satelliteClouds" },
       { kind: "switch", name: "sundogs", needs: ["satelliteClouds"] },
       { kind: "switch", name: "realSun" },
@@ -57,8 +65,6 @@ const SECTIONS: Array<{ id: string; rows: Row[] }> = [
       { kind: "switch", name: "sunRays" },
       { kind: "switch", name: "cloudShadows" },
       { kind: "switch", name: "wetGround" },
-      ...(REAL_WIND_OFFERED ? [{ kind: "switch", name: "realWind" } as Row] : []),
-      { kind: "switch", name: "stormHazards" },
     ],
   },
   {

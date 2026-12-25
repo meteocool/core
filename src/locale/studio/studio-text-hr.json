@@ -190,7 +190,8 @@
       "close": "Zatvori postavke",
       "section": {
         "sound": "Zvuk",
-        "sky": "Nebo i vrijeme",
+        "flight": "Let",
+        "sky": "Nebo i svjetlost",
         "clouds": "Oblaci",
         "graphics": "Grafika"
       },

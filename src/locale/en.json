@@ -382,7 +382,8 @@
         "close": "Close the settings",
         "section": {
           "sound": "Sound",
-          "sky": "Sky and weather",
+          "flight": "Flight",
+          "sky": "Sky and light",
           "clouds": "Clouds",
           "graphics": "Graphics"
         },

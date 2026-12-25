@@ -190,7 +190,8 @@
       "close": "Uždaryti nustatymus",
       "section": {
         "sound": "Garsas",
-        "sky": "Dangus ir orai",
+        "flight": "Skrydis",
+        "sky": "Dangus ir šviesa",
         "clouds": "Debesys",
         "graphics": "Grafika"
       },

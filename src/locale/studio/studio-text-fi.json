@@ -190,7 +190,8 @@
       "close": "Sulje asetukset",
       "section": {
         "sound": "Ääni",
-        "sky": "Taivas ja sää",
+        "flight": "Lento",
+        "sky": "Taivas ja valo",
         "clouds": "Pilvet",
         "graphics": "Grafiikka"
       },

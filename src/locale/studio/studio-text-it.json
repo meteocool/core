@@ -190,7 +190,8 @@
       "close": "Chiudi le impostazioni",
       "section": {
         "sound": "Audio",
-        "sky": "Cielo e tempo",
+        "flight": "Volo",
+        "sky": "Cielo e luce",
         "clouds": "Nubi",
         "graphics": "Grafica"
       },

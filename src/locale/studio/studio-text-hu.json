@@ -190,7 +190,8 @@
       "close": "A beállítások bezárása",
       "section": {
         "sound": "Hang",
-        "sky": "Ég és időjárás",
+        "flight": "Repülés",
+        "sky": "Ég és fény",
         "clouds": "Felhők",
         "graphics": "Grafika"
       },

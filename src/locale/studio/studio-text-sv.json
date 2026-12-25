@@ -190,7 +190,8 @@
       "close": "Stäng inställningarna",
       "section": {
         "sound": "Ljud",
-        "sky": "Himmel och väder",
+        "flight": "Flygning",
+        "sky": "Himmel och ljus",
         "clouds": "Moln",
         "graphics": "Grafik"
       },

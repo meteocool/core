@@ -190,7 +190,8 @@
       "close": "Sulge seaded",
       "section": {
         "sound": "Heli",
-        "sky": "Taevas ja ilm",
+        "flight": "Lend",
+        "sky": "Taevas ja valgus",
         "clouds": "Pilved",
         "graphics": "Graafika"
       },

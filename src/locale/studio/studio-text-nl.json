@@ -190,7 +190,8 @@
       "close": "Instellingen sluiten",
       "section": {
         "sound": "Geluid",
-        "sky": "Lucht en weer",
+        "flight": "Vlucht",
+        "sky": "Lucht en licht",
         "clouds": "Wolken",
         "graphics": "Beeld"
       },

@@ -190,7 +190,8 @@
       "close": "Zavřít nastavení",
       "section": {
         "sound": "Zvuk",
-        "sky": "Obloha a počasí",
+        "flight": "Let",
+        "sky": "Obloha a světlo",
         "clouds": "Oblaka",
         "graphics": "Grafika"
       },

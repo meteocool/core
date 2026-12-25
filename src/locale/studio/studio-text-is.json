@@ -190,7 +190,8 @@
       "close": "Loka stillingum",
       "section": {
         "sound": "Hljóð",
-        "sky": "Himinn og veður",
+        "flight": "Flug",
+        "sky": "Himinn og ljós",
         "clouds": "Ský",
         "graphics": "Grafík"
       },

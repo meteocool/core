@@ -190,7 +190,8 @@
       "close": "Cerrar los ajustes",
       "section": {
         "sound": "Sonido",
-        "sky": "Cielo y tiempo",
+        "flight": "Vuelo",
+        "sky": "Cielo y luz",
         "clouds": "Nubes",
         "graphics": "Gráficos"
       },

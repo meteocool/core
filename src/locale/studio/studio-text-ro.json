@@ -190,7 +190,8 @@
       "close": "Închide setările",
       "section": {
         "sound": "Sunet",
-        "sky": "Cer și vreme",
+        "flight": "Zbor",
+        "sky": "Cer și lumină",
         "clouds": "Nori",
         "graphics": "Grafică"
       },
