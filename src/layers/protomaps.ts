@@ -5,7 +5,18 @@ import TrimmedMVT from "./trimmedMVT";
 import Style from "ol/style/Style";
 import Fill from "ol/style/Fill";
 import Stroke from "ol/style/Stroke";
+import TileState from "ol/TileState";
 import type { FeatureLike } from "ol/Feature";
+import type RenderFeature from "ol/render/Feature";
+import type { Extent } from "ol/extent";
+import type Projection from "ol/proj/Projection";
+import type Tile from "ol/Tile";
+import type VectorRenderTile from "ol/VectorRenderTile";
+import type VectorTile from "ol/VectorTile";
+import type { Options as VectorTileOptions } from "ol/layer/VectorTile";
+import { isTransient, STALL_MS, timedFetch } from "../lib/timedFetch";
+import type { SharedLine } from "../lib/timedFetch";
+import { onRetry } from "../lib/tileStatus";
 import { imprintAttribution, osmAttribution, protomapsAttribution } from "./attributions";
 
 /**
@@ -28,14 +39,106 @@ export const mapEndpoint = `https://map.meteocool.com/${MAP_VERSION}`;
  * One source per layer set. Everything else is cut out of the tile before it
  * is read (./trimmedMVT), so a basemap that never draws place labels does not
  * decode them either.
+ *
+ * Drawn by a `protomapsLayer`, which asks again for the tiles the network
+ * lost. OpenLayers' own loader waits for ever on a connection that has died
+ * quietly; this one gives up on it (lib/timedFetch.ts).
  */
-export function protomapsSource(layers: string[], attributions: string[]) {
-  return new VectorTileSource({
+export function protomapsSource(layers: string[], attributions: string[]): VectorTileSource<RenderFeature> {
+  return new VectorTileSource<RenderFeature>({
     url: `${mapEndpoint}/{z}/{x}/{y}.mvt`,
     format: new TrimmedMVT({ layers }),
     attributions,
     maxZoom: MAP_MAX_ZOOM,
+    tileLoadFunction: (tile, url) => {
+      const vectors = tile as VectorTile<RenderFeature>;
+      vectors.setLoader((extent, _resolution, projection) => { void loadTile(vectors, url, extent, projection); });
+    },
   });
+}
+
+/** Tiles the network lost, as against those that are not there (404) or not tiles. */
+const lostTiles = new WeakSet<Tile>();
+
+/** One line for them all: a tile waiting behind the others on a slow link is not given up on. */
+const line: SharedLine = { heardAt: 0 };
+
+async function loadTile(tile: VectorTile<RenderFeature>, url: string, extent: Extent, featureProjection: Projection) {
+  let bytes: ArrayBuffer | null = null;
+  let lost: boolean;
+  try {
+    const response = await timedFetch(url, {}, STALL_MS, line);
+    if (response.ok) bytes = await response.arrayBuffer();
+    lost = isTransient(null, response.status);
+  } catch (error) {
+    lost = isTransient(error);
+  }
+  try {
+    if (!bytes) throw new Error(`no tile at ${url}`);
+    const format = tile.getFormat();
+    tile.onLoad(format.readFeatures(bytes, { extent, featureProjection }), format.readProjection(bytes)!);
+  } catch {
+    if (lost) lostTiles.add(tile);
+    tile.onError();
+  }
+}
+
+/**
+ * How long after a tile failed the failed ones are asked for again: as the
+ * API's calls are, and once more for an outage those outlast. After that they wait for the page to wake or the
+ * network to be back (`retryFailedTiles`).
+ */
+const TILE_RETRY_DELAYS_MS = [1000, 4000, 15_000];
+
+/**
+ * A layer over a `protomapsSource`, which asks again for the tiles the
+ * network lost.
+ *
+ * OpenLayers never does, so a connection that dropped for a second while the
+ * map opened left it without its ground until a reload. The layer lets go of
+ * what it holds for a failed tile, and the next frame asks for those it draws
+ * as if for the first time: in OpenLayers' queue, and not for one the map has
+ * moved off.
+ */
+export function protomapsLayer(options: VectorTileOptions<VectorTileSource<RenderFeature>, RenderFeature>) {
+  const layer = new VectorTileLayer<VectorTileSource<RenderFeature>, RenderFeature>(options);
+  const source = options.source!;
+  let round = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let unhook: (() => void) | null = null;
+
+  const letGo = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    // The source first: it hands out a failed tile for as long as anything holds it, a map off screen too.
+    const { sourceTiles_: held } = source as unknown as { sourceTiles_: Record<string, Tile> };
+    for (const url of Object.keys(held)) if (lostTiles.has(held[url])) delete held[url];
+    if (!layer.hasRenderer()) return;
+    const cache = layer.getRenderer()!.getTileCache();
+    for (const key of cache.getKeys()) {
+      const drawn = cache.peek(key) as VectorRenderTile;
+      if (drawn.getState() !== TileState.ERROR || !drawn.sourceTiles.some((tile) => lostTiles.has(tile))) continue;
+      cache.remove(key);
+      // Has the map draw a frame.
+      drawn.dispose();
+    }
+  };
+
+  source.on("tileloadend", () => { round = 0; });
+  source.on("tileloaderror", () => {
+    // Only from a failure to the next wake, so that a basemap swapped out is not held for good.
+    unhook ??= onRetry(() => {
+      unhook?.();
+      unhook = null;
+      round = 0;
+      letGo();
+      return true;
+    });
+    if (timer !== undefined || round === TILE_RETRY_DELAYS_MS.length) return;
+    timer = setTimeout(letGo, TILE_RETRY_DELAYS_MS[round]);
+    round += 1;
+  });
+  return layer;
 }
 
 /** Web Mercator resolution at zoom 0, for turning a resolution back into a zoom. */
@@ -249,11 +352,11 @@ export function basemapLayer(theme: BasemapTheme) {
   const layer = theme.raised
     ? new LayerGroup({
       layers: [
-        new VectorTileLayer({ source, style: themeStyleFunction(theme, "fills"), zIndex: 1 }),
-        new VectorTileLayer({ source, style: themeStyleFunction(theme, "lines"), zIndex: RAISED_Z_INDEX }),
+        protomapsLayer({ source, style: themeStyleFunction(theme, "fills"), zIndex: 1 }),
+        protomapsLayer({ source, style: themeStyleFunction(theme, "lines"), zIndex: RAISED_Z_INDEX }),
       ],
     })
-    : new VectorTileLayer({ source, style: themeStyleFunction(theme), zIndex: 1 });
+    : protomapsLayer({ source, style: themeStyleFunction(theme), zIndex: 1 });
   // LayerManager reads this back with get("base") to find the basemap it should
   // swap; `base: true` as a constructor option would be dropped silently.
   layer.set("base", true);

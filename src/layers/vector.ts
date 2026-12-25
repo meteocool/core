@@ -1,4 +1,4 @@
-import VectorTileLayer from "ol/layer/VectorTile";
+import type VectorTileLayer from "ol/layer/VectorTile";
 import { Stroke, Style, Fill, Text } from "ol/style";
 import type { FeatureLike } from "ol/Feature";
 import { locale } from "svelte-i18n";
@@ -12,7 +12,7 @@ import {
 import { mapBaseLayer } from "../stores";
 import { supportsVectorLabels } from "./base";
 import { isDarkBasemap, watchBasemap } from "./casing";
-import { belowMinZoom, protomapsSource, zoomFromResolution } from "./protomaps";
+import { belowMinZoom, protomapsLayer, protomapsSource, zoomFromResolution } from "./protomaps";
 import {
   darkLabels, LABEL_FAMILY, LABEL_TIERS, lightLabels, tierOfPlace,
 } from "./labels";
@@ -154,7 +154,7 @@ function placeStyle(feature: FeatureLike, resolution: number): Style | undefined
 }
 
 /** Place labels only: the basemap already draws its own borders. */
-export const labelsOnly = () => trackLabels(new VectorTileLayer({
+export const labelsOnly = () => trackLabels(protomapsLayer({
   zIndex: 99,
   declutter: true,
   renderMode: "vector",

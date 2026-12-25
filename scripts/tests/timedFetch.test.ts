@@ -66,6 +66,23 @@ test("a slow body that keeps arriving is never cut off", async (t) => {
   assert.deepEqual([...bytes], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });
 
+test("a request waiting behind others on one line is not stalled while they come, and is once nothing does", async (t) => {
+  // Three answers, one after another as a slow link sends them, then silence.
+  let asked = 0;
+  network((signal) => {
+    asked += 1;
+    const turn = asked;
+    return turn > 3 ? silence(signal) : new Promise((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      setTimeout(() => resolve(new Response("tile")), turn * STALL * 0.7);
+    });
+  }, t);
+  const line = { heardAt: 0 };
+  const tiles = [1, 2, 3, 4].map((tile) => timedFetch(`https://example.test/${tile}`, {}, STALL, line).then((answer) => answer.text()));
+  assert.deepEqual(await Promise.all(tiles.slice(0, 3)), ["tile", "tile", "tile"]);
+  await assert.rejects(tiles[3], RequestStalled);
+});
+
 test("the caller's own abort is an abort, not a stall", async (t) => {
   network(silence, t);
   const controller = new AbortController();

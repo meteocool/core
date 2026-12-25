@@ -22,6 +22,16 @@ import { noteAbandoned } from "./requestTiming";
 /** How long without a byte (before the headers, or between chunks) is a stall. */
 export const STALL_MS = 15_000;
 
+/**
+ * What several requests down one connection last heard, for requests that
+ * wait behind each other: on a 2G link the sixteenth map tile has its first
+ * byte minutes after it was asked for, and is not stalled while the others
+ * still come. Nothing at all for STALL_MS is.
+ */
+export interface SharedLine {
+  heardAt: number;
+}
+
 export class RequestStalled extends Error {
   readonly url: string;
 
@@ -59,6 +69,7 @@ export async function timedFetch(
   input: RequestInfo | URL,
   init: RequestInit = {},
   stallMs: number = STALL_MS,
+  line?: SharedLine,
 ): Promise<Response> {
   const url = urlOf(input);
   const controller = new AbortController();
@@ -68,12 +79,21 @@ export async function timedFetch(
     if (timer !== null) clearTimeout(timer);
     timer = null;
   };
-  const arm = () => {
+  const heard = () => {
+    disarm();
+    if (line) line.heardAt = Date.now();
+  };
+  const arm = (ms = stallMs) => {
     disarm();
     timer = setTimeout(() => {
+      const left = line ? Math.min(stallMs, line.heardAt + stallMs - Date.now()) : 0;
+      if (left > 0) {
+        arm(left);
+        return;
+      }
       stalled = true;
       controller.abort();
-    }, stallMs);
+    }, ms);
   };
 
   // The caller's own signal still works, and wins: aborting the request means
@@ -106,7 +126,7 @@ export async function timedFetch(
     release();
     throw translate(error);
   }
-  disarm();
+  heard();
   if (!response.body) {
     release();
     return response;
@@ -120,7 +140,7 @@ export async function timedFetch(
       arm();
       try {
         const { done, value } = await source.read();
-        disarm();
+        heard();
         if (done) {
           release();
           sink.close();

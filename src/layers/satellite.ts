@@ -1,12 +1,11 @@
 import TileLayer from "ol/layer/Tile";
 import LayerGroup from "ol/layer/Group";
-import VectorTileLayer from "ol/layer/VectorTile";
 import XYZ from "ol/source/XYZ";
 import TileState from "ol/TileState";
 import type ImageTile from "ol/ImageTile";
 import type Tile from "ol/Tile";
 import { imprintAttribution, osmAttribution, protomapsAttribution, versatilesAttribution } from "./attributions";
-import { RAISED_Z_INDEX, protomapsSource, themeStyleFunction } from "./protomaps";
+import { RAISED_Z_INDEX, protomapsLayer, protomapsSource, themeStyleFunction } from "./protomaps";
 import type { BasemapTheme } from "./protomaps";
 import { darkTheme } from "./base";
 
@@ -174,7 +173,7 @@ export function satellite() {
     }),
     zIndex: 1,
   });
-  const lines = new VectorTileLayer({
+  const lines = protomapsLayer({
     source: protomapsSource(["water", "roads", "boundaries"], [osmAttribution, protomapsAttribution]),
     style: themeStyleFunction(satelliteTheme, "lines"),
     zIndex: RAISED_Z_INDEX,
