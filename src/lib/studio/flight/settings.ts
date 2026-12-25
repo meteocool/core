@@ -139,7 +139,7 @@ export const framesMost = (settings: Pick<FlightSettings, "frameLimit">): number
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
-  radarBeams: false, stormScale: true, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
+  radarBeams: true, stormScale: true, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
   realNight: false, realWind: false, sundogs: true, aircraftLights: false, stormHazards: true,
   wetGround: false, aurora: false, sunRays: true, anvilPouches: false,
   puffShadows: false, cloudWisps: true, stormAnatomy: true,
@@ -158,7 +158,7 @@ export const SETTINGS_KEY = "meteoairSettings";
 export const SETTINGS_VERSION = 6;
 const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = {
   cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4, sunRays: 6, sundogs: 6, cloudWisps: 6, stormAnatomy: 6,
-  stormHazards: 6,
+  stormHazards: 6, radarBeams: 6,
 };
 
 /** The settings as they are kept, with their version. */

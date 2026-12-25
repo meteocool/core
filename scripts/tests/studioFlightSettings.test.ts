@@ -5,10 +5,13 @@ import { DEFAULT_SETTINGS, fovOf, framesMost, keptSettings, readSettings } from 
 import { AURORA_OFFERED } from "../../src/lib/studio/flight/aurora.ts";
 import { REAL_WIND_OFFERED } from "../../src/lib/studio/flight/wind.ts";
 
-test("a first flight has the radar beams off", () => {
-  assert.equal(DEFAULT_SETTINGS.radarBeams, false);
+test("a first flight has the radar beams, and one kept before they were for everyone gets them once", () => {
+  assert.equal(DEFAULT_SETTINGS.radarBeams, true);
   assert.equal(DEFAULT_SETTINGS.stormScale, true);
   assert.deepEqual(readSettings(null), DEFAULT_SETTINGS);
+  assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, radarBeams: false, version: 5 })).radarBeams, true);
+  // Switched off since, they stay off.
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, radarBeams: false })).radarBeams, false);
 });
 
 test("a first flight flies in still air, and one switched to the real wind keeps it", () => {
@@ -88,7 +91,8 @@ test("the clouds are reused between frames on every flight: a switch kept off fr
 });
 
 test("a setting kept is read back as it was kept", () => {
-  assert.equal(readSettings(JSON.stringify({ radarBeams: true })).radarBeams, true);
+  assert.equal(readSettings(JSON.stringify({ wetGround: true })).wetGround, true);
+  assert.equal(readSettings(JSON.stringify({ stormScale: false })).stormScale, false);
 });
 
 test("settings kept unreadably are read as a first flight has them", () => {
@@ -98,7 +102,8 @@ test("settings kept unreadably are read as a first flight has them", () => {
 });
 
 test("a setting kept as something other than on or off is read as a first flight has it", () => {
-  assert.equal(readSettings(JSON.stringify({ radarBeams: "yes" })).radarBeams, false);
+  assert.equal(readSettings(JSON.stringify({ wetGround: "yes" })).wetGround, false);
+  assert.equal(readSettings(JSON.stringify({ stormScale: "no" })).stormScale, true);
 });
 
 test("a setting no longer offered is forgotten", () => {
@@ -115,9 +120,9 @@ test("a first flight has the satellite's clouds, the real sun and cloud shadows 
 });
 
 test("cloud shadows kept off before they were on for everyone come back on, the rest as kept", () => {
-  const before = readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, cloudShadows: false, radarBeams: true }));
+  const before = readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, cloudShadows: false, wetGround: true }));
   assert.equal(before.cloudShadows, true);
-  assert.equal(before.radarBeams, true);
+  assert.equal(before.wetGround, true);
   assert.equal(readSettings(JSON.stringify({ cloudShadows: false, version: "2" })).cloudShadows, true);
 });
 

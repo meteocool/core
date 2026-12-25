@@ -338,8 +338,15 @@ test("Z draws a storm's downburst and gust front: its key says what the colours 
     await expect(outflow.getByText("Gust front")).toBeVisible();
     expect(down + out).toBeGreaterThan(0);
   } else await expect(outflow.getByText("None near")).toBeVisible();
-  // Storm hazards are off to begin with: it is drawn, and says the flight does not feel it.
-  await expect(outflow.getByText("Not felt: “Storm hazards” is off")).toBeVisible();
+  // Storm hazards are on to begin with; switched off, it is still drawn, and says the flight does not feel it.
+  const notFelt = outflow.getByText("Not felt: “Storm hazards” is off");
+  await expect(notFelt).toHaveCount(0);
+  await deck(page).getByRole("button", { name: "Settings" }).click();
+  const settings = page.getByRole("region", { name: "Settings" });
+  await settings.getByRole("switch", { name: /Storm hazards/ }).click();
+  await expect(notFelt).toBeVisible();
+  await settings.getByRole("button", { name: "Close the settings" }).click();
+  await expect(settings).toBeHidden();
   // Only a look: the flight is still one that earns its score.
   expect((await telemetry(page, "bubble")).used).toBe(false);
 

@@ -190,7 +190,7 @@ test("a moment shared with a storm cut open opens on that storm cut open, the cu
   expect(received.cut.pushKm).toBe(3);
 });
 
-test("with the radar beams switched on in the settings, a storm looked into has beams from the radars that saw it, which go when it is let go",
+test("a storm looked into has beams from the radars that saw it, which go when they are switched off in the settings, and when it is let go",
   async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
     test.setTimeout(300_000);
@@ -213,24 +213,27 @@ test("with the radar beams switched on in the settings, a storm looked into has 
     await curtainUp(page);
     await expect.poll(() => page.evaluate(() => (window as any).flightPilot.telemetry.marks.length), { timeout: 60_000 }).toBeGreaterThan(0);
 
-    // Off unless asked for: a storm looked into has none.
+    // None until a storm is looked into, which then has them.
+    expect(await beams()).toBeNull();
     await page.keyboard.press("KeyI");
     await expect.poll(() => page.evaluate(() => Boolean((window as any).flightPilot.inspected))).toBe(true);
-    expect(await beams()).toBeNull();
-
-    // Switched on in the settings, the storm already looked into gets its beams.
-    await deck.getByRole("button", { name: "Settings" }).click();
-    const beamsSwitch = settings.getByRole("switch", { name: /Radar beams/ });
-    await expect(beamsSwitch).not.toBeChecked();
-    await beamsSwitch.click();
-    await expect(beamsSwitch).toBeChecked();
     await expect.poll(async () => (await beams())?.length ?? 0, { timeout: 30_000 }).toBeGreaterThan(1);
     const names = (await beams())!;
     expect(names.every((name: string) => name.length > 0 && name === name.trim())).toBe(true);
     await expect.poll(async () => (await shownRadars()).length, { timeout: 30_000 }).toBeGreaterThan(0);
     expect((await shownRadars()).every((name) => names.includes(name))).toBe(true);
-    // Kept for the next flight.
-    expect(await page.evaluate(() => localStorage.getItem("meteoairSettings"))).toContain("\"radarBeams\":true");
+
+    // Switched off in the settings, they go from the storm still looked into, and are kept off for the next flight.
+    await deck.getByRole("button", { name: "Settings" }).click();
+    const beamsSwitch = settings.getByRole("switch", { name: /Radar beams/ });
+    await expect(beamsSwitch).toBeChecked();
+    await beamsSwitch.click();
+    await expect(beamsSwitch).not.toBeChecked();
+    await expect.poll(beams).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem("meteoairSettings"))).toContain("\"radarBeams\":false");
+    // And on again, they are back.
+    await beamsSwitch.click();
+    await expect.poll(async () => (await beams())?.length ?? 0, { timeout: 30_000 }).toBeGreaterThan(1);
     await settings.getByRole("button", { name: "Close the settings" }).click();
     await expect(settings).toBeHidden();
 
