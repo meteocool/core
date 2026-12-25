@@ -1421,6 +1421,11 @@ export interface paths {
          *     sampled from a network the map is not showing there would put bars under
          *     the chart that nothing on the map agrees with.
          *
+         *     `tiles=false` is for a client that charts the point and draws no map: the
+         *     same steps, readings, times, headlines and words, a small fraction of the
+         *     size. Every frame's `tiles` and `values` are null, and `networks` holds
+         *     `network` alone, or nothing without one.
+         *
          *     `products` adds another observed product's frames for the same steps, for
          *     a client drawing that one instead: DWD's column maximum, `dmax`, the
          *     merged composite, `merged`, the column maximum of every network,
@@ -5621,6 +5626,7 @@ export interface operations {
                 lon?: number;
                 network?: ("ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "hu" | "is" | "mt" | "at" | "ro" | "es" | "us") | null;
                 products?: ("dmax" | "merged" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover" | "us_cloudtype" | "us_cloudphase" | "nowcast")[] | null;
+                tiles?: boolean;
                 threshold?: number | null;
                 lang?: components["schemas"]["Language"];
                 details?: boolean;
