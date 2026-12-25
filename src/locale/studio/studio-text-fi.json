@@ -244,9 +244,7 @@
       "stormAnatomy": "Ukkospilven piirteet",
       "stormAnatomy_hint": "Voimakkaat ukkospilvet saavat vyörypilven, alemmas laskeutuneen pohjan, repaleisia pilvenriekaleita ja sadetta, joka häipyy ennen maanpintaa. Piirretty sääntöjen mukaan, ei mitattu. Vaatii hienommat pilvet. Kokeellinen.",
       "anvilPouches": "Alasimen pussit",
-      "anvilPouches_hint": "Ukkospilven alasimen alla roikkuu pyöreitä pusseja, joiden nimi on mammatus. Piirretty sääntöjen mukaan, ei mitattu. Vaatii hienommat pilvet. Kokeellinen.",
-      "reuseClouds": "Kevyemmät pilvet",
-      "reuseClouds_hint": "Piirtää kuhunkin kuvaan neljänneksen pilvistä ja säilyttää loput edellisistä kuvista: paljon vähemmän työtä näytönohjaimelle. Kytke pois, jos pilvet näyttävät kääntyessäsi suttuisilta."
+      "anvilPouches_hint": "Ukkospilven alasimen alla roikkuu pyöreitä pusseja, joiden nimi on mammatus. Piirretty sääntöjen mukaan, ei mitattu. Vaatii hienommat pilvet. Kokeellinen."
     },
     "ray": {
       "detail": "{distance} NM:n päässä siitä · keila {level}",

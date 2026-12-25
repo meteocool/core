@@ -244,9 +244,7 @@
       "stormAnatomy": "Obilježja oluje",
       "stormAnatomy_hint": "Jake oluje dobivaju arkus, spuštenu bazu, razderane niske oblačiće i kišu koja nestaje prije tla. Nacrtano po pravilima, nije izmjereno. Potrebni su finiji oblaci. Eksperimentalno.",
       "anvilPouches": "Vrećice na nakovnju",
-      "anvilPouches_hint": "Zaobljene vrećice, zvane mammatus, vise ispod nakovnja oluje. Nacrtano po pravilima, nije izmjereno. Potrebni su finiji oblaci. Eksperimentalno.",
-      "reuseClouds": "Lakši oblaci",
-      "reuseClouds_hint": "U svakoj sličici crta četvrtinu oblaka, a ostatak zadržava iz prethodnih: mnogo manje posla za grafičku karticu. Isključi ako oblaci pri okretanju izgledaju razmazano."
+      "anvilPouches_hint": "Zaobljene vrećice, zvane mammatus, vise ispod nakovnja oluje. Nacrtano po pravilima, nije izmjereno. Potrebni su finiji oblaci. Eksperimentalno."
     },
     "ray": {
       "detail": "{distance} NM do radara · zraka {level}",

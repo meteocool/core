@@ -436,9 +436,7 @@
         "stormAnatomy": "Storm features",
         "stormAnatomy_hint": "Strong storms get a shelf cloud, a lowered base, ragged scud and rain that fades before the ground. Drawn by rule, not measured. Needs finer clouds. Experimental.",
         "anvilPouches": "Anvil pouches",
-        "anvilPouches_hint": "Rounded pouches, called mammatus, hang under a storm's anvil. Drawn by rule, not measured. Needs finer clouds. Experimental.",
-        "reuseClouds": "Lighter clouds",
-        "reuseClouds_hint": "Draws a quarter of the clouds each frame and keeps the rest from the frames before: much less work for your graphics card. Switch off if clouds look smeared as you turn."
+        "anvilPouches_hint": "Rounded pouches, called mammatus, hang under a storm's anvil. Drawn by rule, not measured. Needs finer clouds. Experimental."
       },
       "ray": {
         "detail": "{distance} NM from it · beam {level}",

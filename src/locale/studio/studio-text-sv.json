@@ -244,9 +244,7 @@
       "stormAnatomy": "Åskvädrets former",
       "stormAnatomy_hint": "Kraftiga åskväder får ett hyllmoln, en sänkt molnbas, slitna molntrasor och regn som försvinner innan det når marken. Ritat efter regler, inte uppmätt. Kräver finare moln. Experimentellt.",
       "anvilPouches": "Påsar under städet",
-      "anvilPouches_hint": "Runda påsar, så kallade mammatus, hänger under åskvädrets städ. Ritat efter regler, inte uppmätt. Kräver finare moln. Experimentellt.",
-      "reuseClouds": "Lättare moln",
-      "reuseClouds_hint": "Ritar en fjärdedel av molnen i varje bild och behåller resten från bilderna innan: mycket mindre arbete för grafikkortet. Stäng av om molnen ser utsmetade ut när du svänger."
+      "anvilPouches_hint": "Runda påsar, så kallade mammatus, hänger under åskvädrets städ. Ritat efter regler, inte uppmätt. Kräver finare moln. Experimentellt."
     },
     "ray": {
       "detail": "{distance} NM från den · stråle {level}",

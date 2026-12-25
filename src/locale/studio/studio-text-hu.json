@@ -244,9 +244,7 @@
       "stormAnatomy": "Zivatarelemek",
       "stormAnatomy_hint": "Az erős zivatarok peremfelhőt, lesüllyedt felhőalapot, rongyos felhőfoszlányokat és a talaj előtt elhalványuló esőt kapnak. Szabály szerint rajzoljuk, nem mérés. Finomabb felhők kellenek hozzá. Kísérleti.",
       "anvilPouches": "Dudorok az üllőn",
-      "anvilPouches_hint": "Kerek dudorok, más néven mammatus, lógnak a zivatar üllője alatt. Szabály szerint rajzoljuk, nem mérés. Finomabb felhők kellenek hozzá. Kísérleti.",
-      "reuseClouds": "Takarékosabb felhők",
-      "reuseClouds_hint": "Képkockánként csak a felhők negyedét rajzolja újra, a többit megtartja a korábbi képkockákból: sokkal kevesebb munka a videókártyának. Kapcsold ki, ha forduláskor elmosódnak a felhők."
+      "anvilPouches_hint": "Kerek dudorok, más néven mammatus, lógnak a zivatar üllője alatt. Szabály szerint rajzoljuk, nem mérés. Finomabb felhők kellenek hozzá. Kísérleti."
     },
     "ray": {
       "detail": "{distance} NM távolságra tőle · sugár {level}",

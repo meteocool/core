@@ -244,9 +244,7 @@
       "stormAnatomy": "Uvejrets former",
       "stormAnatomy_hint": "Kraftige uvejr får en hyldesky, en sænket skybase, forrevne skytjavser og regn, der forsvinder, før den når jorden. Tegnet efter regler, ikke målt. Kræver finere skyer. Eksperimentelt.",
       "anvilPouches": "Poser under ambolten",
-      "anvilPouches_hint": "Runde poser, kaldet mammatus, hænger under uvejrets ambolt. Tegnet efter regler, ikke målt. Kræver finere skyer. Eksperimentelt.",
-      "reuseClouds": "Lettere skyer",
-      "reuseClouds_hint": "Tegner en fjerdedel af skyerne i hvert billede og beholder resten fra de foregående: langt mindre arbejde for grafikkortet. Slå det fra, hvis skyerne ser udtværede ud, når du drejer."
+      "anvilPouches_hint": "Runde poser, kaldet mammatus, hænger under uvejrets ambolt. Tegnet efter regler, ikke målt. Kræver finere skyer. Eksperimentelt."
     },
     "ray": {
       "detail": "{distance} NM fra den · stråle {level}",

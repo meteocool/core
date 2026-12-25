@@ -244,9 +244,7 @@
       "stormAnatomy": "Rasgos de tormenta",
       "stormAnatomy_hint": "Las tormentas fuertes tienen una nube arcus, una base descolgada, jirones de nube y lluvia que se desvanece antes de llegar al suelo. Dibujado según reglas, no medido. Necesita «Nubes más detalladas». Experimental.",
       "anvilPouches": "Bolsas del yunque",
-      "anvilPouches_hint": "Bolsas redondeadas, llamadas mammatus, cuelgan bajo el yunque de una tormenta. Dibujado según reglas, no medido. Necesita «Nubes más detalladas». Experimental.",
-      "reuseClouds": "Nubes más ligeras",
-      "reuseClouds_hint": "Dibuja una cuarta parte de las nubes en cada fotograma y conserva el resto de los anteriores: mucho menos trabajo para tu tarjeta gráfica. Desactívalo si las nubes se ven emborronadas al girar."
+      "anvilPouches_hint": "Bolsas redondeadas, llamadas mammatus, cuelgan bajo el yunque de una tormenta. Dibujado según reglas, no medido. Necesita «Nubes más detalladas». Experimental."
     },
     "ray": {
       "detail": "a {distance} NM · haz {level}",

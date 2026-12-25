@@ -244,9 +244,7 @@
       "stormAnatomy": "Znaky búrok",
       "stormAnatomy_hint": "Silné búrky dostanú arcus, zníženú základňu, potrhané útržky nízkych oblakov a dážď, ktorý zanikne skôr, než dopadne na zem. Kreslí sa podľa pravidiel, nie je to meranie. Vyžaduje jemnejšie oblaky. Experimentálne.",
       "anvilPouches": "Vaky pod nákovou",
-      "anvilPouches_hint": "Pod nákovou búrky visia zaoblené vaky nazývané mammatus. Kreslí sa podľa pravidiel, nie je to meranie. Vyžaduje jemnejšie oblaky. Experimentálne.",
-      "reuseClouds": "Úspornejšie oblaky",
-      "reuseClouds_hint": "V každej snímke vykreslí štvrtinu oblakov a zvyšok nechá z predošlých: grafická karta má oveľa menej práce. Vypni to, ak sa oblaky pri otáčaní rozmazávajú."
+      "anvilPouches_hint": "Pod nákovou búrky visia zaoblené vaky nazývané mammatus. Kreslí sa podľa pravidiel, nie je to meranie. Vyžaduje jemnejšie oblaky. Experimentálne."
     },
     "ray": {
       "detail": "{distance} NM od neho · lúč {level}",

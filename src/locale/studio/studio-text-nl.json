@@ -244,9 +244,7 @@
       "stormAnatomy": "Kenmerken van buien",
       "stormAnatomy_hint": "Zware buien krijgen een plankwolk, een verlaagde wolkenbasis, rafelige wolkenflarden en regen die oplost voordat hij de grond bereikt. Volgens regels getekend, niet gemeten. Vereist fijnere wolken. Experimenteel.",
       "anvilPouches": "Buidelwolken",
-      "anvilPouches_hint": "Ronde buidels, mammatus genoemd, hangen onder het aambeeld van een bui. Volgens regels getekend, niet gemeten. Vereist fijnere wolken. Experimenteel.",
-      "reuseClouds": "Zuinige wolken",
-      "reuseClouds_hint": "Tekent per beeld een kwart van de wolken en neemt de rest over uit de beelden ervoor: veel minder werk voor je videokaart. Zet dit uit als de wolken er uitgesmeerd uitzien wanneer je draait."
+      "anvilPouches_hint": "Ronde buidels, mammatus genoemd, hangen onder het aambeeld van een bui. Volgens regels getekend, niet gemeten. Vereist fijnere wolken. Experimenteel."
     },
     "ray": {
       "detail": "{distance} NM ervandaan · bundel {level}",

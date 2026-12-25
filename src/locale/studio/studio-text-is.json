@@ -244,9 +244,7 @@
       "stormAnatomy": "Einkenni þrumuveðurs",
       "stormAnatomy_hint": "Öflug þrumuveður fá hilluský, lækkaðan skýjabotn, tætta skýjahnoðra og rigningu sem dofnar áður en hún nær til jarðar. Teiknað eftir reglum, ekki mælt. Þarf fínni ský. Á tilraunastigi.",
       "anvilPouches": "Pokar undir steðja",
-      "anvilPouches_hint": "Ávalir pokar, kallaðir mammatus, hanga neðan úr steðja þrumuveðurs. Teiknað eftir reglum, ekki mælt. Þarf fínni ský. Á tilraunastigi.",
-      "reuseClouds": "Léttari ský",
-      "reuseClouds_hint": "Teiknar fjórðung skýjanna í hverjum ramma og heldur hinum úr fyrri römmum: miklu minni vinna fyrir skjákortið. Slökktu á þessu ef skýin virðast smurð þegar þú beygir."
+      "anvilPouches_hint": "Ávalir pokar, kallaðir mammatus, hanga neðan úr steðja þrumuveðurs. Teiknað eftir reglum, ekki mælt. Þarf fínni ský. Á tilraunastigi."
     },
     "ray": {
       "detail": "{distance} NM frá henni · geisli {level}",

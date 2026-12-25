@@ -82,7 +82,6 @@ const SECTIONS: Array<{ id: string; rows: Row[] }> = [
       { kind: "choice", name: "frameLimit", options: FRAME_LIMITS },
       { kind: "switch", name: "eyeAdapts" },
       { kind: "switch", name: "autoQuality" },
-      { kind: "switch", name: "reuseClouds" },
     ],
   },
 ];

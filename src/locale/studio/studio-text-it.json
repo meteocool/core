@@ -244,9 +244,7 @@
       "stormAnatomy": "Strutture dei temporali",
       "stormAnatomy_hint": "I temporali forti hanno una nube a mensola, una base abbassata, brandelli di nubi e pioggia che svanisce prima del suolo. Disegnate secondo regole, non misurate. Richiede le nubi più fini. Sperimentale.",
       "anvilPouches": "Sacche dell’incudine",
-      "anvilPouches_hint": "Sacche arrotondate, dette mammatus, pendono sotto l’incudine di un temporale. Disegnate secondo regole, non misurate. Richiede le nubi più fini. Sperimentale.",
-      "reuseClouds": "Nubi più leggere",
-      "reuseClouds_hint": "Disegna un quarto delle nubi a ogni fotogramma e riprende il resto da quelli precedenti: molto meno lavoro per la scheda grafica. Disattiva questa opzione se le nubi lasciano una scia quando viri."
+      "anvilPouches_hint": "Sacche arrotondate, dette mammatus, pendono sotto l’incudine di un temporale. Disegnate secondo regole, non misurate. Richiede le nubi più fini. Sperimentale."
     },
     "ray": {
       "detail": "a {distance} NM · fascio {level}",

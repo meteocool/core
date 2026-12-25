@@ -244,9 +244,7 @@
       "stormAnatomy": "Detalii de furtună",
       "stormAnatomy_hint": "Furtunile puternice primesc un nor arcus, o bază coborâtă, zdrențe de nori și ploaie care se pierde înainte de sol. Desenate după reguli, nu măsurate. Necesită nori mai fini. Experimental.",
       "anvilPouches": "Pungi sub nicovală",
-      "anvilPouches_hint": "Pungi rotunjite, numite mammatus, atârnă sub nicovala unei furtuni. Desenate după reguli, nu măsurate. Necesită nori mai fini. Experimental.",
-      "reuseClouds": "Nori mai ușori",
-      "reuseClouds_hint": "Desenează la fiecare cadru un sfert din nori și păstrează restul din cadrele anterioare: mult mai puțin de lucru pentru placa grafică. Dezactivează dacă norii par întinși când virezi."
+      "anvilPouches_hint": "Pungi rotunjite, numite mammatus, atârnă sub nicovala unei furtuni. Desenate după reguli, nu măsurate. Necesită nori mai fini. Experimental."
     },
     "ray": {
       "detail": "la {distance} NM de ea · fascicul {level}",

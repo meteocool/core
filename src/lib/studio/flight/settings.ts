@@ -36,13 +36,6 @@ export interface FlightSettings {
    */
   realNight: boolean;
   /**
-   * The clouds drawn a quarter at a time, the rest from the frames before
-   * (layers/rayWeave.ts): about a quarter of what they cost the graphics
-   * card, and a cloud that has just come into view soft for a frame or two. As a
-   * first flight has them: it is what the finer clouds are paid for with.
-   */
-  reuseClouds: boolean;
-  /**
    * The aircraft carried by the weather models' wind at its height
    * (wind.ts), so that its track and speed over the ground are no longer
    * its heading and airspeed. A trial; still air where no wind is to be had.
@@ -152,7 +145,7 @@ export const framesMost = (settings: Pick<FlightSettings, "frameLimit">): number
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, stormScale: true, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
-  realNight: false, reuseClouds: true, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
+  realNight: false, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
   wetGround: false, aurora: false, sunRays: false, eyeAdapts: false, anvilPouches: false,
   puffShadows: false, cloudWisps: false, stormAnatomy: false,
   // A third of the way from 45 to 90 degrees is the 60 a flight has always had.
@@ -168,7 +161,7 @@ export const SETTINGS_KEY = "meteoairSettings";
  * kept before then is dropped once, for the new choice.
  */
 export const SETTINGS_VERSION = 5;
-const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4, reuseClouds: 5 };
+const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4 };
 
 /** The settings as they are kept, with their version. */
 export function keptSettings(settings: FlightSettings): string {

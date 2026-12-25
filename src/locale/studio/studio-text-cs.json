@@ -244,9 +244,7 @@
       "stormAnatomy": "Znaky bouřek",
       "stormAnatomy_hint": "Silné bouřky dostanou arcus, sníženou základnu, potrhané cáry nízkých oblaků a déšť, který zaniká, než dopadne na zem. Kreslí se podle pravidel, není to měření. Vyžaduje jemnější oblaka. Experimentální.",
       "anvilPouches": "Vaky pod kovadlinou",
-      "anvilPouches_hint": "Pod kovadlinou bouřky visí zaoblené vaky zvané mammatus. Kreslí se podle pravidel, není to měření. Vyžaduje jemnější oblaka. Experimentální.",
-      "reuseClouds": "Úspornější oblaka",
-      "reuseClouds_hint": "V každém snímku vykreslí čtvrtinu oblaků a zbytek nechá z předchozích: grafická karta má mnohem méně práce. Vypni to, pokud se oblaka při otáčení rozmazávají."
+      "anvilPouches_hint": "Pod kovadlinou bouřky visí zaoblené vaky zvané mammatus. Kreslí se podle pravidel, není to měření. Vyžaduje jemnější oblaka. Experimentální."
     },
     "ray": {
       "detail": "{distance} NM od něj · paprsek {level}",

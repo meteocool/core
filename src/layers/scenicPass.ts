@@ -2169,8 +2169,9 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     },
 
     begin(mapWidth, mapHeight, scale, main) {
-      // Every fourth ray of the same picture, where that will do: half as many points each way.
-      weaving = main !== null && get(flightSettings).reuseClouds && weave.possible();
+      // Every fourth ray of the same picture and the rest from the frames before, on every flight that can
+      // (rayWeave.ts): half as many points each way, and what the finer clouds are paid for with.
+      weaving = main !== null && weave.possible();
       // How far off the clouds are is kept beside them, woven or not: the deck is laid among them by it.
       const apart = asideWithDepths(mapWidth, mapHeight, weaving ? wovenScale(scale) : scale, weaving ? weave.turn() : null, main !== null && weave.possible());
       if (!apart) return null;

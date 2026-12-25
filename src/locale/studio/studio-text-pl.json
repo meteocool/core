@@ -244,9 +244,7 @@
       "stormAnatomy": "Cechy burz",
       "stormAnatomy_hint": "Silne burze dostają chmurę szelfową, obniżoną podstawę, poszarpane strzępy chmur i deszcz, który zanika, zanim dotrze do ziemi. Rysowane według reguł, nie z pomiarów. Wymaga dokładniejszych chmur. Funkcja eksperymentalna.",
       "anvilPouches": "Wypustki kowadła",
-      "anvilPouches_hint": "Pod kowadłem burzy zwisają zaokrąglone wypustki, zwane mammatus. Rysowane według reguł, nie z pomiarów. Wymaga dokładniejszych chmur. Funkcja eksperymentalna.",
-      "reuseClouds": "Lżejsze chmury",
-      "reuseClouds_hint": "W każdej klatce rysuje jedną czwartą chmur, a resztę zachowuje z poprzednich: znacznie mniej pracy dla karty graficznej. Wyłącz, jeśli przy obracaniu chmury się rozmazują."
+      "anvilPouches_hint": "Pod kowadłem burzy zwisają zaokrąglone wypustki, zwane mammatus. Rysowane według reguł, nie z pomiarów. Wymaga dokładniejszych chmur. Funkcja eksperymentalna."
     },
     "ray": {
       "detail": "{distance} NM od niej · wiązka {level}",

@@ -244,9 +244,7 @@
       "stormAnatomy": "Äikesepilve tunnused",
       "stormAnatomy_hint": "Tugevatele äikestele joonistatakse riiulpilv, madalamale vajunud alus, räbaldunud pilvetükid ja vihm, mis hajub enne maapinda. Joonistatud reeglite järgi, mitte mõõdetud. Vajab peenemaid pilvi. Katseline.",
       "anvilPouches": "Alasi kotikesed",
-      "anvilPouches_hint": "Äikesepilve alasi all ripuvad ümarad kotikesed, mille nimi on mammatus. Joonistatud reeglite järgi, mitte mõõdetud. Vajab peenemaid pilvi. Katseline.",
-      "reuseClouds": "Kergemad pilved",
-      "reuseClouds_hint": "Joonistab igas kaadris veerandi pilvedest ja võtab ülejäänu eelmistest kaadritest: graafikakaardil on palju vähem tööd. Lülita välja, kui pilved tunduvad pöörates laialivalgunud."
+      "anvilPouches_hint": "Äikesepilve alasi all ripuvad ümarad kotikesed, mille nimi on mammatus. Joonistatud reeglite järgi, mitte mõõdetud. Vajab peenemaid pilvi. Katseline."
     },
     "ray": {
       "detail": "{distance} NM sellest · kiir {level}",

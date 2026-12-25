@@ -244,9 +244,7 @@
       "stormAnatomy": "Gewittermerkmale",
       "stormAnatomy_hint": "Starke Gewitter bekommen einen Böenkragen, eine abgesenkte Basis, zerrissene Wolkenfetzen und Regen, der sich vor dem Boden auflöst. Nach Regeln gezeichnet, nicht gemessen. Braucht feinere Wolken. Experimentell.",
       "anvilPouches": "Beutel am Amboss",
-      "anvilPouches_hint": "Runde Beutel, Mammatus genannt, hängen unter dem Amboss eines Gewitters. Nach Regeln gezeichnet, nicht gemessen. Braucht feinere Wolken. Experimentell.",
-      "reuseClouds": "Sparsame Wolken",
-      "reuseClouds_hint": "Zeichnet in jedem Bild nur ein Viertel der Wolken und übernimmt den Rest aus den Bildern davor: viel weniger Arbeit für deine Grafikkarte. Schalte es aus, wenn die Wolken in Kurven verschmiert aussehen."
+      "anvilPouches_hint": "Runde Beutel, Mammatus genannt, hängen unter dem Amboss eines Gewitters. Nach Regeln gezeichnet, nicht gemessen. Braucht feinere Wolken. Experimentell."
     },
     "ray": {
       "detail": "{distance} NM davon · Strahl {level}",

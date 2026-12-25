@@ -244,9 +244,7 @@
       "stormAnatomy": "Audros bruožai",
       "stormAnatomy_hint": "Stiprioms audroms nupiešiamas škvalo debesis, žemiau nusileidęs padas, padrikos debesų skiautės ir lietus, išnykstantis nepasiekęs žemės. Piešiama pagal taisykles, o ne pagal matavimus. Reikia smulkesnių debesų. Eksperimentinė funkcija.",
       "anvilPouches": "Priekalo maišeliai",
-      "anvilPouches_hint": "Po audros priekalu kabo apvalūs maišeliai, vadinami „mammatus“. Piešiama pagal taisykles, o ne pagal matavimus. Reikia smulkesnių debesų. Eksperimentinė funkcija.",
-      "reuseClouds": "Lengvesni debesys",
-      "reuseClouds_hint": "Kiekviename kadre nupiešia ketvirtadalį debesų, o likusius palieka iš ankstesnių kadrų: vaizdo plokštei tenka daug mažiau darbo. Išjunk, jei sukantis debesys atrodo išsilieję."
+      "anvilPouches_hint": "Po audros priekalu kabo apvalūs maišeliai, vadinami „mammatus“. Piešiama pagal taisykles, o ne pagal matavimus. Reikia smulkesnių debesų. Eksperimentinė funkcija."
     },
     "ray": {
       "detail": "{distance} NM iki jos · pluoštas {level}",

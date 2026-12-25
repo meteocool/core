@@ -244,9 +244,7 @@
       "stormAnatomy": "Structures d’orage",
       "stormAnatomy_hint": "Les orages forts reçoivent un arcus, une base abaissée, des lambeaux de nuages et une pluie qui s’efface avant le sol. Dessiné selon des règles, pas mesuré. Nécessite les nuages plus fins. Expérimental.",
       "anvilPouches": "Poches sous l’enclume",
-      "anvilPouches_hint": "Des poches arrondies, appelées mammatus, pendent sous l’enclume d’un orage. Dessiné selon des règles, pas mesuré. Nécessite les nuages plus fins. Expérimental.",
-      "reuseClouds": "Nuages allégés",
-      "reuseClouds_hint": "Dessine un quart des nuages à chaque image et reprend le reste des images précédentes : beaucoup moins de travail pour votre carte graphique. Désactivez cette option si les nuages laissent des traînées quand vous tournez."
+      "anvilPouches_hint": "Des poches arrondies, appelées mammatus, pendent sous l’enclume d’un orage. Dessiné selon des règles, pas mesuré. Nécessite les nuages plus fins. Expérimental."
     },
     "ray": {
       "detail": "à {distance} NM · faisceau {level}",

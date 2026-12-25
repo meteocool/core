@@ -244,9 +244,7 @@
       "stormAnatomy": "Tordenværets former",
       "stormAnatomy_hint": "Kraftige tordenvær får en hyllesky, en senket skybase, forrevne skyfiller og regn som forsvinner før det når bakken. Tegnet etter regler, ikke målt. Krever finere skyer. Eksperimentelt.",
       "anvilPouches": "Poser under ambolten",
-      "anvilPouches_hint": "Runde poser, kalt mammatus, henger under ambolten på et tordenvær. Tegnet etter regler, ikke målt. Krever finere skyer. Eksperimentelt.",
-      "reuseClouds": "Lettere skyer",
-      "reuseClouds_hint": "Tegner en firedel av skyene i hvert bilde og beholder resten fra bildene før: mye mindre arbeid for skjermkortet. Slå det av hvis skyene ser utsmurte ut når du svinger."
+      "anvilPouches_hint": "Runde poser, kalt mammatus, henger under ambolten på et tordenvær. Tegnet etter regler, ikke målt. Krever finere skyer. Eksperimentelt."
     },
     "ray": {
       "detail": "{distance} NM unna det · stråle {level}",
