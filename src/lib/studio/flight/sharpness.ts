@@ -65,7 +65,9 @@ export const LONGEST_FRAME_S = 8;
  */
 export const HELPED = 1.25;
 /** The same for the last step there is, down to the least: it is only half the work, and may end at a screen held to thirty. */
-export const HELPED_LAST = 1.1;
+export const HELPED_LAST = 1.15;
+/** Frames this many times fewer than where that last step did not help are another scene, and it is tried again: less than that is only unsteady frames. */
+const FEWER = 1.2;
 /** How long nothing is given up after a way down that did not help, seconds; doubled each time, up to the most. */
 export const HOLD_S = 20;
 export const HOLD_MOST_S = 160;
@@ -160,7 +162,7 @@ export class Sharpness {
     // Frames plenty for a while: whatever was in the way has gone.
     if (this.plenty > 6) this.holdS = HOLD_S;
     if (this.smoothAbove !== null && this.held > 0) {
-      this.fewer = this.fps * HELPED_LAST < this.heldFps ? this.fewer + Math.min(elapsed, HITCH_PHONE_S) : 0;
+      this.fewer = this.fps * FEWER < this.heldFps ? this.fewer + Math.min(elapsed, HITCH_PHONE_S) : 0;
       if (this.fewer > SLOW_S || this.plenty > 6) this.held = 0;
     }
     const patience = smooth && this.sinceRaised < RAISE_FELT_S ? SLOW_RAISED_S : smooth ? SLOW_SMOOTH_S : SLOW_S;

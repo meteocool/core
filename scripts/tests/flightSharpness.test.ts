@@ -251,3 +251,15 @@ test("a flight that begins at the least there is, from the last one, is given it
   assert.equal(sharpness.quality, 0.2);
   assert.ok(seen.filter((quality) => quality < 0.2).length / seen.length < 0.2);
 });
+
+test("unsteady frames do not send a slowed phone under its last stop again and again", () => {
+  // As measured: twenty-four a second, three in a hundred more under the last stop, and now and then two seconds a tenth slower.
+  const sharpness = new Sharpness(0.2, STOPS);
+  let time = 0;
+  const seen = fly(sharpness, 150, (quality) => {
+    time += 1 / 24;
+    return (quality > 0.15 ? 23.8 : 24.5) * (time % 15 < 2 ? 0.9 : 1);
+  });
+  assert.equal(seen.filter((quality, i) => i > 0 && quality < seen[i - 1]).length, 1);
+  assert.equal(sharpness.quality, 0.2);
+});

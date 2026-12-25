@@ -250,7 +250,7 @@ export class Skywatch {
       }
     });
     this.place();
-    this.frame = requestAnimationFrame((now) => this.tick(now));
+    this.frame = requestAnimationFrame((now) => this.run(now));
     // While developing, within reach of the console and the tests.
     if (import.meta.env?.DEV) (window as unknown as { skywatch?: Skywatch }).skywatch = this;
   }
@@ -320,8 +320,16 @@ export class Skywatch {
     return this.seen();
   }
 
+  /** A frame, and only then the next one asked for: after the map's, so that the map is drawn first in every one (see the flight's, pilot.ts). */
+  private run(now: number): void {
+    try {
+      this.tick(now);
+    } finally {
+      if (this.frame !== null) this.frame = requestAnimationFrame((next) => this.run(next));
+    }
+  }
+
   private tick(now: number): void {
-    this.frame = requestAnimationFrame((next) => this.tick(next));
     if (!this.pace.draws(now)) return;
     const elapsed = this.last === null ? 0 : (now - this.last) / 1000;
     this.last = now;

@@ -918,7 +918,7 @@ export class Pilot {
     });
     document.addEventListener("visibilitychange", this.hidden);
     window.addEventListener("pagehide", this.away);
-    this.frame = requestAnimationFrame((now) => this.tick(now));
+    this.frame = requestAnimationFrame((now) => this.run(now));
     // While developing, within reach of the console: to put the aircraft somewhere, or a storm round it.
     if (import.meta.env?.DEV) (window as unknown as { flightPilot?: Pilot }).flightPilot = this;
   }
@@ -2149,8 +2149,20 @@ export class Pilot {
     this.recording = recording;
   }
 
+  /**
+   * A frame, and only then the next one asked for: after the map's, which moving its camera has asked for by now. So in
+   * every frame the map is drawn first, and the GPU is at work on it while the flight is worked out. The other way round, as
+   * it was from the first time the map drew itself again in between, a slowed phone had a sixth fewer frames.
+   */
+  private run(now: number): void {
+    try {
+      this.tick(now);
+    } finally {
+      if (!this.stopped) this.frame = requestAnimationFrame((next) => this.run(next));
+    }
+  }
+
   private tick(now: number): void {
-    this.frame = requestAnimationFrame((next) => this.tick(next));
     // A faster screen's frames in between are not drawn: nothing moves, so the map draws nothing either.
     if (!this.pace.draws(now)) return;
     const elapsed = this.last === null ? 0 : (now - this.last) / 1000;
