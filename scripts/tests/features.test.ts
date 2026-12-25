@@ -87,9 +87,10 @@ test("a storm's downburst and gust front are drawn only where the build offers i
   assert.match(readFileSync(`${flight}TouchControls.svelte`, "utf8"), /\{#if FEATURES\.outflowView\}\n(.*\n){1,3}.*on:click=\{act\("outflow"\)\}/);
 });
 
-test("production offers none of them", () => {
+test("production offers meteoair, and none of the others", () => {
   const env = loadEnv("production", root, "VITE_FEATURE_");
-  for (const flag of FLAGS) assert.equal(env[flag], "0", flag);
+  const offered = ["VITE_FEATURE_METEOAIR"];
+  for (const flag of FLAGS) assert.equal(env[flag], offered.includes(flag) ? "1" : "0", flag);
 });
 
 for (const mode of ["next", "development"]) {
