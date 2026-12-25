@@ -290,6 +290,8 @@ export interface Raymarcher {
    * Until it is told, a velocity quantity draws the storm grey.
    */
   setVelocity(velocity: CutawayVelocity | null): void;
+  /** Let its volume go and leave the canvas to another raymarcher made on it. */
+  release(): void;
   dispose(): void;
 }
 
@@ -350,9 +352,9 @@ export function createRaymarcher(canvas: HTMLCanvasElement, loaded: Cutaway, col
   let program = reflectivity;
 
   context.activeTexture(context.TEXTURE0 + UNITS.uVolume);
-  volumeTexture(context, loaded);
+  const volume = volumeTexture(context, loaded);
   context.activeTexture(context.TEXTURE0 + UNITS.uRamp);
-  rampTexture(context, colormap);
+  const ramp = rampTexture(context, colormap);
 
   /** The velocity plane and its palette while velocity is drawn; null otherwise, so the rain holds what it always held. */
   let velocity: { plane: WebGLTexture; ramp: WebGLTexture } | null = null;
@@ -431,6 +433,10 @@ export function createRaymarcher(canvas: HTMLCanvasElement, loaded: Cutaway, col
       context.clearColor(0, 0, 0, 0);
       context.clear(context.COLOR_BUFFER_BIT);
       context.drawArrays(context.TRIANGLES, 0, 3);
+    },
+    release() {
+      for (const texture of [volume, ramp, velocity?.plane, velocity?.ramp]) context.deleteTexture(texture ?? null);
+      for (const built of programs.values()) context.deleteProgram(built);
     },
     dispose() {
       context.getExtension("WEBGL_lose_context")?.loseContext();

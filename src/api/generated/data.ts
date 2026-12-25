@@ -724,6 +724,11 @@ export interface components {
              * @description The radar whose radial velocity is published with the volume, by EUMETNET node code: the nearest that reached it. The velocity is an object of its own, at `path` with the extension `mcvv` in place of `mcvx`: one byte a voxel, in the volume's own order. Null when the volume has none, and nothing is at that path then
              */
             velocity_site?: string | null;
+            /**
+             * Version
+             * @description Changes when the volume, or the velocity published with it, is replaced at the same `path`: its scan is built again when a radar's data comes late. A client that holds the volume under another version fetches both again. Opaque; null where it is not known, and `bytes` is then the nearest thing to it
+             */
+            version?: string | null;
         };
         /**
          * CellsRefresh
@@ -1644,6 +1649,11 @@ export interface components {
              * @description The radar whose radial velocity is published with the volume, by EUMETNET node code: the nearest that reached it. The velocity is an object of its own, at `path` with the extension `mcvv` in place of `mcvx`: one byte a voxel, in the volume's own order. Null when the volume has none, and nothing is at that path then
              */
             velocity_site?: string | null;
+            /**
+             * Version
+             * @description Changes when the volume, or the velocity published with it, is replaced at the same `path`: its scan is built again when a radar's data comes late. A client that holds the volume under another version fetches both again. Opaque; null where it is not known, and `bytes` is then the nearest thing to it
+             */
+            version?: string | null;
         };
         /**
          * RotationSignature

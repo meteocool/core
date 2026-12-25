@@ -108,7 +108,7 @@ export function driftKm([dx, dy]: Drift, lat: number): [number, number] {
 
 /**
  * How deep the storm stands in each of a volume's columns, in km, rows south
- * to north; see `DEPTH_DBZ`. Kept per volume: a volume is immutable, and
+ * to north; see `DEPTH_DBZ`. Kept by its voxels, so one replaced has its own;
  * Studio works it out as each one lands, not when a pair of scans is first
  * blended: it costs a pass over every voxel.
  */

@@ -39,7 +39,7 @@ import {
 import type { TileIndex } from "../lib/tileIndex";
 import { darkTheme, lightTheme } from "../layers/base";
 import { volumeCollection, footprintCollection } from "../lib/cellExtrusions";
-import { loadCutaway, loadVelocity, VolumeGone } from "../lib/cellCutaway";
+import { editionOf, fileKey, isReplaced, loadCutaway, loadVelocity, VolumeGone } from "../lib/cellCutaway";
 import {
   bytesPerVoxel, cloudPoints, cloudPointShare, drapeAnchor, flightDrapeBytes, HANDHELD_DEPTH_MESH, HANDHELD_DRAPE_SIZE, HANDHELD_TILE_CACHE_ZOOM_LEVELS,
   isHandheld, MAP_WHOLE_QUALITY, mapPixelRatio, volumeTextureBytes,
@@ -870,9 +870,10 @@ export default class Cells3DCapability extends Capability {
   /**
    * The volumes that have loaded, by object path, and where each one stands.
    *
-   * Kept across refreshes: a volume is immutable once built, so a storm still
-   * in the next scan's list is the same object, and fetching it again would
-   * be several hundred kilobytes for nothing.
+   * Kept across refreshes: a storm still in the next list is the same object
+   * as long as the list gives it the same edition, and fetching it again would
+   * be several hundred kilobytes for nothing. One replaced at its path
+   * (`isReplaced`) stays drawn until what is there now has come.
    */
   private cutaways = new Map<string, {
     code: string; cutaway: Cutaway; lon: number; lat: number; tier: number;
@@ -885,9 +886,9 @@ export default class Cells3DCapability extends Capability {
   /**
    * Listed storms whose volume loaded too faint to draw; see `isFaint`.
    *
-   * Neither drawn nor ringed, and not held: a volume is immutable, so one
-   * found faint stays faint, and remembering it by path keeps it from being
-   * fetched again and from taking a place another storm in view could have.
+   * Neither drawn nor ringed, and not held: remembering it, by `fileKey`,
+   * keeps it from being fetched again and from taking a place another storm in
+   * view could have.
    * Opened anyway (a KONRAD3D cell tapped inside one, a link to one), it is
    * drawn, because then the reader asked for exactly that storm.
    */
@@ -921,7 +922,7 @@ export default class Cells3DCapability extends Capability {
    * already on its way waits for it rather than fetching it again, and one no
    * longer wanted is called off (`loadClouds`).
    */
-  private fetching = new Map<string, { volume: Promise<Cutaway>; abort: AbortController }>();
+  private fetching = new Map<string, { edition: string | null; volume: Promise<Cutaway>; abort: AbortController }>();
 
   /** The boxes last handed to their source, as JSON; see `ensureClouds`. */
   private cloudsDrawn: string | null = null;
@@ -2079,7 +2080,7 @@ export default class Cells3DCapability extends Capability {
     // Held again: a refresh landing while the map settled let go of every
     // volume not in its list, and a linked storm from an older scan is in
     // none, so it was never drawn or cut.
-    this.cutaways.set(target.volume.path, entry);
+    if (!this.cutaways.has(target.volume.path)) this.cutaways.set(target.volume.path, entry);
     this.opened = { path: target.volume.path, heading: target.heading };
     // The storm open before this one may have been kept past its scan.
     this.dropUnlisted();
@@ -2377,14 +2378,14 @@ export default class Cells3DCapability extends Capability {
     // A fast pan or zoom moves on before the last place's volumes are in:
     // stop downloading the ones no longer wanted, which an earlier load,
     // already overtaken, would only throw away.
-    const wanted = new Set(this.wanted().map((cloud) => cloud.path));
+    const wanted = new Set(this.asked().map((cloud) => cloud.path));
     for (const [path, { abort }] of this.fetching) {
       if (!wanted.has(path)) abort.abort();
     }
 
     const tried = new Set<string>();
-    const missing = () => this.wanted().filter((cloud) => (
-      !this.cutaways.has(cloud.path) && !tried.has(cloud.path) && this.retries.ready(cloud.path, Date.now())
+    const missing = () => this.asked().filter((cloud) => (
+      !this.upToDate(cloud) && !tried.has(cloud.path) && this.retries.ready(fileKey(cloud), Date.now())
     ));
     for (let pass = missing(); pass.length; pass = missing()) {
       const letGoBefore = this.faint.size + this.givenUp();
@@ -2394,25 +2395,35 @@ export default class Cells3DCapability extends Capability {
         for (const cloud of batch) tried.add(cloud.path);
         const loaded = await Promise.all(batch.map(async (cloud) => {
           try {
-            return { cloud, cutaway: await this.fetchVolume(cloud) };
+            const cutaway = await this.fetchVolume(cloud);
+            // Replacing one coloured by the wind: its own comes first, so it is not drawn grey between.
+            if (this.cutaways.get(cloud.path)?.cutaway.velocity && cutaway.velocity === undefined) {
+              cutaway.velocity = await loadVelocity(cloud, cutaway.header).catch(() => undefined);
+            }
+            return { cloud, cutaway };
           } catch (error) {
             // Called off because the camera moved on: not a failure.
             if ((error as { name?: string } | null)?.name !== "AbortError") {
-              this.retries.failed(cloud.path, Date.now(), error instanceof VolumeGone);
+              this.retries.failed(fileKey(cloud), Date.now(), error instanceof VolumeGone);
             }
             return null;
           }
         }));
         // Kept even when a newer load has taken over: it was paid for, and
         // fetched again it would only arrive later.
-        const listed = new Set(this.clouds.map((cloud) => cloud.path));
+        const listed = new Map(this.clouds.map((cloud) => [cloud.path, cloud]));
         for (const found of loaded) {
-          if (!found || !listed.has(found.cloud.path)) continue;
+          const now = found && listed.get(found.cloud.path);
+          // Not one replaced once more while it came: a newer load has that.
+          if (!now || isReplaced(found.cutaway.edition, now)) continue;
           const { cloud, cutaway } = found;
-          if (isFaint(cutaway) && !this.besideStorm(cloud)) {
-            this.faint.add(cloud.path);
+          if (isFaint(cutaway) && !this.besideStorm(cloud) && cloud.path !== this.opened?.path) {
+            this.faint.add(fileKey(cloud));
             continue;
           }
+          // Out of the wind meanwhile: the plane is let go as the one it replaces was (`dropVelocities`).
+          if (!this.cutaways.get(cloud.path)?.cutaway.velocity) delete cutaway.velocity;
+          this.velocityFailed.delete(cloud.path);
           this.cutaways.set(cloud.path, {
             code: cloud.code, cutaway, lon: cloud.lon, lat: cloud.lat, tier: tierOf(cloud, cutaway),
             system: cloud.system ?? null, fill: Boolean(cloud.fill),
@@ -2438,14 +2449,14 @@ export default class Cells3DCapability extends Capability {
 
   /** How many listed volumes would not load and are no longer asked for; see `FetchRetries`. */
   private givenUp(): number {
-    return this.clouds.filter((cloud) => this.retries.givenUp(cloud.path)).length;
+    return this.clouds.filter((cloud) => this.retries.givenUp(fileKey(cloud))).length;
   }
 
   /** Ask again for the volumes that failed and are still wanted, once the soonest of them is due. */
   private retryLater(): void {
     if (this.retryTimer !== null) clearTimeout(this.retryTimer);
     this.retryTimer = null;
-    const next = this.retries.next(this.wanted().map((cloud) => cloud.path).filter((path) => !this.cutaways.has(path)));
+    const next = this.retries.next(this.asked().filter((cloud) => !this.upToDate(cloud)).map(fileKey));
     if (next === null || !this.shown) return;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
@@ -2453,13 +2464,37 @@ export default class Cells3DCapability extends Capability {
     }, Math.max(0, next - Date.now()));
   }
 
+  /** Whether the listed volume is held as the list has it now. */
+  private upToDate(cloud: RadarVolume): boolean {
+    const held = this.cutaways.get(cloud.path);
+    return held !== undefined && !isReplaced(held.cutaway.edition, cloud);
+  }
+
+  /** Whether a listed volume can be drawn: not found faint, and held or still worth asking for. */
+  private usable(cloud: RadarVolume): boolean {
+    return !this.faint.has(fileKey(cloud)) && (this.cutaways.has(cloud.path) || !this.retries.givenUp(fileKey(cloud)));
+  }
+
+  /** The volumes to have as the list has them: those `wanted`, and the open one, kept whether wanted or not. */
+  private asked(): RadarVolume[] {
+    const wanted = this.wanted();
+    const path = this.opened?.path;
+    const opened = path && this.cutaways.has(path) && !wanted.some((cloud) => cloud.path === path)
+      ? this.clouds.find((cloud) => cloud.path === path) : undefined;
+    return opened ? [...wanted, opened] : wanted;
+  }
+
   /** One storm's volume, shared with any other load that asked for it meanwhile. */
   private fetchVolume(cloud: RadarVolume): Promise<Cutaway> {
     const pending = this.fetching.get(cloud.path);
-    if (pending && !pending.abort.signal.aborted) return pending.volume;
+    const edition = editionOf(cloud);
+    if (pending && !pending.abort.signal.aborted) {
+      if (pending.edition === edition) return pending.volume;
+      pending.abort.abort();
+    }
     const abort = new AbortController();
     const volume = loadCutaway(cloud, abort.signal);
-    const entry = { volume, abort };
+    const entry = { edition, volume, abort };
     this.fetching.set(cloud.path, entry);
     const done = () => {
       if (this.fetching.get(cloud.path) === entry) this.fetching.delete(cloud.path);
@@ -2488,13 +2523,13 @@ export default class Cells3DCapability extends Capability {
     // From the cockpit, the aircraft chooses; see lib/studio/flight/selection.ts.
     const lookout = this.lookout();
     if (lookout) {
-      const usable = this.levelled().filter((cloud) => !this.faint.has(cloud.path) && !this.retries.givenUp(cloud.path));
+      const usable = this.levelled().filter((cloud) => this.usable(cloud));
       return lookout.support.flightWanted(usable, lookout, FLIGHT_BYTES, this.textureBytes);
     }
     const gl = this.gl;
     const bounds = gl?.getBounds();
     const centre = gl?.getCenter();
-    let candidates = this.levelled().filter((cloud) => !this.faint.has(cloud.path) && !this.retries.givenUp(cloud.path));
+    let candidates = this.levelled().filter((cloud) => this.usable(cloud));
     let shown = new Set<RadarVolume>();
     if (gl && bounds && centre) {
       const west = bounds.getWest();
@@ -2545,7 +2580,7 @@ export default class Cells3DCapability extends Capability {
   private updateDetail(): boolean {
     const gl = this.gl;
     if (!gl) return false;
-    const usable = (cloud: RadarVolume) => !this.faint.has(cloud.path) && !this.retries.givenUp(cloud.path);
+    const usable = (cloud: RadarVolume) => this.usable(cloud);
     const tiles = new Map<string, RadarVolume[]>();
     for (const cloud of this.clouds) {
       if (cloud.coarse || !cloud.tile || !usable(cloud)) continue;
@@ -2675,7 +2710,7 @@ export default class Cells3DCapability extends Capability {
     };
     // Drawing the whole sky, a coarse tile drawn as its tiles stays where they leave its weak echo; see `weakParts`.
     const covers = weak
-      ? { covers: (cloud: RadarVolume) => !this.faint.has(cloud.path) && !this.retries.givenUp(cloud.path) }
+      ? { covers: (cloud: RadarVolume) => this.usable(cloud) }
       : null;
     const levels = { by, drawn: atLevel(this.clouds, coarse, this.opened?.path ?? null, covers) };
     this.levels = levels;
@@ -2873,7 +2908,7 @@ export default class Cells3DCapability extends Capability {
       type: "FeatureCollection" as const,
       // Not for a storm too faint to draw: a box promises a cloud.
       // Nor for a fill tile, which is no storm, nor for a coarse tile drawn beside its own tiles, which have theirs.
-      features: this.levelled(false).filter((cloud) => !this.faint.has(cloud.path) && !cloud.fill).map((cloud) => {
+      features: this.levelled(false).filter((cloud) => !this.faint.has(fileKey(cloud)) && !cloud.fill).map((cloud) => {
         const dbz = cloud.peak_dbz ?? 40;
         // Against the radar draped under it: the live one, or, with an earlier
         // scan picked, that scan's own, which no storm on the map is behind.
@@ -3023,7 +3058,7 @@ export default class Cells3DCapability extends Capability {
    * Usually one of the newest scan's, and then it is the listed one, with the
    * peak and the area the popup shows. A link opened later names a scan that
    * has since been replaced. A core's code is its grid position, so it cannot
-   * be followed into the next scan, but its volume is immutable and
+   * be followed into the next scan, but its volume is
    * still there, and the file's own header says where it stands and when it
    * was measured. That is enough to open it where it was, as it was.
    *
@@ -3205,8 +3240,9 @@ export default class Cells3DCapability extends Capability {
     // Not while flying: a flight wants the memory, and what it flies past is not Studio's to play back.
     if (!this.studio || this.flight) return;
     for (const [path, { cutaway }] of this.cutaways) {
-      if (this.studioHeld.has(path)) continue;
-      const bytes = cutaway.voxels.byteLength;
+      const kept = this.studioHeld.get(path);
+      if (kept === cutaway) continue;
+      const bytes = cutaway.voxels.byteLength - (kept?.voxels.byteLength ?? 0);
       if (this.studioHeldBytes + bytes > STUDIO_HELD_BYTES) return;
       this.studioHeld.set(path, cutaway);
       this.studioHeldBytes += bytes;
@@ -3387,7 +3423,7 @@ export default class Cells3DCapability extends Capability {
     for (const cloud of this.wanted()) {
       if (this.cutaways.has(cloud.path)) continue;
       const cutaway = this.studioHeld.get(cloud.path);
-      if (!cutaway) continue;
+      if (!cutaway || isReplaced(cutaway.edition, cloud)) continue;
       this.cutaways.set(cloud.path, {
         code: cloud.code, cutaway, lon: cloud.lon, lat: cloud.lat, tier: tierOf(cloud, cutaway),
         system: cloud.system ?? null,
@@ -4301,10 +4337,10 @@ export default class Cells3DCapability extends Capability {
     this.applyStaleness();
   }
 
-  /** Only the listed faint storms are worth remembering; every run brings new paths. */
+  /** Only the listed faint storms are worth remembering; every run brings new files. */
   private forgetFaint(): void {
-    const listed = new Set(this.clouds.map((cloud) => cloud.path));
-    for (const path of this.faint) if (!listed.has(path)) this.faint.delete(path);
+    const listed = new Set(this.clouds.map(fileKey));
+    for (const key of this.faint) if (!listed.has(key)) this.faint.delete(key);
     this.retries.keepOnly(listed);
   }
 

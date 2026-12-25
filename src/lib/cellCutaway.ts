@@ -35,15 +35,15 @@
 import type { CellVolume } from "../api";
 import { tileBaseUrl } from "../urls";
 import { tracked } from "./progress";
-import { timedFetch } from "./timedFetch";
+import { isAbort, timedFetch } from "./timedFetch";
 import { STORM_DBZ } from "./stormFrame";
 import { parentOf, parentVelocity, tileCode } from "./volumeBox";
-import { cutawayOf, decodeCutaway, decodeVelocity, velocityPath } from "./volumeDecode";
+import { cutawayOf, decodeCutaway, decodeVelocity, editionOf, isReplaced, velocityPath } from "./volumeDecode";
 import type { Cutaway, CutawayHeader, CutawayVelocity } from "./volumeDecode";
 
 // The volume and its header are defined beside their decoder, where the tests
 // can reach them; every renderer has always imported them from here.
-export { decodeCutaway } from "./volumeDecode";
+export { decodeCutaway, editionOf, fileKey, isReplaced } from "./volumeDecode";
 export type { Cutaway, CutawayHeader, CutawayVelocity, VelocityHeader } from "./volumeDecode";
 
 /**
@@ -93,7 +93,9 @@ export function loadCutaway(
     if (!response.ok) throw new VolumeRefused(volume.path, response.status);
     // The threshold the list measured the storm at, so the framing finds the
     // same storm; a cell's volume does not carry one.
-    return decodeCutaway(await response.arrayBuffer(), volume.seed_dbz ?? STORM_DBZ);
+    const cutaway = decodeCutaway(await response.arrayBuffer(), volume.seed_dbz ?? STORM_DBZ);
+    cutaway.edition = editionOf(volume);
+    return cutaway;
   });
 }
 
@@ -134,6 +136,8 @@ export async function loadOpenedCutaway(
     }));
     const stormDbz = volume.seed_dbz ?? STORM_DBZ;
     const parent = parentOf(own, children, (header, voxels) => cutawayOf(header, voxels, stormDbz));
+    // shortcut: a sibling replaced alone is not noticed until the panel opens again; compare all four if that shows.
+    parent.edition = own.edition;
     // What it is made of, for its velocity to be made of theirs (`loadOpenedVelocity`).
     const { nx, ny, nz, apron } = own.header;
     parent.quad = {
@@ -215,8 +219,9 @@ export async function loadOpenedVelocity(
 /**
  * The opened volume's velocity, for the panels that show it, the cutaway
  * and the CAPPI: fetched once and shared while either is open, by the
- * volume's path and the size of the box drawn (a core tile's parent, or the
- * tile alone where a sibling would not load), which the plane has to fit.
+ * volume's path and edition and the size of the box drawn (a core tile's
+ * parent, or the tile alone where a sibling would not load), which the plane
+ * has to fit.
  * The download is called off, and what came down let go of, once the last
  * panel holding it lets go. One that failed is let go of at once, so the
  * next ask fetches again.
@@ -235,7 +240,7 @@ export interface VelocityHold {
 /** Take a share of the opened volume's velocity, fetching it if no panel has; see `openedVelocities`. */
 export function holdOpenedVelocity(volume: CellVolume, cutaway: Cutaway): VelocityHold {
   const { nx, ny, nz } = cutaway.header;
-  const key = `${volume.path} ${nx}x${ny}x${nz}`;
+  const key = `${volume.path} ${cutaway.edition} ${nx}x${ny}x${nz}`;
   let entry = openedVelocities.get(key);
   if (!entry) {
     const abort = new AbortController();
@@ -260,6 +265,71 @@ export function holdOpenedVelocity(volume: CellVolume, cutaway: Cutaway): Veloci
       if (openedVelocities.get(key) === held) openedVelocities.delete(key);
     },
   };
+}
+
+/**
+ * The volume a panel shows, as it now is at its path: what replaces the one
+ * on screen, which stays until this has come. With `wind`, its velocity has
+ * come too and is held until `release`, so the panel asking for it right
+ * after draws the two together and never the storm in grey.
+ */
+async function loadReplacement(
+  volume: CellVolume, wind: () => boolean, signal: AbortSignal,
+): Promise<{ cutaway: Cutaway; release(): void }> {
+  const cutaway = await loadOpenedCutaway(volume, signal);
+  signal.throwIfAborted();
+  const hold = wind() ? holdOpenedVelocity(volume, cutaway) : null;
+  // One that will not come leaves the storm grey, as on opening it.
+  await hold?.velocity.catch(() => null);
+  if (signal.aborted) hold?.release();
+  signal.throwIfAborted();
+  return { cutaway, release: () => hold?.release() };
+}
+
+/**
+ * A panel's volume, replaced at its path while it is open (`isReplaced`):
+ * what is there now is fetched and handed to `draw`. The picture on screen
+ * stays until then, and stays if it will not come, until the next list or
+ * wake asks again.
+ */
+export class PanelReplacement {
+  private coming: { edition: string | null; abort: AbortController } | null = null;
+
+  /** Draw it in place; `abort` is what called its download off, and is the panel's own from here. */
+  private readonly draw: (loaded: Cutaway, abort: AbortController) => Promise<void>;
+
+  private readonly failed: (error: Error, volume: CellVolume) => void;
+
+  constructor(draw: PanelReplacement["draw"], failed: PanelReplacement["failed"]) {
+    this.draw = draw;
+    this.failed = failed;
+  }
+
+  /** The volume as it is listed now, against the one `shown`; its velocity comes with it if `wind` says so once it is in. */
+  async follow(shown: Cutaway | null, listed: CellVolume, wind: () => boolean): Promise<void> {
+    if (!shown || !isReplaced(shown.edition, listed)) return;
+    const edition = editionOf(listed);
+    if (this.coming?.edition === edition) return;
+    this.stop();
+    const abort = new AbortController();
+    const coming = { edition, abort };
+    this.coming = coming;
+    try {
+      const { cutaway, release } = await loadReplacement(listed, wind, abort.signal);
+      // Its velocity is asked for again by the panel as it draws, in the same hold.
+      await this.draw(cutaway, abort);
+      release();
+    } catch (error) {
+      if (!isAbort(error)) this.failed(error as Error, listed);
+    } finally {
+      if (this.coming === coming) this.coming = null;
+    }
+  }
+
+  /** The panel closed, or something newer is asked for. */
+  stop(): void {
+    this.coming?.abort.abort();
+  }
 }
 
 /**

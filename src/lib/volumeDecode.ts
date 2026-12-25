@@ -79,6 +79,26 @@ export interface CutawayVelocity {
   plane: Uint8Array;
 }
 
+/**
+ * Which contents of its path a listed volume is: its version, or from a
+ * backend that gives none, its size. Null where the list says neither.
+ *
+ * A scan built again puts its volumes at the same paths, so a path alone
+ * does not say what is there.
+ */
+export function editionOf(listed: { version?: string | null; bytes?: number | null }): string | null {
+  return listed.version ?? listed.bytes?.toString() ?? null;
+}
+
+/** Whether what is held of a path is no longer what the list has there. A list that does not say replaces nothing. */
+export function isReplaced(held: string | null | undefined, listed: { version?: string | null; bytes?: number | null }): boolean {
+  const edition = editionOf(listed);
+  return edition !== null && edition !== held;
+}
+
+/** A listed file by what is at its path now, so what is held of it goes when it is replaced. */
+export const fileKey = (listed: { path: string; version?: string | null; bytes?: number | null }): string => `${listed.path} ${editionOf(listed)}`;
+
 /** What the header says about the box, once it has been read off the wire. */
 export interface CutawayHeader {
   code: string;
@@ -119,6 +139,8 @@ export interface CutawayHeader {
 
 export interface Cutaway {
   header: CutawayHeader;
+  /** Which contents of its path this is, as the list named them when it was fetched; see `editionOf`. */
+  edition?: string | null;
   /** Interleaved RG bytes, x fastest, ready for `texImage3D` unchanged. */
   voxels: Uint8Array;
   /**

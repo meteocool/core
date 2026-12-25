@@ -14,6 +14,7 @@ import { aheadOf, briefHolds, listedFor, lowestOnly, offeredQuantities, QUANTITI
 import type { ListedScan, ListedSite, OfferedTilt, SiteMode, SiteSweepView } from "./siteSweeps";
 import { beamHeightKm, radarSite } from "./radarSites";
 import { timedFetch } from "./timedFetch";
+import { fileKey } from "./volumeDecode";
 import type { SiteSweepLayer } from "../layers/siteSweep";
 import type { RadarSiteMarks } from "../layers/radarSiteMarks";
 import type { BeamRings } from "../layers/beamRings";
@@ -76,12 +77,16 @@ export default class SiteSweepManager {
   private generation = 0;
   private viewport: [number, number, number, number] | null = null;
 
-  constructor(
-    private readonly marks: RadarSiteMarks,
-    private readonly layer: SiteSweepLayer,
-    private readonly rings: BeamRings,
-    private readonly credit: (network: string) => string | null,
-  ) {
+  private readonly marks: RadarSiteMarks;
+  private readonly layer: SiteSweepLayer;
+  private readonly rings: BeamRings;
+  private readonly credit: (network: string) => string | null;
+
+  constructor(marks: RadarSiteMarks, layer: SiteSweepLayer, rings: BeamRings, credit: (network: string) => string | null) {
+    this.marks = marks;
+    this.layer = layer;
+    this.rings = rings;
+    this.credit = credit;
     siteMode.subscribe((mode) => this.modeChanged(mode));
     // In a window the open radar is listed again for each step, as it was
     // then, and drawn from that; and once more on the way back to live.
@@ -303,20 +308,27 @@ export default class SiteSweepManager {
         dealiaser: current?.dealiaser ?? null,
         sourceQuantity: current?.sourceQuantity ?? null,
       }));
+    } else {
+      // The same sweep, perhaps as another quantity (velocity and SRV are one file): not kept waiting for a file replaced.
+      this.motionChanged();
     }
-    const loading = this.load(scan.path);
+    const loading = this.load(scan);
     // The next few on their way now, not once this one is drawn: playback
     // moves on every 450 ms, and a sweep asked for only when its own step
     // comes lands after it, so a first pass over the hour drew none of them.
-    for (const next of aheadOf(tilt!.scans, scan)) void this.load(next.path).catch(() => undefined);
+    for (const next of aheadOf(tilt!.scans, scan)) void this.load(next).catch(() => undefined);
     let sweep: Sweep;
     try {
       sweep = await loading;
     } catch {
       if (generation !== this.generation) return;
-      this.showNothing();
-      siteSweepView.set({ ...view, ...this.motion(), status: "failed", startedAt: null, scannedAt: scan.scanned_at, nyquist: null, dealiased: null, dealiaser: null, sourceQuantity: null });
-      return;
+      if (this.shown?.scan.path !== scan.path) {
+        this.showNothing();
+        siteSweepView.set({ ...view, ...this.motion(), status: "failed", startedAt: null, scannedAt: scan.scanned_at, nyquist: null, dealiased: null, dealiaser: null, sourceQuantity: null });
+        return;
+      }
+      // Replaced at its path, and the new one would not come: the one drawn is still that scan's.
+      sweep = this.shown.sweep;
     }
     if (generation !== this.generation) return;
     // Taken now, not before the fetch: the dial may have turned while it was out.
@@ -365,13 +377,19 @@ export default class SiteSweepManager {
     }));
   }
 
-  /** One sweep, from the ones held or the bucket; the oldest held is let go past `KEPT_SWEEPS`. */
-  private load(path: string): Promise<Sweep> {
-    const held = this.sweeps.get(path);
+  /**
+   * One sweep, from the ones held or the bucket; the oldest held is let go
+   * past `KEPT_SWEEPS`. Held by its path and size: a scan's shear is replaced
+   * at its path once its reflectivity has come.
+   */
+  private load(scan: ListedScan): Promise<Sweep> {
+    const { path } = scan;
+    const key = fileKey(scan);
+    const held = this.sweeps.get(key);
     if (held) {
       // Most recently used last.
-      this.sweeps.delete(path);
-      this.sweeps.set(path, held);
+      this.sweeps.delete(key);
+      this.sweeps.set(key, held);
       return held;
     }
     const loading = (async () => {
@@ -380,8 +398,8 @@ export default class SiteSweepManager {
       if (!response.ok) throw new Error(`sweep ${path}: ${response.status}`);
       return decodeSweep(await response.arrayBuffer());
     })();
-    loading.catch(() => this.sweeps.delete(path));
-    this.sweeps.set(path, loading);
+    loading.catch(() => this.sweeps.delete(key));
+    this.sweeps.set(key, loading);
     while (this.sweeps.size > KEPT_SWEEPS) this.sweeps.delete(this.sweeps.keys().next().value!);
     return loading;
   }

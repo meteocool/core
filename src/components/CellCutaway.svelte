@@ -47,7 +47,7 @@
  */
 import { onDestroy, onMount, tick } from "svelte";
 import { _ } from "svelte-i18n";
-import { loadOpenedCutaway, PanelVelocity } from "../lib/cellCutaway";
+import { loadOpenedCutaway, PanelReplacement, PanelVelocity } from "../lib/cellCutaway";
 import { createRaymarcher, type Raymarcher } from "../lib/volumeRaymarch";
 import type { Cutaway, VelocityHeader } from "../lib/cellCutaway";
 import { repaints, showsVelocity } from "../lib/volumeVelocity";
@@ -142,6 +142,7 @@ function start(loaded: Cutaway): void {
   }
   // Coloured as chosen before its first frame: the assignment runs `repaint`.
   painted = null;
+  raymarcher?.release();
   raymarcher = made;
   if (velocities.known !== undefined) made.setVelocity(velocities.known);
 
@@ -314,11 +315,25 @@ function load(): void {
     });
 }
 
+const wind = () => wantsVelocity;
+/** The volume was replaced at its path: drawn in place, the slice where it was. */
+const replacement = new PanelReplacement(async (loaded, abort) => {
+  controller?.abort();
+  controller = abort;
+  velocities.forget();
+  velocity = undefined;
+  start(loaded);
+  cutaway = loaded;
+  await tick();
+}, (error, { path, tier }) => reportShown("cutaway", error, { path, tier }));
+$: void replacement.follow(cutaway, volume, wind);
+
 const unsubscribeWake = onWake(() => {
   if (retryable) {
     load();
     return;
   }
+  void replacement.follow(cutaway, volume, wind);
   velocities.retry();
   if (cutaway && wantsVelocity) velocities.want(volume, cutaway, controller?.signal);
 });
@@ -342,6 +357,7 @@ onMount(() => {
 onDestroy(() => {
   unsubscribeWake();
   controller?.abort();
+  replacement.stop();
   velocities.forget();
   if (frame) cancelAnimationFrame(frame);
   raymarcher?.dispose();

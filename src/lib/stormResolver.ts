@@ -22,13 +22,14 @@
  */
 import { get } from "svelte/store";
 import { fetchStorm, fetchStorms, NothingPublished, quietly } from "../api";
-import type { Progress, RadarVolume, Storm, StormDetail } from "../api";
+import type { CellVolume, Progress, RadarVolume, Storm, StormDetail } from "../api";
 import { archiveStep, selectedStorm } from "../stores";
 import {
   holdsFeature, keepHistory, lookupOf, nearestStorms, positionOf, selectionKey, stormClaiming, volumeOfStorm, withDetail,
   withStorm,
 } from "./stormSelection";
 import type { StormSelection } from "./stormSelection";
+import { editionOf, isReplaced } from "./volumeDecode";
 import type { Extent } from "./cellGeometry";
 
 /** The storms the flat map holds, for finding a seed's storm without a request; see StormManager. */
@@ -68,6 +69,17 @@ export function offerVolumes(listed: readonly RadarVolume[]): void {
   volumes = listed;
   const current = get(selectedStorm);
   if (current?.id && !current.volume) attachVolume(current);
+  // The one selected, or its cell's own, replaced at its path: the panel draws what is there now.
+  const replaced = (held: CellVolume | null | undefined) => {
+    const now = held && listed.find((volume) => volume.path === held.path);
+    return now && isReplaced(editionOf(held), now) ? now : null;
+  };
+  const volume = replaced(current?.volume);
+  if (volume) selectedStorm.update((selection) => selection && { ...selection, volume });
+  const ofCell = replaced(current?.cell?.volume);
+  if (ofCell) {
+    selectedStorm.update((selection) => (selection?.cell ? { ...selection, cell: { ...selection.cell, volume: ofCell } } : selection));
+  }
 }
 
 function attachVolume(selection: StormSelection) {

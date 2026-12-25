@@ -25,7 +25,7 @@
  */
 import { onDestroy, onMount, tick } from "svelte";
 import { _ } from "svelte-i18n";
-import { loadOpenedCutaway, PanelVelocity } from "../lib/cellCutaway";
+import { loadOpenedCutaway, PanelReplacement, PanelVelocity } from "../lib/cellCutaway";
 import type { Cutaway, VelocityHeader } from "../lib/cellCutaway";
 import { createRaymarcher, type Raymarcher } from "../lib/volumeRaymarch";
 import { repaints, showsVelocity } from "../lib/volumeVelocity";
@@ -95,7 +95,8 @@ let dragHeight = 0;
 
 const clamp = (value: number) => Math.min(highKm, Math.max(lowKm, value));
 
-function start(loaded: Cutaway): void {
+/** Draw this volume; `inPlace` keeps the slice at the height it stands at, for one replaced while open. */
+function start(loaded: Cutaway, inPlace = false): void {
   const made = createRaymarcher(canvas, loaded, $radarColormap);
   if (typeof made === "string") {
     failed = made;
@@ -104,6 +105,7 @@ function start(loaded: Cutaway): void {
   }
   // Coloured as chosen before its first frame: the assignment runs `repaint`.
   painted = null;
+  raymarcher?.release();
   raymarcher = made;
   if (velocities.known !== undefined) made.setVelocity(velocities.known);
 
@@ -113,7 +115,8 @@ function start(loaded: Cutaway): void {
   // shows the storm whole at one end and all but gone at the other.
   lowKm = Math.max(0.25, halfBox + loaded.centreKm[2] - loaded.halfKm[2]);
   highKm = Math.min(ceilingKm, halfBox + loaded.centreKm[2] + loaded.halfKm[2] + 0.5);
-  heightKm = still ? lowKm + (highKm - lowKm) * REST_AT : lowKm;
+  if (inPlace) heightKm = clamp(heightKm);
+  else heightKm = still ? lowKm + (highKm - lowKm) * REST_AT : lowKm;
 
   const reach = Math.max(loaded.halfKm[0], loaded.halfKm[1], 4);
   const distance = reach * 2.6;
@@ -276,11 +279,25 @@ function load(): void {
     });
 }
 
+const wind = () => wantsVelocity;
+/** The volume was replaced at its path: drawn in place, the slice where it was. */
+const replacement = new PanelReplacement(async (loaded, abort) => {
+  controller?.abort();
+  controller = abort;
+  velocities.forget();
+  velocity = undefined;
+  start(loaded, true);
+  cutaway = loaded;
+  await tick();
+}, (error, { path, tier }) => reportShown("cappi", error, { path, tier }));
+$: void replacement.follow(cutaway, volume, wind);
+
 const unsubscribeWake = onWake(() => {
   if (retryable) {
     load();
     return;
   }
+  void replacement.follow(cutaway, volume, wind);
   velocities.retry();
   if (cutaway && wantsVelocity) velocities.want(volume, cutaway, controller?.signal);
 });
@@ -293,6 +310,7 @@ onMount(() => {
 onDestroy(() => {
   unsubscribeWake();
   controller?.abort();
+  replacement.stop();
   velocities.forget();
   if (frame) cancelAnimationFrame(frame);
   raymarcher?.dispose();

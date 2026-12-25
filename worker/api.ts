@@ -102,7 +102,7 @@ export function volumeRedirect(request: Request, assetOrigin: string): Response 
   const target = new URL(assetOrigin);
   target.pathname = new URL(request.url).pathname;
   // Temporary: the domain may move to another environment's Worker, whose
-  // asset host is another one. The volumes themselves are immutable.
+  // asset host is another one.
   return Response.redirect(target.toString(), 302);
 }
 
