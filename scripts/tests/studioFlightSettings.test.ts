@@ -29,10 +29,11 @@ test("a first flight has no aircraft lights, and one switched to them keeps them
   assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, aircraftLights: true })).aircraftLights, true);
 });
 
-test("a first flight has no storm hazards, and one switched to them keeps them", () => {
-  assert.equal(DEFAULT_SETTINGS.stormHazards, false);
-  assert.equal(readSettings(JSON.stringify({ radarBeams: true })).stormHazards, false);
-  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, stormHazards: true })).stormHazards, true);
+test("a first flight has storms that act on it, and one kept before they were for everyone gets them once", () => {
+  assert.equal(DEFAULT_SETTINGS.stormHazards, true);
+  assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, stormHazards: false, version: 5 })).stormHazards, true);
+  // Switched off since, they stay off.
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, stormHazards: false })).stormHazards, false);
 });
 
 test("a first flight has dry ground, and one switched to wet ground keeps it", () => {
