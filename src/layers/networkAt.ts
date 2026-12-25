@@ -20,8 +20,13 @@ export function insideRings(rings: number[][][], [x, y]: number[]): boolean {
   let winding = 0;
   for (const ring of rings) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-      const [x1, y1] = ring[j];
-      const [x2, y2] = ring[i];
+      // Read by index, and the few edges at the point's height first: a settled pan walks two million
+      // edges, and `const [x1, y1] = ring[j]` alone made Chromium take 17 times as long over them.
+      const y1 = ring[j][1];
+      const y2 = ring[i][1];
+      if ((y1 <= y) === (y2 <= y)) continue;
+      const x1 = ring[j][0];
+      const x2 = ring[i][0];
       const side = (x2 - x1) * (y - y1) - (x - x1) * (y2 - y1);
       if (y1 <= y && y2 > y && side > 0) winding += 1;
       else if (y1 > y && y2 <= y && side < 0) winding -= 1;

@@ -281,6 +281,19 @@ test("a ring wound the other way is a hole, under the nonzero rule", () => {
   assert.equal(insideRings([outer, hole], [12, 5]), false);
 });
 
+test("a point on a corner, a level edge or a ring's lowest and highest line is in or out as it always was", () => {
+  // A step: level edges at 0, 4 and 10, and corners the point's own height passes through.
+  const step = [[0, 0], [10, 0], [10, 4], [6, 4], [6, 10], [0, 10]];
+  const inside = (x: number, y: number) => insideRings([step], [x, y]);
+  // The lowest line and the left edge belong to a ring, the highest and the right one do not.
+  assert.deepEqual([inside(5, 0), inside(0, 5), inside(5, 10), inside(6, 5), inside(10, 2)], [true, true, false, false, false]);
+  assert.deepEqual([inside(0, 0), inside(3, 4), inside(8, 4), inside(6, 4), inside(8, 3.999)], [true, true, false, false, true]);
+  assert.deepEqual([inside(-1, 4), inside(11, 0), inside(11, 4), inside(-1, 10)], [false, false, false, false]);
+  for (const [x, y] of [[NaN, 5], [5, NaN], [Infinity, 5], [5, Infinity], [5, -Infinity]]) assert.equal(inside(x, y), false, `${x}, ${y}`);
+  assert.equal(insideRings([], [5, 5]), false);
+  assert.equal(insideRings([[]], [5, 5]), false);
+});
+
 test("a network's nowcast covers its own ground, and none of another's", () => {
   const paris = fromLonLat([2.35, 48.86]);
   const warsaw = fromLonLat([21.01, 52.23]);
