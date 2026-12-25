@@ -43,8 +43,8 @@ export interface FlightSettings {
   realWind: boolean;
   /**
    * Sundogs left and right of a low sun, where the satellite sees an even
-   * veil of ice round it. A trial; nothing without `satelliteClouds`, whose
-   * veil they are drawn in.
+   * veil of ice round it. Nothing without `satelliteClouds`, whose veil
+   * they are drawn in.
    */
   sundogs: boolean;
   /**
@@ -146,7 +146,7 @@ export const framesMost = (settings: Pick<FlightSettings, "frameLimit">): number
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, stormScale: true, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
-  realNight: false, realWind: false, sundogs: false, aircraftLights: false, stormHazards: false,
+  realNight: false, realWind: false, sundogs: true, aircraftLights: false, stormHazards: false,
   wetGround: false, aurora: false, sunRays: true, eyeAdapts: false, anvilPouches: false,
   puffShadows: false, cloudWisps: false, stormAnatomy: false,
   // A third of the way from 45 to 90 degrees is the 60 a flight has always had.
@@ -162,7 +162,7 @@ export const SETTINGS_KEY = "meteoairSettings";
  * kept before then is dropped once, for the new choice.
  */
 export const SETTINGS_VERSION = 6;
-const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4, sunRays: 6 };
+const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = { cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4, sunRays: 6, sundogs: 6 };
 
 /** The settings as they are kept, with their version. */
 export function keptSettings(settings: FlightSettings): string {
