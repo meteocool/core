@@ -1,7 +1,7 @@
 import { crc32, deflateSync } from "node:zlib";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { Page, Route, WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type Route, type WebSocketRoute } from "@playwright/test";
 
 /**
  * The UI tests' backend: answers recorded once (`npm run test:ui:record`,
@@ -176,7 +176,7 @@ export function fulfilBlankTile(route: Route, url: URL): Promise<void> {
  * silence never reads as a dead line.
  */
 export async function quietLightningSocket(page: Page): Promise<void> {
-  const line = { open: new Set<WebSocketRoute>(), cut: false, opened: 0, closed: 0 };
+  const line = { open: new Set<WebSocketRoute>(), joined: new Set<WebSocketRoute>(), cut: false, opened: 0, closed: 0 };
   lines.set(page, line);
   await page.routeWebSocket(/\/socket\.io\//, (ws) => {
     // A cut line refuses every attempt to reconnect, as a backend that is gone does.
@@ -188,6 +188,7 @@ export async function quietLightningSocket(page: Page): Promise<void> {
     line.open.add(ws);
     ws.onClose(() => {
       line.open.delete(ws);
+      line.joined.delete(ws);
       line.closed += 1;
     });
     const open = { sid: "ui-test", upgrades: [], pingInterval: 3_600_000, pingTimeout: 3_600_000, maxPayload: 1_000_000 };
@@ -196,18 +197,25 @@ export async function quietLightningSocket(page: Page): Promise<void> {
       if (typeof message !== "string" || !message.startsWith("40")) return;
       const namespace = /^40(\/[^,]*),/.exec(message)?.[1];
       ws.send(`40${namespace ? `${namespace},` : ""}${JSON.stringify({ sid: "ui-test-ns" })}`);
+      line.joined.add(ws);
     });
   });
 }
 
 /** Each page's stand-in line: the sockets open on it, and whether it has been cut. */
-const lines = new WeakMap<Page, { open: Set<WebSocketRoute>; cut: boolean; opened: number; closed: number }>();
+const lines = new WeakMap<Page, { open: Set<WebSocketRoute>; joined: Set<WebSocketRoute>; cut: boolean; opened: number; closed: number }>();
 
 /** Snapshot of the stand-in socket's open/close lifecycle on `page`. */
 export function socketActivity(page: Page): { open: number; opened: number; closed: number } {
   const line = lines.get(page);
   if (!line) throw new Error("The page has no stand-in socket.");
   return { open: line.open.size, opened: line.opened, closed: line.closed };
+}
+
+/** Send the page an event of the live feed, as the backend's `/radar` namespace does, once the page listens. */
+export async function liveEvent(page: Page, name: string, data: unknown): Promise<void> {
+  await expect.poll(() => lines.get(page)?.joined.size).toBeGreaterThan(0);
+  for (const ws of lines.get(page)!.joined) ws.send(`42/radar,${JSON.stringify([name, data])}`);
 }
 
 /** Cut the page's socket and refuse it from now on, as an outage would. */

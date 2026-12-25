@@ -80,8 +80,9 @@ A run never reaches a backend. `test.ts` gives every spec a page that:
 - draws every map tile blank: radar, value tiles and the basemap; a value
   tile is a 512-pixel greyscale PNG of zeros, which decodes as a real one does;
 - connects the socket to a stand-in that confirms the namespace asked for
-  and stays quiet; `cutSocket` (`offline.ts`) cuts it and refuses it from
-  then on, for what the map does without it;
+  and stays quiet; `liveEvent` (`offline.ts`) sends the page an event over
+  it, and `cutSocket` cuts it and refuses it from then on, for what the map
+  does without it;
 - starts its clock at `fixtures/recording.json`'s `recordedAt` and lets it
   run on, so "now", the live frame and "3–8 min ago" are the recording's;
 - refuses anything else that would leave the machine, and fails the test

@@ -85,7 +85,7 @@ import type { ClientToServerEvents, ServerToClientEvents } from "./api/events";
 import { cleanupUIConstants, initUIConstants, setSolidGlassWhileMoving } from "./layers/ui";
 import { watchForSlowDevice } from "./lib/slowDevice";
 import makeLightningLayer, { setStrikeClock } from "./layers/lightning";
-import StrikeManager, { LIVE_STRIKE_BATCH_MS } from "./lib/StrikeManager";
+import StrikeManager, { LIVE_STRIKE_BATCH_MS, MAX_STRIKES } from "./lib/StrikeManager";
 import { coalesce } from "./lib/coalesce";
 import MesoCycloneManager from "./lib/MesoCycloneManager";
 import StormManager from "./lib/StormManager";
@@ -685,7 +685,7 @@ if (!screenshot) initStatusFeed();
 onDestroy(cleanupStatusFeed);
 radarSocketIO.on("status", () => whenVisible("status", () => void refreshStatus()));
 
-const strikemgr = new StrikeManager(1000, lightningSource);
+const strikemgr = new StrikeManager(MAX_STRIKES, lightningSource);
 
 const [mesocycloneSource, mesocycloneLayer] = makeMesocycloneLayer();
 const mesocyclonemgr = new MesoCycloneManager(100, mesocycloneSource);
@@ -1749,7 +1749,8 @@ async function reloadLightning() {
   }
   const strikes = await fetchLightningCache(nb).catch(() => null);
   if (!strikes || get(archiveWindow)) return;
-  strikemgr.clearAll();
+  // Added to those here, which are the last half hour's: the cache is only the newest thousand.
+  strikemgr.fadeStrikes();
   strikemgr.addStrikes(strikes.map((strike) => ({ lon: strike.lon, lat: strike.lat, time: Math.round(strike.time) })));
 }
 

@@ -1,5 +1,4 @@
 import VectorSource from "ol/source/Vector";
-import { Cluster } from "ol/source.js";
 import type { FeatureLike } from "ol/Feature";
 import VectorLayer from "ol/layer/Vector";
 import Style from "ol/style/Style";
@@ -13,6 +12,7 @@ import { blitzortungAttribution, imprintAttribution } from "./attributions";
 import { tileBaseUrl } from "../urls";
 import { LightningColors } from "../colormaps";
 import { TIME_KEY } from "../lib/StrikeManagerV2";
+import StrikeCluster from "./strikeCluster";
 import StrikeSource from "./strikeSource";
 
 const styleCache = {};
@@ -103,9 +103,8 @@ export default function makeLightningLayer(): [StrikeSource, VectorLayer<VectorS
   const ss = new StrikeSource({
     features: [],
   });
-  const clusters = new Cluster({
+  const clusters = new StrikeCluster(ss, {
     distance: 8,
-    source: ss,
     attributions: [blitzortungAttribution, imprintAttribution],
   });
   return [ss, new VectorLayer({

@@ -92,6 +92,8 @@ import {
 } from "../lib/cloudHistory";
 import type { Place, Quarter, ScanFinds } from "../lib/cloudHistory";
 import { networkAt } from "../layers/networkAt";
+import { onSeenChange, STRIKE_AGE_MS, strikesRound, strikesWithin } from "../layers/strikeSource";
+import { groundInView } from "../lib/groundInView";
 import { defaultPeel } from "../lib/peel";
 import { handOver, ScanListing } from "../lib/volumeHandover";
 import { cloudMotion, columnDepth, driftKm } from "../lib/cloudMotion";
@@ -117,6 +119,7 @@ import type {
   CellCurrent, CellTrack, CellTrackProperties, CellVolume, CurrentVolumes, RadarFrame, RadarVolume,
 } from "../api";
 import type { CloudsTime, MapView } from "../stores";
+import type Feature from "ol/Feature";
 import type VectorSource from "ol/source/Vector";
 
 /**
@@ -1055,6 +1058,9 @@ export default class Cells3DCapability extends Capability {
   /** The pending strike update, if one is waiting; see `scheduleStrikes`. */
   private strikeTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /** The state of the strike buffer (its revision) that is on the map, and when it was put there. */
+  private strikesDrawn = { revision: -1, at: 0 };
+
 
   /**
    * Whether the map is in Studio (lib/studio): its section planes cut every
@@ -1529,6 +1535,7 @@ export default class Cells3DCapability extends Capability {
       // open3d.ts.
       gl.on("movestart", (event) => {
         if (event.originalEvent) moved3D();
+        this.catchUpStrikes();
       });
       gl.on("moveend", () => {
         // A scene moves the camera every frame: acted on now and then, and once it stops.
@@ -3994,7 +4001,7 @@ export default class Cells3DCapability extends Capability {
     const support = this.flightSupport;
     if (!support) return [];
     const found: Array<{ lon: number; lat: number; at: number }> = [];
-    for (const strike of this.strikes?.getFeatures() ?? []) {
+    for (const strike of this.strikes ? strikesRound(this.strikes, lon, lat, km) : []) {
       const at = Number(strike.getId());
       if (!Number.isFinite(at) || at < since) continue;
       const coordinates = (strike.getGeometry() as Point | undefined)?.getCoordinates();
@@ -4024,7 +4031,7 @@ export default class Cells3DCapability extends Capability {
     if (!support) return null;
     let newest: number | null = null;
     const since = Date.now() - 60_000;
-    for (const strike of this.strikes?.getFeatures() ?? []) {
+    for (const strike of this.strikes ? strikesRound(this.strikes, lon, lat, km) : []) {
       const at = Number(strike.getId());
       if (!Number.isFinite(at) || at < since || (newest !== null && at <= newest)) continue;
       const coordinates = (strike.getGeometry() as Point | undefined)?.getCoordinates();
@@ -4060,8 +4067,34 @@ export default class Cells3DCapability extends Capability {
    */
   setStrikeSource(source: VectorSource): void {
     this.strikes = source;
-    source.on("change", () => this.scheduleStrikes());
+    onSeenChange(source, (some) => this.showsAny(some), () => this.scheduleStrikes());
     this.ensureStrikes();
+  }
+
+  /**
+   * Whether any of these strikes can be on screen. Where the ground in view
+   * is not certain (`groundInView`), and in a flight, whose camera moves every
+   * frame, any strike may be. One just past its time still counts, to be
+   * taken off.
+   */
+  private showsAny(some: Feature[]): boolean {
+    if (!this.shown || !this.gl || some.length === 0) return false;
+    const ground = this.flight ? null : groundInView(this.gl, VERTICAL_SCALE);
+    if (!ground) return true;
+    const since = Date.now() - STRIKE_MINUTES * 60_000 - 4 * STRIKE_AGE_MS;
+    return strikesWithin(some.filter((strike) => Number(strike.getId()) >= since), ground);
+  }
+
+  /**
+   * The camera is setting off: put the strikes on the map that were off
+   * screen when they came, before it gets to them. Until it has settled,
+   * every strike counts as on screen.
+   */
+  private catchUpStrikes(): void {
+    if (!this.shown || this.past || this.strikeTimer !== null) return;
+    if (this.strikes?.getRevision() === this.strikesDrawn.revision) return;
+    if (Date.now() - this.strikesDrawn.at >= STRIKE_REDRAW_MS) this.ensureStrikes();
+    else this.scheduleStrikes();
   }
 
   /**
@@ -4089,8 +4122,8 @@ export default class Cells3DCapability extends Capability {
   /**
    * Redraw the strikes soon, once, however many arrive meanwhile.
    *
-   * The buffer fires `change` for every strike, and each redraw re-serialises
-   * the whole buffer for MapLibre's worker and raymarches every storm again.
+   * Each redraw re-serialises the whole buffer for MapLibre's worker and
+   * raymarches every storm again, so only for strikes in view (`showsAny`).
    * A squall line sends several a second; once a second is plenty for a
    * recent-activity glow. Nothing at all while hidden; `attach` redraws.
    */
@@ -4969,6 +5002,7 @@ export default class Cells3DCapability extends Capability {
   private ensureStrikes(): void {
     const gl = this.gl;
     if (!gl || !this.styleReady || !this.strikes) return;
+    this.strikesDrawn = { revision: this.strikes.getRevision(), at: Date.now() };
 
     const cutoff = Date.now() - STRIKE_MINUTES * 60_000;
     const features = this.strikes.getFeatures().flatMap((strike) => {

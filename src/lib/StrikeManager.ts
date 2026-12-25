@@ -16,6 +16,14 @@ export interface Strike {
 export const LIVE_STRIKE_BATCH_MS = 500;
 
 /**
+ * How many strikes are kept, of the whole world's: the half hour they stay
+ * for, at eleven a second, four times the pace of a December day. About 3 KB
+ * of memory each.
+ * shortcut: past that rate the oldest go early, here as elsewhere; keep them by region then.
+ */
+export const MAX_STRIKES = 20_000;
+
+/**
  * The strike layer used by the radar capability: a ring buffer of features,
  * keyed by the strike time that is also their feature id.
  */
