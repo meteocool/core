@@ -10,7 +10,7 @@ import { decodeSweep, readBin, SweepGone } from "./sweep";
 import type { BinReading, Sweep } from "./sweep";
 import { binAt, fromSite, reachM, stormRelative } from "./sweepGeometry";
 import type { BinAt, SweepGeometry } from "./sweepGeometry";
-import { aheadOf, listedFor, lowestOnly, offeredQuantities, QUANTITIES, sameMode, settledMode, sweepAt, tiltNear } from "./siteSweeps";
+import { aheadOf, briefHolds, listedFor, lowestOnly, offeredQuantities, QUANTITIES, sameMode, settledMode, sweepAt, tiltNear } from "./siteSweeps";
 import type { ListedScan, ListedSite, OfferedTilt, SiteMode, SiteSweepView } from "./siteSweeps";
 import { beamHeightKm, radarSite } from "./radarSites";
 import { timedFetch } from "./timedFetch";
@@ -65,6 +65,10 @@ export default class SiteSweepManager {
   private readonly sweeps = new Map<string, Promise<Sweep>>();
   /** The open site as `/sweeps?site=` last answered, newer than the viewport's listing. */
   private openSite: ListedSite | null = null;
+  /** The open site's own listing is not in: `openSite` is the marks' (`brief`), or none. */
+  private brief = false;
+  /** The site whose own listing `redraw` is waiting for. */
+  private asking: string | null = null;
   private shown: { scan: ListedScan; sweep: Sweep } | null = null;
   /** The open site's last sweep drawn, kept through a step with none: how far it reaches. */
   private reach: { geometry: SweepGeometry; groundM: number } | null = null;
@@ -96,7 +100,7 @@ export default class SiteSweepManager {
     this.viewport = bbox;
     if (!get(siteMarksVisible)) return;
     const at = get(archiveStep);
-    const answer = await fetchSweeps({ bbox, at }, bar).catch(() => null);
+    const answer = await fetchSweeps({ bbox, at, brief: true }, bar).catch(() => null);
     if (!answer || this.viewport !== bbox || get(archiveStep) !== at) return;
     const sites = (answer.sites ?? []) as ListedSite[];
     // The open site stays listed while the reader pans away from it.
@@ -174,6 +178,8 @@ export default class SiteSweepManager {
     this.marks.setOpen(mode?.site ?? null);
     if (!mode) {
       this.openSite = null;
+      this.brief = false;
+      this.asking = null;
       this.shown = null;
       this.reach = null;
       this.sweeps.clear();
@@ -187,9 +193,9 @@ export default class SiteSweepManager {
     }
     if (this.openSite?.site !== mode.site) {
       this.openSite = this.marks.site(mode.site) ?? null;
+      this.brief = true;
       this.reach = null;
       this.sweeps.clear();
-      await this.refreshOpenSite(mode.site);
     }
     await this.redraw();
   }
@@ -198,46 +204,91 @@ export default class SiteSweepManager {
     const at = get(archiveStep);
     const answer = await fetchSweeps({ site: code, at }, quietly).catch(() => null);
     const site = (answer?.sites ?? []).find((listed) => listed.site === code) as ListedSite | undefined;
-    if (site && get(siteMode)?.site === code && get(archiveStep) === at) this.openSite = site;
+    if (site && get(siteMode)?.site === code && get(archiveStep) === at) {
+      this.openSite = site;
+      this.brief = false;
+    }
   }
 
   /** The open radar listed for the step a window shows, or for now, and drawn. */
   private async relist() {
     const mode = get(siteMode);
     if (!mode) return;
+    if (this.brief) this.clearUnknown();
     await this.refreshOpenSite(mode.site);
     await this.redraw();
   }
 
-  /** Draw what the step on screen should show of the open site, fetching it if need be. */
-  private async redraw() {
-    const mode = get(siteMode);
-    const site = this.openSite;
-    if (!mode || !site) return;
-    // What the listing cannot draw any more, or never could, as it can.
-    const settled = settledMode(site, mode);
-    if (!sameMode(settled, mode)) {
-      siteMode.set(settled);
-      return;
-    }
-    const generation = ++this.generation;
-    const tilts = listedFor(site, mode.quantity);
-    const tilt = tiltNear(tilts, mode.elevation);
+  /** The open site's sweep for the step on screen, as the listing in hand has it. */
+  private pick(site: ListedSite, mode: SiteMode) {
+    const tilt = tiltNear(listedFor(site, mode.quantity), mode.elevation);
     const step = get(capTimeIndicator);
     const newest = get(capLatestObservation);
     // A window's last step is not live: its sweeps are those scanned by then.
     const live = !get(archiveWindow) && (step === 0 || step === newest);
     const scan = tilt ? sweepAt(tilt.scans, step, live) : null;
+    return { tilt, scan, unknown: this.brief && !briefHolds(mode, tilt, scan) };
+  }
+
+  /**
+   * While the open radar's own listing is asked for, no sweep stays on the
+   * map, or lands there, but the one the marks' listing says is the step's.
+   */
+  private clearUnknown() {
+    const mode = get(siteMode);
+    if (!mode) return;
+    this.generation++;
+    const { scan, unknown } = this.openSite ? this.pick(this.openSite, mode) : { scan: null, unknown: true };
+    if (this.shown && !unknown && this.shown.scan.path === scan?.path) {
+      // Velocity and SRV are the one sweep, drawn differently.
+      this.motionChanged();
+      return;
+    }
+    this.showNothing();
+    this.rings.clear();
+    siteSweepView.update((view) => view && {
+      ...view, status: "loading", startedAt: null, scannedAt: null, nyquist: null, dealiased: null, dealiaser: null, sourceQuantity: null,
+    });
+  }
+
+  /**
+   * Draw what the step on screen should show of the open site, fetching it if
+   * need be: its own listing first. Where that cannot be had, what the marks'
+   * can draw, and it is asked for again on the next step or choice.
+   */
+  private async redraw() {
+    if (this.brief) {
+      const code = get(siteMode)?.site;
+      if (!code) return;
+      this.clearUnknown();
+      if (this.asking === code) return;
+      this.asking = code;
+      await this.refreshOpenSite(code);
+      if (this.asking === code) this.asking = null;
+      if (get(siteMode)?.site !== code) return;
+    }
+    const mode = get(siteMode);
+    const site = this.openSite;
+    if (!mode || !site) return;
+    // What the listing cannot draw any more, or never could, as it can.
+    const settled = this.brief ? mode : settledMode(site, mode);
+    if (!sameMode(settled, mode)) {
+      siteMode.set(settled);
+      return;
+    }
+    const generation = ++this.generation;
+    const { tilt, scan, unknown } = this.pick(site, mode);
     const view = {
       site,
+      brief: this.brief,
       tilts: this.offered(site, mode),
       quantities: offeredQuantities(site, mode),
     };
     this.layer.setAttribution(this.credit(site.network));
-    if (!scan) {
+    if (!scan || unknown) {
       this.showNothing();
       this.rings.clear();
-      siteSweepView.set({ ...view, ...this.motion(), status: "none", startedAt: null, scannedAt: null, nyquist: null, dealiased: null, dealiaser: null, sourceQuantity: null });
+      siteSweepView.set({ ...view, ...this.motion(), status: unknown ? "failed" : "none", startedAt: null, scannedAt: null, nyquist: null, dealiased: null, dealiaser: null, sourceQuantity: null });
       return;
     }
     if (this.shown?.scan.path !== scan.path) {

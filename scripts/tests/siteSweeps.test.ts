@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  aheadOf, describeReading, legendPosition, legendValue, LONGEST_AGE_S, MAX_AGE_S, maxAgeS, offeredQuantities, settledMode, stepsWithSweep, sweepAt,
+  aheadOf, briefHolds, describeReading, legendPosition, legendValue, LONGEST_AGE_S, MAX_AGE_S, maxAgeS, offeredQuantities, settledMode, stepsWithSweep, sweepAt,
   SWEEP_LEGENDS, sweepLegendTicks, tiltNear, velocityTicks, withQuantity, withTilt,
 } from "../../src/lib/siteSweeps.ts";
 import type { ListedSite, SiteMode } from "../../src/lib/siteSweeps.ts";
@@ -51,6 +51,16 @@ test("no tilt's sweep is shown for longer than half an hour, however seldom it i
 
 test("a sweep listed twice under one minute does not shorten a tilt's cycle", () => {
   assert.equal(maxAgeS([at(0), at(0), at(15), at(15), at(30), at(30)]), 1800);
+});
+
+test("the marks' listing draws the lowest tilt's newest sweep, and nothing it cannot know", () => {
+  const mode = (elevation: number): SiteMode => ({ site: "deasb", quantity: "reflectivity", elevation });
+  const lowest = { elevation_deg: 0.5, scans: [at(15)] };
+  assert.equal(briefHolds(mode(0.5), lowest, lowest.scans[0]), true);
+  assert.equal(briefHolds(mode(0), lowest, lowest.scans[0]), true, "a link with no tilt says 0 for the lowest");
+  assert.equal(briefHolds(mode(2.5), lowest, lowest.scans[0]), false, "a higher tilt is not the lowest");
+  assert.equal(briefHolds(mode(0.5), lowest, null), false, "an earlier step's sweep is not listed, which is not to say there is none");
+  assert.equal(briefHolds(mode(0.5), null, null), false);
 });
 
 test("shear is not offered at a tilt 0.2 degrees from the one it is listed for", () => {

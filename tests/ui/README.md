@@ -45,7 +45,8 @@ A run never reaches a backend. `test.ts` gives every spec a page that:
   with no history (`storms.ts`). A KONRAD3D cell is rare in a recording, so
   the specs about one serve a pair kept from 2026-10-11
   (`fixtures/konrad3d/tracks.json`), moved onto the recording's clock;
-- answers `/sweeps` from every view's listing, merged (`record.ts`), with
+- answers `/sweeps` from every view's listing, merged (`record.ts`), cut to
+  each lowest tilt's newest sweep for `brief=true` (`briefSweeps`), with
   each site's `rhohv`, `zdr`, `shear` and `divergence` made where the
   backend had none that day (`sweepsThen` in `pinned.ts`); the objects
   themselves are Borkum's real ones (`fixtures/sweeps`). And it answers

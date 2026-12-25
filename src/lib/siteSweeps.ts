@@ -192,6 +192,16 @@ export function settledMode(site: ListedSite, mode: SiteMode): SiteMode {
   return mode;
 }
 
+/**
+ * Whether a tilt and its scan, picked from a listing asked for with `brief`,
+ * are what the radar's own listing would have picked. The brief one has the
+ * lowest tilt and its newest sweep alone: it cannot say there is no sweep,
+ * and at a higher tilt it would draw the wrong one.
+ */
+export const briefHolds = (mode: SiteMode, tilt: ListedTilt | null, scan: ListedScan | null): boolean => (
+  !!tilt && !!scan && mode.elevation <= tilt.elevation_deg + SAME_TILT_DEG
+);
+
 /** Whether two modes are the same. */
 export const sameMode = (a: SiteMode | null, b: SiteMode | null): boolean => (
   a === b || (!!a && !!b && a.site === b.site && a.quantity === b.quantity && a.elevation === b.elevation && a.returnTo === b.returnTo)
@@ -305,6 +315,8 @@ export interface OfferedTilt {
 /** What site mode is showing, for the tray. */
 export interface SiteSweepView {
   site: ListedSite;
+  /** The radar's own listing could not be had: `site` is the marks', which does not say which steps have a sweep. */
+  brief?: boolean;
   tilts: OfferedTilt[];
   /** What the tray offers of the site, in order (`offeredQuantities`). */
   quantities: Quantity[];

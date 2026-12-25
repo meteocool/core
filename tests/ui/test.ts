@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { expect, test as base, type Page } from "@playwright/test";
 import { answerStorms, recordedStorms } from "./storms";
 import {
-  fixtureFile, fulfilBlankTile, isApi, isLocal, isStormGroups, isTile, quietLightningSocket, readRecording,
+  briefSweeps, fixtureFile, fulfilBlankTile, isApi, isLocal, isStormGroups, isTile, quietLightningSocket, readRecording,
   recordedBody, type RecordedResponse,
 } from "./offline";
 import { standInBoard } from "./board";
@@ -94,6 +94,9 @@ async function offline(page: Page, unrecorded: string[]): Promise<void> {
         return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
       }
       const answer = JSON.parse(readFileSync(file, "utf8")) as RecordedResponse;
+      if (url.pathname === "/sweeps" && url.searchParams.get("brief") === "true") {
+        return route.fulfill({ json: briefSweeps(answer.json as Record<string, any>) });
+      }
       return route.fulfill({
         status: answer.status,
         contentType: answer.contentType,

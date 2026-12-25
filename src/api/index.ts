@@ -910,16 +910,19 @@ export function volumesQuery(
  *
  * One request for every site in view, as the volumes are; a sweep itself is
  * fetched from the bucket by its `path`. With `at` (unix seconds), as they
- * were listed then: a past window's step. `optional`: a backend from before
+ * were listed then: a past window's step. `brief`: each quantity's lowest
+ * tilt and newest sweep alone, a fortieth of the answer, for the marks; a
+ * backend that does not know it answers in full. `optional`: a backend from before
  * site sweeps answers 404, which is a map with no radar marks on it.
  */
 export function fetchSweeps(
-  where: { bbox?: [number, number, number, number]; site?: string; at?: number | null },
+  where: { bbox?: [number, number, number, number]; site?: string; at?: number | null; brief?: boolean },
   nanobar?: Progress,
 ) {
-  const query: { bbox?: string; site?: string; at?: string } = atQuery(where.at);
+  const query: { bbox?: string; site?: string; at?: string; brief?: boolean } = atQuery(where.at);
   if (where.bbox) query.bbox = where.bbox.map((value) => value.toFixed(3)).join(",");
   if (where.site) query.site = where.site;
+  if (where.brief) query.brief = true;
   return request(nanobar, "/sweeps", () => dataClient.GET("/sweeps", { params: { query } }), { optional: true });
 }
 

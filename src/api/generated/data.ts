@@ -3039,6 +3039,8 @@ export interface operations {
                 site?: string | null;
                 /** @description The time to answer for, UTC: the sites and tilts as they were listed then, each tilt's newest sweeps scanned at or before it. Defaults to now. An answer for a time over an hour ago never changes, and is cached for good */
                 at?: string | null;
+                /** @description List of each quantity only its lowest tilt, with that tilt's newest sweep alone: enough to mark the sites in view and to draw the first sweep of one. Ask for that `site` without it for its other tilts and earlier sweeps */
+                brief?: boolean;
             };
             header?: never;
             path?: never;

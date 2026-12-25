@@ -37,7 +37,7 @@ export async function radarsWithSweeps(codes: readonly string[]): Promise<Set<st
     Math.min(...sites.map((s) => s.lon)) - pad, Math.min(...sites.map((s) => s.lat)) - pad,
     Math.max(...sites.map((s) => s.lon)) + pad, Math.max(...sites.map((s) => s.lat)) + pad,
   ];
-  const answer = await fetchSweeps({ bbox, at: get(archiveStep) }).catch(() => null);
+  const answer = await fetchSweeps({ bbox, at: get(archiveStep), brief: true }).catch(() => null);
   return new Set((answer?.sites ?? []).map((site) => site.site));
 }
 

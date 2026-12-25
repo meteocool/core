@@ -376,6 +376,54 @@ test.describe("with the radars' marks on", () => {
     await expect(page.locator(".site-reading .where")).toHaveText(/° · \d+\.\d km · beam \d+\.\d km$/, { timeout: 10_000 });
   });
 
+  test("a radar whose own listing cannot be had draws its mark's sweep, says so of the steps it cannot, and is asked for again", async ({ page }) => {
+    await noGeocoder(page);
+    await page.route("**/meteoradar/sweeps/**", (route) => route.fulfill({
+      status: 200, contentType: "application/octet-stream", body: sweepScannedAs(new URL(route.request().url()).pathname),
+    }));
+    let offline = true;
+    let held: Promise<void> | null = null;
+    const views: boolean[] = [];
+    await page.route(/\/sweeps\?/, async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (query.has("site")) await held;
+      if (query.has("bbox")) views.push(query.get("brief") === "true");
+      return query.has("site") && offline ? route.abort("connectionreset") : route.fallback();
+    });
+    await openRadar(page, EMDEN);
+    await expect.poll(() => markOf(page, "deasb"), { timeout: 20_000 }).not.toBeNull();
+    expect(views).not.toEqual([]);
+    expect(views, "the marks ask for no more than they need").not.toContain(false);
+    const at = (await markOf(page, "deasb"))!;
+    await page.mouse.click(at.x, at.y);
+    const tray = page.getByRole("group", { name: "Borkum radar" });
+    await settled(tray);
+    await expect(productPill(page)).toHaveAttribute("title", /^Scanned /, { timeout: 15_000 });
+
+    // A step back is not said to have no sweep, nor hatched: only not to be had.
+    await expect(page.locator(".timeslider rect.no-sweep")).toHaveCount(0);
+    await expect.poll(() => compositeGrey(page), "the live sweep is on the map").toBe(true);
+    let answer = () => {};
+    held = new Promise((resolve) => { answer = resolve; });
+    await timeline(page).focus();
+    await page.keyboard.press("ArrowLeft");
+    // Nor does the live sweep stay under it while the listing is asked for again.
+    await expect.poll(() => compositeGrey(page), "no sweep is on the map").toBe(false);
+    await expect(productPill(page)).not.toHaveAttribute("title", /^Scanned /);
+    answer();
+    const failed = onPhone(page)
+      ? tray.getByRole("button", { name: "Couldn't load this sweep", exact: true })
+      : tray.getByText("Couldn't load this sweep", { exact: true });
+    await expect(failed).toBeVisible();
+
+    // The connection back, the next step asks again.
+    offline = false;
+    await page.keyboard.press("ArrowLeft");
+    await expect(failed).toBeHidden();
+    await expect(tray.getByRole("combobox", { name: "Tilt" }).locator("option")).toHaveCount(6);
+    await expect(productPill(page)).toHaveAttribute("title", /^Scanned /);
+  });
+
   /**
    * The quantities a dual-polarisation radar adds, each from its own real
    * object of Borkum's lowest tilt (fixtures/sweeps), whatever the listing

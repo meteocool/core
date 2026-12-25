@@ -81,6 +81,13 @@ export function fixtureFile(method: string, url: URL): string {
   return path.join(API_DIR, `${name}.json`);
 }
 
+/** A recorded `/sweeps` answer as the backend gives it to `brief=true`: each quantity's lowest tilt and newest sweep alone. */
+export const briefSweeps = (listing: Record<string, any>) => ({
+  sites: listing.sites.map((site: Record<string, any>) => Object.fromEntries(Object.entries(site).map(([key, value]) => (
+    [key, Array.isArray(value) ? value.slice(0, 1).map((tilt) => ({ ...tilt, scans: tilt.scans.slice(0, 1) })) : value]
+  )))),
+});
+
 export function readRecording(): Recording {
   if (!existsSync(RECORDING)) {
     throw new Error("No UI test recording: run `npm run test:ui:record` (see tests/ui/README.md).");

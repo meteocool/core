@@ -360,7 +360,7 @@ $: noForecast = anyForecastMissing === 1;
  * past window too, whose radar is listed for each step as it was then: the
  * sweeps up to the step on screen, which say nothing of the steps after it.
  */
-$: sweepSteps = !past && $siteMode && $siteSweepView?.site.site === $siteMode.site
+$: sweepSteps = !past && $siteMode && $siteSweepView?.site.site === $siteMode.site && !$siteSweepView.brief
   ? nonEmpty(stepsWithSweep(
     tiltNear(listedFor($siteSweepView.site, $siteMode.quantity), $siteMode.elevation)?.scans ?? [],
     steps.map((step) => step.t),

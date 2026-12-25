@@ -83,7 +83,9 @@ async function visit(browser: Browser, baseURL: string | undefined, device: (typ
     const url = new URL(route.request().url());
     if (isTile(url)) return fulfilBlankTile(route, url);
     if (!isApi(url) || !ofThePast(url)) return route.continue();
-    const response = await route.fetch();
+    // The marks ask for a brief listing, which the tests cut from the whole one (`briefSweeps`).
+    url.searchParams.delete("brief");
+    const response = await route.fetch({ url: url.href });
     const contentType = response.headers()["content-type"] ?? "application/json";
     const body = await response.text();
     const answer: RecordedResponse = { status: response.status(), contentType };
