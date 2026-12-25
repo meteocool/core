@@ -48,6 +48,8 @@ import type { Ink } from "../lib/rvp6";
  * animation frame while nothing else happens (`setUpcoming`), so a step of
  * playback uploads nothing. Playing, each step fades from the frame before in
  * value, before the palette: a cell moves through the intensities between.
+ * Only this canvas changes while it does, so it is drawn on its own each
+ * animation frame (`fadeOn`), not the whole map with it.
  *
  * A hand on the timeline moves through frames faster than any of that: a
  * frame not yet whole is then shown at once from its coarse preview where
@@ -107,7 +109,7 @@ import type { Ink } from "../lib/rvp6";
  * the whole of the player's 450 ms a frame, so the picture is always on its
  * way from one frame to the next rather than resting on each. The layer
  * redraws every animation frame while it fades, so while playing it draws
- * continuously. 0 cuts.
+ * continuously; the rest of the map does not. 0 cuts.
  */
 export const CROSSFADE_MS = 450;
 
@@ -439,6 +441,11 @@ export class RadarSlot implements RadarDrawing {
   }
 }
 
+/** Zoomed or panned right now: the ground in view is not what any frame was loaded for. */
+function moving({ viewHints }: FrameState): boolean {
+  return Boolean(viewHints[ViewHint.ANIMATING] || viewHints[ViewHint.INTERACTING]);
+}
+
 /** The layer's WebGL2 context, its textures, and the draw. */
 class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
   /** Every tile on the GPU, by its job's key. */
@@ -470,6 +477,9 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
 
   /** How many slots the last draw left on another frame than the one asked for. */
   behind = 0;
+
+  /** The next draw of a fade between two of the map's (`fadeOn`). */
+  private fadeFrame: number | null = null;
 
   constructor(layer: RadarFrameLayer) {
     super(layer);
@@ -511,6 +521,7 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
 
   override prepareFrame(frameState: FrameState): boolean {
     const layer = this.getLayer();
+    this.endFade();
     this.items = [];
     this.behind = 0;
     this.tiles.unpinAll();
@@ -541,8 +552,42 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
       }
     }
     layer.arrived.clear();
-    this.ready = !loading;
+    const fading = this.items.some((item) => item.a !== null);
+    if (fading) {
+      // Moving or still loading, what is drawn may change with every frame: planned again with the map.
+      if (loading || moving(frameState)) frameState.animate = true;
+      else this.fadeOn(frameState);
+    }
+    // Nor is the map complete halfway through a fade.
+    this.ready = !loading && !fading;
     return true;
+  }
+
+  /**
+   * Draw the rest of a fade each animation frame on this canvas alone, over
+   * the view the map was last drawn for. The map's next draw, whatever asked
+   * for it, takes over before anything is painted; at the end one is asked for.
+   */
+  private fadeOn(frameState: FrameState) {
+    // A copy: the map goes on changing its own.
+    const view = { ...frameState, coordinateToPixelTransform: [...frameState.coordinateToPixelTransform] };
+    const step = () => {
+      const now = Date.now();
+      let fading = false;
+      for (const item of this.items) {
+        item.t = item.slot.frames.fade(now, CROSSFADE_MS);
+        fading ||= item.a !== null && item.t < 1;
+      }
+      this.renderFrame(view);
+      this.fadeFrame = fading ? requestAnimationFrame(step) : null;
+      if (!fading) this.getLayer().changed();
+    };
+    this.fadeFrame = requestAnimationFrame(step);
+  }
+
+  private endFade() {
+    if (this.fadeFrame !== null) cancelAnimationFrame(this.fadeFrame);
+    this.fadeFrame = null;
   }
 
   override renderFrame(frameState: FrameState): HTMLElement {
@@ -643,8 +688,6 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
 
     let loading = false;
     const { frames } = slot;
-    // Zoomed or panned right now: the ground in view is not what any frame was loaded for.
-    const moving = Boolean(frameState.viewHints[ViewHint.ANIMATING] || frameState.viewHints[ViewHint.INTERACTING]);
     if (frames.pending && !drawOnly) {
       const wanted = frames.wanted!;
       const uploaded = this.pendingUploads;
@@ -659,8 +702,8 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
         if (fade) layer.stats.fades += 1;
         layer.stats.switchUploads += this.pendingUploads - uploaded;
       } else if (settled(coords, (coord) => ready(wanted.job(coord.z, coord.x, coord.y))
-        || this.previewOf(wanted, coord, getIntersection(coord.covers, extent), moving) !== undefined
-        || (moving && this.standsIn(wanted, coord, grid.getMinZoom(), grid.getMaxZoom())))) {
+        || this.previewOf(wanted, coord, getIntersection(coord.covers, extent), moving(frameState)) !== undefined
+        || (moving(frameState) && this.standsIn(wanted, coord, grid.getMinZoom(), grid.getMaxZoom())))) {
         // Blurred, but of the time asked for: its tiles replace the preview as they come.
         frames.settle(frameState.time, false);
         layer.stats.switches += 1;
@@ -684,7 +727,6 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
     if (!shown) return loading;
     const t = frames.fade(frameState.time, CROSSFADE_MS);
     const from = t < 1 ? frames.from : null;
-    if (from) frameState.animate = true;
 
     const drawnFrames = new Set<string>();
     const resident = (tile: TileCoord) => this.residentOf(shown.job(tile.z, tile.x, tile.y)) !== undefined;
@@ -885,6 +927,7 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
 
   /** Drop every handle on the context, its textures' included, without asking it to delete them. */
   private forget() {
+    this.endFade();
     this.tiles.clear(false);
     this.luts.clear();
     this.gl = null;
