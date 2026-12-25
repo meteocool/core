@@ -19,6 +19,7 @@ import type { components as DataSchemas } from "./generated/data";
 import type { CountryNetwork } from "./events";
 import type { AlternativeProduct, UsColumnProduct } from "../lib/observedProduct";
 import { GROUPS_ABSENT } from "../lib/stormGroups";
+import { wholeTimeline } from "../lib/heldTimeline";
 
 type Schemas = ApiSchemas["schemas"];
 
@@ -291,12 +292,16 @@ export type TimeseriesProduct = AlternativeProduct | UsColumnProduct | "nowcast"
  * Radar and nowcast tile metadata for each timestep in the current window,
  * or, with `past`, for each step of a past window (lib/archive.ts): observed
  * steps only, unix seconds on the five-minute grid.
+ *
+ * `held` is the last live answer: a run lands somewhere every few seconds,
+ * and what it did not change is taken from there rather than sent again.
  */
 export function fetchRadarTimeseries(
   nanobar?: Progress,
   position?: { lat: number; lon: number; network?: CountryNetwork },
   products: readonly TimeseriesProduct[] = [],
   past?: { start: number; end: number },
+  held: RadarFrames | null = null,
 ) {
   // The chosen product's own past, beside HX's and the networks': asked for,
   // since every frame carries its tile index (lib/observedProduct.ts). And
@@ -304,10 +309,10 @@ export function fetchRadarTimeseries(
   const query = {
     ...position,
     ...(products.length ? { products: [...products] } : {}),
-    ...(past ? { start: past.start, end: past.end } : {}),
+    ...(past ? { start: past.start, end: past.end } : { known: held?.version ?? "" }),
   };
   return request(nanobar, "/v3/radar/timeseries", () =>
-    apiClient.GET("/v3/radar/timeseries", { params: { query } }));
+    apiClient.GET("/v3/radar/timeseries", { params: { query } })).then((answer) => wholeTimeline(answer, held));
 }
 
 /**

@@ -1405,9 +1405,15 @@ export interface paths {
          *     their tiles are kept a month (`/v3/archive` says how far back), so a
          *     window that ended before now is served as the live one is, with observed
          *     steps only: no forecast run, no `nowcast_*`, and each network's last step
-         *     matched like every other.
+         *     matched like every other. Without a point, one that ended an hour ago or
+         *     longer says how long it may be cached. A few windows longer than four
+         *     hours are answered at a time: one waiting too long for its turn is a 503
+         *     with `Retry-After`.
          *
-         *     With `lat` and `lon`, each frame also carries the dBZ at that point. With
+         *     With `lat` and `lon`, each frame also carries the dBZ at that point, up to
+         *     the newest 49 frames of the window, as many as the default one has; in a
+         *     longer window the older ones' `dbz` is null, as it is on any frame more
+         *     than a few hours old. With
          *     `network` as well, it is that network's reading wherever it has a composite
          *     for the step -- which is every observed step, while its ingest is running
          *     -- and DWD's everywhere else, the forecast included. The client names the
@@ -1444,6 +1450,11 @@ export interface paths {
          *     to in words, `headlines`, in `lang`, with the peak's dBZ when `details`:
          *     the same words and rules as the rain alerts and Live Activities, so that
          *     the apps show text rather than work it out.
+         *
+         *     `known` is for a client that asks again and again: the `version` of an
+         *     answer it still holds, or empty when it holds none. The parts of this
+         *     answer that are the same as in that one, `frames`, a network or a product,
+         *     are then named in `unchanged` and left out: take them from the answer held.
          */
         get: operations["timeseries_v3_radar_timeseries_get"];
         put?: never;
@@ -3208,6 +3219,16 @@ export interface components {
             replay: boolean;
             /** Server Time */
             server_time: number;
+            /**
+             * Unchanged
+             * @description With `known`: the parts left out because the client holds them: `frames`, `networks.<key>` and `products.<key>`. A part neither here nor in the answer is gone.
+             */
+            unchanged?: string[] | null;
+            /**
+             * Version
+             * @description With `known`: what to send as `known` next time, while this answer is still held.
+             */
+            version?: string | null;
             /**
              * Words
              * @description With `threshold`: the rain alerts' words for each dBZ band, heaviest first.
@@ -5603,6 +5624,7 @@ export interface operations {
                 threshold?: number | null;
                 lang?: components["schemas"]["Language"];
                 details?: boolean;
+                known?: string | null;
             };
             header?: never;
             path?: never;

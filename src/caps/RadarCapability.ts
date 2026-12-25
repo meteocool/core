@@ -29,7 +29,7 @@ import type { TileIndex } from "../lib/tileIndex";
 import { RVP6_ENCODING, drawnTileId, encodingOf } from "../lib/rvp6";
 import type { Ink, ValueTiles } from "../lib/rvp6";
 import { isDarkBasemap } from "../layers/casing";
-import type { RadarFrame, TimeseriesProduct } from "../api";
+import type { RadarFrame, RadarFrames, TimeseriesProduct } from "../api";
 import type { CountryNetwork } from "../api/events";
 import { stalledNetworks } from "../lib/feedOutage";
 import { statusVerdict } from "../lib/statusFeed";
@@ -236,6 +236,9 @@ export default class RadarCapability extends Capability {
   clientGridConfig?: GridConfig;
 
   serverGrid: Record<number, GridStep> | null;
+
+  /** The last live answer the grids are from, whole; the next request says so (`wholeTimeline`). */
+  private held: RadarFrames | null = null;
 
   clientGrid: Record<number, GridStep> | null;
 
@@ -1718,14 +1721,16 @@ export default class RadarCapability extends Capability {
     // A past window the backend refuses (a 4xx: outside what it keeps, say)
     // is left, back to live, as the apps leave it, rather than kept empty.
     let refused = false;
-    const data = await fetchRadarTimeseries(this.nanobar, position, products, past ?? undefined).catch((error) => {
+    // Taken before the round trip as well: what the answer leaves out is as in this one.
+    const held = this.held;
+    const data = await fetchRadarTimeseries(this.nanobar, position, products, past ?? undefined, held).catch((error) => {
       if (past && error instanceof Refused && error.status !== undefined && error.status >= 400 && error.status < 500) {
         refused = true;
         return null;
       }
       if (!products.length) return null;
       asked = [];
-      return fetchRadarTimeseries(this.nanobar, position, [], past ?? undefined).catch(() => null);
+      return fetchRadarTimeseries(this.nanobar, position, [], past ?? undefined, held).catch(() => null);
     });
     // Asked for another window, or for live, than the map is in now.
     if (!sameWindow(past, this.past)) return;
@@ -1744,6 +1749,7 @@ export default class RadarCapability extends Capability {
        point's forecast) back. */
     if (request < this.gridApplied) return;
     this.gridApplied = request;
+    if (!past) this.held = data;
     this.gridSampledAt = at;
     this.gridProducts = productsKey(asked);
     this.gridNetwork = position?.network ?? null;
