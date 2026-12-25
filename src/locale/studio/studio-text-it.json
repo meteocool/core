@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Schermo",
-      "eyeAdapts": "Adattamento dell’occhio",
-      "eyeAdapts_hint": "L’immagine si schiarisce sotto un temporale scuro e si scurisce sopra le nubi illuminate dal sole nel giro di un secondo o due, come si adatterebbero i tuoi occhi. Sperimentale.",
       "autoQuality": "Qualità automatica",
       "autoQuality_hint": "Riduce la risoluzione e il dettaglio delle nubi quando il volo non riesce a tenere 30 fotogrammi al secondo, e li ripristina appena ci riesce.",
       "musicVolume": "Volume della musica",

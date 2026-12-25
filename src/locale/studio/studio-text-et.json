@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Ekraan",
-      "eyeAdapts": "Silmade kohanemine",
-      "eyeAdapts_hint": "Tumeda äikesepilve all läheb pilt sekundi-paariga heledamaks ja päikesest valgustatud pilvede kohal tumedamaks, nii nagu kohaneksid su silmad. Katseline.",
       "autoQuality": "Automaatne kvaliteet",
       "autoQuality_hint": "Vähendab lahutust ja pilvede detailsust, kui lend ei suuda hoida 30 kaadrit sekundis, ja taastab need, kui see jälle õnnestub.",
       "musicVolume": "Muusika helitugevus",

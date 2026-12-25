@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Skærm",
-      "eyeAdapts": "Øjentilpasning",
-      "eyeAdapts_hint": "Billedet bliver lysere under et mørkt uvejr og mørkere over solbeskinnede skyer i løbet af et sekund eller to, ligesom dine øjne ville vænne sig til lyset. Eksperimentelt.",
       "autoQuality": "Automatisk kvalitet",
       "autoQuality_hint": "Sænker opløsningen og skydetaljerne, når flyvningen ikke kan holde 30 billeder i sekundet, og hæver dem igen, når den kan.",
       "musicVolume": "Musikkens lydstyrke",

@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Képernyő",
-      "eyeAdapts": "A szem alkalmazkodása",
-      "eyeAdapts_hint": "Sötét zivatar alatt a kép egy-két másodpercen belül kivilágosodik, napsütötte felhők felett pedig sötétebbre vált, ahogy a szemed is alkalmazkodna. Kísérleti.",
       "autoQuality": "Automatikus minőség",
       "autoQuality_hint": "Csökkenti a felbontást és a felhők részletességét, ha a repülés nem bírja a másodpercenkénti 30 képkockát, és visszaállítja, amint megint bírja.",
       "musicVolume": "Zene hangereje",

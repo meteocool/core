@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Näyttö",
-      "eyeAdapts": "Silmien sopeutuminen",
-      "eyeAdapts_hint": "Kuva kirkastuu tumman ukkospilven alla ja himmenee auringon valaisemien pilvien yllä sekunnissa tai parissa, niin kuin silmäsi sopeutuisivat. Kokeellinen.",
       "autoQuality": "Automaattinen laatu",
       "autoQuality_hint": "Laskee kuvan ja pilvien tarkkuutta, kun lento ei pysy 30 kuvassa sekunnissa, ja palauttaa ne, kun se taas pysyy.",
       "musicVolume": "Musiikin voimakkuus",

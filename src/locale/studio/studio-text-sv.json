@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Skärm",
-      "eyeAdapts": "Ögonanpassning",
-      "eyeAdapts_hint": "Bilden blir ljusare under ett mörkt åskväder och mörkare över solbelysta moln inom någon sekund eller två, så som dina ögon skulle anpassa sig. Experimentellt.",
       "autoQuality": "Automatisk kvalitet",
       "autoQuality_hint": "Sänker upplösningen och molndetaljerna när flygningen inte klarar 30 bilder per sekund, och höjer dem igen när den gör det.",
       "musicVolume": "Musikvolym",

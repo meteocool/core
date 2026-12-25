@@ -31,7 +31,6 @@ import { get } from "svelte/store";
 import { cockpitMask } from "./cockpitMask";
 import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, WEAVE_WAY_GLSL, CORE_FRONT_GLSL, type ClearBubble, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
-import { makeEyePass, type EyePass } from "./eyePass";
 import { makeNightPass, type NightPass } from "./nightPass";
 import { asideOf, makeRayWeave, wayKmOf, wovenScale } from "./rayWeave";
 import { makeStormOutline, pointsWithin, type Front, type StormOutline, type Within } from "./stormOutline";
@@ -1848,8 +1847,6 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   /** The sun's rays through the haze (sunRays.ts), made the first time a flight has them, and what this frame's sun was drawn with. */
   let rays: SunRays | null = null;
   let sunMain: Mat4 | null = null;
-  /** The eye that adapts to what it sees (eyePass.ts), made the first time a flight has it. */
-  let eye: EyePass | null = null;
 
   function dropOver(): void {
     if (over) {
@@ -2207,15 +2204,6 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (!asked) layWaiting();
     },
 
-    expose(mapWidth, mapHeight) {
-      if (!get(flightSettings).eyeAdapts) {
-        eye?.forget();
-        return;
-      }
-      eye ??= makeEyePass(context, () => map?.triggerRepaint());
-      eye.draw(mapWidth, mapHeight);
-    },
-
     drawCores(cores, floor, reachKm, ramp, mapWidth, mapHeight, scale, pickedAt) {
       // A frame's cores never fetched: nobody lays them late any more.
       if (waiting) asked = false;
@@ -2310,11 +2298,9 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     },
 
     fillCockpit() {
-      // The sun's rays, and the eye, look at all of the clouds' picture, or of what they are laid over:
-      // the rays only in a frame that has any, which one with the sun well out of the picture has not.
-      const { sunRays, eyeAdapts } = get(flightSettings);
-      if (!begun || eyeAdapts) return false;
-      if (sunRays && sunMain && raysNow(sunMain, flightLight.now, eyeKmOf(sunMain))) return false;
+      if (!begun) return false;
+      // The sun's rays look at all of the clouds' picture, in a frame that has any: with the sun well out of the picture none has.
+      if (get(flightSettings).sunRays && sunMain && raysNow(sunMain, flightLight.now, eyeKmOf(sunMain))) return false;
       return cockpitMask(context).fill();
     },
 
@@ -2528,7 +2514,6 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       wet.dispose();
       night?.dispose();
       rays?.dispose();
-      eye?.dispose();
       outline?.dispose();
       weave.dispose();
       dropOver();

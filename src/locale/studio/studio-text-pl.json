@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Ekran",
-      "eyeAdapts": "Adaptacja wzroku",
-      "eyeAdapts_hint": "Pod ciemną burzą obraz się rozjaśnia, a nad chmurami w słońcu przyciemnia, w ciągu sekundy lub dwóch, tak jak przyzwyczaja się wzrok. Funkcja eksperymentalna.",
       "autoQuality": "Automatyczna jakość",
       "autoQuality_hint": "Obniża rozdzielczość i szczegółowość chmur, gdy lot nie utrzymuje 30 klatek na sekundę, i przywraca je, gdy znów się to udaje.",
       "musicVolume": "Głośność muzyki",

@@ -79,12 +79,6 @@ export interface FlightSettings {
    */
   sunRays: boolean;
   /**
-   * The whole picture outside exposed as an eye adapts: opened up under a
-   * storm's dark base, closed down over a sunlit deck, and eased to over a
-   * second or two (layers/eyePass.ts). A trial.
-   */
-  eyeAdapts: boolean;
-  /**
    * Pouches hanging from the underside of a storm's anvil, mammatus
    * (cloudscapeFine.ts). A trial; nothing without `fineClouds`.
    */
@@ -147,7 +141,7 @@ export const framesMost = (settings: Pick<FlightSettings, "frameLimit">): number
 export const DEFAULT_SETTINGS: FlightSettings = {
   radarBeams: false, stormScale: true, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
   realNight: false, realWind: false, sundogs: true, aircraftLights: false, stormHazards: false,
-  wetGround: false, aurora: false, sunRays: true, eyeAdapts: false, anvilPouches: false,
+  wetGround: false, aurora: false, sunRays: true, anvilPouches: false,
   puffShadows: false, cloudWisps: false, stormAnatomy: false,
   // A third of the way from 45 to 90 degrees is the 60 a flight has always had.
   renderScale: 1, cloudQuality: 1, fieldOfView: 1 / 3, frameLimit: "60", autoQuality: true,

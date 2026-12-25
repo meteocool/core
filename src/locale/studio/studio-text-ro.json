@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Ecran",
-      "eyeAdapts": "Adaptarea ochiului",
-      "eyeAdapts_hint": "Imaginea se luminează sub o furtună întunecată și se întunecă deasupra norilor însoriți într-o secundă sau două, așa cum s-ar adapta ochii tăi. Experimental.",
       "autoQuality": "Calitate automată",
       "autoQuality_hint": "Reduce rezoluția și detaliul norilor cât timp zborul nu poate menține 30 de cadre pe secundă și le readuce când poate din nou.",
       "musicVolume": "Volumul muzicii",

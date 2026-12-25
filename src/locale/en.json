@@ -397,8 +397,6 @@
         "frameLimit_30": "30",
         "frameLimit_60": "60",
         "frameLimit_screen": "Screen",
-        "eyeAdapts": "Eye adaptation",
-        "eyeAdapts_hint": "The picture brightens under a dark storm and dims over sunlit cloud within a second or two, as your eyes would adapt. Experimental.",
         "autoQuality": "Automatic quality",
         "autoQuality_hint": "Lowers resolution and cloud detail while the flight cannot keep 30 frames a second, and restores them once it can.",
         "musicVolume": "Music volume",

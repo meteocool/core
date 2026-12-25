@@ -122,12 +122,6 @@ test("settings are kept with their version, and read back as they were", () => {
   assert.deepEqual(readSettings(keptSettings(settings)), settings);
 });
 
-test("a first flight's eye does not adapt, and one switched to it keeps it", () => {
-  assert.equal(DEFAULT_SETTINGS.eyeAdapts, false);
-  assert.equal(readSettings(JSON.stringify({ radarBeams: true })).eyeAdapts, false);
-  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, eyeAdapts: true })).eyeAdapts, true);
-});
-
 test("how a flight is drawn is set as it has always been drawn, and a choice kept wrong is dropped", () => {
   assert.equal(fovOf(DEFAULT_SETTINGS), 60);
   assert.equal(framesMost(DEFAULT_SETTINGS), 60);

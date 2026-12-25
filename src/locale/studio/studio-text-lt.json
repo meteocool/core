@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Ekrano",
-      "eyeAdapts": "Akių prisitaikymas",
-      "eyeAdapts_hint": "Po tamsia audra vaizdas per sekundę ar dvi pašviesėja, o virš saulės apšviestų debesų pritemsta, kaip prisitaikytų tavo akys. Eksperimentinė funkcija.",
       "autoQuality": "Automatinė kokybė",
       "autoQuality_hint": "Sumažina raišką ir debesų detalumą, kol skrydis nepasiekia 30 kadrų per sekundę, ir vėl juos grąžina, kai pasiekia.",
       "musicVolume": "Muzikos garsumas",

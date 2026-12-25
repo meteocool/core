@@ -80,7 +80,6 @@ const SECTIONS: Array<{ id: string; rows: Row[] }> = [
         shown: (kept) => Math.round(narrow + (wide - narrow) * kept), kept: (shown) => (shown - narrow) / (wide - narrow),
       },
       { kind: "choice", name: "frameLimit", options: FRAME_LIMITS },
-      { kind: "switch", name: "eyeAdapts" },
       { kind: "switch", name: "autoQuality" },
     ],
   },

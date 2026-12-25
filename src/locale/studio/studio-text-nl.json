@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Scherm",
-      "eyeAdapts": "Oogadaptatie",
-      "eyeAdapts_hint": "Het beeld wordt binnen een à twee seconden lichter onder een donkere bui en donkerder boven zonovergoten wolken, zoals je ogen zich zouden aanpassen. Experimenteel.",
       "autoQuality": "Automatische kwaliteit",
       "autoQuality_hint": "Verlaagt de resolutie en het wolkendetail zolang de vlucht geen 30 beelden per seconde haalt, en herstelt ze zodra het weer kan.",
       "musicVolume": "Muziekvolume",

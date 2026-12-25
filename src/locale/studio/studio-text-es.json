@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Pantalla",
-      "eyeAdapts": "Adaptación del ojo",
-      "eyeAdapts_hint": "La imagen se aclara bajo una tormenta oscura y se oscurece sobre nubes soleadas en un segundo o dos, como se adaptarían tus ojos. Experimental.",
       "autoQuality": "Calidad automática",
       "autoQuality_hint": "Baja la resolución y el detalle de las nubes mientras el vuelo no llega a 30 fotogramas por segundo, y los recupera cuando puede.",
       "musicVolume": "Volumen de la música",

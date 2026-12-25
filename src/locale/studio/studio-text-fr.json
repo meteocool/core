@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Écran",
-      "eyeAdapts": "Adaptation de l’œil",
-      "eyeAdapts_hint": "L’image s’éclaircit sous un orage sombre et s’assombrit au-dessus de nuages ensoleillés en une seconde ou deux, comme vos yeux s’adapteraient. Expérimental.",
       "autoQuality": "Qualité automatique",
       "autoQuality_hint": "Réduit la résolution et le détail des nuages tant que le vol n’atteint pas 30 images par seconde, et les rétablit dès qu’il y arrive.",
       "musicVolume": "Volume de la musique",

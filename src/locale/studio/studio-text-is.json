@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Skjár",
-      "eyeAdapts": "Aðlögun augna",
-      "eyeAdapts_hint": "Myndin lýsist undir dimmu þrumuveðri og dökknar yfir sólbjörtum skýjum á einni til tveimur sekúndum, eins og augun þín myndu aðlagast. Á tilraunastigi.",
       "autoQuality": "Sjálfvirk gæði",
       "autoQuality_hint": "Minnkar upplausn og nákvæmni skýja á meðan flugið nær ekki 30 römmum á sekúndu og færir þau aftur í fyrra horf þegar það næst.",
       "musicVolume": "Hljóðstyrkur tónlistar",

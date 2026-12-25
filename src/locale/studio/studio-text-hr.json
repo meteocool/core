@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Zaslon",
-      "eyeAdapts": "Prilagodba oka",
-      "eyeAdapts_hint": "Slika pod tamnom olujom posvijetli, a nad osunčanim oblacima potamni za sekundu-dvije, kao što bi se prilagodile tvoje oči. Eksperimentalno.",
       "autoQuality": "Automatska kvaliteta",
       "autoQuality_hint": "Smanjuje rezoluciju i detalje oblaka dok let ne može držati 30 sličica u sekundi i vraća ih čim opet može.",
       "musicVolume": "Glasnoća glazbe",

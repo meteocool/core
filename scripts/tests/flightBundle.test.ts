@@ -18,7 +18,7 @@ import test from "node:test";
 const ROOT = resolve(import.meta.dirname, "../..");
 
 /** The flight's own: its directory, and what it hands the map (its sky's passes, the deck under its clouds among them). */
-const FLIGHT_ONLY = [/^src\/lib\/studio\/flight\//, /^src\/layers\/(scenicPass|cloudShadow|nightPass|rayWeave|sunRays|eyePass)\.ts$/];
+const FLIGHT_ONLY = [/^src\/lib\/studio\/flight\//, /^src\/layers\/(scenicPass|cloudShadow|nightPass|rayWeave|sunRays)\.ts$/];
 
 /** A module's static imports and re-exports, by specifier: not `import type`, not `import()`. */
 const IMPORT = /^\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\s+from\s+)?["']([^"']+)["']/gm;

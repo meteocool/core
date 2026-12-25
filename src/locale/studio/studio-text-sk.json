@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Obrazovka",
-      "eyeAdapts": "Prispôsobenie zraku",
-      "eyeAdapts_hint": "Pod tmavou búrkou sa obraz v priebehu sekundy či dvoch zosvetlí a nad oblakmi v slnku stmavne, ako keď si zvykajú oči. Experimentálne.",
       "autoQuality": "Automatická kvalita",
       "autoQuality_hint": "Keď let neudrží 30 snímok za sekundu, zníži rozlíšenie a podrobnosť oblakov. Len čo to znova ide, vráti ich späť.",
       "musicVolume": "Hlasitosť hudby",

@@ -205,8 +205,6 @@
       "frameLimit_30": "30",
       "frameLimit_60": "60",
       "frameLimit_screen": "Skjerm",
-      "eyeAdapts": "Øyetilpasning",
-      "eyeAdapts_hint": "Bildet blir lysere under et mørkt tordenvær og mørkere over solbelyste skyer i løpet av et sekund eller to, slik øynene dine ville tilpasset seg. Eksperimentelt.",
       "autoQuality": "Automatisk kvalitet",
       "autoQuality_hint": "Senker oppløsningen og skydetaljene når flyturen ikke klarer å holde 30 bilder i sekundet, og hever dem igjen når den klarer det.",
       "musicVolume": "Musikkvolum",
