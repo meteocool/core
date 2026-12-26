@@ -57,6 +57,8 @@ import { NETWORKS } from "../../../layers/network";
 import { labelsOnly, releaseLabels } from "../../../layers/vector";
 import type RadarCapability from "../../../caps/RadarCapability";
 import type { Stage } from "../../../lib/studio/director";
+import { flightSettings } from "../../../lib/studio/flight/settings";
+import { numberSaid, unitWords } from "../../../lib/studio/flight/units";
 import { indicatedFromTrue, machOf } from "../../../lib/studio/flight/atmosphere";
 import type { CloudBase } from "../../../lib/studio/flight/cloudBase";
 import { cloudBaseAt } from "../../../lib/studio/flight/stationAir";
@@ -105,8 +107,6 @@ export let multiplayerOffered = false;
 
 const FEET = 3.28084;
 const KNOTS = 1.943844;
-const KMH = 3.6;
-const NM = 1852;
 /** How long the nose is drawn on the chart, km, at most: no longer than the aircraft's whole way in. */
 const NOSE_KM = 28;
 
@@ -251,14 +251,17 @@ $: speeds = knotsRange(plan.altitude, plan.aircraft);
 $: levelStep = byMach ? 10 : 5;
 $: level = Math.round((plan.altitude * FEET) / 100 / levelStep) * levelStep;
 $: target = plan.target ? systems.indexOf(plan.target) : -1;
-$: feet = Math.round((plan.altitude * FEET) / 100) * 100;
+/** What the plan is written in, and the other system beside it. */
+$: words = unitWords($flightSettings.units);
+$: metric = $flightSettings.units === "metric";
+$: machSaid = `M${numberSaid(mach, 2)}`;
 $: knots = Math.round(indicatedFromTrue(plan.tas, plan.altitude) * KNOTS);
 $: loadPercent = Math.floor(shareOf($flightLoad) * 100);
 
 /** A storm system as the list names it: how strong, how far and which way from where the reader looked; and its lightning, as a bolt and a count. */
 function named(system: StormSystem): string {
-  const nm = Math.round(distanceM(look.lon, look.lat, system.lon, system.lat) / NM);
-  const name = $_("studio.flight.plan.system", { values: { dbz: Math.round(system.peakDbz), nm, across: Math.round((system.radiusKm * 2000) / NM) } });
+  const away = words.distance(distanceM(look.lon, look.lat, system.lon, system.lat));
+  const name = $_("studio.flight.plan.system", { values: { dbz: Math.round(system.peakDbz), distance: away, across: words.distance(system.radiusKm * 2000) } });
   return system.strikes ? `${name} · ⚡ ${system.strikes}` : name;
 }
 
@@ -638,8 +641,9 @@ function keydown(event: KeyboardEvent): void {
         <p class="name">{aircraft.name} <span>{aircraft.flownBy}</span></p>
         <p class="specs">
           {$_(aircraft.firstFlown ? "studio.flight.plan.specs_first" : "studio.flight.plan.specs", { values: {
-            length: aircraft.length.toFixed(1), span: aircraft.span.toFixed(1), mach: (aircraft.cruiseMach ?? 0).toFixed(2).slice(1),
-            ceiling: Math.round((aircraft.ceiling ?? 0) / 100), knots: aircraft.cruiseKnots,
+            length: numberSaid(aircraft.length, 1), span: numberSaid(aircraft.span, 1), mach: numberSaid(aircraft.cruiseMach ?? 0, 2),
+            ceiling: metric ? words.height((aircraft.ceiling ?? 0) / FEET) : flightLevel((aircraft.ceiling ?? 0) / FEET),
+            speed: words.speed(aircraft.cruiseKnots / KNOTS),
             first: aircraft.firstFlown ? format(new Date(`${aircraft.firstFlown}T12:00`), "d MMMM yyyy", { locale: getDfnLocale() }) : "",
           } })}
         </p>
@@ -655,12 +659,15 @@ function keydown(event: KeyboardEvent): void {
             max={Math.round((aircraft.levels[1] * FEET) / 100)} step={levelStep} value={level}
             on:input={(event) => change(levelled(plan, (Number(event.currentTarget.value) * 100) / FEET))} />
           <output for="preflight-level">
-            {#if byMach}
+            {#if metric}
+              <b>{words.height(plan.altitude)}</b>
+              <small>{byMach ? flightLevel(plan.altitude) : unitWords("aviation").height(plan.altitude)}</small>
+            {:else if byMach}
               <b>{flightLevel(plan.altitude)}</b>
-              <small>{feet.toLocaleString("en")} ft · {(plan.altitude / 1000).toFixed(1)} km</small>
+              <small>{words.height(plan.altitude)}</small>
             {:else}
-              <b>{feet.toLocaleString("en")} ft</b>
-              <small>{Math.round(plan.altitude / 10) * 10} m</small>
+              <b>{words.height(plan.altitude)}</b>
+              <small>{unitWords("metric").height(plan.altitude)}</small>
             {/if}
           </output>
         </div>
@@ -674,8 +681,8 @@ function keydown(event: KeyboardEvent): void {
           <input id="preflight-speed" type="range" min={Math.round(speeds[0])} max={Math.round(speeds[1])} step={byMach ? 5 : 1} value={knots}
             on:input={(event) => change(atKnots(plan, Number(event.currentTarget.value)))} />
           <output for="preflight-speed">
-            <b>{knots} kt</b>
-            <small>{byMach ? `M${mach.toFixed(2).slice(1)} · ` : ""}{Math.round((plan.tas * KMH))} km/h</small>
+            <b>{words.speed(knots / KNOTS)}</b>
+            <small>{byMach ? `${machSaid} · ` : ""}{metric ? unitWords("aviation").speed(knots / KNOTS) : unitWords("metric").speed(plan.tas)}</small>
           </output>
         </div>
       </div>

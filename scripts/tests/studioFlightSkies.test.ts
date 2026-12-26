@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { leavesSky, PastSkies, skiesOf, skyIn } from "../../src/lib/studio/flight/skies.ts";
+import { leavesSky, PastSkies, skiesOf } from "../../src/lib/studio/flight/skies.ts";
 import type { PastSky } from "../../src/lib/studio/flight/skies.ts";
 import type { HistoryStorm } from "../../src/lib/studio/flight/stormOfHistory.ts";
 
@@ -25,18 +25,6 @@ test("the past skies are each another time's, the best of it, and none of the fl
   const turned = skiesOf([storm(48), storm(30), storm(75)], NOW, () => 0);
   assert.notDeepEqual(turned, found);
   assert.equal(turned.length, 3);
-});
-
-test("a sky is in with its own scan and a storm where the flight goes, not with the last sky's", () => {
-  const at = NOW - 48 * HOUR;
-  const target = { lon: 10, lat: 45 };
-  assert.equal(skyIn(NOW, at, [target], target), false);
-  assert.equal(skyIn(null, at, [target], target), false);
-  assert.equal(skyIn(at - 300, at, [{ lon: 2, lat: 52 }], target), false);
-  assert.equal(skyIn(at - 300, at, [{ lon: 10.5, lat: 45.2 }], target), true);
-  // The radar's now has gone on while the flight was away, and a clear sky has no storm to wait for.
-  assert.equal(skyIn(NOW + 40 * 60, NOW, [], null), false);
-  assert.equal(skyIn(NOW + 40 * 60, NOW, [], null, 40 * 60), true);
 });
 
 test("the next past sky is fetched ahead, one that will not do is passed over, and they go round", async () => {

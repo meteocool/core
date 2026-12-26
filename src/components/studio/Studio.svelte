@@ -162,7 +162,7 @@ function unload(): void {
 }
 
 function takeOff(flightPlan: FlightPlan): void {
-  pilot = new Pilot(stage, { credits, modelCredit: $_(`studio.flight.model_credit.${flightPlan.aircraft}`), onLeave: () => cut(land), onSky: changeSky, tiltTour: FEATURES.tiltTour, stormScale: FEATURES.stormScale, outflowView: FEATURES.outflowView }, flightPlan);
+  pilot = new Pilot(stage, { credits, modelCredit: $_(`studio.flight.model_credit.${flightPlan.aircraft}`), onLeave: () => cut(land), onSky: changeSky, tiltTour: FEATURES.tiltTour, stormScale: FEATURES.stormScale, outflowView: FEATURES.outflowView, stormWind: FEATURES.stormWind }, flightPlan);
   pilot.start();
   stopRecording = recordTrack(pilot, trackAsked);
   trackAsked = null;

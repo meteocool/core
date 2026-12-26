@@ -123,7 +123,7 @@ export const COCKPIT_SCREENS = {
   mcduFo: lifted([[15.4118, 0.1318, -0.0669], [15.4124, 0.2334, -0.0671], [15.319, 0.2334, -0.0516], [15.3184, 0.1319, -0.0514]], OVER_PANEL),
   /** The captain's tablet, a storm map (components/studio/flight/efbChart.ts); a hand uses it (`ScreenTouch`). */
   efb: lifted(EFB, OVER_PANEL),
-  /** The first officer's, on the right console: busy with something else (components/studio/flight/assistantTablet.ts). */
+  /** The first officer's, on the right console: the map of the flight (components/studio/flight/mapTablet.ts). */
   foEfb: lifted(mirrored(EFB), OVER_PANEL),
 } satisfies Record<string, Quad>;
 
@@ -318,6 +318,9 @@ export const COCKPIT_CONTROLS = {
     ],
     hold: "rudder",
   },
+  /** The engines' master switches, behind the thrust levers: forward is on, and aft cuts the engine's fuel. */
+  engine1: { faces: [{ corners: onPedestal(14.996, 14.948, -0.037, -0.013, 0.011), height: 0.037 }], press: "engine1" },
+  engine2: { faces: [{ corners: onPedestal(14.996, 14.948, 0.013, 0.037, 0.011), height: 0.037 }], press: "engine2" },
   /** AP1, on the glareshield. */
   autopilot: { faces: [{ corners: button(AP1), height: 0.004 }], press: "autopilot" },
   /** MASTER WARN and MASTER CAUT on the glareshield, in front of each pilot: lights, and buttons that silence what they light for. */

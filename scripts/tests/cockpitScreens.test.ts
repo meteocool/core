@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CockpitScreens } from "../../src/components/studio/flight/cockpitScreens.ts";
 import type { CockpitInputs } from "../../src/components/studio/flight/cockpitScreens.ts";
+import { chosenMap, FlightMap } from "../../src/components/studio/flight/flightMap.ts";
+import { RANGES_NM } from "../../src/components/studio/flight/minimap.ts";
+import { COCKPIT_SCREENS } from "../../src/lib/studio/flight/cockpit.ts";
 import type { Telemetry } from "../../src/lib/studio/flight/pilot.ts";
 
 /** A canvas that takes whatever is drawn on it, and says what its context was asked for as. */
@@ -76,4 +79,32 @@ test("anywhere else the two displays move with every frame", () => {
 test("every screen covers what is behind it, and a light's picture has clear parts", () => {
   const { screens } = new CockpitScreens(false);
   assert.ok(screens.every(({ opaque, uv }) => (opaque === true) === (uv === undefined)));
+});
+
+test("the first officer's tablet has the map of the flight, and a tap on it steps the range the map outside has too", (t) => {
+  const fetched: string[] = [];
+  t.mock.method(globalThis, "fetch", (url: unknown) => {
+    fetched.push(String(url));
+    return Promise.resolve(new Response(null, { status: 404 }));
+  });
+  const map = new FlightMap({ flashing: () => [], radarTiles: () => [] });
+  const screens = new CockpitScreens(false);
+  const tablet = screens.screens.find(({ corners }) => corners === COCKPIT_SCREENS.foEfb)!;
+  const draw = (time: number) => {
+    map.follow(telemetryAt(time));
+    screens.draw(telemetryAt(time), { ...inputs, map });
+    return tablet.version ?? 0;
+  };
+  const first = draw(0);
+  // The ground under it is asked for: it is the map that is drawn.
+  assert.ok(fetched.length > 0 && fetched.every((url) => url.includes(".mvt")), fetched.join());
+  // Tapped, it is drawn again on the next frame, not at its turn.
+  const before = chosenMap.range;
+  tablet.touch!.tap(0.5, 0.5);
+  assert.equal(chosenMap.range, (before + 1) % RANGES_NM.length);
+  assert.ok(draw(1 / 60) > first);
+  for (let i = 1; i < RANGES_NM.length; i += 1) tablet.touch!.tap(0.5, 0.5);
+  assert.equal(chosenMap.range, before);
+  map.dispose();
+  screens.dispose();
 });

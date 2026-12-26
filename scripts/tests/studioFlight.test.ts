@@ -117,6 +117,29 @@ test("at idle the flight path is held while the speed bleeds off; short of the s
   assert.ok(state.altitude < 2900, "and then it comes down");
 });
 
+test("an engine shut down turns the nose to its own side, and gives nothing; switched on it runs again", () => {
+  const start = levelFlight(3, 43, 3000, 0, 150);
+  const [both, left] = [fly(start, 30), fly(start, 30, NO_INPUT, { ...STILL_AIR, fuel: [false, true] })];
+  assert.equal(both.engines, undefined);
+  assert.deepEqual(left.engines, [0, 1]);
+  assert.ok(left.tas < both.tas - 5, `${left.tas} m/s on one, ${both.tas} on two`);
+  // The right one pushes the nose round to the left, and the other way about.
+  assert.ok(wrap180(left.heading) < -1, `${left.heading}`);
+  assert.ok(wrap180(fly(start, 30, NO_INPUT, { ...STILL_AIR, fuel: [true, false] }).heading) > 1);
+  const again = fly(left, 20);
+  assert.equal(again.engines, undefined);
+});
+
+test("with both engines off it glides: down, and never past its stall while the stick is let go", () => {
+  let state = levelFlight(3, 43, 9000, 0, 220);
+  for (let t = 0; t < 240; t += 0.05) {
+    state = step(state, NO_INPUT, 0.05, { ...STILL_AIR, fuel: [false, false] });
+    assert.ok(!state.stalled, `stalled at ${t.toFixed(1)} s`);
+    assert.ok(!state.alphaFloor, "no engine to go to full thrust");
+  }
+  assert.ok(state.altitude < 8000 && state.altitude > 2000, `${state.altitude} m after four minutes`);
+});
+
 test("a wing taken past its stall loses lift, drops the nose, and flies again", () => {
   const slow = levelFlight(3, 43, 3000, 0, 80);
   let state = { ...slow, pitch: 24, alpha: 24 };

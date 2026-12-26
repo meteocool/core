@@ -154,6 +154,7 @@ export class FlightSound {
       vmo: airframe.vmoMs,
       // Behind the reversers the engines run up again, whatever the lever says.
       throttle: Math.max(state.throttle, 0.7 * state.reverse),
+      engines: state.engines,
       ias: telemetry.ias,
       mach: telemetry.mach,
       dbz: telemetry.dbz,

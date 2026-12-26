@@ -137,8 +137,8 @@
       "chart_done": "Fertig",
       "aircraft": "Flugzeug",
       "preview": "{name}, dreht sich",
-      "specs": "{length} m lang · {span} m Spannweite · Reise M{mach} · Gipfelhöhe FL{ceiling}",
-      "specs_first": "{length} m lang · {span} m Spannweite · Reise {knots} kt · Erstflug {first}",
+      "specs": "{length} m lang · {span} m Spannweite · Reise M{mach} · Gipfelhöhe {ceiling}",
+      "specs_first": "{length} m lang · {span} m Spannweite · Reise {speed} · Erstflug {first}",
       "flight": "Flug",
       "target": "Gewitter",
       "when": "Wann",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Sieh andere Piloten an deinem Himmel und flieg auf der Rangliste von heute mit.",
       "multiplayer_past": "Für diesen Flug aus: Multiplayer gibt es nur bei Live-Wetter.",
       "multiplayer_alone": "Für diesen Flug aus: Der {name} fliegt allein.",
-      "system": "{dbz} dBZ · {across} NM breit · {nm} NM entfernt",
+      "system": "{dbz} dBZ · {across} breit · {distance} entfernt",
       "level": "Flughöhe",
       "speed": "Tempo",
       "heading": "Kurs",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Bildschirm",
       "autoQuality": "Automatische Qualität",
       "autoQuality_hint": "Senkt Auflösung und Wolkendetails, solange der Flug keine 30 Bilder pro Sekunde schafft, und stellt sie wieder her, sobald es geht.",
+      "units": "Einheiten",
+      "units_metric": "Metrisch",
+      "units_aviation": "Luftfahrt",
+      "units_hint": "Worin Höhen, Geschwindigkeiten und Entfernungen stehen: Meter und Kilometer oder Fuß, Knoten und Seemeilen. Die Instrumente im Cockpit bleiben wie im echten Flugzeug bei Fuß und Knoten.",
+      "placeNames": "Ortsnamen",
+      "placeNames_hint": "Namen über der Landschaft: Orte, Regionen, Gipfel und Flughäfen.",
       "musicVolume": "Musiklautstärke",
       "soundVolume": "Lautstärke des Flugzeugs",
       "radarBeams": "Radarstrahlen",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Runde Beutel, Mammatus genannt, hängen unter dem Amboss eines Gewitters. Nach Regeln gezeichnet, nicht gemessen. Braucht feinere Wolken. Experimentell."
     },
     "ray": {
-      "detail": "{distance} NM davon · Strahl {level}",
+      "detail": "{distance} davon · Strahl {level}",
       "satellite": "{distance} km entfernt · {elevation}° über dem Horizont"
     },
     "horizon": "Künstlicher Horizont: Längs- und Querneigung des Flugzeugs",
     "minimap": {
       "title": "Karte rund um das Flugzeug",
-      "range": "Radarkarte, {nm} NM bis zum Rand",
-      "range_title": "{nm} NM bis zum Kartenrand · klicken für eine andere Reichweite",
+      "range": "Radarkarte, {distance} bis zum Rand",
+      "range_title": "{distance} bis zum Kartenrand · klicken für eine andere Reichweite",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Flugrichtung oben · klicken für Norden oben",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Wolken mit Vulkanasche darin",
         "ash": "Aschefahne, keine Wolken"
       },
-      "top": "Obergrenze {metres} m ({feet} ft)",
+      "top": "Obergrenze {height}",
       "top_hidden": "Obergrenze vom Schleier darüber verdeckt",
       "measured": "Art aus Satellitenmessungen, Name geschätzt",
       "estimated": "Aus der Form der Wolkenoberseiten geschätzt",
@@ -509,7 +515,7 @@
       "view_plain": "Pilotensicht, Außenansicht, Ansicht ohne Anzeigen",
       "look": "Umsehen / wieder nach vorn sehen",
       "style": "Wolkenstil",
-      "inspect": "In das Gewitter voraus hineinsehen: Röntgen, aufgeschnitten, geschält, Wind",
+      "inspect": "In das Gewitter voraus hineinsehen: Röntgen, aufgeschnitten, geschält",
       "section": "Schnitt entlang deines Flugwegs: was voraus liegt, vom Boden bis zur Wolkenobergrenze",
       "cut_turn": "Aufgeschnitten: Schnitt drehen",
       "cut_push": "Aufgeschnitten: Schnitt heran / tiefer schieben · geschält oder Wind: weniger / mehr schälen",
@@ -568,6 +574,13 @@
         "name": "Schubhebel",
         "hint": "Nach vorn oder hinten ziehen · W / S",
         "ground": "Nach vorn oder hinten ziehen · im Leerlauf hinten halten für Schubumkehr · W / S"
+      },
+      "engine1": {
+        "name": "Hauptschalter Triebwerk 1",
+        "hint": "Klick: aus / ein"
+      },
+      "engine2": {
+        "name": "Hauptschalter Triebwerk 2"
       },
       "sidestick": {
         "name": "Sidestick",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · voller Schub · zu langsam: Nase runter",
     "thrust_locked": "TOGA LK · voller Schub gehalten · mit S zurücknehmen",
     "crash": {

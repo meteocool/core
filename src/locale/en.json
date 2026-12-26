@@ -329,8 +329,8 @@
         "chart_done": "Done",
         "aircraft": "Aircraft",
         "preview": "{name}, turning",
-        "specs": "{length} m long · {span} m span · cruises M{mach} · ceiling FL{ceiling}",
-        "specs_first": "{length} m long · {span} m span · cruises at {knots} kt · first flown {first}",
+        "specs": "{length} m long · {span} m span · cruises M{mach} · ceiling {ceiling}",
+        "specs_first": "{length} m long · {span} m span · cruises at {speed} · first flown {first}",
         "flight": "Flight",
         "target": "Storm",
         "when": "When",
@@ -341,7 +341,7 @@
         "multiplayer_note": "See other pilots in your sky and fly on today's board.",
         "multiplayer_past": "Off for this flight: only live weather is multiplayer.",
         "multiplayer_alone": "Off for this flight: the {name} flies alone.",
-        "system": "{dbz} dBZ · {across} NM across · {nm} NM away",
+        "system": "{dbz} dBZ · {across} across · {distance} away",
         "level": "Level",
         "speed": "Speed",
         "heading": "Heading",
@@ -400,6 +400,12 @@
         "frameLimit_screen": "Screen",
         "autoQuality": "Automatic quality",
         "autoQuality_hint": "Lowers resolution and cloud detail while the flight cannot keep 30 frames a second, and restores them once it can.",
+        "units": "Units",
+        "units_metric": "Metric",
+        "units_aviation": "Aviation",
+        "units_hint": "What heights, speeds and distances are written in: metres and kilometres, or feet, knots and nautical miles. The cockpit's own instruments stay in feet and knots, as in a real one.",
+        "placeNames": "Place names",
+        "placeNames_hint": "Names over the landscape: towns, regions, summits and airports.",
         "musicVolume": "Music volume",
         "soundVolume": "Aircraft sound volume",
         "radarBeams": "Radar beams",
@@ -438,14 +444,14 @@
         "anvilPouches_hint": "Rounded pouches, called mammatus, hang under a storm's anvil. Drawn by rule, not measured. Needs finer clouds. Experimental."
       },
       "ray": {
-        "detail": "{distance} NM from it · beam {level}",
+        "detail": "{distance} from it · beam {level}",
         "satellite": "{distance} km away · {elevation}° up"
       },
       "horizon": "Artificial horizon: the aircraft's pitch and bank",
       "minimap": {
         "title": "Map around the aircraft",
-        "range": "Radar map, {nm} NM to its edge",
-        "range_title": "{nm} NM to the edge of the map · click for another range",
+        "range": "Radar map, {distance} to its edge",
+        "range_title": "{distance} to the edge of the map · click for another range",
         "heading_up": "HDG",
         "north_up": "N",
         "heading_up_title": "Heading up · click for north up",
@@ -618,7 +624,7 @@
           "ash_in_cloud": "Cloud with volcanic ash in it",
           "ash": "Ash plume, no cloud"
         },
-        "top": "Top at {metres} m ({feet} ft)",
+        "top": "Top at {height}",
         "top_hidden": "Top hidden by the veil above",
         "measured": "Kind from satellite measurements; name estimated",
         "estimated": "Estimated from the shape of the cloud tops",
@@ -701,7 +707,7 @@
         "view_plain": "Pilot's view, outside, clean view",
         "look": "Look around / look ahead again",
         "style": "Cloud style",
-        "inspect": "Look into the storm ahead: X-ray, cut, peeled, wind",
+        "inspect": "Look into the storm ahead: X-ray, cut, peeled",
         "section": "Section along your track: what lies ahead, ground to cloud top",
         "cut_turn": "Cut open: turn the cut",
         "cut_push": "Cut open: push the cut out / deeper · peeled or wind: peel less / more",
@@ -760,6 +766,13 @@
           "name": "Thrust levers",
           "hint": "Drag forward or back · W / S",
           "ground": "Drag forward or back · hold back at idle to reverse · W / S"
+        },
+        "engine1": {
+          "name": "Engine 1 master switch",
+          "hint": "Click: off / on"
+        },
+        "engine2": {
+          "name": "Engine 2 master switch"
         },
         "sidestick": {
           "name": "Sidestick",
@@ -883,6 +896,9 @@
       },
       "flaps_jammed": "FLAPS JAMMED",
       "gear_jammed": "GEAR JAMMED",
+      "engine1_off": "ENGINE 1 OFF",
+      "engine2_off": "ENGINE 2 OFF",
+      "engines_off": "ENGINES OFF",
       "alpha_floor": "A.FLOOR · full thrust · too slow: lower the nose",
       "thrust_locked": "TOGA LK · thrust held at full · press S to pull it back",
       "crash": {

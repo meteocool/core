@@ -28,7 +28,8 @@ import { invert, multiply } from "../../../layers/cellVolumeLayer";
 import { LABEL_FAMILY } from "../../../layers/labels";
 import { BASEMAP_SOURCE } from "../../../layers/maplibreStyle";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
-import { FEET } from "../../../components/studio/flight/instruments";
+import type { UnitSystem } from "./settings";
+import { heightLabel, onLabels, unitsNow } from "./units";
 import { cameraOf } from "../../drawOrder";
 import { drapeAnchor } from "../../gpuBudget";
 import { LIGHT_FLOATS, runwayLights } from "./airports";
@@ -489,7 +490,28 @@ function airportName(nameKeys: string[]): ExpressionSpecification {
   return ["coalesce", ...[...new Set([...nameKeys, "name"])].map((key) => ["get", key]), ""] as unknown as ExpressionSpecification;
 }
 
+/** An airport's name, and under it the code it is known by and how high it lies, in the reader's units. */
+function airportLabel(nameKeys: string[], units: UnitSystem): ExpressionSpecification {
+  const high = ["has", "elevation"];
+  return [
+    "format",
+    airportName(nameKeys), {},
+    "\n", {},
+    ["concat",
+      ["coalesce", ["get", "iata"], ""],
+      ["case", ["all", ["has", "iata"], high], " · ", ""],
+      ["case", high, heightLabel(["to-number", ["get", "elevation"]], units), ""],
+    ],
+    { "font-scale": 0.92, "text-font": ["literal", [`${LABEL_FAMILY} Bold`, "sans-serif"]] },
+  ] as unknown as ExpressionSpecification;
+}
+
+/** Ends the names' following of the reader's settings, while there are any. */
+let stopLabels: (() => void) | null = null;
+
 function remove(gl: GlMap): void {
+  stopLabels?.();
+  stopLabels = null;
   if (gl.getLayer(AIRPORT_NAMES)) gl.removeLayer(AIRPORT_NAMES);
   if (gl.getLayer(FLIGHT_AIRPORTS)) gl.removeLayer(FLIGHT_AIRPORTS);
 }
@@ -505,8 +527,6 @@ function add(gl: GlMap, look: ChartLook, before?: string): void {
   if (!gl.getSource(BASEMAP_SOURCE)) return;
   gl.addLayer(makeAirportLayer(look), drapeAnchor(gl.getStyle().layers));
   const palette = chartPalette(look);
-  // The name, and under it the code it is known by and how high it lies, in feet as the altimeter reads.
-  const high = ["has", "elevation"];
   gl.addLayer({
     id: AIRPORT_NAMES,
     type: "symbol",
@@ -514,17 +534,7 @@ function add(gl: GlMap, look: ChartLook, before?: string): void {
     "source-layer": "pois",
     filter: ["==", ["get", "kind"], "aerodrome"] as unknown as FilterSpecification,
     layout: {
-      "text-field": [
-        "format",
-        airportName(look.nameKeys), {},
-        "\n", {},
-        ["concat",
-          ["coalesce", ["get", "iata"], ""],
-          ["case", ["all", ["has", "iata"], high], " · ", ""],
-          ["case", high, ["concat", ["to-string", ["round", ["*", ["to-number", ["get", "elevation"]], FEET]]], " ft"], ""],
-        ],
-        { "font-scale": 0.92, "text-font": ["literal", [`${LABEL_FAMILY} Bold`, "sans-serif"]] },
-      ] as unknown as ExpressionSpecification,
+      "text-field": airportLabel(look.nameKeys, unitsNow()),
       "text-font": ["literal", [LABEL_FAMILY, "sans-serif"]] as unknown as string[],
       "text-size": 11,
       "text-anchor": "top",
@@ -538,6 +548,11 @@ function add(gl: GlMap, look: ChartLook, before?: string): void {
       "text-halo-width": palette.haloPx,
     },
   }, before);
+  stopLabels = onLabels((units, shown) => {
+    if (!gl.getLayer(AIRPORT_NAMES)) return;
+    gl.setLayoutProperty(AIRPORT_NAMES, "text-field", airportLabel(look.nameKeys, units));
+    gl.setLayoutProperty(AIRPORT_NAMES, "visibility", shown ? "visible" : "none");
+  });
 }
 
 /** Handed to the 3D map with the rest of the flight's code (support.ts). */

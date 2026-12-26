@@ -10,7 +10,8 @@ Needs `numpy`. `convert-aircraft.py` runs it on what it has written, after
 Most of the controls the model has as shells of the cockpit's meshes, drawn
 in one piece with the panels round them: the captain's sidestick, the speed
 brake's lever, the landing gear's lever, the rudder pedals on both sides,
-the parking brake's handle and the rudder trim's knob (`LIFTED`). Each is
+the parking brake's handle, the rudder trim's knob and the two engines'
+master switches (`LIFTED`). Each is
 found by a box round it, measured on the model: the shells (triangles that
 hang together edge to edge) that lie wholly inside it, which are the control
 and nothing of the panel it stands in, so no triangle has to be cut. How many
@@ -50,9 +51,11 @@ What drives each, and its signs:
 - `pedals`: -1 to 1, the right pedal forward (nose right) positive.
 - `parkingBrake`: 0 off to 1 on, the handle turned.
 - `rudderTrim`: -1 to 1, the knob turned to the right positive.
+- `engine1Off`, `engine2Off`: 0 with the engine's master switch on (forward) to
+  1 off (aft).
 Each is where the model has it with what drives it at 0.
 
-A model whose controls are parts already is left as it is.
+Those of a model's controls that are parts already are left as they are.
 """
 import struct
 import sys
@@ -103,6 +106,13 @@ LIFTED = {
         "pivot": (14.8264, 0.0175, 0.0), "axis": (0, 0, 1), "drive": "rudderTrim", "keys": ((-1, -30), (0, 0), (1, 30)),
     },
 }
+# The engines' master switches, behind the thrust levers: a stem and its head, not the bracket they stand in.
+for side, sign, drive in (("left", -1, "engine1Off"), ("right", 1, "engine2Off")):
+    low, high = sorted((sign * 0.016, sign * 0.0335))
+    LIFTED[f"engineMaster.{side}"] = {
+        "boxes": [((14.968, low, -0.0245), (14.9935, high, 0.0078))], "triangles": 294,
+        "pivot": (14.9705, sign * 0.0248, 0.0105), "axis": (0, 1, 0), "drive": drive, "keys": ((0, 0), (1, 48)),
+    }
 # The pedals, each a plate and its four bolts; a left pedal goes back as the right one goes forward.
 for seat, side in (("captain", -1), ("firstOfficer", 1)):
     for pedal, (inner, outer), sign in (("Left", (0.53, 0.625), -1), ("Right", (0.42, 0.512), 1)):
@@ -260,14 +270,13 @@ def lift(data: bytes, report=print) -> bytes:
     """A model's file with the flight deck's controls as parts; as it was, where they are already."""
     header, body = read(data)
     parts = dict(header.get("parts") or {})
-    if all(name in parts for name in (*LIFTED, *JOINTS, *BUILT)):
+    lifted, joints, made = ({name: spec for name, spec in each.items() if name not in parts} for each in (LIFTED, JOINTS, BUILT))
+    if not (lifted or joints or made):
         report("cockpit controls: parts already")
         return data
-    if any(name in parts for name in (*LIFTED, *JOINTS, *BUILT)):
-        raise ValueError("cockpit controls: some are parts and some are not")
 
     chunks = []
-    taken = {name: [] for name in LIFTED}
+    taken = {name: [] for name in lifted}
     for chunk in header["chunks"]:
         vertices = np.frombuffer(body, VERTEX, chunk["vertices"], chunk["offset"])
         corners = np.frombuffer(body, "<u2", chunk["indices"], chunk["offset"] + chunk["vertices"] * VERTEX.itemsize).reshape(-1, 3)
@@ -279,7 +288,7 @@ def lift(data: bytes, report=print) -> bytes:
         _, welded = np.unique(vertices["p"][:, :3], axis=0, return_inverse=True)
         shell = None
         mine = np.zeros(len(corners), bool)
-        for name, spec in LIFTED.items():
+        for name, spec in lifted.items():
             inside = np.zeros(len(corners), bool)
             for low, high in spec["boxes"]:
                 within = ((position >= low) & (position <= high)).all(1)
@@ -298,7 +307,7 @@ def lift(data: bytes, report=print) -> bytes:
             vertices, corners = vertices[used], renumbered.reshape(-1, 3)
         chunks.append((kept, vertices, corners))
 
-    for name, spec in LIFTED.items():
+    for name, spec in lifted.items():
         count = sum(len(corners) for _, _, corners in taken[name])
         expected = spec["triangles"]
         if count != expected:
@@ -307,15 +316,15 @@ def lift(data: bytes, report=print) -> bytes:
         for chunk, vertices, corners in taken[name]:
             chunks.append(packed(chunk, vertices, corners, name))
         report(f"{name}: {count} triangles, about {parts[name]['pivot']} along {parts[name]['axis']}")
-    for name, spec in JOINTS.items():
+    for name, spec in joints.items():
         parts[name] = hinged(spec)
 
     materials = list(header["materials"])
     for colour in (SHAFT, HANDLE):
         wanted = {"texture": None, "colour": colour, "opacity": 1}
-        if wanted not in materials:
+        if made and wanted not in materials:
             materials.append(wanted)
-    for name, spec in BUILT.items():
+    for name, spec in made.items():
         for colour in (SHAFT, HANDLE):
             chunks.append(built(spec, materials.index({"texture": None, "colour": colour, "opacity": 1}), colour, name))
         parts[name] = hinged({**spec, "axis": (0, 1, 0)})

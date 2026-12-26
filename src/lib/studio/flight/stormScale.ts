@@ -27,9 +27,9 @@
  * True metres above the sea throughout. The map draws the world taller
  * than it is and the aircraft at its own size, so a height is placed in the
  * picture by the caller's `place`, which knows by how much (`drawnUp`), and
- * labelled with the true one, as a flight level: what the flight deck reads
- * every other height in. To 500 ft here (`writtenFt`), finer than the deck
- * writes a level elsewhere, so that two tops a layer of the radar's
+ * labelled with the true one, in the reader's units (units.ts): kilometres,
+ * or a flight level. To 100 m or 500 ft here (`writtenM`), finer than the
+ * deck writes a level elsewhere, so that two tops a layer of the radar's
  * volume apart are not written as one.
  *
  * ## The Freezing Level
@@ -46,6 +46,7 @@
  * Pure: the radar is read through the function given, and the screen
  * through `place` and `project`, so the tests can say.
  */
+import type { UnitSystem } from "./settings";
 import type { FlightCut } from "../director";
 import { destination, offsetM, wrap360 } from "./geo";
 import { pathRuns } from "./radarRays";
@@ -71,12 +72,18 @@ export const TOPS_CEILING_M = 17_750;
 export const TOPS_STEP_M = 500;
 
 const FEET = 3.28084;
-/** A tick every so many feet, and a longer one with its level beside it every so many. */
-export const TICK_FT = 5000;
-export const TICK_NAMED_FT = 10_000;
-/** The scale stands this far over the storm's top at least, feet, and is never lower than this. */
-const HEAD_ROOM_FT = 1000;
-const HEAD_LEAST_FT = 20_000;
+/**
+ * The scale's steps in each system of units, metres: a tick at every `tick`,
+ * every so many of them (`named`) longer and with its level beside it; how
+ * low the scale's head may be at the lowest; and what a height on it is
+ * written to.
+ */
+const STEPS: Record<UnitSystem, { tick: number; named: number; least: number; written: number }> = {
+  metric: { tick: 1000, named: 5, least: 6000, written: 100 },
+  aviation: { tick: 5000 / FEET, named: 2, least: 20_000 / FEET, written: 500 / FEET },
+};
+/** The scale stands this far over the storm's top at least, metres. */
+const HEAD_ROOM_M = 300;
 
 /** How far behind the cut's face the freezing level's sheet lies, km: into the storm that is left standing. */
 export const SHEET_DEEP_KM = 8;
@@ -84,8 +91,6 @@ export const SHEET_DEEP_KM = 8;
 const SHEET_STRIP_KM = 2;
 const SHEET_STRIPS_MOST = 32;
 const SHEET_ROWS = 4;
-/** Heights on the scale are written to this many feet. */
-export const WRITTEN_FT = 500;
 
 /** The rain a storm's body is made of, dBZ; a gap in it this long along the cut is its end, km; and as far as it is followed. */
 export const BODY_DBZ = 30;
@@ -106,8 +111,8 @@ export interface StormTop {
   lat: number;
 }
 
-/** A true height as the scale writes it, feet: to the nearest `WRITTEN_FT`. */
-export const writtenFt = (heightM: number): number => Math.round((heightM * FEET) / WRITTEN_FT) * WRITTEN_FT;
+/** A true height as the scale writes it, metres: to the nearest 100 m, or 500 ft. */
+export const writtenM = (heightM: number, units: UnitSystem): number => Math.round(heightM / STEPS[units].written) * STEPS[units].written;
 
 /**
  * The freezing level as far as it is drawn, metres above the sea: the
@@ -121,16 +126,17 @@ export function freezingOver(freezingM: number | null | undefined, groundM = 0):
 }
 
 /**
- * How far the 50 dBZ top stands above the freezing level, feet: the
+ * How far the 50 dBZ top stands above the freezing level, metres: the
  * difference of the two as they are written, so the three numbers on the
  * scale agree. Null where there is no such top or no such level, and where
  * the top does not stand above it as written.
  */
-export function gapFt(tops: readonly StormTop[], freezingM: number | null): number | null {
+export function gapOver(tops: readonly StormTop[], freezingM: number | null, units: UnitSystem): number | null {
   const top = tops.find((one) => one.dbz === 50);
   if (!top || freezingM === null) return null;
-  const gap = writtenFt(top.topM) - writtenFt(freezingM);
-  return gap > 0 ? gap : null;
+  const gap = writtenM(top.topM, units) - writtenM(freezingM, units);
+  // Level with it as written, but for what the feet leave over.
+  return gap > 1 ? gap : null;
 }
 
 /** How far above the aircraft a true height is drawn, metres, in a world drawn `tall` times as tall as it is. */
@@ -251,14 +257,15 @@ export interface StormScale {
    * `SHEET_DEEP_KM` behind it.
    */
   freezing: { heightM: number; sheet: Array<Array<[number, number]>> } | null;
-  /** How far the 50 dBZ top stands above the freezing level, as written, feet; null where it does not. */
-  gapFt: number | null;
+  /** How far the 50 dBZ top stands above the freezing level, as written, metres; null where it does not. */
+  gapM: number | null;
 }
 
 /**
  * The scale for a storm's tops beside a cut, standing on ground `groundM`
  * high; null for a storm with no top to flag, which is one no volume
- * reaches or one without echo. `freezingM` is how high the air is at
+ * reaches or one without echo. Its ticks are at round heights of the
+ * reader's `units`. `freezingM` is how high the air is at
  * freezing over the storm, if that is known (`freezingOver` says whether
  * it is drawn), and `farKm` how far along the cut the storm reaches on the
  * side away from the scale, which is as far as the sheet lies.
@@ -268,23 +275,24 @@ export const hasTops = (tops: readonly StormTop[] | null | undefined): tops is r
 
 export function scaleBeside(
   tops: readonly StormTop[] | null, cut: Pick<FlightCut, "lon" | "lat" | "facingDeg">, km: number, groundM = 0,
-  freezingM: number | null | undefined = null, farKm = km,
+  freezingM: number | null | undefined = null, farKm = km, units: UnitSystem = "metric",
 ): StormScale | null {
   if (!hasTops(tops)) return null;
   const level = freezingOver(freezingM, groundM);
   const highest = Math.max(...tops.map((top) => top.topM), level ?? 0);
-  const headFt = Math.max(Math.ceil((highest * FEET + HEAD_ROOM_FT) / TICK_FT) * TICK_FT, HEAD_LEAST_FT);
+  const { tick, named, least } = STEPS[units];
+  const headM = Math.max(Math.ceil((highest + HEAD_ROOM_M) / tick) * tick, least);
   const footM = Math.max(groundM, 0);
   const ticks: StormScale["ticks"] = [];
-  for (let feet = Math.ceil((footM * FEET) / TICK_FT) * TICK_FT; feet <= headFt; feet += TICK_FT) {
-    if (feet > 0) ticks.push({ heightM: feet / FEET, named: feet % TICK_NAMED_FT === 0 });
+  for (let step = Math.max(Math.ceil(footM / tick), 1); step <= Math.round(headM / tick); step += 1) {
+    ticks.push({ heightM: step * tick, named: step % named === 0 });
   }
   const [lon, lat] = alongCut(cut, km);
   return {
-    lon, lat, km, footM, headM: headFt / FEET, ticks,
+    lon, lat, km, footM, headM, ticks,
     flags: tops.map((top) => ({ ...top, km: alongCutKm(cut, top.lon, top.lat) })),
     freezing: level === null ? null : { heightM: level, sheet: sheetBehind(cut, -Math.abs(farKm), km) },
-    gapFt: gapFt(tops, level),
+    gapM: gapOver(tops, level, units),
   };
 }
 
@@ -320,8 +328,8 @@ export interface ScaleSeen {
    * the sheet can be seen, as four-cornered pieces.
    */
   freezing: (Point & { heightM: number; edge: RayPoint[][]; sheet: Point[][] }) | null;
-  /** How far the 50 dBZ top stands above it, feet; null where it does not, and where the two are not both in the picture. */
-  gapFt: number | null;
+  /** How far the 50 dBZ top stands above it, metres; null where it does not, and where the two are not both in the picture. */
+  gapM: number | null;
 }
 
 /** Points sampled along the scale, and along each flag's level line. */
@@ -376,7 +384,7 @@ export function scaleSeen(
     return [{ ...point, dbz: flag.dbz, topM: flag.topM, level }];
   });
   const freezing = scale.freezing && sheetSeen(scale.freezing, at(scale.freezing.heightM), place, project, visible);
-  return { pole, up, out, ticks, flags, freezing, gapFt: freezing && flags.some((flag) => flag.dbz === 50) ? scale.gapFt : null };
+  return { pole, up, out, ticks, flags, freezing, gapM: freezing && flags.some((flag) => flag.dbz === 50) ? scale.gapM : null };
 }
 
 /** The freezing level's sheet in an eye's picture, given where its mark on the scale is; null where that is not in the picture. */

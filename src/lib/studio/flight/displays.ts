@@ -33,6 +33,21 @@ export function egtOf(n1: number): number {
   return 390 + ((n1 - N1_IDLE) / (N1_MAX - N1_IDLE)) * 500;
 }
 
+/** N1 of a stopped engine, per cent, that the air turns at a true airspeed, m/s; and its exhaust gas, °C. */
+const N1_WINDMILL = 12;
+const EGT_STOPPED = 70;
+
+/** What an engine's dials show, running so far (0 stopped to 1) with the engines' spool where it is: N1, its command, EGT, and its fuel flow of `flow`. */
+export function engineOf(
+  spool: number, throttle: number, tas: number, flow: number, running = 1,
+): { n1: number; command: number; egt: number; fuelFlow: number; running: number } {
+  const n1 = n1Of(spool);
+  const between = (stopped: number, runs: number) => stopped + (runs - stopped) * running;
+  return {
+    n1: between(N1_WINDMILL * clamp01(tas / 200), n1), command: n1Of(throttle), egt: between(EGT_STOPPED, egtOf(n1)), fuelFlow: flow * running, running,
+  };
+}
+
 /** One engine's fuel flow, kg an hour: with the thrust, and less in the thin air up high, where an engine gives less of it. */
 export function fuelFlowOf(spool: number, altitude: number): number {
   return (300 + 3000 * clamp01(spool) ** 1.4) * (0.35 + 0.65 * pressureRatio(Math.max(altitude, 0)));
@@ -186,6 +201,16 @@ export function ecamOf(input: EcamInput): Ecam {
         break;
       case "gearJammed":
         title(input.gear >= 1 ? "L/G GEAR NOT UPLOCKED" : "L/G GEAR NOT DOWNLOCKED");
+        break;
+      case "engine1Off":
+        title("ENG 1 SHUT DOWN");
+        break;
+      case "engine2Off":
+        title("ENG 2 SHUT DOWN");
+        break;
+      case "enginesOff":
+        title("ENG ALL ENGINES OFF");
+        warnings.push({ text: "-ENG MASTER 1+2..ON", colour: "white" });
         break;
       // The bank angle is called out, and not written.
       case "bank":

@@ -137,8 +137,8 @@
       "chart_done": "Hotovo",
       "aircraft": "Letadlo",
       "preview": "{name}, otáčí se",
-      "specs": "délka {length} m · rozpětí {span} m · cestovní M{mach} · dostup FL{ceiling}",
-      "specs_first": "délka {length} m · rozpětí {span} m · cestovní {knots} kt · první let {first}",
+      "specs": "délka {length} m · rozpětí {span} m · cestovní M{mach} · dostup {ceiling}",
+      "specs_first": "délka {length} m · rozpětí {span} m · cestovní {speed} · první let {first}",
       "flight": "Let",
       "target": "Bouřka",
       "when": "Kdy",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Uvidíš na obloze další piloty a poletíš v dnešním žebříčku.",
       "multiplayer_past": "Pro tento let vypnutý: multiplayer funguje jen s živým počasím.",
       "multiplayer_alone": "Pro tento let vypnutý: {name} létá bez ostatních.",
-      "system": "{dbz} dBZ · průměr {across} NM · {nm} NM daleko",
+      "system": "{dbz} dBZ · průměr {across} · {distance} daleko",
       "level": "Hladina",
       "speed": "Rychlost",
       "heading": "Kurz",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Obrazovka",
       "autoQuality": "Automatická kvalita",
       "autoQuality_hint": "Když let neudrží 30 snímků za sekundu, sníží rozlišení a podrobnost oblaků. Jakmile to zase jde, vrátí je zpět.",
+      "units": "Jednotky",
+      "units_metric": "Metrické",
+      "units_aviation": "Letecké",
+      "units_hint": "V čem se uvádějí výšky, rychlosti a vzdálenosti: v metrech a kilometrech, nebo ve stopách, uzlech a námořních mílích. Přístroje v kokpitu zůstávají ve stopách a uzlech jako ve skutečném letadle.",
+      "placeNames": "Názvy míst",
+      "placeNames_hint": "Názvy v krajině: města, regiony, vrcholy a letiště.",
       "musicVolume": "Hlasitost hudby",
       "soundVolume": "Hlasitost letadla",
       "radarBeams": "Radarové paprsky",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Pod kovadlinou bouřky visí zaoblené vaky zvané mammatus. Kreslí se podle pravidel, není to měření. Vyžaduje jemnější oblaka. Experimentální."
     },
     "ray": {
-      "detail": "{distance} NM od něj · paprsek {level}",
+      "detail": "{distance} od něj · paprsek {level}",
       "satellite": "{distance} km daleko · {elevation}° nad obzorem"
     },
     "horizon": "Umělý horizont: podélný a příčný sklon letadla",
     "minimap": {
       "title": "Mapa okolí letadla",
-      "range": "Radarová mapa, {nm} NM k okraji",
-      "range_title": "{nm} NM k okraji mapy · kliknutím změníš dosah",
+      "range": "Radarová mapa, {distance} k okraji",
+      "range_title": "{distance} k okraji mapy · kliknutím změníš dosah",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Kurz nahoře · kliknutím sever nahoře",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Oblačnost se sopečným popelem",
         "ash": "Vlečka popela, bez oblačnosti"
       },
-      "top": "Horní hranice {metres} m ({feet} ft)",
+      "top": "Horní hranice {height}",
       "top_hidden": "Horní hranici zakrývá závoj nad ní",
       "measured": "Druh z družicových měření, název odhadnutý",
       "estimated": "Odhad podle tvaru vrcholů oblaků",
@@ -509,7 +515,7 @@
       "view_plain": "Pohled pilota, zvenku, čistý pohled",
       "look": "Rozhlížet se / zase dopředu",
       "style": "Styl oblaků",
-      "inspect": "Nahlédnout do bouřky vpředu: rentgen, řez, oloupaná, vítr",
+      "inspect": "Nahlédnout do bouřky vpředu: rentgen, řez, oloupaná",
       "section": "Řez podél trati: co je vpředu, od země po vrcholy oblaků",
       "cut_turn": "Rozříznutá: otočit řez",
       "cut_push": "Rozříznutá: řez k sobě / hlouběji · oloupaná: loupat méně / více",
@@ -568,6 +574,13 @@
         "name": "Páky tahu",
         "hint": "Táhni dopředu nebo dozadu · W / S",
         "ground": "Táhni dopředu nebo dozadu · na volnoběhu podrž vzadu pro reverz · W / S"
+      },
+      "engine1": {
+        "name": "Hlavní spínač motoru 1",
+        "hint": "Klik: vypnout / zapnout"
+      },
+      "engine2": {
+        "name": "Hlavní spínač motoru 2"
       },
       "sidestick": {
         "name": "Sidestick",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · plný tah · moc pomalu: skloň příď",
     "thrust_locked": "TOGA LK · tah držen na plno · stáhni ho klávesou S",
     "crash": {

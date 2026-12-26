@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
- * What the cloud clicked on in the view is (lib/studio/flight/cloudPick.ts),
- * beside where it was clicked: its sort, the satellite's class of it, how
+ * What the cloud whose pin was clicked is (lib/studio/flight/cloudPick.ts),
+ * beside that pin: its sort, the satellite's class of it, how
  * high its top is, unless it is a haze, how sure its name is and what that name was made out
  * from, and which satellite saw it, when. It goes by itself, and lets every press through to the view.
  */
@@ -10,9 +10,10 @@ import { _ } from "svelte-i18n";
 import { frameBox } from "../../../lib/sideways";
 import { besidePlace, type Box } from "../../../lib/studio/flight/boxes";
 import { CLOUD_CERTAINTIES, cloudCertainty, isHaze, type CloudCertainty, type PickedCloud, type SeenCloud } from "../../../lib/studio/flight/cloudPick";
-import { FEET } from "./instruments";
+import { flightSettings } from "../../../lib/studio/flight/settings";
+import { unitWords } from "../../../lib/studio/flight/units";
 
-/** The cloud, where in the view it was clicked, CSS pixels, and the box of its mark or of the click; null for none. */
+/** The cloud, where in the view its pin was clicked, CSS pixels, and the box of that; null for none. */
 export let picked: (SeenCloud & { x: number; y: number; own: Box }) | null = null;
 /** What on the deck the card keeps clear of: a selector, matched within the deck. */
 export let keepClear = "";
@@ -24,7 +25,6 @@ export let close: () => void;
 const SHOWN_MS = 7000;
 /** By then the first of the beam has been worked out, a frame after the cloud was picked. */
 const BEAM_MS = 40;
-const metres = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 let area: HTMLElement | null = null;
 let card: HTMLElement | null = null;
@@ -63,8 +63,8 @@ function madeOutFrom({ type, topM }: PickedCloud, how: CloudCertainty): string {
   if (topM === null) return "hidden";
   return type ? "measured" : "estimated";
 }
-/** To the nearest hundred, as finely as the satellite tells it. */
-const round = (value: number) => metres.format(Math.round(value / 100) * 100);
+/** To the nearest hundred metres, or a flight level's ten: as finely as the satellite tells it. */
+$: ({ level } = unitWords($flightSettings.units));
 /** A time as a chart gives it, hours and minutes UTC. */
 const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(11, 16);
 </script>
@@ -78,7 +78,7 @@ const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(11
         <p>
           {picked.topM === null
             ? $_("studio.flight.cloud.top_hidden")
-            : $_("studio.flight.cloud.top", { values: { metres: round(picked.topM), feet: round(picked.topM * FEET) } })}
+            : $_("studio.flight.cloud.top", { values: { height: level(picked.topM) } })}
         </p>
       {/if}
       {#if certainty}

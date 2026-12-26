@@ -137,8 +137,8 @@
       "chart_done": "Gotowe",
       "aircraft": "Samolot",
       "preview": "{name}, obracający się",
-      "specs": "długość {length} m · rozpiętość {span} m · przelotowa M{mach} · pułap FL{ceiling}",
-      "specs_first": "długość {length} m · rozpiętość {span} m · przelotowa {knots} kt · pierwszy lot {first}",
+      "specs": "długość {length} m · rozpiętość {span} m · przelotowa M{mach} · pułap {ceiling}",
+      "specs_first": "długość {length} m · rozpiętość {span} m · przelotowa {speed} · pierwszy lot {first}",
       "flight": "Lot",
       "target": "Burza",
       "when": "Kiedy",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Zobacz innych pilotów na swoim niebie i lataj w dzisiejszym rankingu.",
       "multiplayer_past": "W tym locie wyłączony: multiplayer działa tylko przy pogodzie na żywo.",
       "multiplayer_alone": "W tym locie wyłączony: {name} lata w pojedynkę.",
-      "system": "{dbz} dBZ · średnica {across} NM · {nm} NM stąd",
+      "system": "{dbz} dBZ · średnica {across} · {distance} stąd",
       "level": "Poziom",
       "speed": "Prędkość",
       "heading": "Kurs",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Ekran",
       "autoQuality": "Automatyczna jakość",
       "autoQuality_hint": "Obniża rozdzielczość i szczegółowość chmur, gdy lot nie utrzymuje 30 klatek na sekundę, i przywraca je, gdy znów się to udaje.",
+      "units": "Jednostki",
+      "units_metric": "Metryczne",
+      "units_aviation": "Lotnicze",
+      "units_hint": "W czym podawane są wysokości, prędkości i odległości: w metrach i kilometrach albo w stopach, węzłach i milach morskich. Przyrządy w kokpicie pozostają w stopach i węzłach, jak w prawdziwym samolocie.",
+      "placeNames": "Nazwy miejsc",
+      "placeNames_hint": "Nazwy nad krajobrazem: miejscowości, regiony, szczyty i lotniska.",
       "musicVolume": "Głośność muzyki",
       "soundVolume": "Głośność samolotu",
       "radarBeams": "Wiązki radarowe",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Pod kowadłem burzy zwisają zaokrąglone wypustki, zwane mammatus. Rysowane według reguł, nie z pomiarów. Wymaga dokładniejszych chmur. Funkcja eksperymentalna."
     },
     "ray": {
-      "detail": "{distance} NM od niej · wiązka {level}",
+      "detail": "{distance} od niej · wiązka {level}",
       "satellite": "{distance} km stąd · {elevation}° nad horyzontem"
     },
     "horizon": "Sztuczny horyzont: pochylenie i przechylenie samolotu",
     "minimap": {
       "title": "Mapa wokół samolotu",
-      "range": "Mapa radarowa, {nm} NM do krawędzi",
-      "range_title": "{nm} NM do krawędzi mapy · kliknij, aby zmienić zasięg",
+      "range": "Mapa radarowa, {distance} do krawędzi",
+      "range_title": "{distance} do krawędzi mapy · kliknij, aby zmienić zasięg",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Kurs u góry · kliknij, aby u góry była północ",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Chmura z domieszką popiołu wulkanicznego",
         "ash": "Smuga popiołu, bez chmur"
       },
-      "top": "Wierzchołek na {metres} m ({feet} ft)",
+      "top": "Wierzchołek na {height}",
       "top_hidden": "Wierzchołek ukryty pod wyższą zasłoną",
       "measured": "Rodzaj z pomiarów satelitarnych; nazwa szacunkowa",
       "estimated": "Oszacowano na podstawie kształtu wierzchołków chmur",
@@ -509,7 +515,7 @@
       "view_plain": "Widok pilota, z zewnątrz, czysty widok",
       "look": "Rozejrzyj się / znów patrz przed siebie",
       "style": "Styl chmur",
-      "inspect": "Zajrzyj do burzy przed tobą: rentgen, przekrój, obieranie, wiatr",
+      "inspect": "Zajrzyj do burzy przed tobą: rentgen, przekrój, obieranie",
       "section": "Przekrój wzdłuż trasy: co jest przed tobą, od ziemi po wierzchołek chmury",
       "cut_turn": "Przekrój: obróć",
       "cut_push": "Przekrój: przesuń ku sobie / w głąb · obieranie: mniej / więcej",
@@ -568,6 +574,13 @@
         "name": "Dźwignie ciągu",
         "hint": "Przeciągnij do przodu lub do tyłu · W / S",
         "ground": "Przeciągnij do przodu lub do tyłu · na biegu jałowym przytrzymaj z tyłu: ciąg wsteczny · W / S"
+      },
+      "engine1": {
+        "name": "Główny wyłącznik silnika 1",
+        "hint": "Kliknij: wyłącz / włącz"
+      },
+      "engine2": {
+        "name": "Główny wyłącznik silnika 2"
       },
       "sidestick": {
         "name": "Sidestick",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · pełny ciąg · za wolno: opuść nos",
     "thrust_locked": "TOGA LK · ciąg utrzymywany na maksimum · naciśnij S, aby go zmniejszyć",
     "crash": {

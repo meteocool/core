@@ -137,8 +137,8 @@
       "chart_done": "OK",
       "aircraft": "Avion",
       "preview": "{name}, en rotation",
-      "specs": "longueur {length} m · envergure {span} m · croisière M{mach} · plafond FL{ceiling}",
-      "specs_first": "longueur {length} m · envergure {span} m · croisière {knots} kt · premier vol le {first}",
+      "specs": "longueur {length} m · envergure {span} m · croisière M{mach} · plafond {ceiling}",
+      "specs_first": "longueur {length} m · envergure {span} m · croisière {speed} · premier vol le {first}",
       "flight": "Vol",
       "target": "Orage",
       "when": "Quand",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Voyez d’autres pilotes dans votre ciel et participez au classement du jour.",
       "multiplayer_past": "Désactivé pour ce vol : le multijoueur n’existe que dans la météo en direct.",
       "multiplayer_alone": "Désactivé pour ce vol : le {name} vole seul.",
-      "system": "{dbz} dBZ · {across} NM de large · à {nm} NM",
+      "system": "{dbz} dBZ · {across} de large · à {distance}",
       "level": "Niveau",
       "speed": "Vitesse",
       "heading": "Cap",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Écran",
       "autoQuality": "Qualité automatique",
       "autoQuality_hint": "Réduit la résolution et le détail des nuages tant que le vol n’atteint pas 30 images par seconde, et les rétablit dès qu’il y arrive.",
+      "units": "Unités",
+      "units_metric": "Métriques",
+      "units_aviation": "Aviation",
+      "units_hint": "Unités des altitudes, vitesses et distances : mètres et kilomètres, ou pieds, nœuds et milles marins. Les instruments du cockpit restent en pieds et en nœuds, comme dans un vrai.",
+      "placeNames": "Noms de lieux",
+      "placeNames_hint": "Noms au-dessus du paysage : villes, régions, sommets et aéroports.",
       "musicVolume": "Volume de la musique",
       "soundVolume": "Volume de l’avion",
       "radarBeams": "Faisceaux radar",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Des poches arrondies, appelées mammatus, pendent sous l’enclume d’un orage. Dessiné selon des règles, pas mesuré. Nécessite les nuages plus fins. Expérimental."
     },
     "ray": {
-      "detail": "à {distance} NM · faisceau {level}",
+      "detail": "à {distance} · faisceau {level}",
       "satellite": "à {distance} km · élévation {elevation}°"
     },
     "horizon": "Horizon artificiel : assiette et inclinaison de l’avion",
     "minimap": {
       "title": "Carte autour de l’avion",
-      "range": "Carte radar, {nm} NM jusqu’au bord",
-      "range_title": "{nm} NM jusqu’au bord de la carte · cliquer pour une autre portée",
+      "range": "Carte radar, {distance} jusqu’au bord",
+      "range_title": "{distance} jusqu’au bord de la carte · cliquer pour une autre portée",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Cap en haut · cliquer pour mettre le nord en haut",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Nuage contenant des cendres volcaniques",
         "ash": "Panache de cendres, pas de nuage"
       },
-      "top": "Sommet à {metres} m ({feet} ft)",
+      "top": "Sommet à {height}",
       "top_hidden": "Sommet caché par le voile au-dessus",
       "measured": "Type mesuré par satellite ; nom estimé",
       "estimated": "Estimé d’après la forme du sommet des nuages",
@@ -509,7 +515,7 @@
       "view_plain": "Vue du pilote, extérieur, vue épurée",
       "look": "Regarder autour / de nouveau devant",
       "style": "Style des nuages",
-      "inspect": "Regarder dans l’orage devant : rayons X, en coupe, épluché, vent",
+      "inspect": "Regarder dans l’orage devant : rayons X, en coupe, épluché",
       "section": "Coupe le long de votre route : ce qui vous attend, du sol au sommet des nuages",
       "cut_turn": "En coupe : tourner la coupe",
       "cut_push": "En coupe : rapprocher / enfoncer la coupe · épluché : éplucher moins / plus",
@@ -568,6 +574,13 @@
         "name": "Manettes de poussée",
         "hint": "Glisser vers l’avant ou l’arrière · W / S",
         "ground": "Glisser vers l’avant ou l’arrière · maintenir en arrière au ralenti pour inverser la poussée · W / S"
+      },
+      "engine1": {
+        "name": "Interrupteur principal du moteur 1",
+        "hint": "Cliquer : couper / allumer"
+      },
+      "engine2": {
+        "name": "Interrupteur principal du moteur 2"
       },
       "sidestick": {
         "name": "Minimanche",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "VOLETS BLOQUÉS",
     "gear_jammed": "TRAIN BLOQUÉ",
+    "engine1_off": "MOTEUR 1 COUPÉ",
+    "engine2_off": "MOTEUR 2 COUPÉ",
+    "engines_off": "MOTEURS COUPÉS",
     "alpha_floor": "A.FLOOR · pleine poussée · trop lent : baissez le nez",
     "thrust_locked": "TOGA LK · poussée bloquée au maximum · appuyez sur S pour la réduire",
     "crash": {

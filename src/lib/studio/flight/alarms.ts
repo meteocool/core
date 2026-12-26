@@ -45,6 +45,9 @@ const KINDS: Record<FlightWarning, AlarmKind> = {
   ice: { level: "caution", chime: "single" },
   flapsJammed: { level: "caution", chime: "single" },
   gearJammed: { level: "caution", chime: "single" },
+  engine1Off: { level: "caution", chime: "single" },
+  engine2Off: { level: "caution", chime: "single" },
+  enginesOff: { level: "warning", chime: "continuous" },
 };
 
 /** A control surface gone: a warning, with the chime for as long as it is gone. */

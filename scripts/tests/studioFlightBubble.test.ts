@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  BUBBLE_M, BUBBLE_SIZES_M, bubbleAt, bubbleFace, bubbleFromOutside, bubbleGrown, bubbleHolds, bubbleLeast, bubbleNextSize, bubbleRung, bubbleSaid,
+  BUBBLE_M, BUBBLE_SIZES_M, bubbleAt, bubbleFace, bubbleFromOutside, bubbleGrown, bubbleHolds, bubbleLeast, bubbleNextSize, bubbleRung,
   bubbleShare, bubbleSize, bubbleStepped, bubbleStruckFrom,
 } from "../../src/lib/studio/flight/bubble.ts";
 import { AIRCRAFT } from "../../src/lib/studio/flight/plan.ts";
@@ -122,15 +122,6 @@ test("a strike lands on it from over the aircraft, a unit away", () => {
     assert.ok(from[2] < 0);
   }
   assert.deepEqual(bubbleStruckFrom(0.2, 1).slice(0, 2).map((part) => Math.abs(part) < 1e-9), [true, true]);
-});
-
-test("its size is written in metres under a kilometre and in kilometres from there", () => {
-  assert.equal(bubbleSaid(22), "22 m");
-  assert.equal(bubbleSaid(86), "86 m");
-  assert.equal(bubbleSaid(404), "400 m");
-  assert.equal(bubbleSaid(1_500), "1.5 km");
-  assert.equal(bubbleSaid(2_000), "2 km");
-  assert.equal(bubbleSaid(12_000), "12 km");
 });
 
 test("what falls reaches a sheltered aircraft by that share, its hail no smaller", () => {

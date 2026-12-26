@@ -137,8 +137,8 @@
       "chart_done": "Lokið",
       "aircraft": "Flugvél",
       "preview": "{name} snýst",
-      "specs": "lengd {length} m · vænghaf {span} m · farflugshraði M{mach} · hámarksflughæð FL{ceiling}",
-      "specs_first": "lengd {length} m · vænghaf {span} m · farflugshraði {knots} kt · flaug fyrst {first}",
+      "specs": "lengd {length} m · vænghaf {span} m · farflugshraði M{mach} · hámarksflughæð {ceiling}",
+      "specs_first": "lengd {length} m · vænghaf {span} m · farflugshraði {speed} · flaug fyrst {first}",
       "flight": "Flug",
       "target": "Þrumuveður",
       "when": "Hvenær",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Sjáðu aðra flugmenn á himninum og taktu þátt í stigatöflu dagsins.",
       "multiplayer_past": "Slökkt fyrir þetta flug: fjölspilun er aðeins í veðri í rauntíma.",
       "multiplayer_alone": "Slökkt fyrir þetta flug: {name} flýgur án annarra.",
-      "system": "{dbz} dBZ · {across} NM á breidd · í {nm} NM fjarlægð",
+      "system": "{dbz} dBZ · {across} á breidd · í {distance} fjarlægð",
       "level": "Fluglag",
       "speed": "Hraði",
       "heading": "Stefna",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Skjár",
       "autoQuality": "Sjálfvirk gæði",
       "autoQuality_hint": "Minnkar upplausn og nákvæmni skýja á meðan flugið nær ekki 30 römmum á sekúndu og færir þau aftur í fyrra horf þegar það næst.",
+      "units": "Einingar",
+      "units_metric": "Metrakerfi",
+      "units_aviation": "Flug",
+      "units_hint": "Í hverju hæð, hraði og fjarlægðir eru gefin upp: metrum og kílómetrum eða fetum, hnútum og sjómílum. Mælitækin í flugstjórnarklefanum eru áfram í fetum og hnútum eins og í alvöru vél.",
+      "placeNames": "Staðanöfn",
+      "placeNames_hint": "Nöfn yfir landslaginu: bæir, landshlutar, fjallstindar og flugvellir.",
       "musicVolume": "Hljóðstyrkur tónlistar",
       "soundVolume": "Hljóðstyrkur flugvélar",
       "radarBeams": "Veðursjárgeislar",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Ávalir pokar, kallaðir mammatus, hanga neðan úr steðja þrumuveðurs. Teiknað eftir reglum, ekki mælt. Þarf fínni ský. Á tilraunastigi."
     },
     "ray": {
-      "detail": "{distance} NM frá henni · geisli {level}",
+      "detail": "{distance} frá henni · geisli {level}",
       "satellite": "í {distance} km fjarlægð · {elevation}° upp"
     },
     "horizon": "Gervisjóndeildarhringur: kinkun og halli flugvélarinnar",
     "minimap": {
       "title": "Kort umhverfis flugvélina",
-      "range": "Veðursjárkort, {nm} NM út að jaðri",
-      "range_title": "{nm} NM út að jaðri kortsins · smelltu til að breyta",
+      "range": "Veðursjárkort, {distance} út að jaðri",
+      "range_title": "{distance} út að jaðri kortsins · smelltu til að breyta",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Flugstefna upp · smelltu til að hafa norður upp",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Ský með eldfjallaösku í",
         "ash": "Öskumökkur, ekkert ský"
       },
-      "top": "Toppur í {metres} m ({feet} ft)",
+      "top": "Toppur í {height}",
       "top_hidden": "Slæðan fyrir ofan hylur toppinn",
       "measured": "Tegund samkvæmt gervitunglamælingum; heitið er áætlað",
       "estimated": "Áætlað út frá lögun skýjatoppanna",
@@ -509,7 +515,7 @@
       "view_plain": "Sýn flugmanns, að utan, hrein sýn",
       "look": "Líta í kringum sig / horfa aftur fram",
       "style": "Útlit skýja",
-      "inspect": "Horfa inn í þrumuveðrið fram undan: röntgen, skorið, afhýtt, vindur",
+      "inspect": "Horfa inn í þrumuveðrið fram undan: röntgen, skorið, afhýtt",
       "section": "Þversnið eftir leið þinni: það sem er fram undan, frá jörðu að skýjatoppi",
       "cut_turn": "Skorið: snúa skurðinum",
       "cut_push": "Skorið: færa skurðinn nær / dýpra · afhýtt: afhýða minna / meira",
@@ -568,6 +574,13 @@
         "name": "Aflstangir",
         "hint": "Draga fram eða aftur · W / S",
         "ground": "Draga fram eða aftur · halda aftur í lausagangi til að knývenda · W / S"
+      },
+      "engine1": {
+        "name": "Aðalrofi hreyfils 1",
+        "hint": "Smella: slökkva / kveikja"
+      },
+      "engine2": {
+        "name": "Aðalrofi hreyfils 2"
       },
       "sidestick": {
         "name": "Stýripinni",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · fullt afl · of hægt: láttu nefið síga",
     "thrust_locked": "TOGA LK · fullu afli haldið · ýttu á S til að draga úr því",
     "crash": {

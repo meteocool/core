@@ -37,7 +37,7 @@ const files = (folder: string, rest: Omit<AircraftFiles, "base" | "changes">): A
 
 export const AIRCRAFT_FILES: Readonly<Record<AircraftId, AircraftFiles>> = {
   a320: files("a320", {
-    model: "a320.bin", bytes: 13_861_648, textureBytes: 1_000_000,
+    model: "a320.bin", bytes: 13_862_336, textureBytes: 1_000_000,
     source: "https://sketchfab.com/3d-models/airbus-a320-lufthansa-with-cockpit-interior-3752efaa49d24f7096c0024dc8a9c26c",
     licence: "https://creativecommons.org/licenses/by/4.0/",
   }),

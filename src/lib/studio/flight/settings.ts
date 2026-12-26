@@ -117,13 +117,21 @@ export interface FlightSettings {
    * settings above have it, however slowly.
    */
   autoQuality: boolean;
+  /** What heights, speeds and distances are written in over the view: metres and kilometres, or a crew's feet, knots and nautical miles (units.ts). */
+  units: UnitSystem;
+  /** The names over the landscape: countries, regions and towns, summits, and airports. Off, the ground is as bare as from a real window. */
+  placeNames: boolean;
 }
+
+/** What `units` can be. */
+export const UNIT_SYSTEMS = ["metric", "aviation"] as const;
+export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
 
 /** What `frameLimit` can be. */
 export const FRAME_LIMITS = ["30", "60", "screen"] as const;
 export type FrameLimit = (typeof FRAME_LIMITS)[number];
 /** What a setting that is one of a few choices can be. */
-const CHOICES: Partial<Record<keyof FlightSettings, readonly string[]>> = { frameLimit: FRAME_LIMITS };
+const CHOICES: Partial<Record<keyof FlightSettings, readonly string[]>> = { frameLimit: FRAME_LIMITS, units: UNIT_SYSTEMS };
 
 /** The least of the screen's points a flight is asked to be drawn with, each way, and the least of the clouds' steps. */
 export const RENDER_SCALE_LEAST = 0.5;
@@ -144,7 +152,7 @@ export const DEFAULT_SETTINGS: FlightSettings = {
   wetGround: false, aurora: false, sunRays: true, anvilPouches: false,
   puffShadows: false, cloudWisps: true, stormAnatomy: true,
   // A third of the way from 45 to 90 degrees is the 60 a flight has always had.
-  renderScale: 1, cloudQuality: 1, fieldOfView: 1 / 3, frameLimit: "60", autoQuality: true,
+  renderScale: 1, cloudQuality: 1, fieldOfView: 1 / 3, frameLimit: "60", autoQuality: true, units: "metric", placeNames: true,
 };
 
 /** What the settings are kept under. */

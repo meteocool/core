@@ -34,8 +34,10 @@ test("each engine has a fan of eighteen blades and a spinner, both spinning abou
     const fan = model.parts[`fan.${side}`];
     const spinner = model.parts[`spinner.${side}`];
     assert.ok(fan && spinner, side);
-    assert.equal(fan.drive, "fans");
-    assert.equal(spinner.drive, "fans");
+    // Each side's its own, as one engine can stand still while the other runs.
+    const drive = side === "left" ? "fansLeft" : "fans";
+    assert.equal(fan.drive, drive);
+    assert.equal(spinner.drive, drive);
     assert.equal(fan.blades, 18);
     assert.equal(spinner.blades, undefined);
     assert.deepEqual(fan.axis, [1, 0, 0]);
@@ -66,8 +68,10 @@ test("the fans turn round and round: a whole turn on is where they were, and not
   near(partAngle(fan, -10), 350, 1e-9);
   near(partAngle(fan, 720), 0, 1e-9);
   const still = new Set(posedParts(model.parts, at({}), IDENTITY, LIGHT).keys());
-  const moving = [...posedParts(model.parts, at({ fans: 47 }), IDENTITY, LIGHT).keys()].filter((name) => !still.has(name)).sort();
+  const moving = [...posedParts(model.parts, at({ fans: 47, fansLeft: 47 }), IDENTITY, LIGHT).keys()].filter((name) => !still.has(name)).sort();
   assert.deepEqual(moving, ["fan.left", "fan.right", "spinner.left", "spinner.right"]);
+  const right = [...posedParts(model.parts, at({ fans: 47, fansLeft: 0 }), IDENTITY, LIGHT).keys()].filter((name) => !still.has(name)).sort();
+  assert.deepEqual(right, ["fan.right", "spinner.right"]);
 });
 
 test("a fan is smeared over no more than a blade's share of the round, a round part over a whole turn at most", () => {
@@ -129,8 +133,8 @@ test("a fan winding down is never shown turning back: under half a blade's share
 
 test("a part's pose is what its model-view adds to the aircraft's own", () => {
   const eye = [0, 0, -1, 0, 1, 0, 0, 0, 0, -1, 0, 0, 3, 2, -10, 1];
-  const fan = posedParts(model.parts, at({ fans: 47 }), eye, LIGHT).get("fan.left")!;
-  const [x, y, z] = [4.7, -5.1, 2.5];
+  const fan = posedParts(model.parts, at({ fans: 47 }), eye, LIGHT).get("fan.right")!;
+  const [x, y, z] = [4.7, 5.1, 2.5];
   const through = (m: ArrayLike<number>, p: number[]) => [0, 1, 2].map((row) => m[row] * p[0] + m[4 + row] * p[1] + m[8 + row] * p[2] + m[12 + row]);
   const seen = through(fan.modelView, [x, y, z]);
   through(eye, through(fan.pose, [x, y, z])).forEach((value, i) => near(value, seen[i], 1e-5));

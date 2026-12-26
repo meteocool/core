@@ -14,8 +14,9 @@
  */
 import { _ } from "svelte-i18n";
 import { flightSettings, setFlightSetting } from "../../../lib/studio/flight/settings";
-import { CLOUD_QUALITY_LEAST, FOV_RANGE, FRAME_LIMITS, RENDER_SCALE_LEAST } from "../../../lib/studio/flight/settings";
-import type { FlightSettings, FrameLimit } from "../../../lib/studio/flight/settings";
+import { CLOUD_QUALITY_LEAST, FOV_RANGE, FRAME_LIMITS, RENDER_SCALE_LEAST, UNIT_SYSTEMS } from "../../../lib/studio/flight/settings";
+import type { FlightSettings } from "../../../lib/studio/flight/settings";
+import { numberSaid } from "../../../lib/studio/flight/units";
 import { REAL_WIND_OFFERED } from "../../../lib/studio/flight/wind";
 import CloseDisc from "../../CloseDisc.svelte";
 import { FEATURES } from "../../../features";
@@ -24,6 +25,7 @@ import { FEATURES } from "../../../features";
 export let close: () => void;
 
 type Switch = { [Name in keyof FlightSettings]: FlightSettings[Name] extends boolean ? Name : never }[keyof FlightSettings];
+type Choice = "frameLimit" | "units";
 type Level = { [Name in keyof FlightSettings]: FlightSettings[Name] extends number ? Name : never }[keyof FlightSettings];
 
 /**
@@ -34,7 +36,7 @@ type Level = { [Name in keyof FlightSettings]: FlightSettings[Name] extends numb
 type Row =
   | { kind: "switch"; name: Switch; needs?: Switch[] }
   | { kind: "level"; name: Level; least: number; most: number; step: number; unit: string; shown: (kept: number) => number; kept: (shown: number) => number }
-  | { kind: "choice"; name: "frameLimit"; options: readonly FrameLimit[] };
+  | { kind: "choice"; name: Choice; options: readonly string[] };
 
 const percent = (name: Level, least = 0): Row => ({
   kind: "level", name, least: least * 100, most: 100, step: 5, unit: "%", shown: (kept) => Math.round(kept * 100), kept: (shown) => shown / 100,
@@ -48,6 +50,8 @@ const SECTIONS: Array<{ id: string; rows: Row[] }> = [
     // What the flight is and what it tells of a storm; under it, only how it looks.
     id: "flight",
     rows: [
+      { kind: "choice", name: "units", options: UNIT_SYSTEMS },
+      { kind: "switch", name: "placeNames" },
       { kind: "switch", name: "stormHazards" },
       ...(REAL_WIND_OFFERED ? [{ kind: "switch", name: "realWind" } as Row] : []),
       { kind: "switch", name: "radarBeams" },
@@ -103,9 +107,9 @@ function slide(row: Extract<Row, { kind: "level" }>, event: Event): void {
   setFlightSetting(row.name, row.kept(Number((event.currentTarget as HTMLInputElement).value)));
 }
 
-function choose(name: "frameLimit", event: Event): void {
+function choose(name: Choice, event: Event): void {
   const select = event.currentTarget as HTMLSelectElement;
-  setFlightSetting(name, select.value as FrameLimit);
+  setFlightSetting(name, select.value as FlightSettings[Choice]);
   select.blur();
 }
 </script>
@@ -125,7 +129,7 @@ function choose(name: "frameLimit", event: Event): void {
               <li class="level">
                 <label>
                   <span class="name">{$_(`studio.flight.settings.${row.name}`)}</span>
-                  <output>{row.shown($flightSettings[row.name])}{row.unit}</output>
+                  <output>{numberSaid(row.shown($flightSettings[row.name]))}{row.unit}</output>
                   <input type="range" min={row.least} max={row.most} step={row.step} tabindex="-1" value={row.shown($flightSettings[row.name])}
                     on:input={(event) => slide(row, event)} on:change={(event) => event.currentTarget.blur()} />
                   {#if row.name !== "musicVolume" && row.name !== "soundVolume"}

@@ -129,8 +129,13 @@ export const tourRequest = writable<TourRequest | null>(null);
 /** Where a flight is seen from: the cockpit, outside the aircraft, or with no aircraft and nothing over the view. */
 export type FlightView = "cockpit" | "outside" | "clean";
 
-/** The warnings a flight sounds, by name; the flaps or the gear jammed where they are by too much air are two of them. */
-export type FlightWarning = "terrain" | "stall" | "overspeed" | "ice" | "gear" | "sink" | "bank" | "flapsJammed" | "gearJammed" | "windshear";
+/**
+ * The warnings a flight sounds, by name; the flaps or the gear jammed where
+ * they are by too much air are two of them, and an engine shut down in the
+ * air, the first, the second or both, three.
+ */
+export type FlightWarning = "terrain" | "stall" | "overspeed" | "ice" | "gear" | "sink" | "bank" | "flapsJammed" | "gearJammed" | "windshear"
+  | "engine1Off" | "engine2Off" | "enginesOff";
 
 /**
  * Why a flight ended on the ground and not on its wheels (lib/studio/flight/physics.ts),
@@ -243,6 +248,8 @@ export interface FlightStatus {
    * passed, until the lever is moved (TOGA LK).
    */
   onGround: boolean;
+  /** Whether each engine's master switch is on, left and right. */
+  engines: [boolean, boolean];
   reverse: boolean;
   alphaFloor: boolean;
   thrustLocked: boolean;
@@ -275,7 +282,7 @@ export interface FlightStatus {
 
 export const INITIAL_FLIGHT_STATUS: FlightStatus = {
   view: "cockpit", warnings: [], paused: false, recording: false, keys: false, cues: [], autopilot: false, warp: false,
-  clearSky: false, sky: null, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, tilts: null, outflow: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false,
+  clearSky: false, sky: null, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, tilts: null, outflow: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false, engines: [true, true],
   reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null, crash: null, lost: [], alarms: [], silenced: [], feat: null,
   leaving: false, asking: null,
 };

@@ -137,8 +137,8 @@
       "chart_done": "Valmis",
       "aircraft": "Lentokone",
       "preview": "{name} pyörimässä",
-      "specs": "pituus {length} m · kärkiväli {span} m · matkanopeus M{mach} · lakikorkeus FL{ceiling}",
-      "specs_first": "pituus {length} m · kärkiväli {span} m · matkanopeus {knots} kt · ensilento {first}",
+      "specs": "pituus {length} m · kärkiväli {span} m · matkanopeus M{mach} · lakikorkeus {ceiling}",
+      "specs_first": "pituus {length} m · kärkiväli {span} m · matkanopeus {speed} · ensilento {first}",
       "flight": "Lento",
       "target": "Ukkonen",
       "when": "Milloin",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Näe muut lentäjät taivaallasi ja lennä päivän tulostaululle.",
       "multiplayer_past": "Pois päältä tällä lennolla: moninpeli toimii vain reaaliaikaisessa säässä.",
       "multiplayer_alone": "Pois päältä tällä lennolla: {name} lentää yksin.",
-      "system": "{dbz} dBZ · leveys {across} NM · {nm} NM:n päässä",
+      "system": "{dbz} dBZ · leveys {across} · {distance}:n päässä",
       "level": "Lentopinta",
       "speed": "Nopeus",
       "heading": "Suunta",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Näyttö",
       "autoQuality": "Automaattinen laatu",
       "autoQuality_hint": "Laskee kuvan ja pilvien tarkkuutta, kun lento ei pysy 30 kuvassa sekunnissa, ja palauttaa ne, kun se taas pysyy.",
+      "units": "Yksiköt",
+      "units_metric": "Metriset",
+      "units_aviation": "Ilmailu",
+      "units_hint": "Missä korkeudet, nopeudet ja etäisyydet näytetään: metreinä ja kilometreinä vai jalkoina, solmuina ja meripeninkulmina. Ohjaamon omat mittarit pysyvät jaloissa ja solmuissa kuten oikeassa koneessa.",
+      "placeNames": "Paikannimet",
+      "placeNames_hint": "Nimet maiseman yllä: kaupungit, alueet, vuorenhuiput ja lentoasemat.",
       "musicVolume": "Musiikin voimakkuus",
       "soundVolume": "Lentokoneen äänten voimakkuus",
       "radarBeams": "Tutkakeilat",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Ukkospilven alasimen alla roikkuu pyöreitä pusseja, joiden nimi on mammatus. Piirretty sääntöjen mukaan, ei mitattu. Vaatii hienommat pilvet. Kokeellinen."
     },
     "ray": {
-      "detail": "{distance} NM:n päässä siitä · keila {level}",
+      "detail": "{distance}:n päässä siitä · keila {level}",
       "satellite": "{distance} km:n päässä · {elevation}° horisontin yläpuolella"
     },
     "horizon": "Keinohorisontti: koneen nousukulma ja kallistus",
     "minimap": {
       "title": "Kartta koneen ympäriltä",
-      "range": "Tutkakartta, reunaan {nm} NM",
-      "range_title": "Kartan reunaan {nm} NM · vaihda mittakaavaa napsauttamalla",
+      "range": "Tutkakartta, reunaan {distance}",
+      "range_title": "Kartan reunaan {distance} · vaihda mittakaavaa napsauttamalla",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Lentosuunta ylös · napsauta, niin pohjoinen on ylhäällä",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Pilvi, jossa on tulivuorentuhkaa",
         "ash": "Tuhkavana, ei pilveä"
       },
-      "top": "Yläraja {metres} m ({feet} ft)",
+      "top": "Yläraja {height}",
       "top_hidden": "Yläraja on yllä olevan harson peitossa",
       "measured": "Tyyppi satelliittimittauksista; nimi arvioitu",
       "estimated": "Arvioitu pilvien ylärajan muodosta",
@@ -509,7 +515,7 @@
       "view_plain": "Lentäjän näkymä, ulkoa, puhdas näkymä",
       "look": "Katsele ympärillesi / katso taas eteenpäin",
       "style": "Pilvien tyyli",
-      "inspect": "Katso edessä olevan ukkospilven sisään: röntgen, leikkaus, kuorittu, tuuli",
+      "inspect": "Katso edessä olevan ukkospilven sisään: röntgen, leikkaus, kuorittu",
       "section": "Leikkaus reittiäsi pitkin: mitä edessä on, maasta pilven huippuun",
       "cut_turn": "Auki leikattu: käännä leikkausta",
       "cut_push": "Auki leikattu: työnnä leikkausta ulos / syvemmälle · kuorittu: kuori vähemmän / enemmän",
@@ -568,6 +574,13 @@
         "name": "Tehovivut",
         "hint": "Vedä eteen tai taakse · W / S",
         "ground": "Vedä eteen tai taakse · reverssi: pidä takana tyhjäkäynnillä · W / S"
+      },
+      "engine1": {
+        "name": "Moottorin 1 pääkytkin",
+        "hint": "Napsauta: pois / päälle"
+      },
+      "engine2": {
+        "name": "Moottorin 2 pääkytkin"
       },
       "sidestick": {
         "name": "Sivusauva",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · täysi teho · liian hidas: laske nokkaa",
     "thrust_locked": "TOGA LK · täysi teho lukittuna · vedä taakse painamalla S",
     "crash": {

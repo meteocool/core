@@ -11,6 +11,7 @@
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { faPlane } from "@fortawesome/free-solid-svg-icons/faPlane";
 import { _ } from "svelte-i18n";
+import { numberSaid } from "../../../../lib/studio/flight/units";
 import Icon from "../../../Icon.svelte";
 import { featStanding, isOwn, stoppedBy } from "../../../../lib/studio/flight/board/view";
 import type { BoardDeck } from "./meteoairBoard";
@@ -18,7 +19,6 @@ import type { BoardDeck } from "./meteoairBoard";
 export let board: BoardDeck;
 
 const { view, cockpit, open } = board;
-const points = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 $: stopped = stoppedBy($view);
 
@@ -42,7 +42,7 @@ function close(event: MouseEvent): void {
       <div class="counts">
         <dt>{$_("studio.flight.board.score")}</dt>
         <dd aria-label={$_("studio.flight.board.score")}>
-          {points.format(Math.floor($cockpit.points))}
+          {numberSaid(Math.floor($cockpit.points))}
           {#if $view.rank !== null}<span class="rank">#{$view.rank}</span>{/if}
         </dd>
       </div>
@@ -79,7 +79,7 @@ function close(event: MouseEvent): void {
             <span class="flying" title={entry.flying ? $_("studio.flight.board.flying") : undefined}>
               {#if entry.flying}<Icon icon={faPlane} />{/if}
             </span>
-            <span class="pts">{points.format(entry.points)}</span>
+            <span class="pts">{numberSaid(entry.points)}</span>
           </li>
         {/each}
       </ol>

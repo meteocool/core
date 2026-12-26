@@ -137,8 +137,8 @@
       "chart_done": "Ferdig",
       "aircraft": "Fly",
       "preview": "{name}, roterer",
-      "specs": "{length} m langt · {span} m vingespenn · marsjfart M{mach} · tak FL{ceiling}",
-      "specs_first": "{length} m langt · {span} m vingespenn · marsjfart {knots} kt · fløy første gang {first}",
+      "specs": "{length} m langt · {span} m vingespenn · marsjfart M{mach} · tak {ceiling}",
+      "specs_first": "{length} m langt · {span} m vingespenn · marsjfart {speed} · fløy første gang {first}",
       "flight": "Flytur",
       "target": "Tordenvær",
       "when": "Når",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Se andre piloter på himmelen din, og fly på dagens tavle.",
       "multiplayer_past": "Av for denne flyturen: flerspiller finnes bare i været akkurat nå.",
       "multiplayer_alone": "Av for denne flyturen: {name} flyr alene.",
-      "system": "{dbz} dBZ · {across} NM bredt · {nm} NM unna",
+      "system": "{dbz} dBZ · {across} bredt · {distance} unna",
       "level": "Flygenivå",
       "speed": "Fart",
       "heading": "Kurs",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Skjerm",
       "autoQuality": "Automatisk kvalitet",
       "autoQuality_hint": "Senker oppløsningen og skydetaljene når flyturen ikke klarer å holde 30 bilder i sekundet, og hever dem igjen når den klarer det.",
+      "units": "Enheter",
+      "units_metric": "Metriske",
+      "units_aviation": "Luftfart",
+      "units_hint": "Hva høyder, hastigheter og avstander skrives i: meter og kilometer, eller fot, knop og nautiske mil. Cockpitens egne instrumenter blir stående i fot og knop, som i et ekte fly.",
+      "placeNames": "Stedsnavn",
+      "placeNames_hint": "Navn over landskapet: byer, regioner, fjelltopper og flyplasser.",
       "musicVolume": "Musikkvolum",
       "soundVolume": "Volum på flylyder",
       "radarBeams": "Radarstråler",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Runde poser, kalt mammatus, henger under ambolten på et tordenvær. Tegnet etter regler, ikke målt. Krever finere skyer. Eksperimentelt."
     },
     "ray": {
-      "detail": "{distance} NM unna det · stråle {level}",
+      "detail": "{distance} unna det · stråle {level}",
       "satellite": "{distance} km unna · {elevation}° over horisonten"
     },
     "horizon": "Kunstig horisont: flyets pitch og krenging",
     "minimap": {
       "title": "Kart rundt flyet",
-      "range": "Radarkart, {nm} NM til kanten",
-      "range_title": "{nm} NM til kanten av kartet · klikk for en annen rekkevidde",
+      "range": "Radarkart, {distance} til kanten",
+      "range_title": "{distance} til kanten av kartet · klikk for en annen rekkevidde",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Kurs opp · klikk for nord opp",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Skyer med vulkansk aske i",
         "ash": "Askefane, ingen skyer"
       },
-      "top": "Topp på {metres} m ({feet} ft)",
+      "top": "Topp på {height}",
       "top_hidden": "Toppen er skjult av sløret over",
       "measured": "Typen er fra satellittmålinger, navnet er anslått",
       "estimated": "Anslått ut fra formen på skytoppene",
@@ -509,7 +515,7 @@
       "view_plain": "Pilotens utsyn, utenfra, ren visning",
       "look": "Se rundt / se forover igjen",
       "style": "Skystil",
-      "inspect": "Se inn i tordenværet forut: røntgen, oppskåret, skrelt, vind",
+      "inspect": "Se inn i tordenværet forut: røntgen, oppskåret, skrelt",
       "section": "Snitt langs banen din: det som ligger forut, fra bakken til skytoppen",
       "cut_turn": "Oppskåret: drei snittet",
       "cut_push": "Oppskåret: skyv snittet ut / dypere · skrelt: skrell mindre / mer",
@@ -568,6 +574,13 @@
         "name": "Gasshåndtak",
         "hint": "Dra forover eller bakover · W / S",
         "ground": "Dra forover eller bakover · hold bakover på tomgang for å reversere · W / S"
+      },
+      "engine1": {
+        "name": "Hovedbryter, motor 1",
+        "hint": "Klikk: av / på"
+      },
+      "engine2": {
+        "name": "Hovedbryter, motor 2"
       },
       "sidestick": {
         "name": "Sidestick",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · full skyvekraft · for sakte: senk nesen",
     "thrust_locked": "TOGA LK · skyvekraften er låst på fullt · trykk S for å dra den tilbake",
     "crash": {

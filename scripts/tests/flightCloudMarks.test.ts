@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DECK_STEP_M, DECK_TILES, deckBlock, deckBounds, deckMosaic, type CloudDeck } from "../../src/lib/cloudDeck.ts";
 import { CLOUD_TYPE } from "../../src/lib/cloudTypes.ts";
-import { cloudHit } from "../../src/lib/studio/flight/cloudPick.ts";
 import {
-  CLOUD_MARKS_SHOWN, CLOUD_REACH_KM, cloudMarks, cloudName, droppedMark, inSight, pinAltitude, type CloudMark,
+  CLOUD_MARKS_SHOWN, CLOUD_REACH_KM, cloudMarks, inSight, pinAltitude, type CloudMark,
 } from "../../src/lib/studio/flight/cloudMarks.ts";
 import { distanceM } from "../../src/lib/studio/flight/geo.ts";
 import { pathRuns, pointAlong } from "../../src/lib/studio/flight/radarRays.ts";
@@ -38,17 +37,36 @@ function deckOf(at: (east: number, south: number) => readonly [number, number]):
 const LOW = [24, CLOUD_TYPE.LOW] as const;
 const MEDIUM = [70, CLOUD_TYPE.MEDIUM] as const;
 const CLEAR = [0, CLOUD_TYPE.CLEAR_LAND] as const;
-const names = (marks: readonly CloudMark[]) => marks.map((mark) => cloudName(mark.cloud)).sort();
 const km = (mark: CloudMark) => distanceM(LON, LAT, mark.lon, mark.lat) / 1000;
 
-test("two sorts of cloud side by side have a pin each, and one sort has one however much there is", () => {
+test("two sorts of cloud side by side both have pins, each on its own side", () => {
   const both = cloudMarks(deckOf((east) => (east < 0 ? LOW : MEDIUM)), HERE, STATION_M, always);
-  assert.equal(both.length, new Set(names(both)).size);
-  assert.ok(both.some((mark) => mark.cloud.type === "low") && both.some((mark) => mark.cloud.type === "medium"), names(both).join());
+  // The nearest of each before the second of either.
+  assert.deepEqual(both.slice(0, 2).map((mark) => mark.cloud.type).sort(), ["low", "medium"]);
   for (const mark of both) assert.equal(mark.cloud.type, mark.lon < LON ? "low" : "medium");
-  const one = cloudMarks(deckOf(() => LOW), HERE, STATION_M, always);
-  assert.equal(one.length, 1);
-  assert.equal(one[0].topM, 24 * DECK_STEP_M);
+});
+
+test("one sort has a few pins, however much there is of it: ahead, and well apart", () => {
+  const marks = cloudMarks(deckOf(() => LOW), HERE, STATION_M, always);
+  assert.equal(marks.length, 3);
+  assert.equal(marks[0].topM, 24 * DECK_STEP_M);
+  marks.forEach((mark, at) => {
+    assert.ok(mark.lat > LAT, "ahead");
+    for (const other of marks.slice(at + 1)) assert.ok(distanceM(mark.lon, mark.lat, other.lon, other.lat) >= 25_000);
+  });
+  // Flown the other way, only the first is kept behind, and the others are ahead again.
+  const back = cloudMarks(deckOf(() => LOW), { ...HERE, heading: 180 }, STATION_M, always, marks);
+  assert.ok(back.filter((mark) => mark.lat > LAT).length <= 1);
+  assert.ok(back.filter((mark) => mark.lat < LAT).length >= 1);
+});
+
+test("dust in the air has pins of its own, in its layer, and no top to tell", () => {
+  const marks = cloudMarks(deckOf(() => [50, CLOUD_TYPE.DUST]), HERE, STATION_M, always);
+  assert.ok(marks.length > 0);
+  for (const { cloud, layer, baseM, topM } of marks) {
+    assert.deepEqual([cloud.sort, cloud.topM, layer], ["dust", null, "haze"]);
+    assert.ok(topM > baseM && baseM >= 0);
+  }
 });
 
 test("a clear sky has none, nor has a scrap, nor cloud further off than a pin is for", () => {
@@ -73,7 +91,7 @@ test("there are never more than are shown, and a place that is not seen has none
   const deck = deckOf((east) => (east < 0 ? LOW : MEDIUM));
   assert.ok(cloudMarks(deck, HERE, STATION_M, always).length <= CLOUD_MARKS_SHOWN);
   assert.deepEqual(cloudMarks(deck, HERE, STATION_M, nothing), []);
-  assert.deepEqual(cloudMarks(deck, HERE, STATION_M, (mark) => mark.lon < LON).map((mark) => mark.cloud.type), ["low"]);
+  assert.deepEqual(cloudMarks(deck, HERE, STATION_M, (mark) => mark.lon < LON).filter((mark) => mark.cloud.type !== "low"), []);
 });
 
 test("a pin that is up stays where it is while its cloud does, and the one picked even when it is not seen", () => {
@@ -88,19 +106,6 @@ test("a pin that is up stays where it is while its cloud does, and the one picke
   assert.deepEqual(cloudMarks(deck, further, STATION_M, nothing, [first], first), [first]);
   // Its cloud gone, it goes, picked or not.
   assert.deepEqual(cloudMarks(deckOf(() => CLEAR), further, STATION_M, always, [first], first), []);
-});
-
-test("a click on the cloud itself puts a pin where it was, kept only for as long as it is picked", () => {
-  const deck = deckOf(() => LOW);
-  const hit = cloudHit(deck, { lon: LON, lat: LAT, altitude: 6000 }, [0.5, 0, 1], STATION_M, 0, nothing);
-  assert.ok(hit);
-  assert.ok(hit.altitude < 6000 && hit.lat > LAT);
-  const mark = droppedMark(hit)!;
-  assert.deepEqual([mark.lon, mark.lat, mark.topM, mark.dropped], [hit.lon, hit.lat, hit.altitude, true]);
-  assert.ok(cloudMarks(deck, HERE, STATION_M, nothing, [mark], mark).includes(mark));
-  assert.ok(!cloudMarks(deck, HERE, STATION_M, always, [mark]).includes(mark));
-  // Cloud the satellite did not see, only taken to be there under a veil, has no beam to it.
-  assert.equal(droppedMark({ ...hit, cloud: { ...hit.cloud, topM: null } }), null);
 });
 
 test("a pin floats over its cloud from above, under it from below", () => {

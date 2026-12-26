@@ -1,7 +1,7 @@
 /**
  * The scale of heights beside a storm that is cut open, drawn over the view
  * (lib/studio/flight/stormScale.ts stands it and says where it is on the
- * screen): the scale itself with a tick every 5000 ft and a flight level
+ * screen): the scale itself with a tick at every round height and a level
  * every 10 000, and a flag at each of the storm's echo tops with what echo
  * it is the top of and how high. Where the freezing level over the storm is
  * known, that too: a faint sheet lying level through the storm, a line
@@ -53,9 +53,9 @@ const SHEET_FILL = 0.2;
 export interface ScaleWords {
   level: (metres: number) => string;
   top: (dbz: TopLevel, metres: number) => string;
-  /** The freezing level's line, and how a gap of so many feet is written. */
+  /** The freezing level's line, and how a gap of so many metres is written. */
   freezing: (metres: number) => string;
-  gap: (feet: number) => string;
+  gap: (metres: number) => string;
   /** The deck's own typeface. */
   font: string;
 }
@@ -73,7 +73,7 @@ export function drawScale(
   let { out } = seen;
   // Where its words would run off the picture they are written on the storm's side instead.
   const head = at(seen.pole[seen.pole.length - 1][seen.pole[seen.pole.length - 1].length - 1]);
-  const room = FLAG_AT + FLAG_WIDE + (seen.gapFt === null ? 0 : GAP_WIDE);
+  const room = FLAG_AT + FLAG_WIDE + (seen.gapM === null ? 0 : GAP_WIDE);
   if ((out.x > 0 && head.x + room > width) || (out.x < 0 && head.x - room < 0)) out = { x: -out.x, y: -out.y };
   const leftward = out.x < 0;
 
@@ -113,7 +113,7 @@ export function drawScale(
   context.globalAlpha = 1;
 
   // Where the 50 dBZ top stands above the freezing level, the scale between the two is in that top's colour.
-  const core = seen.gapFt === null ? undefined : seen.flags.find((flag) => flag.dbz === 50);
+  const core = seen.gapM === null ? undefined : seen.flags.find((flag) => flag.dbz === 50);
   if (core && seen.freezing) {
     const [from, to] = [at(seen.freezing), at(core)];
     for (const [colour, wide] of [[EDGE, 9], [FLAG[50], 6]] as const) {
@@ -202,7 +202,7 @@ export function drawScale(
 
   // The gap between the 50 dBZ top and the freezing level: a bracket past their two plates, and how far it is.
   const [top, level] = [flags.findIndex((flag) => flag.core), flags.findIndex((flag) => flag.freezing)];
-  if (seen.gapFt !== null && top >= 0 && level >= 0) {
+  if (seen.gapM !== null && top >= 0 && level >= 0) {
     const side = leftward ? -1 : 1;
     const x = (leftward ? Math.min(ends[top].x, ends[level].x) : Math.max(ends[top].x, ends[level].x)) + side * GAP_AT;
     for (const [ink, width] of [[EDGE, 4], [INK, 1.6]] as const) {
@@ -216,7 +216,7 @@ export function drawScale(
       context.stroke();
     }
     context.textAlign = leftward ? "right" : "left";
-    edged(context, words.gap(seen.gapFt), x + side * GAP_NAME_AT, (ends[top].y + ends[level].y) / 2 + 0.5);
+    edged(context, words.gap(seen.gapM), x + side * GAP_NAME_AT, (ends[top].y + ends[level].y) / 2 + 0.5);
   }
   context.restore();
 }

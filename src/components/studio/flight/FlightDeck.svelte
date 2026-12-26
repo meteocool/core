@@ -33,6 +33,7 @@ import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
 import { faChevronUp } from "@fortawesome/free-solid-svg-icons/faChevronUp";
 import { faSatelliteDish } from "@fortawesome/free-solid-svg-icons/faSatelliteDish";
+import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved";
 import { FEATURES } from "../../../features";
 import getDfnLocale from "../../../locale/locale";
 import { CUT_PUSH_KM, CUT_TURN_STEP } from "../../../lib/studio/flight/cut";
@@ -47,6 +48,7 @@ import ModelCredit from "./ModelCredit.svelte";
 import FlightSettings from "./FlightSettings.svelte";
 import TouchControls from "./TouchControls.svelte";
 import FlightMinimap from "./FlightMinimap.svelte";
+import { FlightMap } from "./flightMap";
 import FlightHorizon from "./FlightHorizon.svelte";
 import FlightProfile from "./FlightProfile.svelte";
 import FlightWhenWhere from "./FlightWhenWhere.svelte";
@@ -56,7 +58,7 @@ import CloseDisc from "../../CloseDisc.svelte";
 import logo from "../../../assets/logo.svg";
 import Segmented from "../../Segmented.svelte";
 import type { InspectMode } from "../../../lib/studio/director";
-import { FEET, KNOTS, radarColour } from "./instruments";
+import { radarColour } from "./instruments";
 import { CockpitScreens } from "./cockpitScreens";
 import { cloudsTime } from "../../../stores";
 import { MARKS_SHOWN } from "../../../lib/studio/flight/marks";
@@ -65,12 +67,14 @@ import { CLOUD_SORTS } from "../../../lib/studio/flight/cloudPick";
 import { overCloseUp } from "../../../lib/studio/flight/airspace/shared";
 import { RAYS_MOST } from "../../../lib/studio/flight/radarRays";
 import { SPINS_SHOWN } from "../../../lib/studio/flight/windView";
-import { bubbleSaid, bubbleShare } from "../../../lib/studio/flight/bubble";
+import { flightSettings } from "../../../lib/studio/flight/settings";
+import { levelOf, numberSaid, unitWords } from "../../../lib/studio/flight/units";
+import { bubbleShare } from "../../../lib/studio/flight/bubble";
 import { velocityGradient } from "../../../lib/volumeVelocity";
 import type { Box } from "../../../lib/studio/flight/boxes";
 import { drawRays } from "./rays";
 import { drawScale } from "./stormScale";
-import { spread, writtenFt } from "../../../lib/studio/flight/stormScale";
+import { spread, writtenM } from "../../../lib/studio/flight/stormScale";
 import { drawTilts } from "./tilts";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
 import { kindOf, masterLights } from "../../../lib/studio/flight/alarms";
@@ -96,7 +100,7 @@ export let endsOnMap = false;
 /** The flight on meteoair's board, for a flight that is on one (board/meteoairBoard.ts): its parts of the deck come with it. */
 export let board: BoardDeck | null = null;
 
-/** Whether the aircraft has a flight deck (lib/studio/flight/aircraft.ts): one without is flown in plain knots and feet, with no gear or flaps to show. */
+/** Whether the aircraft has a flight deck (lib/studio/flight/aircraft.ts): one without is flown by its speed and height alone, with no gear or flaps to show. */
 const { deck: flightDeck } = pilot.craft;
 /* The cockpit's screens and lights: never in the page, only on the model. */
 const cockpit = flightDeck ? new CockpitScreens() : null;
@@ -107,6 +111,8 @@ const radarTiles = () => pilot.radarTiles();
 let fade: HTMLDivElement | null = null;
 /* The map of the flight, which the view from outside has, where there is no navigation display to look at, and a seat without one. */
 let minimap: FlightMinimap | null = null;
+/* What is on it, followed in every view: the first officer's tablet shows the same map. */
+const flightMap = new FlightMap(pilot);
 /* Which way is up, from outside, beside the map: a seat on a flight deck has its own on the panel. */
 let horizon: FlightHorizon | null = null;
 let profile: FlightProfile | null = null;
@@ -122,7 +128,7 @@ const MARKS = Array.from({ length: MARKS_SHOWN }, (_unused, index) => index);
  * horizon, and under a finger the controls.
  */
 const KEEP_CLEAR = [
-  ".readouts > div", ":scope > .when-where", ".corner > *", ".muted", ".inspect", ".bubble-set", ".outflow-set", ".quick", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
+  ".readouts > div", ":scope > .when-where", ".corner > *", ".muted", ".inspect", ".outflow-set", ".quick", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
   ":scope > .flight-minimap", ":scope > .flight-horizon", ":scope > .flight-profile", ".touch .left > *", ".touch .stick", ".touch .strip", ".touch .handle", ".touch .said",
 ].join(", ");
 let marks: Array<HTMLElement | null> = MARKS.map(() => null);
@@ -175,8 +181,10 @@ function overPicture(x: number, y: number, left: number, up: number, right: numb
   return Boolean(closeUp && overCloseUp(closeUp, x - left / width, y - up / height, x + right / width, y + down / height));
 }
 
-/** A distance, metres, in nautical miles: for an aircraft a storm's length from where it is going, to the tenth. */
-const miles = (metres: number) => `${(metres / 1852).toFixed(!flightDeck && metres < 18_520 ? 1 : 0)} NM`;
+/** What the view's readouts are written in: the reader's units (lib/studio/flight/units.ts). */
+$: words = unitWords($flightSettings.units);
+/** A distance, metres: for an aircraft a storm's length from where it is going, to the tenth. */
+const miles = (metres: number) => words.distance(metres, flightDeck ? 0 : 18_520);
 
 /** The size of what the marks lie over, kept as it changes: asked for between two marks, it has the page laid out anew for each. */
 let marksWidth = 0;
@@ -199,8 +207,8 @@ function placeMark(element: HTMLElement, seen: { x: number; y: number; distance:
   return true;
 }
 
-/** A height, metres, as a flight level. */
-const level = (metres: number) => `FL${String(Math.round((metres * FEET) / 1000) * 10).padStart(3, "0")}`;
+/** A height, metres, as tops are written: a flight level, or kilometres. */
+const level = (metres: number) => words.level(metres);
 
 function drawMarks(telemetry: Telemetry): void {
   marks.forEach((element, index) => {
@@ -216,7 +224,7 @@ function drawMarks(telemetry: Telemetry): void {
     if (mark.strikes) parts.push(`⚡ ${mark.strikes}`);
     if (mark.heading !== null && mark.speed !== null && mark.speed > 1) {
       // A storm is said by where it goes, as its motion on the map is.
-      parts.push(`${COMPASS[Math.round(mark.heading / 45) % 8]} ${Math.round(mark.speed * KNOTS)} kt`);
+      parts.push(`${COMPASS[Math.round(mark.heading / 45) % 8]} ${words.speed(mark.speed)}`);
     }
     write(detail as HTMLElement, parts.join(" · "));
   });
@@ -291,14 +299,14 @@ function drawBeams(telemetry: Telemetry): void {
     const [name, detail] = element.querySelectorAll("span");
     write(name as HTMLElement, from.name);
     write(detail as HTMLElement, "beamKm" in from
-      ? rayDetail(Math.round((from.distanceKm * 1000) / 1852), level(from.beamKm * 1000))
-      : satelliteDetail(points.format(from.distanceKm), Math.round(from.elevation)));
+      ? rayDetail(words.distance(from.distanceKm * 1000), level(from.beamKm * 1000))
+      : satelliteDetail(numberSaid(from.distanceKm), Math.round(from.elevation)));
   });
 }
 
 /** A tilt's angle, and a height on its beam, as the tour writes them: radars are read in degrees and kilometres. */
-const tiltAngle = (deg: number) => `${deg.toFixed(1)}°`;
-const beamKm = (metres: number) => (Math.max(metres, 0) / 1000).toFixed(1);
+const tiltAngle = (deg: number) => `${numberSaid(deg, 1)}°`;
+const beamKm = (metres: number) => numberSaid(Math.max(metres, 0) / 1000, 1);
 
 /** The tour of a radar's tilts, while the eye is at that radar: cleared once when it is left. */
 function drawTour(telemetry: Telemetry): void {
@@ -341,7 +349,7 @@ function drawSpins(telemetry: Telemetry): void {
   });
 }
 
-/** The scale beside the storm cut open: its heights as flight levels, as every other height here is. */
+/** The scale beside the storm cut open: its heights in the reader's units, as every other height here is. */
 function drawStormScale(telemetry: Telemetry): void {
   // Nothing to do while no storm is cut open, once the last scale has been cleared away.
   if (!scale || (!telemetry.scale && !scaleDrawn)) return;
@@ -349,10 +357,10 @@ function drawStormScale(telemetry: Telemetry): void {
   // Out of the page while it is empty, as the beams' canvas is.
   scale.hidden = !scaleDrawn;
   scaleFont ||= getComputedStyle(scale).fontFamily;
-  // To 500 ft here, so that the 50 dBZ top, the freezing level and the gap between them agree as written.
-  const written = (metres: number) => `FL${String(writtenFt(metres) / 100).padStart(3, "0")}`;
+  // Finer here, and rounded first, so that the 50 dBZ top, the freezing level and the gap between them agree as written.
+  const written = (metres: number) => words.fineLevel(writtenM(metres, $flightSettings.units));
   drawScale(scale, telemetry.scale, {
-    level, top: (dbz, metres) => `${dbz} dBZ · ${written(metres)}`, freezing: (metres) => `0 °C · ${written(metres)}`, gap: (feet) => `${feet} ft`, font: scaleFont,
+    level, top: (dbz, metres) => `${dbz} dBZ · ${written(metres)}`, freezing: (metres) => `0 °C · ${written(metres)}`, gap: words.gap, font: scaleFont,
   }, spread);
   // Not over the close-up of a pilot picked: the view is drawn there.
   const closeUp = board?.traffic.closeUp;
@@ -370,7 +378,9 @@ let readouts: Record<
 > = {
   speed: null, altitude: null, heading: null, air: null, frames: null, radio: null, rolled: null, score: null, best: null,
 };
-const points = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+/** Air slower than this up or down is not written, m/s: 250 feet a minute. */
+const DRAFT_SAID_MS = 1.27;
 
 /** How a landing went, by how fast it came down, m/s: up to 120, 300 and 600 ft a minute, and harder. */
 const landingGrade = (sink: number) => (sink < 0.6 ? "butter" : sink < 1.5 ? "smooth" : sink < 3 ? "firm" : "hard");
@@ -512,6 +522,14 @@ $: whenRight = $touchControls ? deckWidth - ROW - cornerRoom - neWidth - GAP
   : neBeside ? deckWidth - neRight - neWidth - GAP : whenLeft;
 /* The settings, docked on the right: under the buttons and what is under those, down to the readouts at the foot. */
 $: clean = status.view === "clean";
+/*
+ * The bar at the top: what a storm is looked into with, and the bubble's
+ * size; how high it is, for what stands clear of it. Under a finger the
+ * bubble is the strip's, and on a tour of a radar's tilts the bar is the
+ * tour's.
+ */
+$: bubbleBar = status.bubble !== null && !clean && !$touchControls && !status.landing && !(status.inspecting && status.tilts);
+let barHeight = 0;
 $: dockTop = clean ? ROW + faintHeight + GAP
   : Math.max(rowBottom, neBeside ? 0 : neTop + neHeight + GAP, $flightMuted ? mutedTop + mutedHeight + GAP : 0);
 $: dockFoot = clean ? 32 : 32 + seHeight + GAP;
@@ -551,7 +569,7 @@ $: hail = $_("studio.flight.mark.hail");
 $: tops = $_("studio.flight.mark.tops");
 $: rotation = $_("studio.flight.mark.rotation");
 /* How a radar saw the storm: how far from it, and how high its lowest beam is over it. */
-function rayDetail(distance: number, level: string): string {
+function rayDetail(distance: string, level: string): string {
   return $_("studio.flight.ray.detail", { values: { distance, level } });
 }
 /* And where the satellite that saw a cloud is: how far from it, and how high in its sky. */
@@ -574,24 +592,24 @@ function frame(telemetry: Telemetry): void {
   drawTour(telemetry);
   drawSpins(telemetry);
   drawStormScale(telemetry);
+  flightMap.follow(telemetry);
   if (status.view === "clean") return;
-  if (status.view === "cockpit") cockpit?.draw(telemetry, { status, scan: $cloudsTime.shown ?? $cloudsTime.newest, brakes: pilot.brakes, others: board?.traffic?.traffic.list, colormap: $radarColormap, radarTiles });
+  if (status.view === "cockpit") cockpit?.draw(telemetry, { status, scan: $cloudsTime.shown ?? $cloudsTime.newest, brakes: pilot.brakes, others: board?.traffic?.traffic.list, colormap: $radarColormap, radarTiles, map: flightMap });
   write(throttle, `${Math.round(state.throttle * 100)}%`);
-  write(readouts.speed, `${Math.round(telemetry.ias * KNOTS)} kt${flightDeck ? ` · M${telemetry.mach.toFixed(2)}` : ""}`);
-  const feet = state.altitude * FEET;
-  write(readouts.altitude, `${Math.round(feet / 10) * 10} ft${flightDeck ? ` · FL${String(Math.round(feet / 100)).padStart(3, "0")}` : ""}`);
-  // Low down, how high over the ground: to the ten feet, and to the foot for the last fifty.
-  const over = (telemetry.radarAltitude ?? 0) * FEET;
-  write(readouts.radio, `${over < 50 ? Math.round(over) : Math.round(over / 10) * 10} ft`);
-  write(readouts.rolled, `${Math.round(telemetry.rolled / 10) * 10} m`);
+  write(readouts.speed, `${words.speed(telemetry.ias)}${flightDeck ? ` · M${numberSaid(telemetry.mach, 2)}` : ""}`);
+  // A flight level is a crew's way of saying it: not beside metres.
+  write(readouts.altitude, `${words.height(state.altitude)}${flightDeck && $flightSettings.units === "aviation" ? ` · ${levelOf(state.altitude)}` : ""}`);
+  // Low down, how high over the ground.
+  write(readouts.radio, words.radio(telemetry.radarAltitude ?? 0));
+  write(readouts.rolled, `${numberSaid(Math.round(telemetry.rolled / 10) * 10)} m`);
   write(readouts.heading, `${String(Math.round(state.heading) % 360).padStart(3, "0")}°`);
   const { score } = telemetry;
-  write(readouts.score, `${points.format(Math.floor(score.points))}${score.rate ? ` · +${score.rate}/s` : ""}`);
+  write(readouts.score, `${numberSaid(Math.floor(score.points))}${score.rate ? ` · +${numberSaid(score.rate)}/s` : ""}`);
   readouts.score?.classList.toggle("earning", score.rate > 0);
-  write(readouts.best, points.format(Math.floor(telemetry.best)));
+  write(readouts.best, numberSaid(Math.floor(telemetry.best)));
   // The air outside, and what it is doing: its temperature, and how fast it is carrying the aircraft up or down.
-  const draft = Math.round((telemetry.draft * 196.85) / 100) * 100;
-  write(readouts.air, `${Math.round(telemetry.temperature)} °C${Math.abs(draft) >= 300 ? ` · ${draft > 0 ? "↑" : "↓"} ${Math.abs(draft)} fpm` : ""}`);
+  const { draft } = telemetry;
+  write(readouts.air, `${Math.round(telemetry.temperature)} °C${Math.abs(draft) >= DRAFT_SAID_MS ? ` · ${draft > 0 ? "↑" : "↓"} ${words.climb(draft)}` : ""}`);
   // How fast the flight is drawn, and at what share of its sharpness where it has had to give some up.
   write(readouts.frames, `${Math.round(telemetry.fps)} fps${telemetry.quality < 0.99 ? ` · ${Math.round(telemetry.quality * 100)}%` : ""}`);
   minimap?.draw(telemetry);
@@ -602,7 +620,8 @@ function frame(telemetry: Telemetry): void {
 /* The mouse turns the eye: a drag anywhere on the view, the head in its
    seat or the eye round the aircraft; twice clicked, it looks ahead again;
    the wheel stands it nearer or further off, outside, and looks closer
-   from the seat.
+   from the seat. Pressed, the wheel turns the eye too, wherever the mouse
+   is: it takes hold of no control and clicks on nothing.
 
    From the seat the mouse is also the hand on the flight deck's own
    controls (lib/studio/flight/cockpit.ts). Over one, a note beside it says
@@ -617,13 +636,12 @@ let pressed: { x: number; y: number; moved: number; holding: boolean } | null = 
 let pointer: { x: number; y: number } | null = null;
 let over: CockpitPick | null = null;
 let note: HTMLElement | null = null;
-/** The satellite's cloud last clicked on, and where in the view: its card (CloudCard.svelte). */
+/** The satellite's cloud whose pin was clicked, and where in the view that is: its card (CloudCard.svelte). */
 let pickedCloud: (SeenCloud & { x: number; y: number; own: Box }) | null = null;
-/* Seen from elsewhere the cloud is not where it was clicked: the card goes with the view. */
+/* Seen from elsewhere the pin is not where it was clicked: the card goes with the view. */
 $: dropCard(status.view);
 function dropCard(_view: typeof status.view): void {
   pickedCloud = null;
-  pilot.letGoOfCloud();
 }
 /** A press that goes no further than this is a click, CSS pixels. */
 const CLICK_PX = 4;
@@ -637,13 +655,18 @@ function within(event: MouseEvent): [number, number] {
 }
 
 function pointerdown(event: PointerEvent): void {
-  if (event.button !== 0) return;
+  const byWheel = event.button === 1;
+  if (event.button !== 0 && !byWheel) return;
   const [x, y] = within(event);
   // A finger's moves on the view are the touch controls' to read (a look, a pinch), and never reach here: it holds
   // nothing, and whether it clicked is told from where it lifts. A second finger down is a pinch, and no click at all.
   const finger = event.pointerType === "touch";
-  pressed = { x, y, moved: finger && pressed ? Infinity : 0, holding: !finger && pilot.hold(x, y) };
+  pressed = { x, y, moved: byWheel || (finger && pressed) ? Infinity : 0, holding: !finger && !byWheel && pilot.hold(x, y) };
   (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+/** The browser's own use of a pressed wheel, scrolling by the mouse's way from there: not over the view. */
+function mousedown(event: MouseEvent): void {
+  if (event.button === 1) event.preventDefault();
 }
 function pointermove(event: PointerEvent): void {
   const [x, y] = within(event);
@@ -671,8 +694,9 @@ function pointerup(event: PointerEvent): void {
   if (press?.holding) pilot.release();
   else if (press && !turning && press.moved <= CLICK_PX && event.type === "pointerup") {
     pilot.press(press.x, press.y);
-    const cloud = pilot.pickCloudAt(press.x, press.y);
-    pickedCloud = cloud && { ...cloud, x: press.x, y: press.y, own: { left: press.x - 8, top: press.y - 8, width: 16, height: 16 } };
+    // A cloud is asked about by its pin alone (`pickCloudMark`): a click beside them is over with the one that was.
+    pilot.letGoOfCloudAt(press.x, press.y);
+    pickedCloud = null;
   }
   turning = false;
   // A finger lifted is over nothing; a mouse is still where it was.
@@ -729,6 +753,8 @@ function told(pick: CockpitPick): [string | null, string] {
     case "elevatorLever": return [null, t("elevatorLever.hint")];
     case "pedals": return [null, t(`pedals.${side}`)];
     case "rudderTrim": return [null, t(`rudderTrim.${side}`)];
+    case "engine1":
+    case "engine2": return [onOff(status.engines[pick.name === "engine1" ? 0 : 1]), t("engine1.hint")];
     case "autopilot": return [onOff(status.autopilot), t(status.onGround ? "autopilot.ground" : "autopilot.hint")];
     case "autobrake": return [pilot.brakes.autobrake ? t("autobrake.armed") : t("off"), t("autobrake.hint")];
     case "parkingBrake": return [pilot.brakes.parking ? t("parkingBrake.set") : t("off"), t(status.onGround ? "parkingBrake.hint" : "parkingBrake.air")];
@@ -767,6 +793,7 @@ onDestroy(() => {
   unlisten?.();
   pilot.setScreens([]);
   cockpit?.dispose();
+  flightMap.dispose();
   clearInterval(creditsTimer);
 });
 
@@ -774,17 +801,18 @@ const WARNINGS = {
   terrain: "studio.flight.terrain", stall: "studio.flight.stall", overspeed: "studio.flight.overspeed", ice: "studio.flight.ice",
   gear: "studio.flight.gear_low", sink: "studio.flight.sink", bank: "studio.flight.bank",
   flapsJammed: "studio.flight.flaps_jammed", gearJammed: "studio.flight.gear_jammed", windshear: "studio.flight.windshear",
+  engine1Off: "studio.flight.engine1_off", engine2Off: "studio.flight.engine2_off", enginesOff: "studio.flight.engines_off",
 } as const;
 </script>
 
 <div class="flight-deck view-{status.view}"
-  class:inspecting={status.inspecting !== null} class:cutting={status.cut !== null || status.peel !== null} class:winding={status.wind !== null || status.tilts !== null}
-  class:touch={$touchControls} class:sides={sides && $touchControls} class:fullscreen-able={canFullscreen} class:paused={pauseScreen}
+  class:barred={status.inspecting !== null || bubbleBar} class:touch={$touchControls} class:sides={sides && $touchControls}
+  class:fullscreen-able={canFullscreen} class:paused={pauseScreen}
   class:solid={isHandheld()} class:mapped={mapUp}
   style:--corner-room={`${cornerRoom}px`} style:--nw-top={`${nwTop}px`} style:--ne-top={`${neTop}px`} style:--ne-right={`${neRight}px`}
   style:--nw-height={`${nwHeight}px`} style:--ne-width={`${neWidth}px`} style:--sw-width={`${swWidth}px`}
   style:--se-width={`${seWidth}px`} style:--muted-top={`${mutedTop}px`} style:--popups-top={`${popupsTop}px`}
-  style:--dock-top={`${dockTop}px`} style:--dock-foot={`${dockFoot}px`}
+  style:--bar-height={`${barHeight}px`} style:--dock-top={`${dockTop}px`} style:--dock-foot={`${dockFoot}px`}
   bind:this={deck} bind:clientWidth={deckWidth} aria-label={$_("studio.flight.aria")} role="region">
   <!-- Measures the strips a notch or an island cuts off either side (`sides`). -->
   <div class="inset-probe" aria-hidden="true" bind:this={insetProbe}></div>
@@ -795,6 +823,7 @@ const WARNINGS = {
     data-hand={hand}
     title={over ? undefined : $_("studio.flight.look_title")}
     on:pointerdown={pointerdown}
+    on:mousedown={mousedown}
     on:pointermove={pointermove}
     on:pointerup={pointerup}
     on:pointercancel={pointerup}
@@ -835,7 +864,7 @@ const WARNINGS = {
     <!-- The callsigns over the other aircraft near, from the board's airspace. -->
     <svelte:component this={board.Labels} {board} {pilot} keepClear={KEEP_CLEAR} />
   {/if}
-  <CloudCard picked={pickedCloud} keepClear={KEEP_CLEAR} beam={beamBoxes} close={() => { pickedCloud = null; pilot.letGoOfCloud(); }} />
+  <CloudCard picked={pickedCloud} keepClear={KEEP_CLEAR} beam={beamBoxes} close={() => { pickedCloud = null; }} />
   {#if status.view !== "clean"}
     <dl class="readouts">
       <div class="corner-nw" bind:clientWidth={nwWidth} bind:clientHeight={nwHeight}>
@@ -883,13 +912,13 @@ const WARNINGS = {
       </div>
     </dl>
     <!-- The bar a storm is looked into with stands there while it is up. -->
-    {#if status.inspecting === null}
+    {#if status.inspecting === null && !bubbleBar}
       <FlightWhenWhere {pilot} left={whenLeft} right={whenRight} middle={deckWidth / 2} />
     {/if}
   {/if}
 
   {#if mapUp}
-    <FlightMinimap {pilot} traffic={board?.traffic ?? null} bind:this={minimap} />
+    <FlightMinimap {pilot} map={flightMap} traffic={board?.traffic ?? null} bind:this={minimap} />
     <FlightHorizon bind:this={horizon} />
   {/if}
 
@@ -902,9 +931,9 @@ const WARNINGS = {
       <h2>{$_(status.landing.stopped ? "studio.flight.landing.title" : "studio.flight.landing.rolling")}
         <span class="grade {landingGrade(status.landing.sink)}">{$_(`studio.flight.landing.${landingGrade(status.landing.sink)}`)}</span></h2>
       <p>
-        <b>−{Math.round((status.landing.sink * 196.85) / 10) * 10} fpm</b>
-        <b>{Math.round(status.landing.speed * KNOTS)} kt</b>
-        <b>{status.landing.load.toFixed(1)} g</b>
+        <b>−{words.sink(status.landing.sink)}</b>
+        <b>{words.speed(status.landing.speed)}</b>
+        <b>{numberSaid(status.landing.load, 1)} g</b>
         <span>{$_("studio.flight.landing.rolled")} <b bind:this={readouts.rolled}></b></span>
       </p>
       {#if status.landing.runway}
@@ -973,7 +1002,7 @@ const WARNINGS = {
   {#if status.inspecting && status.tilts}
     {@const tour = status.tilts}
     <!-- The storm from one of its radars (lib/studio/flight/tiltTour.ts): which radar, its beam stepped up and down, and what its scan misses. -->
-    <div class="inspect cutting tilt-set glass glass-pill" role="group" aria-label={$_("studio.flight.tilts.title")}>
+    <div class="inspect cutting tilt-set glass glass-pill" role="group" aria-label={$_("studio.flight.tilts.title")} bind:clientHeight={barHeight}>
       <div class="modes">
         <b>{$_("studio.flight.tilts.title")}</b>
         {#if tour.radar !== null}
@@ -1008,18 +1037,26 @@ const WARNINGS = {
       {/if}
     </div>
   {/if}
-  {#if status.inspecting && !status.tilts}
-    <div class="inspect glass glass-pill" class:cutting={status.cut !== null || status.peel !== null} role="group" aria-label={$_("studio.flight.inspect.title")}>
-      <div class="modes">
-        <Segmented label={$_("studio.flight.inspect.title")}
-          options={INSPECT.map((mode) => ({ value: mode, label: $_(`studio.flight.inspect.${mode}`) }))}
-          value={status.inspecting} on:change={(event) => pilot.inspectAs(event.detail)} />
-        {#if FEATURES.tiltTour}
-          <button type="button" class="tour" title={$_("studio.flight.tilts.start_title")} aria-label={$_("studio.flight.tilts.start_title")}
-            on:click={() => pilot.tiltTour(true)}><Icon icon={faSatelliteDish} /></button>
-        {/if}
-        <CloseDisc on:click={() => pilot.inspectAs(null)} />
-      </div>
+  {#if (status.inspecting && !status.tilts) || bubbleBar}
+    <div class="inspect glass glass-pill" class:cutting={status.cut !== null || status.peel !== null || bubbleBar} role="group" aria-label={$_("studio.flight.inspect.title")}
+      bind:clientHeight={barHeight}>
+      {#if status.inspecting}
+        <div class="modes">
+          <Segmented label={$_("studio.flight.inspect.title")}
+            options={INSPECT.filter((mode) => mode !== "wind" || FEATURES.stormWind || status.inspecting === "wind").map((mode) => ({ value: mode, label: $_(`studio.flight.inspect.${mode}`) }))}
+            value={status.inspecting} on:change={(event) => pilot.inspectAs(event.detail)} />
+          {#if !$touchControls}
+            <!-- The bubble of clear air round the aircraft, up or down. Under a finger, the strip's key. -->
+            <button type="button" class="tour" class:lit={status.bubble !== null} tabindex="-1" aria-pressed={status.bubble !== null}
+              title={$_("studio.flight.keys.bubble")} aria-label={$_("studio.flight.bubble.title")} on:click={() => pilot.act("bubble")}><Icon icon={faShieldHalved} /></button>
+          {/if}
+          {#if FEATURES.tiltTour}
+            <button type="button" class="tour" title={$_("studio.flight.tilts.start_title")} aria-label={$_("studio.flight.tilts.start_title")}
+              on:click={() => pilot.tiltTour(true)}><Icon icon={faSatelliteDish} /></button>
+          {/if}
+          <CloseDisc on:click={() => pilot.inspectAs(null)} />
+        </div>
+      {/if}
       {#if status.cut}
         <!-- The cut is drawn where it stands (an orange sheet); here it is moved, as a section plane in Studio is. -->
         <div class="cut-set" role="group" aria-label={$_("studio.flight.inspect.cut_set")}>
@@ -1031,7 +1068,7 @@ const WARNINGS = {
             <span>{$_("studio.flight.inspect.cut_depth")}</span>
             <input type="range" min={-CUT_PUSH_KM} max={CUT_PUSH_KM} step="0.5" tabindex="-1" value={status.cut.pushKm}
               on:input={(event) => pilot.moveCut({ pushTo: Number(event.currentTarget.value) })} on:change={(event) => event.currentTarget.blur()} />
-            <output>{status.cut.pushKm > 0 ? "+" : ""}{status.cut.pushKm.toFixed(1)} km</output>
+            <output>{status.cut.pushKm > 0 ? "+" : ""}{numberSaid(status.cut.pushKm, 1)} km</output>
           </label>
           <button type="button" class="face" title={$_("studio.flight.inspect.cut_face_title")}
             on:click={() => pilot.moveCut({ face: true })}>{$_("studio.flight.inspect.cut_face")}</button>
@@ -1060,25 +1097,25 @@ const WARNINGS = {
           {/if}
         </p>
       {/if}
-    </div>
-  {/if}
-  {#if status.bubble && !clean && !$touchControls && !status.landing}
-    <!-- The bubble of clear air round the aircraft (lib/studio/flight/bubble.ts): how far it reaches, and what it costs. Under a finger, the strip's keys. -->
-    <div class="bubble-set glass glass-pill" role="group" aria-label={$_("studio.flight.bubble.title")}>
-      <b>{$_("studio.flight.bubble.title")}</b>
-      <!-- Let go, it gives the focus back, as the cut's and the peel's do: with it, the flight's keys would be the slider's. By key it is sized with − and +. -->
-      <input type="range" min="0" max="1" step="0.005" tabindex="-1" value={bubbleShare(status.bubble.radius, status.bubble.least)}
-        title={$_("studio.flight.keys.bubble_size")} aria-label={$_("studio.flight.bubble.size")}
-        aria-valuetext={bubbleSaid(status.bubble.radius)}
-        on:input={(event) => pilot.bubbleAlong(Number(event.currentTarget.value))} on:change={(event) => event.currentTarget.blur()} />
-      <output>{bubbleSaid(status.bubble.radius)}</output>
-      <span class="costs">{$_("studio.flight.bubble.no_score")}</span>
-      <CloseDisc label={$_("studio.flight.bubble.close")} on:click={() => pilot.bubble(false)} />
+      {#if bubbleBar && status.bubble}
+        <!-- The bubble (lib/studio/flight/bubble.ts): how far it reaches, and what it costs. Up without a storm looked into, it is all of the bar. -->
+        <div class="bubble-set" role="group" aria-label={$_("studio.flight.bubble.title")}>
+          <b>{$_("studio.flight.bubble.title")}</b>
+          <!-- Let go, it gives the focus back, as the cut's and the peel's do: with it, the flight's keys would be the slider's. By key it is sized with − and +. -->
+          <input type="range" min="0" max="1" step="0.005" tabindex="-1" value={bubbleShare(status.bubble.radius, status.bubble.least)}
+            title={$_("studio.flight.keys.bubble_size")} aria-label={$_("studio.flight.bubble.size")}
+            aria-valuetext={words.reach(status.bubble.radius)}
+            on:input={(event) => pilot.bubbleAlong(Number(event.currentTarget.value))} on:change={(event) => event.currentTarget.blur()} />
+          <output>{words.reach(status.bubble.radius)}</output>
+          <span class="costs">{$_("studio.flight.bubble.no_score")}</span>
+          <CloseDisc label={$_("studio.flight.bubble.close")} on:click={() => pilot.bubble(false)} />
+        </div>
+      {/if}
     </div>
   {/if}
   {#if status.outflow && !clean && !$touchControls && !status.landing}
     <!-- A storm's downburst and gust front drawn (lib/studio/flight/outflowView.ts): what each colour is, and how fast the air goes. Under a finger, the strip's key. -->
-    <div class="outflow-set glass glass-pill" class:over-bubble={status.bubble} role="group" aria-label={$_("studio.flight.outflow.title")}>
+    <div class="outflow-set glass glass-pill" role="group" aria-label={$_("studio.flight.outflow.title")}>
       <b>{$_("studio.flight.outflow.title")}</b>
       {#if status.outflow.down > 0 || status.outflow.out > 0}
         <span class="sort"><i class="falling"></i>{$_("studio.flight.outflow.falling")} <output>{status.outflow.down} m/s</output></span>
@@ -1156,7 +1193,7 @@ const WARNINGS = {
       {#if status.feat && status.view !== "clean"}
         <!-- A bonus earned: what for, and how much. -->
         {#key status.feat}
-          <p class="note feat">{$_(`studio.flight.feat.${status.feat.feat}`)} · +{points.format(status.feat.points)}</p>
+          <p class="note feat">{$_(`studio.flight.feat.${status.feat.feat}`)} · +{numberSaid(status.feat.points)}</p>
         {/key}
       {/if}
       {#if status.paused && !$touchControls}
@@ -1605,7 +1642,7 @@ const WARNINGS = {
   /* How the storm looked into is opened: a bar at the top, in the middle, large enough to hit while flying. */
   .flight-deck > .inspect {
     position: absolute;
-    top: calc(var(--mc-safe-top) + 14px);
+    top: var(--bar-top);
     left: 50%;
     display: flex;
     align-items: center;
@@ -1693,7 +1730,8 @@ const WARNINGS = {
     font-size: 16px;
     cursor: pointer;
   }
-  .inspect .tour:hover { background: rgba(255, 255, 255, 0.38); }
+  .inspect .tour:is(:hover, .lit) { background: rgba(255, 255, 255, 0.38); }
+  .inspect .tour.lit { box-shadow: inset 0 0 0 2px currentColor; }
   /* The tour's bar: the radar, the tilt stepped, and what the scan misses, a row each. */
   .tilt-set { min-width: min(600px, calc(100vw - 24px)); color: var(--mc-text); font-size: 14px; font-weight: 600; }
   .tilt-set .modes { justify-content: space-between; padding-left: 8px; }
@@ -1756,26 +1794,21 @@ const WARNINGS = {
     background: color-mix(in srgb, var(--mc-text) 16%, transparent);
     font: 600 11px/1 var(--mc-font);
   }
-  /* The bubble's bar: low in the middle, over those and the weather along the track where that is up. */
-  .flight-deck > .bubble-set {
-    position: absolute;
-    left: 50%;
-    bottom: calc(160px + var(--quick-room));
+  /* The bubble's row in the bar at the top. */
+  .bubble-set {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 6px 8px 6px 14px;
+    padding: 0 0 0 8px;
     color: var(--mc-text);
-    font: 600 13px/1.2 var(--mc-font);
+    font: 600 14px/1.2 var(--mc-font);
     white-space: nowrap;
-    transform: translateX(-50%);
-    pointer-events: auto;
   }
-  .flight-deck > .bubble-set :global(*) { pointer-events: auto; }
   .bubble-set output { min-width: 52px; font-variant-numeric: tabular-nums; }
   .bubble-set .costs { color: var(--mc-text-2); font-weight: 500; }
   .bubble-set input {
-    width: 150px;
+    flex: 1;
+    min-width: 120px;
     height: 28px;
     margin: 0;
     background: transparent;
@@ -1813,12 +1846,11 @@ const WARNINGS = {
     background: rgba(160, 225, 255, 0.55);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   }
-  /* A narrow window has the weather along the track higher up, and no room for what it costs: the board says that. */
+  /* A narrow window has no room for what it costs: the board says that. */
   @container mc-frame (max-width: 900px) {
-    .flight-deck > .bubble-set { bottom: calc(252px + var(--quick-room)); }
     .bubble-set .costs { display: none; }
   }
-  /* What a storm's outflow is drawn in: where the bubble's bar is, and over it while that is up too. */
+  /* What a storm's outflow is drawn in: low in the middle, over those and the weather along the track where that is up. */
   .flight-deck > .outflow-set {
     position: absolute;
     left: 50%;
@@ -1833,7 +1865,6 @@ const WARNINGS = {
     transform: translateX(-50%);
     pointer-events: auto;
   }
-  .flight-deck > .outflow-set.over-bubble { bottom: calc(212px + var(--quick-room)); }
   .flight-deck > .outflow-set :global(*) { pointer-events: auto; }
   .outflow-set .sort { display: flex; align-items: center; gap: 6px; font-weight: 500; }
   .outflow-set output { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -1850,7 +1881,6 @@ const WARNINGS = {
   }
   @container mc-frame (max-width: 900px) {
     .flight-deck > .outflow-set { bottom: calc(252px + var(--quick-room)); }
-    .flight-deck > .outflow-set.over-bubble { bottom: calc(304px + var(--quick-room)); }
   }
   /* Under the chooser while the storm is coloured by its wind: the palette, and whose wind it is. */
   .wind-says {
@@ -1925,29 +1955,14 @@ const WARNINGS = {
     font-size: 16px;
     font-weight: 600;
   }
-  /* The cards and the warnings, and a recording's mark, stand clear of it. */
-  .flight-deck.inspecting .popups { top: max(calc(var(--mc-safe-top) + var(--popups-top)), calc(var(--mc-safe-top) + 84px)); }
-  .flight-deck.cutting .popups { top: max(calc(var(--mc-safe-top) + var(--popups-top)), calc(var(--mc-safe-top) + 128px)); }
-  .flight-deck.inspecting .alerts { top: max(13%, calc(var(--mc-safe-top) + 84px)); }
-  .flight-deck.inspecting .rec { top: calc(var(--mc-safe-top) + 78px); }
-  .flight-deck.cutting .alerts { top: max(13%, calc(var(--mc-safe-top) + 128px)); }
-  .flight-deck.cutting .rec { top: calc(var(--mc-safe-top) + 122px); }
-  /* Coloured by its wind, a third row: what the colours mean. */
-  .flight-deck.winding .popups { top: max(calc(var(--mc-safe-top) + var(--popups-top)), calc(var(--mc-safe-top) + 156px)); }
-  .flight-deck.winding .alerts { top: max(13%, calc(var(--mc-safe-top) + 156px)); }
-  .flight-deck.winding .rec { top: calc(var(--mc-safe-top) + 150px); }
+  /* The cards and the warnings, and a recording's mark, stand clear of it, however many rows it has. */
+  .flight-deck :is(.inspect, .popups, .rec) { --bar-top: calc(var(--mc-safe-top) + 14px); }
+  .flight-deck.barred .popups { top: max(calc(var(--mc-safe-top) + var(--popups-top)), calc(var(--bar-top) + var(--bar-height) + 16px)); }
+  .flight-deck.barred .alerts { top: max(13%, calc(var(--bar-top) + var(--bar-height) + 16px)); }
+  .flight-deck.barred .rec { top: calc(var(--bar-top) + var(--bar-height) + 10px); }
   /* In a window too narrow for it between the speed and the altitude, it goes under them. */
   @container mc-frame (max-width: 1100px) {
-    .flight-deck > .inspect { top: calc(var(--mc-safe-top) + 60px); }
-    .flight-deck.inspecting .popups { top: max(calc(var(--mc-safe-top) + var(--popups-top)), calc(var(--mc-safe-top) + 130px)); }
-    .flight-deck.cutting .popups { top: max(calc(var(--mc-safe-top) + var(--popups-top)), calc(var(--mc-safe-top) + 174px)); }
-    .flight-deck.inspecting .alerts { top: max(13%, calc(var(--mc-safe-top) + 130px)); }
-    .flight-deck.inspecting .rec { top: calc(var(--mc-safe-top) + 124px); }
-    .flight-deck.cutting .alerts { top: max(13%, calc(var(--mc-safe-top) + 174px)); }
-    .flight-deck.cutting .rec { top: calc(var(--mc-safe-top) + 168px); }
-    .flight-deck.winding .popups { top: max(calc(var(--mc-safe-top) + var(--popups-top)), calc(var(--mc-safe-top) + 202px)); }
-    .flight-deck.winding .alerts { top: max(13%, calc(var(--mc-safe-top) + 202px)); }
-    .flight-deck.winding .rec { top: calc(var(--mc-safe-top) + 196px); }
+    .flight-deck :is(.inspect, .popups, .rec) { --bar-top: calc(var(--mc-safe-top) + 60px); }
   }
   .mark.target i { border-color: #ff4fd8; }
   .mark.target span:first-of-type { color: #ffc2f1; }
@@ -2318,11 +2333,10 @@ const WARNINGS = {
     .flight-deck.touch .landing { padding: 8px 12px 9px; }
     .flight-deck.touch .landing p { gap: 10px; font-size: 12px; }
     /* Under the top row, which has no room left between its readouts. */
-    .flight-deck.touch > .inspect { top: calc(var(--deck-top) + 44px); gap: 6px; padding: 4px 6px; }
+    .flight-deck.touch :is(.inspect, .popups) { --bar-top: calc(var(--deck-top) + 44px); }
+    .flight-deck.touch > .inspect { gap: 6px; padding: 4px 6px; }
     .flight-deck.touch > .inspect :global(.segmented button) { height: 34px; padding: 0 14px; font-size: 14px; }
-    .flight-deck.touch.inspecting .alerts { top: calc(var(--deck-top) + 96px); }
-    .flight-deck.touch.cutting .alerts { top: calc(var(--deck-top) + 140px); }
-    .flight-deck.touch.winding .alerts { top: calc(var(--deck-top) + 168px); }
+    .flight-deck.touch.barred .alerts { top: calc(var(--bar-top) + var(--bar-height) + 10px); }
   }
   /* A small phone on its side: the heading goes under the altitude. */
   @container mc-frame (max-height: 520px) and (max-width: 760px) {
@@ -2339,7 +2353,7 @@ const WARNINGS = {
     /* Under the alerts, the width of the screen. */
     .flight-deck.touch > :global(.flight-profile) { top: calc(var(--deck-top) + 202px); right: var(--deck-right); height: 72px; }
     .flight-deck.touch .alerts { top: calc(var(--deck-top) + 150px); }
-    .flight-deck.touch > .inspect { top: calc(var(--deck-top) + 100px); }
+    .flight-deck.touch :is(.inspect, .popups) { --bar-top: calc(var(--deck-top) + 100px); }
     /* No room beside anything: the lower half, and the view over it. */
     .flight-deck.touch > :global(section.settings) {
       top: 50%;

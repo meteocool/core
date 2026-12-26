@@ -1,19 +1,23 @@
 /**
  * The satellite's clouds marked in the view from a flight, as its storms are
- * (marks.ts): one pin for each sort of cloud there is round the aircraft, on
+ * (marks.ts): a pin for each sort of cloud there is round the aircraft, on
  * the nearest good stretch of it, so that where two sorts lie side by side,
- * or one over the other, each has its own to be told apart and asked about by.
+ * or one over the other, each has its own to be told apart and asked about by;
+ * and then a few more ahead, further on in the same sorts, or in the dust or
+ * the ash. A pin is the only thing a click asks a cloud by.
  *
- * Not every cloud is marked: a sort has one pin however much of it there is,
- * a scrap of a few kilometres has none, and neither has cloud the satellite
- * did not see but is taken to go on under a veil. Where a pin goes is read
+ * Not every cloud is marked: a sort has a few pins however much of it there
+ * is, a scrap of a few kilometres has none, and neither has cloud the
+ * satellite did not see but is taken to go on under a veil. Where a pin goes is read
  * off the deck as it is drawn (cloudDeck.ts), now and then and never by a
  * frame; one that is up stays where it is for as long as its cloud does.
  */
-import { DECK_STEP_M, deckBaseM, deckDepthM, type CloudDeck } from "../../cloudDeck";
-import { cloudOf, isHaze, type CloudHit, type PickedCloud } from "./cloudPick";
+import { DECK_ASH, DECK_DUST, DECK_STEP_M, deckBaseM, deckDepthM, type CloudDeck } from "../../cloudDeck";
+import { cloudOf, isHaze, type PickedCloud } from "./cloudPick";
 import { deckAcrossM, deckAirAt } from "./deckShape";
 import { bearingDeg, distanceM, wrap180 } from "./geo";
+
+type DeckLayer = "water" | "ice" | "haze";
 
 export interface CloudMark {
   lon: number;
@@ -21,24 +25,26 @@ export interface CloudMark {
   /** Where its cloud begins and ends there, metres above the sea. */
   baseM: number;
   topM: number;
-  /** Which of the deck's two layers it is in. */
-  ice: boolean;
+  /** Which of the deck's layers it is in: the water's, the ice's, or the haze of dust or ash through both. */
+  layer: DeckLayer;
   /** What the satellite makes of it, as a click on it would say. */
   cloud: PickedCloud;
-  /** Put there by a click on the cloud itself, and gone once it is let go of. */
-  dropped?: boolean;
 }
 
 /** Whether the satellite saw this cloud, or haze: not what is taken to go on under a veil. */
 export const measured = (cloud: PickedCloud): boolean => cloud.topM !== null || isHaze(cloud.sort);
 
 /** How many are up at once, and how far off the furthest is, km. */
-export const CLOUD_MARKS_SHOWN = 4;
+export const CLOUD_MARKS_SHOWN = 8;
+/** How many of them one sort has at the most, and how far apart those are, km. */
+const OF_A_SORT = 3;
+const SORT_APART_KM = 25;
 export const CLOUD_REACH_KM = 90;
 /** How far off a pin is best, km: nearer, its cloud is under the nose. */
 const BEST_KM = 22;
-/** What a place behind the aircraft counts as further off, km: a pin is for what is flown to. */
+/** What a place behind the aircraft counts as further off, km: a pin is for what is flown to. Ahead is so far to either side, degrees. */
 const BEHIND_KM = 60;
+const AHEAD_DEG = 75;
 /** The deck is looked through in steps no shorter than this, metres, and a stretch of fewer of them than `LEAST_CELLS` is a scrap. */
 const CELL_M = 3000;
 const LEAST_CELLS = 8;
@@ -48,6 +54,8 @@ const TRIES = 4;
 /** Whether a pin's cloud is in sight is looked at in so many places on the way to it, of which the last few are its own. */
 const SIGHT_STEPS = 24;
 const SIGHT_OWN_KM = 8;
+/** How much dust or ash there has to be for it to have a pin, of the most the deck draws. */
+const HAZE_LEAST = 0.4;
 /** And how much cloud there may be at any of them. */
 const SIGHT_CLOUD = 0.5;
 
@@ -75,9 +83,19 @@ function placeOn({ bounds: [west, north, east, south] }: CloudDeck, u: number, v
   return [(west + u * (east - west)) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI];
 }
 
+/** The dust or the ash a deck has at a place, 0 to 1 across and down; null for none, or too little to be seen as any. */
+function hazeAt({ looks, kindSize, dustM, ashM }: CloudDeck, u: number, v: number): PickedCloud | null {
+  if (!looks) return null;
+  const at = (Math.floor(v * kindSize) * kindSize + Math.floor(u * kindSize)) * 4;
+  if (ashM && looks[at + 3] / 255 >= HAZE_LEAST) return { type: "ash", sort: "ash", topM: null };
+  return dustM && looks[at + 2] / 255 >= HAZE_LEAST ? { type: "dust", sort: "dust", topM: null } : null;
+}
+
 /** What one of a deck's layers has at a place, 0 to 1 across and down; null where it has none, or none the satellite measured. */
-function layerAt(deck: CloudDeck, u: number, v: number, ice: boolean): PickedCloud | null {
+function layerAt(deck: CloudDeck, u: number, v: number, layer: DeckLayer): PickedCloud | null {
   if (!(u >= 0 && u < 1 && v >= 0 && v < 1)) return null;
+  if (layer === "haze") return hazeAt(deck, u, v);
+  const ice = layer === "ice";
   const { size } = deck;
   const at = (Math.floor(v * size) * size + Math.floor(u * size)) * 2;
   if (!(ice ? deck.ice : deck.texels)[at]) return null;
@@ -87,14 +105,13 @@ function layerAt(deck: CloudDeck, u: number, v: number, ice: boolean): PickedClo
 }
 
 /** The pin a place of a layer would have. */
-function markAt(deck: CloudDeck, lon: number, lat: number, ice: boolean, cloud: PickedCloud, stationM: number): CloudMark {
+function markAt(deck: CloudDeck, lon: number, lat: number, layer: DeckLayer, cloud: PickedCloud, stationM: number): CloudMark {
+  if (layer === "haze") {
+    const [topM, { depthM }] = cloud.sort === "ash" ? [deck.ashM, DECK_ASH] : [deck.dustM, DECK_DUST];
+    return { lon, lat, layer, cloud, topM, baseM: Math.max(topM - depthM, 0) };
+  }
   const topM = cloud.topM ?? DECK_STEP_M;
-  return { lon, lat, ice, cloud, topM, baseM: ice ? topM - deckDepthM(topM) : deckBaseM(topM, stationM) };
-}
-
-/** The pin for a cloud that was clicked on itself (cloudPick.ts), where it was; null for one the satellite did not see. */
-export function droppedMark({ cloud, lon, lat, altitude }: CloudHit): CloudMark | null {
-  return measured(cloud) ? { lon, lat, ice: false, cloud, baseM: altitude, topM: altitude, dropped: true } : null;
+  return { lon, lat, layer, cloud, topM, baseM: layer === "ice" ? topM - deckDepthM(topM) : deckBaseM(topM, stationM) };
 }
 
 /**
@@ -120,7 +137,8 @@ export function inSight(
 
 /**
  * The pins for a view from `from`: those of `before` whose cloud is still
- * there and still seen, and for every other sort the best place that is.
+ * there and still seen, for every other sort the best place that is, and
+ * then, while there is room, the best left ahead of a sort that has one.
  * `seen` says whether a pin's cloud is what the eye meets when it looks
  * there: not the ground, a storm or another cloud. `picked` is kept as long
  * as its cloud is there, whether it is seen or not.
@@ -130,27 +148,24 @@ export function cloudMarks(
   seen: (mark: CloudMark) => boolean, before: readonly CloudMark[] = [], picked: CloudMark | null = null,
 ): CloudMark[] {
   const away = (lon: number, lat: number) => distanceM(from.lon, from.lat, lon, lat) / 1000;
-  const cost = (lon: number, lat: number, km: number) => (
-    Math.abs(km - BEST_KM) + (Math.abs(wrap180(bearingDeg(from.lon, from.lat, lon, lat) - from.heading)) < 75 ? 0 : BEHIND_KM)
-  );
-  const apart = (one: { lon: number; lat: number }, other: { lon: number; lat: number }) => (
-    distanceM(one.lon, one.lat, other.lon, other.lat) >= APART_KM * 1000
-  );
+  const ahead = (lon: number, lat: number) => Math.abs(wrap180(bearingDeg(from.lon, from.lat, lon, lat) - from.heading)) < AHEAD_DEG;
+  const cost = (lon: number, lat: number, km: number) => Math.abs(km - BEST_KM) + (ahead(lon, lat) ? 0 : BEHIND_KM);
+  const apart = (one: CloudMark, other: CloudMark, leastKm = APART_KM) => distanceM(one.lon, one.lat, other.lon, other.lat) >= leastKm * 1000;
 
   const kept: CloudMark[] = [];
+  const sortsKept = new Set<string>();
   for (const mark of before) {
-    // One put there by a click is the click's: as it was, and for as long as it is picked.
-    if (mark.dropped) {
-      if (mark === picked && away(mark.lon, mark.lat) < 2 * CLOUD_REACH_KM) kept.unshift(mark);
-      continue;
-    }
-    const cloud = layerAt(deck, ...onDeck(deck, mark.lon, mark.lat), mark.ice);
+    const cloud = layerAt(deck, ...onDeck(deck, mark.lon, mark.lat), mark.layer);
     if (!cloud || cloudName(cloud) !== cloudName(mark.cloud)) continue;
     const km = away(mark.lon, mark.lat);
-    const now = markAt(deck, mark.lon, mark.lat, mark.ice, cloud, stationM);
-    const stays = mark === picked ? km < 2 * CLOUD_REACH_KM : cost(mark.lon, mark.lat, km) < CLOUD_REACH_KM && seen(now);
+    const now = markAt(deck, mark.lon, mark.lat, mark.layer, cloud, stationM);
+    // A sort's second and third are for what is ahead, and make room once they are not.
+    const wanted = cost(mark.lon, mark.lat, km) < CLOUD_REACH_KM && (!sortsKept.has(cloudName(cloud)) || ahead(mark.lon, mark.lat));
+    const stays = mark === picked ? km < 2 * CLOUD_REACH_KM : wanted && seen(now);
     // The same object, so that whoever picked it still has it.
-    if (stays) kept[mark === picked ? "unshift" : "push"](Object.assign(mark, now));
+    if (!stays) continue;
+    sortsKept.add(cloudName(cloud));
+    kept[mark === picked ? "unshift" : "push"](Object.assign(mark, now));
   }
 
   // The deck round the aircraft in cells: what each layer has in each.
@@ -160,16 +175,15 @@ export function cloudMarks(
   const reach = Math.ceil((CLOUD_REACH_KM * 1000) / (texelM * step));
   const across = 2 * reach + 1;
   const places = new Map<string, Array<{ mark: CloudMark; cost: number }>>();
-  const taken = new Set(kept.map((mark) => cloudName(mark.cloud)));
-  for (const ice of [false, true]) {
+  for (const layer of ["water", "ice", "haze"] as const) {
     const cells: Array<PickedCloud | null> = Array.from({ length: across * across }, (_unused, at) => (
-      layerAt(deck, u + (((at % across) - reach) * step) / deck.size, v + ((Math.floor(at / across) - reach) * step) / deck.size, ice)
+      layerAt(deck, u + (((at % across) - reach) * step) / deck.size, v + ((Math.floor(at / across) - reach) * step) / deck.size, layer)
     ));
     const names = cells.map((cloud) => cloud && cloudName(cloud));
     const done = new Uint8Array(cells.length);
     for (let first = 0; first < cells.length; first += 1) {
       const name = names[first];
-      if (done[first] || !name || taken.has(name)) continue;
+      if (done[first] || !name) continue;
       // One stretch of one sort, from cell to cell.
       const stretch = [first];
       done[first] = 1;
@@ -188,7 +202,7 @@ export function cloudMarks(
         const km = away(lon, lat);
         if (km > CLOUD_REACH_KM) continue;
         const found = places.get(name) ?? [];
-        found.push({ mark: markAt(deck, lon, lat, ice, cells[at]!, stationM), cost: cost(lon, lat, km) });
+        found.push({ mark: markAt(deck, lon, lat, layer, cells[at]!, stationM), cost: cost(lon, lat, km) });
         places.set(name, found);
       }
     }
@@ -197,16 +211,23 @@ export function cloudMarks(
   // The sort with the best place first, and for each the first of its places that is seen.
   const sorts = [...places.values()].map((found) => found.sort((a, b) => a.cost - b.cost)).sort((a, b) => a[0].cost - b[0].cost);
   const marks = [...kept];
-  for (const found of sorts) {
-    if (marks.length >= CLOUD_MARKS_SHOWN) break;
-    const tried: CloudMark[] = [];
-    for (const { mark } of found) {
-      if (tried.length >= TRIES) break;
-      if (!marks.every((other) => apart(mark, other)) || !tried.every((other) => apart(mark, other))) continue;
-      tried.push(mark);
-      if (!seen(mark)) continue;
-      marks.push(mark);
-      break;
+  for (let round = 1; round <= OF_A_SORT; round += 1) {
+    for (const found of sorts) {
+      if (marks.length >= CLOUD_MARKS_SHOWN) break;
+      const name = cloudName(found[0].mark.cloud);
+      const own = marks.filter((mark) => cloudName(mark.cloud) === name);
+      // Every sort its first before any its second.
+      if (own.length >= round) continue;
+      const tried: CloudMark[] = [];
+      for (const { mark } of found) {
+        if (tried.length >= TRIES) break;
+        if (own.length && !(ahead(mark.lon, mark.lat) && own.every((other) => apart(mark, other, SORT_APART_KM)))) continue;
+        if (!marks.every((other) => apart(mark, other)) || !tried.every((other) => apart(mark, other))) continue;
+        tried.push(mark);
+        if (!seen(mark)) continue;
+        marks.push(mark);
+        break;
+      }
     }
   }
   return marks.slice(0, CLOUD_MARKS_SHOWN);

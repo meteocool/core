@@ -42,6 +42,8 @@ import { FLAP_NOTCH_S, GEAR_S, MMO, VMO_MS } from "./physics";
 export interface SoundInput {
   /** Where the throttle lever is, 0 to 1. */
   throttle: number;
+  /** How far each engine runs, left and right, 0 stopped to 1; both do where not said. */
+  engines?: readonly [number, number];
   /** Indicated airspeed, m/s, and Mach number. */
   ias: number;
   mach: number;
@@ -455,6 +457,7 @@ export function tensionOf(input: SoundInput, status: Pick<SoundStatus, "warnings
   const parts = [
     0.8 * near, inside, worst,
     status.warnings.includes("gearJammed") ? 0.55 : 0,
+    status.warnings.includes("enginesOff") ? 0.75 : 0,
     status.warnings.includes("flapsJammed") ? 0.45 : 0,
     // One surface shed is half a reason, as an overspeed held a little long sheds one; two are a whole one.
     input.lost ? Math.min(1, 0.1 + 0.25 * input.lost) : 0,
@@ -762,7 +765,10 @@ export function mixSound(
   const cutting = input.fade > 0.3;
 
   const spool = spoolTowards(memory.spool, input.throttle, dt);
-  const n1 = IDLE_N1 + (1 - IDLE_N1) * spool;
+  // One engine shut down is less of them heard; with both, what is left runs down to the air's turning them.
+  const [first, second] = input.engines ?? [1, 1];
+  const heardOf = Math.hypot(first, second) / Math.SQRT2;
+  const n1 = (IDLE_N1 + (1 - IDLE_N1) * spool) * (0.25 + 0.75 * Math.max(first, second));
   const turning = PISTON_IDLE + (1 - PISTON_IDLE) * spool;
   const engine = input.propellers ? {
     n1: turning,
@@ -791,6 +797,7 @@ export function mixSound(
     roarPan: 0,
     fanPan: 0,
   };
+  for (const part of ["rumble", "whine", "buzz", "hiss"] as const) engine[part] *= heardOf;
   // Outside, where the eye is: round the aircraft and how far off.
   const fromEye = !seated && input.orbit !== undefined && input.eye !== undefined
     ? heardFrom(input.orbit, input.eye * (open ? OPEN_NEARER : 1)) : null;

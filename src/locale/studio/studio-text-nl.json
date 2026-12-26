@@ -137,8 +137,8 @@
       "chart_done": "Gereed",
       "aircraft": "Vliegtuig",
       "preview": "{name}, ronddraaiend",
-      "specs": "{length} m lang · {span} m spanwijdte · kruissnelheid M{mach} · plafond FL{ceiling}",
-      "specs_first": "{length} m lang · {span} m spanwijdte · kruissnelheid {knots} kt · eerste vlucht {first}",
+      "specs": "{length} m lang · {span} m spanwijdte · kruissnelheid M{mach} · plafond {ceiling}",
+      "specs_first": "{length} m lang · {span} m spanwijdte · kruissnelheid {speed} · eerste vlucht {first}",
       "flight": "Vlucht",
       "target": "Bui",
       "when": "Wanneer",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Zie andere piloten in jouw lucht en vlieg mee op de ranglijst van vandaag.",
       "multiplayer_past": "Uit voor deze vlucht: multiplayer werkt alleen met live weer.",
       "multiplayer_alone": "Uit voor deze vlucht: de {name} vliegt alleen.",
-      "system": "{dbz} dBZ · {across} NM breed · op {nm} NM",
+      "system": "{dbz} dBZ · {across} breed · op {distance}",
       "level": "Vlieghoogte",
       "speed": "Snelheid",
       "heading": "Koers",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Scherm",
       "autoQuality": "Automatische kwaliteit",
       "autoQuality_hint": "Verlaagt de resolutie en het wolkendetail zolang de vlucht geen 30 beelden per seconde haalt, en herstelt ze zodra het weer kan.",
+      "units": "Eenheden",
+      "units_metric": "Metrisch",
+      "units_aviation": "Luchtvaart",
+      "units_hint": "Waarin hoogtes, snelheden en afstanden staan: meters en kilometers, of voet, knopen en zeemijlen. De instrumenten in de cockpit blijven in voet en knopen, zoals in een echt toestel.",
+      "placeNames": "Plaatsnamen",
+      "placeNames_hint": "Namen boven het landschap: plaatsen, regio's, bergtoppen en luchthavens.",
       "musicVolume": "Muziekvolume",
       "soundVolume": "Volume van het vliegtuig",
       "radarBeams": "Radarbundels",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Ronde buidels, mammatus genoemd, hangen onder het aambeeld van een bui. Volgens regels getekend, niet gemeten. Vereist fijnere wolken. Experimenteel."
     },
     "ray": {
-      "detail": "{distance} NM ervandaan · bundel {level}",
+      "detail": "{distance} ervandaan · bundel {level}",
       "satellite": "op {distance} km · {elevation}° boven de horizon"
     },
     "horizon": "Kunstmatige horizon: langshelling en rolhoek van het vliegtuig",
     "minimap": {
       "title": "Kaart rond het vliegtuig",
-      "range": "Radarkaart, {nm} NM tot de rand",
-      "range_title": "{nm} NM tot de rand van de kaart · klik voor een ander bereik",
+      "range": "Radarkaart, {distance} tot de rand",
+      "range_title": "{distance} tot de rand van de kaart · klik voor een ander bereik",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Koers boven · klik voor noorden boven",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Bewolking met vulkanische as erin",
         "ash": "Aspluim, geen wolken"
       },
-      "top": "Top op {metres} m ({feet} ft)",
+      "top": "Top op {height}",
       "top_hidden": "Top verborgen achter de sluier erboven",
       "measured": "Soort uit satellietmetingen; naam geschat",
       "estimated": "Geschat uit de vorm van de wolkentoppen",
@@ -509,7 +515,7 @@
       "view_plain": "Blik van de piloot, buiten, beeld zonder instrumenten",
       "look": "Rondkijken / weer vooruit kijken",
       "style": "Wolkenstijl",
-      "inspect": "In de bui voor je kijken: röntgen, doorsnede, afgepeld, wind",
+      "inspect": "In de bui voor je kijken: röntgen, doorsnede, afgepeld",
       "section": "Doorsnede langs je baan: wat voor je ligt, van grond tot wolkentop",
       "cut_turn": "Opengesneden: doorsnede draaien",
       "cut_push": "Opengesneden: doorsnede naar je toe / dieper · afgepeld: minder / meer pellen",
@@ -568,6 +574,13 @@
         "name": "Gashendels",
         "hint": "Sleep naar voren of naar achteren · W / S",
         "ground": "Sleep naar voren of naar achteren · houd bij idle naar achteren voor straalomkeer · W / S"
+      },
+      "engine1": {
+        "name": "Hoofdschakelaar motor 1",
+        "hint": "Klik: uit / aan"
+      },
+      "engine2": {
+        "name": "Hoofdschakelaar motor 2"
       },
       "sidestick": {
         "name": "Sidestick",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · vol vermogen · te langzaam: neus omlaag",
     "thrust_locked": "TOGA LK · vol vermogen vastgezet · druk op S om het terug te nemen",
     "crash": {

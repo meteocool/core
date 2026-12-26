@@ -26,6 +26,8 @@ export interface EngineReadout {
   command: number;
   egt: number;
   fuelFlow: number;
+  /** How far it runs, 0 stopped to 1; it does where not said. */
+  running?: number;
 }
 
 /** A dial's arc: from 7 o'clock round to 1 o'clock, as an Airbus's N1 and EGT dials run. */
@@ -106,12 +108,15 @@ export function drawUpperEcam(
   const columns = [width * 0.25, width * 0.75];
   engines.forEach((engine, i) => {
     const x = columns[i];
-    dial(context, x, 44, 30, engine.n1 / N1_MAX, GREEN, engine.command / N1_MAX, null);
-    readout(context, engine.n1.toFixed(1), x + 8, 68, GREEN);
-    dial(context, x, 112, 20, engine.egt / 1000, GREEN, null, EGT_RED / 1000);
-    readout(context, String(Math.round(engine.egt)), x + 6, 128, GREEN, 13);
+    // One shut down in amber, with no thrust asked of it.
+    const stopped = (engine.running ?? 1) < 0.5;
+    const colour = stopped ? AMBER : GREEN;
+    dial(context, x, 44, 30, engine.n1 / N1_MAX, colour, stopped ? null : engine.command / N1_MAX, null);
+    readout(context, engine.n1.toFixed(1), x + 8, 68, colour);
+    dial(context, x, 112, 20, engine.egt / 1000, colour, null, EGT_RED / 1000);
+    readout(context, String(Math.round(engine.egt)), x + 6, 128, colour, 13);
     context.font = `700 14px ${MONO}`;
-    context.fillStyle = GREEN;
+    context.fillStyle = colour;
     context.textAlign = "center";
     context.fillText(String(Math.round(engine.fuelFlow / 20) * 20), x, 156);
   });

@@ -15,7 +15,7 @@ const FLAGS = [
   "VITE_FEATURE_STORM_STYLES", "VITE_FEATURE_STUDIO", "VITE_FEATURE_METEOAIR", "VITE_FEATURE_PLACE_SEARCH",
   "VITE_FEATURE_STORM_TOUR", "VITE_FEATURE_SKYWATCH", "VITE_FEATURE_STORM_APPROACH",
   "VITE_FEATURE_SATELLITE_LIGHTNING", "VITE_FEATURE_CHASE_MODE", "VITE_FEATURE_TILT_TOUR", "VITE_FEATURE_STORM_SCALE",
-  "VITE_FEATURE_OUTFLOW_VIEW",
+  "VITE_FEATURE_OUTFLOW_VIEW", "VITE_FEATURE_STORM_WIND",
 ];
 
 /** Each flag the module reads is one the env files set, and the other way about. */
@@ -86,6 +86,16 @@ test("a storm's downburst and gust front are drawn only where the build offers i
   const flight = `${root}src/components/studio/flight/`;
   assert.match(readFileSync(`${flight}FlightKeys.svelte`, "utf8"), /FEATURES\.outflowView \? \[\[\["Z"\], "outflow"\]/);
   assert.match(readFileSync(`${flight}TouchControls.svelte`, "utf8"), /\{#if FEATURES\.outflowView\}\n(.*\n){1,3}.*on:click=\{act\("outflow"\)\}/);
+});
+
+/** The key's turn and the bar's choice are the two ways in; a storm already looked at so, from a link, keeps its place in the bar. */
+test("a storm is coloured by its wind only where the build offers it", () => {
+  const pilot = readFileSync(`${root}src/lib/studio/flight/pilot.ts`, "utf8");
+  assert.match(pilot, /this\.inspectAs\(next === "wind" && !this\.options\.stormWind \? null : next\);/);
+  const studio = readFileSync(`${root}src/components/studio/Studio.svelte`, "utf8");
+  assert.match(studio, /new Pilot\(.*stormWind: FEATURES\.stormWind.*\)/);
+  const deck = readFileSync(`${root}src/components/studio/flight/FlightDeck.svelte`, "utf8");
+  assert.match(deck, /INSPECT\.filter\(\(mode\) => mode !== "wind" \|\| FEATURES\.stormWind \|\| status\.inspecting === "wind"\)/);
 });
 
 test("production offers meteoair, and none of the others", () => {

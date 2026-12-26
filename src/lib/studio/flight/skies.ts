@@ -4,15 +4,15 @@
  * from the others.
  *
  * A flight stays for two storms in every sky, its own and the others turn
- * about: every second press is a change of time, which takes the map a few
- * seconds to load, and the other goes on in a sky that is in already.
+ * about: every second press is a change of time, whose clouds and lightning
+ * the map loads while the view is black with the new time on it, and for as
+ * long after as it takes; the other goes on in a sky that is in already.
  *
  * What is needed to aim at a storm of the next one, its lists, is fetched
  * ahead, while the flight is still in this one; the 3D map only loads it once
  * its window is open (`Pilot.next`).
  */
 import type { ArchiveWindow } from "../../archive";
-import { distanceM } from "./geo";
 import type { StormTile, Strike } from "./spawn";
 import type { HistoryStorm } from "./stormOfHistory";
 
@@ -51,19 +51,6 @@ export function skiesOf(storms: readonly HistoryStorm[], own: number, random: ()
     [kept[i], kept[j]] = [kept[j], kept[i]];
   }
   return kept;
-}
-
-/** A storm this near the one flown at says that the map has its sky, km. */
-const IN_KM = 150;
-/** The map's scan this near the moment is of that sky, seconds. */
-const SCAN_S = 20 * 60;
-
-/** Whether the 3D map has the sky of `at` in: its newest scan is of then, `slack` seconds more or less, and it has storms where the flight goes. */
-export function skyIn(
-  newest: number | null, at: number, tiles: readonly Pick<StormTile, "lon" | "lat">[], target: { lon: number; lat: number } | null, slack = 0,
-): boolean {
-  if (newest === null || Math.abs(newest - at) > SCAN_S + slack) return false;
-  return !target || tiles.some((tile) => distanceM(tile.lon, tile.lat, target.lon, target.lat) / 1000 <= IN_KM);
 }
 
 /** Where a flight's past skies come from. */

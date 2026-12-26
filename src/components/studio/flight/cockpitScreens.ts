@@ -9,7 +9,7 @@
  * times a second, and the windows of the glareshield only when their text
  * changes. The captain's tablet (efbChart.ts) is a few times a second too,
  * and at once when a hand has done something on it; the first officer's
- * (assistantTablet.ts) eight times a second, for its spinner. A canvas not redrawn is not sent to the GPU again either (its
+ * eight times a second (`FO_TABLET`). A canvas not redrawn is not sent to the GPU again either (its
  * `version` stays). A phone draws them less often and one a frame (`HANDHELD_EVERY`): it
  * waits some milliseconds for each it sends to the GPU. The lights are parts of one small picture, taken once
  * from the model's own picture of them lit, and are shown or not.
@@ -23,13 +23,15 @@ import { drawBar, drawBaro, drawFcu, drawIsis, drawMcdu } from "./panel";
 import { EfbChart } from "./efbChart";
 import type { EfbOther } from "./efbChart";
 import { drawAssistantTablet } from "./assistantTablet";
+import { MapTablet } from "./mapTablet";
+import type { FlightMap } from "./flightMap";
 import { AIRCRAFT_FILES } from "../../../lib/studio/flight/assets";
 import { overGround } from "../../../lib/studio/flight/wind";
 import { COCKPIT_LIGHTS, COCKPIT_SCREENS, LIGHTS_TEXTURE } from "../../../lib/studio/flight/cockpit";
 import type { CockpitLight, CockpitLightName, CockpitScreen, ScreenTouch, TexturePart } from "../../../lib/studio/flight/cockpit";
 import { EFB_HEIGHT, EFB_WIDTH } from "../../../lib/studio/flight/efb";
 import {
-  airTemperatures, baroOf, cabinOf, ecamOf, egtOf, fcuOf, flashOn, flightPlanPage, fuelFlowOf, gearLights, n1Of, progressPage, utc,
+  airTemperatures, baroOf, cabinOf, ecamOf, engineOf, fcuOf, flashOn, flightPlanPage, fuelFlowOf, gearLights, progressPage, utc,
 } from "../../../lib/studio/flight/displays";
 import { airportWorld } from "../../../lib/studio/flight/airportWorld";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
@@ -38,6 +40,13 @@ import type { AircraftScreen } from "../../../layers/aircraftLayer";
 
 /** The aircraft's weight, kg: the physics' own, which flies it at one weight throughout. */
 const GROSS_WEIGHT_KG = 65_000;
+
+/**
+ * What the first officer's tablet shows: the map of the flight, as from
+ * outside (mapTablet.ts), or the easter egg, a coding assistant at work
+ * (assistantTablet.ts), put away for now.
+ */
+const FO_TABLET = "map" as "map" | "assistant";
 
 /** How long the autopilot's loss is called out on the engine display, s. */
 const AP_OFF_S = 3;
@@ -93,6 +102,8 @@ export interface CockpitInputs {
   radarTiles: () => string[];
   /** Other aircraft heard of, for the tablet's map; none where not said. */
   others?: ReadonlyArray<EfbOther>;
+  /** The map of the flight, for the first officer's tablet; a dark screen where not said. */
+  map?: FlightMap;
 }
 
 /** The lights' picture: the rows of buttons unlit and lit in the model's texture, and a lit bar under them. */
@@ -108,6 +119,8 @@ export class CockpitScreens {
   private next: { late: number; run: () => void } | null = null;
   /** The captain's tablet: its storm map, and what a hand has done on it. */
   private readonly efb = new EfbChart();
+  /** The first officer's, with the map of the flight. */
+  private readonly mapTablet = new MapTablet();
   /** The navigation display's weather radar: the map's rain round the aircraft, laid a few times a second at most. */
   private readonly radar = new WeatherRadar();
   private readonly atlas = sheet(ROWS.width, ROWS.height + BAR.height, Infinity);
@@ -146,7 +159,6 @@ export class CockpitScreens {
     const placed: Array<[CockpitScreen, SheetName]> = [
       ["pfd", "pfd"], ["nd", "nd"], ["foPfd", "pfd"], ["foNd", "nd"], ["upperEcam", "upper"], ["lowerEcam", "lower"],
       ["isis", "isis"], ["fcu", "fcu"], ["baroCaptain", "baro"], ["baroFo", "baro"], ["mcduCaptain", "mcduCaptain"], ["mcduFo", "mcduFo"],
-      ["foEfb", "foEfb"],
     ];
     for (const [where, name] of placed) {
       const screen: AircraftScreen = { source: this.sheets[name].canvas, corners: COCKPIT_SCREENS[where], version: 0, opaque: true };
@@ -154,8 +166,11 @@ export class CockpitScreens {
       this.bound.push([screen, this.sheets[name]]);
     }
     const tablet = { source: this.sheets.efb.canvas, corners: COCKPIT_SCREENS.efb, version: 0, opaque: true, touch: this.efb };
-    this.screens.push(tablet);
-    this.bound.push([tablet, this.sheets.efb]);
+    const other = {
+      source: this.sheets.foEfb.canvas, corners: COCKPIT_SCREENS.foEfb, version: 0, opaque: true, touch: FO_TABLET === "map" ? this.mapTablet : undefined,
+    };
+    this.screens.push(tablet, other);
+    this.bound.push([tablet, this.sheets.efb], [other, this.sheets.foEfb]);
     const part = (rect: TexturePart | null): UvRect | null => rect && [
       rect[0] / this.atlas.width, (rect[1] - ROWS.top) / this.atlas.height, rect[2] / this.atlas.width, (rect[3] - ROWS.top) / this.atlas.height,
     ];
@@ -203,7 +218,9 @@ export class CockpitScreens {
     const dt = this.lastTime === null ? 0 : Math.max(0, telemetry.time - this.lastTime);
     this.lastTime = telemetry.time;
     const flow = fuelFlowOf(state.spool, state.altitude);
-    this.fuelUsed += (flow * dt) / 3600;
+    const running = state.engines ?? [1, 1];
+    // Of both engines, each burning as far as it runs.
+    this.fuelUsed += (flow * dt * ((running[0] + running[1]) / 2)) / 3600;
 
     // The autopilot as the pilot has it: the altitude it holds, and its loss, unless to a cut back to the start.
     if (status.autopilot && !this.autopilot) this.held = state.altitude;
@@ -234,14 +251,12 @@ export class CockpitScreens {
     });
     this.redraw("isis", telemetry.time, (context, { width }) => drawIsis(context, width, telemetry));
 
-    const engine: EngineReadout = {
-      n1: n1Of(state.spool), command: n1Of(state.throttle), egt: egtOf(n1Of(state.spool)), fuelFlow: flow,
-    };
+    const engines = running.map((runs) => engineOf(state.spool, state.throttle, state.tas, flow, runs)) as [EngineReadout, EngineReadout];
     // A warning's appearing, or its flash, is drawn at once, not at the page's next turn. Silenced, its title stops flashing with the light.
     const titleShown = flashing || !ecam.masterWarning;
     const upperKey = `${ecam.warnings.map((line) => line.text).join()}|${ecam.memo.map((line) => line.text + line.colour).join()}|${titleShown}`;
     this.redraw("upper", telemetry.time, (context, { width, height }) => (
-      drawUpperEcam(context, width, height, [engine, engine], ecam.warnings, ecam.memo, titleShown)), { key: () => upperKey, urgent: true });
+      drawUpperEcam(context, width, height, engines, ecam.warnings, ecam.memo, titleShown)), { key: () => upperKey, urgent: true });
 
     const { sat, tat } = airTemperatures(state.altitude, telemetry.mach);
     const cabin = cabinOf(state.altitude, state.verticalSpeed);
@@ -266,8 +281,15 @@ export class CockpitScreens {
     this.redraw("efb", telemetry.time, (context) => this.efb.draw(context, telemetry, { warp: status.warp, scan, now, others: inputs.others, airports: airportWorld.charted }), {
       key: () => String(this.efb.version), urgent: true,
     });
-    // On the wall clock, not the flight's: the first officer types no faster at four times the speed.
-    this.redraw("foEfb", telemetry.time, (context, { width, height }) => drawAssistantTablet(context, width, height, now / 1000));
+    if (FO_TABLET === "map") {
+      const { map = null, others } = inputs;
+      this.redraw("foEfb", telemetry.time, (context, { width, height }) => this.mapTablet.draw(context, width, height, map, telemetry, others), {
+        key: () => `${this.mapTablet.version}/${map?.news}`, urgent: true,
+      });
+    } else {
+      // On the wall clock, not the flight's: the first officer types no faster at four times the speed.
+      this.redraw("foEfb", telemetry.time, (context, { width, height }) => drawAssistantTablet(context, width, height, now / 1000));
+    }
     this.next?.run();
     this.next = null;
 

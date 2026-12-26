@@ -137,8 +137,8 @@
       "chart_done": "Listo",
       "aircraft": "Avión",
       "preview": "{name}, girando",
-      "specs": "{length} m de largo · {span} m de envergadura · crucero M{mach} · techo FL{ceiling}",
-      "specs_first": "{length} m de largo · {span} m de envergadura · crucero a {knots} kt · primer vuelo: {first}",
+      "specs": "{length} m de largo · {span} m de envergadura · crucero M{mach} · techo {ceiling}",
+      "specs_first": "{length} m de largo · {span} m de envergadura · crucero a {speed} · primer vuelo: {first}",
       "flight": "Vuelo",
       "target": "Tormenta",
       "when": "Cuándo",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Ve a otros pilotos en tu cielo y vuela en la clasificación de hoy.",
       "multiplayer_past": "Desactivado en este vuelo: solo hay multijugador con el tiempo en directo.",
       "multiplayer_alone": "Desactivado en este vuelo: el {name} vuela solo.",
-      "system": "{dbz} dBZ · {across} NM de ancho · a {nm} NM",
+      "system": "{dbz} dBZ · {across} de ancho · a {distance}",
       "level": "Nivel",
       "speed": "Velocidad",
       "heading": "Rumbo",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Pantalla",
       "autoQuality": "Calidad automática",
       "autoQuality_hint": "Baja la resolución y el detalle de las nubes mientras el vuelo no llega a 30 fotogramas por segundo, y los recupera cuando puede.",
+      "units": "Unidades",
+      "units_metric": "Métricas",
+      "units_aviation": "Aviación",
+      "units_hint": "En qué se indican alturas, velocidades y distancias: metros y kilómetros, o pies, nudos y millas náuticas. Los instrumentos de la cabina siguen en pies y nudos, como en un avión real.",
+      "placeNames": "Nombres de lugares",
+      "placeNames_hint": "Nombres sobre el paisaje: poblaciones, regiones, cumbres y aeropuertos.",
       "musicVolume": "Volumen de la música",
       "soundVolume": "Volumen del avión",
       "radarBeams": "Haces de radar",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Bolsas redondeadas, llamadas mammatus, cuelgan bajo el yunque de una tormenta. Dibujado según reglas, no medido. Necesita «Nubes más detalladas». Experimental."
     },
     "ray": {
-      "detail": "a {distance} NM · haz {level}",
+      "detail": "a {distance} · haz {level}",
       "satellite": "a {distance} km · {elevation}° de elevación"
     },
     "horizon": "Horizonte artificial: cabeceo y alabeo del avión",
     "minimap": {
       "title": "Mapa alrededor del avión",
-      "range": "Mapa del radar, {nm} NM hasta el borde",
-      "range_title": "{nm} NM hasta el borde del mapa · haz clic para cambiar el alcance",
+      "range": "Mapa del radar, {distance} hasta el borde",
+      "range_title": "{distance} hasta el borde del mapa · haz clic para cambiar el alcance",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Rumbo arriba · haz clic para poner el norte arriba",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Nube con ceniza volcánica",
         "ash": "Penacho de ceniza, sin nube"
       },
-      "top": "Tope a {metres} m ({feet} ft)",
+      "top": "Tope a {height}",
       "top_hidden": "Tope oculto por el velo de encima",
       "measured": "Tipo según mediciones de satélite; nombre estimado",
       "estimated": "Estimado a partir de la forma de los topes de las nubes",
@@ -509,7 +515,7 @@
       "view_plain": "Vista del piloto, exterior, vista limpia",
       "look": "Mirar alrededor / volver a mirar al frente",
       "style": "Estilo de las nubes",
-      "inspect": "Mirar dentro de la tormenta de delante: rayos X, abierta, pelada, viento",
+      "inspect": "Mirar dentro de la tormenta de delante: rayos X, abierta, pelada",
       "section": "Corte a lo largo de tu trayectoria: lo que hay delante, del suelo al tope de las nubes",
       "cut_turn": "Abierta: girar el corte",
       "cut_push": "Abierta: acercar / hundir el corte · pelada: pelar menos / más",
@@ -568,6 +574,13 @@
         "name": "Palancas de gases",
         "hint": "Arrastra adelante o atrás · W / S",
         "ground": "Arrastra adelante o atrás · mantén atrás al ralentí para invertir el empuje · W / S"
+      },
+      "engine1": {
+        "name": "Interruptor principal del motor 1",
+        "hint": "Clic: apagar / encender"
+      },
+      "engine2": {
+        "name": "Interruptor principal del motor 2"
       },
       "sidestick": {
         "name": "Sidestick",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · empuje máximo · demasiado lento: baja el morro",
     "thrust_locked": "TOGA LK · empuje bloqueado al máximo · pulsa S para reducirlo",
     "crash": {

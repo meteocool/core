@@ -137,8 +137,8 @@
       "chart_done": "Valmis",
       "aircraft": "Lennuk",
       "preview": "{name}, pöörlev vaade",
-      "specs": "pikkus {length} m · tiivaulatus {span} m · reisikiirus M{mach} · lennulagi FL{ceiling}",
-      "specs_first": "pikkus {length} m · tiivaulatus {span} m · reisikiirus {knots} kt · esmalend {first}",
+      "specs": "pikkus {length} m · tiivaulatus {span} m · reisikiirus M{mach} · lennulagi {ceiling}",
+      "specs_first": "pikkus {length} m · tiivaulatus {span} m · reisikiirus {speed} · esmalend {first}",
       "flight": "Lend",
       "target": "Äike",
       "when": "Millal",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Näe oma taevas teisi piloote ja lenda tänase edetabeli nimel.",
       "multiplayer_past": "Selle lennu puhul väljas: mitmikmäng käib ainult praeguses ilmas.",
       "multiplayer_alone": "Selle lennu puhul väljas: {name} lendab üksi.",
-      "system": "{dbz} dBZ · läbimõõt {across} NM · {nm} NM kaugusel",
+      "system": "{dbz} dBZ · läbimõõt {across} · {distance} kaugusel",
       "level": "Lennutasand",
       "speed": "Kiirus",
       "heading": "Kurss",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Ekraan",
       "autoQuality": "Automaatne kvaliteet",
       "autoQuality_hint": "Vähendab lahutust ja pilvede detailsust, kui lend ei suuda hoida 30 kaadrit sekundis, ja taastab need, kui see jälle õnnestub.",
+      "units": "Ühikud",
+      "units_metric": "Meetermõõdustik",
+      "units_aviation": "Lennundus",
+      "units_hint": "Millistes ühikutes on kõrgused, kiirused ja kaugused: meetrites ja kilomeetrites või jalgades, sõlmedes ja meremiilides. Kokpiti enda näidikud jäävad jalgadesse ja sõlmedesse nagu päris lennukis.",
+      "placeNames": "Kohanimed",
+      "placeNames_hint": "Nimed maastiku kohal: asulad, piirkonnad, mäetipud ja lennujaamad.",
       "musicVolume": "Muusika helitugevus",
       "soundVolume": "Lennuki helitugevus",
       "radarBeams": "Radarikiired",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Äikesepilve alasi all ripuvad ümarad kotikesed, mille nimi on mammatus. Joonistatud reeglite järgi, mitte mõõdetud. Vajab peenemaid pilvi. Katseline."
     },
     "ray": {
-      "detail": "{distance} NM sellest · kiir {level}",
+      "detail": "{distance} sellest · kiir {level}",
       "satellite": "{distance} km kaugusel · {elevation}° kõrgusel"
     },
     "horizon": "Tehishorisont: lennuki pikikalle ja külgkalle",
     "minimap": {
       "title": "Kaart lennuki ümbrusest",
-      "range": "Radarikaart, {nm} NM servani",
-      "range_title": "{nm} NM kaardi servani · teise ulatuse jaoks klõpsa",
+      "range": "Radarikaart, {distance} servani",
+      "range_title": "{distance} kaardi servani · teise ulatuse jaoks klõpsa",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Kurss üles · klõpsa, et põhi oleks üleval",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Pilved, milles on vulkaanilist tuhka",
         "ash": "Tuhajuga, pilvi pole"
       },
-      "top": "Ülapiir {metres} m ({feet} ft)",
+      "top": "Ülapiir {height}",
       "top_hidden": "Ülapiiri varjab kõrgemal olev loor",
       "measured": "Liik satelliidi mõõtmistest, nimi hinnanguline",
       "estimated": "Hinnatud pilvede ülapinna kuju järgi",
@@ -509,7 +515,7 @@
       "view_plain": "Piloodi vaade, väljast, puhas vaade",
       "look": "Vaata ringi / vaata jälle ette",
       "style": "Pilvede stiil",
-      "inspect": "Vaata ees oleva äikese sisse: röntgen, lõige, kooritud, tuul",
+      "inspect": "Vaata ees oleva äikese sisse: röntgen, lõige, kooritud",
       "section": "Läbilõige piki teekonda: mis on ees, maapinnast pilvetipuni",
       "cut_turn": "Lahtilõige: pööra lõiget",
       "cut_push": "Lahtilõige: lükka lõiget välja / sügavamale · kooritud: koori vähem / rohkem",
@@ -568,6 +574,13 @@
         "name": "Tõukejõu hoovad",
         "hint": "Lohista ette või taha · W / S",
         "ground": "Lohista ette või taha · reversiks hoia tühikäigul taga · W / S"
+      },
+      "engine1": {
+        "name": "1. mootori pealüliti",
+        "hint": "Klõps: välja / sisse"
+      },
+      "engine2": {
+        "name": "2. mootori pealüliti"
       },
       "sidestick": {
         "name": "Külgjuhtkang",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · täistõukejõud · liiga aeglane: nina alla",
     "thrust_locked": "TOGA LK · täistõukejõud peal · mahavõtmiseks vajuta S",
     "crash": {

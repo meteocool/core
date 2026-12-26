@@ -35,6 +35,8 @@ export interface LeverInputs {
   gearDown: boolean;
   speedBrake: boolean;
   parkingBrake: boolean;
+  /** Whether each engine's master switch is on, left and right; both where not said. */
+  engines?: readonly [boolean, boolean];
 }
 
 /** Every one of the flight deck's controls, said. */
@@ -43,7 +45,7 @@ export type Levers = Required<CockpitPose>;
 /** As the model has them: upright, idle, flaps 0, gear up, retracted, level, off. */
 export const LEVERS_AT_REST: Levers = {
   stickPitch: 0, stickRoll: 0, thrust: 0, flapLever: 0, speedBrake: 0, groundSpoilersArmed: 0, gearLever: 0, pedals: 0,
-  parkingBrake: 0, rudderTrim: 0,
+  parkingBrake: 0, rudderTrim: 0, engine1Off: 0, engine2Off: 0,
 };
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
@@ -68,6 +70,8 @@ export function leverTargets(inputs: LeverInputs, before: Levers = LEVERS_AT_RES
     pedals: clamp(inputs.yaw, -1, 1),
     parkingBrake: inputs.parkingBrake ? 1 : 0,
     rudderTrim: clamp(inputs.trim, -1, 1),
+    engine1Off: inputs.engines?.[0] === false ? 1 : 0,
+    engine2Off: inputs.engines?.[1] === false ? 1 : 0,
   };
 }
 
@@ -79,7 +83,7 @@ export function leverTargets(inputs: LeverInputs, before: Levers = LEVERS_AT_RES
  */
 const FOLLOWS_S: Partial<Record<keyof Levers, number>> = { stickPitch: 0.08, stickRoll: 0.08, pedals: 0.1, rudderTrim: 0.1, thrust: 0.12 };
 const THROWN_PER_S: Partial<Record<keyof Levers, number>> = {
-  flapLever: 5, speedBrake: 4, groundSpoilersArmed: 6, gearLever: 3, parkingBrake: 3,
+  flapLever: 5, speedBrake: 4, groundSpoilersArmed: 6, gearLever: 3, parkingBrake: 3, engine1Off: 8, engine2Off: 8,
 };
 
 /** The controls a frame of `dt` seconds on from `from`, on their way to `to`. */

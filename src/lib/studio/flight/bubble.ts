@@ -126,14 +126,6 @@ export function bubbleStruckFrom(a: number, b: number): Vec3 {
   return [flat * Math.cos(round), flat * Math.sin(round), down];
 }
 
-/** How far it reaches, as it is written beside its slider: metres under a kilometre, to the ten from a hundred; kilometres from there. */
-export function bubbleSaid(metres: number): string {
-  if (metres < 100) return `${Math.round(metres)} m`;
-  if (metres < 1000) return `${Math.round(metres / 10) * 10} m`;
-  const km = metres / 1000;
-  return `${km < 10 ? Math.round(km * 10) / 10 : Math.round(km)} km`;
-}
-
 /** The bubble as it is drawn this frame. */
 export interface BubbleNow {
   /** How far it reaches now, metres; growing or going. And how much of it there is yet, 0 to 1 (`bubbleHolds`). */

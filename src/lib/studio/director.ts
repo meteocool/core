@@ -188,6 +188,8 @@ export interface Stage {
    * sharpness above only takes from (flight/settings.ts).
    */
   setFlightRender(scale: number, clouds: number): void;
+  /** Whether the map's place names are shown while flying: what the reader set (flight/settings.ts); every map that is not flown has them. */
+  setFlightNames(shown: boolean): void;
   /** The flight's light has changed (flight/light.ts): its clouds and its sky lit by it from here on. */
   relight(): void;
   /** Have the clouds of a flight begin this high, kilometres above the sea (flight/cloudBase.ts). */

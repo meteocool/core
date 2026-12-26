@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { destination, distanceM } from "../../src/lib/studio/flight/geo.ts";
 import {
-  alongCut, alongCutKm, beginTops, BESIDE_CLEAR_KM, BESIDE_LEAST_KM, BESIDE_MOST_KM, besideDeg, besideKm, drawnUp, freezingOver, gapFt, hasTops, scaleBeside, scaleSeen,
-  readTops, SHEET_DEEP_KM, spread, stormTops, TOP_LEVELS, TOPS_REACH_KM, TOPS_STEP_M, writtenFt,
+  alongCut, alongCutKm, beginTops, BESIDE_CLEAR_KM, BESIDE_LEAST_KM, BESIDE_MOST_KM, besideDeg, besideKm, drawnUp, freezingOver, gapOver, hasTops, scaleBeside, scaleSeen,
+  readTops, SHEET_DEEP_KM, spread, stormTops, TOP_LEVELS, TOPS_REACH_KM, TOPS_STEP_M, writtenM,
 } from "../../src/lib/studio/flight/stormScale.ts";
 import type { Echo, StormTop } from "../../src/lib/studio/flight/stormScale.ts";
 import { seenFrom } from "../../src/lib/studio/flight/view.ts";
@@ -13,6 +13,8 @@ import { VERTICAL_SCALE } from "../../src/layers/terrain.ts";
 // Over the Po valley, as the beams' tests have it.
 const storm = { lon: 9.2, lat: 45.6 };
 const FEET = 3.28084;
+const feet = (metres: number | null) => (metres === null ? null : Math.round(metres * FEET));
+const gapFeet = (tops: Parameters<typeof gapOver>[0], freezingM: number | null) => feet(gapOver(tops, freezingM, "aviation"));
 
 /** A storm as towers of echo: each within `km` of its middle, of one strength from the ground up to a height; clear air between them. */
 const towers = (...of: Array<{ lon: number; lat: number; km: number; dbz: number; topM: number }>): Echo => (lon, lat, altitude) => {
@@ -133,7 +135,7 @@ const tops: StormTop[] = [
 
 test("the scale runs from the ground to a round level over the storm's top, ticked every 5000 ft and named every 10 000", () => {
   const cut = { ...storm, facingDeg: 180 };
-  const scale = scaleBeside(tops, cut, 7, 420)!;
+  const scale = scaleBeside(tops, cut, 7, 420, null, 7, "aviation")!;
   assert.equal(scale.footM, 420);
   // 11 125 m is 36 500 ft: the next tick with room over it is 40 000.
   assert.equal(Math.round(scale.headM * FEET), 40_000);
@@ -143,7 +145,7 @@ test("the scale runs from the ground to a round level over the storm's top, tick
   // Each flag knows where along the cut its top stands: the core's is three kilometres east, towards the scale.
   assert.deepEqual(scale.flags.map((flag) => Math.round(flag.km)), [0, 0, 3]);
   // A low shower still has a scale worth reading, and one on high ground starts at its first tick over the ground.
-  const low = scaleBeside([{ dbz: 18, topM: 3100, lon: storm.lon, lat: storm.lat }], cut, 5, 1700)!;
+  const low = scaleBeside([{ dbz: 18, topM: 3100, lon: storm.lon, lat: storm.lat }], cut, 5, 1700, null, 5, "aviation")!;
   assert.equal(Math.round(low.headM * FEET), 20_000);
   assert.equal(Math.round(low.ticks[0].heightM * FEET), 10_000);
 });
@@ -186,9 +188,22 @@ test("seen from the south, the scale is upright, east of the storm, with its lab
   assert.equal(Math.round(from.out.x), -1);
 });
 
+test("in metric the scale has a tick a kilometre, every fifth named, and is never lower than six", () => {
+  const cut = { ...storm, facingDeg: 180 };
+  const scale = scaleBeside(tops, cut, 7, 420)!;
+  // 11 125 m, with room over it: twelve kilometres.
+  assert.equal(scale.headM, 12_000);
+  assert.deepEqual(scale.ticks.map((tick) => tick.heightM), Array.from({ length: 12 }, (_unused, at) => (at + 1) * 1000));
+  assert.deepEqual(scale.ticks.filter((tick) => tick.named).map((tick) => tick.heightM), [5000, 10_000]);
+  assert.equal(scaleBeside([{ dbz: 18, topM: 3100, ...storm }], cut, 5)!.headM, 6000);
+  // Heights to the hundred metres, and the gap between the two as written.
+  assert.equal(writtenM(6375, "metric"), 6400);
+  assert.equal(gapOver(tops, 3260, "metric"), 3100);
+});
+
 test("a flag is as high on the scale as its top is drawn: taller than true by the world's stretch", () => {
   const cut = { ...storm, facingDeg: 180 };
-  const scale = scaleBeside(tops, cut, 7)!;
+  const scale = scaleBeside(tops, cut, 7, 0, null, 7, "aviation")!;
   const eye = { lon: storm.lon, lat: storm.lat - 40 / 111.195 };
   const seen = scaleSeen(scale, cut, place(eye), project(1.6), undefined, 1.6)!;
   const half = Math.tan((30 * Math.PI) / 180);
@@ -247,10 +262,10 @@ test("the freezing level is drawn where there is one over the ground, and not wh
   for (const none of [undefined, null, Number.NaN, 0]) {
     const scale = scaleBeside(tops, cut, 7, 0, none)!;
     assert.equal(scale.freezing, null);
-    assert.equal(scale.gapFt, null);
+    assert.equal(scale.gapM, null);
     const seen = scaleSeen(scale, cut, place({ lon: storm.lon, lat: storm.lat - 40 / 111.195 }), project(1.6), undefined, 1.6)!;
     assert.equal(seen.freezing, null);
-    assert.equal(seen.gapFt, null);
+    assert.equal(seen.gapM, null);
     assert.equal(seen.flags.length, 3);
   }
   // The scale stands on ground higher than the level: none there either.
@@ -258,34 +273,34 @@ test("the freezing level is drawn where there is one over the ground, and not wh
 });
 
 test("heights on the scale are written to 500 ft, and the gap is the difference of the two as written", () => {
-  assert.equal(writtenFt(3472), 11_500);
-  assert.equal(writtenFt(2000), 6500);
+  assert.equal(Math.round(writtenM(3472, "aviation") * FEET), 11_500);
+  assert.equal(Math.round(writtenM(2000, "aviation") * FEET), 6500);
   const core = (topM: number): StormTop[] => [{ dbz: 18, topM: 11_000, ...storm }, { dbz: 45, topM: Math.max(topM, 7000), ...storm }, { dbz: 50, topM, ...storm }];
   // The 50 dBZ top at 11 500 ft as written over a freezing level at 6500 ft.
-  assert.equal(gapFt(core(3472), 2000), 5000);
+  assert.equal(gapFeet(core(3472), 2000), 5000);
   // Not above it: under it, and level with it as the two are written.
-  assert.equal(gapFt(core(3472), 4200), null);
-  assert.equal(gapFt(core(3472), 3440), null);
+  assert.equal(gapFeet(core(3472), 4200), null);
+  assert.equal(gapFeet(core(3472), 3440), null);
   // No freezing level, and a storm with no echo that strong: nothing to say.
-  assert.equal(gapFt(core(3472), null), null);
-  assert.equal(gapFt(core(3472).slice(0, 2), 2000), null);
+  assert.equal(gapFeet(core(3472), null), null);
+  assert.equal(gapFeet(core(3472).slice(0, 2), 2000), null);
   const cut = { ...storm, facingDeg: 180 };
-  assert.equal(scaleBeside(core(3472), cut, 7, 0, 2000)!.gapFt, 5000);
-  assert.equal(scaleBeside(core(3472), cut, 7, 0, 4200)!.gapFt, null);
+  assert.equal(feet(scaleBeside(core(3472), cut, 7, 0, 2000, 7, "aviation")!.gapM), 5000);
+  assert.equal(scaleBeside(core(3472), cut, 7, 0, 4200, 7, "aviation")!.gapM, null);
 });
 
 test("a freezing level above the storm's top is on the scale too, which stands over it", () => {
   const cut = { ...storm, facingDeg: 180 };
   const shallow: StormTop[] = [{ dbz: 18, topM: 4000, ...storm }, { dbz: 45, topM: 3000, ...storm }, { dbz: 50, topM: 2600, ...storm }];
-  assert.equal(Math.round(scaleBeside(shallow, cut, 7)!.headM * FEET), 20_000);
+  assert.equal(Math.round(scaleBeside(shallow, cut, 7, 0, null, 7, "aviation")!.headM * FEET), 20_000);
   // Taller than any storm's would be, to show the scale grows with it: over the level, to the next tick with room to spare.
-  const scale = scaleBeside(shallow, cut, 7, 0, 6500)!;
+  const scale = scaleBeside(shallow, cut, 7, 0, 6500, 7, "aviation")!;
   assert.equal(scale.freezing!.heightM, 6500);
   assert.equal(Math.round(scale.headM * FEET), 25_000);
-  assert.equal(scale.gapFt, null);
+  assert.equal(scale.gapM, null);
   const seen = scaleSeen(scale, cut, place({ lon: storm.lon, lat: storm.lat - 40 / 111.195 }), project(1.6), undefined, 1.6)!;
   assert.ok(seen.freezing!.y < seen.flags[0].y, "the level is over the highest flag");
-  assert.equal(seen.gapFt, null);
+  assert.equal(seen.gapM, null);
 });
 
 test("the freezing level's sheet lies level behind the cut's face, from the storm's far side to the scale", () => {
@@ -317,8 +332,8 @@ test("seen, the freezing level meets the scale at its own height, its line runs 
   assert.ok(Math.abs(level.x - seen.pole[0][0].x) < 1e-9);
   // Under every top of this storm, whose strongest echo stands above it: the gap is said.
   assert.ok(seen.flags.every((flag) => flag.y < level.y));
-  assert.equal(seen.gapFt, scale.gapFt);
-  assert.ok(seen.gapFt! > 0);
+  assert.equal(seen.gapM, scale.gapM);
+  assert.ok(seen.gapM! > 0);
   // The line on the face: one run, level, from west of the storm to the scale.
   assert.equal(level.edge.length, 1);
   const [west, east] = [level.edge[0][0], level.edge[0][level.edge[0].length - 1]];
@@ -339,8 +354,8 @@ test("seen, the freezing level meets the scale at its own height, its line runs 
   // With the 50 dBZ flag out of the picture, or the level's own mark, there is no gap to draw.
   const low = scaleSeen(scale, cut, place(eye), project(1.6), (point) => -point[2] < drawnUp(5000, aircraftM, VERTICAL_SCALE), 1.6)!;
   assert.ok(low.freezing !== null && !low.flags.some((flag) => flag.dbz === 50));
-  assert.equal(low.gapFt, null);
+  assert.equal(low.gapM, null);
   const high = scaleSeen(scale, cut, place(eye), project(1.6), (point) => -point[2] > drawnUp(5000, aircraftM, VERTICAL_SCALE), 1.6)!;
   assert.equal(high.freezing, null);
-  assert.equal(high.gapFt, null);
+  assert.equal(high.gapM, null);
 });

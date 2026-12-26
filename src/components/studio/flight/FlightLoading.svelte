@@ -9,6 +9,7 @@
  * gets past a build that changed under the page.
  */
 import { _ } from "svelte-i18n";
+import { numberSaid } from "../../../lib/studio/flight/units";
 import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDeparture";
 import Icon from "../../Icon.svelte";
 import { flightLoad, shareOf } from "../../../lib/studio/flight/preload";
@@ -53,7 +54,7 @@ function keydown(event: KeyboardEvent): void {
       <p class="numbers">
         <span>{percent}%</span>
         <span>{$_("studio.flight.loading.progress", { values: {
-          loaded: ($flightLoad.loaded / MB).toFixed(1), total: ($flightLoad.total / MB).toFixed(1),
+          loaded: numberSaid($flightLoad.loaded / MB, 1), total: numberSaid($flightLoad.total / MB, 1),
         } })}</span>
       </p>
       <div class="actions">

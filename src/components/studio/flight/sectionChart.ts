@@ -11,15 +11,18 @@
  */
 import { dbzColour } from "../../../lib/cellVolume";
 import type { RouteSection } from "../../../lib/studio/flight/routeSection";
-import { FEET, FONT, INK } from "./instruments";
+import type { UnitSystem } from "../../../lib/studio/flight/settings";
+import { FONT, INK } from "./instruments";
 
 const NM = 1852;
 /** The weakest echo drawn, and where it is as solid as it gets, dBZ. */
 const ECHO_DBZ: [number, number] = [5, 16];
-/** How far apart the distances are marked, nautical miles, and the flight levels, hundreds of feet. */
-const EVERY_NM = 20;
-const EVERY_FL = 100;
-/** Room for the flight levels down the right edge, px. */
+/** How far apart the distances are marked and the heights, metres, and what one of each is written as: miles and flight levels, or kilometres. */
+const RULES: Record<UnitSystem, { along: number; alongIn: number; up: number; upIn: number; unit: string }> = {
+  aviation: { along: 20 * NM, alongIn: NM, up: 3048, upIn: 30.48, unit: "NM" },
+  metric: { along: 40_000, alongIn: 1000, up: 5000, upIn: 1000, unit: "km" },
+};
+/** Room for the heights down the right edge, px. */
 const SCALE_PX = 34;
 /** The climb or descent too shallow to be drawn, degrees. */
 const LEVEL_DEG = 0.3;
@@ -60,12 +63,14 @@ export interface SectionLook {
   altitude: number;
   flightPath: number;
   small?: boolean;
+  /** What its rules are in; the crew's where not said, as on the panel. */
+  units?: UnitSystem;
 }
 
 /** Draw the section into a box `width` by `height` from the context's origin. */
 export function drawSection(
   context: CanvasRenderingContext2D, width: number, height: number, section: RouteSection,
-  { colormap, altitude, flightPath, small = false }: SectionLook,
+  { colormap, altitude, flightPath, small = false, units = "aviation" }: SectionLook,
 ): void {
   const picture = echoPicture(section, colormap);
   const scale = small ? 22 : SCALE_PX;
@@ -73,6 +78,7 @@ export function drawSection(
   const x = (alongM: number) => (alongM / section.lengthM) * across;
   const y = (metres: number) => height * (1 - metres / section.topM);
   const from = section.mark?.alongM ?? 0;
+  const rules = RULES[units];
 
   context.save();
   context.beginPath();
@@ -82,17 +88,17 @@ export function drawSection(
     context.imageSmoothingEnabled = true;
     context.drawImage(picture, 0, 0, across, height);
   }
-  // Ruled every so many miles ahead of the aircraft, and at every hundredth flight level.
+  // Ruled every so far ahead of the aircraft, and at every so high.
   context.strokeStyle = "rgba(242, 244, 247, 0.16)";
   context.lineWidth = 1;
   context.beginPath();
-  for (let miles = EVERY_NM; from + miles * NM < section.lengthM; miles += EVERY_NM) {
-    const at = Math.round(x(from + miles * NM)) + 0.5;
+  for (let along = rules.along; from + along < section.lengthM; along += rules.along) {
+    const at = Math.round(x(from + along)) + 0.5;
     context.moveTo(at, 0);
     context.lineTo(at, height);
   }
-  for (let level = EVERY_FL; (level * 100) / FEET < section.topM; level += EVERY_FL) {
-    const at = Math.round(y((level * 100) / FEET)) + 0.5;
+  for (let up = rules.up; up < section.topM; up += rules.up) {
+    const at = Math.round(y(up)) + 0.5;
     context.moveTo(0, at);
     context.lineTo(across, at);
   }
@@ -126,19 +132,19 @@ export function drawSection(
   context.fill();
   context.restore();
 
-  // What the rules stand for: miles along the bottom, flight levels down the right.
+  // What the rules stand for: distances along the bottom, heights down the right.
   context.font = `600 ${small ? 9 : 10}px ${FONT}`;
   context.fillStyle = "rgba(242, 244, 247, 0.78)";
   context.textBaseline = "bottom";
   context.textAlign = "right";
-  for (let miles = EVERY_NM; from + miles * NM < section.lengthM; miles += EVERY_NM) {
-    context.fillText(`${miles}`, x(from + miles * NM) - (small ? 2 : 3), height - (small ? 1 : 2));
+  for (let along = rules.along; from + along < section.lengthM; along += rules.along) {
+    context.fillText(`${Math.round(along / rules.alongIn)}`, x(from + along) - (small ? 2 : 3), height - (small ? 1 : 2));
   }
   context.textBaseline = "middle";
   context.textAlign = "left";
-  for (let level = EVERY_FL; (level * 100) / FEET < section.topM; level += EVERY_FL) {
-    context.fillText(`${level}`, across + (small ? 3 : 5), y((level * 100) / FEET));
+  for (let up = rules.up; up < section.topM; up += rules.up) {
+    context.fillText(`${Math.round(up / rules.upIn)}`, across + (small ? 3 : 5), y(up));
   }
   context.textBaseline = "bottom";
-  context.fillText("NM", across + (small ? 3 : 5), height - (small ? 1 : 2));
+  context.fillText(rules.unit, across + (small ? 3 : 5), height - (small ? 1 : 2));
 }

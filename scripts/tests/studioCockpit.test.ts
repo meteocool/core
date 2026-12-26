@@ -84,6 +84,8 @@ test("each warning is called in red and lights the master warning; the overspeed
 });
 
 test("the floor's full thrust reads A.FLOOR, and TOGA LK once it has let go with the thrust still held; neither lights the master caution", () => {
+  assert.match(ecamOf({ ...calm, warnings: ["engine1Off"] }).warnings[0].text, /ENG 1 SHUT DOWN/);
+  assert.match(ecamOf({ ...calm, warnings: ["enginesOff"] }).warnings[0].text, /ENG ALL ENGINES OFF/);
   const floor = ecamOf({ ...calm, alphaFloor: true, thrustLocked: true });
   assert.deepEqual(floor.warnings.map((line) => line.text), ["A.FLOOR"]);
   const locked = ecamOf({ ...calm, thrustLocked: true });
@@ -334,13 +336,15 @@ test("no control is met out of the windows, from behind, or by a look past its e
 
 /* ---- the same by a key and by a gamepad ---- */
 
-test("whatever a control of the flight deck is clicked for, a key does and a gamepad's button does", () => {
+test("whatever a control of the flight deck is clicked for, a key does and a gamepad's button does; but for the engines' switches", () => {
   const KEYS = ["KeyU", "KeyJ", "KeyB", "KeyG", "KeyL", "KeyX", "KeyK", "KeyQ", "KeyT"];
   const byKey = new Set(KEYS.map((code) => actionOf(code)));
   const buttons = Array.from({ length: 17 }, () => ({ pressed: true }));
   const byPad = new Set(gamepadActions(buttons, []));
   for (const [name, control] of CONTROLS) {
     for (const action of [control.press ?? []].flat() as FlightAction[]) {
+      // Only a hand on the switch shuts an engine down: never a key struck by mistake.
+      if (action === "engine1" || action === "engine2") continue;
       assert.ok(byKey.has(action), `no key for ${name}'s ${action}`);
       // The weather ahead is a picture, not the aircraft's: a key's and the panel's only.
       if (action !== "section") assert.ok(byPad.has(action), `no gamepad button for ${name}'s ${action}`);

@@ -27,6 +27,8 @@ export type FlightAction =
    */
   | "cutLeft" | "cutRight" | "cutNearer" | "cutDeeper"
   | "gear" | "fullscreen" | "flapsOut" | "flapsIn" | "speedbrake" | "confirm" | "autobrake" | "parkingBrake"
+  /** An engine's master switch, on or off: no key does it, only a hand on the switch. */
+  | "engine1" | "engine2"
   /** The master warning or caution light pressed: the alarms raised now are silenced. */
   | "silence"
   /** The bubble of clear air round the aircraft (bubble.ts) put up or taken down, made smaller or larger. */

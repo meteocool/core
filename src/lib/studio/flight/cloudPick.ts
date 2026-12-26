@@ -1,29 +1,20 @@
 /**
- * Which of the satellite's clouds a point of the view is on, for the card a
- * click on one opens (components/studio/flight/CloudCard.svelte): the ray
- * through the point is followed to the first cloud of the deck it meets, in
- * the shapes the deck is drawn in (deckShape.ts), and the deck's picture is
- * read there. Worked out on a click and never by a frame.
+ * What one of the satellite's clouds is, for its pin in the view
+ * (cloudMarks.ts) and the card a click on that opens
+ * (components/studio/flight/CloudCard.svelte): read off the deck's picture
+ * at a place and a height.
+ *
+ * The pins are the only way to ask. A click on the cloud itself once was
+ * one too, along the ray through it; but the decks lie over one another and
+ * their edges are thin, so it answered for a wisp in front as often as for
+ * the cloud meant (December 2026).
  *
  * What kind of cloud it is, is the satellite's own class where it has one
  * (cloudTypes.ts). What it would be called is the sort the deck draws there
  * (cloudDeck.ts `deckKinds`), which is an estimate either way.
  */
-import { DECK_ASH, DECK_DUST, DECK_STEP_M, deckDepthM, type CloudDeck } from "../../cloudDeck";
+import { DECK_STEP_M, deckDepthM, type CloudDeck } from "../../cloudDeck";
 import { CLOUD_TYPE, isVeil } from "../../cloudTypes";
-import { VERTICAL_SCALE } from "../../../layers/terrain";
-import { deckAirAt } from "./deckShape";
-import { EARTH_RADIUS_M } from "./geo";
-import type { Vec3 } from "./view";
-
-/** How far off a cloud can still be picked, metres. */
-export const PICK_REACH_M = 150_000;
-/** How long a step along the ray is: so many metres, or this share of how far it has come. */
-const PICK_STEP = { m: 80, share: 0.012 } as const;
-/** From how much cloud on there is one to pick, of `deckAirAt`'s two. */
-const PICKED_FROM = { cloud: 0.1, ice: 0.15 } as const;
-/** And how much of what is behind it a haze has to hide, along the ray, to be what was clicked on. */
-const HAZE_PICKED_FROM = 0.3;
 
 /** What the deck's sorts of cloud are called (deckShape.ts). */
 export const CLOUD_SORTS = [
@@ -128,71 +119,8 @@ export function cloudOf(deck: CloudDeck, u: number, v: number, altitude: number)
   };
 }
 
-/** How much of a haze the deck has in the air at a place and a height, 0 to 1: the byte of its looks that is that haze's, in a layer so deep under topM. */
-function hazeAt(deck: CloudDeck, byte: number, topM: number, depthM: number, u: number, v: number, altitude: number): number {
-  if (!deck.looks || !topM || altitude > topM || altitude < topM - depthM || u < 0 || u >= 1 || v < 0 || v >= 1) return 0;
-  return deck.looks[(Math.floor(v * deck.kindSize) * deck.kindSize + Math.floor(u * deck.kindSize)) * 4 + byte] / 255;
-}
-
 /** A cloud that was picked, as its card has it: with the satellite that saw it (satellites.ts), and when, unix seconds; null where that is not known. */
 export interface SeenCloud extends PickedCloud {
   satellite: string | null;
   seenAt: number | null;
 }
-
-/** A cloud that was picked, and where. */
-export interface CloudHit {
-  cloud: PickedCloud;
-  lon: number;
-  lat: number;
-  altitude: number;
-}
-
-/**
- * The cloud a ray meets first, and where it meets it, from an eye at `from` along `way` (north, east
- * and down in the world as it is drawn, any length), with the stations' base
- * at `stationM` and the flight `seconds` old, as the deck is drawn. Null for
- * none within `PICK_REACH_M`, or where `hidden` says something else is in the
- * way first: the ground, a storm. Dust or ash is what was clicked on where
- * the ray has gone through enough of it before any cloud.
- */
-export function cloudHit(
-  deck: CloudDeck, from: { lon: number; lat: number; altitude: number }, way: Vec3, stationM: number, seconds: number,
-  hidden: (lon: number, lat: number, altitude: number) => boolean,
-): CloudHit | null {
-  const long = Math.hypot(...way);
-  if (!(long > 0)) return null;
-  const [north, east, up] = [way[0] / long, way[1] / long, -way[2] / long / VERTICAL_SCALE];
-  const radians = Math.PI / 180;
-  const across = EARTH_RADIUS_M * Math.cos(from.lat * radians);
-  const mercator = Math.log(Math.tan(Math.PI / 4 + (from.lat * radians) / 2));
-  const [west, top, right, bottom] = deck.bounds;
-  let [dust, ash] = [0, 0];
-  let step: number = PICK_STEP.m;
-  for (let far = PICK_STEP.m; far < PICK_REACH_M; far += step) {
-    step = Math.max(PICK_STEP.m, far * PICK_STEP.share);
-    const altitude = from.altitude + up * far;
-    if (altitude > deck.highestM + 300 && up >= 0) return null;
-    const y = mercator + (north * far) / across;
-    const lon = from.lon + (east * far) / across / radians;
-    const lat = (2 * Math.atan(Math.exp(y)) - Math.PI / 2) / radians;
-    if (hidden(lon, lat, altitude)) return null;
-    const air = deckAirAt(deck, lon, lat, altitude, stationM, seconds);
-    const u = ((lon + 180) / 360 - west) / (right - west);
-    const v = ((1 - y / Math.PI) / 2 - top) / (bottom - top);
-    if (air.cloud < PICKED_FROM.cloud && air.ice < PICKED_FROM.ice) {
-      dust += (hazeAt(deck, 2, deck.dustM, DECK_DUST.depthM, u, v, altitude) * step) / DECK_DUST.seenM;
-      ash += (hazeAt(deck, 3, deck.ashM, DECK_ASH.depthM, u, v, altitude) * step) / DECK_ASH.seenM;
-      if (1 - Math.exp(-ash) >= HAZE_PICKED_FROM) return { cloud: { type: "ash", sort: "ash", topM: null }, lon, lat, altitude };
-      if (1 - Math.exp(-dust) >= HAZE_PICKED_FROM) return { cloud: { type: "dust", sort: "dust", topM: null }, lon, lat, altitude };
-      continue;
-    }
-    const cloud = cloudOf(deck, u, v, altitude);
-    // Smoothed, a cloud reaches a little past its own texels: a step further on it is over one.
-    if (cloud) return { cloud, lon, lat, altitude };
-  }
-  return null;
-}
-
-/** `cloudHit`, for what the cloud is alone. */
-export const pickCloud = (...asked: Parameters<typeof cloudHit>): PickedCloud | null => cloudHit(...asked)?.cloud ?? null;

@@ -6,9 +6,12 @@ import { FLYER_CONTROLS } from "../../src/lib/studio/flight/flyer.ts";
 import { NO_INPUT } from "../../src/lib/studio/flight/physics.ts";
 import { lookedAlong } from "../../src/lib/studio/flight/view.ts";
 
-test("every control of the airliner has a cue, its own or the one it shares; the Flyer's lever has one", () => {
+test("every control of the airliner that has a key has a cue, its own or the one it shares; the Flyer's lever has one", () => {
   const cued = cuesOf(COCKPIT_CONTROLS);
+  // The engines' master switches have no key, so no cue says one.
+  const keyless = ["engine1", "engine2"];
   for (const name of Object.keys(COCKPIT_CONTROLS) as Array<keyof typeof COCKPIT_CONTROLS>) {
+    if (keyless.includes(name)) continue;
     assert.ok(cued.includes(cueOfControl(name)), `${name} has no cue`);
   }
   assert.ok(!cued.includes("rudderTrim") && !cued.includes("masterCaution") && !cued.includes("elevatorLever"));

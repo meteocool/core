@@ -106,7 +106,7 @@ $: centre = Math.max(left + width / 2, Math.min(right - width / 2, middle));
   </span>
   {#if placed}<span class="place">{place?.name}</span>{/if}
   {#if switched}
-    <button type="button" class="sky" class:real class:moon tabindex="-1" aria-pressed={real} aria-label={$_("studio.flight.day_night.real")}
+    <button type="button" class="sky" class:real tabindex="-1" aria-pressed={real} aria-label={$_("studio.flight.day_night.real")}
       title={$_(real ? "studio.flight.day_night.real" : "studio.flight.day_night.always")} on:click={flip}>
       <Icon icon={moon ? faMoon : faSun} />
       {#if real}<span class="clock"><Icon icon={faClock} /></span>{/if}
@@ -158,12 +158,11 @@ $: centre = Math.max(left + width / 2, Math.min(right - width / 2, middle));
     padding: 0 8px 0 0;
     border: 0;
     background: none;
-    color: #ffcf4d;
+    color: inherit;
     font-size: 16px;
     pointer-events: auto;
     cursor: pointer;
   }
-  .sky.moon { color: #cfdcff; }
   .sky:hover { filter: brightness(1.15); }
   .sky:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: -4px; border-radius: 10px; }
   /* It goes by the clock: a small one at its foot, on a disc of the bubble's own dark. */

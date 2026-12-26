@@ -27,6 +27,8 @@ import type { Doing } from "../../../../lib/studio/flight/airspace/card";
 import type { Box } from "../../../../lib/studio/flight/boxes";
 import { overCloseUp } from "../../../../lib/studio/flight/airspace/shared";
 import { frameBox } from "../../../../lib/sideways";
+import { flightSettings } from "../../../../lib/studio/flight/settings";
+import { numberSaid, unitWords } from "../../../../lib/studio/flight/units";
 import type { BoardDeck } from "./meteoairBoard";
 import logo from "../../../../assets/logo.svg";
 
@@ -36,11 +38,11 @@ export let pilot: Pilot;
 export let keepClear = "";
 
 const NM = 1852;
-const FEET = 3.28084;
+/** Slower than this up or down, an aircraft is said to do neither, m/s: 150 feet a minute. */
+const CLIMBS_MS = 0.76;
 /** How long a card says its aircraft is gone before it goes, ms; how often a card open looks again for where to dock, ms. */
 const GONE_MS = 3000;
 const DOCK_EVERY_MS = 1000;
-const points = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 const { closeUp } = board.traffic;
 let box: HTMLDivElement | null = null;
@@ -63,9 +65,10 @@ let stop: (() => void) | null = null;
 let docking: ReturnType<typeof setInterval> | null = null;
 let resized: ResizeObserver | null = null;
 
-/** Miles as a chart gives them: a decimal under twenty. */
-const miles = (metres: number) => `${(metres / NM).toFixed(metres < 20 * NM ? 1 : 0)} NM`;
-const level = (metres: number) => `FL${String(Math.max(0, Math.round((metres * FEET) / 1000) * 10)).padStart(3, "0")}`;
+/** What the labels and the card write in: the reader's units. */
+$: words = unitWords($flightSettings.units);
+/** A distance as a chart gives it: a decimal nearer than twenty miles. */
+const miles = (metres: number) => words.distance(metres, 20 * NM);
 
 function write(element: Element | null | undefined, text: string): void {
   if (element && element.textContent !== text) element.textContent = text;
@@ -118,11 +121,10 @@ function say(): void {
   const distance = sight ? apart(sight, shown) : null;
   const entry = entryOf(top, aircraft);
   const standing = entry
-    ? $_("studio.flight.traffic.rank", { values: { rank: entry.rank, points: points.format(entry.points) } })
+    ? $_("studio.flight.traffic.rank", { values: { rank: entry.rank, points: numberSaid(entry.points) } })
     : $_("studio.flight.traffic.unranked");
-  const fpm = Math.round((shown.up * 196.85) / 100) * 100;
-  const climb = Math.abs(fpm) >= 200 ? ` · ${fpm > 0 ? "↑" : "↓"} ${points.format(Math.abs(fpm))} fpm` : "";
-  const lines = `${standing}\nDIST ${distance === null ? "–" : miles(distance)} · ${level(shown.altitude)}${climb}`;
+  const climb = Math.abs(shown.up) >= CLIMBS_MS ? ` · ${shown.up > 0 ? "↑" : "↓"} ${words.climb(shown.up)}` : "";
+  const lines = `${standing}\nDIST ${distance === null ? "–" : miles(distance)} · ${words.level(shown.altitude)}${climb}`;
   if (lines !== cardSaid) {
     write(rows, lines);
     cardSaid = lines;

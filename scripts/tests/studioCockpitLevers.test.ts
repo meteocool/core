@@ -63,7 +63,7 @@ test("a pose drives the model's controls by name, and no pose leaves them as the
   assert.deepEqual(cockpitDrives(undefined), {});
   assert.deepEqual(cockpitDrives({ thrust: 1, flapLever: 2, gearLever: 1 }), {
     stickPitch: 0, stickRoll: 0, thrustLevers: 1, flapLever: 2, speedBrakeLever: 0, spoilersArmed: 0, gearLever: 1, pedals: 0,
-    parkingBrake: 0, rudderTrim: 0,
+    parkingBrake: 0, rudderTrim: 0, engine1Off: 0, engine2Off: 0,
   });
 });
 
@@ -106,7 +106,7 @@ const model: AircraftModel = parseModel(bytes.buffer.slice(bytes.byteOffset, byt
 const LIFTED = [
   "sidestick.captain", "speedBrakeLever", "gearLever", "parkingBrake", "knob.rudderTrim",
   "pedal.captainLeft", "pedal.captainRight", "pedal.firstOfficerLeft", "pedal.firstOfficerRight",
-  "thrustLever.left", "thrustLever.right", "flapLever",
+  "thrustLever.left", "thrustLever.right", "flapLever", "engineMaster.left", "engineMaster.right",
 ];
 
 /** Every point of a part, with the flight deck as `pose` has it. */
@@ -188,6 +188,16 @@ test("the pedals: the right one forward as the left goes back, on both sides; th
   assert.ok(Math.hypot(on[0] - off[0], on[1] - off[1]) < 0.03);
 });
 
+test("an engine's master switch goes aft to cut its fuel, each by itself", () => {
+  for (const [part, off] of [["engineMaster.left", "engine1Off"], ["engineMaster.right", "engine2Off"]] as const) {
+    const [on, cut] = [handle(part, {}), handle(part, { [off]: 1 })];
+    assert.ok(cut[0] < on[0] - 0.01, `${part} aft by ${on[0] - cut[0]}`);
+    assert.deepEqual(handle(part, { [off === "engine1Off" ? "engine2Off" : "engine1Off"]: 1 }), on);
+  }
+  // Left is the first engine's.
+  assert.ok(handle("engineMaster.left", {})[1] < handle("engineMaster.right", {})[1]);
+});
+
 /** The control a look from the seat at a point meets. */
 const met = (point: Vec3): CockpitControlName | undefined => controlAlong(SEAT, [point[0] - SEAT[0], point[1] - SEAT[1], point[2] - SEAT[2]])?.name;
 
@@ -204,6 +214,10 @@ test("a click on a lever where it has moved to still takes hold of it", () => {
   for (const pedals of [-1, 0, 1]) {
     assert.equal(met(middle("pedal.captainLeft", { pedals })), "pedals", `left pedal ${pedals}`);
     assert.equal(met(middle("pedal.captainRight", { pedals })), "pedals", `right pedal ${pedals}`);
+  }
+  for (const off of [0, 1]) {
+    assert.equal(met(handle("engineMaster.left", { engine1Off: off })), "engine1", `engine 1 ${off}`);
+    assert.equal(met(handle("engineMaster.right", { engine2Off: off })), "engine2", `engine 2 ${off}`);
   }
   for (const parkingBrake of [0, 1]) assert.equal(met(middle("parkingBrake", { parkingBrake })), "parkingBrake");
 });

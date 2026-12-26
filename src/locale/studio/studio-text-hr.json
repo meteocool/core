@@ -137,8 +137,8 @@
       "chart_done": "Gotovo",
       "aircraft": "Zrakoplov",
       "preview": "{name}, u okretu",
-      "specs": "duljina {length} m · raspon {span} m · krstarenje M{mach} · vrhunac FL{ceiling}",
-      "specs_first": "duljina {length} m · raspon {span} m · krstarenje {knots} kt · prvi let {first}",
+      "specs": "duljina {length} m · raspon {span} m · krstarenje M{mach} · vrhunac {ceiling}",
+      "specs_first": "duljina {length} m · raspon {span} m · krstarenje {speed} · prvi let {first}",
       "flight": "Let",
       "target": "Oluja",
       "when": "Kada",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Gledaj druge pilote na svom nebu i leti za današnju ljestvicu.",
       "multiplayer_past": "Isključeno za ovaj let: s drugima se leti samo kroz vrijeme uživo.",
       "multiplayer_alone": "Isključeno za ovaj let: {name} leti sam.",
-      "system": "{dbz} dBZ · širina {across} NM · {nm} NM daleko",
+      "system": "{dbz} dBZ · širina {across} · {distance} daleko",
       "level": "Razina",
       "speed": "Brzina",
       "heading": "Smjer",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Zaslon",
       "autoQuality": "Automatska kvaliteta",
       "autoQuality_hint": "Smanjuje rezoluciju i detalje oblaka dok let ne može držati 30 sličica u sekundi i vraća ih čim opet može.",
+      "units": "Jedinice",
+      "units_metric": "Metričke",
+      "units_aviation": "Zrakoplovne",
+      "units_hint": "U čemu su visine, brzine i udaljenosti: u metrima i kilometrima ili u stopama, čvorovima i nautičkim miljama. Instrumenti u kokpitu ostaju u stopama i čvorovima, kao u pravom zrakoplovu.",
+      "placeNames": "Nazivi mjesta",
+      "placeNames_hint": "Nazivi iznad krajolika: gradovi, regije, vrhovi i zračne luke.",
       "musicVolume": "Glasnoća glazbe",
       "soundVolume": "Glasnoća zrakoplova",
       "radarBeams": "Radarske zrake",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Zaobljene vrećice, zvane mammatus, vise ispod nakovnja oluje. Nacrtano po pravilima, nije izmjereno. Potrebni su finiji oblaci. Eksperimentalno."
     },
     "ray": {
-      "detail": "{distance} NM do radara · zraka {level}",
+      "detail": "{distance} do radara · zraka {level}",
       "satellite": "{distance} km daleko · {elevation}° iznad obzora"
     },
     "horizon": "Umjetni horizont: uzdužni i bočni nagib zrakoplova",
     "minimap": {
       "title": "Karta oko zrakoplova",
-      "range": "Radarska karta, {nm} NM do ruba",
-      "range_title": "{nm} NM do ruba karte · klikni za drugi domet",
+      "range": "Radarska karta, {distance} do ruba",
+      "range_title": "{distance} do ruba karte · klikni za drugi domet",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Smjer leta gore · klikni za sjever gore",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Oblak s vulkanskim pepelom",
         "ash": "Perjanica pepela, bez oblaka"
       },
-      "top": "Vrh na {metres} m ({feet} ft)",
+      "top": "Vrh na {height}",
       "top_hidden": "Vrh skriva veo iznad njega",
       "measured": "Vrsta iz satelitskih mjerenja; naziv procijenjen",
       "estimated": "Procijenjeno iz oblika vrhova oblaka",
@@ -509,7 +515,7 @@
       "view_plain": "Pogled pilota, izvana, čisti pogled",
       "look": "Razgledaj / ponovno gledaj naprijed",
       "style": "Stil oblaka",
-      "inspect": "Pogledaj u oluju ispred: rendgen, presjek, oljušteno, vjetar",
+      "inspect": "Pogledaj u oluju ispred: rendgen, presjek, oljušteno",
       "section": "Presjek duž tvoje putanje: što je ispred, od tla do vrha oblaka",
       "cut_turn": "Presjek: okreni ga",
       "cut_push": "Presjek: pomakni bliže / dublje · oljušteno: ljušti manje / više",
@@ -568,6 +574,13 @@
         "name": "Ručice potiska",
         "hint": "Povuci naprijed ili natrag · W / S",
         "ground": "Povuci naprijed ili natrag · u praznom hodu drži natrag za povratni potisak · W / S"
+      },
+      "engine1": {
+        "name": "Glavni prekidač motora 1",
+        "hint": "Klik: isključi / uključi"
+      },
+      "engine2": {
+        "name": "Glavni prekidač motora 2"
       },
       "sidestick": {
         "name": "Bočna palica",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · puni potisak · presporo: spusti nos",
     "thrust_locked": "TOGA LK · potisak zadržan na punom · pritisni S da ga smanjiš",
     "crash": {

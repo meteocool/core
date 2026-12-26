@@ -137,8 +137,8 @@
       "chart_done": "Fine",
       "aircraft": "Aereo",
       "preview": "{name}, in rotazione",
-      "specs": "lungo {length} m · apertura alare {span} m · crociera M{mach} · quota massima FL{ceiling}",
-      "specs_first": "lungo {length} m · apertura alare {span} m · crociera {knots} kt · primo volo il {first}",
+      "specs": "lungo {length} m · apertura alare {span} m · crociera M{mach} · quota massima {ceiling}",
+      "specs_first": "lungo {length} m · apertura alare {span} m · crociera {speed} · primo volo il {first}",
       "flight": "Volo",
       "target": "Temporale",
       "when": "Quando",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Vedi altri piloti nel tuo cielo e partecipa alla classifica di oggi.",
       "multiplayer_past": "Disattivato per questo volo: il multigiocatore c’è solo con il meteo in diretta.",
       "multiplayer_alone": "Disattivato per questo volo: il {name} vola da solo.",
-      "system": "{dbz} dBZ · largo {across} NM · a {nm} NM",
+      "system": "{dbz} dBZ · largo {across} · a {distance}",
       "level": "Livello",
       "speed": "Velocità",
       "heading": "Prua",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Schermo",
       "autoQuality": "Qualità automatica",
       "autoQuality_hint": "Riduce la risoluzione e il dettaglio delle nubi quando il volo non riesce a tenere 30 fotogrammi al secondo, e li ripristina appena ci riesce.",
+      "units": "Unità",
+      "units_metric": "Metriche",
+      "units_aviation": "Aviazione",
+      "units_hint": "Come sono indicate quote, velocità e distanze: metri e chilometri, oppure piedi, nodi e miglia nautiche. Gli strumenti della cabina restano in piedi e nodi, come in un aereo vero.",
+      "placeNames": "Nomi dei luoghi",
+      "placeNames_hint": "Nomi sul paesaggio: città, regioni, cime e aeroporti.",
       "musicVolume": "Volume della musica",
       "soundVolume": "Volume dei suoni dell’aereo",
       "radarBeams": "Fasci radar",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Sacche arrotondate, dette mammatus, pendono sotto l’incudine di un temporale. Disegnate secondo regole, non misurate. Richiede le nubi più fini. Sperimentale."
     },
     "ray": {
-      "detail": "a {distance} NM · fascio {level}",
+      "detail": "a {distance} · fascio {level}",
       "satellite": "a {distance} km · elevazione {elevation}°"
     },
     "horizon": "Orizzonte artificiale: beccheggio e rollio dell’aereo",
     "minimap": {
       "title": "Mappa intorno all’aereo",
-      "range": "Mappa radar, {nm} NM fino al bordo",
-      "range_title": "{nm} NM fino al bordo della mappa · clicca per un’altra portata",
+      "range": "Mappa radar, {distance} fino al bordo",
+      "range_title": "{distance} fino al bordo della mappa · clicca per un’altra portata",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Prua in alto · clicca per il nord in alto",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Nube che contiene cenere vulcanica",
         "ash": "Pennacchio di cenere, nessuna nube"
       },
-      "top": "Sommità a {metres} m ({feet} ft)",
+      "top": "Sommità a {height}",
       "top_hidden": "Sommità nascosta dal velo sopra",
       "measured": "Tipo dalle misure del satellite; nome stimato",
       "estimated": "Stimato dalla forma della sommità delle nubi",
@@ -509,7 +515,7 @@
       "view_plain": "Vista del pilota, esterno, vista pulita",
       "look": "Guardati intorno / guarda di nuovo avanti",
       "style": "Stile delle nubi",
-      "inspect": "Guarda dentro il temporale davanti: raggi X, sezione, sbucciato, vento",
+      "inspect": "Guarda dentro il temporale davanti: raggi X, sezione, sbucciato",
       "section": "Sezione lungo la rotta: cosa c’è davanti, dal suolo alla sommità delle nubi",
       "cut_turn": "Sezionato: ruota la sezione",
       "cut_push": "Sezionato: sposta la sezione fuori / più dentro · sbucciato: sbuccia meno / di più",
@@ -568,6 +574,13 @@
         "name": "Manette",
         "hint": "Trascina avanti o indietro · W / S",
         "ground": "Trascina avanti o indietro · tieni indietro in idle per l’inversione · W / S"
+      },
+      "engine1": {
+        "name": "Interruttore principale motore 1",
+        "hint": "Clic: spegni / accendi"
+      },
+      "engine2": {
+        "name": "Interruttore principale motore 2"
       },
       "sidestick": {
         "name": "Sidestick",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · spinta massima · troppo lento: abbassa il muso",
     "thrust_locked": "TOGA LK · spinta bloccata al massimo · premi S per ridurla",
     "crash": {

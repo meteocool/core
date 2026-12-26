@@ -18,6 +18,8 @@ import type { FlightCut } from "../../../lib/studio/director";
 import { flatOffset } from "../../../lib/studio/flight/marks";
 import type { StormMark } from "../../../lib/studio/flight/marks";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
+import type { UnitSystem } from "../../../lib/studio/flight/settings";
+import { numberSaid } from "../../../lib/studio/flight/units";
 import { drawAirports } from "./airportMarks";
 import type { ChartAirport } from "../../../lib/studio/flight/airports";
 import { MAGENTA, radarColour, stormPicture, text, tileKm } from "./instruments";
@@ -26,7 +28,15 @@ const NM = 1852;
 const RADIANS = Math.PI / 180;
 
 /** How far the map reaches from the aircraft to its rim, NM, as a click steps through them: 20 to 160 across. */
-export const RANGES_NM = [10, 20, 40, 80] as const;
+export const RANGES_NM: readonly number[] = [10, 20, 40, 80];
+/** The same in kilometres, as round and about as far. */
+const RANGES_KM: readonly number[] = [20, 40, 80, 160];
+const KM_A_MILE = NM / 1000;
+/** How far its rim is at each step, NM: a round number of the units it is written in. */
+export const rangesNm = (units: UnitSystem): readonly number[] => (units === "metric" ? RANGES_KM.map((km) => km / KM_A_MILE) : RANGES_NM);
+/** So many miles in the units a map is written in: the figure alone, and with its unit. */
+const figure = (nm: number, units?: UnitSystem): string => numberSaid(units === "metric" ? nm * KM_A_MILE : nm);
+export const milesSaid = (nm: number, units?: UnitSystem): string => `${figure(nm, units)} ${units === "metric" ? "km" : "NM"}`;
 
 /** The radar's tiles are drawn no finer and no coarser than these zooms: what its sources have. */
 const TILE_ZOOMS: [number, number] = [3, 8];
@@ -42,6 +52,8 @@ export interface Chart {
   /** Whether the heading is up; north is, otherwise. */
   headingUp: boolean;
   rangeNm: number;
+  /** What its distances are written in; miles where not said. */
+  units?: UnitSystem;
   /** From the middle to the rim, CSS pixels. */
   radius: number;
 }
@@ -534,7 +546,7 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
     context.fill();
     context.restore();
     if (i < BEYOND_NAMED) {
-      const miles = `${Math.round(other.nm)} NM`;
+      const miles = milesSaid(other.nm, chart.units);
       const said = other.callsign ? `${other.callsign} · ${miles}` : miles;
       // Inwards of its mark, and kept whole inside the round map: across it at that height there is only so much room.
       const y = other.y * 0.78;
@@ -590,9 +602,9 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
 
   // How far the rings are, where neither the way ahead nor the way come crosses them.
   const corner = 135 * RADIANS;
-  if (!small) label(context, String(inner), Math.sin(corner) * (radius / 2), -Math.cos(corner) * (radius / 2), "#c9d0d8");
+  if (!small) label(context, figure(inner, chart.units), Math.sin(corner) * (radius / 2), -Math.cos(corner) * (radius / 2), "#c9d0d8");
   const edge = radius - (small ? 17 : 21);
-  label(context, `${outer} NM`, Math.sin(corner) * edge, -Math.cos(corner) * edge, "#c9d0d8", small ? 9 : 10);
+  label(context, milesSaid(outer, chart.units), Math.sin(corner) * edge, -Math.cos(corner) * edge, "#c9d0d8", small ? 9 : 10);
 
   // The aircraft, in the middle: nose up with the heading up, turned to its heading with north up.
   context.rotate(chart.heading * RADIANS - up);

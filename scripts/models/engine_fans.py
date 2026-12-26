@@ -16,13 +16,14 @@ Each engine's blades become a part, and its spinner another, both turning
 about the engine's axis, worked out from the blades' own reach (see
 `lib/studio/flight/model.ts`, which reads this).
 
-Both are driven by `fans`: how far the fans have turned, degrees, round and
-round. The blades say how many there are (`blades`), so that a fan turned
+Those of the right engine are driven by `fans`, and the left one's by
+`fansLeft`: how far it has turned, degrees, round and round, each by itself
+since an engine can be shut down. The blades say how many there are (`blades`), so that a fan turned
 by one blade's share of the round is seen as it was: what the renderer
 smears a fast fan over. The spinner says none: it is round, and only its
 markings show it turning.
 
-A model whose fans are parts already is left as it is.
+A model whose fans are parts already is left as it is, but for what drives them.
 """
 import sys
 from pathlib import Path
@@ -42,6 +43,7 @@ down), within `radius` of it; and the spinner the shell that comes within
 """
 
 SIDES = {"left": -1, "right": 1}
+DRIVES = {"left": "fansLeft", "right": "fans"}
 
 
 def cut(data: bytes, report=print) -> bytes:
@@ -49,8 +51,17 @@ def cut(data: bytes, report=print) -> bytes:
     header, body = read(data)
     parts = dict(header.get("parts") or {})
     if any(name.startswith("fan.") for name in parts):
-        report("engine fans: parts already")
-        return data
+        driven = {name: {**part, "drive": DRIVES[name.split(".")[1]]} if name.startswith(("fan.", "spinner.")) else part for name, part in parts.items()}
+        if driven == parts:
+            report("engine fans: parts already")
+            return data
+        report("engine fans: parts already, now driven each by itself")
+        return write({**header, "parts": driven}, [
+            ({key: value for key, value in chunk.items() if key not in ("vertices", "indices", "offset")},
+             np.frombuffer(body, VERTEX, chunk["vertices"], chunk["offset"]),
+             np.frombuffer(body, "<u2", chunk["indices"], chunk["offset"] + chunk["vertices"] * VERTEX.itemsize).reshape(-1, 3))
+            for chunk in header["chunks"]
+        ])
 
     chunks = []
     found = {side: {"blades": [], "spinner": []} for side in SIDES}
@@ -99,7 +110,7 @@ def cut(data: bytes, report=print) -> bytes:
         middle = (points.min(0) + points.max(0)) / 2
         pivot = [round(float(points[:, 0].min()), 4), round(float(middle[1]), 4), round(float(middle[2]), 4)]
         # As a CFM56's: clockwise seen from behind, the right-handed way about the axis forward.
-        turning = {"pivot": pivot, "axis": [1.0, 0.0, 0.0], "keys": [[0.0, 0.0], [360.0, 360.0]], "drive": "fans"}
+        turning = {"pivot": pivot, "axis": [1.0, 0.0, 0.0], "keys": [[0.0, 0.0], [360.0, 360.0]], "drive": DRIVES[side]}
         parts[f"fan.{side}"] = {**turning, "blades": len(blades)}
         parts[f"spinner.{side}"] = turning
         for part, pieces in ((f"fan.{side}", blades), (f"spinner.{side}", spinner)):

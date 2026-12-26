@@ -35,14 +35,14 @@ import type { AircraftSpec } from "./aircraft";
 import { aircraftOf, approachOf, cruiseSpeed, snapshotPart, strikesFrom } from "./plan";
 import type { FlightPlan } from "./plan";
 import type { FlightSnapshot, FlightStart } from "../flightLink";
-import { leavesSky, PastSkies, skyIn } from "./skies";
+import { leavesSky, PastSkies } from "./skies";
 import { chooseApproach, offeredSystems, towards, wayInAt } from "./spawn";
 import type { Approach, StormTile, Strike } from "./spawn";
 import { historyStormBuild, listedSkies, pastSkyOf } from "./stormOfHistory";
 import { baseMoved, USUAL_BASE_KM } from "./cloudBase";
 import { cloudBaseAt } from "./stationAir";
 import { CloudCover } from "./cloudCover";
-import { cloudHit, type CloudHit, type PickedCloud, type SeenCloud } from "./cloudPick";
+import type { PickedCloud, SeenCloud } from "./cloudPick";
 import { CLEAR_DECK, deckAirAt } from "./deckShape";
 import { throughWindows } from "./cockpit";
 import { flightSupport } from "./support";
@@ -71,6 +71,8 @@ import type { TourSeen } from "./tiltTour";
 import { flightLight, lightOf, PAINTED_LIGHT, SUN_STEP, sunMoved, trailTint } from "./light";
 import { nightLightOf } from "./night";
 import { beamOverGround, darkness, groundBeam, lampsInCloud, lampsNow, lampsShown } from "./aircraftLights";
+import { unitsNow } from "./units";
+import type { UnitSystem } from "./settings";
 import { CLOUD_QUALITY_LEAST, flightSettings, fovOf, framesMost, RENDER_SCALE_LEAST } from "./settings";
 import { REAL_WIND_OFFERED, FlightWind, overGround, type Wind } from "./wind";
 import { freezingLevelAloft, windCell } from "./windAloft";
@@ -78,7 +80,7 @@ import { sunReaching } from "./shade";
 import { sunApart, type SunPlace } from "./sun";
 import { skyTime, sunBearing, sunNow } from "./sunNow";
 import type { Ray, RayRadar } from "./radarRays";
-import { cloudMarks, droppedMark, inSight, measured, pinAltitude } from "./cloudMarks";
+import { cloudMarks, inSight, measured, pinAltitude } from "./cloudMarks";
 import type { CloudMark } from "./cloudMarks";
 import { beamToSatellite, satelliteOf, satelliteSeen } from "./satellites";
 import { cockpitEye, inAircraft, outsideEye, seenFrom, standingEye } from "./view";
@@ -298,12 +300,12 @@ const ROLL_SHAKE = 0.3;
  * first key held or finger on a control, puts the keys card away.
  */
 const FLYING: ReadonlySet<FlightAction> = new Set<FlightAction>([
-  "autopilot", "gear", "flapsOut", "flapsIn", "speedbrake", "autobrake", "parkingBrake",
+  "autopilot", "gear", "flapsOut", "flapsIn", "speedbrake", "autobrake", "parkingBrake", "engine1", "engine2",
 ]);
 
 /** What a press does on a flight deck only: an aircraft without one (`AircraftSpec.deck`) has none of it to move. */
 const ON_DECK: ReadonlySet<FlightAction> = new Set<FlightAction>([
-  "gear", "flapsOut", "flapsIn", "speedbrake", "autobrake", "parkingBrake", "silence",
+  "gear", "flapsOut", "flapsIn", "speedbrake", "autobrake", "parkingBrake", "silence", "engine1", "engine2",
 ]);
 
 /** How often the tops of the storm being cut open are read again from the map's volumes, ms. */
@@ -313,11 +315,19 @@ const FREEZING_AGAIN_MS = 60_000;
 /** How long the cues not yet used stay up once the aircraft is first flown, seconds of the flight. */
 const CUES_LINGER_S = 45;
 
+/** How far a stopped engine's fan goes round in the air, as a share of an idling one's. */
+const WINDMILL = 0.3;
+
 /** How a cut to a new start fades: out, then in, seconds. */
 const FADE_OUT_S = 0.35;
 const FADE_IN_S = 0.6;
-/** How long the view stays black at most for another time's sky to come in, seconds: past it, its storms come in while it is flown. */
-const SKY_MOST_S = 10;
+/**
+ * How long the view stays black on the way to another time's sky, saying
+ * which, seconds: long enough to be read, and used, as that sky and its
+ * ground are loaded from the moment it is black. What has not come by then
+ * comes in while it is flown.
+ */
+const SKY_SHOWN_S = 2;
 
 /** How often the map's slower answers are asked again, seconds: the ground ahead, the storm list, the strikes. */
 const SLOW_S = 0.25;
@@ -504,10 +514,8 @@ interface SkyChange {
   at: number;
   /** Whether it is one of the past skies, or the flight's own again. */
   past: boolean;
-  /** How much later its newest scan may be, seconds. */
-  slack: number;
-  /** How long it has been waited for, seconds. */
-  waited: number;
+  /** How long it has been written on the black, seconds. */
+  shown: number;
 }
 
 /** A snapshot's numbers to as many places as matter, so a link stays short: a centimetre of position, a hundred-thousandth of the rest. */
@@ -553,8 +561,6 @@ export class Pilot {
     return this.damage;
   }
 
-  /** Where the eye was this frame, for what a click is on (`cloudAt`); null before the first. */
-  private eye: Eye | null = null;
   /** How the eye sees the world this frame; null before the first. */
   sight: Sight | null = null;
 
@@ -620,6 +626,7 @@ export class Pilot {
   private travel: [number, number, number] = [0, 0, 0];
   /** How far the engines' fans are shown turned, degrees, round and round. */
   private fanAngle = 0;
+  private fanAngleLeft = 0;
   /** Lightning under way: where, when it began (seconds flown), whether it reaches the ground, and whether it goes through the aircraft. */
   private flashes: Array<{
     lon: number; lat: number; born: number; seed: number; ground: boolean; through: boolean;
@@ -711,8 +718,8 @@ export class Pilot {
   private skies: PastSkies | null = null;
   /** How many of this sky's storms have been flown at, the one now included. */
   private flownHere = 1;
-  /** The sky the flight took off in while it is in another: what it was, when it was left, and which of its storms was last, to go on from there. */
-  private home: (Weather & { window: ArchiveWindow | null; at: number; left: number; target: Approach["target"] }) | null = null;
+  /** The sky the flight took off in while it is in another: what it was, and which of its storms was last, to go on from there. */
+  private home: (Weather & { window: ArchiveWindow | null; at: number; target: Approach["target"] }) | null = null;
   /** Where a past sky's storms are ranked from: the one it was gone to for. */
   private skyLook = { lon: 0, lat: 0 };
   private recording: Recording | null = null;
@@ -770,6 +777,8 @@ export class Pilot {
    * when (ms); and a reading of them under way (`topsOn`).
    */
   private scale: StormScale | null = null;
+  /** What its ticks are in: it is stood again when the reader changes that. */
+  private units: UnitSystem = "metric";
   private stormScale = true;
   private tops: { lon: number; lat: number; at: number; tops: StormTop[] | null } | null = null;
   private topsReading: TopsReading | null = null;
@@ -838,6 +847,8 @@ export class Pilot {
       stormScale: boolean;
       /** Whether this build offers a storm's downburst and gust front drawn (features.ts): without it nothing switches the drawing on. */
       outflowView: boolean;
+      /** Whether this build offers a storm coloured by its wind (features.ts): without it the key goes past that. */
+      stormWind: boolean;
     },
     /** What the reader settled before taking off (plan.ts). */
     private readonly flightPlan: FlightPlan,
@@ -919,8 +930,9 @@ export class Pilot {
       // Turned on with a storm already looked into, its beams grow out from it as if it had just been picked.
       if (settings.radarBeams && !this.radarBeams) this.raysSince = this.telemetry.time;
       this.radarBeams = settings.radarBeams;
-      if (settings.stormScale !== this.stormScale) {
+      if (settings.stormScale !== this.stormScale || settings.units !== this.units) {
         this.stormScale = settings.stormScale;
+        this.units = settings.units;
         this.standScale();
       }
       this.satelliteClouds = settings.satelliteClouds;
@@ -932,6 +944,7 @@ export class Pilot {
       // The other sky, at once; the first time is the sky the flight took off with.
       // What the reader set of how it is drawn: its points and its clouds' steps, its frames, its lens.
       this.stage.setFlightRender(Math.max(settings.renderScale, RENDER_SCALE_LEAST), Math.max(settings.cloudQuality, CLOUD_QUALITY_LEAST));
+      this.stage.setFlightNames(settings.placeNames);
       this.pace.most = framesMost(settings);
       if (settings.autoQuality !== this.autoQuality) {
         this.autoQuality = settings.autoQuality;
@@ -1051,7 +1064,7 @@ export class Pilot {
       aircraft: this.flightPlan.aircraft,
       state: flying,
       gearDown: this.gearDown, gear, flapLever, speedbrake: this.speedbrake, autopilot: this.autopilot,
-      autobrake: this.autobrake, parkingBrake: this.parkingBrake, marks: this.flightPlan.marks,
+      autobrake: this.autobrake, parkingBrake: this.parkingBrake, engine1: this.fuel[0], engine2: this.fuel[1], marks: this.flightPlan.marks,
       frost, damage,
       view: status.view, style: get(cloudStyle), head: this.head, orbit: this.orbit, distance: this.distance, zoomed: this.zoomed,
       flown: time,
@@ -1105,6 +1118,9 @@ export class Pilot {
     this.speedbrake = this.craft.deck && flag(snapshot.speedbrake, false);
     this.autobrake = flag(snapshot.autobrake, true);
     this.parkingBrake = this.craft.deck && flag(snapshot.parkingBrake, false);
+    this.fuel = this.craft.deck ? [flag(snapshot.engine1, true), flag(snapshot.engine2, true)] : [true, true];
+    if (!(this.fuel[0] && this.fuel[1])) this.telemetry.state.engines = [this.fuel[0] ? 1 : 0, this.fuel[1] ? 1 : 0];
+    this.status({ engines: this.fuel });
     // Read on the next slow tick, once the storms it is read from are in.
     this.sectioning = flag(snapshot.section, false);
     this.autopilot = finite(snapshot.autopilot) && !this.telemetry.state.onGround ? snapshot.autopilot : null;
@@ -1256,6 +1272,8 @@ export class Pilot {
       case "autopilot":
         // It flies; it does not taxi.
         if (this.telemetry.state.onGround) return;
+        // Nor does it glide: with both engines off the flight is the pilot's.
+        if (this.autopilot === null && !this.powered(this.telemetry.state)) return;
         this.autopilot = this.autopilot === null ? this.telemetry.state.altitude : null;
         this.status({ autopilot: this.autopilot !== null });
         break;
@@ -1351,6 +1369,13 @@ export class Pilot {
         if (!this.telemetry.state.onGround) return;
         this.parkingBrake = !this.parkingBrake;
         break;
+      case "engine1":
+      case "engine2": {
+        const [first, second] = this.fuel;
+        this.fuel = action === "engine1" ? [!first, second] : [first, !second];
+        this.status({ engines: this.fuel });
+        break;
+      }
       case "help": {
         // Asked for by the reader, the card comes with every cue, and both stay until put away: no longer the cues of the takeoff.
         const open = !get(flightStatus).keys;
@@ -1555,12 +1580,12 @@ export class Pilot {
   /**
    * The key's turn: the storm flown at, or the one nearest the middle of the
    * view, seen through; then cut open, then peeled, then coloured by its
-   * wind, then left alone again.
+   * wind where the build offers that, then left alone again.
    */
   private inspectNext(): void {
     if (this.inspected) {
       const next = INSPECT_MODES[INSPECT_MODES.indexOf(this.inspected.mode) + 1] ?? null;
-      this.inspectAs(next);
+      this.inspectAs(next === "wind" && !this.options.stormWind ? null : next);
       return;
     }
     const marks = this.telemetry.marks;
@@ -1667,7 +1692,7 @@ export class Pilot {
     const farKm = besideKm(echo, { ...cut, facingDeg: cut.facingDeg + 180 });
     const groundM = this.stage.groundElevation(...alongCut(cut, km)) ?? 0;
     const freezingM = freezingOver(this.freezingAt(lon, lat, now), this.stage.groundElevation(cut.lon, cut.lat) ?? 0);
-    this.scale = scaleBeside(tops.tops, cut, km, groundM, freezingM, farKm);
+    this.scale = scaleBeside(tops.tops, cut, km, groundM, freezingM, farKm, unitsNow());
   }
 
   /**
@@ -1944,6 +1969,8 @@ export class Pilot {
   private autobrake = true;
   /** The parking brake set (K, its handle): the wheels held where they stand. */
   private parkingBrake = false;
+  /** The engines' master switches, left and right: off, an engine has no fuel. */
+  private fuel: [boolean, boolean] = [true, true];
 
   /**
    * The control of the flight deck at a point of the view, CSS pixels from
@@ -1997,21 +2024,9 @@ export class Pilot {
     return pick;
   }
 
-  /**
-   * Pick the satellite's cloud at a point of the view, CSS pixels from its
-   * top left (cloudPick.ts), or let go of the one picked where there is
-   * none, and where the ground or a storm is in front of it. The beam from its satellite comes down to where it was
-   * clicked, as to a pin (`pickCloudMark`).
-   */
-  pickCloudAt(x: number, y: number): SeenCloud | null {
-    // A hand on the flight deck's controls is not on the sky: the pin that was picked stays.
-    if (this.touchAt(x, y) || this.controlAt(x, y)) {
-      this.letGoOfCloud();
-      return null;
-    }
-    const hit = this.cloudAt(x, y);
-    this.pickPin(hit && droppedMark(hit));
-    return hit && this.seenCloud(hit.cloud);
+  /** Let go of the cloud picked, with a click on none of the pins: not with one on the flight deck's controls or its tablet, where a hand is not on the sky. */
+  letGoOfCloudAt(x: number, y: number): void {
+    if (!this.touchAt(x, y) && !this.controlAt(x, y)) this.pickPin(null);
   }
 
   /** Pick one of the clouds marked in the view, by its place among them: the beam from its satellite is drawn to it. The one already picked is let go of. */
@@ -2022,19 +2037,11 @@ export class Pilot {
     return next && this.seenCloud(next.cloud);
   }
 
-  /** The click on a cloud is over, its card gone: and with it the beam that came with it. A pin that was picked stays picked. */
-  letGoOfCloud(): void {
-    if (this.pickedPin?.dropped) this.pickPin(null);
-  }
-
   private pickPin(next: CloudMark | null): void {
     if (next === this.pickedPin) return;
-    // One a click put there goes with the click.
-    this.pins = this.pins.filter((mark) => !mark.dropped);
     this.pickedPin = next;
     if (next) {
       this.raysSince = this.telemetry.time;
-      if (next.dropped) this.pins.unshift(next);
       if (this.inspected) this.lookInto(null);
     }
     if (this.paused) this.refresh();
@@ -2061,18 +2068,6 @@ export class Pilot {
       ? cloudMarks(deck, state, stationM, (mark) => inSight(deck, state, mark, stationM, seconds, this.hidesCloud), this.pins, this.pickedPin)
       : [];
     if (this.pickedPin && !this.pins.includes(this.pickedPin)) this.pickPin(null);
-  }
-
-  private cloudAt(x: number, y: number): CloudHit | null {
-    const { eye, deck } = this;
-    if (!eye || !deck) return null;
-    const canvas = this.stage.canvas();
-    const [width, height] = [canvas?.clientWidth || 1, canvas?.clientHeight || 1];
-    const way = lookedAlong(eye, x / width, y / height, this.fov, width / height);
-    const { state } = this.telemetry;
-    if (this.seenView() === "cockpit" && this.craft.deck && !throughWindows(inAircraft(state, way))) return null;
-    // The eye's own place from the aircraft, some hundred metres at the most, is nothing against a cloud's.
-    return cloudHit(deck, state, way, this.baseKm * 1000, this.deckSeconds(), this.hidesCloud);
   }
 
   /**
@@ -2135,6 +2130,17 @@ export class Pilot {
     this.handOn = null;
   }
 
+  /** Whether an engine at least gives thrust. */
+  private powered({ engines }: AircraftState): boolean {
+    return !engines || Math.max(...engines) > 0.5;
+  }
+
+  /** The exhausts of the engines that burn: one shut down leaves no trail. */
+  private burning({ engines }: AircraftState): AircraftSpec["exhausts"] {
+    const { exhausts } = this.craft;
+    return engines ? exhausts.filter(([, right]) => engines[right < 0 ? 0 : 1] > 0.5) : exhausts;
+  }
+
   /** The brakes a hand sets and no readout shows, for the deck to say and to light: the autobrake armed, the parking brake set. */
   get brakes(): { autobrake: boolean; parking: boolean } {
     return { autobrake: this.autobrake, parking: this.parkingBrake };
@@ -2183,17 +2189,16 @@ export class Pilot {
     let change: SkyChange | undefined;
     if (sky) {
       this.home = {
-        ...here, window: get(archiveWindow), at: get(cloudsTime).newest ?? Date.now() / 1000, left: performance.now(), target: this.approach.target,
+        ...here, window: get(archiveWindow), at: get(cloudsTime).newest ?? Date.now() / 1000, target: this.approach.target,
       };
       this.skyLook = { lon: sky.lon, lat: sky.lat };
       this.approach = this.another(sky, null, { ...this.look, ...this.skyLook });
-      change = { window: sky.window, at: sky.at, past: true, slack: 0, waited: 0 };
+      change = { window: sky.window, at: sky.at, past: true, shown: 0 };
     } else if (leaving && this.home) {
-      const { window, at, left, target, ...then } = this.home;
+      const { window, at, target, ...then } = this.home;
       this.home = null;
       this.approach = this.another(then, target);
-      // The radar's now has gone on meanwhile.
-      change = { window, at, past: false, slack: window ? 0 : (performance.now() - left) / 1000, waited: 0 };
+      change = { window, at, past: false, shown: 0 };
     } else this.approach = this.another(here, this.approach.target, look);
     this.flownHere = change ? 1 : this.flownHere + 1;
     // Rather fast for its level, which is the next storm's.
@@ -2209,7 +2214,7 @@ export class Pilot {
 
   /**
    * Back to the start of the approach, through black, in another sky where
-   * there is a `sky`; one on its way to black, or black until a sky is in,
+   * there is a `sky`; one on its way to black, or black with another sky's time on it,
    * goes on, to wherever that start is by then.
    */
   private cut(sky?: SkyChange): void {
@@ -2400,7 +2405,7 @@ export class Pilot {
           roll: rough.roll + shaken.roll, pitch: rough.pitch + shaken.pitch,
           vertical: outflow ? rough.vertical + shaken.vertical + outflow[2] : rough.vertical + shaken.vertical,
         },
-      autopilot: this.autopilot, gear: telemetry.gear, flapLever: telemetry.flapLever, speedbrake: this.speedbrake,
+      autopilot: this.autopilot, gear: telemetry.gear, flapLever: telemetry.flapLever, speedbrake: this.speedbrake, fuel: this.fuel,
       // A wreck lies on its belly, not on its wheels.
       ground: floor + (state.crash ? this.craft.bellyBelowM / VERTICAL_SCALE : this.standM),
       slope: low ? this.slopeAhead(state, floor) : 0, tilt: low ? this.tiltUnder(state) : undefined, ice: telemetry.frost,
@@ -2422,8 +2427,8 @@ export class Pilot {
       }, flown);
     }
     if (this.stormHazards) this.stormsAct(state, outflow, state.altitude - floor - this.standM, flown);
-    // An autopilot does not fly a stall, nor a landing, nor an aircraft that has lost anything.
-    if ((state.stalled || state.onGround || harmed(this.damage)) && this.autopilot !== null) this.act("autopilot", false);
+    // An autopilot does not fly a stall, nor a landing, nor an aircraft that has lost anything, both its engines among it.
+    if ((state.stalled || state.onGround || harmed(this.damage) || !this.powered(state)) && this.autopilot !== null) this.act("autopilot", false);
     this.landed(before, state, dt);
     // The floor leaves the thrust at full when it lets go, below its height or with the nose down again: until the lever is moved.
     if (state.alphaFloor) this.thrustLocked = true;
@@ -2519,6 +2524,8 @@ export class Pilot {
     if (telemetry.frost > 0.35) warnings.push("ice");
     if (this.damage.flapsStuck) warnings.push("flapsJammed");
     if (this.damage.gearStuck) warnings.push("gearJammed");
+    // Standing on the ground, an engine shut down is one a crew has done with.
+    if (!state.onGround && !(this.fuel[0] && this.fuel[1])) warnings.push(this.fuel[0] ? "engine2Off" : this.fuel[1] ? "engine1Off" : "enginesOff");
     // What is left of an aircraft has nothing more to be warned of: why it is so is already said.
     const ended = Boolean(state.crash) || broken(this.damage);
     if (ended) warnings.length = 0;
@@ -2825,6 +2832,7 @@ export class Pilot {
       // Back at the start of the approach, in the air: clean, gear up.
       this.gearDown = !this.craft.deck;
       this.speedbrake = false;
+      this.fuel = [true, true];
       this.telemetry.gear = this.gearAtStart;
       this.telemetry.flapLever = 0;
       this.telemetry.rolled = 0;
@@ -2837,15 +2845,15 @@ export class Pilot {
       this.featUntil = -Infinity;
       this.status({ feat: null });
       this.status({
-        gear: this.craft.deck ? "up" : "down", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false, reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null,
+        gear: this.craft.deck ? "up" : "down", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false, engines: this.fuel, reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null,
       });
       this.alarms = NO_ALARMS;
       this.status({ autopilot: false, warnings: [], alarms: [], silenced: [], clearSky: this.approach.target === null });
     }
     if (fading.moved && fading.sky) {
       const { sky } = fading;
-      sky.waited += dt;
-      if (sky.waited < SKY_MOST_S && !skyIn(get(cloudsTime).newest, sky.at, this.stage.stormTiles(), this.approach.target, sky.slack)) fading.at = FADE_OUT_S;
+      sky.shown += dt;
+      if (sky.shown < SKY_SHOWN_S) fading.at = FADE_OUT_S;
       else {
         fading.sky = undefined;
         this.status({ sky: null });
@@ -3239,7 +3247,6 @@ export class Pilot {
     const eye = touring ?? (orbit
       ? outsideEye(pose, orbit, orbit.distance)
       : cockpitEye(shaken, this.head, this.craft.seat));
-    this.eye = eye;
     // The bubble of clear air round the aircraft, where there is one, and the cloud round the eye, which in it is none.
     const bubble = this.bubbleFrame(eye, outside ? pose : shaken);
     // A storm's downburst and gust front, where they are looked at (outflowView.ts).
@@ -3258,14 +3265,22 @@ export class Pilot {
     const effects: AircraftEffects | undefined = wrecked?.effects ?? (metal && !broken(this.damage) ? {
       time: this.damage.clock, fires: [], blasts: [], air: [0, 0, 0], up,
       vapour: vapourOf({
-        load: state.loadFactor, mach: this.telemetry.mach, speed: state.tas, flaps: state.flaps / FLAPS_MOST, thrust: state.spool,
+        load: state.loadFactor, mach: this.telemetry.mach, speed: state.tas, flaps: state.flaps / FLAPS_MOST,
+        thrust: state.spool * (state.engines ? Math.max(...state.engines) : 1),
         humidity: Math.min(1, cloud + this.telemetry.wet * 0.3), rain: this.telemetry.rain,
         height: this.telemetry.radarAltitude ?? Infinity, onGround: state.onGround,
       }),
     } : undefined);
     this.stage.setFlightCamera(pose, eye, touring?.reachM);
     // The fans with the engines, smeared over what they turn through in a frame; winding down in a wreck.
-    const fan = fanSpeed(state.spool, state.spool / IDLE_SPOOL, this.craft.fans);
+    const [first, second] = state.engines ?? [1, 1];
+    // One shut down is still turned by the air it flies through.
+    const windmills = WINDMILL * Math.min(1, state.tas / 200);
+    const turnedBy = (runs: number) => (
+      fanSpeed(state.spool * runs, Math.max((state.spool / IDLE_SPOOL) * runs, runs < 1 ? windmills : 0), this.craft.fans)
+    );
+    const [fanLeft, fan] = [turnedBy(first), turnedBy(second)];
+    this.fanAngleLeft = (this.fanAngleLeft + fanTurn(fanLeft, this.dt, this.craft.fans.blades)) % 360;
     this.fanAngle = (this.fanAngle + fanTurn(fan, this.dt, this.craft.fans.blades)) % 360;
     const light = flightLight.now;
     // The aircraft's own lights, in the dark, where it has any; the landing lights' pool for the ground's light to lay.
@@ -3301,7 +3316,7 @@ export class Pilot {
       spoilers: state.spoilers,
       ...this.surfaces,
       cockpit: this.levers,
-      fans: { angle: this.fanAngle, sweep: fan * FAN_EXPOSURE_S },
+      fans: { angle: this.fanAngle, sweep: fan * FAN_EXPOSURE_S, left: { angle: this.fanAngleLeft, sweep: fanLeft * FAN_EXPOSURE_S } },
       ...wrecked,
       effects,
       // What is still on the hull gives; the renderer draws what has come off rigid.
@@ -3369,7 +3384,7 @@ export class Pilot {
       sky: this.telemetry.sky * toneLevel(light.craft.sky),
       // Trails form where the air is cold enough to freeze the exhaust at once, and show against clear sky; none behind no aircraft.
       trails: {
-        from: view === "clean" ? [] : this.craft.exhausts, tint: trailTint(light.craft.sun, light.craft.sky),
+        from: view === "clean" ? [] : this.burning(state), tint: trailTint(light.craft.sun, light.craft.sky),
         strength: Math.min(1, Math.max(0, (-38 - this.telemetry.temperature) / 6)) * (1 - cloud),
       },
       lamps: lamps && view !== "clean" ? lampsInCloud(lamps) : undefined,
@@ -3396,7 +3411,7 @@ export class Pilot {
       throttle: state.throttle, reverse: state.reverse, alphaFloor: state.alphaFloor,
       flapLever, gearDown: this.gearDown,
       // Held in the air, the speed brake's key is its lever pulled for as long.
-      speedBrake: this.speedbrake || (input.brake && !state.onGround), parkingBrake: this.parkingBrake,
+      speedBrake: this.speedbrake || (input.brake && !state.onGround), parkingBrake: this.parkingBrake, engines: this.fuel,
     }, this.levers);
     this.levers = easeLevers(this.levers, target, this.dt);
   }

@@ -100,9 +100,10 @@ export interface AircraftView {
    * The engines' fans: how far they have turned, degrees, round and round;
    * and how far they turn while a frame is seen, which, from outside, they
    * are drawn smeared over (and from the seat of an aircraft open to the
-   * air). Still where not said.
+   * air). `left` is the left engine's, where it turns by itself. Still where
+   * not said.
    */
-  fans?: { angle: number; sweep: number };
+  fans?: { angle: number; sweep: number; left?: { angle: number; sweep: number } };
   /**
    * The pieces an aircraft that has broken up is in. A piece named here has
    * come off: it is drawn where its 4x4 puts it (columns first, from where
@@ -1302,6 +1303,7 @@ interface Frame {
 /** The flight deck's controls, each as the model has it where `AircraftView.cockpit` does not say. */
 const COCKPIT_DRIVES: readonly CockpitDrive[] = [
   "stickPitch", "stickRoll", "thrustLevers", "flapLever", "speedBrakeLever", "spoilersArmed", "gearLever", "pedals", "parkingBrake", "rudderTrim",
+  "engine1Off", "engine2Off",
 ];
 
 /** A unit square's vertices in the model's own packing, for a screen stretched over four corners. */
@@ -1623,7 +1625,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
 
   /** What the aircraft drawn now is drawn with, for what draws its meshes: kept, never made anew. */
   const drawing = {
-    view: null as unknown as AircraftView, broken: false, glare: 0, flash: 0, fogLight: 1, sweep: 0, calls: 0, enclosed: false,
+    view: null as unknown as AircraftView, broken: false, glare: 0, flash: 0, fogLight: 1, sweep: 0, sweepLeft: 0, calls: 0, enclosed: false,
     lampView: new Float32Array(16),
     // What a painted hull is seen by (see `painted`): the sun and up from the eye; the sun, the sky, the wet and the ice; the fire.
     sunView: [0, 0, 1] as Vec3,
@@ -1765,7 +1767,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
         ? moved[i * 4] * view.light[0] + moved[i * 4 + 1] * view.light[1] + moved[i * 4 + 2] * view.light[2]
         : view.light[i];
     }
-    into.poser.pose(positions, drawing.sweep, into.modelView, into.light);
+    into.poser.pose(positions, drawing.sweep, into.modelView, into.light, drawing.sweepLeft);
     return into;
   }
 
@@ -1949,11 +1951,13 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     positions.elevator = view.elevator ?? 0;
     positions.rudder = view.rudder ?? 0;
     positions.fans = view.fans?.angle ?? 0;
+    positions.fansLeft = (view.fans?.left ?? view.fans)?.angle ?? 0;
     // Each control of the flight deck as the model has it where not said: none of them moved.
     for (const drive of COCKPIT_DRIVES) positions[drive] = 0;
     if (view.cockpit) Object.assign(positions, cockpitDrives(view.cockpit));
     // The fans smeared from outside; from a seat inside, where none is seen, not.
     drawing.sweep = enclosed ? 0 : view.fans?.sweep ?? 0;
+    drawing.sweepLeft = enclosed ? 0 : (view.fans?.left ?? view.fans)?.sweep ?? 0;
     const hull = place(pool.hull);
     // Each piece's frame: the hull's while it is on, its own once it is off, none once it is gone.
     frames[0] = hull;

@@ -58,7 +58,8 @@ import AwayPauseOption from "./AwayPauseOption.svelte";
 import { FEATURES } from "../../../features";
 import { fullscreen, fullscreenSupported, toggleFullscreen } from "../../../lib/fullscreen";
 import { masterLights } from "../../../lib/studio/flight/alarms";
-import { bubbleSaid } from "../../../lib/studio/flight/bubble";
+import { flightSettings } from "../../../lib/studio/flight/settings";
+import { unitWords } from "../../../lib/studio/flight/units";
 import type { FlightAction } from "../../../lib/studio/flight/controls";
 import { FLAPS_MOST } from "../../../lib/studio/flight/physics";
 import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
@@ -634,7 +635,7 @@ onDestroy(() => {
             {#if status.bubble}
               <button type="button" class="key" tabindex="-1" title={$_("studio.flight.bubble.size")} aria-label={$_("studio.flight.bubble.size")}
                 on:click={() => pilot.bubbleNext()}>
-                <Icon icon={faUpRightAndDownLeftFromCenter} /><span>{bubbleSaid(status.bubble.radius)}</span>
+                <Icon icon={faUpRightAndDownLeftFromCenter} /><span>{unitWords($flightSettings.units).reach(status.bubble.radius)}</span>
               </button>
             {/if}
             {#if FEATURES.outflowView}

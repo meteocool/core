@@ -137,8 +137,8 @@
       "chart_done": "Kész",
       "aircraft": "Repülőgép",
       "preview": "{name}, forog",
-      "specs": "hossz {length} m · fesztáv {span} m · utazósebesség M{mach} · csúcsmagasság FL{ceiling}",
-      "specs_first": "hossz {length} m · fesztáv {span} m · utazósebesség {knots} kt · első repülés: {first}",
+      "specs": "hossz {length} m · fesztáv {span} m · utazósebesség M{mach} · csúcsmagasság {ceiling}",
+      "specs_first": "hossz {length} m · fesztáv {span} m · utazósebesség {speed} · első repülés: {first}",
       "flight": "Repülés",
       "target": "Zivatar",
       "when": "Mikor",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Láthatod a többi pilótát az égen, és a repülésed felkerülhet a mai ranglistára.",
       "multiplayer_past": "Ennél a repülésnél ki van kapcsolva: a többjátékos mód csak élő időjárással működik.",
       "multiplayer_alone": "Ennél a repülésnél ki van kapcsolva, ez a gép egyedül repül: {name}.",
-      "system": "{dbz} dBZ · {across} NM széles · {nm} NM távolságra",
+      "system": "{dbz} dBZ · {across} széles · {distance} távolságra",
       "level": "Magasság",
       "speed": "Sebesség",
       "heading": "Irány",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Képernyő",
       "autoQuality": "Automatikus minőség",
       "autoQuality_hint": "Csökkenti a felbontást és a felhők részletességét, ha a repülés nem bírja a másodpercenkénti 30 képkockát, és visszaállítja, amint megint bírja.",
+      "units": "Mértékegységek",
+      "units_metric": "Metrikus",
+      "units_aviation": "Repülési",
+      "units_hint": "Miben szerepelnek a magasságok, sebességek és távolságok: méterben és kilométerben, vagy lábban, csomóban és tengeri mérföldben. A pilótafülke műszerei lábban és csomóban maradnak, mint az igazi gépen.",
+      "placeNames": "Helynevek",
+      "placeNames_hint": "Nevek a táj fölött: települések, régiók, csúcsok és repülőterek.",
       "musicVolume": "Zene hangereje",
       "soundVolume": "Repülőgép hangereje",
       "radarBeams": "Radarsugarak",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Kerek dudorok, más néven mammatus, lógnak a zivatar üllője alatt. Szabály szerint rajzoljuk, nem mérés. Finomabb felhők kellenek hozzá. Kísérleti."
     },
     "ray": {
-      "detail": "{distance} NM távolságra tőle · sugár {level}",
+      "detail": "{distance} távolságra tőle · sugár {level}",
       "satellite": "{distance} km távolságra · {elevation}° magasan"
     },
     "horizon": "Műhorizont: a repülőgép bólintása és bedöntése",
     "minimap": {
       "title": "Térkép a repülőgép körül",
-      "range": "Radartérkép, a széléig {nm} NM",
-      "range_title": "{nm} NM a térkép széléig · kattints más távolsághoz",
+      "range": "Radartérkép, a széléig {distance}",
+      "range_title": "{distance} a térkép széléig · kattints más távolsághoz",
       "heading_up": "HDG",
       "north_up": "É",
       "heading_up_title": "Repülési irány felül · kattints, hogy észak legyen felül",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Felhő, benne vulkáni hamu",
         "ash": "Hamufelhő, más felhő nélkül"
       },
-      "top": "Teteje {metres} m ({feet} ft) magasan",
+      "top": "Teteje {height} magasan",
       "top_hidden": "A tetejét eltakarja a felette lévő fátyolfelhő",
       "measured": "Fajta műholdas mérésből; a név becsült",
       "estimated": "A felhőtetők alakjából becsülve",
@@ -509,7 +515,7 @@
       "view_plain": "A pilóta nézete, külső nézet, tiszta kép",
       "look": "Körülnézés / újra előre",
       "style": "Felhők stílusa",
-      "inspect": "Belenézés az előtted lévő zivatarba: röntgen, metszet, hámozva, szél",
+      "inspect": "Belenézés az előtted lévő zivatarba: röntgen, metszet, hámozva",
       "section": "Metszet az utad mentén: ami előtted van, a talajtól a felhőtetőig",
       "cut_turn": "Felvágva: a metszet forgatása",
       "cut_push": "Felvágva: a metszet kijjebb / beljebb · hámozva: kevesebb / több hámozás",
@@ -568,6 +574,13 @@
         "name": "Tolóerőkarok",
         "hint": "Húzd előre vagy hátra · W / S",
         "ground": "Húzd előre vagy hátra · sugárfékhez alapjáraton tartsd hátrahúzva · W / S"
+      },
+      "engine1": {
+        "name": "1. hajtómű főkapcsolója",
+        "hint": "Kattintás: ki / be"
+      },
+      "engine2": {
+        "name": "2. hajtómű főkapcsolója"
       },
       "sidestick": {
         "name": "Botkormány",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · teljes tolóerő · túl lassú: orr le",
     "thrust_locked": "TOGA LK · teljes tolóerőn rögzítve · visszavétel: S",
     "crash": {

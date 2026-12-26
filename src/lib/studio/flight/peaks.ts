@@ -21,7 +21,8 @@ import type {
 } from "maplibre-gl";
 import { osmAttribution } from "../../../layers/attributions";
 import { LABEL_FAMILY } from "../../../layers/labels";
-import { FEET } from "../../../components/studio/flight/instruments";
+import type { UnitSystem } from "./settings";
+import { heightLabel, onLabels, unitsNow } from "./units";
 
 const SOURCE = "flight-peaks-osm";
 /** Nothing to see: a source no layer draws fetches no tiles. */
@@ -233,8 +234,24 @@ function gather(gl: GlMap): void {
   };
 }
 
+/** A summit's name, and under it how high it is in the reader's units. */
+function peakLabel(nameKeys: string[], units: UnitSystem): ExpressionSpecification {
+  return [
+    "format",
+    peakName(nameKeys), {},
+    "\n", {},
+    heightLabel(["get", "ele"], units),
+    { "font-scale": 0.92, "text-font": ["literal", [`${LABEL_FAMILY} Bold`, "sans-serif"]] },
+  ] as unknown as ExpressionSpecification;
+}
+
+/** Ends the labels' following of the reader's settings, while there are any. */
+let stopLabels: (() => void) | null = null;
+
 function remove(gl: GlMap): void {
   stopGathering?.();
+  stopLabels?.();
+  stopLabels = null;
   for (const layer of [PEAKS, TILES]) if (gl.getLayer(layer)) gl.removeLayer(layer);
   for (const source of [CHOSEN, SOURCE]) if (gl.getSource(source)) gl.removeSource(source);
   if (gl.hasImage(PEAK_ICON)) gl.removeImage(PEAK_ICON);
@@ -270,13 +287,7 @@ function add(gl: GlMap, look: ChartLook, before?: string): void {
     filter: APART_FILTER,
     layout: {
       "icon-image": PEAK_ICON,
-      "text-field": [
-        "format",
-        peakName(look.nameKeys), {},
-        "\n", {},
-        ["concat", ["to-string", ["round", ["*", ["get", "ele"], FEET]]], " ft"],
-        { "font-scale": 0.92, "text-font": ["literal", [`${LABEL_FAMILY} Bold`, "sans-serif"]] },
-      ] as unknown as ExpressionSpecification,
+      "text-field": peakLabel(look.nameKeys, unitsNow()),
       "text-font": ["literal", [LABEL_FAMILY, "sans-serif"]] as unknown as string[],
       "text-size": 11,
       "text-anchor": "top",
@@ -295,6 +306,11 @@ function add(gl: GlMap, look: ChartLook, before?: string): void {
     },
   }, before);
   gather(gl);
+  stopLabels = onLabels((units, shown) => {
+    if (gl.getLayer(PEAKS)) gl.setLayoutProperty(PEAKS, "text-field", peakLabel(look.nameKeys, units));
+    // Without names, their tiles are not asked for either.
+    for (const layer of [PEAKS, TILES]) if (gl.getLayer(layer)) gl.setLayoutProperty(layer, "visibility", shown ? "visible" : "none");
+  });
 }
 
 /** Handed to the 3D map with the rest of the flight's code (support.ts). */

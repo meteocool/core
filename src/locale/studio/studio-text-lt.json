@@ -137,8 +137,8 @@
       "chart_done": "Atlikta",
       "aircraft": "Lėktuvas",
       "preview": "{name}, sukasi",
-      "specs": "ilgis {length} m · sparnų mostas {span} m · kreiserinis M{mach} · lubos FL{ceiling}",
-      "specs_first": "ilgis {length} m · sparnų mostas {span} m · kreiserinis {knots} kt · pirmasis skrydis {first}",
+      "specs": "ilgis {length} m · sparnų mostas {span} m · kreiserinis M{mach} · lubos {ceiling}",
+      "specs_first": "ilgis {length} m · sparnų mostas {span} m · kreiserinis {speed} · pirmasis skrydis {first}",
       "flight": "Skrydis",
       "target": "Audra",
       "when": "Kada",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Matyk savo danguje kitus pilotus ir skrisk dėl vietos šiandienos lentelėje.",
       "multiplayer_past": "Šiam skrydžiui išjungta: su kitais skrendama tik per dabartinius orus.",
       "multiplayer_alone": "Šiam skrydžiui išjungta: {name} skrenda vienas.",
-      "system": "{dbz} dBZ · {across} NM skersmens · už {nm} NM",
+      "system": "{dbz} dBZ · {across} skersmens · už {distance}",
       "level": "Skrydžio lygis",
       "speed": "Greitis",
       "heading": "Kursas",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Ekrano",
       "autoQuality": "Automatinė kokybė",
       "autoQuality_hint": "Sumažina raišką ir debesų detalumą, kol skrydis nepasiekia 30 kadrų per sekundę, ir vėl juos grąžina, kai pasiekia.",
+      "units": "Vienetai",
+      "units_metric": "Metriniai",
+      "units_aviation": "Aviaciniai",
+      "units_hint": "Kuo nurodomi aukščiai, greičiai ir atstumai: metrais ir kilometrais arba pėdomis, mazgais ir jūrmylėmis. Pačios kabinos prietaisai lieka pėdomis ir mazgais, kaip tikrame lėktuve.",
+      "placeNames": "Vietovardžiai",
+      "placeNames_hint": "Vardai virš kraštovaizdžio: miestai, regionai, viršukalnės ir oro uostai.",
       "musicVolume": "Muzikos garsumas",
       "soundVolume": "Lėktuvo garsų garsumas",
       "radarBeams": "Radarų pluoštai",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Po audros priekalu kabo apvalūs maišeliai, vadinami „mammatus“. Piešiama pagal taisykles, o ne pagal matavimus. Reikia smulkesnių debesų. Eksperimentinė funkcija."
     },
     "ray": {
-      "detail": "{distance} NM iki jos · pluoštas {level}",
+      "detail": "{distance} iki jos · pluoštas {level}",
       "satellite": "už {distance} km · {elevation}° virš horizonto"
     },
     "horizon": "Dirbtinis horizontas: lėktuvo tangažas ir posvyris",
     "minimap": {
       "title": "Žemėlapis aplink lėktuvą",
-      "range": "Radaro žemėlapis, {nm} NM iki krašto",
-      "range_title": "{nm} NM iki žemėlapio krašto · spustelėk, kad pakeistum nuotolį",
+      "range": "Radaro žemėlapis, {distance} iki krašto",
+      "range_title": "{distance} iki žemėlapio krašto · spustelėk, kad pakeistum nuotolį",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Kursas viršuje · spustelėk, kad viršuje būtų šiaurė",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Debesys su vulkaniniais pelenais",
         "ash": "Pelenų šleifas, debesų nėra"
       },
-      "top": "Viršūnė {metres} m aukštyje ({feet} ft)",
+      "top": "Viršūnė {height} aukštyje",
       "top_hidden": "Viršūnę slepia aukščiau esantis šydas",
       "measured": "Rūšis – iš palydovo matavimų, pavadinimas – apytikris",
       "estimated": "Įvertinta pagal debesų viršūnių formą",
@@ -509,7 +515,7 @@
       "view_plain": "Piloto vaizdas, iš išorės, švarus vaizdas",
       "look": "Apsidairyti / vėl žiūrėti į priekį",
       "style": "Debesų stilius",
-      "inspect": "Pažvelgti į priekyje esančios audros vidų: rentgenas, pjūvis, nulukštenta, vėjas",
+      "inspect": "Pažvelgti į priekyje esančios audros vidų: rentgenas, pjūvis, nulukštenta",
       "section": "Pjūvis išilgai trajektorijos: kas laukia priekyje, nuo žemės iki debesų viršūnių",
       "cut_turn": "Pjūvis: pasukti",
       "cut_push": "Pjūvis: pastumti į save / giliau · nulukštenta: lukštenti mažiau / daugiau",
@@ -568,6 +574,13 @@
         "name": "Traukos svirtys",
         "hint": "Vilk pirmyn arba atgal · W / S",
         "ground": "Vilk pirmyn arba atgal · laikyk atgal ties laisvąja eiga, kad įjungtum reversą · W / S"
+      },
+      "engine1": {
+        "name": "1 variklio pagrindinis jungiklis",
+        "hint": "Spustelėk: išjungti / įjungti"
+      },
+      "engine2": {
+        "name": "2 variklio pagrindinis jungiklis"
       },
       "sidestick": {
         "name": "Šoninė vairalazdė",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · pilna trauka · per lėtai: nuleisk nosį",
     "thrust_locked": "TOGA LK · užfiksuota pilna trauka · paspausk S, kad sumažintum",
     "crash": {

@@ -13,6 +13,8 @@ import { onDestroy, onMount } from "svelte";
 import { _ } from "svelte-i18n";
 import type { Telemetry } from "../../../lib/studio/flight/pilot";
 import type { RouteSection } from "../../../lib/studio/flight/routeSection";
+import { flightSettings } from "../../../lib/studio/flight/settings";
+import type { UnitSystem } from "../../../lib/studio/flight/settings";
 import { overGround } from "../../../lib/studio/flight/wind";
 import { radarColormap } from "../../../stores";
 import { prepare } from "./instruments";
@@ -26,7 +28,7 @@ let box: HTMLDivElement | null = null;
 let width = 0;
 let height = 0;
 let observer: ResizeObserver | null = null;
-let drawn: { section: RouteSection; colormap: string; altitude: number; path: number; width: number; height: number } | null = null;
+let drawn: { section: RouteSection; units: UnitSystem; colormap: string; altitude: number; path: number; width: number; height: number } | null = null;
 
 onMount(() => {
   if (!box) return;
@@ -46,14 +48,15 @@ export function draw(telemetry: Telemetry): void {
   const section = telemetry.section;
   if (!canvas || !section || width <= 0 || height <= 0) return;
   const { altitude } = telemetry.state;
+  const { units } = $flightSettings;
   // The section lies along the ground, and the path is drawn against it as it goes over the ground.
   const flightPath = overGround(telemetry.state, telemetry.wind).path;
-  if (drawn && drawn.section === section && drawn.colormap === $radarColormap && drawn.width === width && drawn.height === height
+  if (drawn && drawn.section === section && drawn.units === units && drawn.colormap === $radarColormap && drawn.width === width && drawn.height === height
     && Math.abs(drawn.altitude - altitude) < REDRAW.altitude && Math.abs(drawn.path - flightPath) < REDRAW.path) return;
   const context = prepare(canvas, width, height);
   if (!context) return;
-  drawSection(context, width, height, section, { colormap: $radarColormap, altitude, flightPath });
-  drawn = { section, colormap: $radarColormap, altitude, path: flightPath, width, height };
+  drawSection(context, width, height, section, { colormap: $radarColormap, altitude, flightPath, units });
+  drawn = { section, units, colormap: $radarColormap, altitude, path: flightPath, width, height };
 }
 </script>
 

@@ -94,14 +94,15 @@ export type ControlDrive = "ailerons" | "elevator" | "rudder";
  * What a control of the flight deck is moved by, as `CockpitPose` has it
  * (`cockpitDrives`): the stick's two axes, the thrust levers, the flap
  * lever, the speed brake's lever and its arming, the gear's lever, the
- * pedals, the parking brake's handle and the rudder trim's knob.
+ * pedals, the parking brake's handle, the rudder trim's knob and the
+ * engines' master switches.
  */
 export type CockpitDrive =
   | "stickPitch" | "stickRoll" | "thrustLevers" | "flapLever" | "speedBrakeLever" | "spoilersArmed"
-  | "gearLever" | "pedals" | "parkingBrake" | "rudderTrim";
+  | "gearLever" | "pedals" | "parkingBrake" | "rudderTrim" | "engine1Off" | "engine2Off";
 
-/** What turns a part round and round: the engines' fans, by how far they have turned, degrees. */
-export type SpinDrive = "fans";
+/** What turns a part round and round: the engines' fans, by how far they have turned, degrees; the left engine's by itself, where a model has it so. */
+export type SpinDrive = "fans" | "fansLeft";
 
 export type PartDrive = TravelDrive | ControlDrive | CockpitDrive | SpinDrive;
 
@@ -109,7 +110,7 @@ export type PartDrive = TravelDrive | ControlDrive | CockpitDrive | SpinDrive;
 const STRAIGHT: ReadonlySet<PartDrive> = new Set<PartDrive>([
   "ailerons", "elevator", "rudder",
   "stickPitch", "stickRoll", "thrustLevers", "flapLever", "speedBrakeLever", "spoilersArmed", "gearLever", "pedals", "parkingBrake", "rudderTrim",
-  "fans",
+  "engine1Off", "engine2Off", "fans", "fansLeft",
 ]);
 
 /**
@@ -229,7 +230,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 export function partAngle(part: ModelPart, position: number): number {
   const { keys } = part;
   if (!keys.length) return 0;
-  if (part.drive === "fans") position = ((position % 360) + 360) % 360;
+  if (spins(part)) position = ((position % 360) + 360) % 360;
   if (!(position > keys[0][0])) return keys[0][1];
   const straight = STRAIGHT.has(part.drive ?? "gear");
   for (let i = 1; i < keys.length; i++) {
@@ -321,7 +322,7 @@ export function posedParts(
 
 /** A part that spins, and so is smeared over what it turns through while a frame is seen. */
 export function spins(part: ModelPart): boolean {
-  return part.drive === "fans";
+  return part.drive === "fans" || part.drive === "fansLeft";
 }
 
 /** How finely a smear is drawn: a copy of the part for each this many degrees of it. */
@@ -426,10 +427,10 @@ export class PartPoser {
   /**
    * Every part where `positions` has it, seen through `modelView` and lit
    * from `light` (`posedParts`), and with `sweep` the spinning ones' smears
-   * (`smearedParts`). `positions` is borrowed while it works, and left as it
-   * was.
+   * (`smearedParts`), the left engine's by a sweep of its own. `positions`
+   * is borrowed while it works, and left as it was.
    */
-  pose(positions: PartPositions, sweep: number, modelView: ArrayLike<number>, light: Readonly<Vec3>): this {
+  pose(positions: PartPositions, sweep: number, modelView: ArrayLike<number>, light: Readonly<Vec3>, sweepLeft = sweep): this {
     this.posed.clear();
     this.smeared.clear();
     const matrix = this.matrices[0];
@@ -440,14 +441,16 @@ export class PartPoser {
       placeInto(entry, modelView, matrix, turn, light);
       this.posed.set(name, entry);
     }
-    if (!(sweep >= 1)) return this;
+    if (!(sweep >= 1 || sweepLeft >= 1)) return this;
     const eye = eyeInto(modelView, this.eye);
     for (const name of this.names) {
       const part = this.parts[name];
       if (!spins(part)) continue;
       if (!part.open && (eye[0] - part.pivot[0]) * part.axis[0] + (eye[1] - part.pivot[1]) * part.axis[1] + (eye[2] - part.pivot[2]) * part.axis[2] < 0) continue;
       const drive = part.drive ?? "gear";
-      const span = Math.min(sweep, 360 / Math.max(part.blades ?? 1, 1));
+      const swept = drive === "fansLeft" ? sweepLeft : sweep;
+      if (!(swept >= 1)) continue;
+      const span = Math.min(swept, 360 / Math.max(part.blades ?? 1, 1));
       const count = Math.min(SMEAR_MOST, Math.max(2, Math.ceil(span / SMEAR_STEP_DEG)));
       const smear = this.smears.get(name)!;
       // Every key of the positions may be written: put back as it was after.
@@ -653,6 +656,9 @@ export interface CockpitPose {
   parkingBrake?: number;
   /** The rudder trim's knob, -1 to 1, turned right positive. */
   rudderTrim?: number;
+  /** The engines' master switches, left and right, 0 on to 1 off. */
+  engine1Off?: number;
+  engine2Off?: number;
 }
 
 /** The thrust levers' detents on the quadrant, as `CockpitPose.thrust` has them: idle, climb, maximum continuous (flex), take-off/go-around, and full reverse. */
@@ -665,6 +671,7 @@ export function cockpitDrives(pose: CockpitPose | undefined): Partial<Record<Coc
     stickPitch: pose.stickPitch ?? 0, stickRoll: pose.stickRoll ?? 0, thrustLevers: pose.thrust ?? 0, flapLever: pose.flapLever ?? 0,
     speedBrakeLever: pose.speedBrake ?? 0, spoilersArmed: pose.groundSpoilersArmed ?? 0, gearLever: pose.gearLever ?? 0,
     pedals: pose.pedals ?? 0, parkingBrake: pose.parkingBrake ?? 0, rudderTrim: pose.rudderTrim ?? 0,
+    engine1Off: pose.engine1Off ?? 0, engine2Off: pose.engine2Off ?? 0,
   };
 }
 

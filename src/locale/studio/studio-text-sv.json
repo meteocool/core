@@ -137,8 +137,8 @@
       "chart_done": "Klar",
       "aircraft": "Flygplan",
       "preview": "{name}, roterar",
-      "specs": "{length} m långt · {span} m spännvidd · marschfart M{mach} · högsta höjd FL{ceiling}",
-      "specs_first": "{length} m långt · {span} m spännvidd · marschfart {knots} kt · flög första gången {first}",
+      "specs": "{length} m långt · {span} m spännvidd · marschfart M{mach} · högsta höjd {ceiling}",
+      "specs_first": "{length} m långt · {span} m spännvidd · marschfart {speed} · flög första gången {first}",
       "flight": "Flygning",
       "target": "Åskväder",
       "when": "När",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Se andra piloter på din himmel och flyg på dagens topplista.",
       "multiplayer_past": "Av för den här flygningen: flerspelarläget finns bara i livevädret.",
       "multiplayer_alone": "Av för den här flygningen: {name} flyger ensam.",
-      "system": "{dbz} dBZ · {across} NM brett · {nm} NM bort",
+      "system": "{dbz} dBZ · {across} brett · {distance} bort",
       "level": "Flygnivå",
       "speed": "Fart",
       "heading": "Kurs",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Skärm",
       "autoQuality": "Automatisk kvalitet",
       "autoQuality_hint": "Sänker upplösningen och molndetaljerna när flygningen inte klarar 30 bilder per sekund, och höjer dem igen när den gör det.",
+      "units": "Enheter",
+      "units_metric": "Metriska",
+      "units_aviation": "Flyg",
+      "units_hint": "Vad höjder, hastigheter och avstånd skrivs i: meter och kilometer, eller fot, knop och sjömil. Cockpitens egna instrument är kvar i fot och knop, som i ett riktigt plan.",
+      "placeNames": "Ortnamn",
+      "placeNames_hint": "Namn över landskapet: orter, regioner, bergstoppar och flygplatser.",
       "musicVolume": "Musikvolym",
       "soundVolume": "Volym för flygplansljud",
       "radarBeams": "Radarstrålar",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Runda påsar, så kallade mammatus, hänger under åskvädrets städ. Ritat efter regler, inte uppmätt. Kräver finare moln. Experimentellt."
     },
     "ray": {
-      "detail": "{distance} NM från den · stråle {level}",
+      "detail": "{distance} från den · stråle {level}",
       "satellite": "{distance} km bort · {elevation}° över horisonten"
     },
     "horizon": "Konstgjord horisont: flygplanets nosvinkel och bankning",
     "minimap": {
       "title": "Karta runt flygplanet",
-      "range": "Radarkarta, {nm} NM till kanten",
-      "range_title": "{nm} NM till kartans kant · klicka för en annan räckvidd",
+      "range": "Radarkarta, {distance} till kanten",
+      "range_title": "{distance} till kartans kant · klicka för en annan räckvidd",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Kursen uppåt · klicka för norr uppåt",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Moln med vulkanaska i",
         "ash": "Askplym, inga moln"
       },
-      "top": "Topp på {metres} m ({feet} ft)",
+      "top": "Topp på {height}",
       "top_hidden": "Toppen döljs av slöjan ovanför",
       "measured": "Typen kommer från satellitmätningar, namnet är uppskattat",
       "estimated": "Uppskattat utifrån molntopparnas form",
@@ -509,7 +515,7 @@
       "view_plain": "Pilotens vy, utifrån, ren vy",
       "look": "Se dig omkring / titta framåt igen",
       "style": "Molnstil",
-      "inspect": "Se in i åskvädret framför dig: röntgen, uppskuret, avskalat, vind",
+      "inspect": "Se in i åskvädret framför dig: röntgen, uppskuret, avskalat",
       "section": "Snitt längs färdvägen: vad som väntar, från marken till molntoppen",
       "cut_turn": "Uppskuret: vrid snittet",
       "cut_push": "Uppskuret: skjut snittet utåt / djupare · avskalat: skala av mindre / mer",
@@ -568,6 +574,13 @@
         "name": "Gasreglage",
         "hint": "Dra framåt eller bakåt · W / S",
         "ground": "Dra framåt eller bakåt · håll bakåt vid tomgång för reversering · W / S"
+      },
+      "engine1": {
+        "name": "Huvudbrytare motor 1",
+        "hint": "Klicka: av / på"
+      },
+      "engine2": {
+        "name": "Huvudbrytare motor 2"
       },
       "sidestick": {
         "name": "Sidestick",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPS JAMMED",
     "gear_jammed": "GEAR JAMMED",
+    "engine1_off": "ENGINE 1 OFF",
+    "engine2_off": "ENGINE 2 OFF",
+    "engines_off": "ENGINES OFF",
     "alpha_floor": "A.FLOOR · full dragkraft · för långsamt: sänk nosen",
     "thrust_locked": "TOGA LK · full dragkraft låst · tryck på S för att dra tillbaka den",
     "crash": {

@@ -137,8 +137,8 @@
       "chart_done": "Gata",
       "aircraft": "Avion",
       "preview": "{name}, în rotație",
-      "specs": "lungime {length} m · anvergură {span} m · croazieră M{mach} · plafon FL{ceiling}",
-      "specs_first": "lungime {length} m · anvergură {span} m · croazieră {knots} kt · primul zbor {first}",
+      "specs": "lungime {length} m · anvergură {span} m · croazieră M{mach} · plafon {ceiling}",
+      "specs_first": "lungime {length} m · anvergură {span} m · croazieră {speed} · primul zbor {first}",
       "flight": "Zbor",
       "target": "Furtună",
       "when": "Când",
@@ -149,7 +149,7 @@
       "multiplayer_note": "Vezi alți piloți pe cerul tău și intră în clasamentul de azi.",
       "multiplayer_past": "Oprit pentru acest zbor: doar vremea în timp real este multiplayer.",
       "multiplayer_alone": "Oprit pentru acest zbor: {name} zboară singur.",
-      "system": "{dbz} dBZ · {across} NM lățime · la {nm} NM",
+      "system": "{dbz} dBZ · {across} lățime · la {distance}",
       "level": "Nivel",
       "speed": "Viteză",
       "heading": "Cap",
@@ -208,6 +208,12 @@
       "frameLimit_screen": "Ecran",
       "autoQuality": "Calitate automată",
       "autoQuality_hint": "Reduce rezoluția și detaliul norilor cât timp zborul nu poate menține 30 de cadre pe secundă și le readuce când poate din nou.",
+      "units": "Unități",
+      "units_metric": "Metrice",
+      "units_aviation": "Aviație",
+      "units_hint": "În ce sunt date înălțimile, vitezele și distanțele: metri și kilometri sau picioare, noduri și mile marine. Instrumentele din cabină rămân în picioare și noduri, ca într-un avion adevărat.",
+      "placeNames": "Nume de locuri",
+      "placeNames_hint": "Nume deasupra peisajului: localități, regiuni, vârfuri și aeroporturi.",
       "musicVolume": "Volumul muzicii",
       "soundVolume": "Volumul avionului",
       "radarBeams": "Fascicule radar",
@@ -246,14 +252,14 @@
       "anvilPouches_hint": "Pungi rotunjite, numite mammatus, atârnă sub nicovala unei furtuni. Desenate după reguli, nu măsurate. Necesită nori mai fini. Experimental."
     },
     "ray": {
-      "detail": "la {distance} NM de ea · fascicul {level}",
+      "detail": "la {distance} de ea · fascicul {level}",
       "satellite": "la {distance} km · {elevation}° deasupra orizontului"
     },
     "horizon": "Orizont artificial: tangajul și înclinarea avionului",
     "minimap": {
       "title": "Harta din jurul avionului",
-      "range": "Harta radar, {nm} NM până la margine",
-      "range_title": "{nm} NM până la marginea hărții · clic pentru altă distanță",
+      "range": "Harta radar, {distance} până la margine",
+      "range_title": "{distance} până la marginea hărții · clic pentru altă distanță",
       "heading_up": "HDG",
       "north_up": "N",
       "heading_up_title": "Orientare după cap · clic pentru nordul în sus",
@@ -426,7 +432,7 @@
         "ash_in_cloud": "Nor cu cenușă vulcanică",
         "ash": "Pană de cenușă, fără nori"
       },
-      "top": "Vârf la {metres} m ({feet} ft)",
+      "top": "Vârf la {height}",
       "top_hidden": "Vârf ascuns de vălul de deasupra",
       "measured": "Tip din măsurători de satelit; nume estimat",
       "estimated": "Estimat după forma vârfurilor norilor",
@@ -509,7 +515,7 @@
       "view_plain": "Vederea pilotului, exterior, vedere liberă",
       "look": "Privește în jur / din nou înainte",
       "style": "Stilul norilor",
-      "inspect": "Privește în interiorul furtunii din față: raze X, secțiune, decojită, vânt",
+      "inspect": "Privește în interiorul furtunii din față: raze X, secțiune, decojită",
       "section": "Secțiune de-a lungul traseului: ce urmează, de la sol la vârful norilor",
       "cut_turn": "Secțiune: rotește secțiunea",
       "cut_push": "Secțiune: mută spre tine / mai adânc · decojită: decojește mai puțin / mai mult",
@@ -568,6 +574,13 @@
         "name": "Manete de tracțiune",
         "hint": "Trage înainte sau înapoi · W / S",
         "ground": "Trage înainte sau înapoi · ține înapoi la ralanti pentru inversoare · W / S"
+      },
+      "engine1": {
+        "name": "Întrerupător principal motor 1",
+        "hint": "Clic: oprește / pornește"
+      },
+      "engine2": {
+        "name": "Întrerupător principal motor 2"
       },
       "sidestick": {
         "name": "Sidestick",
@@ -699,6 +712,9 @@
     },
     "flaps_jammed": "FLAPSURI BLOCATE",
     "gear_jammed": "TREN BLOCAT",
+    "engine1_off": "MOTOR 1 OPRIT",
+    "engine2_off": "MOTOR 2 OPRIT",
+    "engines_off": "MOTOARE OPRITE",
     "alpha_floor": "A.FLOOR · tracțiune maximă · prea lent: coboară botul",
     "thrust_locked": "TOGA LK · tracțiune blocată la maximum · apasă S ca s-o reduci",
     "crash": {
