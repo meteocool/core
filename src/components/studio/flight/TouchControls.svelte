@@ -8,7 +8,8 @@
  * beside it the brake and the faster clock, each while held. Low in the
  * middle a strip of buttons does what the other keys do, a press at a time
  * (`Pilot.act`), and opens for the rarer ones; while an alarm sounds, the
- * master light's button is on it too, to silence it. The phone itself can be the
+ * master light's button is on it too, to silence it. With it, in every view,
+ * is the bar with the next storm and the next view (FlightQuick.svelte). The phone itself can be the
  * yoke, from how it is held when that is switched on. The arithmetic of all
  * of it is lib/studio/flight/touch.ts.
  *
@@ -30,8 +31,9 @@
  *
  * Shown from the start where the pointer is a finger, and from the first
  * touch on a laptop with a touch screen. In the clean view nothing of it is
- * drawn but a small way back out; the stick and the lever still fly where
- * they were, and show faintly under a thumb.
+ * drawn but that bar, faint, or once it is put away a small way back out; the
+ * stick and the lever still fly where they were, and show faintly under a
+ * thumb.
  */
 import { onDestroy, onMount } from "svelte";
 import { fade } from "svelte/transition";
@@ -39,7 +41,6 @@ import { faHandPointer } from "@fortawesome/free-solid-svg-icons/faHandPointer";
 import { _ } from "svelte-i18n";
 import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
 import { faChevronUp } from "@fortawesome/free-solid-svg-icons/faChevronUp";
-import { faCloudBolt } from "@fortawesome/free-solid-svg-icons/faCloudBolt";
 import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faForward } from "@fortawesome/free-solid-svg-icons/faForward";
 import { faLayerGroup } from "@fortawesome/free-solid-svg-icons/faLayerGroup";
@@ -55,6 +56,7 @@ import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved
 import { faUpRightAndDownLeftFromCenter } from "@fortawesome/free-solid-svg-icons/faUpRightAndDownLeftFromCenter";
 import Icon from "../../Icon.svelte";
 import AwayPauseOption from "./AwayPauseOption.svelte";
+import FlightQuick from "./FlightQuick.svelte";
 import { FEATURES } from "../../../features";
 import { fullscreen, fullscreenSupported, toggleFullscreen } from "../../../lib/fullscreen";
 import { masterLights } from "../../../lib/studio/flight/alarms";
@@ -72,6 +74,10 @@ import { flightStatus } from "../../../lib/studio/store";
 import { currentTurn, frameBox, framePoint, sidewaysTurn } from "../../../lib/sideways";
 
 export let pilot: Pilot;
+/** How high the strip and the bar over it are, for what the deck stands over them, CSS pixels. */
+export let footHeight = 0;
+/** The bar with the next storm and the next view put away, in the clean view: the small way back out is there instead. */
+let quickHidden = false;
 /** Whether the aircraft has a flight deck (lib/studio/flight/aircraft.ts): one without has no brake, gear, flaps or reversers to put under a finger. */
 const { deck: flightDeck } = pilot.craft;
 
@@ -593,106 +599,106 @@ onDestroy(() => {
       <AwayPauseOption touch />
     {/if}
 
-    {#if clean}
-      <!-- The way back out of the clean view, where V is. -->
+    {#if clean && quickHidden}
+      <!-- The way back out of the clean view, with the bar that has it put away. -->
       <button type="button" class="handle" tabindex="-1" on:click={act("view")}
         title={$_("studio.flight.touch.show")} aria-label={$_("studio.flight.touch.show")}>
         <Icon icon={faEye} />
       </button>
     {:else}
-      <div class="strip glass glass-tray">
-        {#if more}
-          <div class="row rare">
-            <!-- Asked first (`Pilot.ask`): a thumb on its way to the stick finds these too easily. -->
-            <button type="button" class="key" tabindex="-1" on:click={() => pilot.ask("next")}>
-              <Icon icon={faCloudBolt} /><span>{$_("studio.flight.touch.next")}</span>
-            </button>
-            <button type="button" class="key" tabindex="-1" on:click={() => pilot.ask("restart")}>
-              <Icon icon={faRotateLeft} /><span>{$_("studio.flight.touch.restart")}</span>
-            </button>
-            <button type="button" class="key" class:lit={status.paused} tabindex="-1" aria-pressed={status.paused} on:click={act("pause")}>
-              <Icon icon={status.paused ? faPlay : faPause} />
-              <span>{$_(status.paused ? "studio.flight.touch.resume" : "studio.flight.touch.pause")}</span>
-            </button>
-            <button type="button" class="key" class:lit={status.inspecting !== null} tabindex="-1" on:click={act("inspect")}>
-              <Icon icon={faLayerGroup} /><span>{$_("studio.flight.touch.inspect")}</span>
-            </button>
-            <button type="button" class="key" class:lit={status.section} tabindex="-1" aria-pressed={status.section} on:click={act("section")}>
-              <Icon icon={faChartArea} /><span>{$_("studio.flight.touch.section")}</span>
-            </button>
-            {#if FEATURES.tiltTour}
-              <!-- The storm from one of its radars, tilt by tilt: stepped from its own bar. Where the build offers it (features.ts). -->
-              <button type="button" class="key" class:lit={status.tilts !== null} tabindex="-1" aria-pressed={status.tilts !== null}
-                title={$_("studio.flight.keys.tilts")} on:click={act("tilts")}>
-                <Icon icon={faSatelliteDish} /><span>{$_("studio.flight.touch.tilts")}</span>
-              </button>
+      <!-- The next storm and the next view, in the same place in every view, and the strip: what the other keys do. -->
+      <div class="foot" bind:clientHeight={footHeight}>
+        <FlightQuick {pilot} touch bind:hidden={quickHidden} />
+        {#if !clean}
+          <div class="strip glass glass-tray">
+            {#if more}
+              <div class="row rare">
+                <!-- Asked first (`Pilot.ask`): a thumb on its way to the stick finds this too easily. -->
+                <button type="button" class="key" tabindex="-1" on:click={() => pilot.ask("restart")}>
+                  <Icon icon={faRotateLeft} /><span>{$_("studio.flight.touch.restart")}</span>
+                </button>
+                <button type="button" class="key" class:lit={status.paused} tabindex="-1" aria-pressed={status.paused} on:click={act("pause")}>
+                  <Icon icon={status.paused ? faPlay : faPause} />
+                  <span>{$_(status.paused ? "studio.flight.touch.resume" : "studio.flight.touch.pause")}</span>
+                </button>
+                <button type="button" class="key" class:lit={status.inspecting !== null} tabindex="-1" on:click={act("inspect")}>
+                  <Icon icon={faLayerGroup} /><span>{$_("studio.flight.touch.inspect")}</span>
+                </button>
+                <button type="button" class="key" class:lit={status.section} tabindex="-1" aria-pressed={status.section} on:click={act("section")}>
+                  <Icon icon={faChartArea} /><span>{$_("studio.flight.touch.section")}</span>
+                </button>
+                {#if FEATURES.tiltTour}
+                  <!-- The storm from one of its radars, tilt by tilt: stepped from its own bar. Where the build offers it (features.ts). -->
+                  <button type="button" class="key" class:lit={status.tilts !== null} tabindex="-1" aria-pressed={status.tilts !== null}
+                    title={$_("studio.flight.keys.tilts")} on:click={act("tilts")}>
+                    <Icon icon={faSatelliteDish} /><span>{$_("studio.flight.touch.tilts")}</span>
+                  </button>
+                {/if}
+                <!-- The bubble of clear air round the aircraft, and, while it is up, the next of its sizes. -->
+                <button type="button" class="key" class:lit={status.bubble !== null} tabindex="-1" aria-pressed={status.bubble !== null}
+                  title={$_("studio.flight.keys.bubble")} on:click={act("bubble")}>
+                  <Icon icon={faShieldHalved} /><span>{$_("studio.flight.touch.bubble")}</span>
+                </button>
+                {#if status.bubble}
+                  <button type="button" class="key" tabindex="-1" title={$_("studio.flight.bubble.size")} aria-label={$_("studio.flight.bubble.size")}
+                    on:click={() => pilot.bubbleNext()}>
+                    <Icon icon={faUpRightAndDownLeftFromCenter} /><span>{unitWords($flightSettings.units).reach(status.bubble.radius * 2)}</span>
+                  </button>
+                {/if}
+                {#if FEATURES.outflowView}
+                  <!-- A storm's downburst and gust front, drawn (lib/studio/flight/outflowView.ts). Where the build offers it (features.ts). -->
+                  <button type="button" class="key" class:lit={status.outflow !== null} tabindex="-1" aria-pressed={status.outflow !== null}
+                    title={$_("studio.flight.keys.outflow")} on:click={act("outflow")}>
+                    <Icon icon={faArrowsDownToLine} /><span>{$_("studio.flight.touch.outflow")}</span>
+                  </button>
+                {/if}
+                <button type="button" class="key" class:lit={tilting} tabindex="-1" aria-pressed={tilting}
+                  title={$_("studio.flight.touch.tilt_title")} on:click={toggleTilt}>
+                  <Icon icon={faMobileScreen} /><span>{$_("studio.flight.touch.tilt")}</span>
+                </button>
+              </div>
             {/if}
-            <!-- The bubble of clear air round the aircraft, and, while it is up, the next of its sizes. -->
-            <button type="button" class="key" class:lit={status.bubble !== null} tabindex="-1" aria-pressed={status.bubble !== null}
-              title={$_("studio.flight.keys.bubble")} on:click={act("bubble")}>
-              <Icon icon={faShieldHalved} /><span>{$_("studio.flight.touch.bubble")}</span>
-            </button>
-            {#if status.bubble}
-              <button type="button" class="key" tabindex="-1" title={$_("studio.flight.bubble.size")} aria-label={$_("studio.flight.bubble.size")}
-                on:click={() => pilot.bubbleNext()}>
-                <Icon icon={faUpRightAndDownLeftFromCenter} /><span>{unitWords($flightSettings.units).reach(status.bubble.radius * 2)}</span>
-              </button>
+            {#if flightDeck && lights.sounding}
+              <div class="row">
+                <button type="button" class="key master" class:caution={!lights.warning} tabindex="-1" title={$_("studio.flight.touch.silence_title")}
+                  aria-label={$_("studio.flight.touch.silence_title")} on:click={act("silence")}>
+                  <b>{$_(lights.warning ? "studio.flight.touch.master_warning" : lights.caution ? "studio.flight.touch.master_caution" : "studio.flight.touch.silence")}</b>
+                </button>
+              </div>
             {/if}
-            {#if FEATURES.outflowView}
-              <!-- A storm's downburst and gust front, drawn (lib/studio/flight/outflowView.ts). Where the build offers it (features.ts). -->
-              <button type="button" class="key" class:lit={status.outflow !== null} tabindex="-1" aria-pressed={status.outflow !== null}
-                title={$_("studio.flight.keys.outflow")} on:click={act("outflow")}>
-                <Icon icon={faArrowsDownToLine} /><span>{$_("studio.flight.touch.outflow")}</span>
+            <div class="row">
+              {#if flightDeck}
+              <button type="button" class="key word" class:lit={status.gear === "down"} class:moving={status.gear === "moving"}
+                tabindex="-1" aria-pressed={status.gear !== "up"} on:click={act("gear")}>
+                <b>{$_("studio.flight.touch.gear")}</b>
               </button>
-            {/if}
-            <button type="button" class="key" class:lit={tilting} tabindex="-1" aria-pressed={tilting}
-              title={$_("studio.flight.touch.tilt_title")} on:click={toggleTilt}>
-              <Icon icon={faMobileScreen} /><span>{$_("studio.flight.touch.tilt")}</span>
-            </button>
+              <span class="flaps" class:lit={status.flaps > 0} class:moving={status.flapsMoving}>
+                <button type="button" class="key word" tabindex="-1" aria-label={$_("studio.flight.touch.flaps_in")}
+                  disabled={status.flaps <= 0} on:click={act("flapsIn")}><b>−</b></button>
+                <span><b>{$_("studio.flight.touch.flaps")}</b> <output>{status.flaps >= FLAPS_MOST ? $_("studio.flight.flaps.full") : status.flaps}</output></span>
+                <button type="button" class="key word" tabindex="-1" aria-label={$_("studio.flight.touch.flaps_out")}
+                  on:click={act("flapsOut")}><b>+</b></button>
+              </span>
+              <button type="button" class="key word" class:lit={status.spoilers !== "in"} class:nudge={status.speedHint === "speedbrake"} tabindex="-1"
+                aria-label={$_("studio.flight.keys.speedbrake")} on:click={act("speedbrake")}>
+                <b>{$_("studio.flight.touch.speedbrake")}</b>
+              </button>
+              {/if}
+              <button type="button" class="key word" class:lit={status.autopilot} tabindex="-1" aria-pressed={status.autopilot}
+                aria-label={$_("studio.flight.keys.autopilot")} on:click={act("autopilot")}>
+                <b>{$_("studio.flight.touch.autopilot")}</b>
+              </button>
+              <button type="button" class="key toggle" tabindex="-1" aria-expanded={more}
+                aria-label={$_(more ? "studio.flight.touch.less" : "studio.flight.touch.more")} on:click={() => { more = !more; }}>
+                <Icon icon={more ? faChevronDown : faChevronUp} />
+              </button>
+            </div>
           </div>
         {/if}
-        {#if flightDeck && lights.sounding}
-          <div class="row">
-            <button type="button" class="key master" class:caution={!lights.warning} tabindex="-1" title={$_("studio.flight.touch.silence_title")}
-              aria-label={$_("studio.flight.touch.silence_title")} on:click={act("silence")}>
-              <b>{$_(lights.warning ? "studio.flight.touch.master_warning" : lights.caution ? "studio.flight.touch.master_caution" : "studio.flight.touch.silence")}</b>
-            </button>
-          </div>
-        {/if}
-        <div class="row">
-          {#if flightDeck}
-          <button type="button" class="key word" class:lit={status.gear === "down"} class:moving={status.gear === "moving"}
-            tabindex="-1" aria-pressed={status.gear !== "up"} on:click={act("gear")}>
-            <b>{$_("studio.flight.touch.gear")}</b>
-          </button>
-          <span class="flaps" class:lit={status.flaps > 0} class:moving={status.flapsMoving}>
-            <button type="button" class="key word" tabindex="-1" aria-label={$_("studio.flight.touch.flaps_in")}
-              disabled={status.flaps <= 0} on:click={act("flapsIn")}><b>−</b></button>
-            <span><b>{$_("studio.flight.touch.flaps")}</b> <output>{status.flaps >= FLAPS_MOST ? $_("studio.flight.flaps.full") : status.flaps}</output></span>
-            <button type="button" class="key word" tabindex="-1" aria-label={$_("studio.flight.touch.flaps_out")}
-              on:click={act("flapsOut")}><b>+</b></button>
-          </span>
-          <button type="button" class="key word" class:lit={status.spoilers !== "in"} class:nudge={status.speedHint === "speedbrake"} tabindex="-1"
-            aria-label={$_("studio.flight.keys.speedbrake")} on:click={act("speedbrake")}>
-            <b>{$_("studio.flight.touch.speedbrake")}</b>
-          </button>
-          {/if}
-          <button type="button" class="key word" class:lit={status.autopilot} tabindex="-1" aria-pressed={status.autopilot}
-            aria-label={$_("studio.flight.keys.autopilot")} on:click={act("autopilot")}>
-            <b>{$_("studio.flight.touch.autopilot")}</b>
-          </button>
-          <!-- The view, from the cockpit to outside and on: in reach without unfolding the rest. -->
-          <button type="button" class="key view" tabindex="-1" title={$_("studio.flight.keys.view")}
-            aria-label={$_("studio.flight.keys.view")} on:click={act("view")}>
-            <Icon icon={faEye} />
-          </button>
-          <button type="button" class="key toggle" tabindex="-1" aria-expanded={more}
-            aria-label={$_(more ? "studio.flight.touch.less" : "studio.flight.touch.more")} on:click={() => { more = !more; }}>
-            <Icon icon={more ? faChevronDown : faChevronUp} />
-          </button>
-        </div>
       </div>
+    {/if}
 
+    {#if !clean}
       {#if tiltRefused}
         <p class="said" role="status">{$_("studio.flight.touch.tilt_refused")}</p>
       {:else if portrait && !$sidewaysTurn}
@@ -991,20 +997,31 @@ onDestroy(() => {
     .pad-hint i { transform: var(--out) rotate(var(--turn)); }
   }
 
-  /* What the other keys do: low in the middle, between the thumbs, down to
-     the foot of the screen (nothing under it now: the credits are up top),
-     clear of the bar a phone is swiped home by only as far as a press needs. */
-  .strip {
+  /* Low in the middle, between the thumbs, down to the foot of the screen
+     (`--foot-bottom`, FlightDeck.svelte): the bar with the next storm and the
+     next view, and under it the strip. The bar keeps its place in the clean
+     view, which has no strip: a finger goes on through the views without
+     looking for it. */
+  .foot {
+    --strip-row: 52px;
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: max(6px, calc(var(--mc-safe-bottom) - 10px));
+    left: 8px;
+    right: 8px;
+    bottom: var(--foot-bottom);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .touch.clean .foot { padding-bottom: calc(var(--strip-row) + 6px); }
+  /* What the other keys do. */
+  .strip {
     display: grid;
     gap: 2px;
     width: max-content;
-    max-width: calc(100% - 16px);
+    max-width: 100%;
     box-sizing: border-box;
-    margin: 0 auto;
     padding: 3px;
     border-radius: 18px;
     pointer-events: auto;
@@ -1105,20 +1122,34 @@ onDestroy(() => {
     .stick .knob { width: 70px; height: 70px; }
   }
 
-  /* Held upright there is no room between the thumbs: the strip goes over them. */
+  /* Held upright there is no room between the thumbs: the strip goes over them, and the bar under it, on a lever a little shorter for it. */
   @container mc-frame (orientation: portrait) and (max-width: 700px) {
-    .strip { bottom: calc(var(--edge-bottom) + clamp(128px, 39cqh, 220px) + 78px); }
+    .foot > :global(.quick) { order: 2; }
+    .touch.clean .foot { padding-bottom: 0; }
+    .lever { height: clamp(128px, 39cqh, 188px); }
     .stick { width: 132px; height: 132px; }
+    /* Over both, clear of the alerts. */
+    .said:not(.resume) { top: auto; bottom: calc(var(--foot-bottom) + var(--foot-height) + 8px); width: max-content; max-width: calc(100% - 16px); }
+  }
+  /* A tablet held upright has the room to fly as it is. */
+  @container mc-frame (min-width: 701px) {
+    .said.turn { display: none; }
   }
   /* A small phone on its side: a little less of the stick and of each button, for the strip to fit between the thumbs. */
   @container mc-frame (max-width: 720px) and (orientation: landscape) {
+    .key.word { min-width: 38px; padding: 0 4px; }
+    .flaps .key.word { min-width: 38px; }
+    .key.toggle { min-width: 36px; padding: 0; }
     .stick { width: 132px; height: 132px; }
     .stick .knob { width: 56px; height: 56px; }
     .rare .key { min-width: 40px; padding: 0 3px; }
   }
-  /* Too narrow for the rarer buttons in one row: two rows of four. */
+  /* Too narrow for the rarer buttons in one row: two rows of four. And less of each of the others, on to a second row before any is cut off. */
   @container mc-frame (max-width: 440px) {
-    .rare { flex-wrap: wrap; }
+    .row { flex-wrap: wrap; }
+    .key.word { min-width: 38px; padding: 0 4px; }
+    .flaps .key.word { min-width: 38px; }
+    .key.toggle { min-width: 36px; padding: 0; }
     .rare .key { flex: 1 0 22%; }
   }
 </style>

@@ -479,7 +479,7 @@ test.describe("on a desktop", () => {
       await expect(again).toBeVisible();
       await again.getByRole("button", { name: /Keep flying/ }).click();
       await expect(again).toBeHidden();
-      await controls.getByRole("button", { name: "Next" }).click();
+      await controls.getByRole("button", { name: "Next storm" }).click();
       const next = page.getByRole("alertdialog", { name: "Fly to the next storm?" });
       await expect(next).toBeVisible();
       await page.keyboard.press("Escape");

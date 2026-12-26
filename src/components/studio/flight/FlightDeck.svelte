@@ -21,7 +21,6 @@
 import { onDestroy, onMount } from "svelte";
 import { format } from "date-fns";
 import { _ } from "svelte-i18n";
-import { faCloudBolt } from "@fortawesome/free-solid-svg-icons/faCloudBolt";
 import { faRightFromBracket } from "@fortawesome/free-solid-svg-icons/faRightFromBracket";
 import { faQuestion } from "@fortawesome/free-solid-svg-icons/faQuestion";
 import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
@@ -32,7 +31,6 @@ import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
 import { faChevronUp } from "@fortawesome/free-solid-svg-icons/faChevronUp";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { faSatelliteDish } from "@fortawesome/free-solid-svg-icons/faSatelliteDish";
 import { FEATURES } from "../../../features";
 import getDfnLocale from "../../../locale/locale";
@@ -51,6 +49,7 @@ import FlightMinimap from "./FlightMinimap.svelte";
 import { FlightMap } from "./flightMap";
 import FlightHorizon from "./FlightHorizon.svelte";
 import FlightProfile from "./FlightProfile.svelte";
+import FlightQuick from "./FlightQuick.svelte";
 import FlightWhenWhere from "./FlightWhenWhere.svelte";
 import CloudCard from "./CloudCard.svelte";
 import PauseBanner from "./PauseBanner.svelte";
@@ -80,7 +79,7 @@ import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
 import { kindOf, masterLights } from "../../../lib/studio/flight/alarms";
 import type { CockpitPick } from "../../../lib/studio/flight/cockpit";
 import type { SeenCloud } from "../../../lib/studio/flight/cloudPick";
-import { flightStatus, nextFlightView, studioFlightOnly } from "../../../lib/studio/store";
+import { flightStatus, studioFlightOnly } from "../../../lib/studio/store";
 import { fullscreen, fullscreenSupported } from "../../../lib/fullscreen";
 import { shareAvailable, shareIcon } from "../../../lib/shareSupport";
 import { flightMuted } from "../../../lib/studio/flight/sound";
@@ -459,12 +458,28 @@ let insetProbe: HTMLDivElement | null = null;
 let cornerWidth = 0;
 let outWidth = 0;
 let sides = false;
+/*
+ * Under a finger, the readouts' distance from the view's sides, as the
+ * stylesheet has it (`--deck-left`, `--deck-right`); and the map's and the
+ * horizon's size, CSS pixels.
+ */
+let edgeLeft = 16;
+let edgeRight = 14;
+let mapSize = 0;
+let horizonSize = 0;
 /** How wide a strip beside the view has to be to hold a button, CSS pixels: a notch's or an island's, not a rounded corner's. */
 const SIDE_STRIP = 40;
 function measureSides(): void {
   if (!insetProbe) return;
   const style = getComputedStyle(insetProbe);
-  sides = parseFloat(style.paddingLeft) >= SIDE_STRIP && parseFloat(style.paddingRight) >= SIDE_STRIP;
+  const [left, right] = [parseFloat(style.paddingLeft), parseFloat(style.paddingRight)];
+  sides = left >= SIDE_STRIP && right >= SIDE_STRIP;
+  edgeLeft = Math.max(EDGE, left + 6);
+  edgeRight = Math.max(ROW, right + 6);
+  if (!deck) return;
+  const own = getComputedStyle(deck);
+  mapSize = parseFloat(own.getPropertyValue("--flight-minimap-size"));
+  horizonSize = parseFloat(own.getPropertyValue("--flight-horizon-size"));
 }
 $: cornerRoom = Math.max(cornerWidth, outWidth) + 10;
 
@@ -483,11 +498,15 @@ const GAP = 10;
 /** The cards' and alerts' highest place, CSS pixels under the status bar: where the alerts always stood. */
 const POPUPS_TOP = 56;
 let deckWidth = 0;
+let deckHeight = 0;
 let cornerHeight = 0;
 let nwWidth = 0;
 let nwHeight = 0;
 let neWidth = 0;
 let swWidth = 0;
+let swHeight = 0;
+/* How high what the touch controls have at the foot is (TouchControls.svelte), for what stands over it. */
+let footHeight = 0;
 let neHeight = 0;
 /* The readouts under the buttons, under a finger: the weather ahead stops short of them, however much they say. */
 let seWidth = 168;
@@ -514,12 +533,24 @@ $: popupsTop = status.view === "clean" ? POPUPS_TOP : [
   left < (deckWidth + popupsWidth) / 2 + GAP && right > (deckWidth - popupsWidth) / 2 - GAP ? Math.max(top, bottom + GAP) : top
 ), POPUPS_TOP);
 /*
+ * Under a finger on a tablet the heading is in the top row too: beside the
+ * speed and the score, however wide those are, and under them where the
+ * altitude would have no room left. The map, the horizon and the weather
+ * ahead start under all of it. The edges are the stylesheet's
+ * (`--deck-left`, `--deck-right`), and on a phone so is all of this.
+ */
+const SW_ALONG = 180;
+const MAPS_DOWN = 112;
+$: swAlong = Math.max(SW_ALONG, nwWidth + GAP);
+$: swUnder = EDGE + swAlong + swWidth + GAP + neWidth > deckWidth - ROW - cornerRoom;
+$: swDown = swUnder ? nwHeight + GAP : 0;
+$: mapsDown = swUnder ? Math.max(MAPS_DOWN, swDown + swHeight + GAP) : MAPS_DOWN;
+/*
  * The room between the top's readouts for when and where it is
  * (FlightWhenWhere.svelte): none in a window that has put any of them under
- * the buttons. Under a finger the heading is in that row too, 180px along
- * it, and the edges are the stylesheet's (`--deck-left`, `--deck-right`).
+ * the buttons.
  */
-$: whenLeft = $touchControls ? Math.max(EDGE + nwWidth, EDGE + 180 + swWidth) + GAP : EDGE + nwWidth + GAP;
+$: whenLeft = EDGE + ($touchControls && !swUnder ? swAlong + swWidth : nwWidth) + GAP;
 $: whenRight = $touchControls ? deckWidth - ROW - cornerRoom - neWidth - GAP
   : neBeside ? deckWidth - neRight - neWidth - GAP : whenLeft;
 /* The settings, docked on the right: under the buttons and what is under those, down to the readouts at the foot. */
@@ -530,8 +561,7 @@ $: stormOffered = status.inspecting !== null || stormMarked;
 $: inspectOptions = [
   ...(stormOffered ? INSPECT.filter((mode) => mode !== "wind" || FEATURES.stormWind || status.inspecting === "wind") : [])
     .map((mode) => ({ value: mode as LookMode, label: $_(`studio.flight.inspect.${mode}`) })),
-  // Under a finger, the strip has a key for it.
-  ...($touchControls ? [] : [{ value: "bubble" as LookMode, label: $_("studio.flight.bubble.title"), title: $_("studio.flight.keys.bubble") }]),
+  { value: "bubble" as LookMode, label: $_("studio.flight.bubble.title"), title: $_("studio.flight.keys.bubble") },
 ];
 let lookedBy: LookMode;
 $: lookedBy = status.inspecting ?? "bubble";
@@ -541,12 +571,33 @@ function inspectBy(mode: LookMode): void {
 }
 /*
  * The bar at the top: what a storm is looked into with, and the bubble's
- * size; how high it is, for what stands clear of it. Under a finger the
- * bubble is the strip's, and on a tour of a radar's tilts the bar is the
- * tour's.
+ * size; how high it is, for what stands clear of it. On a tour of a radar's
+ * tilts the bar is the tour's.
  */
-$: bubbleBar = status.bubble !== null && !$touchControls && !status.landing && !(status.inspecting && status.tilts);
+$: bubbleBar = status.bubble !== null && !status.landing && !(status.inspecting && status.tilts);
 let barHeight = 0;
+let barWidth = 0;
+/*
+ * Under a finger, where that bar goes: under the top's readouts, whatever
+ * those take, in the middle or as near it as the map and the horizon on the
+ * left leave room, and on a small phone the thumb's controls; under those
+ * too on a tablet too narrow for it beside them. A phone held upright puts
+ * the two away for it (`mapUp`).
+ * The rows are the touch layout's in the stylesheet: the heading 33px under
+ * the altitude on a small phone, the thrust 46px under the buttons, and all
+ * of it 60px down where the buttons have a row of their own.
+ */
+$: low = deckHeight <= 520;
+$: upright = !low && deckWidth <= 560;
+$: readoutsFoot = upright ? 60 + Math.max(nwHeight, mapUp ? 0 : 33 + swHeight)
+  : low ? Math.max(36, nwHeight, !mapUp && deckWidth <= 760 ? 33 + swHeight : 0)
+  : Math.max(nwHeight, 46 + seHeight);
+$: leftTaken = upright ? 0 : mapUp ? mapSize + 8 + horizonSize + GAP
+  : low ? (deckWidth <= 760 ? 2 * 60 + 12 + 8 : 0) : swUnder ? swWidth + GAP : 0;
+$: barUnder = !low && !upright && edgeLeft + leftTaken + barWidth + edgeRight > deckWidth;
+$: barDown = barUnder ? (mapUp ? mapsDown + mapSize : swDown + swHeight) + GAP : readoutsFoot + 8;
+$: barMiddle = upright || barUnder ? deckWidth / 2
+  : Math.min(Math.max(deckWidth / 2, edgeLeft + leftTaken + barWidth / 2), deckWidth - edgeRight - barWidth / 2);
 $: dockTop = clean ? ROW + faintHeight + GAP
   : Math.max(rowBottom, neBeside ? 0 : neTop + neHeight + GAP, $flightMuted ? mutedTop + mutedHeight + GAP : 0);
 $: dockFoot = clean ? 32 : 32 + seHeight + GAP;
@@ -579,11 +630,13 @@ let bannerClosed = false;
 $: if (!pauseScreen) bannerClosed = false;
 /* The weather along the track, large: drawn at once as it comes up, since a paused flight has no frame coming. */
 $: profileUp = status.section && status.view !== "clean" && !status.landing;
-/* The view the next press of V goes to, as its button is called. */
-$: viewAfter = nextFlightView(status.view);
-$: viewNext = viewAfter === "cockpit" && !flightDeck ? "seat" : viewAfter;
-/* The round map and the horizon: a phone or a tablet has the room for the weather ahead or for these two, not for both. */
-$: mapUp = (status.view === "outside" || (!flightDeck && status.view === "cockpit")) && !(profileUp && $touchControls);
+/*
+ * The round map and the horizon: a phone or a tablet has the room for the
+ * weather ahead or for these two, not for both; nor has a phone held upright
+ * for them and the bar a storm is looked into with.
+ */
+$: mapUp = (status.view === "outside" || (!flightDeck && status.view === "cockpit"))
+  && !($touchControls && (profileUp || (upright && (status.inspecting !== null || bubbleBar))));
 $: profile?.draw(pilot.telemetry);
 $: hail = $_("studio.flight.mark.hail");
 $: tops = $_("studio.flight.mark.tops");
@@ -833,8 +886,9 @@ const WARNINGS = {
   style:--corner-room={`${cornerRoom}px`} style:--nw-top={`${nwTop}px`} style:--ne-top={`${neTop}px`} style:--ne-right={`${neRight}px`}
   style:--nw-height={`${nwHeight}px`} style:--ne-width={`${neWidth}px`} style:--sw-width={`${swWidth}px`}
   style:--se-width={`${seWidth}px`} style:--muted-top={`${mutedTop}px`} style:--popups-top={`${popupsTop}px`}
-  style:--bar-height={`${barHeight}px`} style:--dock-top={`${dockTop}px`} style:--dock-foot={`${dockFoot}px`}
-  bind:this={deck} bind:clientWidth={deckWidth} aria-label={$_("studio.flight.aria")} role="region">
+  style:--sw-along={`${swUnder ? 0 : swAlong}px`} style:--sw-down={`${swDown}px`} style:--maps-down={`${mapsDown}px`} style:--foot-height={`${footHeight}px`}
+  style:--bar-down={`${barDown}px`} style:--bar-middle={`${barMiddle}px`} style:--bar-height={`${barHeight}px`} style:--dock-top={`${dockTop}px`} style:--dock-foot={`${dockFoot}px`}
+  bind:this={deck} bind:clientWidth={deckWidth} bind:clientHeight={deckHeight} aria-label={$_("studio.flight.aria")} role="region">
   <!-- Measures the strips a notch or an island cuts off either side (`sides`). -->
   <div class="inset-probe" aria-hidden="true" bind:this={insetProbe}></div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -904,7 +958,7 @@ const WARNINGS = {
         <dt hidden={!status.low || status.onGround}>{$_("studio.flight.readout.radio")}</dt>
         <dd hidden={!status.low || status.onGround} bind:this={readouts.radio}></dd>
       </div>
-      <div class="corner-sw" bind:clientWidth={swWidth}>
+      <div class="corner-sw" bind:clientWidth={swWidth} bind:clientHeight={swHeight}>
         <dt>{$_("studio.flight.readout.heading")}</dt><dd bind:this={readouts.heading}></dd>
         <dt>{$_("studio.flight.readout.air")}</dt><dd bind:this={readouts.air}></dd>
         <dt>{$_("studio.flight.readout.frames")}</dt><dd bind:this={readouts.frames}></dd>
@@ -1023,7 +1077,8 @@ const WARNINGS = {
   {#if status.inspecting && status.tilts}
     {@const tour = status.tilts}
     <!-- The storm from one of its radars (lib/studio/flight/tiltTour.ts): which radar, its beam stepped up and down, and what its scan misses. -->
-    <div class="inspect cutting tilt-set glass glass-pill" role="group" aria-label={$_("studio.flight.tilts.title")} bind:clientHeight={barHeight}>
+    <div class="inspect cutting tilt-set glass glass-pill" role="group" aria-label={$_("studio.flight.tilts.title")}
+      bind:clientWidth={barWidth} bind:clientHeight={barHeight}>
       <div class="modes">
         <b>{$_("studio.flight.tilts.title")}</b>
         {#if tour.radar !== null}
@@ -1060,7 +1115,7 @@ const WARNINGS = {
   {/if}
   {#if (status.inspecting && !status.tilts) || bubbleBar}
     <div class="inspect glass glass-pill" class:cutting={status.cut !== null || status.peel !== null || bubbleBar} role="group" aria-label={$_("studio.flight.inspect.title")}
-      bind:clientHeight={barHeight}>
+      bind:clientWidth={barWidth} bind:clientHeight={barHeight}>
       <div class="modes">
         <Segmented label={$_("studio.flight.inspect.title")} options={inspectOptions} value={lookedBy} on:change={(event) => inspectBy(event.detail)} />
         {#if FEATURES.tiltTour && stormOffered}
@@ -1144,29 +1199,16 @@ const WARNINGS = {
       <CloseDisc label={$_("studio.flight.outflow.close")} on:click={() => pilot.outflow(false)} />
     </div>
   {/if}
-  {#if !$touchControls && !(clean && quickHidden)}
-    <!-- What most readers want next and few know the keys for: another storm, and another view of this one.
-      In every view, until put away in the clean one; under a finger, the strip has them. -->
-    <div class="quick glass glass-pill" class:over-profile={profileUp}>
-      <button type="button" tabindex="-1" title={$_("studio.flight.keys.next")} on:click={() => pilot.act("next")}>
-        <Icon icon={faCloudBolt} /> {$_("studio.flight.next_ask.go")} <kbd>N</kbd>
-      </button>
-      <button type="button" tabindex="-1" title={$_(flightDeck ? "studio.flight.keys.view" : "studio.flight.keys.view_plain")} on:click={() => pilot.act("view")}>
-        <Icon icon={faEye} /> {$_(`studio.flight.quick.${viewNext}`)} <kbd>V</kbd>
-      </button>
-      {#if clean}
-        <button type="button" class="hide" tabindex="-1" title={$_("hide")} aria-label={$_("hide")} on:click={() => { quickHidden = true; }}>
-          <Icon icon={faXmark} />
-        </button>
-      {/if}
-    </div>
+  {#if !$touchControls}
+    <!-- Under a finger, the touch controls have it, over their strip. -->
+    <FlightQuick {pilot} raised={profileUp} bind:hidden={quickHidden} />
   {/if}
   {#if status.recording}
     <span class="rec" aria-hidden="true">REC</span>
   {/if}
   {#if touchCapable()}
     <!-- A phone's stick, lever and buttons: over the readouts, under the question below. -->
-    <TouchControls {pilot} />
+    <TouchControls {pilot} bind:footHeight />
   {/if}
   <!-- The cards and the alerts, in the middle under the top's readouts (`popupsTop`); under a finger each where it stands. -->
   <div class="popups" bind:clientWidth={popupsWidth}>
@@ -1459,7 +1501,7 @@ const WARNINGS = {
   }
   /* The horizon over it, on the same edge: the two read together, as a pilot's eye goes from one to the other. */
   .flight-deck { --flight-minimap-size: 196px; --flight-horizon-size: 132px; --quick-room: 0px; }
-  .flight-deck:has(> .quick.over-profile) { --quick-room: 54px; }
+  .flight-deck:has(> :global(.quick.over-profile)) { --quick-room: 54px; }
   .flight-deck > :global(.flight-horizon) {
     position: absolute;
     left: 16px;
@@ -1483,12 +1525,12 @@ const WARNINGS = {
       width: auto;
       transform: none;
     }
-    .flight-deck > .quick.over-profile { bottom: 252px; }
+    .flight-deck > :global(.quick.over-profile) { bottom: 252px; }
     .flight-deck.view-outside > :global(.flight-profile) { left: calc(16px + var(--flight-minimap-size) + 12px); }
   }
   /* Under a finger the bottom is the controls': up where the chart and the horizon stand without it, short of the readouts on the right. */
   .flight-deck.touch > :global(.flight-profile) {
-    top: calc(var(--deck-top) + 112px);
+    top: calc(var(--deck-top) + var(--maps-down));
     bottom: auto;
     left: var(--deck-left);
     right: calc(var(--deck-right) + var(--se-width) + 8px);
@@ -1782,43 +1824,14 @@ const WARNINGS = {
   /* The colour the storm has where no beam passes (lib/tiltLight.ts, `TILT_UNSEEN`). */
   .tilt-set .missed.unlisted i { background: rgb(102, 115, 140); }
   .tilt-set .missed i { flex: none; width: 14px; height: 14px; border-radius: 4px; background: rgb(158, 51, 107); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
-  /* On to the next storm and the next view: at the foot in the middle, over the weather along the track where that is up, and faint in the clean view. */
-  .flight-deck > .quick {
+  /* On to the next storm and the next view (FlightQuick.svelte): at the foot in the middle, over the weather along the track where that is up. */
+  .flight-deck > :global(.quick) {
     position: absolute;
     left: 50%;
     bottom: calc(max(var(--mc-safe-bottom), 0px) + 32px);
-    display: flex;
-    gap: 2px;
-    padding: 4px;
     transform: translateX(-50%);
-    transition: opacity 0.2s;
   }
-  .flight-deck > .quick.over-profile { bottom: 160px; }
-  .flight-deck.view-clean > .quick:not(:hover, :focus-within) { opacity: 0.32; }
-  .quick button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 38px;
-    padding: 0 14px;
-    border: 0;
-    border-radius: var(--mc-radius-pill);
-    background: transparent;
-    color: var(--mc-text);
-    font: 600 14px/1 var(--mc-font);
-    white-space: nowrap;
-    cursor: pointer;
-    pointer-events: auto;
-  }
-  .quick button.hide { width: 38px; padding: 0; justify-content: center; color: var(--mc-text-2); font-size: 12px; }
-  .quick button:hover { background: rgba(255, 255, 255, 0.2); }
-  .quick button:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: -2px; }
-  .quick kbd {
-    padding: 3px 6px;
-    border-radius: 5px;
-    background: color-mix(in srgb, var(--mc-text) 16%, transparent);
-    font: 600 11px/1 var(--mc-font);
-  }
+  .flight-deck > :global(.quick.over-profile) { bottom: 160px; }
   /* The bubble's row in the bar at the top. */
   .bubble-set {
     display: flex;
@@ -2033,8 +2046,8 @@ const WARNINGS = {
   }
   .flight-deck.touch .alerts {
     position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
+    left: 8px;
+    right: 8px;
   }
   .alerts p { margin: 0; }
   .warning {
@@ -2246,9 +2259,13 @@ const WARNINGS = {
     --deck-left: max(16px, calc(var(--mc-safe-left) + 6px));
     --deck-right: max(14px, calc(var(--mc-safe-right) + 6px));
     --deck-top: max(12px, calc(var(--mc-safe-top) + 4px));
+    /* Where the strip and what is over it stand (TouchControls.svelte): down to the foot of the screen, clear of the bar a
+       phone is swiped home by only as far as a press needs. */
+    --foot-bottom: max(6px, calc(var(--mc-safe-bottom) - 10px));
   }
   .flight-deck.touch .corner-nw { top: var(--deck-top); left: var(--deck-left); }
-  .flight-deck.touch .corner-sw { top: var(--deck-top); bottom: auto; left: calc(var(--deck-left) + 180px); }
+  /* Beside the speed and the score, or under them (`swUnder`). */
+  .flight-deck.touch .corner-sw { top: calc(var(--deck-top) + var(--sw-down)); bottom: auto; left: calc(var(--deck-left) + var(--sw-along)); }
   /* Beside the top row's buttons, however many there are and however wide the way out is said. */
   .flight-deck.touch .corner-ne, .flight-deck.touch .corner-ne.beside-screen { top: var(--deck-top); right: calc(var(--deck-right) + var(--corner-room)); }
   .flight-deck.touch .corner-se { top: calc(var(--deck-top) + 46px); bottom: auto; right: var(--deck-right); }
@@ -2291,8 +2308,8 @@ const WARNINGS = {
   .flight-deck.touch.sides.fullscreen-able .corner > .licences-link { top: 142px; }
   /* The top row's music button says whether the sound is off. */
   .flight-deck.touch .muted { display: none; }
-  /* Over the strip, opened or not. */
-  .flight-deck.touch .landing { bottom: calc(max(14px, var(--mc-safe-bottom)) + 112px); }
+  /* Over the strip, opened or not, and the bar over that. */
+  .flight-deck.touch .landing { bottom: calc(var(--foot-bottom) + var(--foot-height) + 8px); }
   /* The settings on the left, over the lever, which stays where it is put: the stick is still there to fly by. */
   .flight-deck.touch > :global(section.settings) {
     top: calc(var(--deck-top) + 46px);
@@ -2303,12 +2320,12 @@ const WARNINGS = {
   }
   /* The map from outside: under the readouts on the left, over the lever. */
   .flight-deck.touch > :global(.flight-minimap) {
-    top: calc(var(--deck-top) + 112px);
+    top: calc(var(--deck-top) + var(--maps-down));
     bottom: auto;
     left: var(--deck-left);
   }
   .flight-deck.touch > :global(.flight-horizon) {
-    top: calc(var(--deck-top) + 112px);
+    top: calc(var(--deck-top) + var(--maps-down));
     bottom: auto;
     left: calc(var(--deck-left) + var(--flight-minimap-size) + 8px);
   }
@@ -2317,6 +2334,25 @@ const WARNINGS = {
   .flight-deck.touch .ask button { height: 44px; padding: 0 18px; }
   .flight-deck.touch .leave { height: 36px; }
   .flight-deck.touch .leave.full { width: 36px; }
+
+  /* Held upright a phone has its strip over the thumbs, and the bar with the next storm and the next view between them; a landing is said lower. */
+  @container mc-frame (orientation: portrait) and (max-width: 700px) {
+    .flight-deck.touch { --foot-bottom: calc(max(14px, calc(var(--mc-safe-bottom) + 4px)) + clamp(128px, 39cqh, 188px) + 62px); }
+    /* An alert, or the bar a storm is looked into with, goes before the word about turning the phone: there is room for one of them. */
+    .flight-deck.touch:is(.barred, :has(.alerts > :global(p))) :global(.said.turn) { visibility: hidden; }
+    .flight-deck.touch .landing { bottom: calc(max(14px, var(--mc-safe-bottom)) + 100px); }
+  }
+  /* The bar a storm is looked into with, where there is room for it (`barDown`, `barMiddle`), and under it the alerts and the weather ahead. */
+  .flight-deck.touch :is(.inspect, .popups, .rec) { --bar-top: calc(var(--deck-top) + var(--bar-down)); }
+  .flight-deck.touch > .inspect { left: var(--bar-middle); width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; }
+  /* A tablet held upright: the alerts under the map and the horizon, or the weather ahead, which reach the middle. */
+  @container mc-frame (min-width: 561px) and (max-width: 900px) and (min-height: 521px) {
+    .flight-deck.touch.mapped .alerts { top: calc(var(--deck-top) + var(--maps-down) + var(--flight-minimap-size) + 10px); }
+  }
+  @container mc-frame (min-width: 561px) and (min-height: 521px) {
+    .flight-deck.touch:has(> :global(.flight-profile)) .alerts { top: calc(var(--deck-top) + var(--maps-down) + 94px); }
+  }
+  .flight-deck.touch.barred .alerts { top: calc(var(--bar-top) + var(--bar-height) + 12px); }
 
   /* A phone: less of everything, and only what a flight is flown by. */
   @container mc-frame (max-height: 520px) or (max-width: 560px) {
@@ -2336,7 +2372,7 @@ const WARNINGS = {
     .flight-deck.touch .corner-nw .pair { display: flex; align-items: start; gap: 6px; white-space: nowrap; }
     .flight-deck.touch .corner-nw .best { display: none; }
     /* The heading beside the altitude, which stays where it is however long the score gets. */
-    .flight-deck.touch .corner-sw { left: auto; right: calc(var(--deck-right) + var(--corner-room) + var(--ne-width) + 6px); }
+    .flight-deck.touch .corner-sw { top: var(--deck-top); left: auto; right: calc(var(--deck-right) + var(--corner-room) + var(--ne-width) + 6px); }
     /* With the map up, the heading is a pill on it. */
     .flight-deck.touch.mapped .corner-sw { display: none; }
     .flight-deck.touch > :global(.flight-minimap .heading) { display: flex; }
@@ -2354,20 +2390,20 @@ const WARNINGS = {
        where there are no strips beside the view for them. */
     .flight-deck.touch > :global(.flight-profile) { right: calc(var(--deck-right) + 200px); }
     .flight-deck.touch:not(.sides) > :global(.flight-profile) { right: calc(var(--deck-right) + var(--corner-room)); }
+    .flight-deck.touch .alerts { top: calc(var(--deck-top) + var(--bar-down)); }
     .flight-deck.touch .warning { padding: 5px 12px; font-size: 16px; }
     .flight-deck.touch .landing { padding: 8px 12px 9px; }
     .flight-deck.touch .landing p { gap: 10px; font-size: 12px; }
-    /* Under the top row, which has no room left between its readouts. */
-    .flight-deck.touch :is(.inspect, .popups) { --bar-top: calc(var(--deck-top) + 44px); }
     .flight-deck.touch > .inspect { gap: 6px; padding: 4px 6px; }
     .flight-deck.touch > .inspect :global(.segmented button) { height: 34px; padding: 0 14px; font-size: 14px; }
-    .flight-deck.touch.barred .alerts { top: calc(var(--bar-top) + var(--bar-height) + 10px); }
   }
   /* A small phone on its side: the heading goes under the altitude. */
   @container mc-frame (max-height: 520px) and (max-width: 760px) {
     .flight-deck.touch .corner-nw { max-width: calc(100% - var(--deck-left) - var(--deck-right) - var(--corner-room) - var(--ne-width) - 6px); }
     .flight-deck.touch .corner-sw { top: calc(var(--deck-top) + 33px); right: calc(var(--deck-right) + var(--corner-room)); }
     .flight-deck.touch > :global(.flight-profile) { top: calc(var(--deck-top) + 68px); }
+    .flight-deck.touch > .inspect :global(.segmented button) { padding: 0 9px; font-size: 13px; }
+    .flight-deck.touch .cut-set { gap: 6px; font-size: 13px; }
   }
   /* Held upright, the readouts go under the buttons and the licences under those, and the heading under the altitude. */
   @container mc-frame (max-width: 560px) {
@@ -2378,7 +2414,12 @@ const WARNINGS = {
     /* Under the alerts, the width of the screen. */
     .flight-deck.touch > :global(.flight-profile) { top: calc(var(--deck-top) + 202px); right: var(--deck-right); height: 72px; }
     .flight-deck.touch .alerts { top: calc(var(--deck-top) + 150px); }
-    .flight-deck.touch :is(.inspect, .popups) { --bar-top: calc(var(--deck-top) + 100px); }
+    /* As many ways of looking into a storm as there are fit across it, or go on in a second row. */
+    .flight-deck.touch > .inspect { padding: 4px; }
+    .flight-deck.touch > .inspect > .modes { flex-wrap: wrap; justify-content: center; gap: 4px 6px; }
+    .flight-deck.touch > .inspect :global(button.edge) { margin: 0; }
+    .flight-deck.touch > .inspect :global(.segmented button) { height: 34px; padding: 0 7px; font-size: 13px; }
+    .flight-deck.touch > .inspect .tour { width: 34px; height: 34px; }
     /* No room beside anything: the lower half, and the view over it. */
     .flight-deck.touch > :global(section.settings) {
       top: 50%;
@@ -2388,4 +2429,7 @@ const WARNINGS = {
       max-height: calc(50% - max(10px, var(--mc-safe-bottom)));
     }
   }
+  /* Whatever the size, the weather ahead is under the bar a storm is looked into with, and an alert under both. */
+  .flight-deck.touch.barred > :global(.flight-profile) { top: calc(var(--deck-top) + var(--bar-down) + var(--bar-height) + 12px); }
+  .flight-deck.touch.barred:has(> :global(.flight-profile)) .alerts { top: calc(var(--bar-top) + var(--bar-height) + 106px); }
 </style>
