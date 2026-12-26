@@ -25,13 +25,13 @@
   // which Firefox on a Mac draws a box of hex digits (scripts/tests/emoji.test.ts).
   $: tiles = [
     { layer: "radar", label: `🌧️ ${$_("rain_and_thunderstorms")}` },
-    // The only tile whose map is not the layer it stands for: see MiniMap.
-    { layer: "cells3d", label: `⛰️ ${$_("storm_cells_3d")}`, preview: true },
     // Not a map: the flight through the 3D map's storms, on a page of its own (lib/studio/flightPage.ts).
     { layer: "meteoair", label: `✈️ meteoair`, needs: "cells3d", page: true },
+    { layer: "clouds", label: `☁️ ${$_("clouds")}` },
+    // The only tile whose map is not the layer it stands for: see MiniMap.
+    { layer: "cells3d", label: `⛰️ ${$_("storm_cells_3d")}`, preview: true },
     { layer: "precipTypes", label: `💧 ${$_("precipitation_types")}` },
     { layer: "lightning", label: `⚡️ ${$_("lightning")}` },
-    { layer: "clouds", label: `☁️ ${$_("clouds")}` },
   ].filter((tile) => capabilityEnabled(tile.needs ?? tile.layer)
     // meteoair's tile only where this build offers the flight (features.ts).
     && (tile.layer !== "meteoair" || FEATURES.meteoair));
@@ -43,9 +43,9 @@
 
   // Rain & thunderstorms is what this app is for, so it leads: a wide hero
   // across the top, the rest paired two across beneath it. An odd tile out in
-  // that remainder spans its row rather than leaving a hole: the first of
-  // them, so the 3D map, next in line, sits wide under the hero.
-  $: secondSpans = tiles.length > 1 && (tiles.length - 1) % 2 === 1;
+  // that remainder spans its row rather than leaving a hole: the 3D map, which
+  // with meteoair and the clouds before it has a row of its own.
+  $: oddOut = (tiles.length - 1) % 2 === 1;
 
   const childCanvases = {};
 
@@ -307,7 +307,7 @@
           <div
             class="cell"
             class:hero={index === 0}
-            class:wide={index === 0 || (secondSpans && index === 1)}>
+            class:wide={index === 0 || (oddOut && tile.layer === "cells3d")}>
             <MiniMap
               {layerManager}
               layer={tile.layer}
