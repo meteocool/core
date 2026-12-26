@@ -14,11 +14,10 @@ export const PEEL_MAX_WIDTH = 560;
  *
  * Until it is touched it stands where the style on the map starts it
  * (lib/peel.ts); touched, it is the reader's for the rest of the visit. The
- * track is the palette the clouds are painted in, and says what the thumb
- * means: from the faintest echo the style draws, at the left, to what a full
- * peel leaves of the strongest storm on the map, at the right. So over a
- * line of thunderstorms it runs from blue to red, and over a field of light
- * showers it is one colour from end to end, as there is nothing to peel.
+ * track is the palette the clouds are painted in, all of it from the faintest
+ * echo the style draws: to the right, less is left but the strong. It is the
+ * same whatever the weather. It once ended in the colour of the strongest
+ * storm on the map, and on a quiet day it stopped at green and looked broken.
  *
  * It takes the bottom edge the flat map's tray has, and publishes its height
  * as --mc-peel-h for what stands on that edge above it: the guide's pill and
@@ -42,7 +41,7 @@ export const PEEL_MAX_WIDTH = 560;
  */
 import { onDestroy } from "svelte";
 import { _ } from "svelte-i18n";
-import { cloudStyle, peelLevel, peelManual, peelTop, radarColormap, volumeQuantity } from "../stores";
+import { cloudStyle, peelLevel, peelManual, radarColormap, volumeQuantity } from "../stores";
 import { dbzColour } from "../lib/cellVolume";
 import { STYLE_FIELD } from "../lib/cloudStyle";
 import { VOLUME_QUANTITIES } from "../lib/volumeVelocity";
@@ -61,14 +60,17 @@ export let openFlight: (() => void) | null = null;
 /** Stand at the reader's own place and look at the sky (lib/studio/skywatch); without it, no way to from here. */
 export let openSky: (() => void) | null = null;
 
-/** The reflectivity the track spans: the faintest the style draws to what a full peel leaves of the strongest storm. */
+/** The reflectivity the track spans: the faintest the style draws to the strongest the palettes tell apart. */
 $: trackMin = STYLE_FIELD[$cloudStyle].floor;
-$: trackMax = Math.max($peelTop ?? trackMin, trackMin);
+const TRACK_MAX = 65;
+/** Colours along the track, close enough for the palettes' narrow bands. */
+const TRACK_STOPS = 24;
 
 $: track = `linear-gradient(to right, ${
-  Array.from({ length: 10 }, (_unused, i) => {
-    const [r, g, b] = dbzColour(trackMin + ((trackMax - trackMin) * i) / 9, $radarColormap);
-    return `rgb(${r}, ${g}, ${b}) ${(i / 9) * 100}%`;
+  Array.from({ length: TRACK_STOPS }, (_unused, i) => {
+    const along = i / (TRACK_STOPS - 1);
+    const [r, g, b] = dbzColour(trackMin + (TRACK_MAX - trackMin) * along, $radarColormap);
+    return `rgb(${r}, ${g}, ${b}) ${along * 100}%`;
   }).join(", ")
 })`;
 

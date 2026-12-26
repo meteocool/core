@@ -2479,12 +2479,6 @@ export function makeCloudsLayer(
   id: string,
   MercatorCoordinate: typeof import("maplibre-gl").MercatorCoordinate,
   initialColormap: string,
-  /**
-   * Told what a full peel leaves of the strongest storm held, in dBZ, each
-   * time the storms change; null with none that peels. What the far end of
-   * a peel slider stands for.
-   */
-  onPeelTop: (dbz: number | null) => void = () => {},
   initialStyle: CloudStyle = "cloud",
 ): CloudsLayer {
   let gl: WebGL2RenderingContext | null = null;
@@ -3645,8 +3639,6 @@ export function makeCloudsLayer(
       ]));
       const floors = peelFloors([...clouds].map(([key, cloud]) => [key, { ...cloud, system: storms.get(key)! }]));
       for (const [key, floor] of floors) clouds.get(key)!.peelFloor = floor;
-      const peeling = [...clouds.values()].filter((cloud) => cloud.peels);
-      onPeelTop(peeling.length ? Math.max(...peeling.map((cloud) => cloud.peelFloor)) : null);
     },
 
     setCut(key, headingDeg, at = null, halfKm = null) {

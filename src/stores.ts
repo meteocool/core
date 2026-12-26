@@ -334,12 +334,6 @@ export const fullResolution3d = writable<boolean>(false);
 export const peelLevel = writable<number>(defaultPeel(DEFAULT_CLOUD_STYLE));
 export const peelManual = writable<boolean>(false);
 /**
- * What a full peel leaves of the strongest storm on the 3D map, in dBZ, as
- * the clouds' layer reports it; null before there is one. What the far end
- * of the peel slider's track is drawn in.
- */
-export const peelTop = writable<number | null>(null);
-/**
  * How the 3D map draws its storms: a lit cloud, unlit light, or nested
  * shells (lib/cloudStyle.ts). Mirrors the `layer3dStyle` setting.
  */

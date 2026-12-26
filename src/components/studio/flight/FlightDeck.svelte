@@ -1091,7 +1091,7 @@ const WARNINGS = {
         </div>
       {/if}
       {#if status.peel}
-        <!-- As the 3D map's own peel (PeelSlider.svelte): the track is the palette, from the faintest echo drawn to the storm's core. -->
+        <!-- As the 3D map's own peel (PeelSlider.svelte), but for one storm: the track is the palette, from the faintest echo drawn to the storm's core. -->
         <label class="peel-set" title={$_("studio.flight.inspect.peel_title")}>
           <span>{$_("studio.flight.inspect.peel_level")}</span>
           <input type="range" min="0" max="1" step="0.01" tabindex="-1" value={status.peel.level}

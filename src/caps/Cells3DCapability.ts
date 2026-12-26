@@ -62,7 +62,7 @@ import { dbzStops, RING_ALPHAS } from "../lib/cellVolume";
 import { fetchCellTrack, fetchCurrentCells, fetchCurrentVolumes, quietly } from "../api";
 import {
   archiveStep, capDescription, cells3dFailed, cells3dLoading, cells3dVisible, cloudStyle, cloudsTime, colorSchemeDark, cutRotationDeg,
-  cutSweepDeg, mapView, peelLevel, peelManual, peelTop, radarColormap, selectedCell, selectedStorm, sharedActiveCap,
+  cutSweepDeg, mapView, peelLevel, peelManual, radarColormap, selectedCell, selectedStorm, sharedActiveCap,
   stormDetails, showForecastPlaybutton, smallScreen, srvMotionInUse, terrain3dVisible, fullResolution3d, mapBaseLayer,
   volumeQuantity,
 } from "../stores";
@@ -2875,7 +2875,7 @@ export default class Cells3DCapability extends Capability {
   private ensureVolumes(gl: GlMap): void {
     if (this.cloudsLayer || !this.maplibre) return;
     const layer = makeCloudsLayer(
-      VOLUME_LAYER, this.maplibre.MercatorCoordinate, this.colormap, (dbz) => peelTop.set(dbz), get(cloudStyle),
+      VOLUME_LAYER, this.maplibre.MercatorCoordinate, this.colormap, get(cloudStyle),
     );
     layer.setPeel(get(peelLevel), get(peelManual));
     // A flight under way has its own sky, and a layer made anew in it (a style change) is to have it too.
