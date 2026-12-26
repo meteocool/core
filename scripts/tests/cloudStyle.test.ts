@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  CLOUD_STYLES, cloudStyleOf, DEFAULT_CLOUD_STYLE, HULL_TINT, hullTint, isMapStyle, MAP_STYLES, mapStyleOf, shellLevels,
+  CLOUD_STYLES, cloudStyleOf, DEFAULT_CLOUD_STYLE, defaultStyleOf, HULL_TINT, hullTint, isMapStyle, MAP_STYLES, mapStyleOf, shellLevels,
   STYLE_FIELD,
 } from "../../src/lib/cloudStyle";
 
@@ -47,4 +47,11 @@ test("a tinted hull stays white over weak echo and never takes the whole palette
   assert.ok(HULL_TINT.strength < 1);
   const middle = hullTint((HULL_TINT.from + HULL_TINT.full) / 2);
   assert.ok(middle > 0 && middle < HULL_TINT.strength);
+});
+
+test("a build picks the default style among the map's own; without a say, or with one the map lacks, it is the cloud", () => {
+  assert.equal(defaultStyleOf("points"), "points");
+  assert.equal(defaultStyleOf(undefined), "cloud");
+  assert.equal(defaultStyleOf("shells"), "cloud");
+  assert.equal(defaultStyleOf("plasma"), "cloud");
 });

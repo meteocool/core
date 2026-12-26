@@ -34,13 +34,16 @@
 export const CLOUD_STYLES = ["cloud", "glow", "shells", "sky", "tinted", "points"] as const;
 export type CloudStyle = typeof CLOUD_STYLES[number];
 
-export const DEFAULT_CLOUD_STYLE: CloudStyle = "cloud";
-
 /**
  * The styles the 3D map offers outside Studio, in the order its menus list
  * them: every one but `shells`, which says nothing until it is cut.
  */
 export const MAP_STYLES: readonly CloudStyle[] = ["cloud", "sky", "tinted", "glow", "points"];
+
+/** The default a build asks for (`VITE_DEFAULT_CLOUD_STYLE`, set in .env.next alone), where the map offers it; else the lit cloud. */
+export function defaultStyleOf(asked: string | undefined): CloudStyle {
+  return isMapStyle(asked) ? asked : "cloud";
+}
 
 /** The style a Studio scene or a link names; the default for anything else. */
 export function cloudStyleOf(value: unknown): CloudStyle {
@@ -49,6 +52,9 @@ export function cloudStyleOf(value: unknown): CloudStyle {
 
 /** Whether the map offers this style outside Studio. */
 export const isMapStyle = (value: unknown): value is CloudStyle => (MAP_STYLES as readonly unknown[]).includes(value);
+
+/** The style of a map whose reader has not chosen one. */
+export const DEFAULT_CLOUD_STYLE: CloudStyle = defaultStyleOf(import.meta.env.VITE_DEFAULT_CLOUD_STYLE);
 
 /**
  * The style the map draws for a stored setting or a link outside Studio: the

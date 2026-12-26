@@ -18,4 +18,6 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_TILT_TOUR?: string;
   readonly VITE_FEATURE_STORM_SCALE?: string;
   readonly VITE_FEATURE_OUTFLOW_VIEW?: string;
+  // Set in .env.next alone; see src/lib/cloudStyle.ts.
+  readonly VITE_DEFAULT_CLOUD_STYLE?: string;
 }
