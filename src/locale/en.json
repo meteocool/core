@@ -622,6 +622,15 @@
         "top_hidden": "Top hidden by the veil above",
         "measured": "Kind from satellite measurements; name estimated",
         "estimated": "Estimated from the shape of the cloud tops",
+        "classified": "Named from the satellite's own cloud classes",
+        "hidden": "Guessed from the clouds around it",
+        "certainty": {
+          "title": "Certainty",
+          "guess": "Guess",
+          "estimated": "Estimated",
+          "likely": "Likely",
+          "measured": "Measured"
+        },
         "seen": "Seen by {satellite} at {time} UTC",
         "mark_title": "What this cloud is, and which satellite saw it"
       },

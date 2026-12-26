@@ -430,6 +430,15 @@
       "top_hidden": "Toppen er skjult av sløret over",
       "measured": "Typen er fra satellittmålinger, navnet er anslått",
       "estimated": "Anslått ut fra formen på skytoppene",
+      "classified": "Navnet følger skytypen satellitten fant",
+      "hidden": "Gjettet ut fra skyene rundt",
+      "certainty": {
+        "title": "Pålitelighet",
+        "guess": "Gjetning",
+        "estimated": "Anslått",
+        "likely": "Sannsynlig",
+        "measured": "Målt"
+      },
       "seen": "Sett av {satellite} kl. {time} UTC",
       "mark_title": "Hva slags sky dette er, og hvilken satellitt som så den"
     },

@@ -430,6 +430,15 @@
       "top_hidden": "Slæðan fyrir ofan hylur toppinn",
       "measured": "Tegund samkvæmt gervitunglamælingum; heitið er áætlað",
       "estimated": "Áætlað út frá lögun skýjatoppanna",
+      "classified": "Heiti eftir skýjategundinni sem gervitunglið greindi",
+      "hidden": "Ágiskun út frá skýjunum í kring",
+      "certainty": {
+        "title": "Vissa",
+        "guess": "Ágiskun",
+        "estimated": "Áætlað",
+        "likely": "Líklegt",
+        "measured": "Mælt"
+      },
       "seen": "{satellite} sá það kl. {time} UTC",
       "mark_title": "Hvaða ský þetta er og hvaða gervitungl sá það"
     },

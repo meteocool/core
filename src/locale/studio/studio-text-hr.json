@@ -430,6 +430,15 @@
       "top_hidden": "Vrh skriva veo iznad njega",
       "measured": "Vrsta iz satelitskih mjerenja; naziv procijenjen",
       "estimated": "Procijenjeno iz oblika vrhova oblaka",
+      "classified": "Naziv prema vrsti oblaka koju je odredio satelit",
+      "hidden": "Pretpostavljeno prema okolnim oblacima",
+      "certainty": {
+        "title": "Pouzdanost",
+        "guess": "Gruba procjena",
+        "estimated": "Procijenjeno",
+        "likely": "Vjerojatno",
+        "measured": "Izmjereno"
+      },
       "seen": "Snimio {satellite} u {time} UTC",
       "mark_title": "Koji je ovo oblak i koji ga je satelit vidio"
     },

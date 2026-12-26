@@ -6,7 +6,8 @@
  * range chosen. Heading up, the way the navigation display in the cockpit
  * is, so what is ahead of the aircraft is up; or north up, with the aircraft
  * turning on it. On it, the radar's own picture as the map drapes it on the
- * ground, in the same tiles; the airports; the storms the view marks; the one flown at,
+ * ground, in the same tiles; under it the water, its shores and the borders
+ * (minimapGround.ts); the airports; the storms the view marks; the one flown at,
  * and the line to it; lightning; and the way the aircraft has come.
  *
  * Flat, as the 3D map is flat (`flatOffset`): what is on the ground there is
@@ -95,9 +96,9 @@ const worldM = (chart: Chart) => 2 * Math.PI * EARTH_RADIUS_M * Math.cos(chart.l
  * `ratio` screen pixels to a CSS one: finer would be fetched to be thrown
  * away, coarser would show its squares.
  */
-export function tileZoom(chart: Chart, ratio = 1): number {
+export function tileZoom(chart: Chart, ratio = 1, [least, most]: readonly [number, number] = TILE_ZOOMS): number {
   const zoom = Math.round(Math.log2((worldM(chart) * perMetre(chart) * ratio) / TILE_PX));
-  return Math.min(Math.max(zoom, TILE_ZOOMS[0]), TILE_ZOOMS[1]);
+  return Math.min(Math.max(zoom, least), most);
 }
 
 /** A place as a tile's column and row at a zoom, with the fraction of the way across it. */
@@ -246,6 +247,8 @@ export interface ChartStrike {
 
 /** What is drawn on the map. */
 export interface ChartContent<Picture = CanvasImageSource> {
+  /** The ground's picture under it, as tiles; none where not said. */
+  ground?: Array<{ picture: Picture; tile: Tile }>;
   /** The radar's picture, as tiles, the lowest first. */
   radar: Array<{ picture: Picture; tile: Tile }>;
   /** The listed storms, painted as the navigation display paints them where there is no radar picture to draw; null where there is. */
@@ -367,15 +370,17 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
   context.arc(0, 0, radius - 1, 0, 2 * Math.PI);
   context.clip();
 
-  // The radar, turned with the map: north up in its own frame.
+  // The ground and the radar over it, turned with the map: north up in their own frame.
   context.save();
   context.rotate(-up);
-  context.globalAlpha = 0.88;
-  for (const { picture, tile } of content.radar) {
+  const lay = ({ picture, tile }: ChartContent["radar"][number]) => {
     const box = tileBox(chart, tile);
     // A hair over its side: no seam between tiles.
     context.drawImage(picture, box.x, box.y, box.side + 0.5, box.side + 0.5);
-  }
+  };
+  content.ground?.forEach(lay);
+  context.globalAlpha = 0.88;
+  content.radar.forEach(lay);
   for (const storm of content.storms ? stormPicture(content.storms) : []) {
     const colour = radarColour(storm.peakDbz ?? 0);
     if (!colour) continue;

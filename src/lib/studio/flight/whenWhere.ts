@@ -2,6 +2,13 @@
  * When and over what a flight is flown, as its deck says it
  * (components/studio/flight/FlightWhenWhere.svelte).
  */
+import { sunAt } from "./sun";
+
+/** The sun's height at sunset, degrees: its upper edge on the horizon, the air's bending of its light counted in. */
+const SUNSET = -0.833;
+
+/** Whether the sun is down over a place at `ms` since the epoch: when a flight without the real night (night.ts) is lit as it was not. */
+export const sunDown = (lon: number, lat: number, ms: number): boolean => sunAt(lon, lat, ms).elevation < SUNSET;
 
 /** A newest scan older than this, seconds, is not live: the volumes trail the radar by a few minutes of every five. */
 const LIVE_S = 20 * 60;

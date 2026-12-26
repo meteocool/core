@@ -77,6 +77,28 @@ export function cloudSort(topM: number, [heaped, covers]: readonly [number, numb
   return covers < 0.74 ? "cumulus" : "stratocumulus";
 }
 
+/** The sort a class all but names by itself: the others' leave it to the tops' shape. */
+const NAMED_BY_CLASS: Readonly<Partial<Record<CloudClass, CloudSort>>> = {
+  very_high: "anvil", thin_veil: "cirrus", thick_veil: "cirrostratus", fractional: "cumulus",
+};
+
+/**
+ * How sure the name a card gives a cloud is, the surest last:
+ * - `guess`: nothing of the cloud itself says it. It is under a veil that hides it, it has no class, or its class is another
+ *   kind of cloud than its top makes it.
+ * - `estimated`: its height and its kind were measured, and the name is made out from the shape of the tops.
+ * - `likely`: its class is one that all but names it.
+ * - `measured`: the name is the class's own.
+ */
+export const CLOUD_CERTAINTIES = ["guess", "estimated", "likely", "measured"] as const;
+export type CloudCertainty = (typeof CLOUD_CERTAINTIES)[number];
+export function cloudCertainty({ type, sort, topM }: PickedCloud): CloudCertainty {
+  if (type !== null && (isHaze(sort) || sort === null)) return "measured";
+  if (type === null || topM === null) return "guess";
+  if (NAMED_BY_CLASS[type] === sort) return "likely";
+  return type === "high" || type === "very_high" ? "guess" : "estimated";
+}
+
 /** What the deck has at a place, `u` and `v` across and down it, 0 to 1, at a height; null where it has no cloud. */
 export function cloudOf(deck: CloudDeck, u: number, v: number, altitude: number): PickedCloud | null {
   const texel = (size: number) => Math.min(Math.floor(v * size), size - 1) * size + Math.min(Math.floor(u * size), size - 1);

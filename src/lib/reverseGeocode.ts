@@ -245,6 +245,23 @@ export function nearPlace(
   });
 }
 
+/**
+ * The settlement and its country, "Munich, Germany", for a flight that
+ * crosses borders. One of them alone where that is all there is.
+ */
+export function placeInCountry(
+  lat: number,
+  lon: number,
+  language = "en",
+  channel = "place",
+): Promise<string | null> {
+  return lookUp(lat, lon, language, "in-country", NOMINATIM_ZOOM.local, channel, (place) => {
+    const name = pickLabel(place, "local");
+    const country = place.countryName?.trim();
+    return name && country && country !== name ? `${name}, ${country}` : name;
+  });
+}
+
 /** Where a storm is: the settlement under its peak, and the county and state it is in. */
 export interface StormPlace {
   name: string;

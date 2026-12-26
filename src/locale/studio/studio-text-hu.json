@@ -430,6 +430,15 @@
       "top_hidden": "A tetejét eltakarja a felette lévő fátyolfelhő",
       "measured": "Fajta műholdas mérésből; a név becsült",
       "estimated": "A felhőtetők alakjából becsülve",
+      "classified": "Név a műhold által meghatározott felhőfajta alapján",
+      "hidden": "A környező felhők alapján feltételezve",
+      "certainty": {
+        "title": "Megbízhatóság",
+        "guess": "Feltevés",
+        "estimated": "Becsült",
+        "likely": "Valószínű",
+        "measured": "Mért"
+      },
       "seen": "Látta: {satellite}, {time} UTC",
       "mark_title": "Milyen felhő ez, és melyik műhold látta"
     },

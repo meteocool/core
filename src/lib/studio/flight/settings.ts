@@ -210,8 +210,20 @@ export const flightSettings = writable<FlightSettings>(stored());
 
 /** Change one setting, and keep it for the next flight. */
 export function setFlightSetting<Name extends keyof FlightSettings>(name: Name, value: FlightSettings[Name]): void {
+  change({ [name]: value });
+}
+
+/** Whether the flight's nights are dark: the real sun, and let set. */
+export const nightShown = (settings: Pick<FlightSettings, "realSun" | "realNight">): boolean => settings.realSun && settings.realNight;
+
+/** The real night on or off, in one go: on, with the real sun it is nothing without; off, that sun stays. */
+export function setRealNight(on: boolean): void {
+  change(on ? { realSun: true, realNight: true } : { realNight: false });
+}
+
+function change(changed: Partial<FlightSettings>): void {
   flightSettings.update((settings) => {
-    const next = { ...settings, [name]: value };
+    const next = { ...settings, ...changed };
     try {
       localStorage.setItem(SETTINGS_KEY, keptSettings(next));
     } catch {

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { geocodingUrl } from "../../src/urls";
-import { asFoundPlaces, reverseGeocode, searchPlaces, stormPlace } from "../../src/lib/reverseGeocode";
+import { asFoundPlaces, placeInCountry, reverseGeocode, searchPlaces, stormPlace } from "../../src/lib/reverseGeocode";
 
 /** Answers every request with `answer`, and remembers where each one went. */
 function geocoder(answer: () => Response) {
@@ -47,6 +47,18 @@ test("a geocoder that fails is asked again next time, not remembered as a miss",
     status = 200;
     assert.equal(await reverseGeocode(47.88, 11.7, "en", "local", "test-fail"), "Holzkirchen");
     assert.equal(server.calls.length, 2);
+  } finally {
+    server.restore();
+  }
+});
+
+test("a flight's place has its country with it, or is the country alone", async () => {
+  const answers = [{ town: "Holzkirchen", state: "Bavaria", country: "Germany" }, { country: "Austria" }, { village: "Nowhere" }];
+  const server = geocoder(() => json({ address: answers.shift() }));
+  try {
+    assert.equal(await placeInCountry(47.88, 11.71, "en", "test-country"), "Holzkirchen, Germany");
+    assert.equal(await placeInCountry(47.2, 12.71, "en", "test-country"), "Austria");
+    assert.equal(await placeInCountry(47.3, 12.71, "en", "test-country"), "Nowhere");
   } finally {
     server.restore();
   }

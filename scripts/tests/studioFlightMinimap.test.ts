@@ -4,6 +4,7 @@ import { destination } from "../../src/lib/studio/flight/geo.ts";
 import {
   drawChart, othersBeyond, place, placeAt, RANGES_NM, ringsOf, shiftSince, tileBox, TileStore, tilesOver, tileUrl, tileZoom, upOf, withinRim,
 } from "../../src/components/studio/flight/minimap.ts";
+import { drawGround, GROUND_ZOOMS, groundLook } from "../../src/components/studio/flight/minimapGround.ts";
 import type { Chart, Tile } from "../../src/components/studio/flight/minimap.ts";
 
 const NM = 1852;
@@ -217,4 +218,39 @@ test("other aircraft beyond the rim are held on it, the nearest first, however f
   near(beyond[1].x, 93, 0.5);
   near(beyond[1].nm, 300, 12);
   assert.equal(othersBeyond(map, Array.from({ length: 30 }, (_, i) => other(i * 12, 100 + i, `D-${i}`)), 7, 12).length, 12);
+});
+
+test("the ground is the water with its shores, the rivers and the borders, and nothing else of a tile", () => {
+  assert.ok(groundLook("water", "ocean", "Polygon")?.fill);
+  assert.equal(groundLook("water", "river", "LineString")?.fill, undefined);
+  assert.equal(groundLook("water", "canal", "LineString"), null);
+  assert.equal(groundLook("water", "sea", "Point"), null);
+  assert.ok(groundLook("boundaries", "country", "MultiLineString"));
+  assert.equal(groundLook("boundaries", "county", "MultiLineString"), null);
+  assert.equal(groundLook("earth", "earth", "Polygon"), null);
+
+  const calls: Array<[string, ...unknown[]]> = [];
+  const context = new Proxy({}, {
+    get: (_target, name: string) => (...args: unknown[]) => { calls.push([name, ...args]); },
+    set: () => true,
+  }) as unknown as CanvasRenderingContext2D;
+  const feature = (tags: Record<string, unknown>, type: string, flat: number[], ends: number[]) => ({
+    get: (key: string) => tags[key], getType: () => type, getFlatCoordinates: () => flat, getEnds: () => ends,
+  });
+  drawGround(context, [
+    feature({ layer: "boundaries", kind: "country" }, "LineString", [0, 0, 4096, 4096], [4]),
+    // A lake with an island: two rings, one path.
+    feature({ layer: "water", kind: "lake" }, "Polygon", [0, 0, 2048, 0, 2048, 2048, 512, 512, 1024, 512, 1024, 1024], [6, 12]),
+    feature({ layer: "water", kind: "lake", min_zoom: 9 }, "Polygon", [0, 0, 1, 0, 1, 1], [6]),
+  ] as unknown as Parameters<typeof drawGround>[1], 7, 512);
+  // The water first; the lake that is not wanted yet left out.
+  assert.deepEqual(calls.filter(([name]) => name === "moveTo"), [["moveTo", 0, 0], ["moveTo", 64, 64], ["moveTo", 0, 0]]);
+  assert.deepEqual(calls.filter(([name]) => name === "fill"), [["fill", "evenodd"]]);
+  assert.equal(calls.filter(([name]) => name === "stroke").length, 2);
+});
+
+test("the ground's tiles go finer than the radar's, and no finer than theirs", () => {
+  const map = chart({ rangeNm: 10 });
+  assert.equal(tileZoom(map, 2), 8);
+  assert.equal(tileZoom(map, 2, GROUND_ZOOMS), 9);
 });

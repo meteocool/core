@@ -430,6 +430,15 @@
       "top_hidden": "Obergrenze vom Schleier darüber verdeckt",
       "measured": "Art aus Satellitenmessungen, Name geschätzt",
       "estimated": "Aus der Form der Wolkenoberseiten geschätzt",
+      "classified": "Benannt nach der Wolkenart, die der Satellit bestimmt hat",
+      "hidden": "Aus den Wolken ringsum geschlossen",
+      "certainty": {
+        "title": "Zuverlässigkeit",
+        "guess": "Vermutet",
+        "estimated": "Geschätzt",
+        "likely": "Wahrscheinlich",
+        "measured": "Gemessen"
+      },
       "seen": "Gesehen von {satellite} um {time} UTC",
       "mark_title": "Was für eine Wolke das ist und welcher Satellit sie gesehen hat"
     },

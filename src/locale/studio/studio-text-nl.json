@@ -430,6 +430,15 @@
       "top_hidden": "Top verborgen achter de sluier erboven",
       "measured": "Soort uit satellietmetingen; naam geschat",
       "estimated": "Geschat uit de vorm van de wolkentoppen",
+      "classified": "Naam volgens het wolkentype dat de satelliet bepaalde",
+      "hidden": "Afgeleid uit de wolken eromheen",
+      "certainty": {
+        "title": "Betrouwbaarheid",
+        "guess": "Gok",
+        "estimated": "Geschat",
+        "likely": "Waarschijnlijk",
+        "measured": "Gemeten"
+      },
       "seen": "Gezien door {satellite} om {time} UTC",
       "mark_title": "Wat voor wolk dit is, en welke satelliet hem zag"
     },

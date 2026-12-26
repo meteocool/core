@@ -430,6 +430,15 @@
       "top_hidden": "Yläraja on yllä olevan harson peitossa",
       "measured": "Tyyppi satelliittimittauksista; nimi arvioitu",
       "estimated": "Arvioitu pilvien ylärajan muodosta",
+      "classified": "Nimi satelliitin määrittämän pilvityypin mukaan",
+      "hidden": "Arvattu ympäröivien pilvien perusteella",
+      "certainty": {
+        "title": "Varmuus",
+        "guess": "Arvaus",
+        "estimated": "Arvioitu",
+        "likely": "Todennäköinen",
+        "measured": "Mitattu"
+      },
       "seen": "Havainnut {satellite} klo {time} UTC",
       "mark_title": "Mikä pilvi tämä on ja mikä satelliitti sen näki"
     },

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { DEFAULT_SETTINGS, fovOf, framesMost, keptSettings, readSettings } from "../../src/lib/studio/flight/settings.ts";
+import { get } from "svelte/store";
+import {
+  DEFAULT_SETTINGS, flightSettings, fovOf, framesMost, keptSettings, nightShown, readSettings, setRealNight,
+} from "../../src/lib/studio/flight/settings.ts";
 import { AURORA_OFFERED } from "../../src/lib/studio/flight/aurora.ts";
 import { REAL_WIND_OFFERED } from "../../src/lib/studio/flight/wind.ts";
 
@@ -171,4 +174,15 @@ test("while the aurora is not on offer it has no switch, and no picture asks for
   const read = (path: string) => readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
   assert.ok(!read("components/studio/flight/FlightSettings.svelte").includes("name: \"aurora\""));
   assert.match(read("layers/nightPass.ts"), /if \(AURORA_OFFERED && get\(flightSettings\)\.aurora\) drawAurora\(/);
+});
+
+test("the real night brings the real sun with it, and leaves it there", () => {
+  flightSettings.set({ ...DEFAULT_SETTINGS, realSun: false, realNight: true });
+  // Nothing without the real sun, so it does not count as on.
+  assert.equal(nightShown(get(flightSettings)), false);
+  setRealNight(true);
+  assert.equal(nightShown(get(flightSettings)), true);
+  setRealNight(false);
+  assert.deepEqual([get(flightSettings).realSun, get(flightSettings).realNight], [true, false]);
+  flightSettings.set({ ...DEFAULT_SETTINGS });
 });

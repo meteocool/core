@@ -430,6 +430,15 @@
       "top_hidden": "Vârf ascuns de vălul de deasupra",
       "measured": "Tip din măsurători de satelit; nume estimat",
       "estimated": "Estimat după forma vârfurilor norilor",
+      "classified": "Nume după tipul de nor determinat de satelit",
+      "hidden": "Dedus din norii din jur",
+      "certainty": {
+        "title": "Certitudine",
+        "guess": "Presupunere",
+        "estimated": "Estimat",
+        "likely": "Probabil",
+        "measured": "Măsurat"
+      },
       "seen": "Văzut de {satellite} la {time} UTC",
       "mark_title": "Ce nor este acesta și ce satelit l-a văzut"
     },

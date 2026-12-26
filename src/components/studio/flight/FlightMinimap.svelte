@@ -14,7 +14,8 @@ let chosenHeadingUp = true;
  * The radar on it is the picture the map drapes on the ground, in the same
  * tiles (layers/maskedTiles.ts), a handful at a time and kept while they
  * are under the aircraft; where there is none to draw, the listed storms as
- * the navigation display paints them.
+ * the navigation display paints them. Under it the shores and the borders,
+ * so that a map with no rain on it still says where it is.
  *
  * Drawn when the flight deck says a frame has come (`draw`), and then only
  * if the picture has moved by enough to see, or something on it changed.
@@ -32,6 +33,7 @@ import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
 import { prepare } from "./instruments";
 import { drawChart, RANGES_NM, shiftSince, TileStore, tilesOver, tileUrl, tileZoom } from "./minimap";
 import type { Chart, ChartContent, ChartStrike, Tile } from "./minimap";
+import { freeGroundTile, GROUND_TILES, GROUND_ZOOMS, loadGroundTile } from "./minimapGround";
 import type { TrafficShared } from "../../../lib/studio/flight/airspace/shared";
 
 export let pilot: Pilot;
@@ -71,14 +73,15 @@ let strikes: Array<{ lon: number; lat: number; born: number; ground: boolean; ke
 let cores: StormMark[] = [];
 let templates: string[] = [];
 let slowAt = -Infinity;
-/** The radar last drawn whole: shown until a newer frame's tiles, or another zoom's, have all come. */
-let whole: { templates: string[]; zoom: number } | null = null;
 
 const tiles = new TileStore<ImageBitmap>(
   (url) => loadMaskedTile(url).then(({ data }) => data),
   (picture) => picture.close(),
   () => redrawSoon(),
 );
+/** The water, its shores and the borders, under the radar (minimapGround.ts). */
+const ground = new TileStore<HTMLCanvasElement>(loadGroundTile, freeGroundTile, () => redrawSoon());
+const groundTemplates = [GROUND_TILES];
 
 /** Draw again on the next frame of the page's, whether or not the flight has one coming: a paused flight has none. */
 function redrawSoon(): void {
@@ -90,35 +93,43 @@ function redrawSoon(): void {
   });
 }
 
-/** The addresses last asked for, and what they were worked out from: the same tiles are under the aircraft for minutes. */
-let wanted: { from: string[]; key: string; urls: Array<{ url: string; tile: Tile }> } | null = null;
-
-/** The radar's tiles over the map: the newest frame's once all of them are here, and until then the ones last drawn. */
-function radarOver(chart: Chart, ratio: number, now: number): ChartContent["radar"] {
-  const zoom = tileZoom(chart, ratio);
-  const addresses = (from: string[], at: number) => {
-    const over = tilesOver(chart, at);
-    return from.flatMap((template) => over.map((tile) => ({ url: tileUrl(template, tile), tile })));
-  };
-  const gather = (urls: Array<{ url: string; tile: Tile }>, ask: boolean) => {
-    let complete = true;
-    const pictures: ChartContent["radar"] = [];
-    for (const { url, tile } of urls) {
-      const picture = ask ? tiles.get(url, now) : tiles.peek(url, now);
-      if (picture === undefined) complete = false;
-      else if (picture) pictures.push({ picture, tile });
+/**
+ * A picture of the map laid from tiles: the newest addresses' once all of
+ * them are here, and until then the ones last drawn whole.
+ */
+function layered<Picture extends CanvasImageSource>(store: TileStore<Picture>, zooms?: [number, number]) {
+  /** The addresses last asked for, and what they were worked out from: the same tiles are under the aircraft for minutes. */
+  let wanted: { from: string[]; key: string; urls: Array<{ url: string; tile: Tile }> } | null = null;
+  /** What was last drawn whole: shown until a newer frame's tiles, or another zoom's, have all come. */
+  let whole: { templates: string[]; zoom: number } | null = null;
+  return (chart: Chart, from: string[], ratio: number, now: number): ChartContent["radar"] => {
+    const zoom = tileZoom(chart, ratio, zooms);
+    const addresses = (templates: string[], at: number) => {
+      const over = tilesOver(chart, at);
+      return templates.flatMap((template) => over.map((tile) => ({ url: tileUrl(template, tile), tile })));
+    };
+    const gather = (urls: Array<{ url: string; tile: Tile }>, ask: boolean) => {
+      let complete = true;
+      const pictures: ChartContent["radar"] = [];
+      for (const { url, tile } of urls) {
+        const picture = ask ? store.get(url, now) : store.peek(url, now);
+        if (picture === undefined) complete = false;
+        else if (picture) pictures.push({ picture, tile });
+      }
+      return { pictures, complete };
+    };
+    const key = tilesOver(chart, zoom).join(" ");
+    if (!wanted || wanted.from !== from || wanted.key !== key) wanted = { from, key, urls: addresses(from, zoom) };
+    const newest = gather(wanted.urls, true);
+    if (newest.complete || !whole) {
+      if (newest.complete) whole = { templates: from, zoom };
+      return newest.pictures;
     }
-    return { pictures, complete };
+    return gather(addresses(whole.templates, whole.zoom), false).pictures;
   };
-  const key = tilesOver(chart, zoom).join(" ");
-  if (!wanted || wanted.from !== templates || wanted.key !== key) wanted = { from: templates, key, urls: addresses(templates, zoom) };
-  const newest = gather(wanted.urls, true);
-  if (newest.complete || !whole) {
-    if (newest.complete) whole = { templates, zoom };
-    return newest.pictures;
-  }
-  return gather(addresses(whole.templates, whole.zoom), false).pictures;
 }
+const radarOver = layered(tiles);
+const groundOver = layered(ground, GROUND_ZOOMS);
 
 /** What need not be looked at every frame. */
 function slow(telemetry: Telemetry, now: number): void {
@@ -171,10 +182,11 @@ export function draw(telemetry: Telemetry): void {
   if (!stale && now - drawnAt < (traffic?.traffic.list.length ? TRAFFIC_REDRAW_MS : REDRAW_MS) && shiftSince(chart, drawn) * ratio < REDRAW_PX) return;
   const context = prepare(canvas, size, size);
   if (!context) return;
-  const radar = radarOver(chart, ratio, now);
+  const radar = radarOver(chart, templates, ratio, now);
   const { time } = telemetry;
   const inspected = telemetry.marks.find((seen) => seen.inspected)?.mark ?? null;
   const charted = drawChart(context, chart, {
+    ground: groundOver(chart, groundTemplates, ratio, now),
     radar,
     storms: templates.length ? null : telemetry.storms,
     cores,
@@ -228,6 +240,7 @@ onDestroy(() => {
   resize?.disconnect();
   if (again !== null) cancelAnimationFrame(again);
   tiles.dispose();
+  ground.dispose();
 });
 </script>
 

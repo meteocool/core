@@ -430,6 +430,15 @@
       "top_hidden": "Toppen döljs av slöjan ovanför",
       "measured": "Typen kommer från satellitmätningar, namnet är uppskattat",
       "estimated": "Uppskattat utifrån molntopparnas form",
+      "classified": "Namn efter den molntyp som satelliten bestämde",
+      "hidden": "Gissat utifrån molnen runt omkring",
+      "certainty": {
+        "title": "Tillförlitlighet",
+        "guess": "Gissning",
+        "estimated": "Uppskattat",
+        "likely": "Troligt",
+        "measured": "Uppmätt"
+      },
       "seen": "Sett av {satellite} kl. {time} UTC",
       "mark_title": "Vad det här är för moln, och vilken satellit som såg det"
     },

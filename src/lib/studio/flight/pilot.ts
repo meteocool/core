@@ -2130,8 +2130,9 @@ export class Pilot {
     return levelFlight(lon, lat, altitude, heading, this.tas, { gear: this.gearAtStart }, this.craft.airframe);
   }
 
-  /** Back to the start of the approach, through black. */
+  /** Back to the start of the approach, through black; one on its way to black goes on, to wherever that start is by then. */
   private cut(): void {
+    if (this.fading && !this.fading.moved) return;
     this.fading = { at: 0, moved: false };
   }
 

@@ -3,7 +3,7 @@ import test from "node:test";
 import en from "../../src/locale/en.json";
 import { DECK_STEP_M, deckBlock, deckBounds, deckMosaic, type CloudDeck } from "../../src/lib/cloudDeck.ts";
 import { CLOUD_TYPE } from "../../src/lib/cloudTypes.ts";
-import { cloudOf, cloudSort, isHaze, pickCloud } from "../../src/lib/studio/flight/cloudPick.ts";
+import { CLOUD_CERTAINTIES, cloudCertainty, cloudOf, cloudSort, isHaze, pickCloud } from "../../src/lib/studio/flight/cloudPick.ts";
 
 /** Which cloud a click is on, along the ray through it (lib/studio/flight/cloudPick.ts). */
 
@@ -116,4 +116,20 @@ test("a click into dust or ash finds the haze, with no top of its own; cloud wit
   assert.deepEqual(pickCloud(deckOf(125, CLOUD_TYPE.ASH), from(7000), [1, 0, 0], 900, 0, seen), { type: "ash", sort: "ash", topM: null });
   assert.equal(cloudOf(deckOf(24, CLOUD_TYPE.ASH_IN_CLOUD), 0.5, 0.5, 1200)?.type, "ash_in_cloud");
   assert.deepEqual(cloudOf(deckOf(24, CLOUD_TYPE.DUST_IN_CLOUD), 0.5, 0.5, 1200), { type: "dust_in_cloud", sort: "stratus", topM: 24 * DECK_STEP_M });
+});
+
+test("a cloud's name is as sure as what it was made out from", () => {
+  const sure = (step: number, type: number | undefined, altitude: number) => cloudCertainty(cloudOf(deckOf(step, type), 0.5, 0.5, altitude)!);
+  // The class's own name, a class that all but names it, a name from the tops' shape, and no class at all.
+  assert.equal(sure(150, CLOUD_TYPE.HIGH, 9000), "measured");
+  assert.equal(sure(150, CLOUD_TYPE.VERY_HIGH, 9000), "likely");
+  assert.equal(sure(150, CLOUD_TYPE.THICK_VEIL, 9000), "likely");
+  assert.equal(sure(24, CLOUD_TYPE.LOW, 1200), "estimated");
+  assert.equal(sure(24, undefined, 1200), "guess");
+  // High cloud by its class, drawn as a middle one by its top: the two do not agree.
+  assert.equal(sure(100, CLOUD_TYPE.VERY_HIGH, 6000), "guess");
+  // Hidden under a veil nothing of it was measured, and a haze is its class.
+  assert.equal(cloudCertainty({ type: "veil_over_cloud", sort: "stratus", topM: null }), "guess");
+  assert.equal(cloudCertainty({ type: "dust", sort: "dust", topM: null }), "measured");
+  for (const certainty of CLOUD_CERTAINTIES) assert.ok(en.studio.flight.cloud.certainty[certainty], certainty);
 });

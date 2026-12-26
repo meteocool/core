@@ -430,6 +430,15 @@
       "top_hidden": "Ülapiiri varjab kõrgemal olev loor",
       "measured": "Liik satelliidi mõõtmistest, nimi hinnanguline",
       "estimated": "Hinnatud pilvede ülapinna kuju järgi",
+      "classified": "Nimi satelliidi määratud pilveliigi järgi",
+      "hidden": "Oletatud ümbritsevate pilvede järgi",
+      "certainty": {
+        "title": "Kindlus",
+        "guess": "Oletus",
+        "estimated": "Hinnatud",
+        "likely": "Tõenäoline",
+        "measured": "Mõõdetud"
+      },
       "seen": "Satelliit {satellite}, kell {time} UTC",
       "mark_title": "Mis pilv see on ja milline satelliit seda nägi"
     },

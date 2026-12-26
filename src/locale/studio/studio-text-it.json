@@ -430,6 +430,15 @@
       "top_hidden": "Sommità nascosta dal velo sopra",
       "measured": "Tipo dalle misure del satellite; nome stimato",
       "estimated": "Stimato dalla forma della sommità delle nubi",
+      "classified": "Nome dal tipo di nube determinato dal satellite",
+      "hidden": "Dedotto dalle nubi circostanti",
+      "certainty": {
+        "title": "Affidabilità",
+        "guess": "Ipotesi",
+        "estimated": "Stimato",
+        "likely": "Probabile",
+        "measured": "Misurato"
+      },
       "seen": "Visto da {satellite} alle {time} UTC",
       "mark_title": "Che nube è questa, e quale satellite l’ha vista"
     },

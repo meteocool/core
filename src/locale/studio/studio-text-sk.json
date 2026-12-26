@@ -430,6 +430,15 @@
       "top_hidden": "Hornú hranicu zakrýva závoj nad ňou",
       "measured": "Druh z družicových meraní, názov odhadnutý",
       "estimated": "Odhad podľa tvaru vrcholov oblakov",
+      "classified": "Názov podľa druhu oblaku, ktorý určila družica",
+      "hidden": "Odhad podľa oblakov v okolí",
+      "certainty": {
+        "title": "Istota",
+        "guess": "Hrubý odhad",
+        "estimated": "Odhad",
+        "likely": "Pravdepodobné",
+        "measured": "Zmerané"
+      },
       "seen": "Zachytila družica {satellite} o {time} UTC",
       "mark_title": "Aký je to oblak a ktorá družica ho videla"
     },

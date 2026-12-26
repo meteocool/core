@@ -531,6 +531,9 @@ $: status = $flightStatus;
  * is only held for a question or for the licences' card.
  */
 $: pauseScreen = status.paused && !pausedForLicences && !status.leaving && !status.asking;
+/* Gone on from a flight that ended, by the button under why it did: that goes at once, and is back with the next end. */
+let movedOn = false;
+$: if (!status.crash) movedOn = false;
 /* The banner closed for more of the view: back with the next pause. */
 let bannerClosed = false;
 $: if (!pauseScreen) bannerClosed = false;
@@ -1105,6 +1108,12 @@ const WARNINGS = {
     <div class="alerts" role="status">
       {#if status.crash}
         <p class="warning steady">{$_(`studio.flight.crash.${status.crash}`)}</p>
+        {#if !movedOn}
+          <!-- That flight is over, however long it still falls or burns: on to the next storm at once, with nothing left to ask about. -->
+          <button type="button" class="on glass-pill" tabindex="-1" on:click={() => { movedOn = true; pilot.act("next"); }}>
+            {$_("studio.flight.next_ask.go")}{#if !$touchControls} <kbd>N</kbd>{/if}
+          </button>
+        {/if}
       {/if}
       {#if status.lost.length && !status.crash}
         <!-- What has come off the aircraft, in the order it went: outside, the one place it is said besides the cockpit's alarms. -->
@@ -1941,6 +1950,24 @@ const WARNINGS = {
     white-space: pre;
     animation: blink 0.9s steps(2, start) infinite;
   }
+  .alerts .on {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--mc-pill-h);
+    padding: 0 16px;
+    border: 0;
+    background: var(--mc-accent);
+    color: #fff;
+    font: 600 14px/1 var(--mc-font);
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  .flight-deck.touch .alerts .on { height: 44px; padding: 0 20px; }
+  .alerts .on:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .alerts .on kbd { opacity: 0.7; font: 600 11px/1 var(--mc-font); }
   .note {
     padding: 6px 14px;
     border-radius: var(--mc-radius-pill);

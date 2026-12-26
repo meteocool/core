@@ -430,6 +430,15 @@
       "top_hidden": "Viršūnę slepia aukščiau esantis šydas",
       "measured": "Rūšis – iš palydovo matavimų, pavadinimas – apytikris",
       "estimated": "Įvertinta pagal debesų viršūnių formą",
+      "classified": "Pavadinimas pagal palydovo nustatytą debesų rūšį",
+      "hidden": "Spėjama pagal aplinkinius debesis",
+      "certainty": {
+        "title": "Patikimumas",
+        "guess": "Spėjimas",
+        "estimated": "Įvertinta",
+        "likely": "Tikėtina",
+        "measured": "Išmatuota"
+      },
       "seen": "Palydovas {satellite}, {time} UTC",
       "mark_title": "Kas tai per debesis ir kuris palydovas jį matė"
     },

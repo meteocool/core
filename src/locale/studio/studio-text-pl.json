@@ -430,6 +430,15 @@
       "top_hidden": "Wierzchołek ukryty pod wyższą zasłoną",
       "measured": "Rodzaj z pomiarów satelitarnych; nazwa szacunkowa",
       "estimated": "Oszacowano na podstawie kształtu wierzchołków chmur",
+      "classified": "Nazwa według rodzaju chmury określonego przez satelitę",
+      "hidden": "Przypuszczenie na podstawie okolicznych chmur",
+      "certainty": {
+        "title": "Pewność",
+        "guess": "Przypuszczenie",
+        "estimated": "Szacunek",
+        "likely": "Prawdopodobne",
+        "measured": "Zmierzone"
+      },
       "seen": "Widziana przez satelitę {satellite} o {time} UTC",
       "mark_title": "Co to za chmura i który satelita ją widział"
     },

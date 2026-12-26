@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { flownLive, placeOutdated } from "../../src/lib/studio/flight/whenWhere";
+import { flownLive, placeOutdated, sunDown } from "../../src/lib/studio/flight/whenWhere";
 
 const NOW = 1_800_000_000;
 
@@ -19,4 +19,14 @@ test("the place is looked up again some kilometres on", () => {
   assert.equal(placeOutdated({ lon: 11.5, lat: 48 }, 11.52, 48.01), false);
   assert.equal(placeOutdated({ lon: 11.5, lat: 48 }, 11.5, 48.03), true);
   assert.equal(placeOutdated({ lon: 11.5, lat: 48 }, 11.55, 48), true);
+});
+
+test("the sun is down by the clock of the weather flown through, and by the place", () => {
+  assert.equal(sunDown(11.5, 48, Date.UTC(2026, 11, 26, 3)), true);
+  assert.equal(sunDown(11.5, 48, Date.UTC(2026, 11, 26, 11)), false);
+  // Five in the morning: night in December, day in June.
+  assert.equal(sunDown(11.5, 48, Date.UTC(2026, 11, 26, 4)), true);
+  assert.equal(sunDown(11.5, 48, Date.UTC(2026, 5, 21, 4)), false);
+  // One moment, day over Munich and night over Denver.
+  assert.equal(sunDown(-105, 39.7, Date.UTC(2026, 11, 26, 11)), true);
 });

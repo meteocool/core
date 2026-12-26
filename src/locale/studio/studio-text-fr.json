@@ -430,6 +430,15 @@
       "top_hidden": "Sommet caché par le voile au-dessus",
       "measured": "Type mesuré par satellite ; nom estimé",
       "estimated": "Estimé d’après la forme du sommet des nuages",
+      "classified": "Nommé d’après le type de nuage déterminé par le satellite",
+      "hidden": "Déduit des nuages alentour",
+      "certainty": {
+        "title": "Fiabilité",
+        "guess": "Supposition",
+        "estimated": "Estimé",
+        "likely": "Probable",
+        "measured": "Mesuré"
+      },
       "seen": "Vu par {satellite} à {time} UTC",
       "mark_title": "Quel est ce nuage, et quel satellite l’a vu"
     },
