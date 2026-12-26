@@ -19,7 +19,8 @@ const blinks = (page: Page) => page.evaluate(async () => {
       const toggled = new MutationObserver(() => { toggled.disconnect(); resolve(); });
       toggled.observe(dot, { attributeFilter: ["class"] });
     });
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    // Not a set time: a busy machine is still fading after it.
+    await Promise.allSettled(dot.getAnimations().map((fade) => fade.finished));
     ends.add(getComputedStyle(dot).opacity);
   }
   return { fades: [...fades], ends: [...ends].sort() };
