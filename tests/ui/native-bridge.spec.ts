@@ -41,11 +41,13 @@ test("the radar menu hides the app's buttons while it is open", async ({ page })
   expect(messages.lastIndexOf("showControls")).toBeGreaterThan(messages.lastIndexOf("hideControls"));
 });
 
-test("the app's layers button wears the new bubble until the flight's page has been up", async ({ page }) => {
+test("the app's layers button wears the new bubble until the flight's page and the clouds have been up", async ({ page }) => {
   await expect.poll(() => sent(page)).toContain("layerSwitcherNew");
   expect(await sent(page)).not.toContain("layerSwitcherNotNew");
 
-  await page.evaluate(() => localStorage.setItem("meteoairPageSeen", new Date().toISOString()));
+  await page.evaluate(() => {
+    for (const key of ["meteoairPageSeen", "cloudsLayerSeen"]) localStorage.setItem(key, new Date().toISOString());
+  });
   await openRadar(page, `/ios.html${RADAR_VIEW.slice(1)}`);
   await expect.poll(() => sent(page)).toContain("layerSwitcherNotNew");
   expect(await sent(page)).not.toContain("layerSwitcherNew");

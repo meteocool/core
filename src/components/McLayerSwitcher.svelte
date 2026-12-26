@@ -13,7 +13,7 @@
   import { FEATURES } from "../features";
   import { toolbarTransitionEnd } from "../lib/toolbarTransition";
   import { selectedStorm } from "../stores";
-  import { meteoairNew } from "../lib/whatsNew";
+  import { cloudsNew, layersNew, meteoairNew } from "../lib/whatsNew";
   import NewBubble from "./NewBubble.svelte";
 
   export let layerManager;
@@ -37,7 +37,7 @@
     && (tile.layer !== "meteoair" || FEATURES.meteoair));
 
   // The apps' own layers button wears the bubble the web's toggle does here.
-  onDestroy(meteoairNew.subscribe((isNew) => {
+  onDestroy(layersNew.subscribe((isNew) => {
     if (dd.isApp()) postToNative(isNew ? "layerSwitcherNew" : "layerSwitcherNotNew");
   }));
 
@@ -260,12 +260,13 @@
     text-align: center;
   }
 
-  /* Over the sky's top corner, clear of the plane and the caption. */
-  .cell.flight .tileBubble {
+  /* Over the tile's top corner, clear of the plane and the caption. A tap on it is the tile's. */
+  .tileBubble {
     position: absolute;
     top: 10px;
     right: 10px;
     z-index: 100;
+    pointer-events: none;
   }
 
   /* The hero is the primary layer, so its caption is scaled with the card
@@ -284,11 +285,11 @@
   <button
     type="button"
     class="lsToggle glass glass-pill"
-    aria-label={$meteoairNew ? `${$_("chrome.layer_switcher")}, ${$_("chrome.new")}` : $_("chrome.layer_switcher")}
+    aria-label={$layersNew ? `${$_("chrome.layer_switcher")}, ${$_("chrome.new")}` : $_("chrome.layer_switcher")}
     title={$_("chrome.layer_switcher")}
     on:click={open}>
     <Icon icon={faLayerGroup} class="lsIcon" />
-    {#if $meteoairNew}<NewBubble corner />{/if}
+    {#if $layersNew}<NewBubble corner />{/if}
   </button>
 {/if}
 
@@ -316,6 +317,7 @@
               open={isOpen}
               on:mount={childMounted}
               on:changeLayer={changeLayer} />
+            {#if tile.layer === "clouds" && $cloudsNew}<span class="tileBubble"><NewBubble /></span>{/if}
           </div>
           {/if}
         {/each}
