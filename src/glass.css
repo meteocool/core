@@ -468,6 +468,15 @@
 }
 .mc-fade-x.fade-start { --fade-start: 28px; }
 .mc-fade-x.fade-end { --fade-end: 28px; }
+/* And of a list that scrolls up and down. */
+.mc-fade-y {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+}
+.mc-fade-y.fade-start { --fade-start: 28px; }
+.mc-fade-y.fade-end { --fade-end: 28px; }
 
 /* The timeline with no rain at the point it plots: a ruler, and short. */
 :root.plot-dry { --mc-plot-h: 28px; }

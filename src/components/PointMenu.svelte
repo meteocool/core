@@ -54,6 +54,7 @@ import { describeSignature, nearestSignature } from "../lib/rotationSignatures";
 import { openModelCompare } from "../lib/modelCompare";
 import { hideNativeControls } from "../lib/nativeBridge";
 import { hasOpenModal } from "../lib/modalDialog";
+import { fadeEdges } from "../lib/fadeEdges";
 import { reverseGeocode } from "../lib/reverseGeocode";
 import { topStackPx } from "../lib/safeArea";
 import type { LayerManager } from "../lib/LayerManager";
@@ -92,6 +93,7 @@ const DOT_HALF = 7;
 
 let element: HTMLElement;
 let menu: HTMLElement;
+let entriesEl: HTMLElement;
 let overlay: Overlay | null = null;
 let below = false;
 let side: "left" | "center" | "right" = "center";
@@ -195,6 +197,7 @@ async function place(point: [number, number] | null) {
   // Placed first, at its own height, so it is laid out and can be measured;
   // turned the right way below in the same task, before anything is painted.
   menu.style.maxHeight = "";
+  entriesEl.scrollTop = 0;
   overlay.setPosition(coordinate);
   const height = element.offsetHeight || NEEDS_ABOVE + entries;
   // Above the point where it fits; below where it does not and there is more
@@ -381,7 +384,7 @@ onDestroy(() => {
           {/each}
         </p>
       {/if}
-      <div class="entries" role="none">
+      <div bind:this={entriesEl} class="entries mc-fade-y" role="none" use:fadeEdges={"y"}>
         <button type="button" role="menuitem" on:click={precipitation}>
           <span class="icon"><Icon icon={faDroplet} /></span>
           <span class="text">
