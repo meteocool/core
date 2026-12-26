@@ -200,3 +200,26 @@ test("a past window has no strip for a point, so a tap there asks nothing", asyn
   await page.waitForTimeout(TAP_MS);
   expect(await marked(page)).toBeNull();
 });
+
+test("a hold that began before the map's second frame opens the menu too", async ({ page }) => {
+  // OpenLayers' first `movestart` comes with that frame, though nothing moved.
+  await page.addInitScript(() => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      const map = (window as any).lm?.maps[0];
+      if (!map) { port2.postMessage(null); return; }
+      const said: string[] = (window as any).said = [];
+      map.once("movestart", () => said.push("movestart"));
+      map.once("postrender", () => {
+        const viewport = map.getViewport();
+        const { x, y, width, height } = viewport.getBoundingClientRect();
+        said.push("press");
+        viewport.dispatchEvent(new PointerEvent("pointerdown", { isPrimary: true, bubbles: true, clientX: x + width / 2, clientY: y + height / 2 }));
+      });
+    };
+    port2.postMessage(null);
+  });
+  await openRadar(page);
+  await expect(menu(page)).toBeVisible();
+  expect(await page.evaluate(() => (window as any).said)).toEqual(["press", "movestart"]);
+});

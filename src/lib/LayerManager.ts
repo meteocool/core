@@ -465,8 +465,9 @@ export class LayerManager {
     viewport.addEventListener("pointercancel", cancelPress);
     /* The map can also be moved without the pointer moving (a wheel, a
        keyboard pan, a double-tap zoom), and a coordinate sampled before that
-       is no longer under the finger. */
-    newMap.on("movestart", cancelPress);
+       is no longer under the finger. The first `movestart` is none of these:
+       OpenLayers sends it with a map's second frame, for having been drawn. */
+    newMap.once("movestart", () => newMap.on("movestart", cancelPress));
     /* Some things are done differently while the map on screen moves; see
        lib/mapMotion.ts. Only the full-size map: the switcher's thumbnails
        share its View, so they move with it anyway. */
