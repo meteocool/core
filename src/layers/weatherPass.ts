@@ -72,6 +72,8 @@ const ICE: Fall = { count: 3000, box: [60, 40, 30], exposure: 1 / 400, longest: 
 const WISPS = { count: 56, box: [640, 360, 240] as Vec3, size: 110 };
 /** And smaller ones, seen from outside, round the way from the eye to the aircraft: close enough to go past between them. */
 const SHREDS = { count: 64, box: [170, 110, 70] as Vec3, size: 17 };
+/** The middle of their box is no further from the eye than this, metres: from far off, halfway to the aircraft was a small swarm of them in the clear, round it. */
+const SHREDS_OFF_M = 35;
 /** Both are drawn at this share of the map's size, each way, and laid over it (softPicture.ts). */
 const PATCHES_SHARE = 1 / 3;
 
@@ -192,7 +194,7 @@ void main() {
 const WISP_VERTEX = `#version 300 es
 uniform mat4 uModelView;
 uniform mat4 uProjection;
-// Where the box of them stands: round the eye, or between it and the aircraft.
+// Where the box of them stands: round the eye, or from it on towards the aircraft.
 uniform vec3 uCentre;
 uniform vec3 uBox;
 uniform vec3 uTravel;
@@ -858,6 +860,13 @@ export const carried = (travel: Vec3, centre: Vec3, box: Vec3): Vec3 => [0, 1, 2
   return ((along % box[axis]) + box[axis]) % box[axis];
 }) as Vec3;
 
+/** Where the shreds' box stands for an eye at `eye`: halfway to the aircraft, at the frame's origin, or only as far that way as leaves the eye among them. */
+export function shredsAt(eye: Vec3): Vec3 {
+  const away = Math.hypot(...eye);
+  const left = away > 0 ? 1 - Math.min(0.5, SHREDS_OFF_M / away) : 1;
+  return [eye[0] * left, eye[1] * left, eye[2] * left];
+}
+
 export interface WeatherPass {
   /** What is beyond the aircraft: drawn before it. And from the cockpit, everything. */
   draw(view: WeatherView): void;
@@ -1078,8 +1087,7 @@ export function makeWeatherPass(gl: WebGL2RenderingContext): WeatherPass {
     gl.bindVertexArray(empty);
     const aside = (view.wisps > 0.01 || view.shreds > 0.01) && soft.begin(depth);
     if (view.wisps > 0.01) patches(view, modelView, projection, WISPS, view.eye, 0.34 * view.wisps);
-    // Halfway from the eye to the aircraft, which is where the frame's origin is.
-    if (view.shreds > 0.01) patches(view, modelView, projection, SHREDS, view.eye.map((at) => at / 2) as Vec3, 0.5 * view.shreds);
+    if (view.shreds > 0.01) patches(view, modelView, projection, SHREDS, shredsAt(view.eye), 0.5 * view.shreds);
     if (aside) {
       soft.end();
       if (depth) gl.enable(gl.DEPTH_TEST);

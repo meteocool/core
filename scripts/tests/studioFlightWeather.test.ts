@@ -5,7 +5,7 @@ import {
   boltBrightness, boltPaths, boltThickness, buriedOf, CLOUD_BURIED, cutBelow, EYE_ANGLE, EYE_LEVELS, FLASH_S, flicker, glare, hiddenBelow, LEADER_S,
   LEADER_STEPS, leaderReach, nearEye, thunderDelay,
 } from "../../src/lib/studio/flight/lightning.ts";
-import { BOLT_FLOATS, boltStrips, boltVeil } from "../../src/layers/weatherPass.ts";
+import { BOLT_FLOATS, boltStrips, boltVeil, shredsAt } from "../../src/layers/weatherPass.ts";
 
 const near = (a: number, b: number, tolerance: number) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b} ± ${tolerance}`);
 
@@ -329,4 +329,13 @@ test("rain round the eye hides a far bolt as a thin cloud would, and never more 
   assert.ok(Math.abs(boltVeil(0, 1) - 0.35) < 1e-9);
   assert.equal(boltVeil(0, 1, 1), 0.6);
   assert.equal(boltVeil(0.9, 1), 0.9);
+});
+
+test("the shreds of cloud go past the eye, however far off the aircraft is looked at from", () => {
+  // Halfway to the aircraft from close by; from far off no further, or they were a swarm round it.
+  assert.deepEqual(shredsAt([-60, 0, 0]), [-30, 0, 0]);
+  const far = shredsAt([0, 580, -150]);
+  assert.ok(Math.abs(Math.hypot(far[1] - 580, far[2] + 150) - 35) < 1e-9);
+  assert.ok(Math.abs(far[1] / far[2] - 580 / -150) < 1e-9);
+  assert.deepEqual(shredsAt([0, 0, 0]), [0, 0, 0]);
 });
