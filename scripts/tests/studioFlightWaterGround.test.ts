@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groundAt, groundTileAt, groundUnder, meshHeight, sameGround, type GroundTile } from "../../src/lib/studio/flight/waterGround.ts";
+import { groundAt, groundTileAt, groundUnder, meshHeight, sameGround, standIns, type GroundTile } from "../../src/lib/studio/flight/waterGround.ts";
 
 const tile = (z: number, x: number, y: number, height: number | null = 0, heights: unknown = "dem"): GroundTile => ({
   wrap: 0, z, x, y, heights, sampler: height === null ? null : () => height,
@@ -50,4 +50,19 @@ test("the ground is read as the map draws it: at its mesh's corners, and flat be
   // Where the heights are a plane, the mesh is that plane.
   const plane = (x: number, y: number) => 100 * x + 40 * y;
   assert.ok(Math.abs(meshHeight(plane, 0.37, 0.81) - (37 + 32.4)) < 1e-9);
+});
+
+test("a tile whose water is not ready is stood in for by the nearest coarser one, or by the finer ones in it", () => {
+  const at = (z: number, x: number, y: number, wrap = 0) => ({ wrap, z, x, y });
+  const [coarse, nearer] = [at(8, 130, 75), at(10, 522, 301)];
+  const deep = at(11, 1045, 603);
+  assert.deepEqual(standIns([deep], [coarse, nearer]), [{ tile: nearer, over: deep }]);
+  // One coarse tile for two of those in it: over the ground of each.
+  const [west, east] = [at(10, 520, 301), at(10, 521, 301)];
+  assert.deepEqual(standIns([west, east], [coarse, nearer]), [{ tile: coarse, over: west }, { tile: coarse, over: east }]);
+  // Zooming out: what was drawn finer, inside it only, the finest first.
+  const wide = at(9, 261, 150);
+  assert.deepEqual(standIns([wide], [nearer, at(10, 524, 301), at(11, 1044, 602)]).map(({ tile }) => tile), [at(11, 1044, 602), nearer]);
+  assert.deepEqual(standIns([wide], [at(10, 522, 301, 1)]), []);
+  assert.deepEqual(standIns([], [coarse]), []);
 });

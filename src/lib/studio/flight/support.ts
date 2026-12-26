@@ -15,6 +15,7 @@ import { blowsAnvils, cloudscape, skyWind } from "./cloudscape";
 import { AIRCRAFT_FILES } from "./assets";
 import type { AircraftId } from "./assets";
 import { destination, distanceM } from "./geo";
+import { farGround } from "./farGround";
 import { groundLight } from "./groundLight";
 import { flightLight } from "./light";
 import { peaks } from "./peaks";
@@ -30,6 +31,7 @@ export const flightSupport = (aircraft: AircraftId): FlightSupport => ({
   destination, distanceM, inWindReach, cloudscape, blowsAnvils, skyWind, anvilWindAloft, makeScenicPass, trackSection,
   peaks,
   water,
+  farGround,
   groundLight,
   light: () => flightLight.now,
   airports,

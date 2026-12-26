@@ -153,7 +153,8 @@ export interface BasemapImagery {
   attribution: string;
 }
 
-const IMAGERY = "imagery";
+/** The satellite imagery's source and layer; a flight lays a coarser copy under it (farGround.ts). */
+export const IMAGERY = "imagery";
 
 /**
  * The tiles' water, read by nothing drawn over the imagery but kept in them:

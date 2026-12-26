@@ -40,6 +40,32 @@ export function groundUnder(drawn: readonly GroundTile[], { wrap, z, x, y }: Pla
   }).sort((a, b) => b.z - a.z || a.x - b.x || a.y - b.y);
 }
 
+/** A tile whose water is drawn in another's place, and whose: drawn over that one's ground only. */
+export interface StandIn<T> {
+  tile: T;
+  over: Place;
+}
+
+/**
+ * What is drawn for tiles whose own water is not ready: for each, that of
+ * the nearest coarser tile that has it, or without one of the finer tiles
+ * inside it. A turn of the view up or down asks for another zoom of the same
+ * ground many times a second, and without these the sea was gone from a tile
+ * until its own was in, cut and measured.
+ */
+export function standIns<T extends Place>(missing: readonly Place[], kept: readonly T[]): StandIn<T>[] {
+  const at = new Map(kept.map((tile) => [`${tile.wrap}/${tile.z}/${tile.x}/${tile.y}`, tile]));
+  return missing.flatMap((over) => {
+    const { wrap, z, x, y } = over;
+    for (let up = 1; up <= z; up += 1) {
+      const tile = at.get(`${wrap}/${z - up}/${x >> up}/${y >> up}`);
+      if (tile) return [{ tile, over }];
+    }
+    return kept.filter((tile) => tile.z > z && tile.wrap === wrap && tile.x >> (tile.z - z) === x && tile.y >> (tile.z - z) === y)
+      .sort((a, b) => b.z - a.z).map((tile) => ({ tile, over }));
+  });
+}
+
 /** Whether two answers of `groundUnder` are the same ground: the same tiles, drawn from the same heights. */
 export function sameGround(a: readonly GroundTile[], b: readonly GroundTile[]): boolean {
   return a.length === b.length && a.every((tile, index) => {

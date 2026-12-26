@@ -10,6 +10,7 @@ import { makeWeatherLayer } from "../../../layers/weatherLayer";
 import type { FlightSupport } from "../director";
 import { AIRCRAFT_FILES } from "../flight/assets";
 import { blowsAnvils, cloudscape, skyWind } from "../flight/cloudscape";
+import { farGround } from "../flight/farGround";
 import { destination, distanceM } from "../flight/geo";
 import { groundLight } from "../flight/groundLight";
 import { flightLight } from "../flight/light";
@@ -31,6 +32,7 @@ export const skywatchSupport = (): FlightSupport => ({
   // The names a flight reads off the ground from above are streaks along the horizon from on it: none charted.
   peaks: NONE,
   water,
+  farGround,
   groundLight,
   light: () => flightLight.now,
   airports: NONE,

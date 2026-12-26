@@ -13,18 +13,16 @@ import { darkTheme } from "./base";
  * The satellite basemap: VersaTiles' merged imagery, Sentinel-2 cloudless
  * worldwide and national orthophotos over a growing part of Europe.
  *
- * 512 px WebP tiles. Everywhere has them to zoom 12; past that only the
- * orthophoto countries do, to zoom 17 (about 0.4 m a pixel). Elsewhere a tile past
- * 12 is a 404, so a missing tile is cut out of the nearest ancestor that
- * exists (see satelliteTile) instead of leaving a hole in the map.
+ * 512 px WebP tiles. All land has them to zoom 12; past that only the
+ * orthophoto countries do, to zoom 17 (about 0.4 m a pixel). The open sea
+ * has them to zoom 8 or 9 only. Past that a tile is a 404, so a missing tile
+ * is cut out of the nearest ancestor that exists (see satelliteTile) instead
+ * of leaving a hole in the map.
  */
 const SATELLITE_TILES = "https://tiles.versatiles.org/tiles/satellite-raster";
 
 /** Nothing is served past this, though the TileJSON says 19; both maps overzoom instead. */
 export const SATELLITE_MAX_ZOOM = 17;
-
-/** The zoom every place on Earth has imagery to. */
-export const SATELLITE_GLOBAL_ZOOM = 12;
 
 const TILE_SIZE = 512;
 
@@ -54,36 +52,78 @@ async function fetchImage(url: string, signal?: AbortSignal): Promise<Blob | nul
   throw new Error(`${response.status} for ${url}`);
 }
 
+/** How many missing tiles are remembered, and how many ancestors are kept to cut from. */
+const MISSING_KEPT = 5000;
+const ANCESTORS_KEPT = 32;
+
+/**
+ * The deepest imagery there is for a tile: an image, and how many zooms up
+ * it was found; null where there is none at all. `ask` fetches one tile,
+ * null where it is missing.
+ *
+ * Walking up one zoom at a time, since how deep the imagery goes differs
+ * from place to place. A missing tile has nothing deeper under it either, so
+ * one found missing is remembered: over the sea every tile past zoom 8 was
+ * otherwise a string of requests for nothing, each time it came into view.
+ */
+export function imageryFinder<T>(ask: (z: number, x: number, y: number, signal?: AbortSignal) => Promise<T | null>) {
+  const missing = new Set<string>();
+  const ancestors = new Map<string, Promise<T | null>>();
+
+  /** An ancestor, shared by the tiles cut from it: no one tile's leaving stops it. */
+  function ancestor(z: number, x: number, y: number): Promise<T | null> {
+    const key = `${z}/${x}/${y}`;
+    const held = ancestors.get(key);
+    if (held) ancestors.delete(key);
+    const image = held ?? ask(z, x, y);
+    ancestors.set(key, image);
+    // Lost on the way, not missing: asked again next time.
+    if (!held) image.catch(() => ancestors.delete(key));
+    if (ancestors.size > ANCESTORS_KEPT) ancestors.delete(ancestors.keys().next().value!);
+    return image;
+  }
+
+  return async (z: number, x: number, y: number, signal?: AbortSignal): Promise<{ image: T; levels: number } | null> => {
+    let levels = 0;
+    for (let up = 0; up <= z; up += 1) {
+      if (missing.has(`${z - up}/${x >> up}/${y >> up}`)) levels = up + 1;
+    }
+    for (; levels <= z; levels += 1) {
+      const [up, across, down] = [z - levels, x >> levels, y >> levels];
+      const image = await (levels ? ancestor(up, across, down) : ask(up, across, down, signal));
+      if (image) return { image, levels };
+      if (missing.size >= MISSING_KEPT) missing.clear();
+      missing.add(`${up}/${across}/${down}`);
+    }
+    return null;
+  };
+}
+
+const findImagery = imageryFinder((z, x, y, signal) => fetchImage(tileUrl(z, x, y), signal));
+
 /**
  * Tile (z, x, y), or where the imagery ends a crop of its nearest ancestor
- * scaled up to a whole tile; null if not even zoom 12 has it.
+ * scaled up to a whole tile; null if there is none.
  *
  * Both maps need the fallback. OpenLayers and MapLibre alike draw a cached
  * parent over a missing tile, but only one they happen to hold: open the map
  * at zoom 14 over Warsaw and no zoom 12 tile was ever fetched, so the map
- * stayed blank. Walking up one zoom at a time, since how deep the
- * orthophotos go differs from country to country.
+ * stayed blank. And MapLibre keeps no tile that failed: over the sea, a
+ * flight that looked down and up again asked for all of them anew each time,
+ * with holes in the water until they had failed again.
  */
 export async function satelliteTile(
   z: number, x: number, y: number, signal?: AbortSignal,
 ): Promise<Blob | HTMLCanvasElement | null> {
-  const own = await fetchImage(tileUrl(z, x, y), signal);
-  if (own) return own;
-  for (let levels = 1; z - levels >= 0; levels++) {
-    const crop = ancestorCrop(z, x, y, levels);
-    const blob = await fetchImage(tileUrl(crop.z, crop.x, crop.y), signal);
-    if (!blob) {
-      if (crop.z <= SATELLITE_GLOBAL_ZOOM) return null;
-      continue;
-    }
-    const bitmap = await createImageBitmap(blob);
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = TILE_SIZE;
-    canvas.getContext("2d")!.drawImage(bitmap, crop.sx, crop.sy, crop.size, crop.size, 0, 0, TILE_SIZE, TILE_SIZE);
-    bitmap.close();
-    return canvas;
-  }
-  return null;
+  const found = await findImagery(z, x, y, signal);
+  if (!found || !found.levels) return found?.image ?? null;
+  const crop = ancestorCrop(z, x, y, found.levels);
+  const bitmap = await createImageBitmap(found.image);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = TILE_SIZE;
+  canvas.getContext("2d")!.drawImage(bitmap, crop.sx, crop.sy, crop.size, crop.size, 0, 0, TILE_SIZE, TILE_SIZE);
+  bitmap.close();
+  return canvas;
 }
 
 /** The flat map's tiles, through satelliteTile. */

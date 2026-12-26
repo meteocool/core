@@ -46,8 +46,9 @@ import { BASEMAP_SOURCE } from "../../../layers/maplibreStyle";
 import { VERTICAL_SCALE } from "../../../layers/terrain";
 import { cameraOf } from "../../drawOrder";
 import { drapeAnchor, isHandheld } from "../../gpuBudget";
+import { FAR_WATER } from "./farGround";
 import { flightLight } from "./light";
-import { groundAt, groundTileAt, groundUnder, meshHeight, sameGround, type GroundTile } from "./waterGround";
+import { groundAt, groundTileAt, groundUnder, meshHeight, sameGround, standIns, type GroundTile, type Place, type StandIn } from "./waterGround";
 import { heightsOf, piecesOf, surfaceHeights, type Piece, type WaterFeature } from "./waterMesh";
 
 export const FLIGHT_WATER = "flight-water";
@@ -102,14 +103,11 @@ const SEAM = 0.5;
 /** The Earth round the equator, metres: what one of Mercator's units is there. */
 const EARTH_M = 40075016.686;
 
-/** How often the tiles the map draws are looked through for new ones, ms. */
-const SCAN_MS = 250;
-
 /** How long a frame may spend cutting new tiles' water into triangles, ms: a tile that does not fit waits for the next. */
 const BUILD_MS = 4;
 
-/** How long a tile's water is kept once the map stops drawing it, in case it comes back, ms. */
-const KEEP_MS = 8000;
+/** How long a tile's water is kept once the map stops drawing it, in case it comes back, ms: long enough for a look about, up and down again. */
+const KEEP_MS = 30_000;
 
 /** How often the ground under the surfaces is looked at again for having changed, at most, ms. */
 const CHECK_MS = 1000;
@@ -173,7 +171,10 @@ out float vDistance;
 uniform vec3 uShadowTile;
 uniform vec2 uShadowLift;
 out vec2 vShadowAt;
+// Where it is in its tile, for the square it is cut to.
+out vec2 vTileAt;
 void main() {
+  vTileAt = aPosition.xy;
   vShadowAt = uShadowTile.xy + aPosition.xy * uShadowTile.z + aPosition.z * uShadowLift;
   vec3 here = vec3(aPosition.x * uUnit, -aPosition.y * uUnit, aPosition.z);
   vAt = here.xy + uPhase;
@@ -185,8 +186,12 @@ void main() {
   gl_Position = uMatrix * vec4(mix(aPosition, uEyeTile, nearer), 1.0);
 }`;
 
-/** The water's look, with `waves` of `WAVES` drawn and the rest left to its roughness; `shaded` by the clouds' shadows or not. */
-function fragment(waves: number, shaded: boolean): string {
+/**
+ * The water's look, with `waves` of `WAVES` drawn and the rest left to its
+ * roughness; `shaded` by the clouds' shadows or not; `cut` to a square of its
+ * tile, or drawn whole.
+ */
+function fragment(waves: number, shaded: boolean, cut: boolean): string {
   const drawn = WAVES.slice(0, waves);
   const list = drawn.map(([east, north, steep, start]) => `vec4(${east.toFixed(1)}, ${north.toFixed(1)}, ${steep.toFixed(4)}, ${start.toFixed(4)})`).join(", ");
   // The waves left out are roughness only.
@@ -219,6 +224,7 @@ uniform vec3 uLit;
 uniform vec3 uShaded;
 in vec2 vShadowAt;
 ${shaded ? SHADOW_GLSL : ""}
+${cut ? "in vec2 vTileAt;\nuniform vec4 uOnly;" : ""}
 
 // A cell's own value, 0 to 1. In whole numbers: a float's remainder can come out a hair under 0, and a cell's value wildly wrong, in a speck.
 float cell(ivec2 at, int cells) {
@@ -244,6 +250,7 @@ float fresnel(float facing) {
 }
 
 void main() {
+  ${cut ? "if (any(lessThan(vTileAt, uOnly.xy)) || any(greaterThanEqual(vTileAt, uOnly.zw))) discard;" : ""}
   vec3 toEye = normalize(vToEye);
   // How many metres of water one pixel covers: finer waves than a few pixels are roughness, not waves.
   float footprint = max(length(dFdx(vAt)), length(dFdy(vAt)));
@@ -425,14 +432,20 @@ export function drawnGround(index: CoverageIndex, exaggeration: number, wrap: nu
   return meshHeight(found.sampler, found.x, found.y) * exaggeration;
 }
 
+const placeOf = ({ wrap, canonical: { z, x, y } }: OverscaledTileID): Place => ({ wrap, z, x, y });
+
 function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
   let map: GlMap | null = null;
   let context: WebGL2RenderingContext | null = null;
   const programs = new Map<string, { program: WebGLProgram; at: Map<string, WebGLUniformLocation | null> }>();
   const tiles = new Map<string, TileWater>();
   let drawn: TileWater[] = [];
-  let queue: Array<{ key: string; id: OverscaledTileID; source: FeatureSource }> = [];
-  let scannedAt = -Infinity;
+  /** What is to be cut; `spare`, not drawn itself, only to stand in for others. */
+  let queue: Array<{ key: string; id: OverscaledTileID; source: FeatureSource; spare?: boolean }> = [];
+  /** Water kept from before, drawn where a tile's own is not ready yet (`standIns`). */
+  let standing: StandIn<TileWater>[] = [];
+  /** The tiles the map draws, or will once they are in, without water of their own yet. */
+  let awaited: Place[] = [];
   /** The tiles with a piece of each lake, and the level it is drawn at. */
   const lakes = new Map<string, { tiles: Set<TileWater>; level: number | null }>();
   /** The ground the map draws, and the map's own index of it that was made from: a new one is new ground. */
@@ -443,9 +456,9 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
   const body = bodyOf(look);
   const started = performance.now();
 
-  function programFor(count: number, shaded: boolean) {
+  function programFor(count: number, shaded: boolean, cut: boolean) {
     const gl = context!;
-    const key = `${count}${shaded ? " shaded" : ""}`;
+    const key = `${count}${shaded ? " shaded" : ""}${cut ? " cut" : ""}`;
     let found = programs.get(key);
     if (found) return found;
     const compile = (type: number, source: string) => {
@@ -456,7 +469,7 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       return shader;
     };
     const program = gl.createProgram()!;
-    const shaders = [compile(gl.VERTEX_SHADER, VERTEX), compile(gl.FRAGMENT_SHADER, fragment(count, shaded))];
+    const shaders = [compile(gl.VERTEX_SHADER, VERTEX), compile(gl.FRAGMENT_SHADER, fragment(count, shaded, cut))];
     for (const shader of shaders) gl.attachShader(program, shader);
     gl.bindAttribLocation(program, 0, "aPosition");
     gl.linkProgram(program);
@@ -490,10 +503,15 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
     const manager = gl.style?.tileManagers?.[BASEMAP_SOURCE];
     if (!manager) return;
     const found = new Map<string, { id: OverscaledTileID; source: FeatureSource }>();
-    for (const key of manager.getRenderableIds()) {
+    awaited = [];
+    for (const key of manager.getIds()) {
       const tile = manager.getTileByID(key);
-      const source = tile?.latestFeatureIndex as unknown as FeatureSource | null | undefined;
-      if (!tile || !source) continue;
+      if (!tile) continue;
+      const source = tile.latestFeatureIndex as unknown as FeatureSource | null | undefined;
+      if (!source) {
+        awaited.push(placeOf(tile.tileID));
+        continue;
+      }
       const { z, x, y } = tile.tileID.canonical;
       const name = `${tile.tileID.wrap}/${z}/${x}/${y}`;
       if (!found.has(name)) found.set(name, { id: tile.tileID, source });
@@ -507,6 +525,18 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
     };
     const wanted = [...found].filter(([, { id }]) => !covered(id));
     queue = wanted.filter(([key]) => !tiles.has(key)).map(([key, { id, source }]) => ({ key, id, source }));
+    // The coarse ones after those, held ready for ground the view has only just turned to (`standIns`).
+    const far = gl.style?.tileManagers?.[FAR_WATER];
+    for (const key of far?.getRenderableIds() ?? []) {
+      const tile = far!.getTileByID(key);
+      const source = tile?.latestFeatureIndex as unknown as FeatureSource | null | undefined;
+      if (!tile || !source) continue;
+      const { z, x, y } = tile.tileID.canonical;
+      const name = `${tile.tileID.wrap}/${z}/${x}/${y}`;
+      const had = tiles.get(name);
+      if (had) had.seen = now;
+      else if (!found.has(name)) queue.push({ key: name, id: tile.tileID, source, spare: true });
+    }
     drawn = [];
     for (const [key] of wanted) {
       const tile = tiles.get(key);
@@ -522,12 +552,28 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
     }
   }
 
+  /** What stands in, this frame, for the tiles whose own water is still to be cut or measured. */
+  function stand(now: number) {
+    const missing = [
+      ...awaited,
+      ...queue.filter(({ spare }) => !spare).map(({ id }) => placeOf(id)),
+      ...drawn.filter((tile) => tile.pieces.length && !tile.measured).map(({ id }) => placeOf(id)),
+    ];
+    standing = [];
+    if (!missing.length) return;
+    // One with no water at all stands in as well: over land, there is none to draw.
+    const kept = [...tiles.values()].filter((tile) => tile.measured || !tile.pieces.length).map((tile) => ({ ...placeOf(tile.id), tile }));
+    standing = standIns(missing, kept).map(({ tile: { tile }, over }) => ({ tile, over }));
+    // In use, so not to be let go of.
+    for (const { tile } of standing) tile.seen = now;
+  }
+
   /** Cut queued tiles' water into triangles, as long as the frame can spare. */
   function build(now: number) {
     const gl = context!;
     const until = performance.now() + BUILD_MS;
     while (queue.length && performance.now() < until) {
-      const { key, id, source } = queue.shift()!;
+      const { key, id, source, spare } = queue.shift()!;
       const layer = source.loadVTLayers()[SOURCE_LAYER];
       const features: WaterFeature[] = [];
       for (let index = 0; layer && index < layer.length; index += 1) features.push(layer.feature(index));
@@ -573,7 +619,7 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       }
       if (!pieces.length) continue;
       tile.next = { ground: underTile(tile), measured: [] };
-      drawn.push(tile);
+      if (!spare) drawn.push(tile);
     }
   }
 
@@ -616,6 +662,9 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
     }
   }
 
+  /** Whether the relief under a tile is in, or there is none to wait for. */
+  const hasRelief = (gl: GlMap, tile: TileWater) => !gl.terrain || Boolean(gl.terrain.tileManager.getSourceTile(tile.id, true)?.dem);
+
   /**
    * Measure the ground under one tile's water until `until`, as many of its
    * pieces as that allows and at least one; whether that was all of it. The
@@ -628,8 +677,8 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
     const terrain = gl.terrain;
     const under = terrain?.tileManager.getSourceTile(tile.id, true);
     if (terrain && !under?.dem) {
-      // Until the next look at the ground (`check`).
-      tile.next = null;
+      // Its relief is still to come: asked again as frames go by, on the ground there is by then. The map draws one when it is in.
+      tile.next = { ground: underTile(tile), measured: [] };
       return false;
     }
     const { z, x, y } = tile.id.canonical;
@@ -700,7 +749,10 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
    * a height first. Whether any is still waiting.
    */
   function settle(gl: GlMap): boolean {
-    const waiting = drawn.filter((tile) => tile.next).sort((a, b) => Number(a.measured !== null) - Number(b.measured !== null));
+    const showing = new Set(drawn);
+    // What is drawn first, then what is held to stand in; of each, what has no height at all yet before what has an old one.
+    const rank = (tile: TileWater) => (showing.has(tile) ? 0 : 2) + (tile.measured ? 1 : 0);
+    const waiting = [...tiles.values()].filter((tile) => tile.next && (showing.has(tile) || !tile.measured)).sort((a, b) => rank(a) - rank(b));
     if (!waiting.length) return false;
     const until = performance.now() + MEASURE_MS;
     const moved = new Set<TileWater>();
@@ -725,7 +777,8 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       webgl.bindBuffer(webgl.ARRAY_BUFFER, tile.buffer);
       webgl.bufferSubData(webgl.ARRAY_BUFFER, 0, tile.corners);
     }
-    return waiting.some((tile) => tile.next);
+    // Not for those still without their relief: that brings a frame of its own.
+    return waiting.some((tile) => tile.next && (tile.next.measured.length || hasRelief(gl, tile)));
   }
 
   return {
@@ -757,10 +810,8 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
     render(gl: WebGL2RenderingContext, options: CustomRenderMethodInput) {
       if (!map || waves === null) return;
       const now = performance.now();
-      if (now - scannedAt > SCAN_MS) {
-        scannedAt = now;
-        scan(map, now);
-      }
+      // Every frame, and a couple of dozen tiles to look through: at four times a second, a tile the view came back to was without its water until the next look.
+      scan(map, now);
       build(now);
       const coverage = map.terrain?.getCoverageIndex() ?? null;
       if (coverage !== checkedOn && now - checkedAt > CHECK_MS) {
@@ -770,7 +821,8 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       }
       // Tiles still to cut or to measure: another frame for them, whether or not the camera moves.
       if (settle(map) || queue.length) map.triggerRepaint();
-      if (!drawn.length) return;
+      stand(now);
+      if (!drawn.length && !standing.length) return;
 
       const main = options.defaultProjectionData.mainMatrix;
       const back = invert(main);
@@ -792,7 +844,7 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       const sunLength = Math.hypot(east, north, up);
 
       const shaded = litGround && shadowsIn(gl);
-      const { program, at } = programFor(waves, shaded);
+      const { program, at } = programFor(waves, shaded, standing.length > 0);
       const uniform = (name: string) => {
         if (!at.has(name)) at.set(name, gl.getUniformLocation(program, name));
         return at.get(name) ?? null;
@@ -839,7 +891,8 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
 
       const wrapped = (value: number) => ((value % PATTERN_M) + PATTERN_M) % PATTERN_M;
-      for (const tile of drawn) {
+      // Each tile's own first, and what stands in for one that has none over that one's ground only: its shores are coarser than its neighbours' own.
+      for (const { tile, over } of [...drawn.map((own) => ({ tile: own, over: null })), ...standing]) {
         if (!tile.measured || !tile.count) continue;
         const { z, x, y } = tile.id.canonical;
         const span = 1 / 2 ** z;
@@ -856,6 +909,11 @@ function makeWaterLayer(look: WaterLook, quality: number): WaterLayer {
         gl.uniform2f(uniform("uPhase"), wrapped(originX / metre), wrapped(-originY / metre));
         gl.uniform3f(uniform("uEye"), (eyeX - originX) / metre, -(eyeY - originY) / metre, eyeZ / upward);
         gl.uniform3f(uniform("uEyeTile"), (eyeX - originX) / unit, (eyeY - originY) / unit, eyeZ / upward);
+        if (standing.length) {
+          const scale = over ? 2 ** (z - over.z) * tile.extent : 0;
+          const [west, north] = over ? [over.x * scale - x * tile.extent, over.y * scale - y * tile.extent] : [-1e6, -1e6];
+          gl.uniform4f(uniform("uOnly"), west, north, over ? west + scale : 1e6, over ? north + scale : 1e6);
+        }
         gl.bindVertexArray(tile.vertexArray);
         gl.drawElements(gl.TRIANGLES, tile.count, gl.UNSIGNED_INT, 0);
       }

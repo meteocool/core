@@ -113,6 +113,8 @@ export interface FlightSupport {
   peaks: typeof import("./flight/peaks").peaks;
   /** Lakes, rivers and the sea drawn as water, with the sky and the sun in them; see flight/water.ts. */
   water: typeof import("./flight/water").water;
+  /** The satellite imagery again, coarse, under the sharp one: what shows of ground the eye has only just turned to; see flight/farGround.ts. */
+  farGround: typeof import("./flight/farGround").farGround;
   /** The ground lit and shaded by the flight's sun; see flight/groundLight.ts. */
   groundLight: typeof import("./flight/groundLight").groundLight;
   /** What the flight is lit by now, for the storm layer and the map's sky; see flight/light.ts. */

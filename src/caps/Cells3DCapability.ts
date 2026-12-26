@@ -1521,6 +1521,7 @@ export default class Cells3DCapability extends Capability {
           if (this.flightSupport) gl.setSky(this.flightSupport.light().sky);
           this.ensureAircraft(gl);
           this.flightSupport?.peaks.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
+          this.flightSupport?.farGround.add(gl);
           this.flightSupport?.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality);
           this.flightSupport?.groundLight.add(gl);
           this.flightSupport?.airports.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
@@ -3565,6 +3566,7 @@ export default class Cells3DCapability extends Capability {
         this.flightSupport?.peaks.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
         if (!this.terrainWanted) applyTerrain(gl, true, this.dark, this.drapeSize(), this.depthMesh());
         this.applyFlightLod(gl);
+        support.farGround.add(gl);
         support.water.add(gl, { satellite: this.satellite, dark: this.dark }, this.flightQuality);
         support.groundLight.add(gl);
         support.airports.add(gl, { dark: this.dark, satellite: this.satellite, nameKeys: this.nameKeys }, this.peaksAnchor(gl));
@@ -3609,6 +3611,7 @@ export default class Cells3DCapability extends Capability {
       flightFog(gl, false);
       indexDrapes(gl, false);
       restTiles(gl, null);
+      had?.farGround.remove(gl);
       had?.water.remove(gl);
       had?.groundLight.remove(gl);
       had?.airports.remove(gl);
