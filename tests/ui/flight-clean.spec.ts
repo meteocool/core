@@ -21,6 +21,8 @@ async function flyClean(page: Page): Promise<void> {
   await page.goto(FLIGHT);
   await expect(deck(page)).toBeVisible({ timeout: 150_000 });
   await curtainUp(page);
+  // By way of the seat.
+  await page.keyboard.press("KeyV");
   await page.keyboard.press("KeyV");
   await expect(deck(page)).toHaveClass(/view-clean/);
 }
@@ -43,6 +45,9 @@ test("the clean view has the storms' marks, the ways to look into one, and next 
   const faint = (selector: string) => deck(page).locator(selector).evaluate((element) => Number(getComputedStyle(element).opacity));
   expect(await faint(".brand")).toBeLessThan(0.5);
   expect(await faint(".to-settings")).toBeLessThan(0.5);
+  // The next storm's and the next view's buttons can be put away here.
+  await deck(page).locator(".quick").getByRole("button", { name: "Hide" }).click();
+  await expect(deck(page).locator(".quick")).toHaveCount(0);
 
   // A storm's mark is a button; the storm moves across the view, so it is pressed where it is.
   const inspecting = deck(page).getByRole("group", { name: "Look into the storm" });
@@ -121,7 +126,7 @@ test("E puts a bubble of clear air round the aircraft: its size is set from its 
 
   await page.keyboard.press("KeyE");
   await expect(bubble).toBeVisible();
-  await expect(bubble.locator("output")).toHaveText("1.5 km");
+  await expect(bubble.locator("output")).toHaveText("⌀ 3 km");
   await expect(bubble.getByText("No score this flight")).toBeVisible();
   // It grows to its size, and is the flight's from then on.
   await expect.poll(async () => (await telemetry(page, "bubble")).radius, { timeout: 30_000 }).toBeGreaterThanOrEqual(1500);
@@ -129,24 +134,31 @@ test("E puts a bubble of clear air round the aircraft: its size is set from its 
 
   // Larger by the key, and to its largest by the slider.
   await page.keyboard.press("Equal");
-  await expect(bubble.locator("output")).toHaveText("1.9 km");
+  await expect(bubble.locator("output")).toHaveText("⌀ 3.8 km");
   await bubble.getByRole("slider", { name: "Bubble size" }).fill("1");
-  await expect(bubble.locator("output")).toHaveText("12 km");
+  await expect(bubble.locator("output")).toHaveText("⌀ 24 km");
   // And to its smallest, which is the aircraft's own size.
   await bubble.getByRole("slider", { name: "Bubble size" }).fill("0");
-  await expect(bubble.locator("output")).toHaveText("22 m");
+  await expect(bubble.locator("output")).toHaveText("⌀ 44 m");
   await expect.poll(async () => (await telemetry(page, "bubble")).radius, { timeout: 30_000 }).toBe(22);
 
-  // The clean view has the bubble and not its bar.
+  // The clean view, by way of the seat, has the bubble and its bar, as it has a storm's.
+  await page.keyboard.press("KeyV");
   await page.keyboard.press("KeyV");
   await expect(deck(page)).toHaveClass(/view-clean/);
-  await expect(bubble).toHaveCount(0);
+  await expect(bubble).toBeVisible();
   expect((await telemetry(page, "bubble")).radius).toBeGreaterThan(0);
-  await page.keyboard.press("KeyV");
+
+  // Another way of looking takes it down, and it takes that one's place again: one is on at a time.
+  await page.keyboard.press("KeyI");
+  await expect(deck(page).getByRole("radio", { name: "X-ray" })).toBeChecked();
+  await expect(bubble).toHaveCount(0);
+  await page.keyboard.press("KeyE");
+  await expect(deck(page).getByRole("radio", { name: /^Bubble/ })).toBeChecked();
   await expect(bubble).toBeVisible();
 
   // Taken down, it is gone, and the flight is still one that had it.
-  await bubble.getByRole("button", { name: "Take the bubble down" }).click();
+  await deck(page).getByRole("button", { name: "Take the bubble down" }).click();
   await expect(bubble).toHaveCount(0);
   await expect.poll(async () => (await telemetry(page, "bubble")).radius, { timeout: 30_000 }).toBe(0);
   expect((await telemetry(page, "bubble")).used).toBe(true);
@@ -198,11 +210,11 @@ test("a storm cut open has a scale of heights beside it, with a flag at each of 
   expect(tops[0].topM).toBeCloseTo(4750 + 250, 3);
   expect(tops[1].topM).toBeCloseTo(3750 + (500 * 2) / 22, 3);
   expect(tops[2].topM).toBeCloseTo(2250 + (500 * 5) / 8, 3);
-  // From the ground to a round level over the storm's top, in true metres: no storm's scale is lower than 20 000 ft,
-  // with a tick every 5000.
+  // From the ground to a round level over the storm's top, in true metres: no storm's scale is lower than 6000 m,
+  // with a tick every 1000.
   expect(scale.footM).toBe(0);
-  expect(Math.round(scale.headM * 3.28084)).toBe(20_000);
-  expect(scale.ticks.map((tick: { heightM: number }) => Math.round(tick.heightM * 3.28084))).toEqual([5000, 10_000, 15_000, 20_000]);
+  expect(scale.headM).toBe(6000);
+  expect(scale.ticks.map((tick: { heightM: number }) => tick.heightM)).toEqual([1000, 2000, 3000, 4000, 5000, 6000]);
   // In the picture it is drawn; out of it, as the flight goes by, there is nothing to draw.
   await expect.poll(async () => (await canvas.isVisible()) === ((await telemetry(page, "scale")) !== null)).toBe(true);
 
@@ -221,13 +233,13 @@ test("a storm cut open has a scale of heights beside it, with a flag at each of 
   expect(rows[0][rows[0].length - 1][0]).toBeCloseTo(levelled.lon, 6);
   expect(rows[0][rows[0].length - 1][1]).toBeCloseTo(levelled.lat, 6);
   // The 50 dBZ top stands above the level, so the gap is said: the difference of the two as the scale writes them, to
-  // 500 ft, which is 8500 ft less 6500.
-  expect(levelled.gapFt).toBe(2000);
+  // 100 m, which is 2600 m less 2000.
+  expect(levelled.gapM).toBe(600);
   // In the picture where its mark on the scale is: the mark, and never a gap without it. The scale may have left the
   // picture as the flight went on, and then there is neither.
   const seen = await telemetry(page, "scale");
   if (seen?.freezing) expect(seen.freezing.heightM).toBe(2000);
-  else expect(seen?.gapFt ?? null).toBeNull();
+  else expect(seen?.gapM ?? null).toBeNull();
 
   // Switched off in the settings, it is gone at once, and stays gone for the next flight.
   await deck(page).getByRole("button", { name: "Settings" }).click();
@@ -350,7 +362,8 @@ test("Z draws a storm's downburst and gust front: its key says what the colours 
   // Only a look: the flight is still one that earns its score.
   expect((await telemetry(page, "bubble")).used).toBe(false);
 
-  // The clean view has it drawn and not its key.
+  // The clean view, by way of the seat, has it drawn and not its key.
+  await page.keyboard.press("KeyV");
   await page.keyboard.press("KeyV");
   await expect(deck(page)).toHaveClass(/view-clean/);
   await expect(outflow).toHaveCount(0);

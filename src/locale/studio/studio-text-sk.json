@@ -511,8 +511,8 @@
       "gear": "Podvozok dole / hore",
       "autopilot": "Autopilot: krídla vodorovne, držať výšku",
       "next": "Ďalšia búrka / začať znova",
-      "view": "Kokpit, zvonku, čistý pohľad",
-      "view_plain": "Pohľad pilota, zvonku, čistý pohľad",
+      "view": "Zvonku, kokpit, čistý pohľad",
+      "view_plain": "Zvonku, pohľad pilota, čistý pohľad",
       "look": "Rozhliadnuť sa / znova pohľad dopredu",
       "style": "Štýl oblakov",
       "inspect": "Pozrieť sa do búrky pred tebou: röntgen, rez, lúpanie",
@@ -767,6 +767,7 @@
       "text": "Kým sa rozhoduješ, let je pozastavený. Lietadlo sa presunie k ďalšej búrke.",
       "go": "Ďalšia búrka"
     },
+    "live_weather": "Počasie naživo",
     "day_night": {
       "always": "Vždy deň",
       "real": "Skutočný deň a noc"

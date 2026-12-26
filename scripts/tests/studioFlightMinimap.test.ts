@@ -58,6 +58,9 @@ test("north up, the map stays and only the aircraft turns", () => {
 
 test("what is beyond the rim is held on it, on the line to it", () => {
   assert.deepEqual(withinRim([30, -40], 100), { x: 30, y: -40, beyond: false });
+  // On a map that fills a screen, the edge of the screen.
+  assert.deepEqual(withinRim([120, -40], 100, 5, [130, 100]), { x: 120, y: -40, beyond: false });
+  assert.deepEqual(withinRim([250, -50], 100, 5, [130, 100]), { x: 125, y: -25, beyond: true });
   const held = withinRim([300, -400], 100, 10);
   near(held.x, 54, 1e-9);
   near(held.y, -72, 1e-9);

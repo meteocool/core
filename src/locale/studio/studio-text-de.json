@@ -511,8 +511,8 @@
       "gear": "Fahrwerk ausfahren / einfahren",
       "autopilot": "Autopilot: Flügel waagerecht, Höhe halten",
       "next": "Nächstes Gewitter / noch einmal starten",
-      "view": "Cockpit, Außenansicht, Ansicht ohne Anzeigen",
-      "view_plain": "Pilotensicht, Außenansicht, Ansicht ohne Anzeigen",
+      "view": "Außenansicht, Cockpit, Ansicht ohne Anzeigen",
+      "view_plain": "Außenansicht, Pilotensicht, Ansicht ohne Anzeigen",
       "look": "Umsehen / wieder nach vorn sehen",
       "style": "Wolkenstil",
       "inspect": "In das Gewitter voraus hineinsehen: Röntgen, aufgeschnitten, geschält",
@@ -767,6 +767,7 @@
       "text": "Der Flug pausiert, während du dich entscheidest. Das Flugzeug wechselt zum nächsten Gewitter.",
       "go": "Nächstes Gewitter"
     },
+    "live_weather": "Live-Wetter",
     "day_night": {
       "always": "Immer Tag",
       "real": "Echter Tag und echte Nacht"

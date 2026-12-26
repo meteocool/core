@@ -511,8 +511,8 @@
       "gear": "Išleisti / suskleisti važiuoklę",
       "autopilot": "Autopilotas: sparnai lygiai, išlaikyti aukštį",
       "next": "Kita audra / pradėti iš naujo",
-      "view": "Kabina, iš išorės, švarus vaizdas",
-      "view_plain": "Piloto vaizdas, iš išorės, švarus vaizdas",
+      "view": "Iš išorės, kabina, švarus vaizdas",
+      "view_plain": "Iš išorės, piloto vaizdas, švarus vaizdas",
       "look": "Apsidairyti / vėl žiūrėti į priekį",
       "style": "Debesų stilius",
       "inspect": "Pažvelgti į priekyje esančios audros vidų: rentgenas, pjūvis, nulukštenta",
@@ -767,6 +767,7 @@
       "text": "Kol sprendi, skrydis pristabdytas. Lėktuvas persikels prie kitos audros.",
       "go": "Kita audra"
     },
+    "live_weather": "Dabartiniai orai",
     "day_night": {
       "always": "Visada diena",
       "real": "Tikra diena ir naktis"

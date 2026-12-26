@@ -511,8 +511,8 @@
       "gear": "Futómű ki / be",
       "autopilot": "Robotpilóta: szárnyak vízszintben, magasságtartás",
       "next": "Következő zivatar / újrakezdés",
-      "view": "Pilótafülke, külső nézet, tiszta kép",
-      "view_plain": "A pilóta nézete, külső nézet, tiszta kép",
+      "view": "Külső nézet, pilótafülke, tiszta kép",
+      "view_plain": "Külső nézet, a pilóta nézete, tiszta kép",
       "look": "Körülnézés / újra előre",
       "style": "Felhők stílusa",
       "inspect": "Belenézés az előtted lévő zivatarba: röntgen, metszet, hámozva",
@@ -767,6 +767,7 @@
       "text": "A repülés szünetel, amíg döntesz. A repülőgép átkerül a következő zivatarhoz.",
       "go": "Következő zivatar"
     },
+    "live_weather": "Élő időjárás",
     "day_night": {
       "always": "Mindig nappal",
       "real": "Valódi nappal és éjszaka"

@@ -511,8 +511,8 @@
       "gear": "Carrello giù / su",
       "autopilot": "Autopilota: ali livellate, quota costante",
       "next": "Prossimo temporale / ricomincia",
-      "view": "Cabina, esterno, vista pulita",
-      "view_plain": "Vista del pilota, esterno, vista pulita",
+      "view": "Esterno, cabina, vista pulita",
+      "view_plain": "Esterno, vista del pilota, vista pulita",
       "look": "Guardati intorno / guarda di nuovo avanti",
       "style": "Stile delle nubi",
       "inspect": "Guarda dentro il temporale davanti: raggi X, sezione, sbucciato",
@@ -767,6 +767,7 @@
       "text": "Il volo è in pausa mentre decidi. L’aereo passa al prossimo temporale.",
       "go": "Prossimo temporale"
     },
+    "live_weather": "Meteo in diretta",
     "day_night": {
       "always": "Sempre giorno",
       "real": "Giorno e notte reali"

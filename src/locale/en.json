@@ -703,8 +703,8 @@
         "gear": "Landing gear down / up",
         "autopilot": "Autopilot: wings level, hold altitude",
         "next": "Next storm / start again",
-        "view": "Cockpit, outside, clean view",
-        "view_plain": "Pilot's view, outside, clean view",
+        "view": "Outside, cockpit, clean view",
+        "view_plain": "Outside, pilot's view, clean view",
         "look": "Look around / look ahead again",
         "style": "Cloud style",
         "inspect": "Look into the storm ahead: X-ray, cut, peeled",
@@ -951,6 +951,7 @@
         "text": "The flight is paused while you decide. The aircraft moves on to the next storm.",
         "go": "Next storm"
       },
+      "live_weather": "Live weather",
       "day_night": {
         "always": "Always day",
         "real": "Real day and night"

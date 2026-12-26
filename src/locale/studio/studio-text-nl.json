@@ -511,8 +511,8 @@
       "gear": "Landingsgestel uit / in",
       "autopilot": "Automatische piloot: vleugels recht, hoogte houden",
       "next": "Volgende bui / opnieuw beginnen",
-      "view": "Cockpit, buiten, beeld zonder instrumenten",
-      "view_plain": "Blik van de piloot, buiten, beeld zonder instrumenten",
+      "view": "Buiten, cockpit, beeld zonder instrumenten",
+      "view_plain": "Buiten, blik van de piloot, beeld zonder instrumenten",
       "look": "Rondkijken / weer vooruit kijken",
       "style": "Wolkenstijl",
       "inspect": "In de bui voor je kijken: röntgen, doorsnede, afgepeld",
@@ -767,6 +767,7 @@
       "text": "De vlucht staat op pauze terwijl je kiest. Het vliegtuig gaat door naar de volgende bui.",
       "go": "Volgende bui"
     },
+    "live_weather": "Live weer",
     "day_night": {
       "always": "Altijd dag",
       "real": "Echte dag en nacht"

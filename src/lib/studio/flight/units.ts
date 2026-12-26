@@ -75,7 +75,7 @@ export interface UnitWords {
   climb: (ms: number) => string;
   /** How fast a landing came down. */
   sink: (ms: number) => string;
-  /** How far the bubble round the aircraft reaches, from an aircraft's size to a storm's. */
+  /** How wide the bubble round the aircraft is, from an aircraft's size to a storm's. */
   reach: (metres: number) => string;
 }
 

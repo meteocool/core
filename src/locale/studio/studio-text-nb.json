@@ -511,8 +511,8 @@
       "gear": "Understell ned / opp",
       "autopilot": "Autopilot: vingene vannrett, hold høyden",
       "next": "Neste tordenvær / start på nytt",
-      "view": "Cockpit, utenfra, ren visning",
-      "view_plain": "Pilotens utsyn, utenfra, ren visning",
+      "view": "Utenfra, cockpit, ren visning",
+      "view_plain": "Utenfra, pilotens utsyn, ren visning",
       "look": "Se rundt / se forover igjen",
       "style": "Skystil",
       "inspect": "Se inn i tordenværet forut: røntgen, oppskåret, skrelt",
@@ -767,6 +767,7 @@
       "text": "Flyturen er på pause mens du bestemmer deg. Flyet går videre til neste tordenvær.",
       "go": "Neste tordenvær"
     },
+    "live_weather": "Været akkurat nå",
     "day_night": {
       "always": "Alltid dag",
       "real": "Ekte dag og natt"

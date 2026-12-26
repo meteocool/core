@@ -511,8 +511,8 @@
       "gear": "Tren de aterizare scos / escamotat",
       "autopilot": "Pilot automat: aripi orizontale, altitudine menținută",
       "next": "Următoarea furtună / ia-o de la capăt",
-      "view": "Cabină, exterior, vedere liberă",
-      "view_plain": "Vederea pilotului, exterior, vedere liberă",
+      "view": "Exterior, cabină, vedere liberă",
+      "view_plain": "Exterior, vederea pilotului, vedere liberă",
       "look": "Privește în jur / din nou înainte",
       "style": "Stilul norilor",
       "inspect": "Privește în interiorul furtunii din față: raze X, secțiune, decojită",
@@ -767,6 +767,7 @@
       "text": "Zborul este în pauză cât te hotărăști. Avionul trece la următoarea furtună.",
       "go": "Următoarea furtună"
     },
+    "live_weather": "Vremea în timp real",
     "day_night": {
       "always": "Mereu zi",
       "real": "Zi și noapte reale"

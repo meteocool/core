@@ -128,6 +128,9 @@ export const tourRequest = writable<TourRequest | null>(null);
 
 /** Where a flight is seen from: the cockpit, outside the aircraft, or with no aircraft and nothing over the view. */
 export type FlightView = "cockpit" | "outside" | "clean";
+/** The views in the order V goes round them, a flight's first one first. */
+export const FLIGHT_VIEWS: readonly FlightView[] = ["outside", "cockpit", "clean"];
+export const nextFlightView = (view: FlightView): FlightView => FLIGHT_VIEWS[(FLIGHT_VIEWS.indexOf(view) + 1) % FLIGHT_VIEWS.length];
 
 /**
  * The warnings a flight sounds, by name; the flaps or the gear jammed where
@@ -203,9 +206,10 @@ export interface FlightStatus {
   section: boolean;
   /**
    * Where the cut through it stands while it is cut open: the compass
-   * direction of the side taken away, and how far past its middle, km.
+   * direction of the side taken away, how far past its middle, km, and how
+   * far before it the cut can come, which is to the aircraft.
    */
-  cut: { facingDeg: number; pushKm: number } | null;
+  cut: { facingDeg: number; pushKm: number; nearestKm: number } | null;
   /** How far it is peeled while it is peeled, 0 to 1, and the strongest echo in it, dBZ: what a full peel leaves. */
   peel: { level: number; coreDbz: number } | null;
   /**
@@ -281,7 +285,7 @@ export interface FlightStatus {
 }
 
 export const INITIAL_FLIGHT_STATUS: FlightStatus = {
-  view: "cockpit", warnings: [], paused: false, recording: false, keys: false, cues: [], autopilot: false, warp: false,
+  view: "outside", warnings: [], paused: false, recording: false, keys: false, cues: [], autopilot: false, warp: false,
   clearSky: false, sky: null, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, tilts: null, outflow: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false, engines: [true, true],
   reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null, crash: null, lost: [], alarms: [], silenced: [], feat: null,
   leaving: false, asking: null,

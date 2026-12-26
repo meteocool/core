@@ -40,7 +40,7 @@
  * than freezing all the way down, where the answer does not say, and where
  * it would lie in the ground. Strong echo standing well above it is what
  * hail is read from, so where the 50 dBZ top stands above it the scale says
- * by how much (`gapFt`): the difference of the two heights as they are
+ * by how much (`gapM`): the difference of the two heights as they are
  * written, and nothing about hail, which two heights do not settle.
  *
  * Pure: the radar is read through the function given, and the screen

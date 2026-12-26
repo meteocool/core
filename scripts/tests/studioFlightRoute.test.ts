@@ -22,7 +22,7 @@ const tile = (lon: number, lat: number, peakDbz: number, patch: Partial<StormTil
 
 /** From a place with nothing fixed: everything chosen for the storm. */
 const open = (lon: number, lat: number, patch: Partial<FlightStart> = {}): FlightStart => ({
-  lat, lon, heading: null, altitude: null, speed: null, view: "cockpit", ...patch,
+  lat, lon, heading: null, altitude: null, speed: null, view: "outside", ...patch,
 });
 const flat = () => 100;
 
@@ -101,8 +101,8 @@ test("a flight from a place starts there, nose on the next storm, in its cloud a
   near(wrap180(plan.heading - bearingDeg(3.2, 43.9, plan.target!.lon, plan.target!.lat)), 0, 1e-6);
   assert.ok(fl(plan.altitude) >= 160 && fl(plan.altitude) <= 240, `FL${fl(plan.altitude)}`);
   near(plan.tas, cruiseSpeed(plan.altitude), 1e-9);
-  // As the plan the flight would fly unasked has it: from the cockpit, the storms marked.
-  assert.equal(plan.view, "cockpit");
+  // As the plan the flight would fly unasked has it: from outside, the storms marked.
+  assert.equal(plan.view, "outside");
   assert.equal(plan.style, "sky");
   assert.equal(plan.marks, true);
   // A weak shower is flown low.
@@ -177,9 +177,10 @@ test("a flight's link reads back what it was written from, and says it short", (
   assert.deepEqual(back.speed, { knots: 300 });
   assert.equal(back.view, "outside");
   assert.equal(flightLinkUrl("https://meteocool.com/", { ...start, heading: null, altitude: null, speed: { mach: 0.78 }, view: "cockpit" }),
-    "https://meteocool.com/meteoair.html?fly=43.3012,4.6001&spd=M0.78");
+    "https://meteocool.com/meteoair.html?fly=43.3012,4.6001&spd=M0.78&view=cockpit");
+  assert.equal(readFlightLink("?fly=43.3,4.6&view=cockpit")!.view, "cockpit");
   // Only where to start is needed: the rest is chosen for the storm.
-  assert.deepEqual(readFlightLink("?fly=43.3,4.6"), { lat: 43.3, lon: 4.6, heading: null, altitude: null, speed: null, view: "cockpit" });
+  assert.deepEqual(readFlightLink("?fly=43.3,4.6"), { lat: 43.3, lon: 4.6, heading: null, altitude: null, speed: null, view: "outside" });
 });
 
 test("a flight's link takes a level and a speed however a person writes them, and leaves out what makes no sense", () => {
@@ -199,7 +200,7 @@ test("a flight's link takes a level and a speed however a person writes them, an
   assert.equal(read("spd=M1.5").speed, null);
   assert.equal(read("hdg=400").heading, null);
   assert.equal(read("hdg=-10").heading, null);
-  assert.equal(read("view=sideways").view, "cockpit");
+  assert.equal(read("view=sideways").view, "outside");
   // No start, or one off the map: no flight.
   assert.equal(readFlightLink("?latLonZ=50,10,6"), null);
   assert.equal(readFlightLink("?fly=95,10"), null);

@@ -511,8 +511,8 @@
       "gear": "Sortir / rentrer le train d’atterrissage",
       "autopilot": "Pilote automatique : ailes horizontales, altitude tenue",
       "next": "Orage suivant / recommencer",
-      "view": "Cockpit, extérieur, vue épurée",
-      "view_plain": "Vue du pilote, extérieur, vue épurée",
+      "view": "Extérieur, cockpit, vue épurée",
+      "view_plain": "Extérieur, vue du pilote, vue épurée",
       "look": "Regarder autour / de nouveau devant",
       "style": "Style des nuages",
       "inspect": "Regarder dans l’orage devant : rayons X, en coupe, épluché",
@@ -767,6 +767,7 @@
       "text": "Le vol est en pause pendant que vous décidez. L’avion passe à l’orage suivant.",
       "go": "Orage suivant"
     },
+    "live_weather": "Météo en direct",
     "day_night": {
       "always": "Toujours le jour",
       "real": "Jour et nuit réels"

@@ -635,7 +635,7 @@ onDestroy(() => {
             {#if status.bubble}
               <button type="button" class="key" tabindex="-1" title={$_("studio.flight.bubble.size")} aria-label={$_("studio.flight.bubble.size")}
                 on:click={() => pilot.bubbleNext()}>
-                <Icon icon={faUpRightAndDownLeftFromCenter} /><span>{unitWords($flightSettings.units).reach(status.bubble.radius)}</span>
+                <Icon icon={faUpRightAndDownLeftFromCenter} /><span>{unitWords($flightSettings.units).reach(status.bubble.radius * 2)}</span>
               </button>
             {/if}
             {#if FEATURES.outflowView}

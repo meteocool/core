@@ -49,7 +49,7 @@ test("a storm is seen from its radars tilt by tilt only where the build offers i
   const flight = `${root}src/components/studio/flight/`;
   assert.match(readFileSync(`${flight}FlightKeys.svelte`, "utf8"), /FEATURES\.tiltTour \? \[\[\["Y"\], "tilts"\]/);
   assert.match(readFileSync(`${flight}TouchControls.svelte`, "utf8"), /\{#if FEATURES\.tiltTour\}\n(.*\n){1,3}.*on:click=\{act\("tilts"\)\}/);
-  assert.match(readFileSync(`${flight}FlightDeck.svelte`, "utf8"), /\{#if FEATURES\.tiltTour\}\n(.*\n){1,2}.*pilot\.tiltTour\(true\)/);
+  assert.match(readFileSync(`${flight}FlightDeck.svelte`, "utf8"), /\{#if FEATURES\.tiltTour && stormOffered\}\n(.*\n){1,2}.*pilot\.tiltTour\(true\)/);
 });
 
 /** The scale asks for the freezing level by itself, so the flight is given the flag and stands none without it. */

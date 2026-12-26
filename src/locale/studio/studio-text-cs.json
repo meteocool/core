@@ -511,8 +511,8 @@
       "gear": "Podvozek dolů / nahoru",
       "autopilot": "Autopilot: křídla vodorovně, drží výšku",
       "next": "Další bouřka / začít znovu",
-      "view": "Kokpit, zvenku, čistý pohled",
-      "view_plain": "Pohled pilota, zvenku, čistý pohled",
+      "view": "Zvenku, kokpit, čistý pohled",
+      "view_plain": "Zvenku, pohled pilota, čistý pohled",
       "look": "Rozhlížet se / zase dopředu",
       "style": "Styl oblaků",
       "inspect": "Nahlédnout do bouřky vpředu: rentgen, řez, oloupaná",
@@ -767,6 +767,7 @@
       "text": "Než se rozhodneš, je let pozastavený. Letadlo se přesune k další bouřce.",
       "go": "Další bouřka"
     },
+    "live_weather": "Živé počasí",
     "day_night": {
       "always": "Vždy den",
       "real": "Skutečný den a noc"

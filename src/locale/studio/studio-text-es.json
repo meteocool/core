@@ -511,8 +511,8 @@
       "gear": "Tren de aterrizaje abajo / arriba",
       "autopilot": "Piloto automático: alas niveladas, mantiene la altitud",
       "next": "Siguiente tormenta / empezar de nuevo",
-      "view": "Cabina, exterior, vista limpia",
-      "view_plain": "Vista del piloto, exterior, vista limpia",
+      "view": "Exterior, cabina, vista limpia",
+      "view_plain": "Exterior, vista del piloto, vista limpia",
       "look": "Mirar alrededor / volver a mirar al frente",
       "style": "Estilo de las nubes",
       "inspect": "Mirar dentro de la tormenta de delante: rayos X, abierta, pelada",
@@ -767,6 +767,7 @@
       "text": "El vuelo está en pausa mientras decides. El avión pasa a la siguiente tormenta.",
       "go": "Siguiente tormenta"
     },
+    "live_weather": "Tiempo en directo",
     "day_night": {
       "always": "Siempre de día",
       "real": "Día y noche reales"

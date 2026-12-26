@@ -511,8 +511,8 @@
       "gear": "Landingsstel ned / op",
       "autopilot": "Autopilot: vingerne vandret, hold højden",
       "next": "Næste uvejr / start forfra",
-      "view": "Cockpit, udefra, ren visning",
-      "view_plain": "Pilotens udsyn, udefra, ren visning",
+      "view": "Udefra, cockpit, ren visning",
+      "view_plain": "Udefra, pilotens udsyn, ren visning",
       "look": "Se dig omkring / se fremad igen",
       "style": "Skystil",
       "inspect": "Se ind i uvejret forude: røntgen, snit, skrællet",
@@ -767,6 +767,7 @@
       "text": "Flyvningen er på pause, mens du beslutter dig. Flyet rykker videre til det næste uvejr.",
       "go": "Næste uvejr"
     },
+    "live_weather": "Live-vejr",
     "day_night": {
       "always": "Altid dag",
       "real": "Ægte dag og nat"

@@ -511,8 +511,8 @@
       "gear": "Landställ ut / in",
       "autopilot": "Autopilot: plana vingar, håll höjden",
       "next": "Nästa åskväder / börja om",
-      "view": "Cockpit, utifrån, ren vy",
-      "view_plain": "Pilotens vy, utifrån, ren vy",
+      "view": "Utifrån, cockpit, ren vy",
+      "view_plain": "Utifrån, pilotens vy, ren vy",
       "look": "Se dig omkring / titta framåt igen",
       "style": "Molnstil",
       "inspect": "Se in i åskvädret framför dig: röntgen, uppskuret, avskalat",
@@ -767,6 +767,7 @@
       "text": "Flygningen är pausad medan du bestämmer dig. Planet flyttas vidare till nästa åskväder.",
       "go": "Nästa åskväder"
     },
+    "live_weather": "Livevädret",
     "day_night": {
       "always": "Alltid dag",
       "real": "Verklig dag och natt"

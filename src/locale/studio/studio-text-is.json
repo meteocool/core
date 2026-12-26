@@ -511,8 +511,8 @@
       "gear": "Hjól niður / upp",
       "autopilot": "Sjálfstýring: vængir láréttir, heldur hæð",
       "next": "Næsta þrumuveður / byrja aftur",
-      "view": "Stjórnklefi, að utan, hrein sýn",
-      "view_plain": "Sýn flugmanns, að utan, hrein sýn",
+      "view": "Að utan, stjórnklefi, hrein sýn",
+      "view_plain": "Að utan, sýn flugmanns, hrein sýn",
       "look": "Líta í kringum sig / horfa aftur fram",
       "style": "Útlit skýja",
       "inspect": "Horfa inn í þrumuveðrið fram undan: röntgen, skorið, afhýtt",
@@ -767,6 +767,7 @@
       "text": "Hlé er á fluginu á meðan þú ákveður þig. Flugvélin færist að næsta þrumuveðri.",
       "go": "Næsta þrumuveður"
     },
+    "live_weather": "Veðrið í rauntíma",
     "day_night": {
       "always": "Alltaf dagur",
       "real": "Raunverulegur dagur og nótt"

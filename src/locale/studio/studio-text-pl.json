@@ -511,8 +511,8 @@
       "gear": "Wypuść / schowaj podwozie",
       "autopilot": "Autopilot: skrzydła poziomo, stała wysokość",
       "next": "Następna burza / zacznij od nowa",
-      "view": "Kokpit, z zewnątrz, czysty widok",
-      "view_plain": "Widok pilota, z zewnątrz, czysty widok",
+      "view": "Z zewnątrz, kokpit, czysty widok",
+      "view_plain": "Z zewnątrz, widok pilota, czysty widok",
       "look": "Rozejrzyj się / znów patrz przed siebie",
       "style": "Styl chmur",
       "inspect": "Zajrzyj do burzy przed tobą: rentgen, przekrój, obieranie",
@@ -767,6 +767,7 @@
       "text": "Lot jest wstrzymany, dopóki nie zdecydujesz. Samolot przeniesie się do następnej burzy.",
       "go": "Następna burza"
     },
+    "live_weather": "Pogoda na żywo",
     "day_night": {
       "always": "Zawsze dzień",
       "real": "Prawdziwy dzień i noc"

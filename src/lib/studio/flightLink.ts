@@ -8,8 +8,8 @@
  * part a link needs. The rest is optional and read as a crew would say it:
  * the heading in degrees (none: at the next storm on the radar), the level
  * (`FL180`, or feet, `18000ft`), the speed (`300kt` indicated, or a Mach
- * number, `M0.78`), and `view=outside` for the view from outside the
- * aircraft; and `ac=flyer` for another aircraft than the airliner. Whatever is left out is chosen for the storm the flight finds
+ * number, `M0.78`), and `view=cockpit` to start in the seat rather than
+ * outside the aircraft (`view=outside`, or none); and `ac=flyer` for another aircraft than the airliner. Whatever is left out is chosen for the storm the flight finds
  * (lib/studio/flight/plan.ts, `planHere`).
  *
  * Without a time, the weather is the radar's now: the storm the sender
@@ -127,7 +127,7 @@ export function readFlightLink(search: string): FlightStart | null {
     lat, lon, heading,
     altitude: alt ? readLevel(alt) : null,
     speed: spd ? readSpeed(spd) : null,
-    view: query.get("view")?.trim().toLowerCase() === "outside" ? "outside" : "cockpit",
+    view: query.get("view")?.trim().toLowerCase() === "cockpit" ? "cockpit" : "outside",
     ...(/^[a-z0-9-]{1,16}$/.test(aircraft) ? { aircraft } : {}),
     ...(moment !== null ? { at: moment } : {}),
     ...(snapshot ? { snapshot } : {}),
@@ -143,7 +143,8 @@ export function flightLinkQuery(start: FlightStart): string {
     parts.push(`spd=${"mach" in start.speed ? `M${start.speed.mach.toFixed(2)}` : `${Math.round(start.speed.knots)}kt`}`);
   }
   if (start.at !== undefined) parts.push(`at=${writeMoment(start.at)}`);
-  if (start.view === "outside") parts.push("view=outside");
+  // Said either way: an older page, an app's among them, takes a link without one for the cockpit.
+  parts.push(`view=${start.view}`);
   if (start.aircraft) parts.push(`ac=${start.aircraft}`);
   if (start.snapshot) parts.push(`${SNAPSHOT_KEY}=${writeSnapshot(start.snapshot)}`);
   return parts.join("&");

@@ -15,6 +15,7 @@ import {
   HEAVY_STRIKES, isHeavy, strikesIn, withStrikes,
 } from "../../src/lib/studio/flight/spawn.ts";
 import type { StormTile } from "../../src/lib/studio/flight/spawn.ts";
+import { INITIAL_FLIGHT_STATUS, nextFlightView } from "../../src/lib/studio/store.ts";
 import { flightFine, flightWanted } from "../../src/lib/studio/flight/selection.ts";
 import type { CoarsePlace } from "../../src/lib/studio/flight/selection.ts";
 import { cloudOf, gustAt, rainOf, reflectivityAt, turbulenceOf } from "../../src/lib/studio/flight/weather.ts";
@@ -885,7 +886,12 @@ test("a plan starts as the approach the flight would choose, and reads back as o
   const plan = planFrom(approach, "sky");
   assert.deepEqual(approachOf(plan), approach);
   assert.equal(plan.aimed, true);
-  assert.equal(plan.view, "cockpit");
+  assert.equal(plan.view, "outside");
+});
+
+test("V goes from outside to the cockpit, then to the clean view, and round again", () => {
+  assert.equal(INITIAL_FLIGHT_STATUS.view, "outside");
+  assert.deepEqual([nextFlightView("outside"), nextFlightView("cockpit"), nextFlightView("clean")], ["cockpit", "clean", "outside"]);
 });
 
 test("a start moved keeps its nose on the storm, until the reader turns it; handed back, it is on the storm again", () => {

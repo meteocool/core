@@ -10,8 +10,10 @@
 import type { FlightCut } from "../director";
 import { bearingDeg, destination, wrap360 } from "./geo";
 
-/** How far the cut is pushed to either side of the storm's middle at most, km. */
+/** How far past the storm's middle the cut is pushed at most, km, and how far before it from close by. */
 export const CUT_PUSH_KM = 20;
+/** How far before the storm's middle the cut comes at most, seen from `eyeKm` away: all the way to the eye, and no less than it is pushed past it. */
+export const cutNearest = (eyeKm: number): number => Math.max(CUT_PUSH_KM, Math.floor(eyeKm));
 /** How far a key turns the cut, degrees, and pushes it, km. */
 export const CUT_TURN_STEP = 10;
 export const CUT_PUSH_STEP = 1;
@@ -41,11 +43,11 @@ export function facingFrom(setting: CutSetting, eye: { lon: number; lat: number 
   return { ...setting, facingDeg: bearingDeg(storm.lon, storm.lat, eye.lon, eye.lat) };
 }
 
-/** The setting turned so many degrees clockwise, and pushed so many kilometres deeper, within `CUT_PUSH_KM`. */
-export function moved(setting: CutSetting & { facingDeg: number }, turnDeg: number, pushKm: number): CutSetting & { facingDeg: number } {
+/** The setting turned so many degrees clockwise, and pushed so many kilometres deeper: at most `CUT_PUSH_KM` past the storm's middle, and `nearestKm` before it. */
+export function moved(setting: CutSetting & { facingDeg: number }, turnDeg: number, pushKm: number, nearestKm = CUT_PUSH_KM): CutSetting & { facingDeg: number } {
   return {
     facingDeg: wrap360(setting.facingDeg + turnDeg),
-    pushKm: Math.min(Math.max(setting.pushKm + pushKm, -CUT_PUSH_KM), CUT_PUSH_KM),
+    pushKm: Math.min(Math.max(setting.pushKm + pushKm, -nearestKm), CUT_PUSH_KM),
   };
 }
 

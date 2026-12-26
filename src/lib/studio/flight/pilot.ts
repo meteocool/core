@@ -21,7 +21,7 @@ import type { CloudStyle } from "../../cloudStyle";
 import { captionOf, recordStage, saveRecording } from "../director";
 import type { FlightCut, InspectMode, Stage, StormTileInfo } from "../director";
 import type { Recording } from "../record";
-import { flightStatus, INITIAL_FLIGHT_STATUS, studioFlightOnly, studioFlying, studioFov, studioOpen } from "../store";
+import { FLIGHT_VIEWS, flightStatus, INITIAL_FLIGHT_STATUS, nextFlightView, studioFlightOnly, studioFlying, studioFov, studioOpen } from "../store";
 import type { ArchiveWindow } from "../../archive";
 import type { FlightCrash, FlightStatus, FlightView, FlightWarning } from "../store";
 import { indicatedFromTrue, machOf } from "./atmosphere";
@@ -52,7 +52,7 @@ import { nearestAirport, runwayAt } from "./airports";
 import type { AirportFix, Runway } from "./airports";
 import { airportWorld, CHART_REACH } from "./airportWorld";
 import { touchControls, touchFirst } from "./touch";
-import { CUT_PUSH_STEP, CUT_TURN_STEP, cutThrough, facingFrom, moved, UNSET_CUT } from "./cut";
+import { CUT_PUSH_STEP, CUT_TURN_STEP, cutNearest, cutThrough, facingFrom, moved, UNSET_CUT } from "./cut";
 import type { CutSetting } from "./cut";
 import { INSPECTION_KEY, markFor, readInspection } from "./inspection";
 import type { SharedInspection } from "./inspection";
@@ -765,6 +765,8 @@ export class Pilot {
   private marked: StormMark[] = [];
   /** The storm being looked into, and how; see `inspect`. */
   private inspected: { mark: StormMark; mode: InspectMode } | null = null;
+  /** The storm looked into when the bubble went up in its place. */
+  private lastInspected: StormMark | null = null;
   /** The radars the storm looked into was built from, and when it was first looked into, for its beams. */
   private rayRadars: RayRadar[] = [];
   private raysSince = 0;
@@ -1137,8 +1139,7 @@ export class Pilot {
     // The storm that one looked into is looked into again once it is marked here (`slow`); its peel is the flight's from now.
     this.wanted = readInspection(snapshot);
     if (this.wanted && this.wanted.peel !== null) this.peelSetting = this.wanted.peel;
-    const views: readonly FlightView[] = ["cockpit", "outside", "clean"];
-    const view = views.find((one) => one === snapshot.view) ?? this.flightPlan.view;
+    const view = FLIGHT_VIEWS.find((one) => one === snapshot.view) ?? this.flightPlan.view;
     const { gear, flapLever } = this.telemetry;
     this.status({
       view, autopilot: this.autopilot !== null, section: this.sectioning, lost: [...surfacesLost(this.damage)], flaps: flapLever,
@@ -1289,8 +1290,7 @@ export class Pilot {
           this.tiltTour(false);
           break;
         }
-        const views = ["cockpit", "outside", "clean"] as const;
-        this.status({ view: views[(views.indexOf(get(flightStatus).view) + 1) % views.length] });
+        this.status({ view: nextFlightView(get(flightStatus).view) });
         if (this.paused) {
           this.refresh();
           // And again with the flight deck's screens, which come up with its view and are drawn by a frame.
@@ -1410,9 +1410,16 @@ export class Pilot {
   /**
    * Put the bubble of clear air up round the aircraft, or take it down
    * (bubble.ts). A flight that has had it up earns nothing more and is off
-   * the board until the next one: it keeps hail and lightning off.
+   * the board until the next one: it keeps hail and lightning off. It is one
+   * of the ways of looking, so a storm looked into is let go of, and is the
+   * one looked into when another way is chosen (`inspectAs`).
    */
   bubble(up: boolean): void {
+    if (up && !this.bubbleUp) {
+      this.lastInspected = this.inspected?.mark ?? null;
+      this.lookInto(null);
+    }
+    if (!up) this.lastInspected = null;
     this.bubbleUp = up;
     if (up) this.telemetry.bubble.used = true;
     this.status({ bubble: up ? { radius: this.bubbleAsked, least: this.bubbleLeast } : null, bubbleUsed: this.telemetry.bubble.used });
@@ -1572,9 +1579,18 @@ export class Pilot {
     this.lookInto(seen.inspected ? null : { mark: seen.mark, mode: this.inspected?.mode ?? INSPECT_MODES[0] });
   }
 
-  /** Look into the storm another way, or let go of it for null. */
+  /** Look into the storm another way, or let go of it for null; out of the bubble, into the storm looked into before it, or the one the key would take. */
   inspectAs(mode: InspectMode | null): void {
-    this.lookInto(mode && this.inspected ? { mark: this.inspected.mark, mode } : null);
+    const mark = mode && (this.inspected?.mark ?? (this.lastInspected && markFor(this.marked, this.lastInspected)) ?? this.nextMark());
+    this.lookInto(mode && mark ? { mark, mode } : null);
+  }
+
+  /** The storm to look into where none is: the one flown at, or the one nearest the middle of the view. */
+  private nextMark(): StormMark | null {
+    const marks = this.telemetry.marks;
+    const chosen = marks.find((seen) => seen.target)
+      ?? [...marks].sort((a, b) => Math.hypot(a.x - 0.5, a.y - 0.45) - Math.hypot(b.x - 0.5, b.y - 0.45))[0];
+    return chosen?.mark ?? null;
   }
 
   /**
@@ -1588,10 +1604,7 @@ export class Pilot {
       this.inspectAs(next === "wind" && !this.options.stormWind ? null : next);
       return;
     }
-    const marks = this.telemetry.marks;
-    const chosen = marks.find((seen) => seen.target)
-      ?? [...marks].sort((a, b) => Math.hypot(a.x - 0.5, a.y - 0.45) - Math.hypot(b.x - 0.5, b.y - 0.45))[0];
-    if (chosen) this.lookInto({ mark: chosen.mark, mode: INSPECT_MODES[0] });
+    this.inspectAs(INSPECT_MODES[0]);
   }
 
   private lookInto(next: { mark: StormMark; mode: InspectMode } | null, cut: CutSetting = UNSET_CUT): void {
@@ -1607,10 +1620,16 @@ export class Pilot {
     // A storm the reader picks, or lets go of, is theirs over the one a link had; and one thing is looked into at a time.
     this.wanted = null;
     if (next) this.pickPin(null);
+    if (next && this.bubbleUp) this.bubble(false);
     this.inspected = next;
     this.applyInspection();
     this.status({ inspecting: next?.mode ?? null });
     if (this.paused) this.refresh();
+  }
+
+  /** How far the aircraft is from a place, km. */
+  private kmTo({ lon, lat }: { lon: number; lat: number }): number {
+    return distanceM(this.telemetry.state.lon, this.telemetry.state.lat, lon, lat) / 1000;
   }
 
   /**
@@ -1628,8 +1647,7 @@ export class Pilot {
     }
     const setting = this.cutSetting;
     const cut = looked && cutting && setting.facingDeg !== null
-      ? cutThrough(looked.mark, { ...setting, facingDeg: setting.facingDeg },
-        distanceM(this.telemetry.state.lon, this.telemetry.state.lat, looked.mark.lon, looked.mark.lat) / 1000)
+      ? cutThrough(looked.mark, { ...setting, facingDeg: setting.facingDeg }, this.kmTo(looked.mark))
       : null;
     this.telemetry.cut = cut;
     this.standScale();
@@ -1649,7 +1667,7 @@ export class Pilot {
     }));
     const windOf = wind && { radar: wind.site ? radarName(wind.site) : null, relative: wind.motion !== null, rotations: this.spins.length };
     this.status({
-      cut: cut && { facingDeg: Math.round(cut.facingDeg) % 360, pushKm: setting.pushKm },
+      cut: cut && { facingDeg: Math.round(cut.facingDeg) % 360, pushKm: setting.pushKm, nearestKm: cutNearest(this.kmTo(looked!.mark)) },
       peel: looked && peeling ? { level: this.peelSetting, coreDbz: Math.round(looked.mark.peakDbz) } : null,
       wind: windOf,
       tilts: !looked || !tour ? null : !from ? { radar: null } : tourSaid(
@@ -1751,7 +1769,7 @@ export class Pilot {
       return;
     }
     if (!this.options.tiltTour) return;
-    if (!this.inspected) this.inspectNext();
+    if (!this.inspected) this.inspectAs(INSPECT_MODES[0]);
     const looked = this.inspected;
     if (!looked || this.wreck) return;
     this.tour = { radars: tourRadars(looked.mark, this.telemetry.storms, tourTop(looked.mark)), radar: 0, tilts: [], listed: false, asking: false, lit: 0 };
@@ -1894,7 +1912,7 @@ export class Pilot {
     if (change.facingDeg !== undefined) setting = { ...setting, facingDeg: change.facingDeg };
     if (change.pushTo !== undefined) setting = { ...setting, pushKm: change.pushTo };
     const facingDeg = setting.facingDeg ?? bearingDeg(looked.mark.lon, looked.mark.lat, this.telemetry.state.lon, this.telemetry.state.lat);
-    this.cutSetting = moved({ ...setting, facingDeg }, change.turnDeg ?? 0, change.pushKm ?? 0);
+    this.cutSetting = moved({ ...setting, facingDeg }, change.turnDeg ?? 0, change.pushKm ?? 0, cutNearest(this.kmTo(looked.mark)));
     this.applyInspection();
     if (this.paused) this.refresh();
   }
@@ -2810,6 +2828,7 @@ export class Pilot {
       this.calmStorms();
       // No bubble round a new one: it is on the board again, and earns its score.
       this.bubbleUp = false;
+      this.lastInspected = null;
       this.bubbleNow = 0;
       this.bubbleOutside = { rain: 0, hail: 0, charge: 0 };
       this.telemetry.bubble = { radius: 0, used: false };

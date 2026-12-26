@@ -177,8 +177,11 @@ test.describe("a phone held upright, the page forced on its side", () => {
     expect((await touchInput(page)).roll).toBeGreaterThan(0.1);
     await release();
 
-    // The heading: its own readout in the seat, a pill on the map from outside.
+    // The heading: its own readout in the seat, a pill on the map from outside, which is past the clean view.
+    await page.evaluate(() => (window as any).flightPilot.act("view"));
+    await expect(deck(page)).toHaveClass(/view-cockpit/);
     await expect(deck(page).locator(".readouts .corner-sw")).toBeVisible();
+    await page.evaluate(() => (window as any).flightPilot.act("view"));
     await page.evaluate(() => (window as any).flightPilot.act("view"));
     await expect(deck(page)).toHaveClass(/view-outside/);
     await expect(deck(page).locator(".flight-minimap .heading")).toHaveText(/^\d{3}°$/);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CUT_HALF_KM, CUT_HALF_MOST_KM, CUT_PUSH_KM, CUT_WIDENS, cutThrough, facingFrom, moved, UNSET_CUT } from "../../src/lib/studio/flight/cut.ts";
+import { CUT_HALF_KM, CUT_HALF_MOST_KM, CUT_PUSH_KM, CUT_WIDENS, cutNearest, cutThrough, facingFrom, moved, UNSET_CUT } from "../../src/lib/studio/flight/cut.ts";
 import { bearingDeg, distanceM } from "../../src/lib/studio/flight/geo.ts";
 
 const storm = { lon: 4.6, lat: 43.3 };
@@ -33,4 +33,11 @@ test("turning wraps round the compass and pushing stops at its reach", () => {
   assert.equal(set.pushKm, CUT_PUSH_KM);
   assert.equal(moved({ facingDeg: 5, pushKm: 0 }, -10, -99).pushKm, -CUT_PUSH_KM);
   assert.equal(moved({ facingDeg: 5, pushKm: 0 }, -10, 0).facingDeg, 355);
+});
+
+test("towards the aircraft a cut comes all the way to it, however far off the storm is", () => {
+  assert.equal(cutNearest(8), CUT_PUSH_KM);
+  assert.equal(cutNearest(94.7), 94);
+  assert.equal(moved({ facingDeg: 5, pushKm: -80 }, 0, -99, cutNearest(94.7)).pushKm, -94);
+  assert.equal(moved({ facingDeg: 5, pushKm: 0 }, 0, 99, cutNearest(94.7)).pushKm, CUT_PUSH_KM);
 });

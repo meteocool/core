@@ -141,6 +141,8 @@ test.describe("on a desktop", () => {
     await expect.poll(async () => Number((await throttle(page).textContent())!.replace("%", "")), { timeout: 30_000 })
       .toBeGreaterThan(Math.min(opening, 99));
     await page.keyboard.up("KeyW");
+    await page.keyboard.press("v");
+    await expect(deck(page)).toHaveClass(/view-cockpit/);
     // The aircraft is the map's to draw while flying, and the mouse turns the eye in its seat.
     const aircraft = () => page.evaluate(() => Boolean((window as any).lm.getCapability("cells3d").gl.getLayer("flight-aircraft")));
     const bearing = () => page.evaluate(() => (window as any).lm.getCapability("cells3d").gl.getBearing() as number);
@@ -151,7 +153,8 @@ test.describe("on a desktop", () => {
     await page.mouse.move(700, 300, { steps: 5 });
     await page.mouse.up();
     await expect.poll(async () => Math.abs(await bearing() - ahead), { timeout: 30_000 }).toBeGreaterThan(10);
-    // V stands the eye outside, level whatever the aircraft does.
+    // V goes on to the clean view, then stands the eye outside again, level whatever the aircraft does.
+    await page.keyboard.press("v");
     await page.keyboard.press("v");
     await expect(deck(page)).toHaveClass(/view-outside/);
     // T lays the weather along the track out on the flight deck, and takes it away again.
@@ -242,7 +245,7 @@ test.describe("on a desktop", () => {
     expect(plan.feet).toBeGreaterThanOrEqual(8000);
     expect(plan.feet).toBeLessThanOrEqual(41_000);
     expect(plan.tas).toBeGreaterThan(150);
-    expect(plan.view).toBe("cockpit");
+    expect(plan.view).toBe("outside");
     // Asked whether to end it, once take-off's black has lifted, the way back is said to be the map; with a link to this moment meanwhile.
     await curtainUp(page);
     await page.keyboard.press("Escape");
@@ -269,6 +272,8 @@ test.describe("on a desktop", () => {
     await takeOff(page);
     await expect(deck(page)).toBeVisible();
     await curtainUp(page);
+    await page.keyboard.press("v");
+    await expect(deck(page)).toHaveClass(/view-cockpit/);
     const pitch = () => page.evaluate(() => (window as any).lm.getCapability("cells3d").gl.getPitch() as number);
     // Cruising, the eye looks a little down.
     await expect.poll(pitch).toBeLessThan(89);
@@ -328,17 +333,19 @@ test.describe("on a desktop", () => {
     await takeOff(page);
     await expect(deck(page)).toBeVisible();
     await curtainUp(page);
+    await page.keyboard.press("v");
+    await expect(deck(page)).toHaveClass(/view-cockpit/);
     const cue = (name: string) => deck(page).locator(`.cues .cue[data-name="${name}"]`);
     await expect(help(page)).toBeHidden();
     await expect(cue("sidestick")).toHaveCount(1);
     await expect(cue("gear")).toHaveCount(1);
     // Neither the outside view and back, a click on the sky, the music nor Shift alone put one away: none of them uses a control.
     await page.keyboard.press("v");
+    await page.keyboard.press("v");
     await expect(deck(page)).toHaveClass(/view-outside/);
     await page.mouse.click(700, 120);
     await deck(page).getByRole("button", { name: "Music on" }).click();
     await page.keyboard.press("Shift");
-    await page.keyboard.press("v");
     await page.keyboard.press("v");
     await expect(deck(page)).toHaveClass(/view-cockpit/);
     await expect(cue("sidestick")).toHaveCount(1);
@@ -424,7 +431,6 @@ test.describe("on a desktop", () => {
       await takeOff(page);
       await expect(deck(page)).toBeVisible();
       await curtainUp(page);
-      await page.keyboard.press("v");
       await expect(deck(page)).toHaveClass(/view-outside/);
       // A finger on the view brings the touch controls up, and flies nothing.
       await page.touchscreen.tap(700, 120);

@@ -15,7 +15,7 @@ import type { InspectMode } from "../director";
 import { CUT_PUSH_KM } from "./cut";
 import type { CutSetting } from "./cut";
 import { distanceM, wrap360 } from "./geo";
-import { MARK_APART_KM } from "./marks";
+import { MARK_APART_KM, MARK_REACH_KM } from "./marks";
 
 /** The storm looked into, as a link has it. */
 export interface SharedInspection {
@@ -48,7 +48,7 @@ export function readInspection(snapshot: Record<string, unknown>): SharedInspect
   const placed = setting && finite(setting.facingDeg)
     ? {
       facingDeg: wrap360(setting.facingDeg),
-      pushKm: finite(setting.pushKm) ? Math.min(Math.max(setting.pushKm, -CUT_PUSH_KM), CUT_PUSH_KM) : 0,
+      pushKm: finite(setting.pushKm) ? Math.min(Math.max(setting.pushKm, -MARK_REACH_KM), CUT_PUSH_KM) : 0,
     }
     : null;
   return {

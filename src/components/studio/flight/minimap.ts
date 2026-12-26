@@ -56,7 +56,15 @@ export interface Chart {
   units?: UnitSystem;
   /** From the middle to the rim, CSS pixels. */
   radius: number;
+  /** Half the width and height of a map that fills a screen rather than being round, CSS pixels: its range is then a ring on it. Round where not said. */
+  half?: readonly [number, number];
 }
+
+/** Whether a point is on the map, and `margin` clear of its edge. */
+const onMap = ({ radius, half }: Chart, x: number, y: number, margin = 0): boolean => (
+  half ? Math.abs(x) <= half[0] - margin && Math.abs(y) <= half[1] - margin : Math.hypot(x, y) <= radius - margin);
+/** How far the map's furthest point is from its middle, pixels. */
+const furthest = ({ radius, half }: Chart): number => (half ? Math.hypot(...half) : radius);
 
 /** A radar tile: its zoom, column and row, counted from the north-west as a map's tiles are. */
 export type Tile = [z: number, x: number, y: number];
@@ -88,9 +96,16 @@ export function placeAt(chart: Chart, bearing: number, metres: number): [number,
 /**
  * A point held inside the rim: itself where it is on the map, and on the
  * line to it, `margin` short of the rim, where it is beyond. Whether it was.
+ * The rim of a map that fills a screen (`half`) is the screen's edge.
  */
-export function withinRim(point: readonly [number, number], radius: number, margin = 0): { x: number; y: number; beyond: boolean } {
+export function withinRim(
+  point: readonly [number, number], radius: number, margin = 0, half?: Chart["half"],
+): { x: number; y: number; beyond: boolean } {
   const [x, y] = point;
+  if (half) {
+    const over = Math.max(Math.abs(x) / (half[0] - margin), Math.abs(y) / (half[1] - margin));
+    return over <= 1 ? { x, y, beyond: false } : { x: x / over, y: y / over, beyond: true };
+  }
   const away = Math.hypot(x, y);
   const most = radius - margin;
   if (away <= most) return { x, y, beyond: false };
@@ -120,11 +135,11 @@ function tileAt(lon: number, lat: number, zoom: number): [number, number] {
   return [((lon + 180) / 360) * count, ((1 - y / Math.PI) / 2) * count];
 }
 
-/** The tiles at a zoom that reach into the map's circle. */
+/** The tiles at a zoom that reach into the map's circle, or the one round a map that fills a screen: the same whichever way it is turned. */
 export function tilesOver(chart: Chart, zoom: number): Tile[] {
   const count = 2 ** zoom;
   const [column, row] = tileAt(chart.lon, chart.lat, zoom);
-  const reach = (chart.rangeNm * NM * count) / worldM(chart);
+  const reach = (furthest(chart) * count) / (perMetre(chart) * worldM(chart));
   const tiles: Tile[] = [];
   for (let y = Math.max(0, Math.floor(row - reach)); y <= Math.min(count - 1, Math.floor(row + reach)); y += 1) {
     for (let x = Math.floor(column - reach); x <= Math.floor(column + reach); x += 1) {
@@ -312,7 +327,7 @@ export function othersBeyond(chart: Chart, others: ReadonlyArray<ChartOther>, ma
   for (const { shown, callsign } of others) {
     if (shown.opacity <= 0.05) continue;
     const where = place(chart, shown.lon, shown.lat);
-    const at = withinRim(where, chart.radius, margin);
+    const at = withinRim(where, chart.radius, margin, chart.half);
     if (!at.beyond) continue;
     beyond.push({ x: at.x, y: at.y, nm: Math.hypot(where[0], where[1]) / scale / NM, callsign: callsign ?? "" });
   }
@@ -362,7 +377,8 @@ function diamond(context: CanvasRenderingContext2D, x: number, y: number, half: 
 
 /**
  * Draw the map into a square of `2 * chart.radius`, cleared and scaled to
- * CSS pixels already (instruments.ts `prepare`).
+ * CSS pixels already (instruments.ts `prepare`); or into a screen all of
+ * which it fills, its corner at the middle less `chart.half`.
  */
 export function drawChart(context: CanvasRenderingContext2D, chart: Chart, content: ChartContent): number {
   const { radius } = chart;
@@ -379,7 +395,8 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
   // What is of the ground, inside the rim.
   context.save();
   context.beginPath();
-  context.arc(0, 0, radius - 1, 0, 2 * Math.PI);
+  if (chart.half) context.rect(-chart.half[0], -chart.half[1], 2 * chart.half[0], 2 * chart.half[1]);
+  else context.arc(0, 0, radius - 1, 0, 2 * Math.PI);
   context.clip();
 
   // The ground and the radar over it, turned with the map: north up in their own frame.
@@ -398,7 +415,7 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
     if (!colour) continue;
     const [north, east] = flatOffset(chart.lon, chart.lat, storm.lon, storm.lat);
     const side = tileKm(storm.tile, storm.lat) * 1000 * scale * 1.03 + 0.5;
-    if (Math.hypot(north, east) * scale > radius + side) continue;
+    if (Math.hypot(north, east) * scale > furthest(chart) + side) continue;
     context.fillStyle = colour;
     context.fillRect(east * scale - side / 2, -north * scale - side / 2, side, side);
   }
@@ -429,12 +446,18 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
   context.arc(0, 0, radius / 2, 0, 2 * Math.PI);
   context.stroke();
   context.setLineDash([]);
+  if (chart.half) {
+    // The range, which is a round map's rim.
+    context.beginPath();
+    context.arc(0, 0, radius - 1, 0, 2 * Math.PI);
+    context.stroke();
+  }
 
   // The airports: rings with their codes, or their runways, on a chart near enough.
   drawAirports(context, {
     airports: content.airports ?? [],
     place: (lon, lat) => place(chart, lon, lat),
-    within: (x, y, margin) => Math.hypot(x, y) <= radius - margin,
+    within: (x, y, margin) => onMap(chart, x, y, margin),
     nearest: content.landAt ?? null,
     ring: small ? 2.5 : 3.5,
     size: small ? 8 : 9,
@@ -444,7 +467,7 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
   // Lightning: a strike on the ground stays a while, one in the cloud is a glint.
   for (const strike of content.strikes) {
     const [x, y] = place(chart, strike.lon, strike.lat);
-    if (Math.hypot(x, y) > radius) continue;
+    if (!onMap(chart, x, y)) continue;
     context.globalAlpha = Math.max(0, 1 - strike.age) ** 0.6;
     if (!strike.ground) {
       context.fillStyle = "#fff";
@@ -469,7 +492,7 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
   // The storms the view marks, each in its strength's colour.
   for (const core of content.cores) {
     const [x, y] = place(chart, core.lon, core.lat);
-    if (Math.hypot(x, y) > radius - 4) continue;
+    if (!onMap(chart, x, y, 4)) continue;
     for (const [colour, width] of [[HALO, 3.5], [radarColour(core.peakDbz) ?? INK, 1.5]] as const) {
       context.strokeStyle = colour;
       context.lineWidth = width;
@@ -505,7 +528,7 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
   for (const { shown } of content.others ?? []) {
     if (shown.opacity <= 0.05) continue;
     const [x, y] = place(chart, shown.lon, shown.lat);
-    if (Math.hypot(x, y) > radius - BEYOND_MARGIN) continue;
+    if (!onMap(chart, x, y, BEYOND_MARGIN)) continue;
     charted += 1;
     context.save();
     context.translate(x, y);
@@ -551,7 +574,8 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
       // Inwards of its mark, and kept whole inside the round map: across it at that height there is only so much room.
       const y = other.y * 0.78;
       context.font = "600 9px system-ui, -apple-system, sans-serif";
-      const room = Math.max(0, Math.sqrt(Math.max(0, radius * radius - y * y)) - context.measureText(said).width / 2 - 5);
+      const across = chart.half ? chart.half[0] : Math.sqrt(Math.max(0, radius * radius - y * y));
+      const room = Math.max(0, across - context.measureText(said).width / 2 - 5);
       label(context, said, Math.max(-room, Math.min(room, other.x * 0.78)), y, OTHER, 9);
     }
   });
@@ -560,7 +584,7 @@ export function drawChart(context: CanvasRenderingContext2D, chart: Chart, conte
   const { target } = content;
   let north = radius - 11;
   if (target) {
-    const at = withinRim(placeAt(chart, target.bearing, target.distance), radius, 9);
+    const at = withinRim(placeAt(chart, target.bearing, target.distance), radius, 9, chart.half);
     // North's letter stands further in where the storm's mark is in its place on the rim.
     if (Math.hypot(at.x - Math.sin(-up) * north, at.y + Math.cos(-up) * north) < 15) north -= 15;
     const away = Math.hypot(at.x, at.y);

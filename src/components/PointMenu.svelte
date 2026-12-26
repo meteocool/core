@@ -314,7 +314,7 @@ function flyFromHere() {
   const point = $pointMenuAt;
   close();
   if (!point) return;
-  flyFromMap(layerManager, { lat: point[0], lon: point[1], heading: null, altitude: null, speed: null, view: "cockpit" });
+  flyFromMap(layerManager, { lat: point[0], lon: point[1], heading: null, altitude: null, speed: null, view: "outside" });
 }
 
 /** Stand at the point and look round its sky (lib/studio/skywatch/request.ts). */

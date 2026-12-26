@@ -180,7 +180,7 @@ export function planFrom(approach: Approach, style: CloudStyle, aircraft: Aircra
     tas: startable(cruiseSpeed(altitude, aircraft), altitude, aircraft),
     target: approach.target,
     aimed: true,
-    view: "cockpit",
+    view: "outside",
     style,
     marks: true,
   };

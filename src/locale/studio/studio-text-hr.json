@@ -511,8 +511,8 @@
       "gear": "Stajni trap van / unutra",
       "autopilot": "Autopilot: ravna krila, drži visinu",
       "next": "Sljedeća oluja / kreni ispočetka",
-      "view": "Kabina, izvana, čisti pogled",
-      "view_plain": "Pogled pilota, izvana, čisti pogled",
+      "view": "Izvana, kabina, čisti pogled",
+      "view_plain": "Izvana, pogled pilota, čisti pogled",
       "look": "Razgledaj / ponovno gledaj naprijed",
       "style": "Stil oblaka",
       "inspect": "Pogledaj u oluju ispred: rendgen, presjek, oljušteno",
@@ -767,6 +767,7 @@
       "text": "Let je pauziran dok odlučuješ. Zrakoplov prelazi na sljedeću oluju.",
       "go": "Sljedeća oluja"
     },
+    "live_weather": "Vrijeme uživo",
     "day_night": {
       "always": "Uvijek dan",
       "real": "Pravi dan i noć"

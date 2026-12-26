@@ -137,8 +137,6 @@ test("seen from outside and from the seat, the aircraft, its glass and the weath
   const flown = () => page.evaluate(() => (window as any).flightPilot.telemetry.time as number);
   const from = await flown();
   await expect.poll(flown, { timeout: 60_000 }).toBeGreaterThan(from + 0.3);
-  // Outside, then with nothing of the aircraft, then the seat.
-  await page.keyboard.press("KeyV");
   await page.keyboard.press("KeyV");
   await expect(deck).toHaveClass(/view-cockpit/);
   const seated = await flown();

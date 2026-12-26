@@ -511,8 +511,8 @@
       "gear": "Telik alla / üles",
       "autopilot": "Autopiloot: tiivad rõhtsalt, hoiab kõrgust",
       "next": "Järgmine äike / alusta uuesti",
-      "view": "Kokpit, väljast, puhas vaade",
-      "view_plain": "Piloodi vaade, väljast, puhas vaade",
+      "view": "Väljast, kokpit, puhas vaade",
+      "view_plain": "Väljast, piloodi vaade, puhas vaade",
       "look": "Vaata ringi / vaata jälle ette",
       "style": "Pilvede stiil",
       "inspect": "Vaata ees oleva äikese sisse: röntgen, lõige, kooritud",
@@ -767,6 +767,7 @@
       "text": "Lend on peatatud, kuni otsustad. Lennuk liigub edasi järgmise äikese juurde.",
       "go": "Järgmine äike"
     },
+    "live_weather": "Praegune ilm",
     "day_night": {
       "always": "Alati päev",
       "real": "Päris päev ja öö"

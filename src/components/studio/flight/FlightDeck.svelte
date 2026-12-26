@@ -32,8 +32,8 @@ import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
 import { faChevronUp } from "@fortawesome/free-solid-svg-icons/faChevronUp";
+import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { faSatelliteDish } from "@fortawesome/free-solid-svg-icons/faSatelliteDish";
-import { faShieldHalved } from "@fortawesome/free-solid-svg-icons/faShieldHalved";
 import { FEATURES } from "../../../features";
 import getDfnLocale from "../../../locale/locale";
 import { CUT_PUSH_KM, CUT_TURN_STEP } from "../../../lib/studio/flight/cut";
@@ -80,7 +80,7 @@ import type { Pilot, Telemetry } from "../../../lib/studio/flight/pilot";
 import { kindOf, masterLights } from "../../../lib/studio/flight/alarms";
 import type { CockpitPick } from "../../../lib/studio/flight/cockpit";
 import type { SeenCloud } from "../../../lib/studio/flight/cloudPick";
-import { flightStatus, studioFlightOnly } from "../../../lib/studio/store";
+import { flightStatus, nextFlightView, studioFlightOnly } from "../../../lib/studio/store";
 import { fullscreen, fullscreenSupported } from "../../../lib/fullscreen";
 import { shareAvailable, shareIcon } from "../../../lib/shareSupport";
 import { flightMuted } from "../../../lib/studio/flight/sound";
@@ -157,6 +157,8 @@ let settingsOpen = false;
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 /** The ways of looking into a marked storm, as the chooser offers them. */
 const INSPECT: InspectMode[] = ["cut", "peel", "wind", "xray"];
+/** The bubble round the aircraft is one of the ways too, and one is on at a time. */
+type LookMode = InspectMode | "bubble";
 
 /** The peel slider's track while the storm is coloured by its wind, whose colours say nothing of how far it is peeled: fainter to fuller. */
 const WIND_PEEL_TRACK = "linear-gradient(to right, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.8))";
@@ -522,13 +524,28 @@ $: whenRight = $touchControls ? deckWidth - ROW - cornerRoom - neWidth - GAP
   : neBeside ? deckWidth - neRight - neWidth - GAP : whenLeft;
 /* The settings, docked on the right: under the buttons and what is under those, down to the readouts at the foot. */
 $: clean = status.view === "clean";
+/* Whether there is a storm to look into: with none about, the bar has the bubble alone. */
+let stormMarked = false;
+$: stormOffered = status.inspecting !== null || stormMarked;
+$: inspectOptions = [
+  ...(stormOffered ? INSPECT.filter((mode) => mode !== "wind" || FEATURES.stormWind || status.inspecting === "wind") : [])
+    .map((mode) => ({ value: mode as LookMode, label: $_(`studio.flight.inspect.${mode}`) })),
+  // Under a finger, the strip has a key for it.
+  ...($touchControls ? [] : [{ value: "bubble" as LookMode, label: $_("studio.flight.bubble.title"), title: $_("studio.flight.keys.bubble") }]),
+];
+let lookedBy: LookMode;
+$: lookedBy = status.inspecting ?? "bubble";
+function inspectBy(mode: LookMode): void {
+  if (mode === "bubble") pilot.bubble(true);
+  else pilot.inspectAs(mode);
+}
 /*
  * The bar at the top: what a storm is looked into with, and the bubble's
  * size; how high it is, for what stands clear of it. Under a finger the
  * bubble is the strip's, and on a tour of a radar's tilts the bar is the
  * tour's.
  */
-$: bubbleBar = status.bubble !== null && !clean && !$touchControls && !status.landing && !(status.inspecting && status.tilts);
+$: bubbleBar = status.bubble !== null && !$touchControls && !status.landing && !(status.inspecting && status.tilts);
 let barHeight = 0;
 $: dockTop = clean ? ROW + faintHeight + GAP
   : Math.max(rowBottom, neBeside ? 0 : neTop + neHeight + GAP, $flightMuted ? mutedTop + mutedHeight + GAP : 0);
@@ -555,13 +572,16 @@ $: pauseScreen = status.paused && !pausedForLicences && !status.leaving && !stat
 /* Gone on from a flight that ended, by the button under why it did: that goes at once, and is back with the next end. */
 let movedOn = false;
 $: if (!status.crash) movedOn = false;
+/* The next storm's and the next view's buttons put away in the clean view, for as long as this deck is up; the other views keep them. */
+let quickHidden = false;
 /* The banner closed for more of the view: back with the next pause. */
 let bannerClosed = false;
 $: if (!pauseScreen) bannerClosed = false;
 /* The weather along the track, large: drawn at once as it comes up, since a paused flight has no frame coming. */
 $: profileUp = status.section && status.view !== "clean" && !status.landing;
 /* The view the next press of V goes to, as its button is called. */
-$: viewNext = status.view === "cockpit" ? "outside" : status.view === "outside" ? "clean" : flightDeck ? "cockpit" : "seat";
+$: viewAfter = nextFlightView(status.view);
+$: viewNext = viewAfter === "cockpit" && !flightDeck ? "seat" : viewAfter;
 /* The round map and the horizon: a phone or a tablet has the room for the weather ahead or for these two, not for both. */
 $: mapUp = (status.view === "outside" || (!flightDeck && status.view === "cockpit")) && !(profileUp && $touchControls);
 $: profile?.draw(pilot.telemetry);
@@ -587,6 +607,7 @@ function write(element: HTMLElement | null, value: string): void {
 function frame(telemetry: Telemetry): void {
   const { state } = telemetry;
   if (fade) fade.style.opacity = String(telemetry.fade);
+  if (stormMarked !== telemetry.marks.length > 0) stormMarked = telemetry.marks.length > 0;
   drawMarks(telemetry);
   drawBeams(telemetry);
   drawTour(telemetry);
@@ -1040,23 +1061,18 @@ const WARNINGS = {
   {#if (status.inspecting && !status.tilts) || bubbleBar}
     <div class="inspect glass glass-pill" class:cutting={status.cut !== null || status.peel !== null || bubbleBar} role="group" aria-label={$_("studio.flight.inspect.title")}
       bind:clientHeight={barHeight}>
-      {#if status.inspecting}
-        <div class="modes">
-          <Segmented label={$_("studio.flight.inspect.title")}
-            options={INSPECT.filter((mode) => mode !== "wind" || FEATURES.stormWind || status.inspecting === "wind").map((mode) => ({ value: mode, label: $_(`studio.flight.inspect.${mode}`) }))}
-            value={status.inspecting} on:change={(event) => pilot.inspectAs(event.detail)} />
-          {#if !$touchControls}
-            <!-- The bubble of clear air round the aircraft, up or down. Under a finger, the strip's key. -->
-            <button type="button" class="tour" class:lit={status.bubble !== null} tabindex="-1" aria-pressed={status.bubble !== null}
-              title={$_("studio.flight.keys.bubble")} aria-label={$_("studio.flight.bubble.title")} on:click={() => pilot.act("bubble")}><Icon icon={faShieldHalved} /></button>
-          {/if}
-          {#if FEATURES.tiltTour}
-            <button type="button" class="tour" title={$_("studio.flight.tilts.start_title")} aria-label={$_("studio.flight.tilts.start_title")}
-              on:click={() => pilot.tiltTour(true)}><Icon icon={faSatelliteDish} /></button>
-          {/if}
+      <div class="modes">
+        <Segmented label={$_("studio.flight.inspect.title")} options={inspectOptions} value={lookedBy} on:change={(event) => inspectBy(event.detail)} />
+        {#if FEATURES.tiltTour && stormOffered}
+          <button type="button" class="tour" title={$_("studio.flight.tilts.start_title")} aria-label={$_("studio.flight.tilts.start_title")}
+            on:click={() => pilot.tiltTour(true)}><Icon icon={faSatelliteDish} /></button>
+        {/if}
+        {#if status.inspecting}
           <CloseDisc on:click={() => pilot.inspectAs(null)} />
-        </div>
-      {/if}
+        {:else}
+          <CloseDisc label={$_("studio.flight.bubble.close")} on:click={() => pilot.bubble(false)} />
+        {/if}
+      </div>
       {#if status.cut}
         <!-- The cut is drawn where it stands (an orange sheet); here it is moved, as a section plane in Studio is. -->
         <div class="cut-set" role="group" aria-label={$_("studio.flight.inspect.cut_set")}>
@@ -1066,7 +1082,7 @@ const WARNINGS = {
             on:click={() => pilot.moveCut({ turnDeg: CUT_TURN_STEP })}><Icon icon={faRotateRight} /></button>
           <label class="depth" title={$_("studio.flight.inspect.cut_depth_title")}>
             <span>{$_("studio.flight.inspect.cut_depth")}</span>
-            <input type="range" min={-CUT_PUSH_KM} max={CUT_PUSH_KM} step="0.5" tabindex="-1" value={status.cut.pushKm}
+            <input type="range" min={-status.cut.nearestKm} max={CUT_PUSH_KM} step="0.5" tabindex="-1" value={status.cut.pushKm}
               on:input={(event) => pilot.moveCut({ pushTo: Number(event.currentTarget.value) })} on:change={(event) => event.currentTarget.blur()} />
             <output>{status.cut.pushKm > 0 ? "+" : ""}{numberSaid(status.cut.pushKm, 1)} km</output>
           </label>
@@ -1098,17 +1114,15 @@ const WARNINGS = {
         </p>
       {/if}
       {#if bubbleBar && status.bubble}
-        <!-- The bubble (lib/studio/flight/bubble.ts): how far it reaches, and what it costs. Up without a storm looked into, it is all of the bar. -->
+        <!-- The bubble (lib/studio/flight/bubble.ts): how wide it is, and what it costs. -->
         <div class="bubble-set" role="group" aria-label={$_("studio.flight.bubble.title")}>
-          <b>{$_("studio.flight.bubble.title")}</b>
           <!-- Let go, it gives the focus back, as the cut's and the peel's do: with it, the flight's keys would be the slider's. By key it is sized with − and +. -->
           <input type="range" min="0" max="1" step="0.005" tabindex="-1" value={bubbleShare(status.bubble.radius, status.bubble.least)}
             title={$_("studio.flight.keys.bubble_size")} aria-label={$_("studio.flight.bubble.size")}
-            aria-valuetext={words.reach(status.bubble.radius)}
+            aria-valuetext={words.reach(status.bubble.radius * 2)}
             on:input={(event) => pilot.bubbleAlong(Number(event.currentTarget.value))} on:change={(event) => event.currentTarget.blur()} />
-          <output>{words.reach(status.bubble.radius)}</output>
+          <output>⌀ {words.reach(status.bubble.radius * 2)}</output>
           <span class="costs">{$_("studio.flight.bubble.no_score")}</span>
-          <CloseDisc label={$_("studio.flight.bubble.close")} on:click={() => pilot.bubble(false)} />
         </div>
       {/if}
     </div>
@@ -1130,8 +1144,9 @@ const WARNINGS = {
       <CloseDisc label={$_("studio.flight.outflow.close")} on:click={() => pilot.outflow(false)} />
     </div>
   {/if}
-  {#if !$touchControls}
-    <!-- What most readers want next and few know the keys for: another storm, and another view of this one. In every view; under a finger, the strip has them. -->
+  {#if !$touchControls && !(clean && quickHidden)}
+    <!-- What most readers want next and few know the keys for: another storm, and another view of this one.
+      In every view, until put away in the clean one; under a finger, the strip has them. -->
     <div class="quick glass glass-pill" class:over-profile={profileUp}>
       <button type="button" tabindex="-1" title={$_("studio.flight.keys.next")} on:click={() => pilot.act("next")}>
         <Icon icon={faCloudBolt} /> {$_("studio.flight.next_ask.go")} <kbd>N</kbd>
@@ -1139,6 +1154,11 @@ const WARNINGS = {
       <button type="button" tabindex="-1" title={$_(flightDeck ? "studio.flight.keys.view" : "studio.flight.keys.view_plain")} on:click={() => pilot.act("view")}>
         <Icon icon={faEye} /> {$_(`studio.flight.quick.${viewNext}`)} <kbd>V</kbd>
       </button>
+      {#if clean}
+        <button type="button" class="hide" tabindex="-1" title={$_("hide")} aria-label={$_("hide")} on:click={() => { quickHidden = true; }}>
+          <Icon icon={faXmark} />
+        </button>
+      {/if}
     </div>
   {/if}
   {#if status.recording}
@@ -1299,8 +1319,13 @@ const WARNINGS = {
     </div>
   {/if}
   <div class="fade" bind:this={fade} aria-hidden="true">
-    <!-- On the way to another time's storms: which time. -->
-    {#if status.sky}<p>{status.sky.live ? $_("latest") : format(status.sky.at * 1000, "EEE d MMM, HH:mm", { locale: getDfnLocale() })}</p>{/if}
+    <!-- On the way to another time's storms: which time. Back in the sky's now, its newest scan once that is in; the one it was left at until then. -->
+    {#if status.sky}
+      <p>
+        {#if status.sky.live}<span>{$_("studio.flight.live_weather")}</span>{/if}
+        <time>{format((status.sky.live ? Math.max(status.sky.at, $cloudsTime.newest ?? 0) : status.sky.at) * 1000, "EEE d MMM, HH:mm", { locale: getDfnLocale() })}</time>
+      </p>
+    {/if}
   </div>
 </div>
 
@@ -1333,7 +1358,7 @@ const WARNINGS = {
     opacity: 0;
   }
   .fade { display: grid; place-items: center; background: #000; }
-  .fade p { margin: 0; color: #f2f4f7; font: 600 22px/1.3 var(--mc-font); font-variant-numeric: tabular-nums; }
+  .fade p { display: grid; gap: 6px; margin: 0; text-align: center; color: #f2f4f7; font: 600 22px/1.3 var(--mc-font); font-variant-numeric: tabular-nums; }
   /* What the mouse turns the eye by: the whole view, under everything else here. */
   .flight-deck > .look {
     position: absolute;
@@ -1730,8 +1755,7 @@ const WARNINGS = {
     font-size: 16px;
     cursor: pointer;
   }
-  .inspect .tour:is(:hover, .lit) { background: rgba(255, 255, 255, 0.38); }
-  .inspect .tour.lit { box-shadow: inset 0 0 0 2px currentColor; }
+  .inspect .tour:hover { background: rgba(255, 255, 255, 0.38); }
   /* The tour's bar: the radar, the tilt stepped, and what the scan misses, a row each. */
   .tilt-set { min-width: min(600px, calc(100vw - 24px)); color: var(--mc-text); font-size: 14px; font-weight: 600; }
   .tilt-set .modes { justify-content: space-between; padding-left: 8px; }
@@ -1786,6 +1810,7 @@ const WARNINGS = {
     cursor: pointer;
     pointer-events: auto;
   }
+  .quick button.hide { width: 38px; padding: 0; justify-content: center; color: var(--mc-text-2); font-size: 12px; }
   .quick button:hover { background: rgba(255, 255, 255, 0.2); }
   .quick button:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: -2px; }
   .quick kbd {
@@ -1804,7 +1829,7 @@ const WARNINGS = {
     font: 600 14px/1.2 var(--mc-font);
     white-space: nowrap;
   }
-  .bubble-set output { min-width: 52px; font-variant-numeric: tabular-nums; }
+  .bubble-set output { min-width: 66px; font-variant-numeric: tabular-nums; }
   .bubble-set .costs { color: var(--mc-text-2); font-weight: 500; }
   .bubble-set input {
     flex: 1;

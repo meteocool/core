@@ -511,8 +511,8 @@
       "gear": "Laskuteline alas / ylös",
       "autopilot": "Autopilotti: siivet suorassa, pidä korkeus",
       "next": "Seuraava ukkonen / aloita alusta",
-      "view": "Ohjaamo, ulkoa, puhdas näkymä",
-      "view_plain": "Lentäjän näkymä, ulkoa, puhdas näkymä",
+      "view": "Ulkoa, ohjaamo, puhdas näkymä",
+      "view_plain": "Ulkoa, lentäjän näkymä, puhdas näkymä",
       "look": "Katsele ympärillesi / katso taas eteenpäin",
       "style": "Pilvien tyyli",
       "inspect": "Katso edessä olevan ukkospilven sisään: röntgen, leikkaus, kuorittu",
@@ -767,6 +767,7 @@
       "text": "Lento on tauolla, kun päätät. Kone siirtyy seuraavalle ukkoselle.",
       "go": "Seuraava ukkonen"
     },
+    "live_weather": "Reaaliaikainen sää",
     "day_night": {
       "always": "Aina päivä",
       "real": "Oikea päivä ja yö"
