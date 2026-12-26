@@ -45,6 +45,7 @@ import TouchControls from "./TouchControls.svelte";
 import FlightMinimap from "./FlightMinimap.svelte";
 import FlightHorizon from "./FlightHorizon.svelte";
 import FlightProfile from "./FlightProfile.svelte";
+import FlightWhenWhere from "./FlightWhenWhere.svelte";
 import CloudCard from "./CloudCard.svelte";
 import PauseBanner from "./PauseBanner.svelte";
 import CloseDisc from "../../CloseDisc.svelte";
@@ -117,7 +118,7 @@ const MARKS = Array.from({ length: MARKS_SHOWN }, (_unused, index) => index);
  * horizon, and under a finger the controls.
  */
 const KEEP_CLEAR = [
-  ".readouts > div", ".corner > *", ".muted", ".inspect", ".bubble-set", ".outflow-set", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
+  ".readouts > div", ":scope > .when-where", ".corner > *", ".muted", ".inspect", ".bubble-set", ".outflow-set", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
   ":scope > .flight-minimap", ":scope > .flight-horizon", ":scope > .flight-profile", ".touch .left > *", ".touch .stick", ".touch .strip", ".touch .handle", ".touch .said",
 ].join(", ");
 let marks: Array<HTMLElement | null> = MARKS.map(() => null);
@@ -361,16 +362,10 @@ function drawStormScale(telemetry: Telemetry): void {
 const canFullscreen = fullscreenSupported();
 
 let readouts: Record<
-  "speed" | "altitude" | "heading" | "target" | "airport" | "air" | "frames" | "radio" | "rolled" | "score" | "best", HTMLElement | null
+  "speed" | "altitude" | "heading" | "air" | "frames" | "radio" | "rolled" | "score" | "best", HTMLElement | null
 > = {
-  speed: null, altitude: null, heading: null, target: null, airport: null, air: null, frames: null, radio: null, rolled: null, score: null, best: null,
+  speed: null, altitude: null, heading: null, air: null, frames: null, radio: null, rolled: null, score: null, best: null,
 };
-/** Whether an airport is known near enough to read out. */
-let airportKnown = false;
-/** Further off than this, metres, the nearest airport is not read out. */
-const AIRPORT_READ_M = 75_000;
-/** An airport's name cut to what fits a readout. */
-const shortName = (name: string) => (name.length > 18 ? `${name.slice(0, 17).trimEnd()}…` : name);
 const points = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 /** How a landing went, by how fast it came down, m/s: up to 120, 300 and 600 ft a minute, and harder. */
@@ -502,6 +497,15 @@ $: popupsTop = status.view === "clean" ? POPUPS_TOP : [
 ].reduce((top, [left, right, bottom]) => (
   left < (deckWidth + popupsWidth) / 2 + GAP && right > (deckWidth - popupsWidth) / 2 - GAP ? Math.max(top, bottom + GAP) : top
 ), POPUPS_TOP);
+/*
+ * The room between the top's readouts for when and where it is
+ * (FlightWhenWhere.svelte): none in a window that has put any of them under
+ * the buttons. Under a finger the heading is in that row too, 180px along
+ * it, and the edges are the stylesheet's (`--deck-left`, `--deck-right`).
+ */
+$: whenLeft = $touchControls ? Math.max(EDGE + nwWidth, EDGE + 180 + swWidth) + GAP : EDGE + nwWidth + GAP;
+$: whenRight = $touchControls ? deckWidth - ROW - cornerRoom - neWidth - GAP
+  : neBeside ? deckWidth - neRight - neWidth - GAP : whenLeft;
 /* The settings, docked on the right: under the buttons and what is under those, down to the readouts at the foot. */
 $: clean = status.view === "clean";
 $: dockTop = clean ? ROW + faintHeight + GAP
@@ -576,19 +580,6 @@ function frame(telemetry: Telemetry): void {
   write(readouts.score, `${points.format(Math.floor(score.points))}${score.rate ? ` · +${score.rate}/s` : ""}`);
   readouts.score?.classList.toggle("earning", score.rate > 0);
   write(readouts.best, points.format(Math.floor(telemetry.best)));
-  const { target } = telemetry;
-  // How far, and how long at this speed: no time for an aircraft standing still, or as good as.
-  const minutes = target && target.seconds < 6 * 3600
-    ? ` · ${Math.floor(target.seconds / 60)}:${String(Math.floor(target.seconds % 60)).padStart(2, "0")}` : "";
-  write(readouts.target, target ? `${miles(target.distance)}${minutes}` : "–");
-  // The nearest airport by its code or its name, the runway to land on, and the way to its start.
-  const fix = telemetry.airport && telemetry.airport.distance < AIRPORT_READ_M ? telemetry.airport : null;
-  if (airportKnown !== (fix !== null)) airportKnown = fix !== null;
-  if (fix) {
-    const away = fix.distance / 1852;
-    const named = fix.airport.iata ?? (fix.airport.name ? shortName(fix.airport.name) : "RWY");
-    write(readouts.airport, `${named} ${fix.name} · ${away < 10 ? away.toFixed(1) : away.toFixed(0)} NM · ${String(Math.round(fix.bearing) % 360).padStart(3, "0")}°`);
-  }
   // The air outside, and what it is doing: its temperature, and how fast it is carrying the aircraft up or down.
   const draft = Math.round((telemetry.draft * 196.85) / 100) * 100;
   write(readouts.air, `${Math.round(telemetry.temperature)} °C${Math.abs(draft) >= 300 ? ` · ${draft > 0 ? "↑" : "↓"} ${Math.abs(draft)} fpm` : ""}`);
@@ -857,10 +848,6 @@ const WARNINGS = {
         <dt>{$_("studio.flight.readout.frames")}</dt><dd bind:this={readouts.frames}></dd>
       </div>
       <div class="corner-se" bind:clientWidth={seWidth} bind:clientHeight={seHeight}>
-        <dt>{$_("studio.flight.readout.target")}</dt><dd bind:this={readouts.target}></dd>
-        <!-- The nearest airport and the runway to land on: how far, and which way. Hidden, not gone, as the height over the ground is. -->
-        <dt hidden={!airportKnown}>{$_("studio.flight.readout.airport")}</dt>
-        <dd hidden={!airportKnown} bind:this={readouts.airport}></dd>
         <dt>THR</dt><dd><output class="throttle" bind:this={throttle} aria-label={$_("studio.flight.throttle")}>0%</output></dd>
         {#if status.reverse}
           <dt>{$_("studio.flight.reverse")}</dt><dd class="surface out">REV</dd>
@@ -883,6 +870,10 @@ const WARNINGS = {
         {/if}
       </div>
     </dl>
+    <!-- The bar a storm is looked into with stands there while it is up. -->
+    {#if status.inspecting === null}
+      <FlightWhenWhere {pilot} left={whenLeft} right={whenRight} middle={deckWidth / 2} />
+    {/if}
   {/if}
 
   {#if mapUp}
@@ -2220,7 +2211,7 @@ const WARNINGS = {
     /* With the map up, the heading is a pill on it. */
     .flight-deck.touch.mapped .corner-sw { display: none; }
     .flight-deck.touch > :global(.flight-minimap .heading) { display: flex; }
-    /* The storm ahead, the airport and the thrust: too much of a small view to cover. The lever and the strip say the rest of it. */
+    /* The thrust and the surfaces: too much of a small view to cover. The lever and the strip say the rest of it. */
     .flight-deck.touch .corner-se { display: none; }
     .flight-deck.touch { --flight-minimap-size: 104px; --flight-horizon-size: 80px; }
     .flight-deck.touch > :global(:is(.flight-minimap, .flight-horizon, .flight-profile)) { top: calc(var(--deck-top) + 46px); }
