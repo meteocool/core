@@ -500,6 +500,8 @@ in float vFar;
 uniform sampler2D uTexture;
 // The cloud between the eye and the point: its colour, and how thick it is per metre.
 uniform vec4 uFog;
+// How much of the point itself is drawn, and of the cloud before it: 1 each, but for a smear, which draws them apart.
+uniform vec2 uDrawn;
 uniform bool uTextured;
 uniform vec3 uColour;
 uniform float uOpacity;
@@ -770,7 +772,7 @@ void main() {
 #else
   vec3 shown = base.rgb * (lit + uFlash);
 #endif
-  colour = vec4(mix(shown, uFog.rgb, fogged) * alpha, alpha);
+  colour = vec4((shown * (1.0 - fogged) * uDrawn.x + uFog.rgb * fogged * uDrawn.y) * alpha, alpha);
 #ifdef GLASS
   vec3 n = normalize(vNormal);
   // Metres over the glass: across and up the windshield, along and up a side window (down is positive, as the model has it).
@@ -1560,6 +1562,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     gl.uniform3f(uniform(screen, "uFlash"), 0, 0, 0);
     // A screen is looked at from the seat, through no cloud.
     gl.uniform4f(uniform(screen, "uFog"), 0, 0, 0, 0);
+    gl.uniform2f(uniform(screen, "uDrawn"), 1, 1);
     gl.bindVertexArray(screenVao);
     gl.activeTexture(gl.TEXTURE0);
     // A light's picture has clear parts round it: the panel shows through them.
@@ -1654,6 +1657,7 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
     if (warp) webgl.uniform4f(uniform(using, "uWarp"), warp.inner, warp.tip, warp.front, warp.rear);
     // The cloud the aircraft goes from sight in is the one round the eye, lit as the sky has it: grey in a storm, not white (cloudColour).
     webgl.uniform4f(uniform(using, "uFog"), 0.86 * fogLight, 0.89 * fogLight, 0.92 * fogLight, view.inside ? 0 : view.fog ?? 0);
+    webgl.uniform2f(uniform(using, "uDrawn"), 1, 1);
     // From a closed flight deck the flood and none of the lamps outside; from outside the lamps.
     const flood = drawing.enclosed ? view.lamps?.flood : undefined;
     webgl.uniform3f(uniform(using, "uFlood"), flood?.[0] ?? 0, flood?.[1] ?? 0, flood?.[2] ?? 0);
@@ -1839,9 +1843,12 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
    * is behind it, and a hair nearer than itself, so that over a round
    * part drawn whole each copy is seen on it.
    *
-   * An even one is drawn twice over: first only what its copies hide of
-   * what is behind them, then what is seen of each, added up, which comes
-   * to the same whichever of them is drawn last.
+   * An even one is drawn twice over: first what its copies hide of what
+   * is behind them, then what is seen of each, added up, which comes to
+   * the same whichever of them is drawn last. The cloud before them is
+   * drawn with what they hide: it is one colour on all of them, so it too
+   * comes to the same, and added up instead it would be there once for
+   * every blade behind another, a fan in cloud glowing white.
    */
   function smear(chunk: Drawn, shader: WebGLProgram): void {
     const webgl = context;
@@ -1873,7 +1880,8 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
       if (smeared) {
         for (const seen of smeared.even ? [false, true] : [true]) {
           if (smeared.even && seen) webgl.blendFuncSeparate(webgl.ONE, webgl.ONE, webgl.ZERO, webgl.ONE);
-          else if (smeared.even) webgl.blendFuncSeparate(webgl.ZERO, webgl.ONE_MINUS_SRC_ALPHA, webgl.ONE, webgl.ONE_MINUS_SRC_ALPHA);
+          else if (smeared.even) webgl.blendFunc(webgl.ONE, webgl.ONE_MINUS_SRC_ALPHA);
+          webgl.uniform2f(uniform(shader, "uDrawn"), smeared.even && !seen ? 0 : 1, smeared.even && seen ? 0 : 1);
           webgl.uniform1f(uniform(shader, "uOpacity"), material.opacity * (smeared.even && seen ? (1 - SMEAR_THROUGH) / smeared.count : smeared.opacity));
           for (let i = 0; i < smeared.count; i++) {
             const copy = smeared.copies[i];
@@ -1884,7 +1892,10 @@ export function makeAircraftRenderer(context: WebGL2RenderingContext): AircraftR
             drawing.calls++;
           }
         }
-        if (smeared.even) webgl.blendFunc(webgl.ONE, webgl.ONE_MINUS_SRC_ALPHA);
+        if (smeared.even) {
+          webgl.blendFunc(webgl.ONE, webgl.ONE_MINUS_SRC_ALPHA);
+          webgl.uniform2f(uniform(shader, "uDrawn"), 1, 1);
+        }
       } else {
         // A piece that has come off and turned its fan away is not smeared: drawn as it is.
         const moved = through.poser.posed.get(chunk.part!);
