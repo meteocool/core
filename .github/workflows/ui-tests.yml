@@ -58,14 +58,13 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - name: browser
-        run: npx playwright install --with-deps ${{ matrix.browser }}
-      # What Chromium draws the 3D map with here (playwright.config.ts), and a
-      # font about as wide as a phone's own in place of the system's, which is
-      # a good deal wider on Linux.
-      - name: software vulkan, font
+      # With the browser: what Chromium draws the 3D map with here
+      # (playwright.config.ts), and a font about as wide as a phone's own in
+      # place of the system's, which is a good deal wider on Linux.
+      - name: browser, software vulkan, font
+        run: scripts/ci-browser.sh ${{ matrix.browser }} mesa-vulkan-drivers fonts-liberation
+      - name: that font as the system's
         run: |
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers fonts-liberation
           mkdir -p ~/.config/fontconfig
           cat > ~/.config/fontconfig/fonts.conf <<'XML'
           <?xml version="1.0"?>
