@@ -276,7 +276,6 @@
   "forecast_none_here": "Pas de prévision ici",
   "hide": "Masquer",
   "last_success": "Dernière mise à jour",
-  "preview": "Aperçu",
   "cell_place_over": "Au-dessus de {place}",
   "cell_place_near": "{distance} km {direction} de {place}",
   "cell_place_short": "{direction} de {place}",

@@ -276,7 +276,6 @@
   "forecast_none_here": "Ovdje nema prognoze",
   "hide": "Sakrij",
   "last_success": "Zadnje ažuriranje",
-  "preview": "Pregled",
   "cell_place_over": "Iznad mjesta {place}",
   "cell_place_near": "{distance} km {direction} od mjesta {place}",
   "cell_place_short": "{direction} od mjesta {place}",

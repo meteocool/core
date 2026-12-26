@@ -276,7 +276,6 @@
   "forecast_none_here": "Tu nie je predpoveď",
   "hide": "Skryť",
   "last_success": "Posledná aktualizácia",
-  "preview": "Náhľad",
   "cell_place_over": "Nad miestom {place}",
   "cell_place_near": "{distance} km {direction} od miesta {place}",
   "cell_place_short": "{direction} od miesta {place}",

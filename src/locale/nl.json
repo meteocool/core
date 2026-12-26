@@ -276,7 +276,6 @@
   "forecast_none_here": "Hier geen verwachting",
   "hide": "Verbergen",
   "last_success": "Laatste update",
-  "preview": "Voorbeeld",
   "cell_place_over": "Boven {place}",
   "cell_place_near": "{distance} km {direction} van {place}",
   "cell_place_short": "{direction} van {place}",

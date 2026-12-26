@@ -276,7 +276,6 @@
   "forecast_none_here": "Nessuna previsione qui",
   "hide": "Nascondi",
   "last_success": "Ultimo aggiornamento",
-  "preview": "Anteprima",
   "cell_place_over": "Sopra {place}",
   "cell_place_near": "{distance} km a {direction} di {place}",
   "cell_place_short": "A {direction} di {place}",

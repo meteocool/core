@@ -276,7 +276,6 @@
   "forecast_none_here": "Ikke noe varsel her",
   "hide": "Skjul",
   "last_success": "Siste oppdatering",
-  "preview": "Forhåndsvisning",
   "cell_place_over": "Over {place}",
   "cell_place_near": "{distance} km {direction} for {place}",
   "cell_place_short": "{direction} for {place}",

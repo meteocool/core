@@ -276,7 +276,6 @@
   "forecast_none_here": "Täällä ei ennustetta",
   "hide": "Piilota",
   "last_success": "Viimeisin päivitys",
-  "preview": "Esikatselu",
   "cell_place_over": "Yllä: {place}",
   "cell_place_near": "{place}, {distance} km {direction}",
   "cell_place_short": "{place}, {direction}",

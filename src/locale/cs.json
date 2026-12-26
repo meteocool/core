@@ -276,7 +276,6 @@
   "forecast_none_here": "Zde není předpověď",
   "hide": "Skrýt",
   "last_success": "Poslední aktualizace",
-  "preview": "Náhled",
   "cell_place_over": "Nad obcí {place}",
   "cell_place_near": "{distance} km {direction} od obce {place}",
   "cell_place_short": "{direction} od obce {place}",

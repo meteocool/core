@@ -276,7 +276,6 @@
   "forecast_none_here": "Ingen prognos här",
   "hide": "Dölj",
   "last_success": "Senaste uppdatering",
-  "preview": "Förhandsvisning",
   "cell_place_over": "Över {place}",
   "cell_place_near": "{distance} km {direction} om {place}",
   "cell_place_short": "{direction} om {place}",

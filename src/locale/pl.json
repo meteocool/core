@@ -276,7 +276,6 @@
   "forecast_none_here": "Brak prognozy dla tego miejsca",
   "hide": "Ukryj",
   "last_success": "Ostatnia aktualizacja",
-  "preview": "Podgląd",
   "cell_place_over": "Nad {place}",
   "cell_place_near": "{distance} km {direction} od {place}",
   "cell_place_short": "{direction} od {place}",

@@ -276,7 +276,6 @@
   "forecast_none_here": "Fără prognoză aici",
   "hide": "Ascunde",
   "last_success": "Ultima actualizare",
-  "preview": "Previzualizare",
   "cell_place_over": "Deasupra: {place}",
   "cell_place_near": "{distance} km {direction} de {place}",
   "cell_place_short": "{direction} de {place}",

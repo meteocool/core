@@ -276,7 +276,6 @@
   "forecast_none_here": "Čia prognozės nėra",
   "hide": "Slėpti",
   "last_success": "Paskutinis atnaujinimas",
-  "preview": "Peržiūra",
   "cell_place_over": "Virš vietovės {place}",
   "cell_place_near": "{distance} km į {direction} nuo vietovės {place}",
   "cell_place_short": "Į {direction} nuo vietovės {place}",
