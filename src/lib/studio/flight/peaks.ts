@@ -16,12 +16,18 @@
  * language each time, the letters being drawn from local fonts as its place
  * names are (layers/maplibreStyle.ts `placeLabels`).
  */
-import type { ExpressionSpecification, FilterSpecification, Map as GlMap } from "maplibre-gl";
+import type {
+  ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as GlMap, MapSourceDataEvent,
+} from "maplibre-gl";
 import { osmAttribution } from "../../../layers/attributions";
 import { LABEL_FAMILY } from "../../../layers/labels";
 import { FEET } from "../../../components/studio/flight/instruments";
 
 const SOURCE = "flight-peaks-osm";
+/** Nothing to see: a source no layer draws fetches no tiles. */
+const TILES = "flight-peaks-tiles";
+/** The peaks worth a name, out of those tiles. */
+const CHOSEN = "flight-peaks-chosen";
 const PEAKS = "flight-peaks";
 const PEAK_ICON = "flight-peak";
 
@@ -56,26 +62,75 @@ export function chartPalette(look: ChartLook): ChartPalette {
   return PALETTES[look.satellite ? "satellite" : look.dark ? "dark" : "light"];
 }
 
-/**
- * Which peaks get a name. The tiles carry no prominence, only the height,
- * and the Alps have a few hundred named summits to a tile at zoom 10, so the
- * thinning is by height twice over. Each peak is placed after every higher
- * one in its tile and kept out of the room left round them, so only the
- * highest of a crowd shows, whatever the view: a stand-in for prominence,
- * worked out on the screen. And the coarser the tile, which under a flight's
- * tilt is the further off, the higher a peak has to be at all, so the
- * horizon is not a fringe of hilltops.
- */
+/** Which of the tiles' peaks count at all: a hill under these metres is no summit to steer by. */
+const LEAST_M = 500;
 const PEAK_FILTER = [
   "all",
   ["in", ["get", "kind"], ["literal", ["peak", "volcano"]]],
   ["==", ["typeof", ["get", "name"]], "string"],
   ["==", ["typeof", ["get", "ele"]], "number"],
-  [">=", ["get", "ele"], ["step", ["zoom"], 2000, 11, 1200, 12, 600, 13, 0]],
+  [">=", ["get", "ele"], LEAST_M],
 ] as unknown as FilterSpecification;
 
-/** The room round a peak's name no other may take, px; as wide as the flight's place names' (Cells3DCapability). */
-const PEAK_ROOM_PX = 30;
+/** How far off a higher peak is looked for, km: one with none so near is as good as any. */
+const APART_MOST_KM = 12;
+/** And how far off it has to be for a peak to be named from anywhere, km. */
+const APART_LEAST_KM = 4;
+
+/**
+ * Which peaks get a name. The tiles carry no prominence, only the height,
+ * and the Alps have a few hundred named summits to a tile at zoom 10: by
+ * height alone, every shoulder of a high massif was named and the one
+ * mountain of a low range was not. So a peak counts by how far it is to the
+ * next higher one (`peaksApart`), a mountain's own summit a long way and a
+ * top on its ridge next to nothing. The coarser the tile, which under a
+ * flight's tilt is the further off, the further that has to be, so the
+ * horizon is not a fringe of them.
+ */
+const APART_FILTER = [">=", ["get", "apart"], ["step", ["zoom"], 8, 11, 7, 12, 5, 13, APART_LEAST_KM]] as unknown as FilterSpecification;
+
+/** The room round a peak's name no other may take, px. */
+const PEAK_ROOM_PX = 60;
+
+/** Peaks further than this from the middle of the map are forgotten, km. */
+const KEPT_KM = 250;
+/** How long after a tile came the peaks are gone through again, ms: they come in dozens. */
+const GATHER_MS = 400;
+
+export interface Peak { lon: number; lat: number; ele: number }
+
+const KM_A_DEGREE = 111.2;
+
+/** How far each peak is from the nearest higher one, km, `APART_MOST_KM` where there is none that near; of two as high, the first is the higher. */
+export function peaksApart(peaks: readonly Peak[]): number[] {
+  const order = peaks.map((_, at) => at).sort((a, b) => peaks[b].ele - peaks[a].ele || a - b);
+  const apart = new Array<number>(peaks.length);
+  // The higher ones, by squares as wide as they are looked for in.
+  const square = APART_MOST_KM / KM_A_DEGREE;
+  const higher = new Map<string, Peak[]>();
+  for (const at of order) {
+    const peak = peaks[at];
+    const narrow = Math.cos((peak.lat * Math.PI) / 180);
+    const row = Math.floor(peak.lat / square);
+    // Degrees of longitude are shorter: as many more squares each way as it takes.
+    const wide = Math.ceil(1 / narrow);
+    const column = Math.floor(peak.lon / square);
+    let nearest = APART_MOST_KM;
+    for (let y = row - 1; y <= row + 1; y += 1) {
+      for (let x = column - wide; x <= column + wide; x += 1) {
+        for (const other of higher.get(`${x},${y}`) ?? []) {
+          nearest = Math.min(nearest, Math.hypot((other.lon - peak.lon) * narrow, other.lat - peak.lat) * KM_A_DEGREE);
+        }
+      }
+    }
+    apart[at] = nearest;
+    const own = `${column},${row}`;
+    const there = higher.get(own);
+    if (there) there.push(peak);
+    else higher.set(own, [peak]);
+  }
+  return apart;
+}
 
 /** The first of these name properties that is a string and not empty, in the tiles' spelling (`name_de`). */
 function peakName(nameKeys: string[]): ExpressionSpecification {
@@ -127,9 +182,61 @@ function peakIcon(): { width: number; height: number; data: Uint8Array } {
   return { width: size, height: size, data };
 }
 
+/** Stops going through the tiles' peaks; null while there are none on the map. */
+let stopGathering: (() => void) | null = null;
+
+/**
+ * Keep the peaks worth a name up with the tiles that come. All that were
+ * seen on the way are kept while they are near, so that a name does not come
+ * and go with the tile the higher peak beside it is in.
+ */
+function gather(gl: GlMap): void {
+  const seen = new Map<string, Peak & { properties: Record<string, unknown> }>();
+  let shown = -1;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const choose = () => {
+    timer = null;
+    const chosen = gl.getSource<GeoJSONSource>(CHOSEN);
+    if (!chosen || !gl.getSource(SOURCE)) return;
+    const middle = gl.getCenter();
+    const narrow = Math.cos((middle.lat * Math.PI) / 180);
+    for (const [key, { lon, lat }] of seen) {
+      if (Math.hypot((lon - middle.lng) * narrow, lat - middle.lat) * KM_A_DEGREE > KEPT_KM) seen.delete(key);
+    }
+    const known = seen.size;
+    for (const { geometry, properties } of gl.querySourceFeatures(SOURCE, { sourceLayer: "mountain_peaks", filter: PEAK_FILTER })) {
+      if (geometry.type !== "Point") continue;
+      const [lon, lat] = geometry.coordinates;
+      // The same peak out of a coarser tile stands some metres beside itself.
+      const key = `${properties.name} ${properties.ele} ${lon.toFixed(2)} ${lat.toFixed(2)}`;
+      if (!seen.has(key)) seen.set(key, { lon, lat, ele: properties.ele, properties });
+    }
+    if (seen.size === known && known === shown) return;
+    shown = seen.size;
+    const peaks = [...seen.values()];
+    const apart = peaksApart(peaks);
+    chosen.setData({
+      type: "FeatureCollection",
+      features: peaks.map(({ lon, lat, properties }, at) => ({
+        type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [lon, lat] }, properties: { ...properties, apart: apart[at] },
+      })).filter(({ properties }) => properties.apart >= APART_LEAST_KM),
+    });
+  };
+  const came = (event: MapSourceDataEvent) => {
+    if (event.sourceId === SOURCE && event.tile) timer ??= setTimeout(choose, GATHER_MS);
+  };
+  gl.on("sourcedata", came);
+  stopGathering = () => {
+    gl.off("sourcedata", came);
+    if (timer) clearTimeout(timer);
+    stopGathering = null;
+  };
+}
+
 function remove(gl: GlMap): void {
-  if (gl.getLayer(PEAKS)) gl.removeLayer(PEAKS);
-  if (gl.getSource(SOURCE)) gl.removeSource(SOURCE);
+  stopGathering?.();
+  for (const layer of [PEAKS, TILES]) if (gl.getLayer(layer)) gl.removeLayer(layer);
+  for (const source of [CHOSEN, SOURCE]) if (gl.getSource(source)) gl.removeSource(source);
   if (gl.hasImage(PEAK_ICON)) gl.removeImage(PEAK_ICON);
 }
 
@@ -149,13 +256,18 @@ function add(gl: GlMap, look: ChartLook, before?: string): void {
     maxzoom: 14,
     attribution: osmAttribution,
   });
+  gl.addSource(CHOSEN, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   gl.addImage(PEAK_ICON, peakIcon(), { pixelRatio: 2, sdf: true });
+  gl.addLayer({
+    id: TILES, type: "circle", source: SOURCE, "source-layer": "mountain_peaks", filter: PEAK_FILTER, paint: { "circle-opacity": 0, "circle-radius": 0 },
+  }, before);
   gl.addLayer({
     id: PEAKS,
     type: "symbol",
-    source: SOURCE,
-    "source-layer": "mountain_peaks",
-    filter: PEAK_FILTER,
+    source: CHOSEN,
+    // None of the far ground a tilt draws from coarser tiles.
+    minzoom: 10,
+    filter: APART_FILTER,
     layout: {
       "icon-image": PEAK_ICON,
       "text-field": [
@@ -182,6 +294,7 @@ function add(gl: GlMap, look: ChartLook, before?: string): void {
       "text-halo-width": palette.haloPx,
     },
   }, before);
+  gather(gl);
 }
 
 /** Handed to the 3D map with the rest of the flight's code (support.ts). */
