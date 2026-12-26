@@ -17,7 +17,7 @@ import { NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
 import {
   CIRRUS_STREAM_M_S, DECK_AROUND_LOD, DECK_FRINGE_IN, DECK_FRINGE_OUT,
   DECK_NEAR_EASE, DECK_NEAR_M, DECK_REPEAT_M, DECK_SHAPE_GLSL, deckAcrossM, deckDrift, deckNoiseBytes,
-  EARTH_CIRCUMFERENCE_M,
+  EARTH_CIRCUMFERENCE_M, STOREY_COVER,
 } from "../lib/studio/flight/deckShape";
 import { flightLight, SUN_TONE_GLSL } from "../lib/studio/flight/light";
 import type { NightLight } from "../lib/studio/flight/night";
@@ -439,7 +439,11 @@ float thickShade(vec4 look, float up, float lit, float fibres, float around) {
  * is, inwards, it stands there, so that the anvil overhangs it; between how
  * far under and over the tops far round it (`wideLod`) its own top is for it
  * to stand there at all, so that a wide anvil has towers under it and not one
- * wall; how high its own top may stand over the anvil's, a dome; through how
+ * wall; how much of the country round it (`roundLod`, about 100 km) is such
+ * cloud for it to be a storm's and no longer: a front's shield is of the same
+ * class over hundreds of kilometres, with no storm under nearly all of it, and
+ * had a solid dark body down to its foot; how far over those tops it stands
+ * there all the same, a storm in the shield; how high its own top may stand over the anvil's, a dome; through how
  * many metres of it two thirds of what is behind it is hidden; from how far
  * an anvil it is looked for at all; how wide its bulges are, metres, how far
  * they move its sides in and out, metres, and how much
@@ -447,7 +451,7 @@ float thickShade(vec4 look, float up, float lit, float fibres, float around) {
  * pieces a step far off looks for it.
  */
 const TOWER = {
-  baseM: 1400, softM: 320, core: ["0.72", "0.96"], stands: [-500, 300], ownLod: 1, wideLod: 5, domeM: 2500, solidM: 300,
+  baseM: 1400, softM: 320, core: ["0.72", "0.96"], stands: [0, 500], ownLod: 1, wideLod: 5, roundLod: 4, alone: ["0.3", "0.5"], over: [600, 1400], domeM: 2500, solidM: 300,
   within: "0.2", bulgeM: [11000, 3200], bulges: [9000, 2600], shaded: "0.3", foot: ["0.34", "0.6"], pieces: 6, nearKm: 25,
 } as const;
 const TOWER_GLSL = `
@@ -479,7 +483,9 @@ vec3 towerAt(vec2 uv, float h, vec4 near) {
   float wide = deckTop(textureLod(uDeck, at, ${TOWER.wideLod}.0).ba);
   float core = smoothstep(${TOWER.core[0]}, ${TOWER.core[1]}, look.g)
     * smoothstep(${THICK.rim[0]}, ${THICK.rim[1]}, around)
-    * smoothstep(${TOWER.stands[0]}.0, ${TOWER.stands[1]}.0, own - wide);
+    * max(smoothstep(${TOWER.stands[0]}.0, ${TOWER.stands[1]}.0, own - wide)
+        * (1.0 - smoothstep(${TOWER.alone[0]}, ${TOWER.alone[1]}, textureLod(uLook, at, ${TOWER.roundLod}.0).g)),
+      smoothstep(${TOWER.over[0]}.0, ${TOWER.over[1]}.0, own - wide));
   return vec3(core * look.r, top + look.g * clamp(own - top, 0.0, ${TOWER.domeM}.0), (out_.x + out_.y) / ${TOWER.bulges[0] + TOWER.bulges[1]}.0);
 }
 /*
@@ -493,10 +499,12 @@ float towerShade(float up, float lit, float out_) {
 /*
  * How far a stretch of it so far off (km) is taken as behind the storm the
  * ray meets: where radar has the storm itself, that is drawn, and the body
- * round it stands behind it and not over it.
+ * round it stands behind it and not over it. Not for an eye in the body
+ * (eyeInTower, 0 to 1), which has it all round and sees no storm through it.
  */
+float eyeInTower = 0.0;
 float towerBehind(float behind, float km) {
-  return storm.a > 0.0 && km > meets.x - ${TOWER.nearKm}.0 ? 1.0 : behind;
+  return storm.a > 0.0 && km > meets.x - ${TOWER.nearKm}.0 ? mix(1.0, behind, eyeInTower) : behind;
 }`;
 
 /**
@@ -616,6 +624,8 @@ const DECK_WAY_UNIT = 5;
 /** And for its looks: one the storms have nothing on either. */
 const DECK_LOOK_UNIT = 13;
 const DECK_CORE_UNIT = 14;
+/** And of its storeys: the storms' ground, which they have set again for each picture they draw. */
+const DECK_STOREY_UNIT = 15;
 /** Over how much either side of how far off a storm is the deck goes from in front of it to behind it: of how far that is, and km. */
 const MEETS = { share: "0.04", km: "0.15" } as const;
 /**
@@ -680,6 +690,8 @@ ${SUN_TONE_GLSL}
 // The deck's usual cirrus height, metres above the sea: the sheet's where no top says otherwise; 0 with no cirrus.
 uniform float uCirrus;
 uniform vec2 uHazeM;       // how high the deck's dust reaches, and its ash, metres, 0 with none: lib/cloudDeck.ts DECK_DUST
+uniform sampler2D uStorey; // the deck's cloud of water in two storeys where its tops jump, lib/cloudStoreys.ts: the lower one's two bytes, the upper one's
+uniform bool uStoreyed;    // whether the deck has any
 uniform vec4 uBubble;      // a bubble of clear air round the aircraft: its middle from the eye, metres east, south and up, and how far it reaches as it is drawn; none at 0
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 way;
@@ -746,8 +758,8 @@ vec3 inMetres(vec3 way, vec3 at) {
  * off, from a level's texels tens of kilometres across, a block of cloud
  * with straight sides on the horizon.
  */
-vec4 splineAt(vec2 uv, float level) {
-  vec2 size = vec2(textureSize(uDeck, int(level)));
+vec4 splineOf(sampler2D picture, vec2 uv, float level) {
+  vec2 size = vec2(textureSize(picture, int(level)));
   vec2 at = uv * size - 0.5;
   vec2 i = floor(at), f = at - i;
   vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
@@ -756,8 +768,12 @@ vec4 splineAt(vec2 uv, float level) {
   vec2 w2 = 1.0 - w0 - w1 - w3;
   vec2 g0 = w0 + w1, g1 = w2 + w3;
   vec2 p0 = (i - 0.5 + w1 / g0) / size, p1 = (i + 1.5 + w3 / g1) / size;
-  return g0.y * (g0.x * textureLod(uDeck, p0, level) + g1.x * textureLod(uDeck, vec2(p1.x, p0.y), level))
-    + g1.y * (g0.x * textureLod(uDeck, vec2(p0.x, p1.y), level) + g1.x * textureLod(uDeck, p1, level));
+  return g0.y * (g0.x * textureLod(picture, p0, level) + g1.x * textureLod(picture, vec2(p1.x, p0.y), level))
+    + g1.y * (g0.x * textureLod(picture, vec2(p0.x, p1.y), level) + g1.x * textureLod(picture, p1, level));
+}
+
+vec4 splineAt(vec2 uv, float level) {
+  return splineOf(uDeck, uv, level);
 }
 
 // The deck's picture at a place, as far down its mipmaps as lod: smoothed at the two levels either side, and between them.
@@ -1149,7 +1165,13 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
   if (marked) iceBand.x -= ${f(THICK.deeperM[0] + THICK.deeperM[1])};
   // And a storm's body under an anvil stands from far under it.
   bool towers = towered;
-  if (towers) iceBand.x = min(iceBand.x, ${f(TOWER.baseM - TOWER.softM)});
+  if (towers) {
+    iceBand.x = min(iceBand.x, ${f(TOWER.baseM - TOWER.softM)});
+    float eyeM = metres(uEye);
+    vec3 tower = towerAt(uEye.xy, eyeM, lookAt(uEye.xy, 0.0));
+    eyeInTower = smoothstep(0.0, 0.5, tower.x) * smoothstep(${f(TOWER.baseM - TOWER.softM)}, ${f(TOWER.baseM + TOWER.softM)}, eyeM)
+      * (1.0 - smoothstep(tower.y - ${f(TOWER.softM)}, tower.y + ${f(TOWER.softM)}, eyeM));
+  }
   if (!iced) iceBand = vec2(1e6, -1e6);
   vec2 band = vec2(min(wet.x, iceBand.x), max(wet.y, iceBand.y));
   if (band.y <= band.x) return reach;
@@ -1212,7 +1234,11 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
     }
     vec4 both = splineAt(p.xy, 0.0);
     vec4 kinds = texture(uKind, p.xy);
-    vec2 cell = both.rg;
+    // Its cloud of water, in two storeys where its tops jump (lib/cloudStoreys.ts), and as one again by where the deck beyond has it as one.
+    vec4 storeys = vec4(both.rg, 0.0, 0.0);
+    if (uStoreyed && both.g > 0.0) {
+      storeys = mix(splineOf(uStorey, p.xy, 0.0), storeys, smoothstep(${f(DECK_NEAR_M * 0.75)}, ${f(DECK_NEAR_M * 0.98)}, d));
+    }
     // The shortest step worth taking here, and the longest that does not go over a cloud's edge unseen.
     float shortest = finest + ${DECK.nearest[1]} * d;
     float stride = min(shortest * 3.0 + 0.03 * d, 1200.0);
@@ -1230,63 +1256,79 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
 
     float solid = 0.0, thick = 0.0;
     vec3 solidColour = vec3(0.0), solidHit = p;
-    if (cell.g > 0.02) {
+    // Also as the steps run out, or where they did was an edge.
+    float slab = max(smoothstep(${f(DECK_NEAR_M * DECK_NEAR_EASE)}, ${f(DECK_NEAR_M)}, d), smoothstep(0.65, 0.95, i / uNearSteps));
+    vec3 at = uEyeM + rel;
+    float span = max(shortest, d * pixel);
+    // Of the two storeys, the one there is more cloud of here is the one seen: its form, and how far inside it this is.
+    Form form;
+    float inside = -1e6, longest = stride;
+    vec2 lower = vec2(0.0);
+    bool reached = false;
+    for (int storey = 0; storey < 2; storey += 1) {
+      vec2 cell = storey == 0 ? storeys.rg : storeys.ba;
+      if (cell.g <= 0.02) continue;
       float crown = deckTop(cell);
-      float around = deckTop(textureLod(uDeck, p.xy, ${f(DECK_AROUND_LOD)}).rg);
-      Form form = deckForm(crown, around > 0.0 ? around : crown, uStation, cell.g, kinds.rg);
-      float top = form.base + form.thick;
+      vec4 wide = uStoreyed ? textureLod(uStorey, p.xy, ${f(DECK_AROUND_LOD)}) : textureLod(uDeck, p.xy, ${f(DECK_AROUND_LOD)});
+      float around = deckTop(storey == 0 ? wide.rg : wide.ba);
+      Form its = deckForm(crown, around > 0.0 ? around : crown, uStation, cell.g, kinds.rg, lower);
+      lower = vec2(crown, smoothstep(${f(STOREY_COVER[0])}, ${f(STOREY_COVER[1])}, cell.g));
+      float top = its.base + its.thick;
       // Over and under all of it, how far it is to it.
-      float off = max(form.base - 220.0 - h, h - top - 220.0);
-      if (off > 0.0) stride = clamp(off / max(abs(way.z), 0.02) * 0.8, shortest, stride);
-      else {
-        // Also as the steps run out, or where they did was an edge.
-        float slab = max(smoothstep(${f(DECK_NEAR_M * DECK_NEAR_EASE)}, ${f(DECK_NEAR_M)}, d), smoothstep(0.65, 0.95, i / uNearSteps));
-        vec3 at = uEyeM + rel;
-        float span = max(shortest, d * pixel);
-        vec2 slabbed = slabSpan(cell, form.base, top, 0.0);
-        float inside = mix(deckInside(form, at, h, span), min(slabbed.y - h, h - slabbed.x), slab);
-        float soft = mix(form.soft, ${2 * DECK.softM}.0, slab);
-        // To its edge from outside, and through the thin of it, in short steps; deep in, in longer.
-        float fringe = form.fringe * (1.0 - slab) * ${f(DECK_FRINGE_OUT)};
-        stride = inside < -fringe ? clamp(-0.45 * (inside + fringe), shortest, stride)
-          : min(shortest * (1.0 + max(inside - fringe * ${f(DECK_FRINGE_IN / DECK_FRINGE_OUT)}, 0.0) / soft), stride);
-        // The slab hides no more than its cover of what is behind it, as it does beyond (main), or where that begins was an edge.
-        float deep = max(slabbed.y - slabbed.x, 1.0);
-        float slabPerM = -log(1.0 - min(cell.g * (1.0 - exp(-deep / ${DECK.solidM}.0)), 0.999)) * (abs(way.z) / deep + sqrt(1.0 - way.z * way.z) / uTexelM);
-        float share = clamp(inside / soft + 0.5 * slab, 0.0, 1.0);
-        if (slab < 1.0) share = mix(deckThick(form, inside, at, span), share, slab);
-        thick = mix(form.perM, slabPerM, slab) * share;
-        if (thick + thickWas > 0.0) {
-          solid = (1.0 - exp(-0.5 * (thick + thickWas) * (d - was))) * edge;
-          // Met where the ray went into it, not where it was looked at: under fog, that could be in the ground, which then hid the fog.
-          float back = min(d - was, inside / max(abs(way.z), 0.1));
-          solidHit = p - vec3(way.xy * across, way.z / perBox) * back;
-          // Far off, where a step is as long as fog is deep, where it went in the step before counts.
-          if (entered.z > -1.0 && shortest > 100.0) solidHit = entered;
-          /* Lit by how much cloud the sun's light has come through to it: none
-             at the edge towards the sun and in the thin of it, most of it
-             gone deep in and on the far side. That, and not which way a
-             face looks, is what makes it a cloud's light and not a solid's:
-             thin edges glow, and what is thick is grey from below. */
-          float sunny = 0.5;
-          if (slab < 1.0 && solid * (1.0 - hiddenAt(km)) > 0.02) {
-            vec3 sunward = sunWay * ${DECK.sunM}.0;
-            float beyond = deckInside(form, at + sunward, h + sunward.z, max(span, 60.0));
-            float through = beyond > 0.0
-              ? ${DECK.sunM}.0 * (inside > 0.0 ? 1.0 : beyond / (beyond - inside)) + beyond
-              : (inside > 0.0 ? ${DECK.sunM}.0 * inside / (inside - beyond) : 0.0);
-            sunny = 0.55 * exp(-through / ${DECK.litM[0]}.0) + 0.45 * exp(-through / ${DECK.litM[1]}.0);
-          }
-          float up = clamp((h - form.base) / form.thick, 0.0, 1.0);
-          float shade = mix(${DECK.under}, lit, smoothstep(0.0, 1.0, up));
-          // A heap has a lit side and a shaded one; a sheet's light comes through it from over it alike.
-          float sided = clamp(0.2 * up + 0.95 * sunny - 0.04, 0.0, 1.0);
-          float shaped = mix(${DECK.under} - 0.12, lit, sided);
-          float own = (1.0 - slab) * (0.3 + 0.7 * form.heaped);
-          // What the sun does not reach is lit by the sky, and is a little blue.
-          solidColour = hazed(mix(shade, shaped, own), d, h, mix(smoothstep(0.0, 1.0, up), sided, own)) - own * (1.0 - sided) * vec3(0.05, 0.02, -0.02);
-        }
+      float off = max(its.base - 220.0 - h, h - top - 220.0);
+      if (off > 0.0) {
+        stride = min(stride, clamp(off / max(abs(way.z), 0.02) * 0.8, shortest, longest));
+        continue;
       }
+      vec2 slabbed = slabSpan(cell, its.base, top, 0.0);
+      float within = mix(deckInside(its, at, h, span), min(slabbed.y - h, h - slabbed.x), slab);
+      float soft = mix(its.soft, ${2 * DECK.softM}.0, slab);
+      // To its edge from outside, and through the thin of it, in short steps; deep in, in longer.
+      float fringe = its.fringe * (1.0 - slab) * ${f(DECK_FRINGE_OUT)};
+      stride = min(stride, within < -fringe ? clamp(-0.45 * (within + fringe), shortest, longest)
+        : shortest * (1.0 + max(within - fringe * ${f(DECK_FRINGE_IN / DECK_FRINGE_OUT)}, 0.0) / soft));
+      // The slab hides no more than its cover of what is behind it, as it does beyond (main), or where that begins was an edge.
+      float deep = max(slabbed.y - slabbed.x, 1.0);
+      float slabPerM = -log(1.0 - min(cell.g * (1.0 - exp(-deep / ${DECK.solidM}.0)), 0.999)) * (abs(way.z) / deep + sqrt(1.0 - way.z * way.z) / uTexelM);
+      float share = clamp(within / soft + 0.5 * slab, 0.0, 1.0);
+      if (slab < 1.0) share = mix(deckThick(its, within, at, span), share, slab);
+      float dense = mix(its.perM, slabPerM, slab) * share;
+      if (!reached || dense > thick || (dense == thick && within > inside)) {
+        form = its;
+        inside = within;
+      }
+      thick = max(thick, dense);
+      reached = true;
+    }
+    if (reached && thick + thickWas > 0.0) {
+      solid = (1.0 - exp(-0.5 * (thick + thickWas) * (d - was))) * edge;
+      // Met where the ray went into it, not where it was looked at: under fog, that could be in the ground, which then hid the fog.
+      float back = min(d - was, inside / max(abs(way.z), 0.1));
+      solidHit = p - vec3(way.xy * across, way.z / perBox) * back;
+      // Far off, where a step is as long as fog is deep, where it went in the step before counts.
+      if (entered.z > -1.0 && shortest > 100.0) solidHit = entered;
+      /* Lit by how much cloud the sun's light has come through to it: none
+         at the edge towards the sun and in the thin of it, most of it
+         gone deep in and on the far side. That, and not which way a
+         face looks, is what makes it a cloud's light and not a solid's:
+         thin edges glow, and what is thick is grey from below. */
+      float sunny = 0.5;
+      if (slab < 1.0 && solid * (1.0 - hiddenAt(km)) > 0.02) {
+        vec3 sunward = sunWay * ${DECK.sunM}.0;
+        float beyond = deckInside(form, at + sunward, h + sunward.z, max(span, 60.0));
+        float through = beyond > 0.0
+          ? ${DECK.sunM}.0 * (inside > 0.0 ? 1.0 : beyond / (beyond - inside)) + beyond
+          : (inside > 0.0 ? ${DECK.sunM}.0 * inside / (inside - beyond) : 0.0);
+        sunny = 0.55 * exp(-through / ${DECK.litM[0]}.0) + 0.45 * exp(-through / ${DECK.litM[1]}.0);
+      }
+      float up = clamp((h - form.base) / form.thick, 0.0, 1.0);
+      float shade = mix(${DECK.under}, lit, smoothstep(0.0, 1.0, up));
+      // A heap has a lit side and a shaded one; a sheet's light comes through it from over it alike.
+      float sided = clamp(0.2 * up + 0.95 * sunny - 0.04, 0.0, 1.0);
+      float shaped = mix(${DECK.under} - 0.12, lit, sided);
+      float own = (1.0 - slab) * (0.3 + 0.7 * form.heaped);
+      // What the sun does not reach is lit by the sky, and is a little blue.
+      solidColour = hazed(mix(shade, shaped, own), d, h, mix(smoothstep(0.0, 1.0, up), sided, own)) - own * (1.0 - sided) * vec3(0.05, 0.02, -0.02);
     }
 
     float veil = 0.0;
@@ -1835,6 +1877,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   let rangeTexture: WebGLTexture | null = null;
   let kindTexture: WebGLTexture | null = null;
   let lookTexture: WebGLTexture | null = null;
+  let storeyTexture: WebGLTexture | null = null;
   let rangeTop = 0;
   let deckUp: CloudDeck | null = null;
   let bubble: ClearBubble | null = null;
@@ -2408,6 +2451,17 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
           context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_S, context.CLAMP_TO_EDGE);
           context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_T, context.CLAMP_TO_EDGE);
         }
+        if (deck.storeys) {
+          // Its storeys, smoothed as its picture is, with smaller copies for how high each is round a place.
+          storeyTexture ??= context.createTexture()!;
+          context.bindTexture(context.TEXTURE_2D, storeyTexture);
+          context.texImage2D(context.TEXTURE_2D, 0, context.RGBA8, deck.size, deck.size, 0, context.RGBA, context.UNSIGNED_BYTE, deck.storeys);
+          context.generateMipmap(context.TEXTURE_2D);
+          context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.LINEAR_MIPMAP_LINEAR);
+          context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, context.LINEAR);
+          context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_S, context.CLAMP_TO_EDGE);
+          context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_T, context.CLAMP_TO_EDGE);
+        }
         deckUp = deck;
       }
       const shapes = noiseTexture();
@@ -2423,6 +2477,10 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.activeTexture(context.TEXTURE0 + DECK_LOOK_UNIT);
       context.bindTexture(context.TEXTURE_2D, deck.looks ? lookTexture : kindTexture);
       context.uniform1i(at("uLook"), DECK_LOOK_UNIT);
+      context.activeTexture(context.TEXTURE0 + DECK_STOREY_UNIT);
+      context.bindTexture(context.TEXTURE_2D, deck.storeys ? storeyTexture : deckTexture);
+      context.uniform1i(at("uStorey"), DECK_STOREY_UNIT);
+      context.uniform1i(at("uStoreyed"), deck.storeys ? 1 : 0);
       context.activeTexture(context.TEXTURE3);
       context.bindTexture(context.TEXTURE_3D, shapes);
       context.uniform1i(at("uNoise"), 3);
@@ -2494,7 +2552,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.enable(context.BLEND);
       context.activeTexture(context.TEXTURE3);
       context.bindTexture(context.TEXTURE_3D, null);
-      for (const unit of [context.TEXTURE0 + DECK_LOOK_UNIT, context.TEXTURE2, context.TEXTURE1, context.TEXTURE0]) {
+      for (const unit of [context.TEXTURE0 + DECK_STOREY_UNIT, context.TEXTURE0 + DECK_LOOK_UNIT, context.TEXTURE2, context.TEXTURE1, context.TEXTURE0]) {
         context.activeTexture(unit);
         context.bindTexture(context.TEXTURE_2D, null);
       }
@@ -2526,6 +2584,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (rangeTexture) context.deleteTexture(rangeTexture);
       if (kindTexture) context.deleteTexture(kindTexture);
       if (lookTexture) context.deleteTexture(lookTexture);
+      if (storeyTexture) context.deleteTexture(storeyTexture);
       deckUp = null;
     },
   };

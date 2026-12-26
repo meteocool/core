@@ -20,6 +20,7 @@
 import {
   CLOUD_TYPE, CLOUD_TYPE_ENCODING, DRAWN_LOOKS, ICE_LOOKS, isCloudless, isHigh, TYPE_TRUST, UNDER_VEIL, WATER_LOOKS, type CloudLooks,
 } from "./cloudTypes";
+import { deckStoreys } from "./cloudStoreys";
 import { deepestZoom, hasTile, type TileIndex } from "./tileIndex";
 
 /** The tiles' encoding this reads: a frame in another is not drawn. */
@@ -243,6 +244,8 @@ export interface CloudDeck {
   texels: Uint8Array;
   /** The same of the ice cloud over it, its top there or higher. */
   ice: Uint8Array;
+  /** The cloud of water in two layers where its tops jump, four bytes a texel: `deckStoreys`. None, or null, where nothing does. */
+  storeys?: Uint8Array | null;
   size: number;
   /** Where it is: `deckBounds`. */
   bounds: [number, number, number, number];
@@ -340,7 +343,7 @@ export function deckMosaic(
   };
   const [dustM, ashM] = [reaches(2, dust, dusts, DECK_DUST), reaches(3, ash, ashes, DECK_ASH)];
   return {
-    texels, ice, size: width, highestM: Math.max(highest * DECK_STEP_M, dustM, ashM), cirrusM: veils ? veil / veils : 0,
+    texels, ice, storeys: deckStoreys(texels, width), size: width, highestM: Math.max(highest * DECK_STEP_M, dustM, ashM), cirrusM: veils ? veil / veils : 0,
     kinds, iceKinds, kindSize, classes, looks, dustM, ashM,
   };
 }

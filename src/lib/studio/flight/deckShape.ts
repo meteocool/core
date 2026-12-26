@@ -32,7 +32,7 @@
  * they are cut out of stays where the satellite saw it.
  */
 import {
-  cirrusShare, DECK_CEILING_M, DECK_CIRRUS, deckBaseM, deckDepthM, type CloudDeck,
+  cirrusShare, DECK_CEILING_M, DECK_CIRRUS, DECK_THINNEST_M, deckBaseM, deckDepthM, type CloudDeck,
 } from "../../cloudDeck";
 import { bakeCloudNoise, NOISE_SIZE } from "./cloudNoise";
 
@@ -89,6 +89,11 @@ const FRINGE_M = { stratus: 90, cumulus: 240, altostratus: 150, altocumulus: 80 
 /** How far up the low cloud goes, metres of its top: from all low to all middle. */
 const LOW_M = [2200, 3400] as const;
 
+/** How far up from the lower storey's top to the upper's the upper one begins, where one is over the other. */
+const STOREY_CLEAR = 0.45;
+/** From how much cover of the lower storey on it is all there to end over. */
+export const STOREY_COVER = [0.1, 0.6] as const;
+
 /** Where the aircraft's frame of the noise is at a moment, `seconds` into the flight: how far it has drifted, metres east and south, and up. */
 export const deckDrift = (seconds: number): [number, number, number] => [
   DECK_DRIFT.east * seconds, DECK_DRIFT.south * seconds, DECK_DRIFT.up * seconds,
@@ -125,12 +130,16 @@ float deckFloor(float top, float around, float station, float heaped, float low)
 float deckCrown(float top, float around, float heaped) {
   return mix(top, around, 0.6 * heaped);
 }
-Form deckForm(float measured, float around, float station, float cover, vec2 kind) {
+/* under is how high the storey under it reaches (cloudStoreys.ts), and how
+   much of one there is: the upper one ends well over it, or the two were
+   one again. */
+Form deckForm(float measured, float around, float station, float cover, vec2 kind, vec2 under) {
   float heaped = deckHeaped(kind);
   float top = deckCrown(measured, around, heaped);
   float low = deckLow(top);
   float broken = 1.0 - smoothstep(0.55, 0.92, kind.y);
   float base = deckFloor(top, around, station, heaped, low);
+  base = mix(base, max(base, min(mix(under.x, top, ${f(STOREY_CLEAR)}), top - ${f(DECK_THINNEST_M)})), under.y);
   float perM = mix(mix(${f(1 / SEEN_M.altostratus)}, ${f(1 / SEEN_M.altocumulus)}, heaped), mix(${f(1 / SEEN_M.stratus)}, ${f(1 / SEEN_M.cumulus)}, heaped), low);
   float thick = max(top - base, 1.0);
   // However thin low cloud is, the ground does not show through it: the satellite would have seen it too.
@@ -222,13 +231,16 @@ function noiseAt(x: number, y: number, z: number, repeats: number): Vec4 {
 /** A place of the deck made ready: `deckForm` in GLSL. */
 export interface DeckForm { base: number; thick: number; cover: number; low: number; heaped: number; broken: number; soft: number; perM: number; fringe: number }
 
-export function deckForm(measured: number, around: number, station: number, cover: number, kind: readonly [number, number]): DeckForm {
+export function deckForm(
+  measured: number, around: number, station: number, cover: number, kind: readonly [number, number], under: readonly [number, number] = [0, 0],
+): DeckForm {
   const heaped = smoothstep(0.15, 0.65, kind[0]);
   const top = mix(measured, around, 0.6 * heaped);
   const low = 1 - smoothstep(LOW_M[0], LOW_M[1], top);
   const broken = 1 - smoothstep(0.55, 0.92, kind[1]);
   const own = mix(deckBaseM(top, station), Math.max(deckBaseM(top, station), top - PAD_M), heaped * (1 - low));
-  const base = mix(own, Math.min(deckBaseM(around, station), top - 250), heaped * low);
+  const alone = mix(own, Math.min(deckBaseM(around, station), top - 250), heaped * low);
+  const base = mix(alone, Math.max(alone, Math.min(mix(under[0], top, STOREY_CLEAR), top - DECK_THINNEST_M)), under[1]);
   const thick = Math.max(top - base, 1);
   const perM = mix(mix(1 / SEEN_M.altostratus, 1 / SEEN_M.altocumulus, heaped), mix(1 / SEEN_M.stratus, 1 / SEEN_M.cumulus, heaped), low);
   return {
@@ -298,8 +310,8 @@ const DECK_BLIND = 0.92;
 /** What heaps do to the air in them: how rough, and how fast it rises, m/s. The worst of a fair day, not a storm. */
 const HEAPS = { turbulence: 0.17, draft: 2.2 } as const;
 
-/** A deck's two bytes a texel, smoothed as a cubic B-spline at a place in texels: `splineAt` in the deck's shader, at its own size. */
-function splineAt(texels: Uint8Array, size: number, u: number, v: number): [number, number] {
+/** Two bytes a texel, from `first` on of its `bytes`, smoothed as a cubic B-spline at a place in texels: `splineOf` in the deck's shader, at its own size. */
+function splineAt(texels: Uint8Array, size: number, u: number, v: number, bytes = 2, first = 0): [number, number] {
   const weights = (at: number) => [(1 - at) ** 3 / 6, (4 - 6 * at * at + 3 * at ** 3) / 6, (1 + 3 * at + 3 * at * at - 3 * at ** 3) / 6, at ** 3 / 6];
   const [x, y] = [u * size - 0.5, v * size - 0.5];
   const [ix, iy] = [Math.floor(x), Math.floor(y)];
@@ -307,7 +319,7 @@ function splineAt(texels: Uint8Array, size: number, u: number, v: number): [numb
   const out: [number, number] = [0, 0];
   for (let row = 0; row < 4; row += 1) {
     for (let column = 0; column < 4; column += 1) {
-      const at = (clamp(iy - 1 + row, 0, size - 1) * size + clamp(ix - 1 + column, 0, size - 1)) * 2;
+      const at = (clamp(iy - 1 + row, 0, size - 1) * size + clamp(ix - 1 + column, 0, size - 1)) * bytes + first;
       const weight = wy[row] * wx[column];
       out[0] += (weight * texels[at]) / 255;
       out[1] += (weight * texels[at + 1]) / 255;
@@ -364,22 +376,26 @@ export function deckAirAt(deck: CloudDeck, lon: number, lat: number, altitude: n
   const veil = cirrusShare(iceTop) * smoothstep(0.05, 0.95, iceCell[1]) * within;
 
   // Cloud of water, in its shape.
-  const cell = splineAt(deck.texels, deck.size, u, v);
+  const { storeys } = deck;
   let [cloud, heaped] = [0, 0];
-  if (cell[1] > 0.02) {
+  let lower: [number, number] = [0, 0];
+  for (let storey = 0; storey < (storeys ? 2 : 1); storey += 1) {
+    const cell = storeys ? splineAt(storeys, deck.size, u, v, 4, storey * 2) : splineAt(deck.texels, deck.size, u, v);
+    if (cell[1] <= 0.02) continue;
     const top = topOf(cell);
     const kind = bilinearAt(deck.kinds, deck.kindSize, u, v);
-    const around = topOf(averageAt(deck, u, v));
-    const form = deckForm(top, around || top, stationM, cell[1], kind);
+    const around = topOf(storeys ? averageAt(storeys, deck.size, u, v, 4, storey * 2) : averageAt(deck.texels, deck.size, u, v));
+    const form = deckForm(top, around || top, stationM, cell[1], kind, lower);
+    lower = [top, smoothstep(...STOREY_COVER, cell[1])];
     const across = deckAcrossM(deck);
     const drift = deckDrift(seconds);
     const at = [u * across - drift[0], v * across - drift[1], altitude - drift[2]] as const;
     const inside = deckInside(form, at, altitude);
     const thick = deckThick(form, inside, at);
     // Through thin middle cloud one sees a way yet: how much is hidden a few hundred metres off.
-    cloud = (1 - Math.exp(-form.perM * thick * 320)) * DECK_BLIND;
+    cloud = Math.max(cloud, (1 - Math.exp(-form.perM * thick * 320)) * DECK_BLIND);
     // Rough just inside a heap and in the creases between, as well as in it.
-    heaped = form.heaped * (0.45 + 0.55 * form.broken) * smoothstep(-60, 60, inside) * (0.5 + 0.5 * form.low);
+    heaped = Math.max(heaped, form.heaped * (0.45 + 0.55 * form.broken) * smoothstep(-60, 60, inside) * (0.5 + 0.5 * form.low));
   }
   return {
     cloud: Math.max(cloud, veil * DECK_CIRRUS.opacity * 0.6),
@@ -389,9 +405,8 @@ export function deckAirAt(deck: CloudDeck, lon: number, lat: number, altitude: n
   };
 }
 
-/** The deck's two bytes averaged over the 2^`DECK_AROUND_LOD` texels each way a texel of that mipmap stands for, between their middles. */
-function averageAt(deck: CloudDeck, u: number, v: number): [number, number] {
-  const { texels, size } = deck;
+/** Two bytes a texel, from `first` on of its `bytes`, averaged over the 2^`DECK_AROUND_LOD` texels each way a texel of that mipmap stands for, between their middles. */
+function averageAt(texels: Uint8Array, size: number, u: number, v: number, bytes = 2, first = 0): [number, number] {
   const wide = 2 ** DECK_AROUND_LOD;
   const coarse = Math.max(1, size >> DECK_AROUND_LOD);
   const [x, y] = [u * coarse - 0.5, v * coarse - 0.5];
@@ -403,8 +418,8 @@ function averageAt(deck: CloudDeck, u: number, v: number): [number, number] {
     const [left, up] = [clamp(ix + dx, 0, coarse - 1) * wide, clamp(iy + dy, 0, coarse - 1) * wide];
     for (let row = up; row < Math.min(up + wide, size); row += 1) {
       for (let column = left; column < Math.min(left + wide, size); column += 1) {
-        out[0] += weight * texels[(row * size + column) * 2];
-        out[1] += weight * texels[(row * size + column) * 2 + 1];
+        out[0] += weight * texels[(row * size + column) * bytes + first];
+        out[1] += weight * texels[(row * size + column) * bytes + first + 1];
       }
     }
   }
