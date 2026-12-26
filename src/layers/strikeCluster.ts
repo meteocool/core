@@ -21,6 +21,9 @@ export default class StrikeCluster extends Cluster<Feature> {
 
   private viewProjection: Projection | null = null;
 
+  /** The strikes last clustered, the oldest first. Nearly the next ones, and sorting those afresh was half the work with the world on screen. */
+  private inOrder: Feature[] = [];
+
   /** Inside the layer's own drawing, which reads the clusters next and needs no telling. */
   private drawing = false;
 
@@ -56,9 +59,10 @@ export default class StrikeCluster extends Cluster<Feature> {
   protected cluster() {
     if (!this.source || !this.view || this.resolution === undefined) return;
     const taken = new Set<Feature>();
-    const inView = this.source.getFeaturesInExtent(this.view.slice(), this.viewProjection!)
+    const inView = new Set(this.source.getFeaturesInExtent(this.view.slice(), this.viewProjection!));
+    this.inOrder = [...this.inOrder.filter((strike) => inView.delete(strike)), ...inView]
       .sort((a, b) => Number(a.getId()) - Number(b.getId()));
-    for (const strike of inView) {
+    for (const strike of this.inOrder) {
       if (taken.has(strike)) continue;
       const around = buffer(boundingExtent([(strike.getGeometry() as Point).getCoordinates()]), this.distance * this.resolution);
       const together = this.source.getFeaturesInExtent(around).filter((near) => !taken.has(near) && taken.add(near));
