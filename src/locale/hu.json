@@ -319,8 +319,6 @@
     "konrad_cells_hint": "A német meteorológiai szolgálat (DWD) által észlelt és követett zivatarcellák. Nem valósághű felhők: mindegyik egy talajra rajzolt körvonal, amelyből a DWD néhány adata alapján szintek épülnek egymásra. Zavarják a 3D-s radarfelhők látványát, és percekkel a radar után érkeznek, ezért azt javasoljuk, hagyd kikapcsolva.",
     "full_resolution": "Teljes felbontás",
     "full_resolution_hint": "A 3D-térképet a képernyőd teljes felbontásában rajzolja ki. Élesebb, de több mint kétszer annyi grafikus memóriát használ, ezért egyes telefonokon a térkép összeomolhat és újratöltődhet.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Hozzáadja a Studiót a 3D-térképhez: vágd át a zivatarokat, állíts be kameranézeteket, és rögzítsd őket videóra. Számítógépen a legjobb.",
     "terrain": "Domborzat",
     "terrain_hint": "Méretarányosan mutatja a hegyeket és völgyeket a 3D-térképen. A térkép mozgatásakor magassági adatokat tölt le.",
     "playback": "Lejátszás",

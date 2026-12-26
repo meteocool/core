@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Tordenvejrsceller, som den tyske vejrtjeneste (DWD) registrerer og sporer. De er ikke realistiske skyer: hver celle er et omrids på jorden, stablet i lag ud fra nogle få tal, som DWD melder. De passer dårligt sammen med 3D-radarskyerne og kommer minutter efter radaren, så vi anbefaler at lade dem være slået fra.",
     "full_resolution": "Fuld opløsning",
     "full_resolution_hint": "Tegner 3D-kortet i skærmens fulde opløsning. Det er skarpere, men bruger mere end dobbelt så meget grafikhukommelse, så på nogle telefoner kan kortet gå ned og genindlæses.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Føjer Studio til 3D-kortet: skær gennem uvejr, komponér kamerabilleder, og optag dem som video. Bedst på en computer.",
     "terrain": "Terræn",
     "terrain_hint": "Viser bakker og dale på 3D-kortet i korrekt målestok. Henter højdedata, mens du flytter kortet.",
     "playback": "Afspilning",

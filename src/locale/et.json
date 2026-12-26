@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Saksa ilmateenistuse (DWD) tuvastatud ja jälgitud äikeserakud. Need ei ole realistlikud pilved: igaüks on kontuur maapinnal, laotud astmeteks mõne DWD edastatud arvu järgi. Need ei sobi kokku 3D-radaripilvedega ja saabuvad radarist mitu minutit hiljem, seega soovitame selle välja lülitatuks jätta.",
     "full_resolution": "Täislahutus",
     "full_resolution_hint": "Joonistab 3D-kaardi sinu ekraani täislahutusega. See on teravam, kuid kasutab üle kahe korra rohkem graafikamälu, nii et mõnes telefonis võib kaart kokku joosta ja uuesti laadida.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Lisab 3D-kaardile Studio: lõika äikesepilvi lahti, sea paika kaamerakaadrid ja salvesta need videona. Sobib kõige paremini arvutis.",
     "terrain": "Maastik",
     "terrain_hint": "Näitab 3D-kaardil künkaid ja orge tegelikus mõõtkavas. Laadib kaardi liigutamisel alla kõrgusandmeid.",
     "playback": "Taasesitus",

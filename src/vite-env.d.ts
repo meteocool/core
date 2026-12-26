@@ -8,6 +8,7 @@ declare const __GIT_COMMIT_HASH__: string;
 interface ImportMetaEnv {
   readonly VITE_FEATURE_STORM_STYLES?: string;
   readonly VITE_FEATURE_STUDIO?: string;
+  readonly VITE_FEATURE_KONRAD_CELLS?: string;
   readonly VITE_FEATURE_METEOAIR?: string;
   readonly VITE_FEATURE_PLACE_SEARCH?: string;
   readonly VITE_FEATURE_STORM_TOUR?: string;

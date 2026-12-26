@@ -9,7 +9,7 @@
  * palette the storms are painted in, and no word: the tray is a slider and
  * two pills on a phone's width. The menu names each and says what it is for.
  *
- * It writes the `layer3dStyle` setting, as the settings dialog does, so the
+ * It writes the `layer3dStyle` setting, which no other control does, so the
  * choice is kept across visits.
  *
  * The menu is moved to <body>, as the scan picker's is: the tray's backdrop

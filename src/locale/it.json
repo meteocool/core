@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Celle temporalesche rilevate e seguite dal servizio meteorologico tedesco (DWD). Non sono nubi realistiche: ognuna è un contorno al suolo, sovrapposto a livelli ricavati da pochi dati forniti dal DWD. Stonano con le nubi radar 3D e arrivano minuti dopo il radar, quindi consigliamo di lasciarle disattivate.",
     "full_resolution": "Risoluzione piena",
     "full_resolution_hint": "Disegna la mappa 3D alla risoluzione piena dello schermo. È più nitida, ma usa più del doppio della memoria grafica: su alcuni telefoni la mappa può bloccarsi e ricaricarsi.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Aggiunge Studio alla mappa 3D: seziona i temporali, scegli le inquadrature e registrale in video. Ideale al computer.",
     "terrain": "Rilievo",
     "terrain_hint": "Mostra colline e valli sulla mappa 3D, in scala reale. Scarica dati altimetrici mentre sposti la mappa.",
     "playback": "Riproduzione",

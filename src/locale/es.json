@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Células tormentosas que detecta y sigue el servicio meteorológico alemán (DWD). No son nubes realistas: cada una es un contorno en el suelo, apilado en niveles a partir de unas pocas cifras que da el DWD. Chocan con las nubes de radar 3D y llegan minutos después que el radar, así que recomendamos dejarlo desactivado.",
     "full_resolution": "Resolución completa",
     "full_resolution_hint": "Dibuja el mapa 3D a la resolución completa de tu pantalla. Se ve más nítido, pero usa más del doble de memoria gráfica, así que en algunos teléfonos el mapa puede bloquearse y recargarse.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Añade Studio al mapa 3D: corta tormentas, encuadra planos de cámara y grábalos en vídeo. Va mejor en un ordenador.",
     "terrain": "Relieve",
     "terrain_hint": "Muestra montañas y valles en el mapa 3D, a escala real. Descarga datos de elevación a medida que mueves el mapa.",
     "playback": "Reproducción",

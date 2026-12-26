@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Komórki burzowe wykrywane i śledzone przez Niemiecką Służbę Meteorologiczną (DWD). To nie są realistyczne chmury: każda to obrys na ziemi, ułożony w warstwy na podstawie kilku wartości podawanych przez DWD. Źle współgrają z chmurami radarowymi 3D i docierają kilka minut po radarze, dlatego zalecamy pozostawić tę opcję wyłączoną.",
     "full_resolution": "Pełna rozdzielczość",
     "full_resolution_hint": "Rysuje mapę 3D w pełnej rozdzielczości ekranu. Obraz jest ostrzejszy, ale zużywa ponad dwa razy więcej pamięci graficznej, więc na niektórych telefonach mapa może się zawiesić i wczytać ponownie.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Dodaje Studio do mapy 3D: przecinaj burze, ustawiaj ujęcia kamery i nagrywaj je jako wideo. Najlepiej na komputerze.",
     "terrain": "Ukształtowanie terenu",
     "terrain_hint": "Pokazuje wzniesienia i doliny na mapie 3D w rzeczywistej skali. Podczas przesuwania mapy pobiera dane wysokościowe.",
     "playback": "Odtwarzanie",

@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Tordenceller oppdaget og sporet av den tyske værtjenesten (DWD). De er ikke realistiske skyer: hver av dem er et omriss på bakken, stablet i trinn ut fra noen få tall DWD oppgir. De passer dårlig sammen med 3D-radarskyene og kommer minutter etter radaren, så vi anbefaler å la dette være av.",
     "full_resolution": "Full oppløsning",
     "full_resolution_hint": "Tegner 3D-kartet i skjermens fulle oppløsning. Det blir skarpere, men bruker mer enn dobbelt så mye grafikkminne, så noen telefoner kan krasje og laste kartet på nytt.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Legger Studio til 3D-kartet: skjær gjennom tordenvær, sett opp kameravinkler og ta dem opp på video. Best på datamaskin.",
     "terrain": "Terreng",
     "terrain_hint": "Viser åser og daler på 3D-kartet, i riktig målestokk. Laster ned høydedata mens du flytter kartet.",
     "playback": "Avspilling",

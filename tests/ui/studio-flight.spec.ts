@@ -60,17 +60,13 @@ test.describe("on a desktop", () => {
   test.beforeEach(async ({ page }) => {
     await emptyAircraft(page);
     await noGeocoder(page);
-    // Studio's tools are a setting, off unless turned on.
-    await page.addInitScript(() => localStorage.setItem("studioEnabled", "true"));
   });
 
-  test("with Studio off, the 3D map's Fly opens the flight's plan, and putting it away is the 3D map again", async ({ page }) => {
+  test("the 3D map's Fly opens the flight's plan, and putting it away is the 3D map again", async ({ page }) => {
     test.slow();
-    await page.addInitScript(() => localStorage.setItem("studioEnabled", "false"));
     await page.goto(MAP_3D);
     const fly = page.getByRole("button", { name: "Fly", exact: true });
     await expect(fly).toBeVisible({ timeout: 90_000 });
-    await expect(page.getByRole("button", { name: "Studio", exact: true })).toHaveCount(0);
     await fly.click();
     await expect(flightPlan(page)).toBeVisible({ timeout: 20_000 });
     await expect(panel(page)).toHaveCount(0);

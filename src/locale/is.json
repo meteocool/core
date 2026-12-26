@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Þrumufrumur sem þýska veðurstofan (DWD) finnur og fylgist með. Þetta eru ekki raunveruleg ský: hver fruma er útlína á jörðinni, hlaðin upp á hæðir út frá nokkrum tölum frá DWD. Þær stangast á við þrívíddarskýin úr veðursjánum og koma nokkrum mínútum á eftir veðursjánni, svo við mælum með að hafa slökkt á þessu.",
     "full_resolution": "Full upplausn",
     "full_resolution_hint": "Teiknar þrívíddarkortið í fullri upplausn skjásins. Það er skarpara en notar meira en tvöfalt grafíkminni, svo sumir símar geta hrunið og þurft að sækja kortið aftur.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Bætir Studio við þrívíddarkortið: skerðu þrumuveður í sundur, stilltu upp myndskotum og taktu þau upp sem myndband. Best í tölvu.",
     "terrain": "Landslag",
     "terrain_hint": "Sýnir hæðir og dali á þrívíddarkortinu í réttum hlutföllum. Sækir hæðargögn þegar þú færir kortið.",
     "playback": "Afspilun",

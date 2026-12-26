@@ -50,7 +50,7 @@ import {
   lightningLayerVisible, logoStyle,
   mapBaseLayer, mapExtent4326, modelCompareAt, networkStatus, playbackRunning, browsingFrames, precacheForecast, radarColormap, radarCrossfade,
   radarColorScheme, selectedStorm, sharedActiveCap, smallScreen, snowLayerVisible, terrain3dVisible,
-  toolbarVisible, fullResolution3d, studioEnabled, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoOpen, unavailableRadarInfo, meetYouCoolOpen,
+  toolbarVisible, fullResolution3d, unit, playbackFromStart, sectionSync, radarExplainerOpen, radarInfoOpen, unavailableRadarInfo, meetYouCoolOpen,
   shareDialog,
   mapView, satelliteInfoOpen, siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
   chaseMode, chaseOthers, flashLayerVisible, motionLayerVisible,
@@ -376,11 +376,12 @@ window.settings = new Settings({
       hiddenStormMarks.set(new Set(String(value ?? "").split(",").filter(Boolean) as StormMarkToggle[]));
     },
   },
+  // Off where the build does not offer them (features.ts), so one turned on before, or by a link, cannot stick with no way back.
   layer3dCells: {
     type: "boolean",
     default: false,
     cb: (value) => {
-      cells3dVisible.set(Boolean(value));
+      cells3dVisible.set(FEATURES.konradCells && Boolean(value));
     },
   },
   layer3dTerrain: {
@@ -410,13 +411,6 @@ window.settings = new Settings({
     default: false,
     cb: (value) => {
       fullResolution3d.set(Boolean(value));
-    },
-  },
-  studioEnabled: {
-    type: "boolean",
-    default: false,
-    cb: (value) => {
-      studioEnabled.set(Boolean(value));
     },
   },
   /* How the 3D map draws its storms (lib/cloudStyle.ts): one the map offers.
@@ -2102,7 +2096,7 @@ if (postInitCb) postInitCb(lm);
   {:else if !flightOnly}
     <!-- Not while a storm is open: a cut storm does not peel. -->
     {#if !$selectedStorm}
-      <PeelSlider openStudio={cells3d && studioOnOffer && $studioEnabled && !$smallScreen ? openStudio : null}
+      <PeelSlider openStudio={cells3d && studioOnOffer && !$smallScreen ? openStudio : null}
         openFlight={cells3d && FEATURES.meteoair ? openFlightPlan : null}
         openSky={canWatchSky(lm, $cells3dFailed) ? () => watchSkyHere(lm) : null} />
     {/if}

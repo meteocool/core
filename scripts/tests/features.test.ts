@@ -12,7 +12,7 @@ import { loadEnv } from "vite";
 
 const root = new URL("../../", import.meta.url).pathname;
 const FLAGS = [
-  "VITE_FEATURE_STORM_STYLES", "VITE_FEATURE_STUDIO", "VITE_FEATURE_METEOAIR", "VITE_FEATURE_PLACE_SEARCH",
+  "VITE_FEATURE_STORM_STYLES", "VITE_FEATURE_STUDIO", "VITE_FEATURE_KONRAD_CELLS", "VITE_FEATURE_METEOAIR", "VITE_FEATURE_PLACE_SEARCH",
   "VITE_FEATURE_STORM_TOUR", "VITE_FEATURE_SKYWATCH", "VITE_FEATURE_STORM_APPROACH",
   "VITE_FEATURE_SATELLITE_LIGHTNING", "VITE_FEATURE_CHASE_MODE", "VITE_FEATURE_TILT_TOUR", "VITE_FEATURE_STORM_SCALE",
   "VITE_FEATURE_OUTFLOW_VIEW", "VITE_FEATURE_STORM_WIND",
@@ -33,6 +33,19 @@ test("storms on their way are only looked for where the build offers the line", 
   assert.match(starts[0], /= FEATURES\.stormApproach && .*\? startApproachFeed\(\) : null;$/);
   const player = readFileSync(`${root}src/components/NowcastPlayback.svelte`, "utf8");
   assert.doesNotMatch(player, /startApproachFeed/);
+});
+
+/** Turned on before, or by a link, the cells would stay with no setting to turn them off again. */
+test("KONRAD3D's cells are drawn on the 3D map only where the build offers their setting", () => {
+  const app = readFileSync(`${root}src/App.svelte`, "utf8");
+  assert.deepEqual([...app.matchAll(/cells3dVisible\.set\((.*)\);/g)].map((m) => m[1]), ["FEATURES.konradCells && Boolean(value)"]);
+  const settings = readFileSync(`${root}src/components/SettingsDialog.svelte`, "utf8");
+  assert.match(settings, /\{#if FEATURES\.konradCells\}\n(.*\n){1,3}.*settings\.konrad_cells"/);
+});
+
+test("the storms start as points on next, and as the cloud everywhere else", () => {
+  const start = (mode: string) => loadEnv(mode, root, "VITE_DEFAULT_").VITE_DEFAULT_CLOUD_STYLE;
+  assert.deepEqual(["next", "production", "development"].map(start), ["points", undefined, undefined]);
 });
 
 /** The one feature a flag keeps from starting at all: the flight is given the flag, and each way in asks it. */

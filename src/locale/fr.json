@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Cellules orageuses détectées et suivies par le service météorologique allemand (DWD). Ce ne sont pas des nuages réalistes : chacune est un contour au sol, empilé en paliers d’après quelques valeurs fournies par le DWD. Elles se marient mal avec les nuages radar 3D et arrivent quelques minutes après le radar ; nous vous conseillons de laisser cette option désactivée.",
     "full_resolution": "Pleine résolution",
     "full_resolution_hint": "Dessine la carte 3D à la pleine résolution de votre écran. C’est plus net, mais utilise plus du double de mémoire graphique : certains téléphones peuvent planter et recharger la carte.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Ajoute Studio à la carte 3D : coupez les orages, cadrez des plans de caméra et enregistrez-les en vidéo. Idéal sur un ordinateur.",
     "terrain": "Relief",
     "terrain_hint": "Montre les collines et les vallées sur la carte 3D, à l’échelle réelle. Télécharge des données d’altitude quand vous déplacez la carte.",
     "playback": "Lecture",

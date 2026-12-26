@@ -1206,8 +1206,6 @@
     "konrad_cells_hint": "Thunderstorm cells detected and tracked by the German Weather Service (DWD). They aren't realistic clouds: each is an outline on the ground, stacked into tiers from a few figures DWD reports. They clash with the 3D radar clouds and arrive minutes after the radar, so we suggest leaving this off.",
     "full_resolution": "Full resolution",
     "full_resolution_hint": "Draws the 3D map at your screen's full resolution. It's sharper, but uses more than twice the graphics memory, so some phones may crash and reload the map.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Adds Studio to the 3D map: cut through storms, frame camera shots and record them to video. Best on a computer.",
     "terrain": "Terrain",
     "terrain_hint": "Shows hills and valleys on the 3D map, at true scale. Downloads elevation data as you move the map.",
     "playback": "Playback",

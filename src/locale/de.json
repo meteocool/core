@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Gewitterzellen, die der Deutsche Wetterdienst (DWD) erkennt und verfolgt. Sie sind keine realistischen Wolken: Jede ist ein Umriss am Boden, zu Stufen gestapelt aus wenigen Kennzahlen, die der DWD meldet. Sie vertragen sich schlecht mit den 3D-Radarwolken und kommen erst Minuten nach dem Radar, wir empfehlen daher, sie ausgeschaltet zu lassen.",
     "full_resolution": "Volle Auflösung",
     "full_resolution_hint": "Zeichnet die 3D-Karte in der vollen Auflösung deines Bildschirms. Das ist schärfer, braucht aber mehr als doppelt so viel Grafikspeicher, sodass manche Handys abstürzen und die Karte neu laden können.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Ergänzt die 3D-Karte um Studio: Gewitter durchschneiden, Kameraeinstellungen wählen und als Video aufnehmen. Am besten am Computer.",
     "terrain": "Gelände",
     "terrain_hint": "Zeigt Hügel und Täler auf der 3D-Karte, in echtem Maßstab. Lädt beim Bewegen der Karte Höhendaten nach.",
     "playback": "Wiedergabe",

@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Bouřkové buňky, které detekuje a sleduje Německá meteorologická služba (DWD). Nejsou to realistická oblaka: každá buňka je obrys na zemi, poskládaný do stupňů podle několika hodnot, které DWD hlásí. Neladí s 3D radarovými oblaky a přicházejí o několik minut později než radar, proto doporučujeme nechat je vypnuté.",
     "full_resolution": "Plné rozlišení",
     "full_resolution_hint": "Kreslí 3D mapu v plném rozlišení displeje. Je ostřejší, ale spotřebuje víc než dvojnásobek grafické paměti, takže na některých telefonech může mapa spadnout a znovu se načíst.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Přidá do 3D mapy Studio: řež bouřky, nastavuj záběry kamery a nahrávej je na video. Nejlépe na počítači.",
     "terrain": "Terén",
     "terrain_hint": "Zobrazí na 3D mapě kopce a údolí ve skutečném měřítku. Při posouvání mapy stahuje výšková data.",
     "playback": "Přehrávání",

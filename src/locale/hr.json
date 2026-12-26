@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Grmljavinske ćelije koje otkriva i prati njemačka meteorološka služba (DWD). Nisu realistični oblaci: svaka je obris na tlu, složen u slojeve prema nekoliko brojki koje DWD javlja. Ne slažu se s 3D radarskim oblacima i stižu nekoliko minuta nakon radara, pa preporučujemo da ovo ostane isključeno.",
     "full_resolution": "Puna rezolucija",
     "full_resolution_hint": "Crta 3D kartu u punoj rezoluciji tvog zaslona. Oštrija je, ali troši više nego dvostruko grafičke memorije, pa se na nekim mobitelima karta može srušiti i ponovno učitati.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Dodaje Studio na 3D kartu: presijeci oluje, kadriraj snimke kamere i snimi ih u video. Najbolje na računalu.",
     "terrain": "Teren",
     "terrain_hint": "Prikazuje brda i doline na 3D karti, u stvarnom mjerilu. Preuzima visinske podatke dok pomičeš kartu.",
     "playback": "Reprodukcija",

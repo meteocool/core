@@ -3,12 +3,11 @@ import { createEventDispatcher } from "svelte";
 import { _ } from "svelte-i18n";
 import GlassPanel from "./GlassPanel.svelte";
 import {
-  cells3dVisible, cellLayerVisible, cloudStyle, fullResolution3d, studioEnabled, mapBaseLayer,
+  cells3dVisible, cellLayerVisible, fullResolution3d, mapBaseLayer,
   chaseMode, chaseOthers, siteMarksVisible, motionLayerVisible,
   playbackFromStart, radarColormap, terrain3dVisible,
 } from "../stores";
 import { isHandheld } from "../lib/gpuBudget";
-import { MAP_STYLES, type CloudStyle } from "../lib/cloudStyle";
 import { FEATURES } from "../features";
 import { dbz2color } from "../lib/cmap_utils";
 import { capabilityEnabled } from "../caps/enabled";
@@ -29,8 +28,8 @@ import { shownIn } from "../lib/archive";
  * which is the default and what "system" stores. The Mode picker cannot switch
  * the backend in place, so it opens the deployment that is the chosen mode,
  * where the apps reload against it. And the 3D map's KONRAD3D cells can be
- * turned on, which the apps have no screen for: there they stay off, as they
- * are by default.
+ * turned on where the build offers them (features.ts), which the apps have no
+ * screen for: there they stay off, as they are by default.
  */
 
 const BASE_LAYERS = ["system", "light", "dark", "osm", "cyclosm", "satellite"];
@@ -121,28 +120,15 @@ function setCells3d(value: boolean) {
   window.settings.set("layer3dCells", value);
 }
 
-function setCloudStyle(value: CloudStyle) {
-  window.settings.set("layer3dStyle", value);
-}
-
 function setTerrain3d(value: boolean) {
   window.settings.set("layer3dTerrain", value);
 }
 
 /* Only where there is a cap to lift: a desktop always draws at full resolution. */
 const handheld = isHandheld();
-/**
- * Studio's tools are a desktop's (lib/studio/session.ts, `studioOffered`); so is the setting that offers them.
- * Nor where this build does not offer Studio (features.ts).
- */
-const studioOnOffer = FEATURES.studio && !handheld;
 
 function setFullResolution3d(value: boolean) {
   window.settings.set("layer3dFullResolution", value);
-}
-
-function setStudioEnabled(value: boolean) {
-  window.settings.set("studioEnabled", value);
 }
 
 function setPlaybackFromStart(value: boolean) {
@@ -410,40 +396,22 @@ function setPlaybackFromStart(value: boolean) {
     <p class="hint">{$_("settings.rotation_hint")}</p>
   {/if}
 
-  {#if offers3d && FEATURES.stormStyles}
-    <h2 id="settings-style-3d">{$_("settings.map_3d")}: {$_("style_3d.title")}</h2>
-    <div class="group" role="radiogroup" aria-labelledby="settings-style-3d">
-      {#each MAP_STYLES as style (style)}
-        <button
-          type="button"
-          class="row"
-          role="radio"
-          aria-checked={$cloudStyle === style}
-          on:click={() => setCloudStyle(style)}>
-          <span class="label">
-            {$_(`style_3d.${style}`)}
-            <span class="sublabel">{$_(`style_3d.${style}_body`)}</span>
-          </span>
-          <span class="check" aria-hidden="true">{$cloudStyle === style ? "✓" : ""}</span>
-        </button>
-      {/each}
-    </div>
-  {/if}
-
   {#if offers3d}
     <h2>{$_("settings.map_3d")}</h2>
-    <div class="group">
-      <label class="row">
-        <span class="label">{$_("settings.konrad_cells")}</span>
-        <input
-          type="checkbox"
-          role="switch"
-          class="switch"
-          checked={$cells3dVisible}
-          on:change={(event) => setCells3d(event.currentTarget.checked)} />
-      </label>
-    </div>
-    <p class="hint">{$_("settings.konrad_cells_hint")}</p>
+    {#if FEATURES.konradCells}
+      <div class="group">
+        <label class="row">
+          <span class="label">{$_("settings.konrad_cells")}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            class="switch"
+            checked={$cells3dVisible}
+            on:change={(event) => setCells3d(event.currentTarget.checked)} />
+        </label>
+      </div>
+      <p class="hint">{$_("settings.konrad_cells_hint")}</p>
+    {/if}
     <div class="group">
       <label class="row">
         <span class="label">{$_("settings.terrain")}</span>
@@ -469,20 +437,6 @@ function setPlaybackFromStart(value: boolean) {
         </label>
       </div>
       <p class="hint">{$_("settings.full_resolution_hint")}</p>
-    {/if}
-    {#if studioOnOffer}
-      <div class="group">
-        <label class="row">
-          <span class="label">{$_("settings.studio")}</span>
-          <input
-            type="checkbox"
-            role="switch"
-            class="switch"
-            checked={$studioEnabled}
-            on:change={(event) => setStudioEnabled(event.currentTarget.checked)} />
-        </label>
-      </div>
-      <p class="hint">{$_("settings.studio_hint")}</p>
     {/if}
   {/if}
 

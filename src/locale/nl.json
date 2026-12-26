@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Onweerscellen, gedetecteerd en gevolgd door de Duitse weerdienst (DWD). Het zijn geen realistische wolken: elke cel is een omtrek op de grond, in lagen gestapeld naar enkele waarden die de DWD levert. Ze gaan slecht samen met de 3D-radarwolken en komen minuten na de radar binnen, dus we raden aan dit uit te laten.",
     "full_resolution": "Volledige resolutie",
     "full_resolution_hint": "Tekent de 3D-kaart op de volledige resolutie van je scherm. Dat is scherper, maar gebruikt meer dan twee keer zoveel grafisch geheugen, dus op sommige telefoons kan de kaart vastlopen en opnieuw laden.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Voegt Studio toe aan de 3D-kaart: snijd buien open, kies camerastandpunten en neem ze op als video. Werkt het best op een computer.",
     "terrain": "Terrein",
     "terrain_hint": "Toont heuvels en dalen op de 3D-kaart, op ware schaal. Downloadt hoogtegegevens terwijl je de kaart beweegt.",
     "playback": "Afspelen",

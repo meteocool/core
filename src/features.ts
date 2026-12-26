@@ -7,11 +7,13 @@
  * it (meteoair.html, `#meteoair`, a flight's `?fly=`, a Studio scene) still
  * opens it, so a feature can be shown to someone before it is offered to all.
  *
- * - `stormStyles`: choosing how the 3D map draws its storms (StylePicker and
- *   the settings' list). Without it the map draws the default style, whatever
- *   a setting or a link asks.
- * - `studio`: meteocool Studio's button on the 3D map, and the setting that
- *   offers it.
+ * - `stormStyles`: choosing how the 3D map draws its storms (StylePicker).
+ *   Without it the map draws the default style, whatever a setting or a link
+ *   asks.
+ * - `studio`: meteocool Studio's button on the 3D map, on a desktop.
+ * - `konradCells`: the setting that draws KONRAD3D's cells on the 3D map, off
+ *   by default. Without it they are not drawn, whatever the setting or a link
+ *   says.
  * - `meteoair`: the flight, from the layer switcher's tile, the 3D map's Fly
  *   button and the point menu's "Fly from here".
  * - `placeSearch`: the search for a place and the saved places, on the radar
@@ -53,6 +55,7 @@ const offered = (value: string | undefined) => value === "1";
 export const FEATURES = {
   stormStyles: offered(import.meta.env.VITE_FEATURE_STORM_STYLES),
   studio: offered(import.meta.env.VITE_FEATURE_STUDIO),
+  konradCells: offered(import.meta.env.VITE_FEATURE_KONRAD_CELLS),
   meteoair: offered(import.meta.env.VITE_FEATURE_METEOAIR),
   placeSearch: offered(import.meta.env.VITE_FEATURE_PLACE_SEARCH),
   stormTour: offered(import.meta.env.VITE_FEATURE_STORM_TOUR),

@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Perkūnijos celės, kurias aptinka ir seka Vokietijos meteorologijos tarnyba (DWD). Tai nėra tikroviški debesys: kiekviena celė – kontūras ant žemės, sukrautas pakopomis pagal kelis DWD pateikiamus skaičius. Jos nedera su 3D radaro debesimis ir atkeliauja keliomis minutėmis vėliau nei radaras, todėl siūlome šią parinktį palikti išjungtą.",
     "full_resolution": "Visa raiška",
     "full_resolution_hint": "Piešia 3D žemėlapį visa tavo ekrano raiška. Vaizdas ryškesnis, bet naudoja daugiau nei dvigubai daugiau grafikos atminties, todėl kai kuriuose telefonuose žemėlapis gali užstrigti ir persikrauti.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Prideda Studio prie 3D žemėlapio: pjauk audras, kadruok vaizdus ir įrašyk juos į vaizdo įrašą. Geriausia kompiuteryje.",
     "terrain": "Reljefas",
     "terrain_hint": "Rodo kalvas ir slėnius 3D žemėlapyje tikru masteliu. Stumdant žemėlapį atsisiunčia aukščių duomenis.",
     "playback": "Atkūrimas",

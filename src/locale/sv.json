@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Åskceller som upptäcks och spåras av den tyska vädertjänsten (DWD). De är inte realistiska moln: var och en är en kontur på marken, staplad i nivåer utifrån några få värden som DWD rapporterar. De krockar med 3D-radarmolnen och kommer minuter efter radarn, så vi rekommenderar att du låter detta vara avstängt.",
     "full_resolution": "Full upplösning",
     "full_resolution_hint": "Ritar 3D-kartan i skärmens fulla upplösning. Den blir skarpare men använder mer än dubbelt så mycket grafikminne, så vissa telefoner kan krascha och ladda om kartan.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Lägger till Studio på 3D-kartan: skär genom åskväder, komponera kamerabilder och spela in dem som video. Fungerar bäst på dator.",
     "terrain": "Terräng",
     "terrain_hint": "Visar kullar och dalar på 3D-kartan, i verklig skala. Laddar ner höjddata medan du flyttar kartan.",
     "playback": "Uppspelning",

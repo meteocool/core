@@ -54,7 +54,7 @@ import Segmented from "./Segmented.svelte";
 import StylePicker from "./StylePicker.svelte";
 import { FEATURES } from "../features";
 
-/** Go into meteocool Studio (lib/studio); without it, where Studio is not offered or not turned on, no way in. */
+/** Go into meteocool Studio (lib/studio); without it, where Studio is not offered, no way in. */
 export let openStudio: (() => void) | null = null;
 /** Go to the flight's plan (meteoair), Studio's tools or not; without it, no way to fly from here. */
 export let openFlight: (() => void) | null = null;

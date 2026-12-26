@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Celule de furtună detectate și urmărite de Serviciul Meteorologic German (DWD). Nu sunt nori realiști: fiecare este un contur la sol, ridicat în trepte din câteva valori raportate de DWD. Se bat cap în cap cu norii radar 3D și sosesc la câteva minute după radar, așa că îți sugerăm să lași opțiunea dezactivată.",
     "full_resolution": "Rezoluție completă",
     "full_resolution_hint": "Desenează harta 3D la rezoluția completă a ecranului. Este mai clară, dar folosește de peste două ori mai multă memorie grafică, așa că pe unele telefoane harta se poate bloca și reîncărca.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Adaugă Studio la harta 3D: secționează furtuni, încadrează imagini și înregistrează-le video. Merge cel mai bine pe computer.",
     "terrain": "Relief",
     "terrain_hint": "Arată dealurile și văile pe harta 3D, la scară reală. Descarcă date de altitudine pe măsură ce muți harta.",
     "playback": "Redare",

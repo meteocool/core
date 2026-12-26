@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Saksan sääpalvelun (DWD) tunnistamat ja seuraamat ukkossolut. Ne eivät ole todenmukaisia pilviä: jokainen on ääriviiva maassa, pinottuna kerroksiksi muutaman DWD:n ilmoittaman luvun perusteella. Ne sopivat huonosti yhteen 3D-tutkapilvien kanssa ja saapuvat minuutteja tutkan jälkeen, joten suosittelemme pitämään tämän pois päältä.",
     "full_resolution": "Täysi tarkkuus",
     "full_resolution_hint": "Piirtää 3D-kartan näyttösi täydellä tarkkuudella. Kuva on terävämpi, mutta vie yli kaksi kertaa enemmän grafiikkamuistia, joten joissakin puhelimissa kartta voi kaatua ja latautua uudelleen.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Lisää 3D-karttaan Studion: leikkaa ukkospilviä, sommittele kamerakuvia ja tallenna ne videoksi. Toimii parhaiten tietokoneella.",
     "terrain": "Maasto",
     "terrain_hint": "Näyttää 3D-kartalla kukkulat ja laaksot oikeassa mittakaavassa. Lataa korkeustietoja, kun siirrät karttaa.",
     "playback": "Toisto",

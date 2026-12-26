@@ -116,7 +116,6 @@ const STOPS: Array<[string, string | null, string | null]> = [
 test.describe("from Studio", () => {
   test.skip(({ isMobile }) => isMobile, "Studio's tools are a desktop's");
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("studioEnabled", "true"));
     // No flights between stops: the software renderer here draws a tilted map slowly, and the stops are the same.
     await page.emulateMedia({ reducedMotion: "reduce" });
   });

@@ -319,8 +319,6 @@
     "konrad_cells_hint": "Búrkové bunky, ktoré deteguje a sleduje Nemecká meteorologická služba (DWD). Nie sú to realistické oblaky: každá je obrys na zemi poskladaný do stupňov z niekoľkých hodnôt, ktoré DWD hlási. Nehodia sa k radarovým 3D oblakom a prichádzajú až minúty po radare, preto odporúčame nechať ich vypnuté.",
     "full_resolution": "Plné rozlíšenie",
     "full_resolution_hint": "Vykreslí 3D mapu v plnom rozlíšení displeja. Je ostrejšia, ale spotrebuje viac než dvojnásobok grafickej pamäte, takže sa na niektorých telefónoch môže mapa zrútiť a znova načítať.",
-    "studio": "meteocool Studio",
-    "studio_hint": "Pridá k 3D mape Studio: rež búrky, komponuj zábery kamery a nahrávaj ich na video. Najlepšie na počítači.",
     "terrain": "Terén",
     "terrain_hint": "Zobrazí na 3D mape kopce a údolia v skutočnej mierke. Pri posúvaní mapy sťahuje výškové údaje.",
     "playback": "Prehrávanie",
