@@ -13,6 +13,10 @@ const flightTile = (page: Page) => page.locator("#ls .cell.flight");
 const cloudsTile = (page: Page) => page.locator("#ls .cell", { hasText: "Clouds" });
 const seen = (page: Page, key: string) => page.addInitScript((k) => localStorage.setItem(k, "2026-12-26T00:00:00.000Z"), key);
 
+// The switcher's lightning tile asks for a set the recording has not got.
+test.beforeEach(({ page }) => page.route("**/v3/lightning/layer", (route) => (
+  route.fulfill({ status: 404, contentType: "application/json", body: "{\"detail\":\"Not Found\"}" }))));
+
 test("the bubble stays on the switcher and its tile until the flight's page has been up", async ({ page }) => {
   await seen(page, "cloudsLayerSeen");
   await openRadar(page);

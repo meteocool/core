@@ -12,7 +12,7 @@ import StrikeManagerV2 from "../lib/StrikeManagerV2";
 import { LIVE_STRIKE_BATCH_MS } from "../lib/StrikeManager";
 import { coalesce, type Coalescer } from "../lib/coalesce";
 import {
-  archiveWindow, capDescription, capLastUpdated, capTimeIndicator, radarColorScheme, sharedActiveCap,
+  archiveWindow, capDescription, capLastUpdated, capTimeIndicator, radarColorScheme,
   showForecastPlaybutton,
 } from "../stores";
 import { lightningLayerDumb, lightningLayerGL } from "../layers/lightning";
@@ -125,7 +125,7 @@ export default class LightningCapability extends Capability {
       this.archiveLayer?.getSource()?.clear();
       this.archiveLayer?.setVisible(false);
       // On screen, the newest at once; otherwise when switched to.
-      if (was && get(sharedActiveCap) === "lightning") {
+      if (was && this.showing()) {
         void this.fetchLightning(true);
         this.refreshRain();
       }
@@ -167,16 +167,29 @@ export default class LightningCapability extends Capability {
   }
 
   /** The newest frame of each composite under the strikes. */
-  private refreshRain() {
-    for (const rain of this.rain) void rain.refresh(this.nb);
+  private refreshRain(quiet = false) {
+    for (const rain of this.rain) void rain.refresh(quiet ? undefined : this.nb);
   }
 
-  /** `backfill`: the tile set may be unchanged, but strikes since it may have been missed. */
-  async fetchLightning(backfill = false) {
-    const data = await fetchLightningLayer(this.nb).catch(() => null);
+  /** The tile set and the rain under it; the strikes since, and the socket's, are for the map itself. */
+  protected preview() {
+    if (this.past) return;
+    void this.fetchLightning(false, true);
+    this.refreshRain(true);
+  }
+
+  /**
+   * `backfill`: the tile set may be unchanged, but strikes since it may have
+   * been missed. `quiet`: for a thumbnail, no loading bar, and the strikes
+   * since only where they are followed already.
+   */
+  async fetchLightning(backfill = false, quiet = false) {
+    const data = await fetchLightningLayer(quiet ? undefined : this.nb).catch(() => null);
     if (!data) return;
+    if (this.showing()) capLastUpdated.set(new Date(data.processed_time * 1000));
     if (this.currentLayer && this.currentLayer.get("tile_id") === data.tile_id) {
-      if (backfill) void this.fetchRemaining(data.most_recent_strike);
+      // A set a thumbnail fetched came without the strikes since.
+      if (backfill || (!quiet && !this.sm)) void this.fetchRemaining(data.most_recent_strike);
       return;
     }
 
@@ -190,9 +203,8 @@ export default class LightningCapability extends Capability {
       this.currentLayer.dispose();
     }
     this.currentLayer = newLayer;
-    capLastUpdated.set(new Date(data.processed_time * 1000));
 
-    this.fetchRemaining(data.most_recent_strike);
+    if (!quiet || this.sm) void this.fetchRemaining(data.most_recent_strike);
   }
 
   async fetchRemaining(baseline: number) {

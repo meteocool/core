@@ -2,7 +2,8 @@ import { Map } from "ol";
 import { toLonLat } from "ol/proj";
 import { Observable } from "../lib/util";
 import type BaseLayer from "ol/layer/Base";
-import { sharedCmap } from "../stores";
+import { get } from "svelte/store";
+import { sharedActiveCap, sharedCmap } from "../stores";
 import type { MapView } from "../stores";
 import { elementCentre } from "../lib/viewCentre";
 
@@ -58,15 +59,27 @@ export default class Capability extends Observable {
    * Draw into a thumbnail rather than take the map.
    *
    * Only the OpenLayers map is pointed at the element. `setTarget` would also
-   * run `targetCb`, which is what a capability does when it is *shown*: it
-   * announces itself as the current layer and fetches what it draws. The
-   * switcher's thumbnails mount hidden with the app, so every capability would
-   * do all of that on every page load. The lightning view fetched an hour of
-   * strikes for a tile nobody had opened.
+   * run `targetCb`, which is what a capability does when it is *shown*, and
+   * announce it as the current layer. What it draws it fetches here too, or a
+   * layer not yet opened would have a bare basemap for a tile. The switcher
+   * calls this as it opens, never as the app loads.
    */
   setPreviewTarget(target: string | HTMLElement | undefined) {
     this.map?.setTarget(target);
+    if (target && !this.showing()) this.preview?.();
   }
+
+  /** Whether this capability is the one on the screen. */
+  protected showing(): boolean {
+    return get(sharedActiveCap) === this.name;
+  }
+
+  /**
+   * Fetch what a thumbnail of this map needs, without a word to the rest of
+   * the app: no loading bar, no time of the last update. Optional; the radar
+   * keeps itself current, and the 3D map has a tile of its own (MiniMap).
+   */
+  protected preview?(): void;
 
   setCmap(cmap: string) {
     this.cmap = cmap;

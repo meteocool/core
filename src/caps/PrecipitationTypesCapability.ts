@@ -1,6 +1,6 @@
-import { derived, get } from "svelte/store";
+import { derived } from "svelte/store";
 import {
-  archiveWindow, capDescription, capLastUpdated, capTimeIndicator, sharedActiveCap, showForecastPlaybutton,
+  archiveWindow, capDescription, capLastUpdated, capTimeIndicator, showForecastPlaybutton,
 } from "../stores";
 import type { Map } from "ol";
 import type BaseLayer from "ol/layer/Base";
@@ -48,7 +48,7 @@ export default class PrecipitationTypesCapability extends Capability {
         this.at = at;
         window.clearTimeout(this.atTimer);
         // Only while this map is the one on screen; switching to it fetches.
-        if (get(sharedActiveCap) !== "precipTypes") return;
+        if (!this.showing()) return;
         if (at === null && was === null) return;
         this.atTimer = window.setTimeout(() => void this.fetchPrecipTypes(), at === null ? 0 : 300);
       });
@@ -59,16 +59,23 @@ export default class PrecipitationTypesCapability extends Capability {
     void this.fetchPrecipTypes();
   }
 
-  async fetchPrecipTypes() {
+  protected preview() {
+    void this.fetchPrecipTypes(true);
+  }
+
+  /** `quiet`: for a thumbnail, no loading bar. */
+  async fetchPrecipTypes(quiet = false) {
     this.asked += 1;
     const asked = this.asked;
     const { at } = this;
-    const data = await fetchPrecipitationTypes(this.nb, at ?? undefined).catch((error) => {
+    const data = await fetchPrecipitationTypes(quiet ? undefined : this.nb, at ?? undefined).catch((error) => {
       // None measured near a past step: the map shows none, not the last step's.
       if (at !== null && error instanceof NothingPublished) this.removeLayer();
       return null;
     });
     if (!data || asked !== this.asked) return;
+    // Before the set is compared: the one a thumbnail fetched is on the map already.
+    if (at === null && this.showing()) capLastUpdated.set(new Date(data.processed_time * 1000));
     if (this.currentLayer && this.currentLayer.get("tile_id") === data.tile_id) return;
 
     const newLayer = dwdPrecipTypes(data);
@@ -80,7 +87,6 @@ export default class PrecipitationTypesCapability extends Capability {
       this.currentLayer.dispose();
     }
     this.currentLayer = newLayer;
-    if (at === null) capLastUpdated.set(new Date(data.processed_time * 1000));
   }
 
   private removeLayer() {

@@ -663,7 +663,8 @@ export class LayerManager {
    * that it had lost it. Nothing depended on the
    * difference while every capability was an OpenLayers map drawing into
    * whatever element it was given; the 3D map, which has to take its canvas
-   * down when it loses focus, made it matter.
+   * down when it loses focus, made it matter. A map not opened yet fetches
+   * what its tile shows here (Capability.preview).
    */
   setPreviewTarget(cap: string, target: string | HTMLElement | undefined) {
     this.capabilities[cap]?.setPreviewTarget(target);

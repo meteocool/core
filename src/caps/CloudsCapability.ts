@@ -1,6 +1,6 @@
 import { derived, get } from "svelte/store";
 import {
-  archiveWindow, capDescription, capLastUpdated, capTimeIndicator, cloudMapProduct, sharedActiveCap, showForecastPlaybutton,
+  archiveWindow, capDescription, capLastUpdated, capTimeIndicator, cloudMapProduct, showForecastPlaybutton,
 } from "../stores";
 import type { Map } from "ol";
 import type BaseLayer from "ol/layer/Base";
@@ -76,8 +76,8 @@ export default class CloudsCapability extends Capability {
     }
   }
 
-  private showing(): boolean {
-    return get(sharedActiveCap) === "clouds";
+  protected preview() {
+    void this.fetchClouds(true);
   }
 
   /** Without this it only fetches when shown, so a failed first fetch would stay failed. */
@@ -91,12 +91,13 @@ export default class CloudsCapability extends Capability {
     this.unsubscribe.forEach((stop) => stop());
   }
 
-  async fetchClouds() {
+  /** `quiet`: for a thumbnail, no loading bar. */
+  async fetchClouds(quiet = false) {
     this.asked += 1;
     const asked = this.asked;
     const { at } = this;
     const product = get(cloudMapProduct);
-    const data = await fetchCloudCover(this.nb, at ?? undefined).catch((error) => {
+    const data = await fetchCloudCover(quiet ? undefined : this.nb, at ?? undefined).catch((error) => {
       // None seen near a past step: the map shows none, not the last step's.
       if (at !== null && error instanceof NothingPublished) this.draw("", []);
       return null;
@@ -115,7 +116,7 @@ export default class CloudsCapability extends Capability {
     const key = `${product}:${pictures.map(({ picture }) => picture.tile_id).join(",")}`;
     if (key !== this.drawn) this.draw(key, pictures.map(({ picture, credit }) => cloudMapLayer(product, picture, credit)));
     const newest = Math.max(...pictures.map(({ seen }) => seen));
-    if (live && Number.isFinite(newest)) capLastUpdated.set(new Date(newest * 1000));
+    if (live && this.showing() && Number.isFinite(newest)) capLastUpdated.set(new Date(newest * 1000));
   }
 
   private draw(key: string, layers: BaseLayer[]) {
