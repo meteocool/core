@@ -55,7 +55,7 @@ test("every service gets the whole link back out of its address", () => {
     const carried = [...params.values()].join(" ");
     assert.ok(carried.includes(LINK.url), `${target}: ${address}`);
     // The title's own ampersand stays inside its parameter.
-    if (target !== "facebook") assert.ok(carried.includes(LINK.title), `${target}: ${address}`);
+    assert.ok(carried.includes(LINK.title), `${target}: ${address}`);
   }
 });
 

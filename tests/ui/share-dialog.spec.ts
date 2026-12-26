@@ -11,7 +11,7 @@ import { PREVIEW_CARD, openRadar, shareField } from "./app";
 const VIEW = "/?layer=radar&latLonZ=50.20000,9.20000,7.20";
 
 const card = (page: Page) => page.getByRole("img", { name: "Preview of the shared map" });
-const instagram = (page: Page) => page.getByRole("button", { name: "Instagram" });
+const save = (page: Page) => page.getByRole("button", { name: "Save image" });
 
 /** Hold each request for the card until `release` answers it; what was asked for, by its query. */
 async function holdPreview(page: Page) {
@@ -44,15 +44,15 @@ test("the dialog offers the link at once and the card when it is drawn", async (
   expect(link.searchParams.get("latLonZ")).toBe("50.20000,9.20000,7.20");
   expect(link.searchParams.get("shared")).toMatch(/^\d{8}T\d{4}Z$/);
 
-  // Drawing: said so, and Instagram, which only takes the picture, waits for it.
+  // Drawing: said so, and saving the picture waits for it.
   await expect(page.getByText("Generating preview…")).toBeVisible();
-  await expect(instagram(page)).toBeDisabled();
+  await expect(save(page)).toBeDisabled();
   await expect(card(page)).toHaveCount(0);
 
   await preview.release(ok);
   await expect(card(page)).toBeVisible();
   await expect(page.getByText("Generating preview…")).toHaveCount(0);
-  await expect(instagram(page)).toBeEnabled();
+  await expect(save(page)).toBeEnabled();
   // The card at the link's own view: the one a messenger unfurls it as.
   expect(preview.asked.map((url) => url.searchParams.get("latLonZ"))).toEqual(["50.20000,9.20000,7.20"]);
 
@@ -67,7 +67,7 @@ test("a card that cannot be drawn says so, and is asked for again", async ({ pag
   await page.locator(".ol-share button").click();
   await preview.release((route) => route.fulfill({ status: 502, body: "" }));
   await expect(page.getByText("Couldn't make the preview.")).toBeVisible();
-  await expect(instagram(page)).toBeDisabled();
+  await expect(save(page)).toBeDisabled();
 
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Generating preview…")).toBeVisible();

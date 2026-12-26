@@ -11,19 +11,12 @@
  * first time a view is asked for. It is asked for as the dialog opens and the
  * wait is shown in its place. It is the card the link previews as in a
  * messenger (lib/sharePreview.ts), so the sender sees what the receiver will.
- *
- * Instagram takes pictures rather than links: the card goes to it through the
- * platform's share sheet where that takes files (phones), and is saved
- * otherwise, with the link left on the clipboard for the caption.
  */
 import { onDestroy, onMount } from "svelte";
 import { _ } from "svelte-i18n";
 import "@shoelace-style/shoelace/dist/components/spinner/spinner.js";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons/faWhatsapp";
 import { faTelegram } from "@fortawesome/free-brands-svg-icons/faTelegram";
-import { faInstagram } from "@fortawesome/free-brands-svg-icons/faInstagram";
-import { faFacebookF } from "@fortawesome/free-brands-svg-icons/faFacebookF";
-import { faXTwitter } from "@fortawesome/free-brands-svg-icons/faXTwitter";
 import { faBluesky } from "@fortawesome/free-brands-svg-icons/faBluesky";
 import { faEnvelope } from "@fortawesome/free-solid-svg-icons/faEnvelope";
 import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
@@ -56,15 +49,12 @@ const fileName = (type: string) => `meteocool.${type === "image/jpeg" ? "jpg" : 
 const SERVICES: { target: ShareTarget; label: string; icon: unknown; brand: string }[] = [
   { target: "whatsapp", label: "WhatsApp", icon: faWhatsapp, brand: "whatsapp" },
   { target: "telegram", label: "Telegram", icon: faTelegram, brand: "telegram" },
-  { target: "facebook", label: "Facebook", icon: faFacebookF, brand: "facebook" },
-  { target: "x", label: "X", icon: faXTwitter, brand: "x" },
   { target: "bluesky", label: "Bluesky", icon: faBluesky, brand: "bluesky" },
 ];
 
 let field: HTMLInputElement;
 let linkCopied: boolean | null = null;
 let copyFailed = false;
-let notice: string | null = null;
 
 let preview: "loading" | "ready" | "failed" = "loading";
 let previewUrl: string | null = null;
@@ -142,24 +132,6 @@ function saveImage() {
   anchor.click();
 }
 
-async function instagram() {
-  if (!previewFile) return;
-  notice = null;
-  const data: ShareData = { files: [previewFile] };
-  if (sheet && sheetTakes(data)) {
-    try {
-      await navigator.share(data);
-    } catch {
-      // Closed without picking Instagram, or refused: the dialog is still there.
-    }
-    return;
-  }
-  saveImage();
-  // Instagram takes the picture; the link goes in by hand, from the clipboard.
-  void copyLink(url).then((ok) => { linkCopied ||= ok || copySelection(); });
-  notice = $_("share.instagram_saved");
-}
-
 async function more() {
   const plain: ShareData = { title, url };
   const withCard: ShareData = previewFile ? { ...plain, files: [previewFile] } : plain;
@@ -231,9 +203,7 @@ onDestroy(() => {
       <p class="note">{note}</p>
     {/if}
     <p class="status" aria-live="polite">
-      {#if notice}
-        {notice}
-      {:else if copyFailed}
+      {#if copyFailed}
         {$_("share.copy_failed")}
       {:else if linkCopied}
         {$_("share.copied")}
@@ -249,19 +219,13 @@ onDestroy(() => {
           </a>
         </li>
       {/each}
-        <li>
-        <button type="button" class="target" disabled={preview !== "ready"} on:click={instagram}>
-          <span class="badge instagram"><Icon icon={faInstagram} /></span>
-          <span class="name">Instagram</span>
-        </button>
-      </li>
       <li>
         <a class="target" href={targetUrl("email", { url, title })}>
           <span class="badge plain"><Icon icon={faEnvelope} /></span>
           <span class="name">{$_("share.email")}</span>
         </a>
       </li>
-        <li>
+      <li>
         <button type="button" class="target" disabled={preview !== "ready"} on:click={saveImage}>
           <span class="badge plain"><Icon icon={faDownload} /></span>
           <span class="name">{$_("share.save")}</span>
@@ -475,12 +439,7 @@ onDestroy(() => {
 
   .whatsapp { background: #25d366; }
   .telegram { background: #229ed9; }
-  .facebook { background: #0866ff; }
-  .x { background: #000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
   .bluesky { background: #1185fe; }
-  .instagram {
-    background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
-  }
   .plain {
     background: var(--mc-tint-hover);
     color: var(--mc-text);
