@@ -139,7 +139,7 @@ export const framesMost = (settings: Pick<FlightSettings, "frameLimit">): number
 
 /** As a first flight has them. */
 export const DEFAULT_SETTINGS: FlightSettings = {
-  radarBeams: true, stormScale: true, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 1, fineClouds: true,
+  radarBeams: true, stormScale: true, satelliteClouds: true, realSun: true, cloudShadows: true, musicVolume: 1, soundVolume: 0.5, fineClouds: true,
   realNight: false, realWind: false, sundogs: true, aircraftLights: false, stormHazards: true,
   wetGround: false, aurora: false, sunRays: true, anvilPouches: false,
   puffShadows: false, cloudWisps: true, stormAnatomy: true,
@@ -155,11 +155,13 @@ export const SETTINGS_KEY = "meteoairSettings";
  * choice was changed for everyone names the version that did it: a value
  * kept before then is dropped once, for the new choice.
  */
-export const SETTINGS_VERSION = 6;
+export const SETTINGS_VERSION = 7;
 const CHANGED_IN: Partial<Record<keyof FlightSettings, number>> = {
   cloudShadows: 2, satelliteClouds: 3, realSun: 3, fineClouds: 4, sunRays: 6, sundogs: 6, cloudWisps: 6, stormAnatomy: 6,
-  stormHazards: 6, radarBeams: 6,
+  stormHazards: 6, radarBeams: 6, soundVolume: 7,
 };
+/** What a volume was on a first flight before that: only one kept at it is dropped, since any other was chosen. */
+const FORMER: Partial<FlightSettings> = { soundVolume: 1 };
 
 /** The settings as they are kept, with their version. */
 export function keptSettings(settings: FlightSettings): string {
@@ -185,8 +187,8 @@ export function readSettings(kept: string | null): FlightSettings {
   const version = (parsed as Record<string, unknown>).version;
   const keptIn = typeof version === "number" && Number.isFinite(version) ? version : 1;
   for (const name of Object.keys(DEFAULT_SETTINGS) as Array<keyof FlightSettings>) {
-    if (keptIn < (CHANGED_IN[name] ?? 0)) continue;
     const value = (parsed as Record<string, unknown>)[name];
+    if (keptIn < (CHANGED_IN[name] ?? 0) && (FORMER[name] === undefined || value === FORMER[name])) continue;
     const wanted = typeof DEFAULT_SETTINGS[name];
     if (wanted === "boolean" && typeof value === "boolean") (settings[name] as boolean) = value;
     else if (wanted === "number" && typeof value === "number" && Number.isFinite(value)) {

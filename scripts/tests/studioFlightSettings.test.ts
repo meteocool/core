@@ -93,6 +93,18 @@ test("the clouds are reused between frames on every flight: a switch kept off fr
   assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, fineClouds: false, version: 4 })).fineClouds, false);
 });
 
+test("a first flight has the aircraft at half volume, and one kept at full before that comes down once", () => {
+  assert.equal(DEFAULT_SETTINGS.soundVolume, 0.5);
+  // Kept at full only because every setting is kept with the one that was changed: not a choice, before version 6.
+  assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, soundVolume: 1, version: 5 })).soundVolume, 0.5);
+  // Any other volume was chosen, off included.
+  for (const chosen of [0, 0.3, 0.8]) {
+    assert.equal(readSettings(JSON.stringify({ ...DEFAULT_SETTINGS, soundVolume: chosen, version: 5 })).soundVolume, chosen);
+  }
+  // Turned up to full since, it stays there.
+  assert.equal(readSettings(keptSettings({ ...DEFAULT_SETTINGS, soundVolume: 1 })).soundVolume, 1);
+});
+
 test("a setting kept is read back as it was kept", () => {
   assert.equal(readSettings(JSON.stringify({ wetGround: true })).wetGround, true);
   assert.equal(readSettings(JSON.stringify({ stormScale: false })).stormScale, false);
@@ -137,7 +149,7 @@ test("the satellite's clouds and the real sun kept off before they were on for e
 });
 
 test("settings are kept with their version, and read back as they were", () => {
-  const settings = { ...DEFAULT_SETTINGS, realSun: true, cloudShadows: false, soundVolume: 0.5 };
+  const settings = { ...DEFAULT_SETTINGS, realSun: true, cloudShadows: false, soundVolume: 0.3 };
   assert.deepEqual(readSettings(keptSettings(settings)), settings);
 });
 
