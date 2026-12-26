@@ -88,7 +88,7 @@ const HINT_MS = 3200;
 /** 0: a finger dragging the view; 1: the stick's and the lever's arrows. */
 let hintPhase = 0;
 let hintTimer: ReturnType<typeof setInterval> | null = null;
-$: hinting = status.keys && !clean && !status.paused && !status.leaving && !status.asking;
+$: hinting = (status.keys || status.cues.length > 0) && !clean && !status.paused && !status.leaving && !status.asking;
 function runHints(on: boolean): void {
   if (on && !hintTimer) {
     hintPhase = 0;

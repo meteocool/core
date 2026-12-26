@@ -1,8 +1,8 @@
 <script lang="ts">
 /**
- * The flight's keys, as a card: on entry until the aircraft is first flown
- * (a key that flies, a finger on a control), put away by its own close
- * button, and brought back by H. Flown
+ * The flight's keys, as a card: asked for with H or the corner's button,
+ * and put away by them or its own close button; what is up on entry is the
+ * cues on the controls themselves (FlightCues.svelte). Flown
  * by touch (TouchControls.svelte) there are no keys to list: the card says
  * in a few lines what each thumb has. With a gamepad plugged in, its sticks
  * and buttons are listed under the keys.
@@ -51,7 +51,6 @@ const ROWS: Array<[string[], string]> = [
   [["Wheel"], "zoom"],
   [["Click"], "click"],
   [["C"], "style"],
-  [["O"], "radar"],
   [["I"], "inspect"],
   [["T"], "section"],
   [[",", "."], "cut_turn"],

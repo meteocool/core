@@ -519,7 +519,6 @@
       "leave_plan": "Završi let, natrag na njegov plan (prvo pita)",
       "flaps": "Zakrilca unutra / van za jedan stupanj",
       "speedbrake": "Zračna kočnica van / unutra",
-      "radar": "Prikaži ili sakrij boje radara na tlu",
       "autobrake": "Automatsko kočenje pripravno / isključeno",
       "parking": "Parkirna kočnica, na tlu",
       "click": "Pomiči ručice i pritišći tipke u kabini",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Uključeno",
       "off": "Isključeno",
+      "more": "Još kontrola",
       "flaps": {
         "name": "Ručica zakrilaca",
         "in": "Klik: jedan stupanj unutra · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Vrijeme ispred",
         "hint": "Klik: prikaži veliko ili skloni · T"
-      },
-      "weatherRadar": {
-        "name": "Radar na tlu",
-        "hint": "Klik: prikaži ili sakrij boje radara na tlu · O"
       }
     },
     "touch": {

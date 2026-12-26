@@ -519,7 +519,6 @@
       "leave_plan": "Vlucht beëindigen, terug naar het vliegplan (vraagt eerst)",
       "flaps": "Flaps één stap in / uit",
       "speedbrake": "Speedbrake uit / in",
-      "radar": "Radarkleuren op de grond tonen of verbergen",
       "autobrake": "Autobrake ingeschakeld / uit",
       "parking": "Parkeerrem, aan de grond",
       "click": "Hendels verzetten en knoppen indrukken in de cockpit",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Aan",
       "off": "Uit",
+      "more": "Meer bediening",
       "flaps": {
         "name": "Flaphendel",
         "in": "Klik: één stand in · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Weer voor je",
         "hint": "Klik: groot tonen, of opbergen · T"
-      },
-      "weatherRadar": {
-        "name": "Radar op de grond",
-        "hint": "Klik: radarkleuren op de grond tonen of verbergen · O"
       }
     },
     "touch": {

@@ -48,8 +48,6 @@ export interface FlightPlan {
   view: "cockpit" | "outside";
   /** How the storms are drawn in it. */
   style: CloudStyle;
-  /** Whether the radar's picture is painted on the ground under the storms. */
-  radarOnGround: boolean;
   /** Whether the storms ahead carry a mark in the view. */
   marks: boolean;
   /** The moment of another flight this one takes off from, from a link shared in flight (`resumedPlan`); none for a flight of its own. */
@@ -180,7 +178,6 @@ export function planFrom(approach: Approach, style: CloudStyle, aircraft: Aircra
     aimed: true,
     view: "cockpit",
     style,
-    radarOnGround: false,
     marks: true,
   };
 }
@@ -231,7 +228,6 @@ export function resumedPlan(plan: FlightPlan, snapshot: FlightSnapshot, systems:
     aimed: false,
     view: snapshot.view === "outside" || snapshot.view === "clean" ? "outside" : snapshot.view === "cockpit" ? "cockpit" : plan.view,
     style: style ?? plan.style,
-    radarOnGround: typeof snapshot.radarOnGround === "boolean" ? snapshot.radarOnGround : plan.radarOnGround,
     marks: typeof snapshot.marks === "boolean" ? snapshot.marks : plan.marks,
     resume: snapshot,
   };
@@ -405,7 +401,7 @@ export function planHere(
   return {
     aircraft, lon, lat, heading, altitude, tas, target,
     aimed: start.heading === null && target !== null && !onCore,
-    view: start.view, style, radarOnGround: false, marks: true,
+    view: start.view, style, marks: true,
   };
 }
 

@@ -37,6 +37,7 @@ import { dbzColour } from "../../../lib/cellVolume";
 import { STYLE_FIELD } from "../../../lib/cloudStyle";
 import { radarColormap } from "../../../stores";
 import Icon from "../../Icon.svelte";
+import FlightCues from "./FlightCues.svelte";
 import FlightKeys from "./FlightKeys.svelte";
 import AwayPauseOption from "./AwayPauseOption.svelte";
 import ModelCredit from "./ModelCredit.svelte";
@@ -728,8 +729,7 @@ function told(pick: CockpitPick): [string | null, string] {
       const lit = masterLights(status.alarms, status.silenced)[pick.name === "masterWarning" ? "warning" : "caution"];
       return [lit ? t("masterWarning.lit") : t("off"), t("masterWarning.hint")];
     }
-    case "ahead": return [onOff(status.section), t("ahead.hint")];
-    default: return [onOff(status.radarOnGround), t("weatherRadar.hint")];
+    default: return [onOff(status.section), t("ahead.hint")];
   }
 }
 
@@ -795,6 +795,10 @@ const WARNINGS = {
     on:wheel={wheel}></div>
   <!-- What the mouse is over on the flight deck, from the seat: written and placed as it moves (`say`). -->
   <p class="hand-note" bind:this={note} role="tooltip" hidden><b></b><span></span></p>
+  {#if status.view === "cockpit" && !$touchControls}
+    <!-- What each control of the flight deck is and its key, on the control: under a finger the touch controls say it themselves. -->
+    <FlightCues {pilot} cues={status.cues} />
+  {/if}
 
   <div class="marks" bind:clientWidth={marksWidth} bind:clientHeight={marksHeight}>
     <!-- Drawn every frame, and nothing to point at: what is under it is the storms' marks and the map. -->
@@ -1095,7 +1099,7 @@ const WARNINGS = {
       <svelte:component this={board.Card} {board} />
     {/if}
     {#if status.keys && status.view !== "clean" && !$touchControls}
-      <!-- Under a finger, shown on the controls themselves instead (TouchControls.svelte). -->
+      <!-- Asked for with H; under a finger, shown on the controls themselves instead (TouchControls.svelte). -->
       <FlightKeys {flightDeck} close={() => pilot.act("help")} />
     {/if}
     <div class="alerts" role="status">

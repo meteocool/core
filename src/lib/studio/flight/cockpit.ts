@@ -335,11 +335,6 @@ export const COCKPIT_CONTROLS = {
   ahead: {
     faces: [ND, mirrored(ND)].map((corners) => ({ corners: partOf(corners, ...ND_AHEAD), height: 0.004 })), press: "section",
   },
-  /** The weather radar's panel, on the pedestal's left: its colours painted on the ground, or not. */
-  weatherRadar: {
-    faces: [{ corners: [[14.985, -0.2533, 0.0081], [14.985, -0.1117, 0.0081], [14.92, -0.1117, 0.0184], [14.92, -0.2533, 0.0184]], height: 0.02 }],
-    press: "radar",
-  },
 } satisfies Record<string, CockpitControl>;
 
 export type CockpitControlName = keyof typeof COCKPIT_CONTROLS | keyof typeof FLYER_CONTROLS;

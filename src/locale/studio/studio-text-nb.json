@@ -519,7 +519,6 @@
       "leave_plan": "Avslutt flyturen, tilbake til flygeplanen (spør først)",
       "flaps": "Flaps inn / ut ett trinn",
       "speedbrake": "Luftbrems ut / inn",
-      "radar": "Vis radarfargene på bakken, eller skjul dem",
       "autobrake": "Autobrems armert / av",
       "parking": "Parkeringsbrems, på bakken",
       "click": "Flytt spaker og trykk på knapper i cockpiten",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "På",
       "off": "Av",
+      "more": "Flere kontroller",
       "flaps": {
         "name": "Flapshendel",
         "in": "Klikk: inn ett hakk · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Været forut",
         "hint": "Klikk: vis det stort, eller legg det bort · T"
-      },
-      "weatherRadar": {
-        "name": "Radar på bakken",
-        "hint": "Klikk: vis radarfargene på bakken, eller skjul dem · O"
       }
     },
     "touch": {

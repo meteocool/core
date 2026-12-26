@@ -200,7 +200,7 @@ export interface Stage {
   setCloudDeck(deck: CloudDeck | null): void;
   /** Have that deck's shapes drift and billow as they have `seconds` into the flight (flight/deckShape.ts), and the storms' puffs well up (flight/cloudShape.ts). */
   moveCloudDeck(seconds: number): void;
-  /** Paint the radar's picture on the ground under the storms, or leave the ground as the basemap has it. */
+  /** Leave the ground as the basemap has it, without the radar's picture under the storms (a flight), or paint it there again. */
   setRadarOnGround(on: boolean): void;
   /**
    * The radar's picture as it is draped on the ground now, painted or not:

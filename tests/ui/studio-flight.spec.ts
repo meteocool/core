@@ -300,15 +300,14 @@ test.describe("on a desktop", () => {
     await expect(flightPlan(page)).toBeVisible();
     // The briefing reads the plan back, the cloud base among it.
     await expect(flightPlan(page).getByText("CLD BASE")).toBeAttached();
-    // The plan asks nothing of how the map is drawn: the radar is off the ground, which O paints there and takes off again.
+    // The plan asks nothing of how the map is drawn: the radar is off the ground, and no key paints it there.
     await expect(flightPlan(page).getByRole("combobox", { name: "Basemap" })).toHaveCount(0);
     await flightPlan(page).getByRole("button", { name: "Take off" }).click();
     await expect(deck(page)).toBeVisible();
     await expect.poll(offGround).toBe(true);
     await page.keyboard.press("o");
-    await expect.poll(offGround).toBe(false);
-    await page.keyboard.press("o");
-    await expect.poll(offGround).toBe(true);
+    await page.waitForTimeout(500);
+    expect(await offGround()).toBe(true);
     // How fast the flight is drawn is on the deck.
     await expect(deck(page).getByText(/\d+ fps/)).toBeVisible({ timeout: 15_000 });
     // A step of flaps: the lever's place reads out while they travel and after.
@@ -322,7 +321,7 @@ test.describe("on a desktop", () => {
     expect(await offGround()).toBe(false);
   });
 
-  test("the controls' card stays up until a key first flies the aircraft, and its close button and H put it away and back", async ({ page }) => {
+  test("each control's cue is up on the flight deck until that control is used, and the keys' card comes only when asked for", async ({ page }) => {
     test.slow();
     await page.goto(MAP_3D);
     await page.getByRole("button", { name: "Studio", exact: true }).click({ timeout: 90_000 });
@@ -330,29 +329,40 @@ test.describe("on a desktop", () => {
     await takeOff(page);
     await expect(deck(page)).toBeVisible();
     await curtainUp(page);
-    await expect(help(page)).toBeVisible();
-    // Neither the time, nor the outside view, a click on it, the music or Shift alone put it away: none of them flies.
+    const cue = (name: string) => deck(page).locator(`.cues .cue[data-name="${name}"]`);
+    await expect(help(page)).toBeHidden();
+    await expect(cue("sidestick")).toHaveCount(1);
+    await expect(cue("gear")).toHaveCount(1);
+    // Neither the outside view and back, a click on the sky, the music nor Shift alone put one away: none of them uses a control.
     await page.keyboard.press("v");
     await expect(deck(page)).toHaveClass(/view-outside/);
     await page.mouse.click(700, 120);
     await deck(page).getByRole("button", { name: "Music on" }).click();
     await page.keyboard.press("Shift");
-    await page.keyboard.press("Control+ArrowUp");
-    await page.waitForTimeout(8000);
-    await expect(help(page)).toBeVisible();
-    // The first key that flies puts it away; H brings it back, and then it stays while flying.
+    await page.keyboard.press("v");
+    await page.keyboard.press("v");
+    await expect(deck(page)).toHaveClass(/view-cockpit/);
+    await expect(cue("sidestick")).toHaveCount(1);
+    // A key that flies puts away the cue of the control it moves, and no other.
     await page.keyboard.press("ArrowUp");
+    await expect(cue("sidestick")).toHaveCount(0);
+    await expect(cue("gear")).toHaveCount(1);
     await expect(help(page)).toBeHidden();
+    // H brings the card, and every cue with it; and then they stay while flying.
     await page.keyboard.press("h");
     await expect(help(page)).toBeVisible();
+    await expect(cue("sidestick")).toHaveCount(1);
     await page.keyboard.press("ArrowUp");
     await page.waitForTimeout(1000);
     await expect(help(page)).toBeVisible();
-    // Its close button puts it away, and the corner's button brings it back.
+    await expect(cue("sidestick")).toHaveCount(1);
+    // Its close button puts both away, and the corner's button brings them back.
     await help(page).getByRole("button", { name: "Close help" }).click();
     await expect(help(page)).toBeHidden();
+    await expect(cue("gear")).toHaveCount(0);
     await deck(page).getByRole("button", { name: "Controls" }).click();
     await expect(help(page)).toBeVisible();
+    await expect(cue("gear")).toHaveCount(1);
   });
 
   test("the credits are a Licences card, not a line across the view: the flight's own and every data source, closed by its button", async ({ page }) => {

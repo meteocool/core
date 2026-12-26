@@ -26,7 +26,7 @@ export type FlightAction =
    * On a tour of a radar's tilts, the radar before or the next, and the tilt under or over.
    */
   | "cutLeft" | "cutRight" | "cutNearer" | "cutDeeper"
-  | "gear" | "fullscreen" | "flapsOut" | "flapsIn" | "speedbrake" | "radar" | "confirm" | "autobrake" | "parkingBrake"
+  | "gear" | "fullscreen" | "flapsOut" | "flapsIn" | "speedbrake" | "confirm" | "autobrake" | "parkingBrake"
   /** The master warning or caution light pressed: the alarms raised now are silenced. */
   | "silence"
   /** The bubble of clear air round the aircraft (bubble.ts) put up or taken down, made smaller or larger. */
@@ -68,7 +68,6 @@ const ACTIONS: Record<string, FlightAction> = {
   KeyB: "speedbrake",
   KeyX: "autobrake",
   KeyK: "parkingBrake",
-  KeyO: "radar",
   // Q for quiet: the master lights' own button.
   KeyQ: "silence",
   // E beside W, under the hand that holds the throttle; and the two keys a size is changed by anywhere.

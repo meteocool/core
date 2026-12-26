@@ -519,7 +519,6 @@
       "leave_plan": "Ljúka fluginu, aftur í flugáætlunina (spyr fyrst)",
       "flaps": "Flapar inn / út um eitt þrep",
       "speedbrake": "Loftbremsa út / inn",
-      "radar": "Sýna eða fela veðursjárliti á jörðinni",
       "autobrake": "Sjálfvirk hemlun virk / óvirk",
       "parking": "Stöðuhemill, á jörðu niðri",
       "click": "Hreyfa stangir og ýta á hnappa í stjórnklefanum",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Kveikt",
       "off": "Slökkt",
+      "more": "Fleiri stjórntæki",
       "flaps": {
         "name": "Flapastöng",
         "in": "Smella: inn um eitt þrep · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Veður fram undan",
         "hint": "Smella: sýna stórt eða loka · T"
-      },
-      "weatherRadar": {
-        "name": "Veðursjá á jörðinni",
-        "hint": "Smella: sýna eða fela veðursjárliti á jörðinni · O"
       }
     },
     "touch": {

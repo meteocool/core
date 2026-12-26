@@ -519,7 +519,6 @@
       "leave_plan": "Terminer le vol et revenir à son plan (demande confirmation)",
       "flaps": "Rentrer / sortir les volets d’un cran",
       "speedbrake": "Sortir / rentrer les aérofreins",
-      "radar": "Afficher ou masquer les couleurs radar au sol",
       "autobrake": "Autobrake armé / désarmé",
       "parking": "Frein de parc, au sol",
       "click": "Actionner les manettes et les boutons du cockpit",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Activé",
       "off": "Désactivé",
+      "more": "Autres commandes",
       "flaps": {
         "name": "Levier des volets",
         "in": "Cliquer : rentrer d’un cran · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Météo devant",
         "hint": "Cliquer : l’afficher en grand ou la ranger · T"
-      },
-      "weatherRadar": {
-        "name": "Radar au sol",
-        "hint": "Cliquer : afficher ou masquer les couleurs radar au sol · O"
       }
     },
     "touch": {

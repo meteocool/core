@@ -519,7 +519,6 @@
       "leave_plan": "A repülés befejezése, vissza a tervhez (előbb rákérdez)",
       "flaps": "Fékszárny egy fokozattal be / ki",
       "speedbrake": "Féklapok ki / be",
-      "radar": "A radar színeinek mutatása vagy elrejtése a talajon",
       "autobrake": "Automata fék élesítve / ki",
       "parking": "Rögzítőfék, a földön",
       "click": "Karok mozgatása és gombok megnyomása a pilótafülkében",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Be",
       "off": "Ki",
+      "more": "További vezérlők",
       "flaps": {
         "name": "Fékszárnykar",
         "in": "Kattintás: egy fokozattal be · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Időjárás előttünk",
         "hint": "Kattintás: nagyban mutatás vagy eltétel · T"
-      },
-      "weatherRadar": {
-        "name": "Radar a talajon",
-        "hint": "Kattintás: a radar színeinek mutatása vagy elrejtése a talajon · O"
       }
     },
     "touch": {

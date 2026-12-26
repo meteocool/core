@@ -711,7 +711,6 @@
         "leave_plan": "End the flight, back to its plan (asks first)",
         "flaps": "Flaps in / out one step",
         "speedbrake": "Speed brake out / in",
-        "radar": "Show radar colours on the ground, or hide them",
         "autobrake": "Autobrake armed / off",
         "parking": "Parking brake, on the ground",
         "click": "Move levers and press buttons in the cockpit",
@@ -729,6 +728,7 @@
       "cockpit": {
         "on": "On",
         "off": "Off",
+        "more": "More controls",
         "flaps": {
           "name": "Flap lever",
           "in": "Click: in a notch · U",
@@ -797,10 +797,6 @@
         "ahead": {
           "name": "Weather ahead",
           "hint": "Click: show it large, or put it away · T"
-        },
-        "weatherRadar": {
-          "name": "Radar on the ground",
-          "hint": "Click: show radar colours on the ground, or hide them · O"
         }
       },
       "touch": {

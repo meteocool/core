@@ -519,7 +519,6 @@
       "leave_plan": "Ukončit let, zpět k plánu (nejdřív se zeptá)",
       "flaps": "Klapky zasunout / vysunout o stupeň",
       "speedbrake": "Aerodynamická brzda ven / dovnitř",
-      "radar": "Zobrazit barvy radaru na zemi, nebo je skrýt",
       "autobrake": "Autobrake připravit / vypnout",
       "parking": "Parkovací brzda, na zemi",
       "click": "Pohybuj pákami a tiskni tlačítka v kokpitu",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Zap.",
       "off": "Vyp.",
+      "more": "Další ovládání",
       "flaps": {
         "name": "Páka klapek",
         "in": "Klik: o stupeň dovnitř · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Počasí vpředu",
         "hint": "Klik: zvětšit, nebo odložit · T"
-      },
-      "weatherRadar": {
-        "name": "Radar na zemi",
-        "hint": "Klik: zobrazit barvy radaru na zemi, nebo je skrýt · O"
       }
     },
     "touch": {

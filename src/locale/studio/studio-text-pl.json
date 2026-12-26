@@ -519,7 +519,6 @@
       "leave_plan": "Zakończ lot i wróć do planu (najpierw zapyta)",
       "flaps": "Klapy: schowaj / wypuść o jeden stopień",
       "speedbrake": "Hamulec aerodynamiczny: wysuń / schowaj",
-      "radar": "Pokaż lub ukryj kolory radaru na ziemi",
       "autobrake": "Autobrake uzbrojony / wył.",
       "parking": "Hamulec postojowy, na ziemi",
       "click": "Przesuwaj dźwignie i naciskaj przyciski w kokpicie",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Wł.",
       "off": "Wył.",
+      "more": "Więcej sterowania",
       "flaps": {
         "name": "Dźwignia klap",
         "in": "Kliknij: schowaj o stopień · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Pogoda przed tobą",
         "hint": "Kliknij: powiększ lub schowaj · T"
-      },
-      "weatherRadar": {
-        "name": "Kolory radaru na ziemi",
-        "hint": "Kliknij: pokaż lub ukryj kolory radaru na ziemi · O"
       }
     },
     "touch": {

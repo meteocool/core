@@ -519,7 +519,6 @@
       "leave_plan": "Lopeta lento ja palaa lentosuunnitelmaan (kysyy ensin)",
       "flaps": "Laipat sisään / ulos yksi porras",
       "speedbrake": "Lentojarru ulos / sisään",
-      "radar": "Näytä tutkan värit maassa tai piilota ne",
       "autobrake": "Automaattijarrut viritetty / pois",
       "parking": "Seisontajarru, maassa",
       "click": "Liikuta vipuja ja paina painikkeita ohjaamossa",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Päällä",
       "off": "Pois",
+      "more": "Lisää ohjaimia",
       "flaps": {
         "name": "Laippavipu",
         "in": "Napsauta: porras sisään · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Sää edessä",
         "hint": "Napsauta: näytä suurena tai piilota · T"
-      },
-      "weatherRadar": {
-        "name": "Tutka maassa",
-        "hint": "Napsauta: näytä tutkan värit maassa tai piilota ne · O"
       }
     },
     "touch": {

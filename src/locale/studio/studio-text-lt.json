@@ -519,7 +519,6 @@
       "leave_plan": "Baigti skrydį ir grįžti į jo planą (pirma paklausia)",
       "flaps": "Užsparniai įtraukti / išleisti per vieną padalą",
       "speedbrake": "Oro stabdžiai išskleisti / suskleisti",
-      "radar": "Rodyti radaro spalvas ant žemės arba jas slėpti",
       "autobrake": "Automatiniai stabdžiai paruošti / išj.",
       "parking": "Stovėjimo stabdys, ant žemės",
       "click": "Judinti svirtis ir spausti mygtukus kabinoje",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Įj.",
       "off": "Išj.",
+      "more": "Daugiau valdiklių",
       "flaps": {
         "name": "Užsparnių svirtis",
         "in": "Spustelėk: įtraukti per padalą · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Orai priekyje",
         "hint": "Spustelėk: rodyti didelį arba paslėpti · T"
-      },
-      "weatherRadar": {
-        "name": "Radaras ant žemės",
-        "hint": "Spustelėk: rodyti radaro spalvas ant žemės arba jas slėpti · O"
       }
     },
     "touch": {

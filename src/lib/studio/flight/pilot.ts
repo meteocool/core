@@ -48,7 +48,7 @@ import { bearingDeg, destination, distanceM, offsetM, wrap360 } from "./geo";
 import { nearestAirport, runwayAt } from "./airports";
 import type { AirportFix, Runway } from "./airports";
 import { airportWorld, CHART_REACH } from "./airportWorld";
-import { touchFirst } from "./touch";
+import { touchControls, touchFirst } from "./touch";
 import { CUT_PUSH_STEP, CUT_TURN_STEP, cutThrough, facingFrom, moved, UNSET_CUT } from "./cut";
 import type { CutSetting } from "./cut";
 import { INSPECTION_KEY, markFor, readInspection } from "./inspection";
@@ -112,7 +112,7 @@ import type { AircraftScreen, TrafficPass } from "../../../layers/aircraftLayer"
 import { toneLevel } from "../../../layers/aircraftRenderer";
 import type { AircraftEffects } from "../../../layers/aircraftRenderer";
 import { controlAlong, onQuad, touchAlong } from "./cockpit";
-import type { CockpitControl, CockpitPick, ScreenTouch } from "./cockpit";
+import type { CockpitControl, CockpitControlName, CockpitPick, ScreenTouch } from "./cockpit";
 import { chartStorms } from "./efb";
 import { merged } from "./controls";
 import { NO_INPUT } from "./physics";
@@ -123,6 +123,8 @@ import type { OutflowAir, OutflowField, ShearMemory } from "./outflow";
 import { beginReading, drawOutflow, outflowLife, outflowRun, outflowSaid, outflowShown, outflowStale, readOn, sameOutflow, STREAK_FLOATS } from "./outflowView";
 import type { OutflowDrawn, OutflowNow, OutflowRead, OutflowReading } from "./outflowView";
 import { cracked, hailDose, SCREENS_OUT_S, STRIKE_DAMAGE, STRIKE_DROPS_AP, strikeChance, strikeNow } from "./hazards";
+import { cueOfAction, cueOfControl, cuePlaces, cuesOf, cuesOfInput } from "./cues";
+import type { CuePlace } from "./cues";
 import { easeLevers, leverTargets, LEVERS_AT_REST } from "./levers";
 import { FAN_EXPOSURE_S, fanSpeed, fanTurn } from "./model";
 import type { Levers } from "./levers";
@@ -305,6 +307,8 @@ const ON_DECK: ReadonlySet<FlightAction> = new Set<FlightAction>([
 const TOPS_EVERY_MS = 3000;
 /** A freezing level that was not to be had is asked for again after so long, ms. */
 const FREEZING_AGAIN_MS = 60_000;
+/** How long the cues not yet used stay up once the aircraft is first flown, seconds of the flight. */
+const CUES_LINGER_S = 45;
 
 /** How a cut to a new start fades: out, then in, seconds. */
 const FADE_OUT_S = 0.35;
@@ -514,8 +518,6 @@ export class Pilot {
   private gearDown: boolean;
   /** Whether the speed brake's lever is pulled (B). */
   private speedbrake = false;
-  /** Whether the radar's colours are painted on the ground: as the plan had it, until O. */
-  private radarOnGround = false;
   /** Until when the reason the flight ended is shown, seconds flown. */
   private crashUntil = -Infinity;
   /** The flight's own clock, seconds: real time, four times over while time runs faster. The rough air keeps it. */
@@ -684,12 +686,14 @@ export class Pilot {
   private fading: { at: number; moved: boolean } | null = null;
   private recording: Recording | null = null;
   /**
-   * Whether the keys card up is still the one shown at takeoff, which the
-   * first touch of a control puts away. Once the reader has opened or closed
-   * it themself it stays as they left it: opened to look up a key while
-   * pressing it.
+   * Whether the cues up are still those of the takeoff, each of which the
+   * first use of its control puts away, and the rest a while after the
+   * aircraft is first flown (`cuesUntil`, in the flight's seconds). Asked
+   * for with the keys card, they stay as the card does: there to look
+   * something up while doing it.
    */
-  private keysShownAtTakeoff = true;
+  private cuesFromTakeoff = true;
+  private cuesUntil = Infinity;
   private stopped = false;
   private readonly reducedMotion = prefersReducedMotion();
   /** How a metal airframe gives and rings (airframe.ts): stepped with the flight, bent by in the renderer. */
@@ -849,9 +853,8 @@ export class Pilot {
   /** Take off: the map into the flight, the cockpit's style and lens, and the loop running. */
   start(): void {
     this.stage.setFlying(true, flightSupport(this.craft.id));
-    this.radarOnGround = this.flightPlan.radarOnGround;
-    this.stage.setRadarOnGround(this.radarOnGround);
-    this.status({ radarOnGround: this.radarOnGround });
+    // The storms are in the sky: the ground under them is the basemap's, without the radar's colours.
+    this.stage.setRadarOnGround(false);
     this.sharpness = sharpnessFrom(settledQuality);
     this.telemetry.quality = settledQuality;
     this.stage.setFlightQuality(settledQuality);
@@ -865,7 +868,7 @@ export class Pilot {
     peelManual.set(true);
     peelLevel.set(0);
     studioFov.set(FLIGHT_FOV);
-    flightStatus.set({ ...INITIAL_FLIGHT_STATUS, view: this.flightPlan.view, clearSky: this.approach.target === null });
+    flightStatus.set({ ...INITIAL_FLIGHT_STATUS, view: this.flightPlan.view, clearSky: this.approach.target === null, cues: cuesOf(this.craft.controls) });
     if (this.flightPlan.resume) this.resume(this.flightPlan.resume);
     studioFlying.set(true);
     this.place();
@@ -1004,7 +1007,7 @@ export class Pilot {
       aircraft: this.flightPlan.aircraft,
       state: flying,
       gearDown: this.gearDown, gear, flapLever, speedbrake: this.speedbrake, autopilot: this.autopilot,
-      autobrake: this.autobrake, parkingBrake: this.parkingBrake, radarOnGround: this.radarOnGround, marks: this.flightPlan.marks,
+      autobrake: this.autobrake, parkingBrake: this.parkingBrake, marks: this.flightPlan.marks,
       frost, damage,
       view: status.view, style: get(cloudStyle), head: this.head, orbit: this.orbit, distance: this.distance, zoomed: this.zoomed,
       flown: time,
@@ -1150,19 +1153,44 @@ export class Pilot {
 
   /**
    * The aircraft flown for the first time this flight, by a key, a button,
-   * a finger or the mouse on a control: the keys card, up since takeoff, is
-   * put away. H brings it back, to stay.
+   * a finger or the mouse on a control: the cues, up since takeoff, have
+   * not long left. Under a finger, where they are the touch controls' own
+   * hints, they go at once.
    */
   takeControls(): void {
-    if (!this.keysShownAtTakeoff) return;
-    this.keysShownAtTakeoff = false;
-    if (get(flightStatus).keys) this.status({ keys: false });
+    if (!this.cuesFromTakeoff) return;
+    if (get(touchControls)) {
+      this.cuesFromTakeoff = false;
+      this.status({ cues: [] });
+    } else if (this.cuesUntil === Infinity) this.cuesUntil = this.telemetry.time + CUES_LINGER_S;
+  }
+
+  /** Controls used: the cues of the takeoff on them have said what they had to. */
+  private used(names: readonly CockpitControlName[]): void {
+    if (!this.cuesFromTakeoff || !names.length) return;
+    const { cues } = get(flightStatus);
+    if (cues.some((name) => names.includes(name))) this.status({ cues: cues.filter((name) => !names.includes(name)) });
+  }
+
+  /**
+   * Where the controls with a cue are in the view from the seat, across and
+   * down it, 0 to 1 each and past them outside it (cues.ts). None in the
+   * views that show no flight deck.
+   */
+  cuePlaces(): CuePlace[] {
+    const { view, cues } = get(flightStatus);
+    if (view !== "cockpit" || !cues.length) return [];
+    const canvas = this.stage.canvas();
+    const aspect = (canvas?.clientWidth || 1) / (canvas?.clientHeight || 1);
+    return cuePlaces(this.craft.seat, { heading: this.head.yaw, pitch: this.head.pitch, roll: 0 }, this.zoomed, aspect, this.craft.controls, cues);
   }
 
   /** Do what a key press asks; the deck's buttons call this too, and the flight itself (`byHand` false), letting go of the autopilot. */
   act(action: FlightAction, byHand = true): void {
     if (!this.craft.deck && ON_DECK.has(action)) return;
     if (byHand && FLYING.has(action)) this.takeControls();
+    const cue = byHand ? cueOfAction(action) : null;
+    if (cue) this.used([cue]);
     // Asked whether to end the flight, the keys answer that and nothing else: Enter ends it, Escape flies on.
     if (get(flightStatus).leaving) {
       if (action === "confirm") this.leave();
@@ -1181,12 +1209,6 @@ export class Pilot {
         break;
       case "confirm":
         return;
-      case "radar":
-        this.radarOnGround = !this.radarOnGround;
-        this.stage.setRadarOnGround(this.radarOnGround);
-        this.relight();
-        this.status({ radarOnGround: this.radarOnGround });
-        break;
       case "autopilot":
         // It flies; it does not taxi.
         if (this.telemetry.state.onGround) return;
@@ -1287,11 +1309,13 @@ export class Pilot {
         if (!this.telemetry.state.onGround) return;
         this.parkingBrake = !this.parkingBrake;
         break;
-      case "help":
-        // Asked for, or put away, by the reader: no longer the card of the takeoff, for flying to put away.
-        this.keysShownAtTakeoff = false;
-        this.status({ keys: !get(flightStatus).keys });
+      case "help": {
+        // Asked for by the reader, the card comes with every cue, and both stay until put away: no longer the cues of the takeoff.
+        const open = !get(flightStatus).keys;
+        this.cuesFromTakeoff = false;
+        this.status({ keys: open, cues: open ? cuesOf(this.craft.controls) : [] });
         break;
+      }
       case "bubble":
         this.bubble(!this.bubbleUp);
         break;
@@ -2028,6 +2052,7 @@ export class Pilot {
     this.hand = { hold: control.hold, input: { ...NO_INPUT, yaw: control.faces[pick.face].push ?? 0 } };
     this.handOn = pick.name;
     this.takeControls();
+    this.used([cueOfControl(pick.name)]);
     return true;
   }
 
@@ -2184,6 +2209,11 @@ export class Pilot {
     this.input = input;
     // A gamepad's stick or the deck's own under the mouse, the first time; keys and fingers say so themselves.
     if (Keys.moving(input) || input.throttle !== 0) this.takeControls();
+    this.used(cuesOfInput(input));
+    if (telemetry.time >= this.cuesUntil) {
+      this.cuesFromTakeoff = false;
+      this.status({ cues: [] });
+    }
     if (this.autopilot !== null && Keys.moving(input)) this.act("autopilot");
 
     if (this.fading) this.fade(dt);
@@ -2752,8 +2782,7 @@ export class Pilot {
     this.litBy = this.realSun ? sunNow(lon, lat) : null;
     flightLight.now = {
       ...(!this.litBy ? PAINTED_LIGHT : this.realNight ? nightLightOf(this.litBy, lon, lat, skyTime()) : lightOf(this.litBy)),
-      // The radar's colours on the ground are read off a legend, and no light is laid on them.
-      litGround: !this.radarOnGround, shadows: this.cloudShadows && !this.radarOnGround,
+      litGround: true, shadows: this.cloudShadows,
     };
     this.stage.relight();
   }

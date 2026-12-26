@@ -8,7 +8,7 @@ const snapshot = {
   v: 1, at: "2026-11-22T14:03:11.000Z", scan: "2026-11-22T14:00:00.000Z", weather: "live",
   where: { lon: 10.2412345, lat: 46.3112345, altitude: 3962.4, ground: 2100 },
   state: { lon: 10.2412345, lat: 46.3112345, altitude: 3962.4, heading: 47.5, pitch: 3.2, roll: -21.5, tas: 160 },
-  damage: { lost: { surfaces: ["rightAileron"] } }, view: "outside", style: "glow", radarOnGround: false, gearDown: true,
+  damage: { lost: { surfaces: ["rightAileron"] } }, view: "outside", style: "glow", gearDown: true,
   note: "Grüße ✈",
 };
 
@@ -70,14 +70,14 @@ test("a snapshot that is not one is no snapshot, and the start still flies", () 
 test("a flight taken off from a moment starts where that one was, as it was seen", () => {
   const plan: FlightPlan = {
     aircraft: "a320", lon: 9, lat: 45, heading: 0, altitude: 5000, tas: 200, target: null, aimed: true,
-    view: "cockpit", style: "sky", radarOnGround: true, marks: true,
+    view: "cockpit", style: "sky", marks: true,
   };
   const resumed = resumedPlan(plan, snapshot);
   assert.deepEqual(
     [resumed.lon, resumed.lat, resumed.heading, resumed.altitude, resumed.tas, resumed.aimed],
     [10.2412345, 46.3112345, 47.5, 3962.4, 160, false],
   );
-  assert.deepEqual([resumed.view, resumed.style, resumed.radarOnGround, resumed.marks], ["outside", "glow", false, true]);
+  assert.deepEqual([resumed.view, resumed.style, resumed.marks], ["outside", "glow", true]);
   assert.equal(resumed.resume, snapshot);
   // What a link gets wrong stays as planned.
   const odd = resumedPlan(plan, { state: { lon: "x", altitude: 1e9 }, style: "neon" });
@@ -87,7 +87,7 @@ test("a flight taken off from a moment starts where that one was, as it was seen
 test("the storm that one was flown at is flown at again where the radar still has it", () => {
   const plan: FlightPlan = {
     aircraft: "a320", lon: 9, lat: 45, heading: 0, altitude: 5000, tas: 200, target: null, aimed: true,
-    view: "cockpit", style: "sky", radarOnGround: true, marks: true,
+    view: "cockpit", style: "sky", marks: true,
   };
   const system = (lon: number, lat: number) => ({ lon, lat, radiusKm: 10, peakDbz: 55, strength: 1, strikes: 0, tiles: 1, extent: [] });
   const [moved, other] = [system(9.1, 45.43), system(9.6, 45.43)];

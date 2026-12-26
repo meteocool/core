@@ -519,7 +519,6 @@
       "leave_plan": "Flug beenden, zurück zum Flugplan (fragt nach)",
       "flaps": "Klappen eine Stufe ein / aus",
       "speedbrake": "Luftbremse aus- / einfahren",
-      "radar": "Radarfarben am Boden zeigen oder ausblenden",
       "autobrake": "Autobrake scharf / aus",
       "parking": "Parkbremse, am Boden",
       "click": "Hebel bewegen und Knöpfe drücken im Cockpit",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "An",
       "off": "Aus",
+      "more": "Weitere Steuerung",
       "flaps": {
         "name": "Klappenhebel",
         "in": "Klick: eine Raste ein · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Wetter voraus",
         "hint": "Klick: groß zeigen oder wegstecken · T"
-      },
-      "weatherRadar": {
-        "name": "Radar am Boden",
-        "hint": "Klick: Radarfarben am Boden zeigen oder ausblenden · O"
       }
     },
     "touch": {

@@ -268,8 +268,6 @@ test.describe("in flight, on a desktop", () => {
     await expect.poll(async () => (await flightTraffic(page))?.renderer, { timeout: 30_000 }).toBe("ready");
     expect(urls.filter(trafficish).length).toBeGreaterThan(0);
     await expect.poll(async () => (await flightTraffic(page))?.drawn.models, { timeout: 30_000 }).toBe(2);
-    // The chart is where the keys' card is, once that is put away.
-    await page.keyboard.press("KeyH");
     await expect(page.getByRole("group", { name: "Map around the aircraft" })).toBeVisible();
     await expect.poll(async () => (await flightTraffic(page))?.charted, { timeout: 30_000 }).toBe(2);
     // The one ahead has a pin, as a storm has its mark; picked, its pilot's card: whose aircraft it is, where they stand today,

@@ -519,7 +519,6 @@
       "leave_plan": "Încheie zborul, înapoi la planul lui (întreabă întâi)",
       "flaps": "Flapsuri retrase / scoase cu o treaptă",
       "speedbrake": "Frână aerodinamică scoasă / retrasă",
-      "radar": "Arată sau ascunde culorile radar pe sol",
       "autobrake": "Autobrake armat / oprit",
       "parking": "Frână de parcare, la sol",
       "click": "Mișcă manete și apasă butoane în cabină",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Pornit",
       "off": "Oprit",
+      "more": "Mai multe comenzi",
       "flaps": {
         "name": "Maneta flapsurilor",
         "in": "Clic: retrage o treaptă · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Vremea din față",
         "hint": "Clic: afișează mare sau ascunde · T"
-      },
-      "weatherRadar": {
-        "name": "Radar pe sol",
-        "hint": "Clic: arată sau ascunde culorile radar pe sol · O"
       }
     },
     "touch": {

@@ -519,7 +519,6 @@
       "leave_plan": "Avsluta flygningen, tillbaka till färdplanen (frågar först)",
       "flaps": "Klaff in / ut ett steg",
       "speedbrake": "Luftbroms ut / in",
-      "radar": "Visa eller dölj radarfärgerna på marken",
       "autobrake": "Autobroms armerad / av",
       "parking": "Parkeringsbroms, på marken",
       "click": "Flytta spakar och tryck på knappar i cockpiten",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "På",
       "off": "Av",
+      "more": "Fler reglage",
       "flaps": {
         "name": "Klaffspak",
         "in": "Klicka: in ett steg · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Vädret framför",
         "hint": "Klicka: visa det stort eller lägg undan det · T"
-      },
-      "weatherRadar": {
-        "name": "Radar på marken",
-        "hint": "Klicka: visa eller dölj radarfärgerna på marken · O"
       }
     },
     "touch": {

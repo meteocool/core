@@ -519,7 +519,6 @@
       "leave_plan": "Terminar el vuelo y volver a su plan (pregunta antes)",
       "flaps": "Subir / bajar flaps un punto",
       "speedbrake": "Aerofreno fuera / dentro",
-      "radar": "Mostrar los colores del radar en el suelo u ocultarlos",
       "autobrake": "Autobrake armado / desactivado",
       "parking": "Freno de estacionamiento, en tierra",
       "click": "Mover palancas y pulsar botones en la cabina",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Activado",
       "off": "Desactivado",
+      "more": "Más controles",
       "flaps": {
         "name": "Palanca de flaps",
         "in": "Clic: subir un punto · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Tiempo por delante",
         "hint": "Clic: verlo en grande u ocultarlo · T"
-      },
-      "weatherRadar": {
-        "name": "Radar en el suelo",
-        "hint": "Clic: mostrar los colores del radar en el suelo u ocultarlos · O"
       }
     },
     "touch": {

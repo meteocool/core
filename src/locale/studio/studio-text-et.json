@@ -519,7 +519,6 @@
       "leave_plan": "Lõpeta lend, tagasi lennuplaani juurde (küsib enne)",
       "flaps": "Tagatiivad sisse / välja ühe astme võrra",
       "speedbrake": "Õhupidur välja / sisse",
-      "radar": "Näita radari värve maapinnal või peida need",
       "autobrake": "Automaatpidur valmis / väljas",
       "parking": "Seisupidur, maas",
       "click": "Liiguta kokpitis hoobasid ja vajuta nuppe",
@@ -537,6 +536,7 @@
     "cockpit": {
       "on": "Sees",
       "off": "Väljas",
+      "more": "Veel juhtseadmeid",
       "flaps": {
         "name": "Tagatiibade hoob",
         "in": "Klõps: aste sisse · U",
@@ -605,10 +605,6 @@
       "ahead": {
         "name": "Ilm ees",
         "hint": "Klõps: näita suurelt või pane ära · T"
-      },
-      "weatherRadar": {
-        "name": "Radar maapinnal",
-        "hint": "Klõps: näita radari värve maapinnal või peida need · O"
       }
     },
     "touch": {

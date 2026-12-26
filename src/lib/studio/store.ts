@@ -10,6 +10,7 @@ import { DEFAULT_FOV, emptyScene } from "./scene";
 import type { Scene } from "./scene";
 import type { SectionPlane } from "./planes";
 import type { FlightStart } from "./flightLink";
+import type { CockpitControlName } from "./flight/cockpit";
 import type { Feat } from "./flight/score";
 import type { TourSaid } from "./flight/tiltTour";
 
@@ -179,8 +180,10 @@ export interface FlightStatus {
   warnings: FlightWarning[];
   paused: boolean;
   recording: boolean;
-  /** The keys card, shown on entry and on H. */
+  /** The keys card, shown on H. */
   keys: boolean;
+  /** The flight deck's controls with a cue on them (lib/studio/flight/cues.ts): all of them on entry, each until it is used, and again with the keys card. */
+  cues: CockpitControlName[];
   autopilot: boolean;
   warp: boolean;
   /** No storm on the radar to fly at. */
@@ -262,18 +265,17 @@ export interface FlightStatus {
   silenced: FlightAlarm[];
   /** The bonus the score was given last, for a moment after (lib/studio/flight/score.ts). */
   feat: { feat: Feat; points: number } | null;
-  /** The radar's colours painted on the ground under the storms (O); and the flight held while the reader is asked whether to end it. */
-  radarOnGround: boolean;
+  /** The flight held while the reader is asked whether to end it. */
   leaving: boolean;
   /** The flight held while the reader is asked whether to start it again or go on to the next storm: a phone's strip asks, a key does not. */
   asking: "restart" | "next" | null;
 }
 
 export const INITIAL_FLIGHT_STATUS: FlightStatus = {
-  view: "cockpit", warnings: [], paused: false, recording: false, keys: true, autopilot: false, warp: false,
+  view: "cockpit", warnings: [], paused: false, recording: false, keys: false, cues: [], autopilot: false, warp: false,
   clearSky: false, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, tilts: null, outflow: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false,
   reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null, crash: null, lost: [], alarms: [], silenced: [], feat: null,
-  radarOnGround: false, leaving: false, asking: null,
+  leaving: false, asking: null,
 };
 
 export const flightStatus = writable<FlightStatus>(INITIAL_FLIGHT_STATUS);
