@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { carryCut, cutAway, cutPointOf, kmFromCut, peelFloors } from "../../src/layers/cellVolumeLayer.ts";
+import { carryCut, carryFrame, cutAway, cutPointOf, kmFromCut, peelFloors } from "../../src/layers/cellVolumeLayer.ts";
 import {
   drawnExtentM, drawnPart, echoPart, overlap, parentOf, tileBounds, tileCentre, tileCode,
 } from "../../src/lib/volumeBox.ts";
@@ -92,6 +92,26 @@ test("the opened tile's cut, carried into the next tile east, is the same plane"
   const onPlane = [here.point[0] - Math.sin(along) * 0.2, here.point[1] - Math.cos(along) * 0.2, 0.3];
   assert.ok(Math.abs(side(here, onPlane)) < 1e-12);
   assert.ok(Math.abs(side(there, [onPlane[0] - 1, onPlane[1], onPlane[2]])) < 1e-9);
+});
+
+test("a cut's frame, carried into any tile's cube, ends the same way from the cut's point", () => {
+  const opened = model(0.5, 0.3, 0.001, 0.0002);
+  const point: [number, number, number] = [0.5008, 0.3005, 0];
+  const along = (30 * Math.PI) / 180;
+  const half = 0.0012;
+  for (const tile of [opened, model(0.501, 0.3, 0.001, 0.0002), model(0.499, 0.301, 0.002, 0.0002)]) {
+    const cut = carryCut(tile, opened, point, along);
+    const frame = carryFrame(tile, along, half, 0.00015);
+    // A place on the map so far along the cut's heading, in this tile's cube; Mercator's y runs south.
+    const across = (share: number) => {
+      const place = [point[0] + Math.sin(along) * half * share, point[1] - Math.cos(along) * half * share];
+      const p = [(place[0] - tile[12]) / tile[0], (place[1] - tile[13]) / tile[5]];
+      return (p[0] - cut.point[0]) * frame.along[0] + (p[1] - cut.point[1]) * frame.along[1];
+    };
+    for (const share of [-1, -0.4, 0, 1, 2]) assert.ok(Math.abs(across(share) - share) < 1e-6, `${across(share)}, not ${share}`);
+    // From the sea to the frame's top, three quarters up this cube.
+    assert.deepEqual(frame.heights.map((height) => Number(height.toFixed(9))), [-0, 0.75].map((height) => Math.abs(height)));
+  }
 });
 
 test("a neighbour's distance from the cut is to the nearest edge of its box", () => {

@@ -154,7 +154,7 @@ import { HULL_TINT, SHELL_STEP, SHELL_TOP, STYLE_FIELD } from "../lib/cloudStyle
 import type { CloudStyle } from "../lib/cloudStyle";
 import { peelLow, peelShare } from "../lib/peel";
 import { COARSE_ZOOM } from "../lib/volumeLevels";
-import { carryPlane, MAX_PLANES } from "../lib/studio/planes";
+import { carryPlane, MAX_PLANES, PLANE_TOP_KM } from "../lib/studio/planes";
 import type { ClipPlane } from "../lib/studio/planes";
 import {
   motionTakenOut, radarInBox, REFLECTIVITY, repaints, showsVelocity, VELOCITY_GLSL, velocityRampTexture,
@@ -762,6 +762,15 @@ uniform vec3 uExtentKm;    // what one unit of the cube is worth, per axis
 uniform int uPlaneCount;   // how many planes cut this cloud: the opened storm's one, or Studio's
 uniform vec3 uPlaneNormal[${CLIP_PLANES}];
 uniform vec3 uPlanePoint[${CLIP_PLANES}];
+/*
+ * Where a cut is a window (a flight's): the first plane cuts only the rays
+ * that go through its frame. Along the plane, 1 at the frame's edge either
+ * way from the point (uFrameAlong); and the cube's heights it stands between
+ * (uFrameHeights), none for a plane with no frame.
+ */
+uniform vec3 uFrameAlong;
+uniform vec2 uFrameHeights;
+bool cutRay = false;       // whether a plane cuts this ray at all
 uniform float uDbzFloor;
 uniform float uDbzScale;
 uniform float uSteps;
@@ -1080,7 +1089,7 @@ void marchShells(vec3 origin, vec3 direction, float near, float far, float dithe
   float dt = (far - near) / count;
   vec3 light = normalize(vec3(-0.45, -0.7, 0.75));
   vec3 toEye = -normalize(direction * uExtentKm);
-  bool hollow = uPlaneCount > 0;
+  bool hollow = cutRay;
 
   float t0 = near;
   float v0 = seen(origin + direction * near);
@@ -1478,13 +1487,24 @@ void main() {
 
   // The cuts, trimmed off the ray rather than tested per sample, so the exposed
   // face lands exactly on the plane instead of on whichever step came first.
-  // One plane for the storm a reader has opened and the clouds around it;
+  // One plane for the storm a reader has opened and the clouds around it, or
+  // for whatever is seen through its frame;
   // Studio's section planes for every cloud, each taking its own side away.
   bool cutFace = false;
   for (int k = 0; k < ${CLIP_PLANES}; k += 1) {
     if (k >= uPlaneCount) break;
     float facing = dot(direction, uPlaneNormal[k]);
     float atPlane = dot(uPlanePoint[k] - origin, uPlaneNormal[k]);
+    if (k == 0 && uFrameHeights.y > uFrameHeights.x) {
+      // Past the frame, or away from it, a ray goes as if there were no cut;
+      // and so does one that meets the plane from the half that stands: what
+      // is behind the frame is never taken away, from whichever side.
+      if (facing > -1e-6) continue;
+      float t = atPlane / facing;
+      vec3 met = origin + direction * t;
+      if (t <= 0.0 || abs(dot(met - uPlanePoint[0], uFrameAlong)) > 1.0 || met.z < uFrameHeights.x || met.z > uFrameHeights.y) continue;
+    }
+    cutRay = true;
     if (abs(facing) < 1e-6) {
       if (atPlane < 0.0) discard;
     } else {
@@ -1914,6 +1934,19 @@ export function carryCut(
 }
 
 /**
+ * The frame of a cut that is a window, in one cloud's own cube: along the
+ * plane, a vector that takes a way from the cut's point to 1 at the frame's
+ * edge, and the heights the frame stands between, from the sea up. `half`
+ * and `top` are the frame's, in Mercator units, as the map draws them.
+ */
+export function carryFrame(model: Mat4, along: number, half: number, top: number): { along: [number, number, number]; heights: [number, number] } {
+  return {
+    along: [(Math.sin(along) * model[0]) / half, (-Math.cos(along) * model[5]) / half, 0],
+    heights: [-model[14] / model[10], (top - model[14]) / model[10]],
+  };
+}
+
+/**
  * How far a cloud's drawn box stands from the cut, on the ground, in km: from
  * the point the cut passes through to the nearest edge of the box, nothing if
  * the point is inside it. `metre` is Mercator units to the metre, at the
@@ -2323,8 +2356,14 @@ export interface CloudsLayer extends CustomLayerInterface {
    * so the cut runs across the storm rather than stopping at the tile's
    * edge, and nothing stands whole in front of the face. Through `at`,
    * longitude and latitude, where it is given; else through the storm's middle.
+   *
+   * With a `halfKm`, the cut is a window: a frame that far to either side of
+   * its point and up to `PLANE_TOP_KM`, as it is drawn (studioPlanesLayer.ts).
+   * What is seen through the frame is cut, every cloud in front of it gone
+   * however near; whatever is seen past the frame, and all that stands behind
+   * it, is as it is without a cut, as is all of it from the other side.
    */
-  setCut(key: string | null, headingDeg: number, at?: readonly [number, number] | null): void;
+  setCut(key: string | null, headingDeg: number, at?: readonly [number, number] | null, halfKm?: number | null): void;
   /**
    * Draw one storm another way than the rest, to look into it: the cloud
    * handed over under `key` and every one near it (`CUT_REACH_KM`, as a cut
@@ -2490,6 +2529,7 @@ export function makeCloudsLayer(
   let cutKey: string | null = null;
   let cutHeading = 0;
   let cutAt: readonly [number, number] | null = null;
+  let cutHalfKm: number | null = null;
   let inspection: Inspection | null = null;
   /** The wind the storm looked into is coloured by, where it is by one of its own. */
   const lookedWind = (): VolumePaint | null => (inspection?.paint && showsVelocity(inspection.paint.quantity) ? inspection.paint : null);
@@ -3609,10 +3649,11 @@ export function makeCloudsLayer(
       onPeelTop(peeling.length ? Math.max(...peeling.map((cloud) => cloud.peelFloor)) : null);
     },
 
-    setCut(key, headingDeg, at = null) {
+    setCut(key, headingDeg, at = null, halfKm = null) {
       cutKey = key;
       cutHeading = headingDeg;
       cutAt = at;
+      cutHalfKm = halfKm;
     },
 
     setColormap(name) {
@@ -3865,10 +3906,13 @@ export function makeCloudsLayer(
        * enough to stand in front of its face; see `CUT_REACH_KM`. Or Studio's in
        * this cloud's cube: where it stands now, so a storm moves through a plane
        * that stays. One wholly on the side that is gone is not drawn at all.
+       * A cut that is a window is every cloud's, and none is gone whole: it is
+       * still there past the frame.
        */
+      const framed = cutHalfKm !== null && opened !== undefined;
       const cutsOf = (key: string, cloud: Cloud, model: Mat4, box: BoxPart) => {
         const plane = opened !== undefined && cutPoint !== null
-          && (key === cutKey || kmFromCut(model, box, cutPoint, metre) <= CUT_REACH_KM)
+          && (framed || key === cutKey || kmFromCut(model, box, cutPoint, metre) <= CUT_REACH_KM)
           ? carryCut(model, opened.model, cutPoint, along)
           : null;
         return { plane, cuts: sections ? sections.map((section) => carryPlane(model, cloud.cutaway.extentM, section)) : plane ? [plane] : [] };
@@ -3888,7 +3932,7 @@ export function makeCloudsLayer(
           if (!rect || !isLooked(key, model, box)) continue;
           const wholly = woven ? multiply(whole, model) : forward;
           const inverse = invert(wholly);
-          if (!inverse || cutsOf(key, cloud, model, box).cuts.some((cut) => cutAway(corners, cut))) continue;
+          if (!inverse || (!framed && cutsOf(key, cloud, model, box).cuts.some((cut) => cutAway(corners, cut)))) continue;
           cores.push({
             cutaway: cloud.cutaway, texture: cloud.texture!, forward: wholly, inverse, steps: cloud.steps * (hidden ? 0.5 : detail), weight,
             at: [(inspectPoint![0] - model[12]) / model[0], (inspectPoint![1] - model[13]) / model[5]],
@@ -4024,7 +4068,7 @@ export function makeCloudsLayer(
         const { header, extentM } = cloud.cutaway;
 
         const { plane, cuts } = cutsOf(key, cloud, model, box);
-        if (cuts.some((cut) => cutAway(corners, cut))) continue;
+        if (!framed && cuts.some((cut) => cutAway(corners, cut))) continue;
         const looked = isLooked(key, model, box);
         const lookedAs = looked ? inspection!.style : null;
         if (hidden) continue;
@@ -4035,7 +4079,7 @@ export function makeCloudsLayer(
         const drawnField = lookedAs ? STYLE_FIELD[drawnAs] : field;
         // Not the storm a reader opened, nor the clouds its cut reaches: a
         // cut shows the envelope the peel would take away.
-        const peelsNow = !plane && cloud.peels;
+        const peelsNow = (framed || !plane) && cloud.peels;
         // From the style's floor to the storm's core. The top of the ramp
         // stays where the style has it until the peel has thinned the storm
         // to within a cloud's band of it, so a core is never fainter peeled.
@@ -4169,6 +4213,10 @@ export function makeCloudsLayer(
           context.uniform4f(at("uBubble"), 0, 0, 0, 0);
         }
         context.uniform1i(at("uPlaneCount"), cuts.length);
+        const frame = framed && plane
+          ? carryFrame(model, along, cutHalfKm! * 1000 * metre, PLANE_TOP_KM * 1000 * VERTICAL_SCALE * metre) : null;
+        context.uniform3f(at("uFrameAlong"), ...(frame?.along ?? [0, 0, 0] as const));
+        context.uniform2f(at("uFrameHeights"), ...(frame?.heights ?? [0, 0] as const));
         context.uniform1f(at("uDim"), cloud.dim);
         context.uniform1f(at("uWeight"), weight);
         // Two copies whose transmittances multiply to what one stops at.

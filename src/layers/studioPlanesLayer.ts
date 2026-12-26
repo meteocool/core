@@ -174,8 +174,11 @@ export function makeStudioPlanesLayer(id: string): StudioPlanesLayer {
 
         const corners = sheetCorners(plane, isLevel(plane) ? halfKm * 0.6 : halfKm);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners.flat()), gl.DYNAMIC_DRAW);
-        paint((chosen ? 0.12 : 0.04) * dim);
-        gl.drawArrays(gl.TRIANGLE_FAN, 0, 4);
+        // A flight's is a frame to look through, and what is behind it is as it was: no film over that.
+        if (fixedHalfKm === null) {
+          paint((chosen ? 0.12 : 0.04) * dim);
+          gl.drawArrays(gl.TRIANGLE_FAN, 0, 4);
+        }
         paint((chosen ? 0.95 : 0.45) * dim);
         gl.drawArrays(gl.LINE_LOOP, 0, 4);
 

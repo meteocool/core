@@ -16,12 +16,12 @@ export const CUT_PUSH_KM = 20;
 export const CUT_TURN_STEP = 10;
 export const CUT_PUSH_STEP = 1;
 /**
- * How far the cut is drawn to either side of its point, km, seen from near:
- * about as far as it cuts, which is every cloud within some 40 km of the
- * point (layers/cellVolumeLayer.ts, `CUT_REACH_KM`). From further off it is
- * drawn wider, this share of the way to it to either side, so that it still
- * reads as a plane across the view rather than a sliver over the storm; up
- * to `CUT_HALF_MOST_KM`.
+ * How far the cut's frame reaches to either side of its point, km, seen from
+ * near. It cuts what is seen through it and nothing else
+ * (layers/cellVolumeLayer.ts, `setCut`). From further off it is wider, this
+ * share of the way to it to either side, so that it still reads as a plane
+ * across the view rather than a sliver over the storm; up to
+ * `CUT_HALF_MOST_KM`.
  */
 export const CUT_HALF_KM = 30;
 export const CUT_WIDENS = 0.4;

@@ -1183,6 +1183,8 @@ export default class Cells3DCapability extends Capability {
   private flightQuality = 1;
   /** The most of the screen's points a flight is drawn with, each way, and the share of their steps its clouds are marched in; see `setFlightRender`. */
   private flightRender = { scale: 1, clouds: 1 };
+  /** Whether a flight has the place names; see `setFlightNames`. */
+  private flightNames = true;
 
   /** Whether a scene is moving the camera, frame by frame; see `setDirected`. */
   private directed = false;
@@ -2328,7 +2330,7 @@ export default class Cells3DCapability extends Capability {
     if (looked) {
       // The layer's cut runs along its heading and takes away what is to the right of it.
       const { cut } = looked;
-      this.cloudsLayer?.setCut(looked.mode === "cut" && cut ? looked.key : null, (cut?.facingDeg ?? 90) - 90, cut && [cut.lon, cut.lat]);
+      this.cloudsLayer?.setCut(looked.mode === "cut" && cut ? looked.key : null, (cut?.facingDeg ?? 90) - 90, cut && [cut.lon, cut.lat], cut?.halfKm);
       // Seen through, a storm is where its mark is: its tile, from far off, is as wide as several storms.
       this.cloudsLayer?.setInspection(looked.mode === "cut" ? null : {
         key: looked.key, ...INSPECTIONS[looked.mode], ...(looked.mode === "xray" ? { at: looked.at } : null),
@@ -3633,6 +3635,7 @@ export default class Cells3DCapability extends Capability {
     }
     this.container?.classList.remove("flying");
     this.flightLabelSize = LABEL_SIZES[LABEL_SIZES.length - 1][1];
+    this.flightNames = true;
     this.applyFlightLabels();
     const windBefore = this.inspected?.wind ?? null;
     this.inspected = null;
@@ -3991,6 +3994,13 @@ export default class Cells3DCapability extends Capability {
     if (next === this.flightQuality) return;
     this.flightQuality = next;
     this.applyFlightQuality();
+  }
+
+  /** The place names over a flight, or none: all of them again on landing. */
+  setFlightNames(shown: boolean): void {
+    if (shown === this.flightNames) return;
+    this.flightNames = shown;
+    this.applyFlightLabels();
   }
 
   /** No more of the screen's points than this share each way, and the clouds in this share of their steps: all of both again on landing. */
@@ -5131,6 +5141,7 @@ export default class Cells3DCapability extends Capability {
     gl.setFilter(PLACE_LABELS, flying ? ["all", layer.filter, FLIGHT_LABELS] as FilterSpecification : layer.filter ?? null);
     gl.setLayoutProperty(PLACE_LABELS, "text-size", flying ? ["*", this.flightLabelSize, size] : size);
     gl.setLayoutProperty(PLACE_LABELS, "text-padding", flying ? FLIGHT_LABEL_ROOM_PX : 2);
+    gl.setLayoutProperty(PLACE_LABELS, "visibility", flying && !this.flightNames ? "none" : "visible");
   }
 
   /** Set the names to the size for a height over the ground, true metres, where that is another than they have. */
