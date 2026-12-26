@@ -478,9 +478,10 @@
       "unranked": "Pas encore dans les cent premiers du jour.",
       "unavailable": "Pas de classement pour ce vol : seulement le score du cockpit",
       "check": {
-        "title": "Avant que ce vol compte",
+        "title": "Rejoindre le mode multijoueur",
         "hint": "Confirmez que vous êtes humain pour inscrire ce vol au classement du jour. Sinon, seul le cockpit compte les points.",
-        "skip": "Passer la vérification"
+        "alone": "Continuer le vol en solo",
+        "once": "Nous reposerons la question au prochain plan de vol."
       },
       "stopped": "Le classement a cessé de compter ce vol : {reason}",
       "reason": {

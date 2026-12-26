@@ -478,9 +478,10 @@
       "unranked": "Vandaag nog niet in de top honderd.",
       "unavailable": "Geen ranglijst voor deze vlucht: alleen de score in de cockpit",
       "check": {
-        "title": "Voordat deze vlucht telt",
+        "title": "Doe mee met multiplayer",
         "hint": "Bevestig dat je een mens bent om deze vlucht op de ranglijst van vandaag te zetten. Sla je dit over, dan houdt alleen de cockpit de score bij.",
-        "skip": "Controle overslaan"
+        "alone": "Alleen verder vliegen",
+        "once": "We vragen dit pas weer als je een nieuwe vlucht plant."
       },
       "stopped": "De ranglijst telt deze vlucht niet meer: {reason}",
       "reason": {

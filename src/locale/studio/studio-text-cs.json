@@ -478,9 +478,10 @@
       "unranked": "Dnes zatím mimo první stovku.",
       "unavailable": "Pro tento let není žebříček: body počítá jen kokpit",
       "check": {
-        "title": "Než se let začne počítat",
+        "title": "Připoj se k multiplayeru",
         "hint": "Potvrď, že jsi člověk, a tento let se zapíše do dnešního žebříčku. Když to přeskočíš, body počítá jen kokpit.",
-        "skip": "Přeskočit ověření"
+        "alone": "Pokračovat v sólo letu",
+        "once": "Znovu se zeptáme, až naplánuješ nový let."
       },
       "stopped": "Žebříček přestal tento let počítat: {reason}",
       "reason": {

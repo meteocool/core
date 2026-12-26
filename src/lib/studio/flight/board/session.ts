@@ -16,6 +16,11 @@
  * there, and the cockpit's is not the board's again until its next one.
  * Meanwhile the day's top twenty come over the board's socket.
  *
+ * The reader may be asked to confirm they are human for it (turnstile.ts),
+ * but only as a take-off first goes on the board (`Invitation`): the
+ * cockpit's flights after that go on it where nothing has to be asked, and
+ * otherwise fly on the cockpit's score.
+ *
  * Nothing here holds up the cockpit: every request is answered in its own
  * time, every failure has its remedy (answers.ts), and where there is no
  * board to be had the flight goes on with the cockpit's score alone.
@@ -65,12 +70,24 @@ export interface FlightFrame {
   sheltered?: boolean;
 }
 
+/**
+ * Whether the reader may be asked something for the board: open at take-off,
+ * and closed for good once the flight is on the board, was not answered
+ * for, or is another of the cockpit's (starting again, the next storm). The
+ * take-off's rather than the session's, as a flight that comes back from a
+ * past sky goes on the board with a new session.
+ */
+export interface Invitation {
+  open: boolean;
+}
+
 export interface BoardDeps {
   /** The board's base, `<API origin>/v3/air`, and its socket's address. */
   base: string;
   socketUrl: string;
   fetch: typeof fetch;
   tokens: TokenSource;
+  invitation: Invitation;
   storage: Storage | null;
   /** The socket's constructor; null where there is none, and the board is read on a timer. */
   WebSocket: typeof WebSocket | null;
@@ -181,6 +198,7 @@ export class BoardSession {
     if (frame.flight !== this.cockpit) {
       // Another of the cockpit's flights: the last one's ends, and this one goes on the board.
       this.endBoarded(null);
+      if (this.cockpit !== null) this.deps.invitation.open = false;
       this.cockpit = frame.flight;
       this.endedByPage = false;
       this.rejoin = false;
@@ -263,6 +281,7 @@ export class BoardSession {
   leave(): void {
     if (this.left) return;
     this.endBoarded(null);
+    this.deps.invitation.open = false;
     this.left = true;
     this.generation += 1;
     this.closeSocket();
@@ -299,8 +318,9 @@ export class BoardSession {
   /** A fresh Turnstile token; null where none can be had, which leaves this flight off the board. */
   private async token(): Promise<string | null> {
     try {
-      return await this.deps.tokens.token();
+      return await this.deps.tokens.token(this.deps.invitation.open);
     } catch {
+      this.deps.invitation.open = false;
       return null;
     }
   }
@@ -391,6 +411,7 @@ export class BoardSession {
 
   /** On the board: its clock starts now, at the seconds the cockpit has flown so far. */
   private takeOff(started: FlightAnswer, cockpit: number, goesOn: boolean): void {
+    this.deps.invitation.open = false;
     const frame = this.last;
     const limits = { ...DEFAULT_LIMITS, ...(started.limits ?? {}) };
     this.boarded = {

@@ -478,9 +478,10 @@
       "unranked": "Ekki enn meðal hundrað efstu í dag.",
       "unavailable": "Engin tafla fyrir þetta flug: aðeins stigin í stjórnklefanum",
       "check": {
-        "title": "Áður en þetta flug telur",
+        "title": "Taktu þátt í fjölspilun",
         "hint": "Staðfestu að þú sért mannleg vera til að koma þessu flugi á stigatöflu dagsins. Ef þú sleppir því eru stigin aðeins talin í stjórnklefanum.",
-        "skip": "Sleppa staðfestingu"
+        "alone": "Halda fluginu áfram án annarra",
+        "once": "Við spyrjum ekki aftur fyrr en þú skipuleggur nýtt flug."
       },
       "stopped": "Taflan hætti að telja þetta flug: {reason}",
       "reason": {

@@ -68,6 +68,7 @@ import { aircraftFor, aircraftOf } from "../../lib/studio/flight/plan";
 import { boardFlight, boardSitekey } from "../../lib/studio/flight/board/config";
 import { multiplayerChosen } from "../../lib/studio/flight/board/multiplayer";
 import type { BoardDeck } from "./flight/board/meteoairBoard";
+import type { Invitation } from "../../lib/studio/flight/board/session";
 import { holdUpdates } from "../../lib/updateHold";
 import { FEATURES } from "../../features";
 
@@ -166,6 +167,8 @@ function takeOff(flightPlan: FlightPlan): void {
   pilot.start();
   stopRecording = recordTrack(pilot, trackAsked);
   trackAsked = null;
+  invitation = { open: true };
+  alone = false;
   joinBoard(pilot);
 }
 
@@ -176,15 +179,21 @@ function takeOff(flightPlan: FlightPlan): void {
  * and for a flight alone not at all.
  */
 let scoreboard: BoardDeck | null = null;
+/** What the reader may still be asked for the board, and whether they would rather fly alone: a take-off's, until the next one. */
+let invitation: Invitation = { open: true };
+let alone = false;
 const boardKey = boardSitekey({ mode: import.meta.env.MODE, dev: import.meta.env.DEV });
 
 function joinBoard(flying: Pilot): void {
   const { multiplayer: aircraft } = aircraftOf(flying.craft.id);
-  if (!boardFlight({ sitekey: boardKey, pastWindow: get(archiveWindow) !== null, multiplayer: get(multiplayerChosen), aircraft })) return;
+  if (alone || !boardFlight({ sitekey: boardKey, pastWindow: get(archiveWindow) !== null, multiplayer: get(multiplayerChosen), aircraft })) return;
   import("./flight/board/meteoairBoard").then(({ joinBoard: join }) => {
     // Landed while it loaded: no board for a flight that is over.
     if (pilot !== flying || !boardKey) return;
-    scoreboard = join(flying, boardKey);
+    scoreboard = join(flying, boardKey, invitation, () => {
+      alone = true;
+      leaveBoard();
+    });
   }, () => undefined);
 }
 

@@ -478,9 +478,10 @@
       "unranked": "Dziś jeszcze poza pierwszą setką.",
       "unavailable": "Ten lot nie ma rankingu: liczy się tylko wynik w kokpicie",
       "check": {
-        "title": "Zanim ten lot zacznie się liczyć",
+        "title": "Dołącz do multiplayera",
         "hint": "Potwierdź, że jesteś człowiekiem, aby ten lot trafił do dzisiejszego rankingu. Jeśli to pominiesz, wynik policzy tylko kokpit.",
-        "skip": "Pomiń"
+        "alone": "Kontynuuj lot solo",
+        "once": "Zapytamy ponownie dopiero, gdy zaplanujesz nowy lot."
       },
       "stopped": "Ranking przestał liczyć ten lot: {reason}",
       "reason": {

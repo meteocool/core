@@ -478,9 +478,10 @@
       "unranked": "Non ancora tra i primi cento di oggi.",
       "unavailable": "Niente classifica per questo volo: solo i punti della cabina",
       "check": {
-        "title": "Prima che questo volo conti",
+        "title": "Unisciti al multigiocatore",
         "hint": "Conferma di essere umano per iscrivere questo volo alla classifica di oggi. Se salti la verifica, i punti li tiene solo la cabina.",
-        "skip": "Salta la verifica"
+        "alone": "Continua il volo in solitaria",
+        "once": "Non te lo chiederemo più finché non pianifichi un nuovo volo."
       },
       "stopped": "La classifica non conta più questo volo: {reason}",
       "reason": {

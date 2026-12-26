@@ -1,23 +1,24 @@
 <script lang="ts">
 /**
  * The check the board may ask of a reader before it takes a flight
- * (lib/studio/flight/board/turnstile.ts), on a card of the deck's. The
+ * (lib/studio/flight/board/turnstile.ts), on a card of the deck's: an
+ * invitation to fly with others, which the flight never waits for. The
  * widget draws itself only when it has something to ask; the card round it
- * is there only then, saying what it is for and how to fly on without it.
+ * is there only then, saying what it is for, with one large button to fly on
+ * alone instead. Either way it is not up again until the next take-off
+ * (lib/studio/flight/board/session.ts, `Invitation`).
  *
  * The widget's place is in the page from the start and never taken out of
  * it: it is where the check runs, asked or not. While it does not ask, it is
  * folded to nothing instead, since Turnstile leaves its "Success!" up after
  * the reader has answered, until the next check.
  */
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { _ } from "svelte-i18n";
-import Icon from "../../../Icon.svelte";
 import type { BoardDeck } from "./meteoairBoard";
 
 export let board: BoardDeck;
 
-const { asking, place, skip } = board.check;
+const { asking, place, alone } = board.check;
 /** The widget's place, given to it once it is in the page. */
 const hold = (element: HTMLElement) => place(element);
 </script>
@@ -27,12 +28,14 @@ const hold = (element: HTMLElement) => place(element);
   {#if $asking}
     <h2>{$_("studio.flight.board.check.title")}</h2>
     <p>{$_("studio.flight.board.check.hint")}</p>
-    <button type="button" class="close" tabindex="-1" on:click={skip}
-      title={$_("studio.flight.board.check.skip")} aria-label={$_("studio.flight.board.check.skip")}>
-      <Icon icon={faXmark} />
-    </button>
   {/if}
   <div class="widget" use:hold></div>
+  {#if $asking}
+    <button type="button" class="glass-pill" tabindex="-1" aria-describedby="board-check-once" on:click={alone}>
+      {$_("studio.flight.board.check.alone")}
+    </button>
+    <p class="once" id="board-check-once">{$_("studio.flight.board.check.once")}</p>
+  {/if}
 </section>
 
 <style>
@@ -48,11 +51,12 @@ const hold = (element: HTMLElement) => place(element);
     font: 13px/1.35 var(--mc-font);
     pointer-events: none;
   }
-  .board-check.asking { padding: 14px 16px 16px; }
-  /* Flown by touch, the sticks have the bottom: under the top rows of readouts instead. */
+  .board-check.asking { padding: 14px 16px 12px; }
+  /* Flown by touch, the sticks have the bottom: under the top rows of readouts instead, or as far up as a low screen
+     needs for the whole card to be on it. */
   :global(.flight-deck.touch) .board-check {
     position: absolute;
-    top: calc(var(--deck-top) + 96px);
+    top: clamp(var(--deck-top), calc(100cqh - 276px), calc(var(--deck-top) + 96px));
     left: 50%;
     width: min(332px, calc(100% - 32px));
     transform: translateX(-50%);
@@ -60,7 +64,7 @@ const hold = (element: HTMLElement) => place(element);
   /* The deck lets presses through what is on it to the view (FlightDeck.svelte); not on this card while it asks. */
   .board-check.asking { pointer-events: auto; }
   h2 {
-    margin: 0 32px 4px 0;
+    margin: 0 0 4px;
     font: var(--mc-type-heading);
   }
   p {
@@ -77,25 +81,35 @@ const hold = (element: HTMLElement) => place(element);
     min-height: 65px;
     overflow: visible;
   }
-  .close {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
+  button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 12px;
+    padding: 6px 16px;
     border: 0;
-    border-radius: var(--mc-radius-pill);
-    background: transparent;
-    color: var(--mc-text-2);
-    font-size: 14px;
+    background: var(--mc-accent);
+    color: #fff;
+    font: 650 15px/1.2 var(--mc-font);
     cursor: pointer;
   }
-  .close:hover,
-  .close:focus-visible {
-    color: var(--mc-text);
-    background: var(--mc-tint-hover);
+  button:hover { background: var(--mc-accent-strong); }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .once {
+    margin: 7px 0 0;
+    font-size: 11.5px;
+    text-align: center;
+  }
+  /* A phone on its side under a browser's bars: wider and closer set, for all of it to be on the screen. */
+  @container mc-frame (max-height: 380px) {
+    .board-check.asking { padding: 10px 14px 8px; }
+    :global(.flight-deck.touch) .board-check {
+      top: clamp(var(--deck-top), calc(100cqh - 246px), calc(var(--deck-top) + 96px));
+      /* Between the thrust and the stick, which stay in reach. */
+      width: clamp(300px, calc(100% - 310px), 430px);
+    }
+    p { margin-bottom: 8px; }
+    button { margin-top: 8px; }
+    .once { margin: 5px 0 0; }
   }
 </style>

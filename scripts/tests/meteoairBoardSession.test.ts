@@ -18,7 +18,7 @@ const FLIGHT = "0123456789abcdef01234567";
 type Reply = { status: number; body?: unknown; retryAfter?: string } | "network";
 interface Sent { method: string; path: string; body: Record<string, unknown> | null; auth: string | null; keepalive: boolean }
 
-function harness(script: Record<string, Reply[]> = {}, stored: string | null = null) {
+function harness(script: Record<string, Reply[]> = {}, stored: string | null = null, token?: (mayAsk: boolean) => Promise<string>) {
   let now = 0;
   let order = 0;
   const timers: Array<{ at: number; order: number; run: () => void; id: number }> = [];
@@ -27,6 +27,9 @@ function harness(script: Record<string, Reply[]> = {}, stored: string | null = n
   const kept = new Map<string, string>();
   if (stored) kept.set(PILOT_KEY, stored);
   let tokens = 0;
+  /** For each token asked for, whether the reader might be asked something for it. */
+  const mayAsk: boolean[] = [];
+  const invitation = { open: true };
   const defaults: Record<string, Reply> = {
     "POST /pilots": { status: 201, body: { pilot: PILOT, callsign: "D-ABCD" } },
     "POST /flights": { status: 201, body: { flight: FLIGHT, started_at: "x", callsign: "D-ABCD", limits: { batch_interval_s: 5, max_samples: 64, max_bytes: 8192, max_feats: 8, flight_s: 3600, max_refused: 60 } } },
@@ -55,7 +58,14 @@ function harness(script: Record<string, Reply[]> = {}, stored: string | null = n
     base: "/v3/air",
     socketUrl: "ws://test/v3/air/board",
     fetch,
-    tokens: { token: async () => `token-${++tokens}`, dispose: () => undefined },
+    tokens: {
+      token: async (may) => {
+        mayAsk.push(may);
+        return token ? token(may) : `token-${++tokens}`;
+      },
+      dispose: () => undefined,
+    },
+    invitation,
     storage: {
       getItem: (key: string) => kept.get(key) ?? null,
       setItem: (key: string, value: string) => { kept.set(key, value); },
@@ -98,7 +108,7 @@ function harness(script: Record<string, Reply[]> = {}, stored: string | null = n
     }
   };
   const posts = (path: RegExp) => sent.filter((one) => one.method === "POST" && path.test(one.path));
-  return { session, sent, kept, posts, fly, advance, frame, view: () => get(session.view), tokenCount: () => tokens, flownNow: () => flown };
+  return { session, sent, kept, posts, fly, advance, frame, mayAsk, invitation, view: () => get(session.view), tokenCount: () => tokens, flownNow: () => flown };
 }
 
 test("a first flight makes the browser a pilot, starts a flight, and sends a sample a second of flight in batches ten seconds apart", async () => {
@@ -211,6 +221,41 @@ test("a crash ends the board's flight with no landing, and the cockpit's next fl
   assert.ok((end.body!.samples as unknown[]).length >= 2);
   await board.fly(1, { flight: 2 });
   assert.equal(board.posts(/^\/flights$/).length, 2);
+});
+
+test("the reader may be asked as a take-off first goes on the board, for the pilot and its flight, and never after", async () => {
+  const board = harness();
+  await board.fly(2);
+  assert.deepEqual(board.mayAsk, [true, true]);
+  // Starting again, and the next storm: on the board all the same, where nothing has to be asked.
+  await board.fly(2, { flight: 2 });
+  await board.fly(2, { flight: 3 });
+  assert.deepEqual(board.mayAsk, [true, true, false, false]);
+  assert.equal(board.posts(/^\/flights$/).length, 3);
+});
+
+test("a check left unanswered is not put to the reader again at the next storm", async () => {
+  const board = harness({}, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }), () => Promise.reject(new Error("turnstile timeout")));
+  await board.fly(2);
+  assert.equal(board.view().phase, "unavailable");
+  await board.fly(2, { flight: 2 });
+  assert.deepEqual(board.mayAsk, [true, false]);
+  assert.equal(board.posts(/^\/flights$/).length, 0);
+});
+
+test("the next storm while the check is still up is flown without it", async () => {
+  const board = harness({}, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }), () => new Promise(() => undefined));
+  await board.fly(2);
+  await board.fly(2, { flight: 2 });
+  assert.deepEqual(board.mayAsk, [true, false]);
+});
+
+test("a flight that leaves the board for a past sky is not asked about on its way back", async () => {
+  const board = harness({}, JSON.stringify({ pilot: PILOT, callsign: "OE-KXR" }), () => new Promise(() => undefined));
+  await board.fly(1);
+  assert.equal(board.invitation.open, true);
+  board.session.leave();
+  assert.equal(board.invitation.open, false);
 });
 
 test("a bubble put up ends the board's flight where it was, and the board has no more of it until the cockpit's next", async () => {

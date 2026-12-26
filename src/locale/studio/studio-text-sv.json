@@ -478,9 +478,10 @@
       "unranked": "Inte bland dagens hundra bästa än.",
       "unavailable": "Ingen topplista för den här flygningen: bara cockpitens poäng",
       "check": {
-        "title": "Innan flygningen räknas",
+        "title": "Gå med i flerspelarläget",
         "hint": "Bekräfta att du är människa för att få med flygningen på dagens topplista. Hoppar du över det räknar bara cockpiten poängen.",
-        "skip": "Hoppa över kontrollen"
+        "alone": "Flyg vidare på egen hand",
+        "once": "Vi frågar inte igen förrän du planerar en ny flygning."
       },
       "stopped": "Topplistan slutade räkna den här flygningen: {reason}",
       "reason": {

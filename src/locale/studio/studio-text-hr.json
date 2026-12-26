@@ -478,9 +478,10 @@
       "unranked": "Još nije među današnjih prvih sto.",
       "unavailable": "Nema ljestvice za ovaj let: vrijede samo bodovi u kabini",
       "check": {
-        "title": "Prije nego što se ovaj let računa",
+        "title": "Pridruži se igri s više igrača",
         "hint": "Potvrdi da si čovjek kako bi ovaj let ušao na današnju ljestvicu. Ako preskočiš, bodove broji samo kabina.",
-        "skip": "Preskoči provjeru"
+        "alone": "Nastavi solo let",
+        "once": "Ponovno ćemo pitati tek kad isplaniraš novi let."
       },
       "stopped": "Ljestvica je prestala brojiti ovaj let: {reason}",
       "reason": {

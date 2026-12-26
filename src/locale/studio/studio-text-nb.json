@@ -478,9 +478,10 @@
       "unranked": "Ikke blant dagens hundre beste ennå.",
       "unavailable": "Ingen tavle for denne flyturen: bare poengene i cockpiten",
       "check": {
-        "title": "Før denne flyturen teller",
+        "title": "Bli med i flerspiller",
         "hint": "Bekreft at du er et menneske for å få flyturen på dagens tavle. Hopper du over, teller bare cockpiten poengene.",
-        "skip": "Hopp over sjekken"
+        "alone": "Fly videre alene",
+        "once": "Vi spør ikke igjen før du planlegger en ny flytur."
       },
       "stopped": "Tavla sluttet å telle denne flyturen: {reason}",
       "reason": {

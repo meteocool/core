@@ -478,9 +478,10 @@
       "unranked": "Dar nėra šiandienos šimtuke.",
       "unavailable": "Šis skrydis be lentelės: taškus skaičiuoja tik kabina",
       "check": {
-        "title": "Kad šis skrydis būtų įskaitytas",
+        "title": "Skrisk su kitais",
         "hint": "Patvirtink, kad esi žmogus, ir šis skrydis pateks į šiandienos lentelę. Praleidus taškus skaičiuos tik kabina.",
-        "skip": "Praleisti patikrą"
+        "alone": "Toliau skristi be kitų",
+        "once": "Vėl klausime tik tada, kai planuosi naują skrydį."
       },
       "stopped": "Lentelė nebeskaičiuoja šio skrydžio: {reason}",
       "reason": {

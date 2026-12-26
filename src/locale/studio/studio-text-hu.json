@@ -478,9 +478,10 @@
       "unranked": "Még nincs a mai első százban.",
       "unavailable": "Ehhez a repüléshez nincs ranglista: csak a pilótafülke pontszáma",
       "check": {
-        "title": "Mielőtt ez a repülés beszámít",
+        "title": "Csatlakozz a többjátékos módhoz",
         "hint": "Igazold, hogy ember vagy, és a repülés felkerül a mai ranglistára. Ha kihagyod, csak a pilótafülke számolja a pontokat.",
-        "skip": "Ellenőrzés kihagyása"
+        "alone": "Repülés folytatása egyedül",
+        "once": "Legközelebb csak új repülés tervezésekor kérdezzük meg."
       },
       "stopped": "A ranglista már nem számolja ezt a repülést: {reason}",
       "reason": {

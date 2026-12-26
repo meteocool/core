@@ -478,9 +478,10 @@
       "unranked": "Ei vielä päivän sadan parhaan joukossa.",
       "unavailable": "Ei tulostaulua tälle lennolle: vain ohjaamon pisteet",
       "check": {
-        "title": "Ennen kuin tämä lento lasketaan",
+        "title": "Liity moninpeliin",
         "hint": "Vahvista olevasi ihminen, niin lento pääsee päivän tulostaululle. Jos ohitat tämän, vain ohjaamo laskee pisteet.",
-        "skip": "Ohita tarkistus"
+        "alone": "Jatka lentoa yksin",
+        "once": "Kysymme uudelleen vasta, kun suunnittelet uuden lennon."
       },
       "stopped": "Tulostaulu lakkasi laskemasta tätä lentoa: {reason}",
       "reason": {

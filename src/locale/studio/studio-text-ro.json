@@ -478,9 +478,10 @@
       "unranked": "Încă nu este în primii o sută de azi.",
       "unavailable": "Fără clasament pentru acest zbor: doar scorul din cabină",
       "check": {
-        "title": "Înainte ca zborul să conteze",
+        "title": "Intră în multiplayer",
         "hint": "Confirmă că ești om ca acest zbor să intre în clasamentul de azi. Dacă sari peste, scorul se ține doar în cabină.",
-        "skip": "Sari peste verificare"
+        "alone": "Continuă zborul solo",
+        "once": "Te întrebăm din nou abia când planifici un zbor nou."
       },
       "stopped": "Clasamentul nu mai numără acest zbor: {reason}",
       "reason": {

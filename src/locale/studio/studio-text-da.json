@@ -478,9 +478,10 @@
       "unranked": "Ikke i dagens top 100 endnu.",
       "unavailable": "Ingen rangliste for denne flyvning: kun cockpittets point",
       "check": {
-        "title": "Før denne flyvning tæller",
+        "title": "Deltag i multiplayer",
         "hint": "Bekræft, at du er et menneske, for at få flyvningen på dagens rangliste. Springer du over, er det kun cockpittet, der tæller point.",
-        "skip": "Spring over"
+        "alone": "Flyv videre alene",
+        "once": "Vi spørger først igen, når du planlægger en ny flyvning."
       },
       "stopped": "Ranglisten er holdt op med at tælle denne flyvning: {reason}",
       "reason": {

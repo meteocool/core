@@ -6,7 +6,9 @@
  * one is asked for just before each request that needs it.
  *
  * The widget is drawn where the deck gives it a place (BoardCheck.svelte),
- * and says when it is asking, so that the deck can put a card round it.
+ * and says when it is asking, so that the deck can put a card round it. A
+ * token asked for quietly never gets that far: where the widget would have
+ * to ask, there is no token.
  */
 import { writable } from "svelte/store";
 import type { Readable } from "svelte/store";
@@ -52,18 +54,17 @@ function loadScript(): Promise<TurnstileApi> {
 
 /** One widget for the page: `token()` a fresh token, `dispose()` the widget gone. */
 export interface TokenSource {
-  token(): Promise<string>;
+  /** `mayAsk`: whether the reader may be asked something for it; else it is had without, or not at all. */
+  token(mayAsk: boolean): Promise<string>;
   dispose(): void;
 }
 
-/** Turnstile's widget as the deck sees it: where it is drawn, whether it is asking, and a way out of being asked. */
+/** Turnstile's widget as the deck sees it: where it is drawn, and whether it is asking. */
 export interface TurnstileSource extends TokenSource {
   /** Whether the widget has something up for the reader to answer. */
   asking: Readable<boolean>;
   /** Where the widget draws itself. Tokens wait for it. */
   place(element: HTMLElement): void;
-  /** The reader would rather not answer: the token waited for is given up. */
-  skip(): void;
 }
 
 export function turnstileTokens(sitekey: string): TurnstileSource {
@@ -74,6 +75,8 @@ export function turnstileTokens(sitekey: string): TurnstileSource {
   const place = new Promise<void>((resolve) => { placed = resolve; });
   const asking = writable(false);
   let waiting: { resolve: (token: string) => void; reject: (error: Error) => void } | null = null;
+  /** Whether the reader may be asked for the token waited for. */
+  let loud = false;
   let disposed = false;
 
   const settle = (outcome: { token: string } | { error: string }) => {
@@ -101,7 +104,14 @@ export function turnstileTokens(sitekey: string): TurnstileSource {
         // The deck is dark whatever the reader's system is.
         theme: "dark",
         size: "flexible",
-        "before-interactive-callback": () => asking.set(true),
+        "before-interactive-callback": () => {
+          if (loud) {
+            asking.set(true);
+            return;
+          }
+          settle({ error: "would have to ask" });
+          if (api && widget !== null) api.reset(widget);
+        },
         "after-interactive-callback": () => asking.set(false),
         "refresh-expired": "manual",
         callback: (token: string) => settle({ token }),
@@ -125,13 +135,10 @@ export function turnstileTokens(sitekey: string): TurnstileSource {
       host = element;
       placed();
     },
-    skip() {
-      settle({ error: "skipped" });
-      if (api && widget !== null) api.reset(widget);
-    },
-    async token() {
+    async token(mayAsk) {
       const { api: turnstile, widget: id } = await ready();
       settle({ error: "superseded" });
+      loud = mayAsk;
       return new Promise<string>((resolve, reject) => {
         const timer = setTimeout(() => settle({ error: "turnstile took too long" }), TOKEN_MOST_MS);
         waiting = {

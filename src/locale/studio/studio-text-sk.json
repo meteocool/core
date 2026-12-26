@@ -478,9 +478,10 @@
       "unranked": "Zatiaľ mimo dnešnej najlepšej stovky.",
       "unavailable": "Pre tento let nie je rebríček: skóre len v kokpite",
       "check": {
-        "title": "Než sa let začne počítať",
+        "title": "Pripoj sa k multiplayeru",
         "hint": "Potvrď, že si človek, a tento let sa dostane do dnešného rebríčka. Ak to preskočíš, skóre bude počítať iba kokpit.",
-        "skip": "Preskočiť kontrolu"
+        "alone": "Pokračovať v sólo lete",
+        "once": "Znova sa spýtame, až keď naplánuješ nový let."
       },
       "stopped": "Rebríček prestal tento let počítať: {reason}",
       "reason": {

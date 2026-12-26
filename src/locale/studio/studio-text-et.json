@@ -478,9 +478,10 @@
       "unranked": "Pole veel tänases esisajas.",
       "unavailable": "Sellel lennul pole edetabelit: ainult kokpiti punktid",
       "check": {
-        "title": "Enne kui see lend arvesse läheb",
+        "title": "Liitu mitmikmänguga",
         "hint": "Kinnita, et oled inimene, et see lend jõuaks tänasesse edetabelisse. Kui jätad vahele, loeb punkte ainult kokpit.",
-        "skip": "Jäta kontroll vahele"
+        "alone": "Jätka lendu üksi",
+        "once": "Küsime uuesti alles siis, kui plaanid uue lennu."
       },
       "stopped": "Edetabel lõpetas selle lennu arvestamise: {reason}",
       "reason": {

@@ -478,9 +478,10 @@
       "unranked": "Heute noch nicht unter den besten hundert.",
       "unavailable": "Keine Rangliste für diesen Flug: Nur das Cockpit zählt die Punkte",
       "check": {
-        "title": "Bevor dieser Flug zählt",
+        "title": "Multiplayer beitreten",
         "hint": "Bestätige, dass du ein Mensch bist, um diesen Flug in die heutige Rangliste zu bringen. Überspringst du das, zählt nur das Cockpit die Punkte.",
-        "skip": "Prüfung überspringen"
+        "alone": "Allein weiterfliegen",
+        "once": "Wir fragen erst wieder, wenn du einen neuen Flug planst."
       },
       "stopped": "Die Rangliste zählt diesen Flug nicht mehr: {reason}",
       "reason": {

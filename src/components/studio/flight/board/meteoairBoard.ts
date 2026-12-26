@@ -24,6 +24,7 @@ import { v3APIBaseUrl } from "../../../../urls";
 import type { Pilot } from "../../../../lib/studio/flight/pilot";
 import type { Feat } from "../../../../lib/studio/flight/score";
 import { BoardSession } from "../../../../lib/studio/flight/board/session";
+import type { Invitation } from "../../../../lib/studio/flight/board/session";
 import { frameOf } from "../../../../lib/studio/flight/board/frame";
 import { socketUrl } from "../../../../lib/studio/flight/board/socketPlan";
 import { turnstileTokens } from "../../../../lib/studio/flight/board/turnstile";
@@ -58,8 +59,8 @@ export interface BoardDeck {
   Readout: Component<{ board: BoardDeck }>;
   Note: Component<{ board: BoardDeck }>;
   Card: Component<{ board: BoardDeck }>;
-  /** The check the board may ask of the reader: whether it is asking, where it is drawn, and the way out. */
-  check: Pick<TurnstileSource, "asking" | "place" | "skip">;
+  /** The check the board may ask of the reader: whether it is asking, where it is drawn, and the way out, off the board and alone. */
+  check: Pick<TurnstileSource, "asking" | "place"> & { alone: () => void };
   Check: Component<{ board: BoardDeck }>;
   /** The other aircraft of the airspace: what is heard of them and what was drawn, and the callsigns over the near ones. */
   traffic: TrafficShared;
@@ -88,8 +89,12 @@ function storage(): Storage | null {
   }
 }
 
-/** Put `pilot`'s flight on the board whose widget is `sitekey`. */
-export function joinBoard(pilot: Pilot, sitekey: string): BoardDeck {
+/**
+ * Put `pilot`'s flight on the board whose widget is `sitekey`, asking the
+ * reader no more than `invitation` allows; `alone` where they would rather
+ * fly on without it.
+ */
+export function joinBoard(pilot: Pilot, sitekey: string, invitation: Invitation, alone: () => void): BoardDeck {
   const base = `${v3APIBaseUrl}/air`;
   const tokens = turnstileTokens(sitekey);
   const session = new BoardSession({
@@ -97,6 +102,7 @@ export function joinBoard(pilot: Pilot, sitekey: string): BoardDeck {
     socketUrl: socketUrl(base, window.location),
     fetch: (input, init) => window.fetch(input, init),
     tokens,
+    invitation,
     storage: storage(),
     WebSocket: typeof window.WebSocket === "function" ? window.WebSocket : null,
     now: () => performance.now(),
@@ -194,7 +200,7 @@ export function joinBoard(pilot: Pilot, sitekey: string): BoardDeck {
     Readout: BoardReadout,
     Note: BoardNote,
     Card: BoardCard,
-    check: tokens,
+    check: { asking: tokens.asking, place: tokens.place, alone },
     Check: BoardCheck,
     traffic,
     Labels: TrafficLabels,

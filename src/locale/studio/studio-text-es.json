@@ -478,9 +478,10 @@
       "unranked": "Aún fuera de los cien primeros de hoy.",
       "unavailable": "Este vuelo no entra en la clasificación: solo cuenta la puntuación de la cabina",
       "check": {
-        "title": "Antes de que este vuelo cuente",
+        "title": "Únete al multijugador",
         "hint": "Confirma que eres humano para que este vuelo entre en la clasificación de hoy. Si lo omites, solo la cabina llevará la puntuación.",
-        "skip": "Omitir la comprobación"
+        "alone": "Seguir volando en solitario",
+        "once": "No volveremos a preguntarte hasta que planifiques otro vuelo."
       },
       "stopped": "La clasificación dejó de contar este vuelo: {reason}",
       "reason": {
