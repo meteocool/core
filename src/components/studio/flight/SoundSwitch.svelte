@@ -75,4 +75,9 @@ function press(): void {
   @media (pointer: coarse) {
     .chip { height: 40px; padding: 0 16px; }
   }
+  /* The same in the plan's head, on a phone: upright, the words would meet the raindrop beside them; on its side, the way off is beside them. */
+  @container mc-frame (max-width: 400px) or (max-height: 560px) {
+    .chip { width: 40px; padding: 0; justify-content: center; }
+    .chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
 </style>

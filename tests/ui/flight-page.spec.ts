@@ -320,6 +320,36 @@ test("on a phone held sideways, the page is a phone's: one that scrolls, the map
   await expect.poll(() => page.evaluate(() => document.getElementById("map")?.parentElement === document.body)).toBe(true);
 });
 
+test.describe("on a phone held sideways", () => {
+  test.use({ viewport: { width: 734, height: 343 }, isMobile: true, hasTouch: true });
+
+  test("each of the plan's fields is there to be pressed, none of it under the next one", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
+    test.setTimeout(240_000);
+    await noGeocoder(page);
+    await emptyAircraft(page);
+    await page.goto(`/meteoair.html?${VIEW}`);
+    await board(page).tap();
+    const plan = page.getByRole("region", { name: "Flight plan" });
+    await expect(plan).toBeVisible({ timeout: 120_000 });
+    // The history has a storm to offer: its button goes under the days, which makes the field two rows.
+    await page.evaluate(`import("/src/lib/studio/flight/stormOfHistory.ts").then(({ historyStorm }) => (
+      historyStorm.set({ lon: 9.5, lat: 50.5, at: Math.floor(Date.now() / 1000) - 86400 })
+    ))`);
+    const storm = plan.getByRole("button", { name: "Recorded storm" });
+    await expect(storm).toBeVisible();
+    // Pressed for trial: brought into view, and nothing over it.
+    const takeOff = plan.getByRole("button", { name: "Take off" });
+    for (const control of [storm, plan.getByLabel("When"), plan.getByLabel("Multiplayer"), plan.getByLabel("Level"), takeOff]) {
+      await control.tap({ trial: true, timeout: 10_000 });
+    }
+    // What a taller screen has at the plan's foot is in its head, which leaves the plan the rest; the ✕ is the one way back.
+    await expect(plan.locator("header").getByRole("button", { name: "Take off" })).toHaveCount(1);
+    await expect(plan.locator("footer")).toHaveCount(0);
+    await expect(plan.getByRole("button", { name: "Back to meteocool" })).toHaveCount(1);
+  });
+});
+
 test.describe("on a phone, the map set into the page", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 

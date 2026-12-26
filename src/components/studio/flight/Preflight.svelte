@@ -265,6 +265,25 @@ function named(system: StormSystem): string {
   return system.strikes ? `${name} · ⚡ ${system.strikes}` : name;
 }
 
+/** A slider pressed by a finger that goes on to scroll the plan: back to what it was before the press moved it. */
+function scrolledOver(slider: HTMLInputElement) {
+  let was = slider.value;
+  const press = () => { was = slider.value; };
+  const cancel = () => {
+    if (slider.value === was) return;
+    slider.value = was;
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  slider.addEventListener("pointerdown", press, true);
+  slider.addEventListener("pointercancel", cancel);
+  return {
+    destroy() {
+      slider.removeEventListener("pointerdown", press, true);
+      slider.removeEventListener("pointercancel", cancel);
+    },
+  };
+}
+
 function setTarget(event: Event): void {
   const system = systems[Number((event.currentTarget as HTMLSelectElement).value)];
   if (!system) return;
@@ -359,6 +378,8 @@ let chartElement: HTMLDivElement | null = null;
 let width = 0;
 let height = 0;
 $: phone = width > 0 && (width <= 480 || height <= 560);
+/** A phone on its side, as the styles have it below: no foot under the plan, what is in it goes into the head. */
+$: low = width >= 560 && height > 0 && height <= 560;
 let full = false;
 let fullElement: HTMLDivElement | null = null;
 async function openChart(): Promise<void> {
@@ -378,6 +399,8 @@ async function closeChart(): Promise<void> {
   viewed = false;
 }
 $: if (!phone && full) void closeChart();
+/* Opened to be looked at closely, the plan on it is the reader's: a list that comes in then does not put another storm on it. */
+$: if (full && plan.target) touched = true;
 /** Whether the reader has moved or zoomed the chart: the plan's own framing leaves it where they put it from then on. */
 let viewed = false;
 let chart: OlMap | null = null;
@@ -444,18 +467,21 @@ function frame(): void {
   const points = [fromLonLat([plan.lon, plan.lat])];
   if (plan.target) points.push(fromLonLat([plan.target.lon, plan.target.lat]));
   else points.push(fromLonLat(destination(plan.lon, plan.lat, plan.heading, 120_000)));
+  // Room for the marks and what is written by them, less of it in a small chart, and at its foot for the line over it.
+  const [across, down] = chart?.getSize() ?? [400, 400];
+  const [x, y] = [Math.min(70, across * 0.2), Math.min(70, down * 0.24)];
   // Full screen, clear of the controls over its foot and the button over its top.
-  view.fit(boundingExtent(points), { padding: full ? [80, 50, 150, 50] : [70, 70, 70, 70], maxZoom: 9 });
+  view.fit(boundingExtent(points), { padding: full ? [80, 50, 150, 50] : [y, x, Math.max(y, 36), x], maxZoom: 9 });
 }
 
 const SPARK = new Style({
   image: new CircleStyle({ radius: 2.6, fill: new Fill({ color: YELLOW }), stroke: new Stroke({ color: "rgba(20, 20, 20, 0.85)", width: 1 }) }),
 });
 
-/** A heavy system's mark: a ring round its towers, with its strongest echo and its strikes beside it. */
-const heavyMark = (system: StormSystem) => new Style({
+/** A heavy system's mark: a ring round its towers, with its strongest echo and its strikes beside it where that is `written`. */
+const heavyMark = (system: StormSystem, written: boolean) => new Style({
   image: new CircleStyle({ radius: 14, stroke: new Stroke({ color: "#ffffff", width: 2 }), fill: new Fill({ color: "rgba(255, 69, 58, 0.18)" }) }),
-  text: new Text({
+  text: !written ? undefined : new Text({
     text: `${Math.round(system.peakDbz)} dBZ${system.strikes ? `  ⚡ ${system.strikes}` : ""}`,
     font: "600 12px system-ui, sans-serif", offsetY: -24,
     fill: new Fill({ color: "#ffffff" }), stroke: new Stroke({ color: "rgba(0, 0, 0, 0.8)", width: 3 }),
@@ -477,9 +503,14 @@ function drawStorms(): void {
   heavyMarks.clear();
   heavyMarks.addFeatures(systems.slice(0, OFFERED).filter(isHeavy).map((system) => {
     const feature = new Feature(new Point(fromLonLat([system.lon, system.lat])));
-    feature.setStyle(heavyMark(system));
+    // A phone's look at the chart has no room for it: the line at its foot says it of the storm flown at.
+    feature.setStyle(heavyMark(system, !phone || full));
     return feature;
   }));
+}
+$: redraw(phone, full);
+function redraw(..._sizes: boolean[]): void {
+  if (chart) drawStorms();
 }
 
 onDestroy(claimMenuMusic());
@@ -523,6 +554,8 @@ onMount(() => {
     change(startedAt(plan, lon, lat, systems.slice(0, OFFERED)));
   });
   frame();
+  // Another size, as when the phone is turned: framed for it, unless the reader has moved it.
+  chart.on("change:size", () => { if (!viewed) frame(); });
   // Up from the black it was come to through (lib/curtain.ts).
   lift();
 });
@@ -558,7 +591,7 @@ function keydown(event: KeyboardEvent): void {
 
 <svelte:window on:keydown|capture={keydown} />
 
-<section class="preflight" aria-label={$_("studio.flight.plan.title")} bind:clientWidth={width} bind:clientHeight={height}>
+<section class="preflight" class:low class:footless={low && !again} aria-label={$_("studio.flight.plan.title")} bind:clientWidth={width} bind:clientHeight={height}>
   <video class="sky" src={still ? undefined : `${SKY}.mp4`} poster={`${SKY}.jpg`} autoplay muted loop playsinline
     disablepictureinpicture aria-hidden="true" tabindex="-1"></video>
   <header>
@@ -566,7 +599,12 @@ function keydown(event: KeyboardEvent): void {
     <p class="brand"><img src={logo} alt="" /><span><b>meteoair</b> <small>by meteocool.com</small></span></p>
     <div class="head-tools">
       <SoundSwitch look="chip" />
-      <CloseDisc on:click={oncancel} />
+      {#if low}
+        {@render shareChip()}
+        {@render goChip()}
+      {/if}
+      <!-- On a phone the one way back: the foot has no room for a second. -->
+      <CloseDisc label={phone && onback ? $_("studio.flight.plan.back") : null} on:click={oncancel} />
     </div>
   </header>
 
@@ -588,7 +626,7 @@ function keydown(event: KeyboardEvent): void {
         <div class="field when glass glass-tray">
           <label for="preflight-when">{$_("studio.flight.plan.when")}</label>
           <div class="when-pick">
-            <select id="preflight-when" value={whenValue} on:change={setDay}>
+            <select id="preflight-when" class:dated={whenAt !== null} value={whenValue} on:change={setDay}>
               <option value="now">{$_("studio.flight.plan.when_now")}</option>
               {#each dayOptions as day (day)}
                 <option value={String(day)}>{dayName(day)}</option>
@@ -655,7 +693,7 @@ function keydown(event: KeyboardEvent): void {
       <div class="field glass glass-tray">
         <label for="preflight-level">{$_("studio.flight.plan.level")}</label>
         <div class="slider">
-          <input id="preflight-level" type="range" min={Math.round((aircraft.levels[0] * FEET) / 100)}
+          <input id="preflight-level" type="range" use:scrolledOver min={Math.round((aircraft.levels[0] * FEET) / 100)}
             max={Math.round((aircraft.levels[1] * FEET) / 100)} step={levelStep} value={level}
             on:input={(event) => change(levelled(plan, (Number(event.currentTarget.value) * 100) / FEET))} />
           <output for="preflight-level">
@@ -678,7 +716,7 @@ function keydown(event: KeyboardEvent): void {
         <div class="slider">
           <!-- Indicated knots, as a crew sets it, which a new level keeps; only the speeds the level allows:
                never one that stalls the wing or tears the surfaces off it. -->
-          <input id="preflight-speed" type="range" min={Math.round(speeds[0])} max={Math.round(speeds[1])} step={byMach ? 5 : 1} value={knots}
+          <input id="preflight-speed" type="range" use:scrolledOver min={Math.round(speeds[0])} max={Math.round(speeds[1])} step={byMach ? 5 : 1} value={knots}
             on:input={(event) => change(atKnots(plan, Number(event.currentTarget.value)))} />
           <output for="preflight-speed">
             <b>{words.speed(knots / KNOTS)}</b>
@@ -735,7 +773,7 @@ function keydown(event: KeyboardEvent): void {
     <div class="field glass glass-tray" class:auto={!manual}>
       <label for={id}>{$_("studio.flight.plan.heading")}</label>
       <div class="slider">
-        <input {id} type="range" min="0" max="359" step="1" value={Math.round(plan.heading) % 360} disabled={!manual}
+        <input {id} type="range" use:scrolledOver min="0" max="359" step="1" value={Math.round(plan.heading) % 360} disabled={!manual}
           title={manual ? undefined : $_("studio.flight.plan.heading_auto")}
           on:input={(event) => change(headed(plan, Number(event.currentTarget.value)))} />
         <output for={id}>{String(Math.round(plan.heading) % 360).padStart(3, "0")}°</output>
@@ -767,18 +805,10 @@ function keydown(event: KeyboardEvent): void {
     </div>
   {/if}
 
-  <footer>
-    {#if again}
-      <!-- The plan is a flight flown before, from the map of the flight's own page: said, with the way to a new one. -->
-      <p class="again" role="status">
-        <Icon icon={faRotateLeft} />
-        <span>{$_("studio.flight.plan.again")}</span>
-        <button type="button" on:click={fresh}>{$_("studio.flight.plan.again_fresh")}</button>
-      </p>
-    {/if}
+  {#snippet shareChip()}
     {#if $shareAvailable}
       <!-- A link that takes off from this plan, over the weather of whenever it is opened; in a past window, over that window's step. -->
-      <button type="button" class="chip glass glass-pill"
+      <button type="button" class="chip glass glass-pill share"
         title={$_($archiveStep === null ? "studio.flight.share.plan_title" : "studio.flight.share.plan_title_past")}
         on:click={(event) => sendLink(
           {
@@ -789,17 +819,12 @@ function keydown(event: KeyboardEvent): void {
           },
           event.currentTarget, { note: $_($archiveStep === null ? "studio.flight.share.note" : "studio.flight.share.note_past") },
         )}>
-        <Icon icon={shareIcon()} /> {$_("studio.flight.share.plan")}
+        <Icon icon={shareIcon()} /> <span>{$_("studio.flight.share.plan")}</span>
       </button>
     {/if}
-    {#if onback}
-      <!-- meteocool's own way home, as on the flight's page (components/meteoair/Landing.svelte). -->
-      <button type="button" class="chip home" on:click={onback}>
-        <Icon icon={faArrowLeft} /><img src={logo} alt="" />{$_("studio.flight.plan.back")}
-      </button>
-    {:else}
-      <button type="button" class="chip glass glass-pill" on:click={oncancel}>{$_("studio.flight.plan.cancel")}</button>
-    {/if}
+  {/snippet}
+
+  {#snippet goChip()}
     <!-- What the flight needs, where it is loading already (a flight asked for again): along the button's foot until it is in. -->
     <button type="button" class="chip go" on:click={takeOff}
       title={$flightLoad.state === "loading" ? $_("studio.flight.page.loading_title", { values: { percent: loadPercent } }) : undefined}>
@@ -808,7 +833,34 @@ function keydown(event: KeyboardEvent): void {
         <span class="load" style:width={`${loadPercent}%`} aria-hidden="true"></span>
       {/if}
     </button>
+  {/snippet}
+
+  {#if again || !low}
+  <footer>
+    {#if again}
+      <!-- The plan is a flight flown before, from the map of the flight's own page: said, with the way to a new one. -->
+      <p class="again" role="status">
+        <Icon icon={faRotateLeft} />
+        <span>{$_("studio.flight.plan.again")}</span>
+        <button type="button" on:click={fresh}>{$_("studio.flight.plan.again_fresh")}</button>
+      </p>
+    {/if}
+    {#if !low}
+      {@render shareChip()}
+      {#if phone}
+        <!-- The ✕ is the way back there. -->
+      {:else if onback}
+        <!-- meteocool's own way home, as on the flight's page (components/meteoair/Landing.svelte). -->
+        <button type="button" class="chip home" on:click={onback}>
+          <Icon icon={faArrowLeft} /><img src={logo} alt="" />{$_("studio.flight.plan.back")}
+        </button>
+      {:else}
+        <button type="button" class="chip glass glass-pill" on:click={oncancel}>{$_("studio.flight.plan.cancel")}</button>
+      {/if}
+      {@render goChip()}
+    {/if}
   </footer>
+  {/if}
 </section>
 
 <style>
@@ -821,11 +873,11 @@ function keydown(event: KeyboardEvent): void {
     grid-template-rows: auto minmax(0, 1fr) auto;
     gap: var(--gap);
     box-sizing: border-box;
-    padding: clamp(10px, 2.4cqh, 28px) clamp(10px, 2.4cqw, 32px);
-    padding-left: max(clamp(10px, 2.4cqw, 32px), calc(var(--mc-safe-left, 0px) + 8px));
-    padding-right: max(clamp(10px, 2.4cqw, 32px), calc(var(--mc-safe-right, 0px) + 8px));
-    padding-top: max(clamp(10px, 2.4cqh, 28px), calc(var(--mc-safe-top, 0px) + 6px));
-    padding-bottom: max(clamp(10px, 2.4cqh, 28px), calc(var(--mc-safe-bottom, 0px) + 8px));
+    --pad-left: max(clamp(10px, 2.4cqw, 32px), calc(var(--mc-safe-left, 0px) + 8px));
+    --pad-right: max(clamp(10px, 2.4cqw, 32px), calc(var(--mc-safe-right, 0px) + 8px));
+    --pad-top: max(clamp(10px, 2.4cqh, 28px), calc(var(--mc-safe-top, 0px) + 6px));
+    --pad-bottom: max(clamp(10px, 2.4cqh, 28px), calc(var(--mc-safe-bottom, 0px) + 8px));
+    padding: var(--pad-top) var(--pad-right) var(--pad-bottom) var(--pad-left);
     overflow: hidden;
     background: #0b1018;
     color: var(--mc-text);
@@ -843,6 +895,12 @@ function keydown(event: KeyboardEvent): void {
     --mc-chrome-tint-hover: rgba(255, 255, 255, 0.2);
     --mc-chrome-tint-active: rgba(255, 255, 255, 0.28);
     --mc-chrome-separator: rgba(255, 255, 255, 0.16);
+    /* The same for what stands on the sky itself, on no pane: the head's buttons. */
+    --mc-tint: var(--mc-chrome-tint);
+    --mc-tint-hover: var(--mc-chrome-tint-hover);
+    --mc-tint-active: var(--mc-chrome-tint-active);
+    --mc-separator: var(--mc-chrome-separator);
+    --mc-drawer-edge: rgba(255, 255, 255, 0.12);
     --mc-chrome-hairline: rgba(255, 255, 255, 0.26);
     --mc-chrome-accent: #0a84ff;
     --mc-chrome-accent-strong: #409cff;
@@ -873,9 +931,10 @@ function keydown(event: KeyboardEvent): void {
     pointer-events: none;
   }
   .preflight { isolation: isolate; }
+  /* The raindrop in the middle, or as near it as what is either side leaves it. */
   header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
     align-items: center;
     gap: 12px;
   }
@@ -902,18 +961,22 @@ function keydown(event: KeyboardEvent): void {
     margin: 0;
     padding: 9px 16px;
     font: 700 16px/1.2 var(--mc-font);
+    white-space: nowrap;
   }
   .title :global(svg) { width: 15px; height: 15px; color: var(--mc-orange); }
   .head-tools { display: flex; align-items: center; gap: 10px; }
+  /* In line with the panes under it: a sheet's disc hangs out of its corner on a phone, and there is no sheet here. */
+  .head-tools :global(button.edge) { margin: 0; }
 
   .panes {
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(330px, 1fr);
     /* The chart's column, its storm under it, beside the aircraft and the
-       fields and as tall as what is left of the screen; the briefing the
+       fields and as tall as what is left of the screen, the aircraft taking
+       up what the fields leave of it; the briefing the
        whole width under them, or, where it would not fit, not at all: the
        plan is not scrolled on a desktop. The credits last. */
-    grid-template-rows: auto minmax(auto, 1fr) auto auto;
+    grid-template-rows: minmax(auto, 1fr) auto auto auto;
     grid-template-areas:
       "chart aircraft"
       "chart fields"
@@ -923,9 +986,13 @@ function keydown(event: KeyboardEvent): void {
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
-    /* Room for the panes' shadows, inside what scrolls. */
-    margin: -6px;
-    padding: 6px;
+    /* Out to the screen's sides, for the panes' shadows not to be cut off beside them. */
+    margin: calc(-1 * var(--gap)) calc(-1 * var(--pad-right)) calc(-1 * var(--gap)) calc(-1 * var(--pad-left));
+    padding: var(--gap) var(--pad-right) var(--gap) var(--pad-left);
+    /* Scrolled, what goes under the head or the foot fades out before it. */
+    --fade: linear-gradient(to bottom, transparent, #000 var(--gap), #000 calc(100% - var(--fade-foot, var(--gap))), transparent);
+    -webkit-mask-image: var(--fade);
+    mask-image: var(--fade);
   }
   .pane { box-sizing: border-box; min-width: 0; }
   h3 {
@@ -943,6 +1010,8 @@ function keydown(event: KeyboardEvent): void {
     gap: calc(var(--gap) * 0.75);
     min-width: 0;
   }
+  /* What gives way where the column is short is the chart: a field squeezed has the next one over its controls. */
+  .chart-col .field { flex: none; }
   .chart {
     flex: 1 1 auto;
     position: relative;
@@ -1025,11 +1094,14 @@ function keydown(event: KeyboardEvent): void {
     padding: 10px;
   }
   .preview {
+    position: relative;
     height: 132px;
     border-radius: calc(var(--mc-radius-tray) - 6px);
     overflow: hidden;
     background: linear-gradient(#2c66b8, #9fc4e8 78%, #d7e6f4);
   }
+  /* Out of the pane's own measure, which it would otherwise grow by its pixels. */
+  .preview :global(canvas) { position: absolute; inset: 0; }
   .choose { display: flex; margin: 0 0 8px; }
   .name { margin: 0; font: 700 15px/1.25 var(--mc-font); }
   .name span { display: block; font-weight: 600; color: var(--mc-text-2, inherit); }
@@ -1065,7 +1137,12 @@ function keydown(event: KeyboardEvent): void {
     font: 600 12px/1 var(--mc-font);
   }
   .when-pick { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-  .when-pick select { flex: 1 1 120px; }
+  /* First to what room there is, and as wide as its longest words, which are now's: on a day it need not be. */
+  .when-pick select { flex: 100 1 auto; }
+  .when-pick select.dated { flex-basis: 100px; }
+  /* Named beside its first row, where the storm's button has gone under it. */
+  .field.when { --pick-h: var(--mc-pill-h); align-items: start; }
+  .field.when > label { line-height: var(--pick-h); }
   .storm-pick { flex: none; }
   .storm-pick[aria-pressed="true"],
   .storm-pick[aria-pressed="true"]:hover { background: var(--mc-orange); color: #1a1205; }
@@ -1099,7 +1176,8 @@ function keydown(event: KeyboardEvent): void {
     display: grid;
     justify-items: end;
     gap: 3px;
-    min-width: 96px;
+    /* The widest said beside any of them, for the sliders to be one length. */
+    min-width: 100px;
     font: 600 12px/1 var(--mc-font);
     font-variant-numeric: tabular-nums;
     text-align: right;
@@ -1247,6 +1325,14 @@ function keydown(event: KeyboardEvent): void {
     .chip.home::before { animation: none; }
   }
 
+  /* The chart beside it: the aircraft as tall as its pane, which takes up what the chart's column is the taller by. */
+  @container mc-frame (min-width: 901px) and (min-height: 561px) {
+    .preview { align-self: stretch; height: auto; min-height: 132px; }
+  }
+  /* Tall: the aircraft over what is said of it, as wide as its pane. */
+  @container mc-frame (min-width: 901px) and (min-height: 1000px) {
+    .aircraft { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  }
   /* Wide: the briefing in two columns, in half the height. */
   @container mc-frame (min-width: 1200px) {
     .briefing dl { columns: 2; }
@@ -1272,10 +1358,16 @@ function keydown(event: KeyboardEvent): void {
   }
   @container mc-frame (max-width: 560px) {
     .brand span { display: none; }
+    header { gap: 8px; }
+  }
+  @container mc-frame (max-width: 350px) {
+    .brand { display: none; }
+    header { grid-template-columns: minmax(0, 1fr) auto; }
   }
   /* A phone on its side is wide enough for the chart beside the rest again,
      which leaves a thumb somewhere to scroll the plan by that is not the chart.
-     The chart keeps to the screen's height, its storm under it in sight. */
+     The chart's column is as tall as what is seen of the plan, or as its fields
+     need, scrolled with the rest then. */
   @container mc-frame (min-width: 560px) and (max-height: 560px) {
     .panes {
       /* Measured, for the chart to be as tall as what is seen of it. */
@@ -1284,20 +1376,30 @@ function keydown(event: KeyboardEvent): void {
       grid-template-rows: auto auto auto;
       grid-template-areas: "chart aircraft" "chart fields" "chart credits";
     }
-    .chart-col { position: sticky; top: 0; align-self: start; height: calc(100cqh - 12px); }
-    .chart { min-height: 120px; }
+    .chart-col { align-self: start; gap: 8px; min-height: 100cqh; }
+    .chart { min-height: 90px; }
     .aircraft { padding: 8px; gap: 10px; }
-    .preview { height: 72px; }
     .field { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; min-height: 44px; padding: 6px 10px 6px 12px; }
     /* A longer name than the others' column is wide. */
-    .field.multiplayer { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+    .field.multiplayer, .field.when { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
     .slider { gap: 8px; }
     .slider input { min-width: 40px; }
-    .slider output { min-width: 0; }
+    .chip.storm-pick { flex: 1 1 auto; min-width: 0; padding: 0 8px; }
   }
   @container mc-frame (max-height: 560px) {
     .preview { height: 96px; }
     .title { padding: 7px 14px; font-size: 14px; }
+  }
+  /* On its side with nothing at its foot: what is there on a taller screen is in the head, and the plan goes on to the
+     screen's own edge, its last pane clear of a phone's bar. */
+  .low .brand small { display: none; }
+  .low .head-tools .share { width: 40px; height: 40px; padding: 0; }
+  .low .head-tools .share span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .low .head-tools .go { height: 40px; padding: 0 20px; font-size: 13px; }
+  .footless { grid-template-rows: auto minmax(0, 1fr); }
+  .footless .panes { --fade-foot: 0px; margin-bottom: calc(-1 * var(--pad-bottom)); padding-bottom: var(--pad-bottom); }
+  @container mc-frame (max-width: 640px) {
+    .low .brand span { display: none; }
   }
   /* A phone, either way up: no room to read a briefing in, and the plan says it all already. */
   @container mc-frame (max-width: 480px) or (max-height: 560px) {
@@ -1309,14 +1411,20 @@ function keydown(event: KeyboardEvent): void {
     .chip { padding: 0 16px; font-size: 13px; }
     .chip.go { padding: 0 22px; }
     .slider input { height: 32px; }
+    .field.when { --pick-h: 40px; }
+    .head-tools :global(button.edge) { width: 40px; height: 40px; }
   }
   /* A phone held upright: a field's name over its control, and the numbers beside a slider take less of its row. */
   @container mc-frame (max-width: 480px) {
     .field { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 14px; }
-    .slider output { min-width: 0; }
+    .field.when > label { line-height: inherit; }
+    .chip.storm-pick { flex: 1 1 auto; min-width: 0; padding: 0 8px; }
     .slider { flex-wrap: wrap; row-gap: 2px; }
     .aircraft { grid-template-columns: minmax(0, 1fr); }
+    /* One row of it: the way off the larger, and what is said of a flight flown again over them. */
     footer { flex-wrap: wrap; }
-    footer .chip { flex: 1 1 auto; }
+    footer .chip { flex: 1 1 0; padding: 0 12px; }
+    footer .chip.go { flex-grow: 2; }
+    footer .again { flex-basis: 100%; }
   }
 </style>

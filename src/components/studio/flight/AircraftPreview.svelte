@@ -4,7 +4,7 @@
  * shown before it. Drawn by what draws it in flight
  * (layers/aircraftRenderer.ts), into a canvas of its own.
  *
- * A drag turns it by hand. The Flyer's propellers turn and its controls
+ * A drag turns it by hand; a finger's up or down scrolls the page it is on. The Flyer's propellers turn and its controls
  * move, as there is little else of it that shows what it is. Still, where the reader asks for less motion.
  */
 import { onDestroy, onMount } from "svelte";
@@ -24,6 +24,11 @@ export let aircraft: AircraftId = "a320";
 
 /** A long lens from well back: the aircraft's shape, not its nose. */
 const FOV = 24;
+/** A picture narrower than this for its height has the aircraft's wings in it by a wider lens. */
+const NARROW = 1.25;
+const lensFor = (aspect: number) => (
+  aspect >= NARROW ? FOV : (Math.atan((Math.tan((FOV * Math.PI) / 360) * NARROW) / aspect) * 360) / Math.PI
+);
 const DISTANCE: Record<AircraftId, number> = { a320: 96, flyer: 25 };
 /** How fast it turns by itself, degrees a second. */
 const TURN = 9;
@@ -64,7 +69,7 @@ function draw(now: number): void {
   gl.clear(gl.COLOR_BUFFER_BIT);
   renderer.draw({
     modelView: outsideEye(LEVEL, { yaw, pitch }, DISTANCE[aircraft]).modelView,
-    fov: FOV,
+    fov: lensFor(width / height),
     light: inAircraft(LEVEL, SUN),
     inside: false,
     veil: 0,
@@ -128,7 +133,9 @@ onDestroy(() => {
     width: 100%;
     height: 100%;
     cursor: grab;
-    touch-action: none;
+    touch-action: pan-y;
   }
+  /* The page on its side (lib/sideways.ts): up and down it is across the screen. */
+  :global(html.mc-sideways) canvas { touch-action: pan-x; }
   canvas.held { cursor: grabbing; }
 </style>
