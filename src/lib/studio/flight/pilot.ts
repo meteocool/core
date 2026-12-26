@@ -13,7 +13,7 @@
  * leaving hands them back; the map's own changes are `Stage.setFlying`'s.
  */
 import { get } from "svelte/store";
-import { archiveStep, cloudStyle, cloudsTime, peelLevel, peelManual, rotationSignatures } from "../../../stores";
+import { archiveStep, archiveWindow, cloudStyle, cloudsTime, peelLevel, peelManual, rotationSignatures } from "../../../stores";
 import { isMapStyle, mapStyleOf } from "../../cloudStyle";
 import { isHandheld } from "../../gpuBudget";
 import type { CloudDeck } from "../../cloudDeck";
@@ -21,7 +21,8 @@ import type { CloudStyle } from "../../cloudStyle";
 import { captionOf, recordStage, saveRecording } from "../director";
 import type { FlightCut, InspectMode, Stage, StormTileInfo } from "../director";
 import type { Recording } from "../record";
-import { flightStatus, INITIAL_FLIGHT_STATUS, studioFlying, studioFov, studioOpen } from "../store";
+import { flightStatus, INITIAL_FLIGHT_STATUS, studioFlightOnly, studioFlying, studioFov, studioOpen } from "../store";
+import type { ArchiveWindow } from "../../archive";
 import type { FlightCrash, FlightStatus, FlightView, FlightWarning } from "../store";
 import { indicatedFromTrue, machOf } from "./atmosphere";
 import { Keys } from "./controls";
@@ -31,11 +32,13 @@ import { FLAPS_MOST, IDLE_SPOOL, levelFlight, MAX_DT, moveGear, overspeed, SPEED
 import type { AircraftState, Environment } from "./physics";
 import { AIRCRAFT_SPECS } from "./aircraft";
 import type { AircraftSpec } from "./aircraft";
-import { aircraftOf, approachOf, cruiseSpeed, snapshotPart } from "./plan";
+import { aircraftOf, approachOf, cruiseSpeed, snapshotPart, strikesFrom } from "./plan";
 import type { FlightPlan } from "./plan";
 import type { FlightSnapshot, FlightStart } from "../flightLink";
-import { chooseApproach, towards } from "./spawn";
-import type { Approach } from "./spawn";
+import { leavesSky, PastSkies, skyIn } from "./skies";
+import { chooseApproach, offeredSystems, towards, wayInAt } from "./spawn";
+import type { Approach, StormTile, Strike } from "./spawn";
+import { historyStormBuild, listedSkies, pastSkyOf } from "./stormOfHistory";
 import { baseMoved, USUAL_BASE_KM } from "./cloudBase";
 import { cloudBaseAt } from "./stationAir";
 import { CloudCover } from "./cloudCover";
@@ -313,6 +316,8 @@ const CUES_LINGER_S = 45;
 /** How a cut to a new start fades: out, then in, seconds. */
 const FADE_OUT_S = 0.35;
 const FADE_IN_S = 0.6;
+/** How long the view stays black at most for another time's sky to come in, seconds: past it, its storms come in while it is flown. */
+const SKY_MOST_S = 10;
 
 /** How often the map's slower answers are asked again, seconds: the ground ahead, the storm list, the strikes. */
 const SLOW_S = 0.25;
@@ -486,6 +491,24 @@ export interface Sight {
 const FEAT_SHOWN_S = 3;
 
 const prefersReducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** A sky's storm tiles and its lightning, which its storms are chosen from. */
+interface Weather {
+  tiles: StormTile[];
+  strikes: Strike[];
+}
+
+/** A change of time on its way: the window opened, null for the radar's now, and the moment its scans are of, unix seconds. */
+interface SkyChange {
+  window: ArchiveWindow | null;
+  at: number;
+  /** Whether it is one of the past skies, or the flight's own again. */
+  past: boolean;
+  /** How much later its newest scan may be, seconds. */
+  slack: number;
+  /** How long it has been waited for, seconds. */
+  waited: number;
+}
 
 /** A snapshot's numbers to as many places as matter, so a link stays short: a centimetre of position, a hundred-thousandth of the rest. */
 function rounded(value: unknown, key = ""): unknown {
@@ -682,8 +705,16 @@ export class Pilot {
   /** How much of a storm's cloud the aircraft is in, 0 to 1, eased: the radar's alone, which is what a score is earned in. */
   private stormCloud = 0;
   private terrain = false;
-  /** Where a fade is: seconds into it, and whether the aircraft has been put back yet. */
-  private fading: { at: number; moved: boolean } | null = null;
+  /** Where a fade is: seconds into it, whether the aircraft has been put back yet, and the sky it stays black for until that is in. */
+  private fading: { at: number; moved: boolean; sky?: SkyChange } | null = null;
+  /** The past skies N goes on to (skies.ts); null for a flight that stays in its own. */
+  private skies: PastSkies | null = null;
+  /** How many of this sky's storms have been flown at, the one now included. */
+  private flownHere = 1;
+  /** The sky the flight took off in while it is in another: what it was, when it was left, and which of its storms was last, to go on from there. */
+  private home: (Weather & { window: ArchiveWindow | null; at: number; left: number; target: Approach["target"] }) | null = null;
+  /** Where a past sky's storms are ranked from: the one it was gone to for. */
+  private skyLook = { lon: 0, lat: 0 };
   private recording: Recording | null = null;
   /**
    * Whether the cues up are still those of the takeoff, each of which the
@@ -701,6 +732,8 @@ export class Pilot {
   /** What the flight borrowed of Studio, to give back. */
   private readonly before: { style: CloudStyle; peel: number; manual: boolean; fov: number; scan: number | null };
   private readonly look: { lon: number; lat: number; bearing: number };
+  /** How many times N has gone on to another storm: each start is at another height (spawn.ts `wayInAt`). */
+  private turns = 0;
   /** Where the eye looks, from the seat and from outside, and how far off it stands there. */
   private head: Look;
   private orbit: Look;
@@ -797,6 +830,8 @@ export class Pilot {
       /** Who made the aircraft's model, which a video with the aircraft in it says. */
       modelCredit: string;
       onLeave: () => void;
+      /** Gone into a past sky, or back from one in the flight's own (`next`). */
+      onSky?: (past: boolean) => void;
       /** Whether this build offers a storm from one of its radars, tilt by tilt (features.ts): without it nothing starts that look. */
       tiltTour: boolean;
       /** Whether this build offers the scale of heights beside a storm cut open (features.ts): without it none stands, and nothing is asked for one. */
@@ -820,7 +855,7 @@ export class Pilot {
       style: get(cloudStyle), peel: get(peelLevel), manual: get(peelManual), fov: get(studioFov), scan: get(cloudsTime).shown,
     };
     const camera = stage.studioCamera();
-    this.look = { lon: camera?.lon ?? 10, lat: camera?.lat ?? 50, bearing: camera?.bearing ?? 0 };
+    this.look = { lon: camera?.lon ?? 10, lat: camera?.lat ?? 50, bearing: camera?.bearing ?? 0, ...flightPlan.look };
     this.approach = approachOf(flightPlan);
     this.tas = flightPlan.tas;
     this.telemetry = {
@@ -853,6 +888,11 @@ export class Pilot {
   /** Take off: the map into the flight, the cockpit's style and lens, and the loop running. */
   start(): void {
     this.stage.setFlying(true, flightSupport(this.craft.id));
+    // On the flight's own page only, as the plan's days are: elsewhere the past window is the map's, and its player's.
+    if (historyStormBuild && get(studioFlightOnly)) {
+      this.skies = new PastSkies({ list: listedSkies, fetch: pastSkyOf, own: get(archiveStep) ?? Date.now() / 1000 });
+      void this.skies.prepare();
+    }
     // The storms are in the sky: the ground under them is the basemap's, without the radar's colours.
     this.stage.setRadarOnGround(false);
     this.sharpness = sharpnessFrom(settledQuality);
@@ -935,6 +975,10 @@ export class Pilot {
   stop(): void {
     if (this.stopped) return;
     this.stopped = true;
+    this.skies?.stop();
+    // Landed in a past sky: the page goes back to the time it was planned for.
+    if (this.home) archiveWindow.set(this.home.window);
+    this.home = null;
     keepBest(this.telemetry.score.points);
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     this.frame = null;
@@ -1216,11 +1260,7 @@ export class Pilot {
         this.status({ autopilot: this.autopilot !== null });
         break;
       case "next":
-        this.approach = this.another();
-        // Rather fast for its level, which is the next storm's.
-        this.tas = cruiseSpeed(this.approach.altitude, this.craft.id);
-        this.status({ clearSky: this.approach.target === null });
-        this.cut();
+        this.next();
         break;
       case "restart":
         this.cut();
@@ -2121,10 +2161,45 @@ export class Pilot {
     this.screens = screens;
   }
 
-  /** The approach to the next system after the one flown at, severest first, from the storms listed now. */
-  private another(): Approach {
-    return chooseApproach(this.stage.stormTiles(), this.look, this.approach.target,
-      (lon, lat) => this.stage.groundElevation(lon, lat), sunBearing, aircraftOf(this.craft.id).wayIn);
+  /** The approach to the next system after `after` of a sky's, in the plan's order from `look`. */
+  private another({ tiles, strikes }: Weather, after: Approach["target"], look = this.look): Approach {
+    const way = wayInAt(aircraftOf(this.craft.id).wayIn, this.turns);
+    this.turns += 1;
+    return chooseApproach(tiles, strikes, look, after, (lon, lat) => this.stage.groundElevation(lon, lat), sunBearing, way);
+  }
+
+  /**
+   * On to the next storm: this sky's, in the plan's order, or after a couple
+   * of them one of another time (skies.ts), and from there back to the
+   * flight's own sky and the next of its storms. Nothing while another time
+   * is on its way in.
+   */
+  private next(): void {
+    if (this.fading?.sky) return;
+    const here = { tiles: this.stage.stormTiles(), strikes: this.stage.strikesSince(strikesFrom(get(archiveStep))) };
+    const look = this.home ? { ...this.look, ...this.skyLook } : this.look;
+    const leaving = this.skies !== null && leavesSky(this.flownHere, offeredSystems(here.tiles, here.strikes, look).length);
+    const sky = leaving && !this.home ? this.skies!.take() : null;
+    let change: SkyChange | undefined;
+    if (sky) {
+      this.home = {
+        ...here, window: get(archiveWindow), at: get(cloudsTime).newest ?? Date.now() / 1000, left: performance.now(), target: this.approach.target,
+      };
+      this.skyLook = { lon: sky.lon, lat: sky.lat };
+      this.approach = this.another(sky, null, { ...this.look, ...this.skyLook });
+      change = { window: sky.window, at: sky.at, past: true, slack: 0, waited: 0 };
+    } else if (leaving && this.home) {
+      const { window, at, left, target, ...then } = this.home;
+      this.home = null;
+      this.approach = this.another(then, target);
+      // The radar's now has gone on meanwhile.
+      change = { window, at, past: false, slack: window ? 0 : (performance.now() - left) / 1000, waited: 0 };
+    } else this.approach = this.another(here, this.approach.target, look);
+    this.flownHere = change ? 1 : this.flownHere + 1;
+    // Rather fast for its level, which is the next storm's.
+    this.tas = cruiseSpeed(this.approach.altitude, this.craft.id);
+    this.status({ clearSky: this.approach.target === null });
+    this.cut(change);
   }
 
   private startState(): AircraftState {
@@ -2132,10 +2207,26 @@ export class Pilot {
     return levelFlight(lon, lat, altitude, heading, this.tas, { gear: this.gearAtStart }, this.craft.airframe);
   }
 
-  /** Back to the start of the approach, through black; one on its way to black goes on, to wherever that start is by then. */
-  private cut(): void {
-    if (this.fading && !this.fading.moved) return;
-    this.fading = { at: 0, moved: false };
+  /**
+   * Back to the start of the approach, through black, in another sky where
+   * there is a `sky`; one on its way to black, or black until a sky is in,
+   * goes on, to wherever that start is by then.
+   */
+  private cut(sky?: SkyChange): void {
+    if (this.fading && (!this.fading.moved || this.fading.sky)) {
+      this.fading.sky ??= sky;
+      return;
+    }
+    this.fading = { at: 0, moved: false, sky };
+  }
+
+  /** The map, its radar and its lightning put to another time, with the view black. */
+  private enter({ window, at, past }: SkyChange): void {
+    this.lookInto(null);
+    // Off the board before the first frame of the past sky, and on it again only in the flight's own.
+    if (past) this.options.onSky?.(true);
+    archiveWindow.set(window);
+    this.status({ sky: { at: window?.end ?? at, live: window === null } });
   }
 
   /** The score as it now stands, and the last bonus earned said for a moment. */
@@ -2693,6 +2784,7 @@ export class Pilot {
     fading.at += dt;
     if (!fading.moved && fading.at >= FADE_OUT_S) {
       fading.moved = true;
+      if (fading.sky) this.enter(fading.sky);
       const state = this.startState();
       this.telemetry.state = state;
       this.telemetry.cloud = 0;
@@ -2749,6 +2841,16 @@ export class Pilot {
       });
       this.alarms = NO_ALARMS;
       this.status({ autopilot: false, warnings: [], alarms: [], silenced: [], clearSky: this.approach.target === null });
+    }
+    if (fading.moved && fading.sky) {
+      const { sky } = fading;
+      sky.waited += dt;
+      if (sky.waited < SKY_MOST_S && !skyIn(get(cloudsTime).newest, sky.at, this.stage.stormTiles(), this.approach.target, sky.slack)) fading.at = FADE_OUT_S;
+      else {
+        fading.sky = undefined;
+        this.status({ sky: null });
+        if (!sky.past) this.options.onSky?.(false);
+      }
     }
     this.telemetry.fade = fading.at < FADE_OUT_S
       ? fading.at / FADE_OUT_S

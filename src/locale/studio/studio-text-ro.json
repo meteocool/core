@@ -751,6 +751,12 @@
       "text": "Zborul este în pauză cât te hotărăști. Avionul trece la următoarea furtună.",
       "go": "Următoarea furtună"
     },
+    "quick": {
+      "outside": "Exterior",
+      "clean": "Vedere liberă",
+      "cockpit": "Cabină",
+      "seat": "Vederea pilotului"
+    },
     "licences": "Licențe",
     "licences_title": "Licențe",
     "licences_flight": "meteoair",

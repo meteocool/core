@@ -751,6 +751,12 @@
       "text": "Let je pauziran dok odlučuješ. Zrakoplov prelazi na sljedeću oluju.",
       "go": "Sljedeća oluja"
     },
+    "quick": {
+      "outside": "Izvana",
+      "clean": "Čisti pogled",
+      "cockpit": "Kabina",
+      "seat": "Pogled pilota"
+    },
     "licences": "Licence",
     "licences_title": "Licence",
     "licences_flight": "meteoair",

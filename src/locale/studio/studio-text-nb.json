@@ -751,6 +751,12 @@
       "text": "Flyturen er på pause mens du bestemmer deg. Flyet går videre til neste tordenvær.",
       "go": "Neste tordenvær"
     },
+    "quick": {
+      "outside": "Utenfra",
+      "clean": "Ren visning",
+      "cockpit": "Cockpit",
+      "seat": "Pilotens utsyn"
+    },
     "licences": "Lisenser",
     "licences_title": "Lisenser",
     "licences_flight": "meteoair",

@@ -751,6 +751,12 @@
       "text": "El vuelo está en pausa mientras decides. El avión pasa a la siguiente tormenta.",
       "go": "Siguiente tormenta"
     },
+    "quick": {
+      "outside": "Exterior",
+      "clean": "Vista limpia",
+      "cockpit": "Cabina",
+      "seat": "Vista del piloto"
+    },
     "licences": "Licencias",
     "licences_title": "Licencias",
     "licences_flight": "meteoair",

@@ -751,6 +751,12 @@
       "text": "Flyvningen er på pause, mens du beslutter dig. Flyet rykker videre til det næste uvejr.",
       "go": "Næste uvejr"
     },
+    "quick": {
+      "outside": "Udefra",
+      "clean": "Ren visning",
+      "cockpit": "Cockpit",
+      "seat": "Pilotens udsyn"
+    },
     "licences": "Licenser",
     "licences_title": "Licenser",
     "licences_flight": "meteoair",

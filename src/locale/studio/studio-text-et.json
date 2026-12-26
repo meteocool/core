@@ -751,6 +751,12 @@
       "text": "Lend on peatatud, kuni otsustad. Lennuk liigub edasi järgmise äikese juurde.",
       "go": "Järgmine äike"
     },
+    "quick": {
+      "outside": "Väljast",
+      "clean": "Puhas vaade",
+      "cockpit": "Kokpit",
+      "seat": "Piloodi vaade"
+    },
     "licences": "Litsentsid",
     "licences_title": "Litsentsid",
     "licences_flight": "meteoair",

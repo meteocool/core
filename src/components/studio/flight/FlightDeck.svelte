@@ -19,7 +19,9 @@
  * the markup follows only `flightStatus`, which changes now and then.
  */
 import { onDestroy, onMount } from "svelte";
+import { format } from "date-fns";
 import { _ } from "svelte-i18n";
+import { faCloudBolt } from "@fortawesome/free-solid-svg-icons/faCloudBolt";
 import { faRightFromBracket } from "@fortawesome/free-solid-svg-icons/faRightFromBracket";
 import { faQuestion } from "@fortawesome/free-solid-svg-icons/faQuestion";
 import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
@@ -32,6 +34,7 @@ import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
 import { faChevronUp } from "@fortawesome/free-solid-svg-icons/faChevronUp";
 import { faSatelliteDish } from "@fortawesome/free-solid-svg-icons/faSatelliteDish";
 import { FEATURES } from "../../../features";
+import getDfnLocale from "../../../locale/locale";
 import { CUT_PUSH_KM, CUT_TURN_STEP } from "../../../lib/studio/flight/cut";
 import { dbzColour } from "../../../lib/cellVolume";
 import { STYLE_FIELD } from "../../../lib/cloudStyle";
@@ -119,7 +122,7 @@ const MARKS = Array.from({ length: MARKS_SHOWN }, (_unused, index) => index);
  * horizon, and under a finger the controls.
  */
 const KEEP_CLEAR = [
-  ".readouts > div", ":scope > .when-where", ".corner > *", ".muted", ".inspect", ".bubble-set", ".outflow-set", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
+  ".readouts > div", ":scope > .when-where", ".corner > *", ".muted", ".inspect", ".bubble-set", ".outflow-set", ".quick", ".popups > *", ".landing", ".credits", ".rec", "section.settings", ".faint",
   ":scope > .flight-minimap", ":scope > .flight-horizon", ":scope > .flight-profile", ".touch .left > *", ".touch .stick", ".touch .strip", ".touch .handle", ".touch .said",
 ].join(", ");
 let marks: Array<HTMLElement | null> = MARKS.map(() => null);
@@ -539,6 +542,8 @@ let bannerClosed = false;
 $: if (!pauseScreen) bannerClosed = false;
 /* The weather along the track, large: drawn at once as it comes up, since a paused flight has no frame coming. */
 $: profileUp = status.section && status.view !== "clean" && !status.landing;
+/* The view the next press of V goes to, as its button is called. */
+$: viewNext = status.view === "cockpit" ? "outside" : status.view === "outside" ? "clean" : flightDeck ? "cockpit" : "seat";
 /* The round map and the horizon: a phone or a tablet has the room for the weather ahead or for these two, not for both. */
 $: mapUp = (status.view === "outside" || (!flightDeck && status.view === "cockpit")) && !(profileUp && $touchControls);
 $: profile?.draw(pilot.telemetry);
@@ -1088,6 +1093,17 @@ const WARNINGS = {
       <CloseDisc label={$_("studio.flight.outflow.close")} on:click={() => pilot.outflow(false)} />
     </div>
   {/if}
+  {#if !$touchControls}
+    <!-- What most readers want next and few know the keys for: another storm, and another view of this one. In every view; under a finger, the strip has them. -->
+    <div class="quick glass glass-pill" class:over-profile={profileUp}>
+      <button type="button" tabindex="-1" title={$_("studio.flight.keys.next")} on:click={() => pilot.act("next")}>
+        <Icon icon={faCloudBolt} /> {$_("studio.flight.next_ask.go")} <kbd>N</kbd>
+      </button>
+      <button type="button" tabindex="-1" title={$_(flightDeck ? "studio.flight.keys.view" : "studio.flight.keys.view_plain")} on:click={() => pilot.act("view")}>
+        <Icon icon={faEye} /> {$_(`studio.flight.quick.${viewNext}`)} <kbd>V</kbd>
+      </button>
+    </div>
+  {/if}
   {#if status.recording}
     <span class="rec" aria-hidden="true">REC</span>
   {/if}
@@ -1245,7 +1261,10 @@ const WARNINGS = {
       </div>
     </div>
   {/if}
-  <div class="fade" bind:this={fade} aria-hidden="true"></div>
+  <div class="fade" bind:this={fade} aria-hidden="true">
+    <!-- On the way to another time's storms: which time. -->
+    {#if status.sky}<p>{status.sky.live ? $_("latest") : format(status.sky.at * 1000, "EEE d MMM, HH:mm", { locale: getDfnLocale() })}</p>{/if}
+  </div>
 </div>
 
 <style>
@@ -1276,7 +1295,8 @@ const WARNINGS = {
     height: 100%;
     opacity: 0;
   }
-  .fade { background: #000; }
+  .fade { display: grid; place-items: center; background: #000; }
+  .fade p { margin: 0; color: #f2f4f7; font: 600 22px/1.3 var(--mc-font); font-variant-numeric: tabular-nums; }
   /* What the mouse turns the eye by: the whole view, under everything else here. */
   .flight-deck > .look {
     position: absolute;
@@ -1376,7 +1396,8 @@ const WARNINGS = {
     bottom: 124px;
   }
   /* The horizon over it, on the same edge: the two read together, as a pilot's eye goes from one to the other. */
-  .flight-deck { --flight-minimap-size: 196px; --flight-horizon-size: 132px; }
+  .flight-deck { --flight-minimap-size: 196px; --flight-horizon-size: 132px; --quick-room: 0px; }
+  .flight-deck:has(> .quick.over-profile) { --quick-room: 54px; }
   .flight-deck > :global(.flight-horizon) {
     position: absolute;
     left: 16px;
@@ -1400,6 +1421,7 @@ const WARNINGS = {
       width: auto;
       transform: none;
     }
+    .flight-deck > .quick.over-profile { bottom: 252px; }
     .flight-deck.view-outside > :global(.flight-profile) { left: calc(16px + var(--flight-minimap-size) + 12px); }
   }
   /* Under a finger the bottom is the controls': up where the chart and the horizon stand without it, short of the readouts on the right. */
@@ -1698,11 +1720,47 @@ const WARNINGS = {
   /* The colour the storm has where no beam passes (lib/tiltLight.ts, `TILT_UNSEEN`). */
   .tilt-set .missed.unlisted i { background: rgb(102, 115, 140); }
   .tilt-set .missed i { flex: none; width: 14px; height: 14px; border-radius: 4px; background: rgb(158, 51, 107); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
-  /* The bubble's bar: low in the middle, over the weather along the track where that is up. */
+  /* On to the next storm and the next view: at the foot in the middle, over the weather along the track where that is up, and faint in the clean view. */
+  .flight-deck > .quick {
+    position: absolute;
+    left: 50%;
+    bottom: calc(max(var(--mc-safe-bottom), 0px) + 32px);
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    transform: translateX(-50%);
+    transition: opacity 0.2s;
+  }
+  .flight-deck > .quick.over-profile { bottom: 160px; }
+  .flight-deck.view-clean > .quick:not(:hover, :focus-within) { opacity: 0.32; }
+  .quick button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--mc-radius-pill);
+    background: transparent;
+    color: var(--mc-text);
+    font: 600 14px/1 var(--mc-font);
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .quick button:hover { background: rgba(255, 255, 255, 0.2); }
+  .quick button:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: -2px; }
+  .quick kbd {
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--mc-text) 16%, transparent);
+    font: 600 11px/1 var(--mc-font);
+  }
+  /* The bubble's bar: low in the middle, over those and the weather along the track where that is up. */
   .flight-deck > .bubble-set {
     position: absolute;
     left: 50%;
-    bottom: 160px;
+    bottom: calc(160px + var(--quick-room));
     display: flex;
     align-items: center;
     gap: 10px;
@@ -1757,14 +1815,14 @@ const WARNINGS = {
   }
   /* A narrow window has the weather along the track higher up, and no room for what it costs: the board says that. */
   @container mc-frame (max-width: 900px) {
-    .flight-deck > .bubble-set { bottom: 252px; }
+    .flight-deck > .bubble-set { bottom: calc(252px + var(--quick-room)); }
     .bubble-set .costs { display: none; }
   }
   /* What a storm's outflow is drawn in: where the bubble's bar is, and over it while that is up too. */
   .flight-deck > .outflow-set {
     position: absolute;
     left: 50%;
-    bottom: 160px;
+    bottom: calc(160px + var(--quick-room));
     display: flex;
     align-items: center;
     gap: 12px;
@@ -1775,7 +1833,7 @@ const WARNINGS = {
     transform: translateX(-50%);
     pointer-events: auto;
   }
-  .flight-deck > .outflow-set.over-bubble { bottom: 212px; }
+  .flight-deck > .outflow-set.over-bubble { bottom: calc(212px + var(--quick-room)); }
   .flight-deck > .outflow-set :global(*) { pointer-events: auto; }
   .outflow-set .sort { display: flex; align-items: center; gap: 6px; font-weight: 500; }
   .outflow-set output { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -1791,8 +1849,8 @@ const WARNINGS = {
     .outflow-set .costs { order: 9; flex-basis: 100%; text-align: center; }
   }
   @container mc-frame (max-width: 900px) {
-    .flight-deck > .outflow-set { bottom: 252px; }
-    .flight-deck > .outflow-set.over-bubble { bottom: 304px; }
+    .flight-deck > .outflow-set { bottom: calc(252px + var(--quick-room)); }
+    .flight-deck > .outflow-set.over-bubble { bottom: calc(304px + var(--quick-room)); }
   }
   /* Under the chooser while the storm is coloured by its wind: the palette, and whose wind it is. */
   .wind-says {

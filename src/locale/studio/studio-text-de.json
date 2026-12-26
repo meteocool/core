@@ -751,6 +751,12 @@
       "text": "Der Flug pausiert, während du dich entscheidest. Das Flugzeug wechselt zum nächsten Gewitter.",
       "go": "Nächstes Gewitter"
     },
+    "quick": {
+      "outside": "Außenansicht",
+      "clean": "Ansicht ohne Anzeigen",
+      "cockpit": "Cockpit",
+      "seat": "Pilotensicht"
+    },
     "licences": "Lizenzen",
     "licences_title": "Lizenzen",
     "licences_flight": "meteoair",

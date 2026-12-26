@@ -14,7 +14,7 @@
 import { toLonLat } from "ol/proj";
 import { fetchCurrentVolumes, fetchLightningStrikes } from "../../../api";
 import { stormSystems, withStrikes } from "./spawn";
-import type { StormSystem, Strike } from "./spawn";
+import type { StormSystem, StormTile, Strike } from "./spawn";
 import { STRIKE_WINDOW_MIN } from "./plan";
 
 /** A core this strong, with lightning in it, is a thunderstorm, dBZ. */
@@ -32,11 +32,8 @@ export function worthFlying(systems: readonly Pick<StormSystem, "peakDbz" | "str
   return systems.some(worthy);
 }
 
-/**
- * The radar's storm systems with their lightning, at `at` (unix seconds) or
- * now where it is null; null where its lists did not come.
- */
-export async function systemsAt(at: number | null = null, now = Date.now()): Promise<StormSystem[] | null> {
+/** The radar's storm volumes and the lightning up to then, at `at` (unix seconds) or now where it is null; null where its lists did not come. */
+export async function skyAt(at: number | null = null, now = Date.now()): Promise<{ tiles: StormTile[]; strikes: Strike[] } | null> {
   try {
     const until = at ?? Math.floor(now / 1000);
     const [volumes, struck] = await Promise.all([
@@ -52,10 +49,19 @@ export async function systemsAt(at: number | null = null, now = Date.now()): Pro
       const [lon, lat] = toLonLat([strike.lon, strike.lat]);
       return { lon, lat, at: strike.time_wall };
     });
-    return withStrikes(stormSystems(tiles), strikes);
+    return { tiles, strikes };
   } catch {
     return null;
   }
+}
+
+/**
+ * The radar's storm systems with their lightning, at `at` (unix seconds) or
+ * now where it is null; null where its lists did not come.
+ */
+export async function systemsAt(at: number | null = null, now = Date.now()): Promise<StormSystem[] | null> {
+  const sky = await skyAt(at, now);
+  return sky && withStrikes(stormSystems(sky.tiles), sky.strikes);
 }
 
 /** Whether the live radar has a storm worth flying at now; null where its lists did not come. */

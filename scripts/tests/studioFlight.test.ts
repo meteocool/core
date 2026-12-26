@@ -10,7 +10,8 @@ import {
 } from "../../src/lib/studio/flight/physics.ts";
 import type { AircraftState, ControlInput, Environment } from "../../src/lib/studio/flight/physics.ts";
 import {
-  approachTo, chooseApproach, edgeKm, MAX_START_KM, rankSystems, reliefAt, START_KM, startAltitude, stormLevel, stormSystems, SUN_BEARING,
+  AIRLINER_WAY_IN, approachTo, chooseApproach, edgeKm, FLYER_WAY_IN, MAX_START_KM, OFFERED, rankSystems, reliefAt, START_KM, startAltitude,
+  stormLevel, stormSystems, SUN_BEARING, wayInAt,
   HEAVY_STRIKES, isHeavy, strikesIn, withStrikes,
 } from "../../src/lib/studio/flight/spawn.ts";
 import type { StormTile } from "../../src/lib/studio/flight/spawn.ts";
@@ -559,27 +560,52 @@ test("the start is raised over high ground, and with no weather it starts over w
   assert.equal(startAltitude(7, 46, 90, () => null), stormLevel(null));
   // Lower for a shower than for a thunderstorm, and never over FL170.
   assert.ok(stormLevel(35) < stormLevel(60) && Math.round((stormLevel(70) * 3.28084) / 1000) === 17);
-  const clear = chooseApproach([], { lon: 4.6, lat: 43.3, bearing: 20 }, null);
+  const clear = chooseApproach([], [], { lon: 4.6, lat: 43.3, bearing: 20 }, null);
   assert.equal(clear.target, null);
   assert.equal(clear.heading, 20);
   near(distanceM(clear.lon, clear.lat, 4.6, 43.3), 30_000, 10);
   near(bearingDeg(clear.lon, clear.lat, 4.6, 43.3), 20, 0.5);
 });
 
-test("the next system comes round in turn, severest first, whatever is nearer the reader", () => {
-  const tiles = [tile(4.0, 44.0, 45), tile(12, 52, 62), tile(20, 48, 55)];
-  const look = { lon: 4, lat: 44, bearing: 0 };
-  const first = chooseApproach(tiles, look, null).target!;
-  assert.equal(first.peakDbz, 62);
-  const second = chooseApproach(tiles, look, first).target!;
-  assert.equal(second.peakDbz, 55);
-  const third = chooseApproach(tiles, look, second).target!;
-  assert.equal(third.peakDbz, 45);
-  assert.deepEqual(chooseApproach(tiles, look, third).target, first);
+test("the next system comes round in turn, in the plan's order and of those it offers", () => {
+  // The strongest is the furthest from where the reader looked: not the first, as it would be by severity.
+  const tiles = [tile(4.0, 47.0, 50), tile(12, 55, 62), tile(4, 50.5, 55)];
+  const look = { lon: 4, lat: 47, bearing: 0 };
+  const offered = rankSystems(stormSystems(tiles), look.lon, look.lat);
+  assert.notEqual(offered[0].peakDbz, 62);
+  const first = chooseApproach(tiles, [], look, null).target!;
+  const second = chooseApproach(tiles, [], look, first).target!;
+  const third = chooseApproach(tiles, [], look, second).target!;
+  assert.deepEqual([first, second, third], offered);
+  assert.deepEqual(chooseApproach(tiles, [], look, third).target, first);
   // A storm moved a little since: still the one flown, and the next after it.
-  assert.equal(chooseApproach(tiles, look, { lon: first.lon + 0.3, lat: first.lat }).target!.peakDbz, 55);
-  // One no longer on the radar: back to the severest.
-  assert.equal(chooseApproach(tiles, look, { lon: -20, lat: 30 }).target!.peakDbz, 62);
+  assert.deepEqual(chooseApproach(tiles, [], look, { lon: first.lon + 0.3, lat: first.lat }).target, second);
+  // One no longer on the radar: back to the first.
+  assert.deepEqual(chooseApproach(tiles, [], look, { lon: -20, lat: 30 }).target, first);
+  // Lightning moves a storm up, as it does on the plan.
+  const strikes = Array.from({ length: 400 }, () => ({ lon: third.lon, lat: third.lat, at: 0 }));
+  assert.equal(chooseApproach(tiles, strikes, look, null).target!.peakDbz, third.peakDbz);
+  // Round again after the last one offered, however many more the radar has.
+  const many = Array.from({ length: OFFERED + 3 }, (_, i) => tile(4 + i * 2, 47, 55));
+  let at = chooseApproach(many, [], look, null).target!;
+  const flown = [at];
+  for (let i = 1; i < OFFERED; i += 1) flown.push(at = chooseApproach(many, [], look, at).target!);
+  assert.equal(new Set(flown.map(({ lon }) => lon.toFixed(1))).size, OFFERED);
+  assert.deepEqual(chooseApproach(many, [], look, at).target, flown[0]);
+});
+
+test("N starts each storm at another height, more of them low, and clear of the ground", () => {
+  const feet = (metres: number) => Math.round(metres * 3.28084);
+  const levels = Array.from({ length: 7 }, (_, turn) => feet(wayInAt(AIRLINER_WAY_IN, turn).level(60)));
+  assert.deepEqual(levels, [7000, 12000, 5000, 9000, 17000, 6000, 10000]);
+  levels.forEach((level, turn) => assert.ok(Math.abs(level - levels[(turn + 1) % 7]) >= 2000));
+  // A low one is flown as it is over the sea, and raised over high ground.
+  const tiles = [tile(4, 47, 60)];
+  const start = (ground: number) => chooseApproach(tiles, [], { lon: 4, lat: 47, bearing: 0 }, null, () => ground, undefined, wayInAt(AIRLINER_WAY_IN, 2)).altitude;
+  assert.equal(feet(start(0)), 5000);
+  near(start(2500), 3500, 1e-9);
+  // The Flyer keeps to the one height it flies at.
+  assert.equal(wayInAt(FLYER_WAY_IN, 4), FLYER_WAY_IN);
 });
 
 /* ---- selection ---- */

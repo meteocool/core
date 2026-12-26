@@ -137,6 +137,30 @@ export const AIRLINER_WAY_IN: WayIn = {
  */
 export const FLYER_WAY_IN: WayIn = { shortKm: 3, mostKm: 10, level: () => 3000 / FEET_PER_M, marginM: 300, checkKm: 10 };
 
+/**
+ * How high N starts each storm it goes on to, in turn: how far up from
+ * `LOWEST_M` to the storm's own level (`stormLevel`), more of them low than
+ * high and no two alike in a row. The strongest storms are all flown at much
+ * the same level, and each start was the last one over again. Seven of them,
+ * no divisor or multiple of how many storms N goes round, so that a storm
+ * come back to is started from another height.
+ */
+const TURN_LEVELS = [0.2, 0.6, 0, 0.35, 1, 0.1, 0.45] as const;
+/** The lowest of them, FL050, metres; and how far over the highest ground they keep, which at `TERRAIN_MARGIN_M` left nothing under FL100. */
+const LOWEST_M = 5000 / FEET_PER_M;
+const TURN_MARGIN_M = 1000;
+
+/** The airliner's way in for the so many-th time N is pressed, from 0. The Flyer's is always its own: it has one level it flies at. */
+export function wayInAt(way: WayIn, turn: number): WayIn {
+  if (way !== AIRLINER_WAY_IN) return way;
+  const share = TURN_LEVELS[turn % TURN_LEVELS.length];
+  return {
+    ...way,
+    marginM: TURN_MARGIN_M,
+    level: (peakDbz) => Math.round((LOWEST_M + share * (way.level(peakDbz) - LOWEST_M)) * FEET_PER_M / 1000) * 1000 / FEET_PER_M,
+  };
+}
+
 /** How quickly a system's pull falls away with its distance from where the reader looked, km. */
 const NEARNESS_KM = 400;
 
@@ -293,8 +317,7 @@ export function stormWorth(system: StormSystem): number {
  * over their distance from where the reader looked, which counts by its
  * square, so that within a few hundred kilometres the mountains and the
  * lightning decide, and a storm the reader has framed still beats a quiet
- * one by the mountains a continent away. N in flight goes by severity
- * instead (`bySeverity`).
+ * one by the mountains a continent away.
  */
 export function rankSystems(systems: readonly StormSystem[], lookLon: number, lookLat: number): StormSystem[] {
   const score = (system: StormSystem) => {
@@ -303,6 +326,9 @@ export function rankSystems(systems: readonly StormSystem[], lookLon: number, lo
   };
   return [...systems].sort((a, b) => score(b) - score(a));
 }
+
+/** How many storm systems the plan offers to fly at, and N in flight goes round. */
+export const OFFERED = 6;
 
 /** What a storm where the radar sees little is worth, of what it would be. */
 const GAP_WORTH = 0.1;
@@ -400,31 +426,27 @@ export function clearSkyStart(
   return { lon, lat, heading, altitude: startAltitude(lon, lat, heading, groundAt, null, way), target: null };
 }
 
-/**
- * The systems in order of how severe they are: the strongest echo first, and
- * of two as strong, the larger. What N steps through, from the worst weather
- * on the radar down; those where the radar sees little after all the rest.
- */
-export function bySeverity(systems: readonly StormSystem[]): StormSystem[] {
-  const blind = (system: StormSystem) => (inRadarGap(system.lon, system.lat) ? 1 : 0);
-  return [...systems].sort((a, b) => blind(a) - blind(b) || b.peakDbz - a.peakDbz || b.strength - a.strength);
-}
+/** The systems flown at, of all the radar has: the plan's, best first, from where the reader looked. */
+export const offeredSystems = (tiles: readonly StormTile[], strikes: readonly Strike[], look: { lon: number; lat: number }): StormSystem[] => (
+  rankSystems(withStrikes(stormSystems(tiles), strikes), look.lon, look.lat).slice(0, OFFERED)
+);
 
 /** A system this near the one flown at is that one, in a newer list: storms move between scans, km. */
 const SAME_SYSTEM_KM = 120;
 
 /**
- * The approach to the next system after `after`, by severity (`bySeverity`),
- * round again past the last; the severest where `after` is none or no longer
- * listed, and the clear-sky start where there is no weather.
+ * The approach to the next system after `after` of those the plan offers, in
+ * its order (`rankSystems`), round again past the last; the first where
+ * `after` is none or no longer offered, and the clear-sky start where there
+ * is no weather. `strikes` is the lightning they are ranked by.
  */
 export function chooseApproach(
-  tiles: readonly StormTile[], look: { lon: number; lat: number; bearing: number }, after: Pick<StormSystem, "lon" | "lat"> | null,
+  tiles: readonly StormTile[], strikes: readonly Strike[], look: { lon: number; lat: number; bearing: number }, after: Pick<StormSystem, "lon" | "lat"> | null,
   groundAt: (lon: number, lat: number) => number | null = () => null,
   sunFrom: (lon: number, lat: number) => number = () => SUN_BEARING,
   way: WayIn = AIRLINER_WAY_IN,
 ): Approach {
-  const ranked = bySeverity(stormSystems(tiles));
+  const ranked = offeredSystems(tiles, strikes, look);
   if (!ranked.length) return clearSkyStart(look.lon, look.lat, look.bearing, groundAt, way);
   const away = (system: StormSystem) => (after ? distanceM(after.lon, after.lat, system.lon, system.lat) / KM : Infinity);
   const current = ranked.reduce((best, system, i) => (away(system) <= SAME_SYSTEM_KM && (best < 0 || away(system) < away(ranked[best])) ? i : best), -1);

@@ -751,6 +751,12 @@
       "text": "A repülés szünetel, amíg döntesz. A repülőgép átkerül a következő zivatarhoz.",
       "go": "Következő zivatar"
     },
+    "quick": {
+      "outside": "Külső nézet",
+      "clean": "Tiszta kép",
+      "cockpit": "Pilótafülke",
+      "seat": "A pilóta nézete"
+    },
     "licences": "Licencek",
     "licences_title": "Licencek",
     "licences_flight": "meteoair",

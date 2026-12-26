@@ -751,6 +751,12 @@
       "text": "Hlé er á fluginu á meðan þú ákveður þig. Flugvélin færist að næsta þrumuveðri.",
       "go": "Næsta þrumuveður"
     },
+    "quick": {
+      "outside": "Að utan",
+      "clean": "Hrein sýn",
+      "cockpit": "Stjórnklefi",
+      "seat": "Sýn flugmanns"
+    },
     "licences": "Leyfi",
     "licences_title": "Leyfi",
     "licences_flight": "meteoair",

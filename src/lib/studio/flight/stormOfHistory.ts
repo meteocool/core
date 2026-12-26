@@ -24,10 +24,13 @@ import { writable } from "svelte/store";
 import { fetchStorms, quietly } from "../../../api";
 import type { Storm } from "../../../api";
 import { loadFlightCoverage } from "../../archiveCoverage";
-import { onGrid, STEP_S } from "../../archive";
+import { onGrid, STEP_S, windowAround } from "../../archive";
 import type { ArchiveCoverage } from "../../archive";
 import { distanceM } from "./geo";
-import { systemsAt, worthy, WORTHY_DBZ } from "./fallback";
+import { skyAt, systemsAt, worthy, WORTHY_DBZ } from "./fallback";
+import type { PastSky } from "./skies";
+import { stormSystems, withStrikes } from "./spawn";
+import type { StormSystem } from "./spawn";
 
 /** The storm, at its moment: unix seconds on the five-minute grid, and where it stood then, degrees. */
 export interface HistoryStorm {
@@ -40,6 +43,8 @@ export interface HistoryStorm {
 const EUROPE: [number, number, number, number] = [-30, 25, 50, 75];
 /** The severity the storms are listed from: severe, as the storm list grades them. */
 const MIN_SEVERITY = 2;
+/** And for the skies N goes on to, of which there should be several: a quiet week has a severe storm or none. */
+const SKY_SEVERITY = 1;
 /** A storm shorter-lived than this is most often clutter, however strong it looked, minutes. */
 const MIN_LIFE_MIN = 30;
 /** A storm lasting this long or more counts in full; a shorter one for as much of it as it lasted, minutes. */
@@ -98,22 +103,28 @@ export function stormListWindow(coverage: ArchiveCoverage, now: number): Archive
   return since < coverage.until ? { ...coverage, since } : null;
 }
 
-async function find(): Promise<HistoryStorm | null> {
+/** The history's storms worth looking at, best first (`historyCandidates`); empty where there are none, or they did not come. */
+async function candidates(minSeverity = MIN_SEVERITY): Promise<HistoryStorm[]> {
   const kept = await loadFlightCoverage();
   const coverage = kept && stormListWindow(kept, Date.now() / 1000);
-  if (!coverage) return null;
-  let storms: Storm[];
+  if (!coverage) return [];
   try {
-    const answer = await fetchStorms(EUROPE, { since: coverage.since, until: coverage.until }, quietly, { minSeverity: MIN_SEVERITY });
-    storms = answer.features ?? [];
+    const answer = await fetchStorms(EUROPE, { since: coverage.since, until: coverage.until }, quietly, { minSeverity });
+    return historyCandidates(answer.features ?? [], coverage);
   } catch {
-    return null;
+    return [];
   }
+}
+
+/** The systems a storm of the history may be one of: those that reach to where it stood. */
+const about = (storm: HistoryStorm, systems: readonly StormSystem[]) => systems.filter((system) => (
+  distanceM(storm.lon, storm.lat, system.lon, system.lat) / 1000 <= system.radiusKm + SAME_STORM_KM
+));
+
+async function find(): Promise<HistoryStorm | null> {
   let clouded: HistoryStorm | null = null;
-  for (const candidate of historyCandidates(storms, coverage).slice(0, LOOKED_AT)) {
-    const near = (await systemsAt(candidate.at))?.filter((system) => (
-      distanceM(candidate.lon, candidate.lat, system.lon, system.lat) / 1000 <= system.radiusKm + SAME_STORM_KM
-    )) ?? [];
+  for (const candidate of (await listed()).slice(0, LOOKED_AT)) {
+    const near = about(candidate, (await systemsAt(candidate.at)) ?? []);
     if (near.some(worthy)) return candidate;
     // A moment with no 3D clouds there is no flight, whatever the radar kept of it.
     if (near.length) clouded ??= candidate;
@@ -129,6 +140,38 @@ export const historyStormBuild = !import.meta.env?.DEV;
 
 /** The storm, once found; null until then, and where the history has none. */
 export const historyStorm = writable<HistoryStorm | null>(null);
+
+let listing: Promise<HistoryStorm[]> | null = null;
+
+/** `candidates`, asked for once a page; again where there were none, which may be the backend's moment. */
+export function listed(): Promise<HistoryStorm[]> {
+  listing ??= candidates().then((storms) => {
+    if (!storms.length) listing = null;
+    return storms;
+  });
+  return listing;
+}
+
+/** The storms whose skies a flight goes on to (skies.ts), best first: the severe ones, and after them the lesser. */
+export async function listedSkies(): Promise<HistoryStorm[]> {
+  const [severe, lesser] = await Promise.all([listed(), candidates(SKY_SEVERITY)]);
+  return [...severe, ...lesser];
+}
+
+/**
+ * A storm of the history's sky, to go on to in a flight (skies.ts): null
+ * where it has no 3D clouds there and no thunderstorm anywhere, or its lists
+ * did not come. Without a thunderstorm it will do: it is another time's
+ * clouds, and in winter there is often no more.
+ */
+export async function pastSkyOf(storm: HistoryStorm): Promise<PastSky | null> {
+  const [coverage, sky] = await Promise.all([loadFlightCoverage(), skyAt(storm.at)]);
+  const window = coverage && windowAround(storm.at, coverage);
+  if (!window || !sky) return null;
+  const systems = withStrikes(stormSystems(sky.tiles), sky.strikes);
+  if (!about(storm, systems).length && !systems.some(worthy)) return null;
+  return { ...storm, ...sky, window };
+}
 
 let asked: Promise<HistoryStorm | null> | null = null;
 

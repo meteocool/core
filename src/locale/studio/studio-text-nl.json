@@ -751,6 +751,12 @@
       "text": "De vlucht staat op pauze terwijl je kiest. Het vliegtuig gaat door naar de volgende bui.",
       "go": "Volgende bui"
     },
+    "quick": {
+      "outside": "Buiten",
+      "clean": "Beeld zonder instrumenten",
+      "cockpit": "Cockpit",
+      "seat": "Blik van de piloot"
+    },
     "licences": "Licenties",
     "licences_title": "Licenties",
     "licences_flight": "meteoair",

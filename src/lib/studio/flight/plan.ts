@@ -25,6 +25,8 @@ import {
 
 /** How far back the plan counts a storm's lightning, minutes: what the briefing says the count is over. */
 export const STRIKE_WINDOW_MIN = 15;
+/** Since when that is, ms since the epoch: back from now, or from a past window's step (unix seconds). */
+export const strikesFrom = (step: number | null): number => (step ?? Date.now() / 1000) * 1000 - STRIKE_WINDOW_MIN * 60_000;
 
 export { stormLevel };
 import type { Approach, StormSystem, StormTile, WayIn } from "./spawn";
@@ -50,6 +52,8 @@ export interface FlightPlan {
   style: CloudStyle;
   /** Whether the storms ahead carry a mark in the view. */
   marks: boolean;
+  /** Where the storms on offer were ranked from (spawn.ts `rankSystems`), for N to go round the same ones; the map's middle where not said. */
+  look?: { lon: number; lat: number };
   /** The moment of another flight this one takes off from, from a link shared in flight (`resumedPlan`); none for a flight of its own. */
   resume?: FlightSnapshot;
 }

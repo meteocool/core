@@ -188,6 +188,8 @@ export interface FlightStatus {
   warp: boolean;
   /** No storm on the radar to fly at. */
   clearSky: boolean;
+  /** The moment whose sky is on its way in, the view black until it is, unix seconds, `live` for the radar's now; null while none is. */
+  sky: { at: number; live: boolean } | null;
   /** Below 2,500 ft over the ground: the radar altimeter reads out. */
   low: boolean;
   /** How the storm being looked into is opened (`Stage.inspectStorm`); null when none is. */
@@ -273,7 +275,7 @@ export interface FlightStatus {
 
 export const INITIAL_FLIGHT_STATUS: FlightStatus = {
   view: "cockpit", warnings: [], paused: false, recording: false, keys: false, cues: [], autopilot: false, warp: false,
-  clearSky: false, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, tilts: null, outflow: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false,
+  clearSky: false, sky: null, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, tilts: null, outflow: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false,
   reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null, crash: null, lost: [], alarms: [], silenced: [], feat: null,
   leaving: false, asking: null,
 };

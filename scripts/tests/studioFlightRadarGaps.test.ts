@@ -33,7 +33,7 @@ test("a storm in Austria is offered after an equal one beside it, even looked at
   assert.deepEqual(rankSystems([tirol], 11.4, 47.27)[0], tirol);
   // N in flight comes to it last.
   const tiles = [tile(11.4, 47.27, 62), tile(11.6, 48.1, 50)];
-  assert.equal(chooseApproach(tiles, { lon: 11, lat: 48, bearing: 0 }, null).target!.peakDbz, 50);
+  assert.equal(chooseApproach(tiles, [], { lon: 11, lat: 48, bearing: 0 }, null).target!.peakDbz, 50);
 });
 
 test("the way in to a storm by the border does not run on into Austria", () => {

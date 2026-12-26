@@ -751,6 +751,12 @@
       "text": "Flygningen är pausad medan du bestämmer dig. Planet flyttas vidare till nästa åskväder.",
       "go": "Nästa åskväder"
     },
+    "quick": {
+      "outside": "Utifrån",
+      "clean": "Ren vy",
+      "cockpit": "Cockpit",
+      "seat": "Pilotens vy"
+    },
     "licences": "Licenser",
     "licences_title": "Licenser",
     "licences_flight": "meteoair",

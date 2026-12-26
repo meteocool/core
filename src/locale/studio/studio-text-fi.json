@@ -751,6 +751,12 @@
       "text": "Lento on tauolla, kun päätät. Kone siirtyy seuraavalle ukkoselle.",
       "go": "Seuraava ukkonen"
     },
+    "quick": {
+      "outside": "Ulkoa",
+      "clean": "Puhdas näkymä",
+      "cockpit": "Ohjaamo",
+      "seat": "Lentäjän näkymä"
+    },
     "licences": "Lisenssit",
     "licences_title": "Lisenssit",
     "licences_flight": "meteoair",

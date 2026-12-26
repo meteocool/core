@@ -162,7 +162,7 @@ function unload(): void {
 }
 
 function takeOff(flightPlan: FlightPlan): void {
-  pilot = new Pilot(stage, { credits, modelCredit: $_(`studio.flight.model_credit.${flightPlan.aircraft}`), onLeave: () => cut(land), tiltTour: FEATURES.tiltTour, stormScale: FEATURES.stormScale, outflowView: FEATURES.outflowView }, flightPlan);
+  pilot = new Pilot(stage, { credits, modelCredit: $_(`studio.flight.model_credit.${flightPlan.aircraft}`), onLeave: () => cut(land), onSky: changeSky, tiltTour: FEATURES.tiltTour, stormScale: FEATURES.stormScale, outflowView: FEATURES.outflowView }, flightPlan);
   pilot.start();
   stopRecording = recordTrack(pilot, trackAsked);
   trackAsked = null;
@@ -186,6 +186,12 @@ function joinBoard(flying: Pilot): void {
     if (pilot !== flying || !boardKey) return;
     scoreboard = join(flying, boardKey);
   }, () => undefined);
+}
+
+/** The flight gone into a past sky, where there is no board, or back from it into its own, and on the board again. */
+function changeSky(past: boolean): void {
+  if (past) leaveBoard();
+  else if (pilot) joinBoard(pilot);
 }
 
 function leaveBoard(): void {

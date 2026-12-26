@@ -64,11 +64,11 @@ import { destination, distanceM } from "../../../lib/studio/flight/geo";
 import { FLIGHT_STYLE } from "../../../lib/studio/flight/pilot";
 import {
   AIRCRAFT, aircraftOf, atKnots, briefing, flightLevel, headed, inAircraft, knotsRange, levelled, planFrom, retargeted,
-  startedAt, STRIKE_WINDOW_MIN,
+  startedAt, strikesFrom,
 } from "../../../lib/studio/flight/plan";
 import type { AircraftId, FlightPlan } from "../../../lib/studio/flight/plan";
 import {
-  approachTo, clearSkyStart, isHeavy, rankSystems, stormSystems, withStrikes,
+  approachTo, clearSkyStart, isHeavy, OFFERED, rankSystems, stormSystems, withStrikes,
 } from "../../../lib/studio/flight/spawn";
 import type { StormSystem } from "../../../lib/studio/flight/spawn";
 import { sunBearing } from "../../../lib/studio/flight/sunNow";
@@ -107,8 +107,6 @@ const FEET = 3.28084;
 const KNOTS = 1.943844;
 const KMH = 3.6;
 const NM = 1852;
-/** How many storm systems the page offers to fly at. */
-const OFFERED = 6;
 /** How long the nose is drawn on the chart, km, at most: no longer than the aircraft's whole way in. */
 const NOSE_KM = 28;
 
@@ -132,7 +130,7 @@ const fullScreenOnly = typeof window !== "undefined" && Boolean(window.webkit?.m
 const still = fullScreenOnly || (typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 /** The lightning the storms are ranked by: every strike the map holds from the last minutes; in a past window, the minutes up to its step. */
-const recentStrikes = () => stage.strikesSince((get(archiveStep) ?? Date.now() / 1000) * 1000 - STRIKE_WINDOW_MIN * 60_000);
+const recentStrikes = () => stage.strikesSince(strikesFrom(get(archiveStep)));
 /** The storms on the radar, each with its lightning, the best to fly at first (spawn.ts, `rankSystems`). */
 const ranked = (list: typeof tiles, struck: typeof strikes) => rankSystems(withStrikes(stormSystems(list), struck), look.lon, look.lat);
 
@@ -538,6 +536,9 @@ onDestroy(() => {
   chart = null;
 });
 
+/** Off, with where the storms were ranked from: N in flight goes on down this list. */
+const takeOff = () => ontakeoff({ ...plan, look: { lon: look.lon, lat: look.lat } });
+
 function keydown(event: KeyboardEvent): void {
   // The plan's link being shared: the keys are that dialog's.
   if (get(shareDialog)) return;
@@ -547,7 +548,7 @@ function keydown(event: KeyboardEvent): void {
     else oncancel();
   } else if (event.key === "Enter" && !(event.target as HTMLElement | null)?.closest("select, button, a")) {
     event.preventDefault();
-    ontakeoff(plan);
+    takeOff();
   }
 }
 </script>
@@ -793,7 +794,7 @@ function keydown(event: KeyboardEvent): void {
       <button type="button" class="chip glass glass-pill" on:click={oncancel}>{$_("studio.flight.plan.cancel")}</button>
     {/if}
     <!-- What the flight needs, where it is loading already (a flight asked for again): along the button's foot until it is in. -->
-    <button type="button" class="chip go" on:click={() => ontakeoff(plan)}
+    <button type="button" class="chip go" on:click={takeOff}
       title={$flightLoad.state === "loading" ? $_("studio.flight.page.loading_title", { values: { percent: loadPercent } }) : undefined}>
       <Icon icon={faPlaneDeparture} /> {$_("studio.flight.plan.takeoff")}
       {#if $flightLoad.state === "loading"}

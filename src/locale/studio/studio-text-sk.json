@@ -751,6 +751,12 @@
       "text": "Kým sa rozhoduješ, let je pozastavený. Lietadlo sa presunie k ďalšej búrke.",
       "go": "Ďalšia búrka"
     },
+    "quick": {
+      "outside": "Zvonku",
+      "clean": "Čistý pohľad",
+      "cockpit": "Kokpit",
+      "seat": "Pohľad pilota"
+    },
     "licences": "Licencie",
     "licences_title": "Licencie",
     "licences_flight": "meteoair",

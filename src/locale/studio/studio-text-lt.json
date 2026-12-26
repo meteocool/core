@@ -751,6 +751,12 @@
       "text": "Kol sprendi, skrydis pristabdytas. Lėktuvas persikels prie kitos audros.",
       "go": "Kita audra"
     },
+    "quick": {
+      "outside": "Iš išorės",
+      "clean": "Švarus vaizdas",
+      "cockpit": "Kabina",
+      "seat": "Piloto vaizdas"
+    },
     "licences": "Licencijos",
     "licences_title": "Licencijos",
     "licences_flight": "meteoair",

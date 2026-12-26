@@ -751,6 +751,12 @@
       "text": "Le vol est en pause pendant que vous décidez. L’avion passe à l’orage suivant.",
       "go": "Orage suivant"
     },
+    "quick": {
+      "outside": "Extérieur",
+      "clean": "Vue épurée",
+      "cockpit": "Cockpit",
+      "seat": "Vue du pilote"
+    },
     "licences": "Licences",
     "licences_title": "Licences",
     "licences_flight": "meteoair",

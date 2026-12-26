@@ -751,6 +751,12 @@
       "text": "Lot jest wstrzymany, dopóki nie zdecydujesz. Samolot przeniesie się do następnej burzy.",
       "go": "Następna burza"
     },
+    "quick": {
+      "outside": "Z zewnątrz",
+      "clean": "Czysty widok",
+      "cockpit": "Kokpit",
+      "seat": "Widok pilota"
+    },
     "licences": "Licencje",
     "licences_title": "Licencje",
     "licences_flight": "meteoair",

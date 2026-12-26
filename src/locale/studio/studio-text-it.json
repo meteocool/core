@@ -751,6 +751,12 @@
       "text": "Il volo è in pausa mentre decidi. L’aereo passa al prossimo temporale.",
       "go": "Prossimo temporale"
     },
+    "quick": {
+      "outside": "Esterno",
+      "clean": "Vista pulita",
+      "cockpit": "Cabina",
+      "seat": "Vista del pilota"
+    },
     "licences": "Licenze",
     "licences_title": "Licenze",
     "licences_flight": "meteoair",
