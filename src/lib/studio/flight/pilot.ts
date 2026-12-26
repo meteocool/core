@@ -1247,6 +1247,8 @@ export class Pilot {
         void this.toggleRecording();
         break;
       case "pause":
+        // Keys tapped before it are not flown after it, even with no frame in between.
+        this.keys.read();
         this.paused = !this.paused;
         this.status({ paused: this.paused });
         break;
@@ -2199,6 +2201,8 @@ export class Pilot {
     this.keepUp(elapsed);
     this.dt = dt;
     if (this.paused || this.held()) {
+      // Lets go of keys tapped meanwhile, which would be flown once it goes on.
+      this.keys.read();
       if (this.recording) this.stage.repaint();
       // A storm cut open while the flight stands still gets its scale all the same, once its tops are read.
       if (this.topsOn() && this.paused) this.refresh();

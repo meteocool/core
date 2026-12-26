@@ -234,6 +234,7 @@ test("Escape closes Share dialog opened from FlightDeck without ending flight", 
   test.skip(isMobile, "Studio flight deck is desktop-only");
   test.slow();
   await emptyAircraft(page);
+  await noGeocoder(page);
   await page.addInitScript(() => localStorage.setItem("studioEnabled", "true"));
   await page.goto("/?layer=cells3d&latLonZ=50.50000,9.50000,7.00&pitch=0&bearing=0");
 

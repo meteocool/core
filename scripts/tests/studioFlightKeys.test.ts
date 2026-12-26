@@ -54,3 +54,21 @@ test("a key that flies says so; Shift, a shortcut and the others' keys do not", 
     keys.stop();
   }
 });
+
+test("a key let go before the next frame still flies for that frame, and only for it", () => {
+  const { send } = page();
+  const keys = new Keys(() => undefined);
+  keys.start();
+  try {
+    send("keydown", "ArrowUp", "ArrowUp");
+    send("keyup", "ArrowUp", "ArrowUp");
+    assert.equal(keys.read().pitch, -1);
+    assert.equal(keys.read().pitch, 0);
+    // Not one tapped before the window lost the focus.
+    send("keydown", "ArrowUp", "ArrowUp");
+    globalThis.window.dispatchEvent(new Event("blur"));
+    assert.equal(keys.read().pitch, 0);
+  } finally {
+    keys.stop();
+  }
+});

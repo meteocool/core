@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { curtainUp, emptyAircraft } from "./app";
+import { curtainUp, emptyAircraft, noGeocoder } from "./app";
 
 /**
  * Studio's flight: the 3D map from the cockpit of an airliner. On a desktop
@@ -59,6 +59,7 @@ test.describe("on a desktop", () => {
   // about what the aircraft looks like.
   test.beforeEach(async ({ page }) => {
     await emptyAircraft(page);
+    await noGeocoder(page);
     // Studio's tools are a setting, off unless turned on.
     await page.addInitScript(() => localStorage.setItem("studioEnabled", "true"));
   });
@@ -214,8 +215,6 @@ test.describe("on a desktop", () => {
 
   test("Fly from here on the map's menu takes off from that place without the plan, and ending it is that map again", async ({ page }) => {
     test.slow();
-    // The menu's heading asks where it is; nowhere, here.
-    await page.route("**/geocoding/**", (route) => route.fulfill({ status: 404, json: {} }));
     const VIEW = "50.50000,9.50000,7.00";
     await page.goto(`/?latLonZ=${VIEW}`);
     const map = page.locator("#map");
@@ -342,6 +341,18 @@ test.describe("on a desktop", () => {
     await page.keyboard.press("v");
     await page.keyboard.press("v");
     await expect(deck(page)).toHaveClass(/view-cockpit/);
+    await expect(cue("sidestick")).toHaveCount(1);
+    // Nor does a key tapped while the flight is paused: it is not flown once it goes on.
+    await page.keyboard.press("p");
+    await expect(deck(page).locator(".paused-note")).toBeVisible();
+    // Both keys between two frames, as fast as it gets.
+    await page.evaluate(() => {
+      for (const [code, key] of [["ArrowUp", "ArrowUp"], ["KeyP", "p"]]) {
+        for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true }));
+      }
+    });
+    await expect(deck(page).locator(".paused-note")).toHaveCount(0);
+    await page.waitForTimeout(500);
     await expect(cue("sidestick")).toHaveCount(1);
     // A key that flies puts away the cue of the control it moves, and no other.
     await page.keyboard.press("ArrowUp");

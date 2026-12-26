@@ -194,6 +194,8 @@ function typing(target: EventTarget | null): boolean {
  */
 export class Keys {
   private readonly held = new Set<string>();
+  /** Keys gone down since the last read: one let go again before the next frame still counts for that frame. */
+  private readonly tapped = new Set<string>();
   /** What the touch controls ask, where there are any and a finger is on them; see `setTouch`. */
   private touch: (ControlInput & { warp: boolean }) | null = null;
   /** A gamepad's buttons as they were when last looked at, down or not, and what looks at them. */
@@ -215,7 +217,7 @@ export class Keys {
       // With Cmd down, a Mac sends no keyup for the other keys let go meanwhile (a screenshot's Cmd-Shift-4 over a held
       // arrow): forgotten now, every held key would stay held for good, rolling the aircraft on its own. One still held
       // comes back with its next repeat.
-      if (key.metaKey || key.key === "Meta") this.held.clear();
+      if (key.metaKey || key.key === "Meta") this.letGo();
       if (typing(key.target) || key.metaKey || key.ctrlKey || key.altKey) return;
       if (!isFlightKey(key.code, key.key)) return;
       key.preventDefault();
@@ -226,18 +228,19 @@ export class Keys {
         return;
       }
       this.held.add(key.code);
+      this.tapped.add(key.code);
       if (key.code !== "ShiftLeft" && key.code !== "ShiftRight") this.onFly();
     };
     const up = (event: Event) => {
       const key = event as KeyboardEvent;
-      if (key.key === "Meta") this.held.clear();
+      if (key.key === "Meta") this.letGo();
       if (!this.held.delete(key.code)) return;
       key.preventDefault();
       key.stopPropagation();
     };
-    const release = () => this.held.clear();
+    const release = () => this.letGo();
     const hidden = () => {
-      if (document.hidden) this.held.clear();
+      if (document.hidden) this.letGo();
     };
     this.listeners.push(
       [window, "keydown", down, true],
@@ -265,7 +268,7 @@ export class Keys {
   stop(): void {
     for (const [target, type, listener, capture] of this.listeners) target.removeEventListener(type, listener, capture);
     this.listeners.length = 0;
-    this.held.clear();
+    this.letGo();
     this.touch = null;
     if (this.padTimer !== null) clearInterval(this.padTimer);
     this.padTimer = null;
@@ -279,11 +282,13 @@ export class Keys {
    */
   letGo(): void {
     this.held.clear();
+    this.tapped.clear();
   }
 
-  /** What the keys held and the first gamepad ask, now. */
+  /** What the keys held, or tapped since the last read, and the first gamepad ask, now. */
   read(): ControlInput & { warp: boolean } {
-    const keys = controlInput(this.held);
+    const keys = controlInput(new Set([...this.held, ...this.tapped]));
+    this.tapped.clear();
     const pad = standardPad();
     if (!pad) return this.withTouch(keys);
     return this.withTouch({ ...merged(keys, gamepadInput(pad)), warp: keys.warp || Boolean(pad.buttons[0]?.pressed) });
