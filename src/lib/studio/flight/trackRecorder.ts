@@ -6,8 +6,14 @@
  * A new track for a flight taken off from anywhere but the map's tracks; a
  * track taken off from again goes on, from where it left off or, flown from
  * its start, in place of what was flown of it before.
+ *
+ * Only what is flown in live weather: the map shows the radar's now, which a
+ * flight through a past sky was never flown through. Gone on into one with
+ * `next`, a flight's track stops there, and goes on in a new piece once it
+ * is back.
  */
 import { get } from "svelte/store";
+import { archiveWindow, replay } from "../../../stores";
 import { flightStatus } from "../store";
 import { beginTrack, extendTrack, groundDistance, restartTrack } from "../flightTracks";
 import type { TrackPoint } from "../flightTracks";
@@ -27,6 +33,9 @@ const WRITE_S = 5;
 const STILL_M = 25;
 /** Further than this from the last point in one sample, m, and the flight has jumped: a new piece of track. */
 const JUMP_M = 15_000;
+
+/** Whether the sky is one of the past: a past window's, or a recording's. */
+const skyIsPast = (): boolean => get(archiveWindow) !== null || get(replay);
 
 /** Record the flight `pilot` flies, onto the track asked for or a new one; returns how to stop, which writes down the rest. */
 export function recordTrack(pilot: Pilot, asked: TrackAsked | null): () => void {
@@ -68,6 +77,14 @@ export function recordTrack(pilot: Pilot, asked: TrackAsked | null): () => void 
   };
 
   const off = pilot.onFrame((telemetry) => {
+    if (skyIsPast()) {
+      // What was flown before it is written down as it stands; live again, there is no line from there.
+      write();
+      previous = null;
+      // Taken off into the past, the flight is none of the track asked for.
+      asked = null;
+      return;
+    }
     if (id === null) {
       begin();
       if (id === null) return;
@@ -108,7 +125,7 @@ export function recordTrack(pilot: Pilot, asked: TrackAsked | null): () => void 
   return () => {
     off();
     window.removeEventListener("pagehide", away);
-    if (id !== null && !crashed) {
+    if (id !== null && !crashed && !skyIsPast()) {
       pending.push(pointNow());
       moment = pilot.snapshot();
     }

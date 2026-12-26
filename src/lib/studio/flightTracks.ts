@@ -1,7 +1,8 @@
 /**
- * The flights flown in this browser, as tracks over the ground: drawn on the
- * radar map (layers/flightTracks.ts), and taken off from again where they
- * left off or where they began (components/FlightTrackCard.svelte).
+ * The flights flown in this browser in live weather, as tracks over the
+ * ground: drawn on the radar map (layers/flightTracks.ts), and taken off
+ * from again where they left off or where they began
+ * (components/FlightTrackCard.svelte).
  *
  * Kept in this browser's localStorage and nowhere else, and only for as long
  * as they are shown: a track fades from the map over two hours, its oldest

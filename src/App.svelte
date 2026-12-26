@@ -846,13 +846,13 @@ stationChoice.subscribe((choice) => window.settings.set("stationParameter", choi
 /* The reader's own meteoair flights, for two hours after they were flown
    (layers/flightTracks.ts); tapped, a card to fly one again or delete it,
    and on the flight's own page its plan, to change and fly again. Not in a
-   screenshot, nor over a past window's radar, which they were never flown
-   through: but the flight's own page shows no window it does not fly in. */
+   screenshot, nor over a past window's radar: only flights in live weather
+   are kept (lib/studio/flight/trackRecorder.ts). */
 const flightTrackLayer = makeFlightTrackLayer();
 onDestroy(() => flightTrackLayer.dispose());
 const flightTracksWanted = !screenshot;
 archiveWindow.subscribe((past) => {
-  flightTrackLayer.layer.setVisible(flightTracksWanted && (!past || flightOnly));
+  flightTrackLayer.layer.setVisible(flightTracksWanted && !past);
   if (past) selectedFlightTrack.set(null);
 });
 /* The rain's motion arrows over the radar map, the newest; not in a
