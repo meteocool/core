@@ -751,6 +751,10 @@
       "text": "Zborul este în pauză cât te hotărăști. Avionul trece la următoarea furtună.",
       "go": "Următoarea furtună"
     },
+    "day_night": {
+      "always": "Mereu zi",
+      "real": "Zi și noapte reale"
+    },
     "quick": {
       "outside": "Exterior",
       "clean": "Vedere liberă",

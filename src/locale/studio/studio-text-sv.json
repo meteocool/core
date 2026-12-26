@@ -751,6 +751,10 @@
       "text": "Flygningen är pausad medan du bestämmer dig. Planet flyttas vidare till nästa åskväder.",
       "go": "Nästa åskväder"
     },
+    "day_night": {
+      "always": "Alltid dag",
+      "real": "Verklig dag och natt"
+    },
     "quick": {
       "outside": "Utifrån",
       "clean": "Ren vy",

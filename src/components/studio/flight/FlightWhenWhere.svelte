@@ -3,23 +3,26 @@
  * When and where the flight is, between the readouts at the top of a desk's
  * or a tablet's view: the day and the time of the weather flown through, the
  * map's red dot while that is the sky's now, and the place under the
- * aircraft, with its country, where the geocoder knows one. While the sun is down there and
- * then, the real night's switch too (lib/studio/flight/settings.ts): without
- * it the view is lit as by day, whatever the clock says. The place goes
- * first where there is little room, the switch next, and all of it where
- * there is none.
+ * aircraft, with its country, where the geocoder knows one. And whether the
+ * flight has the real day and night (lib/studio/flight/settings.ts) or is
+ * always lit as by day, as a button from the one to the other: a sun for
+ * always day; with the real ones a sun or a moon, whichever is up there and
+ * then, and a small clock on it. The place goes first where there is little
+ * room, the button next, and all of it where there is none.
  */
 import { onDestroy, onMount } from "svelte";
 import { format } from "date-fns";
 import { _ } from "svelte-i18n";
+import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
 import { faMoon } from "@fortawesome/free-solid-svg-icons/faMoon";
+import { faSun } from "@fortawesome/free-solid-svg-icons/faSun";
 import Icon from "../../Icon.svelte";
 import getDfnLocale from "../../../locale/locale";
 import { currentLocale } from "../../../locale/t";
 import { placeInCountry } from "../../../lib/reverseGeocode";
 import type { Pilot } from "../../../lib/studio/flight/pilot";
 import { flightSettings, nightShown, setRealNight } from "../../../lib/studio/flight/settings";
-import { flownLive, placeOutdated, sunDown } from "../../../lib/studio/flight/whenWhere";
+import { flownLive, placeGone, placeOutdated, sunDown } from "../../../lib/studio/flight/whenWhere";
 import { archiveWindow, cloudsTime, replay } from "../../../stores";
 
 export let pilot: Pilot;
@@ -30,16 +33,19 @@ export let middle: number;
 
 /** How often the clock and the place are looked at, ms. */
 const LOOK_MS = 5000;
+/** And whether the aircraft is somewhere else altogether, ms: N puts it there with the view black for a moment, and the old place must not be there after it. */
+const MOVED_MS = 200;
 /** The bubble's own padding, both sides, and the least a place is worth showing in, CSS pixels. */
 const PADDING = 24;
 const PLACE_LEAST = 80;
-/** What the night's switch takes with the gap before it, as the stylesheet has it, CSS pixels. */
-const NIGHT_WIDTH = 64;
+/** What the button for day and night takes with the gap before it, as the stylesheet has it, CSS pixels. */
+const SKY_WIDTH = 36;
 
 let now = Date.now();
 /** Where the aircraft was when last looked at. */
 let at = { lon: pilot.telemetry.state.lon, lat: pilot.telemetry.state.lat };
-let place: string | null = null;
+/** The place shown, and where the aircraft was when it was asked for. */
+let place: { name: string; for: { lon: number; lat: number } } | null = null;
 let asked: { lon: number; lat: number } | null = null;
 let gone = false;
 
@@ -53,12 +59,18 @@ async function look(): Promise<void> {
   asked = mine;
   const found = await placeInCountry(Number(lat.toFixed(2)), Number(lon.toFixed(2)), currentLocale(), "flight");
   // A lookup overtaken by the next one comes back empty.
-  if (!gone && asked === mine) place = found;
+  if (!gone && asked === mine) place = found === null ? null : { name: found, for: mine };
+}
+/** Take a place away that the aircraft is no longer at, whatever the next lookup takes, and ask for the new one at once. */
+function leave(): void {
+  const { lon, lat } = pilot.telemetry.state;
+  if (place && placeGone(place.for, lon, lat)) place = null;
+  if (asked && placeGone(asked, lon, lat)) void look();
 }
 onMount(() => {
   void look();
-  const timer = setInterval(() => { void look(); }, LOOK_MS);
-  return () => clearInterval(timer);
+  const timers = [setInterval(() => { void look(); }, LOOK_MS), setInterval(leave, MOVED_MS)];
+  return () => timers.forEach(clearInterval);
 });
 onDestroy(() => { gone = true; });
 
@@ -68,19 +80,21 @@ $: when = format(time, "EEE d MMM, HH:mm", { locale: getDfnLocale() });
 $: live = flownLive($cloudsTime, $archiveWindow !== null, $replay, now / 1000);
 $: night = sunDown(at.lon, at.lat, time);
 
-/** The focus is given back at once: while an input has it, the flight's keys are the input's (FlightSettings.svelte). */
-function flipNight(event: Event): void {
-  const input = event.currentTarget as HTMLInputElement;
-  setRealNight(input.checked);
-  input.blur();
+$: real = nightShown($flightSettings);
+$: moon = real && night;
+
+/** The focus is given back at once: the space bar and Enter are the flight's. */
+function flip(event: MouseEvent): void {
+  setRealNight(!real);
+  (event.currentTarget as HTMLElement).blur();
 }
 
 let width = 0;
 let timeWidth = 0;
 $: room = right - left;
 $: fits = timeWidth > 0 && timeWidth + PADDING <= room;
-$: switched = night && timeWidth + PADDING + NIGHT_WIDTH <= room;
-$: placed = place !== null && timeWidth + PADDING + (switched ? NIGHT_WIDTH : 0) + PLACE_LEAST <= room;
+$: switched = timeWidth + PADDING + SKY_WIDTH <= room;
+$: placed = place !== null && timeWidth + PADDING + (switched ? SKY_WIDTH : 0) + PLACE_LEAST <= room;
 /* In the middle of the view, or as near it as the readouts either side leave room. */
 $: centre = Math.max(left + width / 2, Math.min(right - width / 2, middle));
 </script>
@@ -90,13 +104,13 @@ $: centre = Math.max(left + width / 2, Math.min(right - width / 2, middle));
     {#if live}<span class="live"><i></i>{$_("latest")}</span>{/if}
     <time>{when}</time>
   </span>
-  {#if placed}<span class="place">{place}</span>{/if}
+  {#if placed}<span class="place">{place?.name}</span>{/if}
   {#if switched}
-    <label class="night" title={$_("studio.flight.settings.realNight")}>
-      <Icon icon={faMoon} />
-      <input type="checkbox" role="switch" tabindex="-1" aria-label={$_("studio.flight.settings.realNight")}
-        checked={nightShown($flightSettings)} on:change={flipNight} />
-    </label>
+    <button type="button" class="sky" class:real class:moon tabindex="-1" aria-pressed={real} aria-label={$_("studio.flight.day_night.real")}
+      title={$_(real ? "studio.flight.day_night.real" : "studio.flight.day_night.always")} on:click={flip}>
+      <Icon icon={moon ? faMoon : faSun} />
+      {#if real}<span class="clock"><Icon icon={faClock} /></span>{/if}
+    </button>
   {/if}
 </div>
 
@@ -134,43 +148,38 @@ $: centre = Math.max(left + width / 2, Math.min(right - width / 2, middle));
   }
   .place { overflow: hidden; max-width: 340px; color: #c9d0d8; font-weight: 600; text-overflow: ellipsis; }
   /* As tall as the bubble to press, its padding with it. */
-  .night {
-    display: flex;
+  .sky {
+    position: relative;
+    display: grid;
     flex: none;
-    align-items: center;
-    gap: 7px;
+    place-items: center;
+    width: 38px;
     margin: -8px -12px -8px 0;
-    padding: 0 12px 0 0;
-    font-size: 13px;
+    padding: 0 8px 0 0;
+    border: 0;
+    background: none;
+    color: #ffcf4d;
+    font-size: 16px;
     pointer-events: auto;
     cursor: pointer;
   }
-  /* The settings' switch (FlightSettings.svelte), as small as a line of the bubble. */
-  .night input {
-    appearance: none;
-    -webkit-appearance: none;
-    position: relative;
-    width: 32px;
-    height: 18px;
-    margin: 0;
-    border-radius: 9px;
-    background: rgba(255, 255, 255, 0.28);
-    cursor: pointer;
-    transition: background-color var(--mc-motion-fast);
-  }
-  .night input::after {
-    content: "";
+  .sky.moon { color: #cfdcff; }
+  .sky:hover { filter: brightness(1.15); }
+  .sky:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: -4px; border-radius: 10px; }
+  /* It goes by the clock: a small one at its foot, on a disc of the bubble's own dark. */
+  .clock {
     position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
+    right: 9px;
+    bottom: 7px;
+    display: grid;
+    place-items: center;
+    width: 11px;
+    height: 11px;
     border-radius: 50%;
-    background: #fff;
-    transition: transform var(--mc-motion-fast) var(--mc-ease);
+    background: #101317;
+    color: #fff;
+    font-size: 9px;
   }
-  .night input:checked { background: var(--mc-accent); }
-  .night input:checked::after { transform: translateX(14px); }
   @media (prefers-reduced-motion: reduce) {
     .live i { animation: none; }
   }

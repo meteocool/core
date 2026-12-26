@@ -751,6 +751,10 @@
       "text": "Flyturen er på pause mens du bestemmer deg. Flyet går videre til neste tordenvær.",
       "go": "Neste tordenvær"
     },
+    "day_night": {
+      "always": "Alltid dag",
+      "real": "Ekte dag og natt"
+    },
     "quick": {
       "outside": "Utenfra",
       "clean": "Ren visning",

@@ -935,6 +935,10 @@
         "text": "The flight is paused while you decide. The aircraft moves on to the next storm.",
         "go": "Next storm"
       },
+      "day_night": {
+        "always": "Always day",
+        "real": "Real day and night"
+      },
       "quick": {
         "outside": "Outside view",
         "clean": "Clean view",

@@ -751,6 +751,10 @@
       "text": "El vuelo está en pausa mientras decides. El avión pasa a la siguiente tormenta.",
       "go": "Siguiente tormenta"
     },
+    "day_night": {
+      "always": "Siempre de día",
+      "real": "Día y noche reales"
+    },
     "quick": {
       "outside": "Exterior",
       "clean": "Vista limpia",

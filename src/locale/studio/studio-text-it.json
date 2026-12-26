@@ -751,6 +751,10 @@
       "text": "Il volo è in pausa mentre decidi. L’aereo passa al prossimo temporale.",
       "go": "Prossimo temporale"
     },
+    "day_night": {
+      "always": "Sempre giorno",
+      "real": "Giorno e notte reali"
+    },
     "quick": {
       "outside": "Esterno",
       "clean": "Vista pulita",

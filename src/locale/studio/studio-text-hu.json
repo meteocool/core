@@ -751,6 +751,10 @@
       "text": "A repülés szünetel, amíg döntesz. A repülőgép átkerül a következő zivatarhoz.",
       "go": "Következő zivatar"
     },
+    "day_night": {
+      "always": "Mindig nappal",
+      "real": "Valódi nappal és éjszaka"
+    },
     "quick": {
       "outside": "Külső nézet",
       "clean": "Tiszta kép",

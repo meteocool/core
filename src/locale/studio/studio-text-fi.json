@@ -751,6 +751,10 @@
       "text": "Lento on tauolla, kun päätät. Kone siirtyy seuraavalle ukkoselle.",
       "go": "Seuraava ukkonen"
     },
+    "day_night": {
+      "always": "Aina päivä",
+      "real": "Oikea päivä ja yö"
+    },
     "quick": {
       "outside": "Ulkoa",
       "clean": "Puhdas näkymä",

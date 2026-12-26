@@ -751,6 +751,10 @@
       "text": "De vlucht staat op pauze terwijl je kiest. Het vliegtuig gaat door naar de volgende bui.",
       "go": "Volgende bui"
     },
+    "day_night": {
+      "always": "Altijd dag",
+      "real": "Echte dag en nacht"
+    },
     "quick": {
       "outside": "Buiten",
       "clean": "Beeld zonder instrumenten",

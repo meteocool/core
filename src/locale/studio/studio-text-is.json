@@ -751,6 +751,10 @@
       "text": "Hlé er á fluginu á meðan þú ákveður þig. Flugvélin færist að næsta þrumuveðri.",
       "go": "Næsta þrumuveður"
     },
+    "day_night": {
+      "always": "Alltaf dagur",
+      "real": "Raunverulegur dagur og nótt"
+    },
     "quick": {
       "outside": "Að utan",
       "clean": "Hrein sýn",

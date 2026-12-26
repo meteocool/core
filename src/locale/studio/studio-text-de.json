@@ -751,6 +751,10 @@
       "text": "Der Flug pausiert, während du dich entscheidest. Das Flugzeug wechselt zum nächsten Gewitter.",
       "go": "Nächstes Gewitter"
     },
+    "day_night": {
+      "always": "Immer Tag",
+      "real": "Echter Tag und echte Nacht"
+    },
     "quick": {
       "outside": "Außenansicht",
       "clean": "Ansicht ohne Anzeigen",

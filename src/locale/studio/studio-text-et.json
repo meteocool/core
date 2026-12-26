@@ -751,6 +751,10 @@
       "text": "Lend on peatatud, kuni otsustad. Lennuk liigub edasi järgmise äikese juurde.",
       "go": "Järgmine äike"
     },
+    "day_night": {
+      "always": "Alati päev",
+      "real": "Päris päev ja öö"
+    },
     "quick": {
       "outside": "Väljast",
       "clean": "Puhas vaade",

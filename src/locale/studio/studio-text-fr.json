@@ -751,6 +751,10 @@
       "text": "Le vol est en pause pendant que vous décidez. L’avion passe à l’orage suivant.",
       "go": "Orage suivant"
     },
+    "day_night": {
+      "always": "Toujours le jour",
+      "real": "Jour et nuit réels"
+    },
     "quick": {
       "outside": "Extérieur",
       "clean": "Vue épurée",

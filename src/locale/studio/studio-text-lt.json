@@ -751,6 +751,10 @@
       "text": "Kol sprendi, skrydis pristabdytas. Lėktuvas persikels prie kitos audros.",
       "go": "Kita audra"
     },
+    "day_night": {
+      "always": "Visada diena",
+      "real": "Tikra diena ir naktis"
+    },
     "quick": {
       "outside": "Iš išorės",
       "clean": "Švarus vaizdas",

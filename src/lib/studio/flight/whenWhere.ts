@@ -26,10 +26,19 @@ export function flownLive(
 /** Flown further than this, metres, the place under the aircraft is looked up again. */
 const PLACE_M = 3000;
 
-/** Whether the aircraft has flown far enough from where its place was last looked up, or it never was. */
-export function placeOutdated(asked: { lon: number; lat: number } | null, lon: number, lat: number): boolean {
-  if (!asked) return true;
-  const north = (lat - asked.lat) * 111_320;
-  const east = (lon - asked.lon) * 111_320 * Math.cos((lat * Math.PI) / 180);
-  return Math.hypot(north, east) > PLACE_M;
+/** Further than this from where it was looked up, metres, a place is another one: put there by N, or its next lookup is long in coming. */
+const PLACE_GONE_M = 25_000;
+
+function metresFrom(from: { lon: number; lat: number }, lon: number, lat: number): number {
+  const north = (lat - from.lat) * 111_320;
+  const east = ((lon - from.lon + 540) % 360 - 180) * 111_320 * Math.cos((lat * Math.PI) / 180);
+  return Math.hypot(north, east);
 }
+
+/** Whether the aircraft has flown far enough from where its place was last looked up, or it never was. */
+export const placeOutdated = (asked: { lon: number; lat: number } | null, lon: number, lat: number): boolean => (
+  !asked || metresFrom(asked, lon, lat) > PLACE_M
+);
+
+/** Whether the aircraft is so far from where the place shown was looked up that it says nothing of where it is. */
+export const placeGone = (shownFor: { lon: number; lat: number }, lon: number, lat: number): boolean => metresFrom(shownFor, lon, lat) > PLACE_GONE_M;

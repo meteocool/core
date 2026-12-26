@@ -751,6 +751,10 @@
       "text": "Kým sa rozhoduješ, let je pozastavený. Lietadlo sa presunie k ďalšej búrke.",
       "go": "Ďalšia búrka"
     },
+    "day_night": {
+      "always": "Vždy deň",
+      "real": "Skutočný deň a noc"
+    },
     "quick": {
       "outside": "Zvonku",
       "clean": "Čistý pohľad",

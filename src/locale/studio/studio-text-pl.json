@@ -751,6 +751,10 @@
       "text": "Lot jest wstrzymany, dopóki nie zdecydujesz. Samolot przeniesie się do następnej burzy.",
       "go": "Następna burza"
     },
+    "day_night": {
+      "always": "Zawsze dzień",
+      "real": "Prawdziwy dzień i noc"
+    },
     "quick": {
       "outside": "Z zewnątrz",
       "clean": "Czysty widok",

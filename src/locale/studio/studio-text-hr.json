@@ -751,6 +751,10 @@
       "text": "Let je pauziran dok odlučuješ. Zrakoplov prelazi na sljedeću oluju.",
       "go": "Sljedeća oluja"
     },
+    "day_night": {
+      "always": "Uvijek dan",
+      "real": "Pravi dan i noć"
+    },
     "quick": {
       "outside": "Izvana",
       "clean": "Čisti pogled",

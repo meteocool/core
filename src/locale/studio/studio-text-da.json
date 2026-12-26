@@ -751,6 +751,10 @@
       "text": "Flyvningen er på pause, mens du beslutter dig. Flyet rykker videre til det næste uvejr.",
       "go": "Næste uvejr"
     },
+    "day_night": {
+      "always": "Altid dag",
+      "real": "Ægte dag og nat"
+    },
     "quick": {
       "outside": "Udefra",
       "clean": "Ren visning",
