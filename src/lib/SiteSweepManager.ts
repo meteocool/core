@@ -209,10 +209,10 @@ export default class SiteSweepManager {
     const at = get(archiveStep);
     const answer = await fetchSweeps({ site: code, at }, quietly).catch(() => null);
     const site = (answer?.sites ?? []).find((listed) => listed.site === code) as ListedSite | undefined;
-    if (site && get(siteMode)?.site === code && get(archiveStep) === at) {
-      this.openSite = site;
-      this.brief = false;
-    }
+    if (!answer || get(siteMode)?.site !== code || get(archiveStep) !== at) return;
+    // A radar the answer leaves out has scanned nothing lately: that is known, not failed.
+    this.openSite = site ?? this.openSite;
+    this.brief = !this.openSite;
   }
 
   /** The open radar listed for the step a window shows, or for now, and drawn. */
