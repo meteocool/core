@@ -15,7 +15,8 @@
  * a notch pointing at the dot, and placed so it stays on screen: above the
  * point, or below it near the top, leaning inwards near either side. Anything
  * else the reader does closes it: a tap elsewhere, Escape, the map moving,
- * another layer, a storm tapped.
+ * another layer, a storm tapped. Its own "Close" lets a tapped point go as
+ * well, with its "More".
  */
 import { onDestroy, onMount, tick } from "svelte";
 import { _, locale } from "svelte-i18n";
@@ -31,6 +32,7 @@ import { faPlaneDeparture } from "@fortawesome/free-solid-svg-icons/faPlaneDepar
 import { faRulerHorizontal } from "@fortawesome/free-solid-svg-icons/faRulerHorizontal";
 import { faLocationDot } from "@fortawesome/free-solid-svg-icons/faLocationDot";
 import { faRulerCombined } from "@fortawesome/free-solid-svg-icons/faRulerCombined";
+import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import Icon from "./Icon.svelte";
 import { share, shareAvailable, shareIcon } from "../lib/share";
 import {
@@ -63,7 +65,7 @@ export let layerManager: LayerManager;
  * the menu as drawn for the point is measured, since a sweep's reading or a
  * rotation signature makes it taller; this is for one not laid out yet.
  */
-const NEEDS_ABOVE = 170;
+const NEEDS_ABOVE = 218;
 const NEEDS_SIDE = 120;
 /** More above it for the share entry, where there is one: an entry's height. And for the flight's. */
 const SHARE_ENTRY = 56;
@@ -76,8 +78,8 @@ const RULER_ENTRY = 56;
 const EDGE_GAP = 8;
 /** The top line's controls under the safe area (`--mc-control-lg`), which a menu above the point stops under. */
 const TOP_LINE_PX = 44;
-/** The least a menu too tall for its room is cut to; it scrolls inside. */
-const MIN_HEIGHT = 120;
+/** The least a menu too tall for its room is cut to; its entries scroll inside. */
+const MIN_HEIGHT = 160;
 /**
  * How far into the menu the notch sits when the menu leans to one side: clear
  * of the 20px corner, so the notch comes off a straight edge rather than out
@@ -233,6 +235,14 @@ function close() {
   if ($pointMenuAt) pointMenuAt.set(null);
 }
 
+/** Closed for good: the point the menu is about goes too, where it is the tapped one, and with it its marker, "More" and strip. */
+function dismiss() {
+  const point = $pointMenuAt;
+  const held = $inspectLatLon;
+  close();
+  if (point && held && point[0] === held[0] && point[1] === held[1]) inspectLatLon.set(null);
+}
+
 /* Placed to stay on screen, the menu can still open under the apps' buttons
    in the top corner, which nothing here can move, so they go while it is up. */
 let releaseChrome: (() => void) | null = null;
@@ -371,83 +381,89 @@ onDestroy(() => {
           {/each}
         </p>
       {/if}
-      <button type="button" role="menuitem" on:click={precipitation}>
-        <span class="icon"><Icon icon={faDroplet} /></span>
-        <span class="text">
-          <span class="label">{$_("point_menu_precipitation")}</span>
-          <span class="sub">{$_("point_menu_precipitation_sub")}</span>
-        </span>
+      <div class="entries" role="none">
+        <button type="button" role="menuitem" on:click={precipitation}>
+          <span class="icon"><Icon icon={faDroplet} /></span>
+          <span class="text">
+            <span class="label">{$_("point_menu_precipitation")}</span>
+            <span class="sub">{$_("point_menu_precipitation_sub")}</span>
+          </span>
+        </button>
+        <button type="button" role="menuitem" on:click={forecast}>
+          <span class="icon"><Icon icon={faChartLine} /></span>
+          <span class="text">
+            <span class="label">{$_("point_menu_forecast")}</span>
+            <span class="sub">{$_("point_menu_forecast_sub")}</span>
+          </span>
+        </button>
+        {#if sectionOffered}
+          <button type="button" role="menuitem" on:click={section}>
+            <span class="icon"><Icon icon={faRulerHorizontal} /></span>
+            <span class="text">
+              <span class="label">{$_("point_menu_section")}</span>
+              <span class="sub">{$_("point_menu_section_sub")}</span>
+            </span>
+          </button>
+        {/if}
+        {#if pinnable}
+          <button type="button" role="menuitem" class="team-pin" on:click={pinHere}>
+            <span class="icon"><Icon icon={faLocationDot} /></span>
+            <span class="text">
+              <span class="label">{$_("chase.team.pin_here")}</span>
+              <span class="sub">{$_("chase.team.pin_here_sub")}</span>
+            </span>
+          </button>
+        {/if}
+        {#if ruled}
+          <button type="button" role="menuitem" class="ruler" on:click={rule}>
+            <span class="icon"><Icon icon={faRulerCombined} /></span>
+            <span class="text">
+              <span class="label">{$_("chase.ruler")}</span>
+              <span class="sub">{ruledText}</span>
+            </span>
+          </button>
+        {/if}
+        {#if $chaseMode && $rulerTo}
+          <button type="button" role="menuitem" class="ruler-off" on:click={unrule}>
+            <span class="icon"><Icon icon={faRulerCombined} /></span>
+            <span class="text">
+              <span class="label">{$_("chase.ruler_remove")}</span>
+              <span class="sub">{$_("chase.ruler_remove_sub")}</span>
+            </span>
+          </button>
+        {/if}
+        {#if flyable}
+          <button type="button" role="menuitem" on:click={flyFromHere}>
+            <span class="icon"><Icon icon={faPlaneDeparture} /></span>
+            <span class="text">
+              <span class="label">{$_("point_menu_fly")}</span>
+              <span class="sub">{$_("point_menu_fly_sub")}</span>
+            </span>
+          </button>
+        {/if}
+        {#if skyable}
+          <button type="button" role="menuitem" on:click={skyFromHere}>
+            <span class="icon"><Icon icon={faBinoculars} /></span>
+            <span class="text">
+              <span class="label">{$_("skywatch.point_menu")}</span>
+              <span class="sub">{$_("skywatch.point_menu_sub")}</span>
+            </span>
+          </button>
+        {/if}
+        {#if $shareAvailable}
+          <button type="button" role="menuitem" on:click={sendPoint}>
+            <span class="icon"><Icon icon={shareIcon()} /></span>
+            <span class="text">
+              <span class="label">{$_("point_menu_share")}</span>
+              <span class="sub">{$_("point_menu_share_sub")}</span>
+            </span>
+          </button>
+        {/if}
+      </div>
+      <button type="button" role="menuitem" class="close" on:click={dismiss}>
+        <Icon icon={faXmark} />
+        <span>{$_("close")}</span>
       </button>
-      <button type="button" role="menuitem" on:click={forecast}>
-        <span class="icon"><Icon icon={faChartLine} /></span>
-        <span class="text">
-          <span class="label">{$_("point_menu_forecast")}</span>
-          <span class="sub">{$_("point_menu_forecast_sub")}</span>
-        </span>
-      </button>
-      {#if sectionOffered}
-        <button type="button" role="menuitem" on:click={section}>
-          <span class="icon"><Icon icon={faRulerHorizontal} /></span>
-          <span class="text">
-            <span class="label">{$_("point_menu_section")}</span>
-            <span class="sub">{$_("point_menu_section_sub")}</span>
-          </span>
-        </button>
-      {/if}
-      {#if pinnable}
-        <button type="button" role="menuitem" class="team-pin" on:click={pinHere}>
-          <span class="icon"><Icon icon={faLocationDot} /></span>
-          <span class="text">
-            <span class="label">{$_("chase.team.pin_here")}</span>
-            <span class="sub">{$_("chase.team.pin_here_sub")}</span>
-          </span>
-        </button>
-      {/if}
-      {#if ruled}
-        <button type="button" role="menuitem" class="ruler" on:click={rule}>
-          <span class="icon"><Icon icon={faRulerCombined} /></span>
-          <span class="text">
-            <span class="label">{$_("chase.ruler")}</span>
-            <span class="sub">{ruledText}</span>
-          </span>
-        </button>
-      {/if}
-      {#if $chaseMode && $rulerTo}
-        <button type="button" role="menuitem" class="ruler-off" on:click={unrule}>
-          <span class="icon"><Icon icon={faRulerCombined} /></span>
-          <span class="text">
-            <span class="label">{$_("chase.ruler_remove")}</span>
-            <span class="sub">{$_("chase.ruler_remove_sub")}</span>
-          </span>
-        </button>
-      {/if}
-      {#if flyable}
-        <button type="button" role="menuitem" on:click={flyFromHere}>
-          <span class="icon"><Icon icon={faPlaneDeparture} /></span>
-          <span class="text">
-            <span class="label">{$_("point_menu_fly")}</span>
-            <span class="sub">{$_("point_menu_fly_sub")}</span>
-          </span>
-        </button>
-      {/if}
-      {#if skyable}
-        <button type="button" role="menuitem" on:click={skyFromHere}>
-          <span class="icon"><Icon icon={faBinoculars} /></span>
-          <span class="text">
-            <span class="label">{$_("skywatch.point_menu")}</span>
-            <span class="sub">{$_("skywatch.point_menu_sub")}</span>
-          </span>
-        </button>
-      {/if}
-      {#if $shareAvailable}
-        <button type="button" role="menuitem" on:click={sendPoint}>
-          <span class="icon"><Icon icon={shareIcon()} /></span>
-          <span class="text">
-            <span class="label">{$_("point_menu_share")}</span>
-            <span class="sub">{$_("point_menu_share_sub")}</span>
-          </span>
-        </button>
-      {/if}
     </div>
     <span class="notch" aria-hidden="true"></span>
     <span class="dot" aria-hidden="true"></span>
@@ -456,6 +472,7 @@ onDestroy(() => {
 
 <style>
   .site-reading {
+    flex: none;
     margin: 0 12px 6px;
     display: flex;
     flex-direction: column;
@@ -538,18 +555,26 @@ onDestroy(() => {
   .menu {
     min-width: 232px;
     max-width: 280px;
-    /* Cut to its room where a point leaves it too little (`place`). */
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    /* Cut to its room where a point leaves it too little (`place`): the
+       entries scroll, between the heading and "Close", which stay. */
+    display: flex;
+    flex-direction: column;
     padding: 6px;
     border-radius: 20px;
     background: var(--mc-glass-fill-strong);
     box-shadow: var(--mc-glass-ring-lg);
   }
 
+  .entries {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   /* The place is what the menu is about, so it heads it in the primary ink;
      a long name gives way at the end rather than widening the menu. */
   .head {
+    flex: none;
     margin: 5px 10px 7px;
     font: 700 14px/1.25 var(--mc-font);
     letter-spacing: -0.01em;
@@ -587,6 +612,19 @@ onDestroy(() => {
   button:active {
     background: var(--mc-tint-active);
   }
+
+  .close {
+    flex: none;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 6px;
+    padding: 11px 10px;
+    background: var(--mc-tint);
+    font: 600 14px/1.25 var(--mc-font);
+    letter-spacing: -0.01em;
+  }
+  .close:hover,
+  .close:focus-visible { background: var(--mc-tint-active); }
 
   .icon {
     flex: none;

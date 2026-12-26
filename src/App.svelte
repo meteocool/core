@@ -1515,8 +1515,9 @@ lm.forEachMap((map) => {
 
   /**
    * What is falling here: the tapped point's precipitation in the tray, as
-   * the point menu's "Radar" opens it; tapped elsewhere, the point moves.
-   * Tapped on its own marker, the rest there is to ask (PointMenu).
+   * the point menu's "Radar" opens it. With a point up, a tap elsewhere lets
+   * it go, and its "More" with it, and the next tap asks again; one on its
+   * own marker opens the rest there is to ask (PointMenu).
    *
    * Only where the tray can answer: on the radar, at its full size, with its
    * player up and not under a phone's sheet, and not in a past window, which
@@ -1524,7 +1525,6 @@ lm.forEachMap((map) => {
    */
   const askHere = (coordinate: number[]) => {
     if (map.get("capability") !== "radar" || map.getTargetElement()?.id !== "map") return;
-    if (get(bottomToolbarMode) !== "player" || get(archiveWindow)) return;
     if (get(smallScreen) && (get(sectionLine) || get(modelCompareAt))) return;
     const asked = get(inspectLatLon);
     if (asked) {
@@ -1534,7 +1534,10 @@ lm.forEachMap((map) => {
         pointMenuAt.set(asked);
         return;
       }
+      inspectLatLon.set(null);
+      return;
     }
+    if (get(bottomToolbarMode) !== "player" || get(archiveWindow)) return;
     haptic("tick");
     const [lon, lat] = toLonLat(coordinate);
     inspectLatLon.set([lat, lon]);

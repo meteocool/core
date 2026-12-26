@@ -7,7 +7,8 @@ import { expect, test } from "./test";
 /**
  * A tap on plain map asks what is falling there: the point's precipitation in
  * the tray, its marker on the map, and beside it "More", which opens the point
- * menu a long press opens. What is under the finger goes first, a tap that
+ * menu a long press opens. The next tap elsewhere lets the point go again, as
+ * the menu's "Close" does. What is under the finger goes first, a tap that
  * puts something away only does that, and moving the map asks nothing.
  */
 
@@ -59,7 +60,7 @@ test.beforeEach(async ({ page }) => {
   await noGeocoder(page);
 });
 
-test("a tap opens the point's strip, another moves it, and the tray lets it go", async ({ page }) => {
+test("a tap opens the point's strip, another lets it go, the next asks again, and the tray lets it go too", async ({ page }) => {
   await openRadar(page);
   await tapAt(page, A);
   await expectMarked(page, A);
@@ -70,7 +71,14 @@ test("a tap opens the point's strip, another moves it, and the tray lets it go",
 
   await page.waitForTimeout(TAP_MS);
   await tapAt(page, B);
+  await expect.poll(() => marked(page)).toBeNull();
+  await expect(more(page)).toBeHidden();
+  await expect(page).not.toHaveURL(/point=/);
+
+  await page.waitForTimeout(TAP_MS);
+  await tapAt(page, B);
   await expectMarked(page, B);
+  await expect(more(page)).toBeVisible();
   await expect(page).toHaveURL(/point=50\.\d+,10\.\d+/);
 
   await page.locator(".timeslider").getByRole("button", { name: "Close", exact: true }).click();
@@ -101,6 +109,24 @@ test("\"More\" and a tap on the marker open the point menu, and the tap that clo
   await expect(menu(page)).toBeHidden();
   await expectMarked(page, A);
   await expect(page.locator(".timeslider .skeleton")).toBeHidden();
+});
+
+test("the point menu's \"Close\" puts it away, and the tapped point with its \"More\"", async ({ page }) => {
+  await openRadar(page);
+  await tapAt(page, A);
+  await more(page).click();
+  const close = menu(page).getByRole("menuitem", { name: "Close" });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await close.click();
+  await expect(menu(page)).toBeHidden();
+  await expect(more(page)).toBeHidden();
+  await expect.poll(() => marked(page)).toBeNull();
+
+  // Held open where nothing was tapped, it leaves nothing behind either.
+  await hold(page, B);
+  await close.click();
+  await expect(menu(page)).toBeHidden();
+  expect(await marked(page)).toBeNull();
 });
 
 test("a long press and a right-click open the point menu, and letting go asks nothing", async ({ page }) => {

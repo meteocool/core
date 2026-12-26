@@ -8,7 +8,8 @@
  * On the map rather than in the tray, so it stands with the place it is about
  * and moves with it. To the marker's right where there is room, else on the
  * first side that covers nothing a tap opens; gone while the menu it opens is
- * up, and while the next tap places a cross-section's end.
+ * up, and while the next tap places a cross-section's end, and for good with
+ * the point, which a tap elsewhere or the menu's "Close" lets go.
  */
 import { onMount } from "svelte";
 import { _ } from "svelte-i18n";
