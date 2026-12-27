@@ -349,7 +349,7 @@ test("Z draws a storm's downburst and gust front: its key says what the colours 
     await expect(outflow.getByText("Falling air")).toBeVisible();
     await expect(outflow.getByText("Gust front")).toBeVisible();
     expect(down + out).toBeGreaterThan(0);
-  } else await expect(outflow.getByText("None near")).toBeVisible();
+  } else await expect(outflow.getByText("None nearby")).toBeVisible();
   // Storm hazards are on to begin with; switched off, it is still drawn, and says the flight does not feel it.
   const notFelt = outflow.getByText("Not felt: “Storm hazards” is off");
   await expect(notFelt).toHaveCount(0);

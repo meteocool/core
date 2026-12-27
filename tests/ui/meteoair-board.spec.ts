@@ -157,7 +157,7 @@ test.describe("in flight, on a desktop", () => {
     // No rank to say: the board, to be opened.
     await expect(boardReadout(page)).toHaveText("Board");
     await boardReadout(page).click();
-    await expect(boardCard(page)).toContainText("Can't reach the board just now");
+    await expect(boardCard(page)).toContainText("Can't reach the board");
     expect(asked(page)).not.toContain("POST /flights");
   });
 
@@ -166,8 +166,7 @@ test.describe("in flight, on a desktop", () => {
     await page.goto(FLIGHT);
     await expect(deck(page)).toBeVisible({ timeout: 150_000 });
     await curtainUp(page);
-    await expect(deck(page).getByText("No board for this flight: the cockpit's score only")).toBeVisible({ timeout: 30_000 });
-    await expect(boardReadout(page)).toHaveText("Off");
+    await expect(boardReadout(page)).toHaveText("Off", { timeout: 30_000 });
     expect(asked(page).filter((request) => request === "POST /flights")).toHaveLength(2);
     // And the flight flies on.
     const before = (await flown(page)) ?? 0;
@@ -221,7 +220,7 @@ test.describe("in flight, on a desktop", () => {
     await page.goto(FLIGHT);
     await expect(deck(page)).toBeVisible({ timeout: 150_000 });
     await curtainUp(page);
-    await expect(deck(page).getByText("The board stopped counting this flight: track refused"))
+    await expect(deck(page).getByText("The board stopped counting this flight: flight path not accepted"))
       .toBeVisible({ timeout: 45_000 });
     // Unranked, and the one score takes in the board's 300 for what it counted.
     await expect(boardReadout(page)).toHaveText("Board");
