@@ -11,9 +11,10 @@
  * and the bare root, which is the website, stay in the browser.
  *
  * Served on every hostname of every environment. An app is handed only the
- * hosts it claims itself: Android's intent filter and iOS up to 4.2.0 have
- * app.meteocool.com alone, iOS from 4.3.0 next, meteocool.com and
- * meteocool.de too (its entitlements). A link opens on the deployment the app
+ * hosts it claims itself: Android up to 4.1.2 and iOS up to 4.2.0 have
+ * app.meteocool.com alone, Android from 4.1.3 meteocool.com too (its intent
+ * filters), iOS from 4.3.0 next, meteocool.com and meteocool.de (its
+ * entitlements). A link opens on the deployment the app
  * is set to, whichever host it names.
  *
  * Both files must be answered directly, without a redirect, as JSON: Apple
@@ -32,12 +33,15 @@ const ANDROID_PACKAGE = "com.meteocool";
 
 /**
  * SHA-256 fingerprints of the certificates the Android release builds are
- * signed with, as `AB:CD:...`. Empty for now, so App Links stay unverified and
- * Android asks which app to open a link in. The Play build's is in Play
- * Console under App integrity (the app signing key, not the upload key);
- * F-Droid signs with a key of its own, which needs its own entry.
+ * signed with, as `AB:CD:...`. An installed app whose certificate is not here
+ * stays unverified, and its links open in the browser. The Play build's is in
+ * Play Console under App integrity (the app signing key, not the upload key);
+ * F-Droid signs with a key of its own, the `signer` in its index.
  */
-const ANDROID_CERT_FINGERPRINTS: string[] = [];
+const ANDROID_CERT_FINGERPRINTS: string[] = [
+  // F-Droid
+  "D5:8D:94:B4:59:C3:B1:91:F8:1B:87:45:89:59:2D:E5:10:CC:34:6C:DF:17:3C:41:40:3F:57:00:54:A2:71:3D",
+];
 
 /** The one host iOS apps from before flights claim. */
 const OLD_IOS_HOST = "app.meteocool.com";
