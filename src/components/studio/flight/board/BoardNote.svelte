@@ -2,9 +2,9 @@
 /**
  * What the deck says of the board among its notes (FlightDeck.svelte), and
  * only when it matters, for a few seconds: the board has stopped counting
- * this flight, and why, in a word; or there is no board for this flight,
- * and the cockpit's score is all there is. The card (BoardCard.svelte) and
- * the readout keep saying it after.
+ * this flight, and why, in a word. The card (BoardCard.svelte) and the
+ * readout keep saying it after. That a flight has no board at all is theirs
+ * alone to say: it changes nothing for the one flying.
  */
 import { onDestroy } from "svelte";
 import { _ } from "svelte-i18n";
@@ -17,9 +17,7 @@ const { view } = board;
 const SHOWN_MS = 8_000;
 
 $: stopped = $view.phase === "over" ? stoppedBy($view) : null;
-$: said = stopped
-  ? $_("studio.flight.board.stopped", { values: { reason: $_(`studio.flight.board.reason.${stopped}`) } })
-  : $view.phase === "unavailable" ? $_("studio.flight.board.unavailable") : null;
+$: said = stopped ? $_("studio.flight.board.stopped", { values: { reason: $_(`studio.flight.board.reason.${stopped}`) } }) : null;
 
 let shown: string | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;

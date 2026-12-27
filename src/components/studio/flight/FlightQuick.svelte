@@ -5,7 +5,8 @@
  * every view, and faint in the clean one, where it can be put away.
  *
  * The same bar for a mouse and for a finger. Whoever shows it says where:
- * the deck at the foot of a desk's view, the touch controls over their strip.
+ * the deck at the foot of a desk's view, the touch controls in the top row or
+ * over their strip.
  */
 import { faCloudBolt } from "@fortawesome/free-solid-svg-icons/faCloudBolt";
 import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
@@ -18,6 +19,10 @@ import { flightStatus, nextFlightView } from "../../../lib/studio/store";
 export let pilot: Pilot;
 /** Under a finger: no keys named, and the next storm asked about first (`Pilot.ask`). */
 export let touch = false;
+/** In the top row of a phone on its side, between the readouts: smaller, as high as the way out there. */
+export let compact = false;
+/** How wide the next storm's button is, which is never cut short: what the bar needs at least, CSS pixels. */
+export let nextWidth = 0;
 /** The weather along the track is up where this stands: over it. */
 export let raised = false;
 /** Put away in the clean view; the other views have it all the same. */
@@ -37,8 +42,8 @@ function next(): void {
 </script>
 
 {#if !(clean && hidden)}
-  <div class="quick glass glass-pill" class:finger={touch} class:faded={clean} class:over-profile={raised}>
-    <button type="button" tabindex="-1" title={$_("studio.flight.keys.next")} on:click={next}>
+  <div class="quick glass glass-pill" class:finger={touch} class:compact class:faded={clean} class:over-profile={raised}>
+    <button type="button" tabindex="-1" title={$_("studio.flight.keys.next")} bind:clientWidth={nextWidth} on:click={next}>
       <Icon icon={faCloudBolt} /> <span>{$_("studio.flight.next_ask.go")}</span>{#if !touch} <kbd>N</kbd>{/if}
     </button>
     <button type="button" class="view" tabindex="-1" title={$_(flightDeck ? "studio.flight.keys.view" : "studio.flight.keys.view_plain")}
@@ -104,5 +109,7 @@ function next(): void {
     .finger { padding: 3px; }
     .finger button { gap: 7px; height: 36px; padding: 0 12px; font-size: 13px; }
     .finger .hide { width: 36px; padding: 0; }
+    .finger.compact button { gap: 5px; height: 30px; padding: 0 9px; font-size: 12px; }
+    .finger.compact .hide { width: 30px; padding: 0; }
   }
 </style>

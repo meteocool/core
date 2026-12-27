@@ -41,12 +41,14 @@ for (const [name, viewport] of [["a tablet", { width: 1024, height: 768 }], ["a 
       await expect.poll(() => covers(deck(page).locator(".corner-nw"), deck(page).locator(".corner-sw"))).toBe(false);
       await expect.poll(() => covers(quick(page), deck(page).locator(".touch .strip"))).toBe(false);
 
-      // On through the views without the finger moving: the bar stays where it is, and says where it goes next.
+      // On through the views: the bar stays where it is over the controls, says where it goes next, and goes to the foot of the clean view.
       const at = (await quick(page).boundingBox())!.y;
       for (const [view, next] of [["outside", "Cockpit view"], ["cockpit", "Clean view"], ["clean", "Outside view"]]) {
         await expect(deck(page)).toHaveClass(new RegExp(`view-${view}`));
         await expect(quick(page).getByRole("button", { name: "Next storm" })).toBeVisible();
-        expect(Math.abs((await quick(page).boundingBox())!.y - at)).toBeLessThan(2);
+        const { y, height } = (await quick(page).boundingBox())!;
+        if (view === "clean") expect(viewport.height - y - height).toBeLessThan(16);
+        else expect(Math.abs(y - at)).toBeLessThan(2);
         await quick(page).getByRole("button", { name: next }).tap();
       }
       await expect(deck(page)).toHaveClass(/view-outside/);

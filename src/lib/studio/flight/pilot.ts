@@ -318,16 +318,19 @@ const CUES_LINGER_S = 45;
 /** How far a stopped engine's fan goes round in the air, as a share of an idling one's. */
 const WINDMILL = 0.3;
 
-/** How a cut to a new start fades: out, then in, seconds. */
-const FADE_OUT_S = 0.35;
-const FADE_IN_S = 0.6;
+/** How a cut fades: out, then in, seconds. To a new start under this sky, at once; to another time's, slowly, as a film goes from one night to another. */
+interface FadePace { out: number; in: number }
+const CUT_FADE: FadePace = { out: 0.35, in: 0.6 };
+const SKY_FADE: FadePace = { out: 0.8, in: 1.2 };
 /**
  * How long the view stays black on the way to another time's sky, saying
  * which, seconds: long enough to be read, and used, as that sky and its
  * ground are loaded from the moment it is black. What has not come by then
  * comes in while it is flown.
  */
-const SKY_SHOWN_S = 2;
+const SKY_SHOWN_S = 1.5;
+/** A fade's way, 0 to 1: gently off, and gently home. */
+const eased = (share: number): number => share * share * (3 - 2 * share);
 
 /** How often the map's slower answers are asked again, seconds: the ground ahead, the storm list, the strikes. */
 const SLOW_S = 0.25;
@@ -712,8 +715,8 @@ export class Pilot {
   /** How much of a storm's cloud the aircraft is in, 0 to 1, eased: the radar's alone, which is what a score is earned in. */
   private stormCloud = 0;
   private terrain = false;
-  /** Where a fade is: seconds into it, whether the aircraft has been put back yet, and the sky it stays black for until that is in. */
-  private fading: { at: number; moved: boolean; sky?: SkyChange } | null = null;
+  /** Where a fade is: seconds into it, how dark it began, whether the aircraft has been put back yet, and the sky it stays black for until that is in. */
+  private fading: { at: number; from: number; pace: FadePace; moved: boolean; sky?: SkyChange } | null = null;
   /** The past skies N goes on to (skies.ts); null for a flight that stays in its own. */
   private skies: PastSkies | null = null;
   /** How many of this sky's storms have been flown at, the one now included. */
@@ -2240,7 +2243,7 @@ export class Pilot {
       this.fading.sky ??= sky;
       return;
     }
-    this.fading = { at: 0, moved: false, sky };
+    this.fading = { at: 0, from: this.telemetry.fade, pace: sky ? SKY_FADE : CUT_FADE, moved: false, sky };
   }
 
   /** The map, its radar and its lightning put to another time, with the view black. */
@@ -2336,7 +2339,8 @@ export class Pilot {
     if (this.autopilot !== null && Keys.moving(input)) this.act("autopilot");
 
     if (this.fading) this.fade(dt);
-    else this.fly(input, dt);
+    // Gone dark slowly and come back so, the flight goes on under it, but for the black between: a picture that stands still as it fades is a film that has stopped.
+    if (!this.fading || (this.fading.pace === SKY_FADE && !(this.fading.moved && this.fading.sky))) this.fly(input, dt);
 
     telemetry.time += dt;
     if (telemetry.time - this.slowAt >= SLOW_S) this.slow();
@@ -2807,9 +2811,13 @@ export class Pilot {
   private fade(dt: number): void {
     const fading = this.fading!;
     fading.at += dt;
-    if (!fading.moved && fading.at >= FADE_OUT_S) {
+    if (!fading.moved && fading.at >= fading.pace.out) {
       fading.moved = true;
-      if (fading.sky) this.enter(fading.sky);
+      if (fading.sky) {
+        // Asked for while a quicker cut was on its way to black: in again as slowly as for any other sky.
+        fading.pace = SKY_FADE;
+        this.enter(fading.sky);
+      } else this.status({ sky: null });
       const state = this.startState();
       this.telemetry.state = state;
       this.telemetry.cloud = 0;
@@ -2872,19 +2880,21 @@ export class Pilot {
     if (fading.moved && fading.sky) {
       const { sky } = fading;
       sky.shown += dt;
-      if (sky.shown < SKY_SHOWN_S) fading.at = FADE_OUT_S;
+      if (sky.shown < SKY_SHOWN_S) fading.at = fading.pace.out;
       else {
         fading.sky = undefined;
-        this.status({ sky: null });
         if (!sky.past) this.options.onSky?.(false);
       }
     }
-    this.telemetry.fade = fading.at < FADE_OUT_S
-      ? fading.at / FADE_OUT_S
-      : Math.max(0, 1 - (fading.at - FADE_OUT_S) / FADE_IN_S);
-    if (fading.at >= FADE_OUT_S + FADE_IN_S) {
+    const { out, in: back } = fading.pace;
+    this.telemetry.fade = fading.at < out
+      ? fading.from + (1 - fading.from) * eased(fading.at / out)
+      : 1 - eased(Math.min(1, (fading.at - out) / back));
+    if (fading.at >= out + back) {
       this.fading = null;
       this.telemetry.fade = 0;
+      // Which time it is goes with the last of the black, not before it.
+      this.status({ sky: null });
     }
   }
 

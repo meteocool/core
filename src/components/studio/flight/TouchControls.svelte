@@ -8,9 +8,11 @@
  * beside it the brake and the faster clock, each while held. Low in the
  * middle a strip of buttons does what the other keys do, a press at a time
  * (`Pilot.act`), and opens for the rarer ones; while an alarm sounds, the
- * master light's button is on it too, to silence it. With it, in every view,
- * is the bar with the next storm and the next view (FlightQuick.svelte). The phone itself can be the
- * yoke, from how it is held when that is switched on. The arithmetic of all
+ * master light's button is on it too, to silence it. Over it, or in the top
+ * row of a phone on its side that has the room there, in every view, is the
+ * bar with the next storm and the next view (FlightQuick.svelte); in the
+ * clean view, at the foot. The phone
+ * itself can be the yoke, from how it is held when that is switched on. The arithmetic of all
  * of it is lib/studio/flight/touch.ts.
  *
  * What is held goes to the pilot as the keys' own kind of input
@@ -76,6 +78,11 @@ import { currentTurn, frameBox, framePoint, sidewaysTurn } from "../../../lib/si
 export let pilot: Pilot;
 /** How high the strip and the bar over it are, for what the deck stands over them, CSS pixels. */
 export let footHeight = 0;
+/** Where the bar with the next storm and the next view stands in the top row, from the view's right, and its room there, CSS pixels. None: it is over the strip. */
+export let quickTop: { right: number; room: number } | null = null;
+/** How wide that bar is, and the button in it that is never cut short, CSS pixels. */
+export let quickWidth = 0;
+export let quickNext = 0;
 /** The bar with the next storm and the next view put away, in the clean view: the small way back out is there instead. */
 let quickHidden = false;
 /** Whether the aircraft has a flight deck (lib/studio/flight/aircraft.ts): one without has no brake, gear, flaps or reversers to put under a finger. */
@@ -606,9 +613,16 @@ onDestroy(() => {
         <Icon icon={faEye} />
       </button>
     {:else}
-      <!-- The next storm and the next view, in the same place in every view, and the strip: what the other keys do. -->
+      <!-- The next storm and the next view, and the strip: what the other keys do. In the clean view the bar is at the foot, where there is no strip. -->
+      {#if quickTop && !clean}
+        <div class="quick-top" style:right={`${quickTop.right}px`} style:max-width={`${quickTop.room}px`} bind:clientWidth={quickWidth}>
+          <FlightQuick {pilot} touch compact bind:hidden={quickHidden} bind:nextWidth={quickNext} />
+        </div>
+      {/if}
       <div class="foot" bind:clientHeight={footHeight}>
-        <FlightQuick {pilot} touch bind:hidden={quickHidden} />
+        {#if !quickTop || clean}
+          <FlightQuick {pilot} touch bind:hidden={quickHidden} bind:nextWidth={quickNext} />
+        {/if}
         {#if !clean}
           <div class="strip glass glass-tray">
             {#if more}
@@ -873,6 +887,8 @@ onDestroy(() => {
   /* The right thumb's: the stick. */
   .stick {
     position: absolute;
+    /* The knob over the cross, and neither over the black of a cut. */
+    isolation: isolate;
     right: var(--edge-right);
     bottom: calc(var(--edge-bottom) + 6px);
     display: grid;
@@ -999,11 +1015,9 @@ onDestroy(() => {
 
   /* Low in the middle, between the thumbs, down to the foot of the screen
      (`--foot-bottom`, FlightDeck.svelte): the bar with the next storm and the
-     next view, and under it the strip. The bar keeps its place in the clean
-     view, which has no strip: a finger goes on through the views without
-     looking for it. */
+     next view, and under it the strip. The clean view has no strip: the bar
+     is down at the foot itself, out of the picture. */
   .foot {
-    --strip-row: 52px;
     position: absolute;
     left: 8px;
     right: 8px;
@@ -1014,7 +1028,14 @@ onDestroy(() => {
     gap: 6px;
     pointer-events: none;
   }
-  .touch.clean .foot { padding-bottom: calc(var(--strip-row) + 6px); }
+  /* In the top row, level with the way out. */
+  .quick-top {
+    position: absolute;
+    top: calc(var(--deck-top) - 2px);
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+  }
   /* What the other keys do. */
   .strip {
     display: grid;
@@ -1125,7 +1146,6 @@ onDestroy(() => {
   /* Held upright there is no room between the thumbs: the strip goes over them, and the bar under it, on a lever a little shorter for it. */
   @container mc-frame (orientation: portrait) and (max-width: 700px) {
     .foot > :global(.quick) { order: 2; }
-    .touch.clean .foot { padding-bottom: 0; }
     .lever { height: clamp(128px, 39cqh, 188px); }
     .stick { width: 132px; height: 132px; }
     /* Over both, clear of the alerts. */
@@ -1134,6 +1154,14 @@ onDestroy(() => {
   /* A tablet held upright has the room to fly as it is. */
   @container mc-frame (min-width: 701px) {
     .said.turn { display: none; }
+  }
+  /* A phone on its side: the stick down in the corner, out of the view's middle. It is round: it goes into the strip a notch or an
+     island cuts off, under it, and to the foot as near as the strip does. */
+  @container mc-frame (max-height: 520px) {
+    .stick {
+      right: clamp(14px, calc(var(--mc-safe-right) + 8px), 26px);
+      bottom: max(10px, calc(var(--mc-safe-bottom) - 10px));
+    }
   }
   /* A small phone on its side: a little less of the stick and of each button, for the strip to fit between the thumbs. */
   @container mc-frame (max-width: 720px) and (orientation: landscape) {
