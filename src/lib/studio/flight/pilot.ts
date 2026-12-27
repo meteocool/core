@@ -1073,7 +1073,7 @@ export class Pilot {
       state: flying,
       gearDown: this.gearDown, gear, flapLever, speedbrake: this.speedbrake, autopilot: this.autopilot,
       autobrake: this.autobrake, parkingBrake: this.parkingBrake, engine1: this.fuel[0], engine2: this.fuel[1], marks: this.flightPlan.marks,
-      frost, damage,
+      frost, glaze: this.glaze, hailMet: this.hailMet, damage,
       view: status.view, style: get(cloudStyle), head: this.head, orbit: this.orbit, distance: this.distance, zoomed: this.zoomed,
       flown: time,
       target: target ? { lon: target.lon, lat: target.lat, peakDbz: target.peakDbz } : null,
@@ -1123,6 +1123,8 @@ export class Pilot {
     }
     if (this.craft.deck && finite(snapshot.flapLever)) this.telemetry.flapLever = Math.min(Math.max(Math.round(snapshot.flapLever), 0), FLAPS_MOST);
     if (finite(snapshot.frost)) this.telemetry.frost = Math.min(Math.max(snapshot.frost, 0), 1);
+    if (finite(snapshot.glaze)) this.glaze = Math.min(Math.max(snapshot.glaze, 0), 1);
+    if (finite(snapshot.hailMet)) this.hailMet = Math.max(snapshot.hailMet, 0);
     this.speedbrake = this.craft.deck && flag(snapshot.speedbrake, false);
     this.autobrake = flag(snapshot.autobrake, true);
     this.parkingBrake = this.craft.deck && flag(snapshot.parkingBrake, false);
@@ -2857,7 +2859,14 @@ export class Pilot {
       this.wreck = null;
       this.showing = null;
       this.fallen = null;
+      // No ice on its glass from where the last one was: clear ice takes minutes to go. And nothing falling till it is read here.
       this.telemetry.frost = 0;
+      this.glaze = 0;
+      this.falling = DRY;
+      this.klass = null;
+      this.cellFlags = null;
+      this.telemetry.hail = 0;
+      this.telemetry.ice = 0;
       // Nothing of the last one's end left on the screen either.
       this.crashUntil = -Infinity;
       this.status({ crash: null });
