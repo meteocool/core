@@ -23,9 +23,9 @@
  * writes the step it was flown through.
  *
  * A link shared in flight carries more: the whole moment it was shared,
- * as `s`, a JSON object in base64url (`FlightSnapshot`). The aircraft's
- * state as it was (attitude, speed, the levers, the gear, what has come
- * off it), where the reader was looking, the storm they had looked into
+ * as `s`, packed into about a hundred characters (`FlightSnapshot`,
+ * packedSnapshot.ts). The aircraft's state as it was (attitude, speed, the
+ * levers, the gear, what has come off it), where the reader was looking, the storm they had looked into
  * and how (cut open where the cut stood, or peeled so far;
  * flight/inspection.ts), and the real time and the radar scan it was flown
  * through. Once the live radar has moved past that scan, the link is flown

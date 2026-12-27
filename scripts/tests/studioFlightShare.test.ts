@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { flightLinkQuery, pastSkyAt, readFlightLink, readSnapshot, withoutFlightLink, writeSnapshot } from "../../src/lib/studio/flightLink.ts";
+import { flightLinkQuery, pastSkyAt, readFlightLink, readSnapshot, withoutFlightLink } from "../../src/lib/studio/flightLink.ts";
 import type { FlightPlan } from "../../src/lib/studio/flight/plan.ts";
 import { resumedPlan } from "../../src/lib/studio/flight/plan.ts";
 
@@ -17,7 +17,9 @@ test("a moment of a flight goes into its link and comes back the same", () => {
   const query = flightLinkQuery(start);
   // The plain keys still lead it, for whatever reads only those.
   assert.match(query, /^fly=46\.3112,10\.2412&hdg=048&alt=FL130&spd=256kt&view=outside&s=[A-Za-z0-9_-]+$/);
-  assert.deepEqual(readFlightLink(`?${query}`)?.snapshot, snapshot);
+  // To the metre, the rest of it as it was.
+  const place = { lon: 10.24123, lat: 46.31123 };
+  assert.deepEqual(readFlightLink(`?${query}`)?.snapshot, { ...snapshot, where: { ...snapshot.where, ...place }, state: { ...snapshot.state, ...place } });
   assert.equal(withoutFlightLink(`?${query}&layer=radar`), "?layer=radar");
 });
 
@@ -62,7 +64,7 @@ test("a moment shared in flight is flown in its scan once the live timeline no l
 
 test("a snapshot that is not one is no snapshot, and the start still flies", () => {
   assert.equal(readSnapshot("not base64!"), null);
-  assert.equal(readSnapshot(writeSnapshot([1, 2] as unknown as Record<string, unknown>)), null);
+  assert.equal(readSnapshot(btoa("[1,2]")), null);
   const link = readFlightLink("?fly=46.3,10.2&s=%%%");
   assert.ok(link && link.snapshot === undefined && link.lat === 46.3);
 });
