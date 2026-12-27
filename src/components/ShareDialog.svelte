@@ -19,7 +19,6 @@ import { faWhatsapp } from "@fortawesome/free-brands-svg-icons/faWhatsapp";
 import { faTelegram } from "@fortawesome/free-brands-svg-icons/faTelegram";
 import { faBluesky } from "@fortawesome/free-brands-svg-icons/faBluesky";
 import { faEnvelope } from "@fortawesome/free-solid-svg-icons/faEnvelope";
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
 import { faEllipsis } from "@fortawesome/free-solid-svg-icons/faEllipsis";
 import { faCheck } from "@fortawesome/free-solid-svg-icons/faCheck";
 import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
@@ -43,7 +42,7 @@ export let note: string | undefined = undefined;
  */
 const PREVIEW_TIMEOUT_MS = 45_000;
 
-/** The card saved or sent as a file, named for its kind: the map's is a PNG, a flight's a JPEG. */
+/** The card sent as a file, named for its kind: the map's is a PNG, a flight's a JPEG. */
 const fileName = (type: string) => `meteocool.${type === "image/jpeg" ? "jpg" : "png"}`;
 
 const SERVICES: { target: ShareTarget; label: string; icon: unknown; brand: string }[] = [
@@ -122,14 +121,6 @@ function copySelection(): boolean {
   } catch {
     return false;
   }
-}
-
-function saveImage() {
-  if (!previewUrl) return;
-  const anchor = document.createElement("a");
-  anchor.href = previewUrl;
-  anchor.download = previewFile?.name ?? fileName("");
-  anchor.click();
 }
 
 async function more() {
@@ -211,6 +202,13 @@ onDestroy(() => {
     </p>
 
     <ul class="targets">
+      <!-- Mail first: an ad blocker hides the services after it. -->
+      <li>
+        <a class="target" href={targetUrl("email", { url, title })}>
+          <span class="badge plain"><Icon icon={faEnvelope} /></span>
+          <span class="name">{$_("share.email")}</span>
+        </a>
+      </li>
       {#each SERVICES as service (service.target)}
         <li>
           <a class="target" href={targetUrl(service.target, { url, title })} target="_blank" rel="noopener noreferrer">
@@ -219,18 +217,6 @@ onDestroy(() => {
           </a>
         </li>
       {/each}
-      <li>
-        <a class="target" href={targetUrl("email", { url, title })}>
-          <span class="badge plain"><Icon icon={faEnvelope} /></span>
-          <span class="name">{$_("share.email")}</span>
-        </a>
-      </li>
-      <li>
-        <button type="button" class="target" disabled={preview !== "ready"} on:click={saveImage}>
-          <span class="badge plain"><Icon icon={faDownload} /></span>
-          <span class="name">{$_("share.save")}</span>
-        </button>
-      </li>
       {#if sheet}
         <li>
           <button type="button" class="target" on:click={more}>
@@ -401,12 +387,6 @@ onDestroy(() => {
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
-  .target:disabled {
-    cursor: progress;
-  }
-  .target:disabled .badge {
-    opacity: 0.4;
-  }
   .target:focus-visible {
     outline: none;
   }
@@ -424,10 +404,10 @@ onDestroy(() => {
     font-size: 22px;
     transition: transform var(--mc-motion-fast), opacity var(--mc-motion-fast);
   }
-  .target:not(:disabled):hover .badge {
+  .target:hover .badge {
     transform: scale(1.06);
   }
-  .target:not(:disabled):active .badge {
+  .target:active .badge {
     transform: scale(0.94);
   }
   .name {

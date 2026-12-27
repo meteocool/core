@@ -29,13 +29,6 @@ test("a flight's link carries no weather of its own", () => {
   assert.ok(!flightLinkUrl("https://meteocool.com", start).includes("weather="));
 });
 
-test("a flight's link is made on app.meteocool.com on production, which the apps claim; elsewhere on its own site", async () => {
-  const { flightLinkOrigin } = await import("../../src/lib/studio/flightLink.ts");
-  assert.equal(flightLinkOrigin("https://meteocool.com", true), "https://app.meteocool.com");
-  assert.equal(flightLinkOrigin("https://app.meteocool.com", true), "https://app.meteocool.com");
-  assert.equal(flightLinkOrigin("https://next.meteocool.com", false), "https://next.meteocool.com");
-});
-
 test("a moment shared over the old recorded storm opens on the live weather, and its link still reads", async () => {
   const { writeSnapshot } = await import("../../src/lib/studio/snapshot.ts");
   const { readFlightLink } = await import("../../src/lib/studio/flightLink.ts");

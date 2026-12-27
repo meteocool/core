@@ -48,7 +48,7 @@ import { flightReady, preloadFlight } from "../../lib/studio/flight/preload";
 import { recordTrack } from "../../lib/studio/flight/trackRecorder";
 import type { TrackAsked } from "../../lib/studio/flight/trackRecorder";
 import type { StormTile } from "../../lib/studio/flight/spawn";
-import { flightLinkOrigin, flightLinkUrl } from "../../lib/studio/flightLink";
+import { flightLinkUrl } from "../../lib/studio/flightLink";
 import { cropOf } from "../../lib/studio/record";
 import { radarMapHref } from "../../lib/studio/flightPage";
 import { closeStudio } from "../../lib/studio/session";
@@ -60,6 +60,7 @@ import {
 import { strongestNear } from "../../lib/studio/tour/anatomy";
 import type { FlightRequest } from "../../lib/studio/store";
 import { sendLink } from "../../lib/share";
+import { siteOrigin } from "../../lib/shareLink";
 import { holdSideways } from "../../lib/sideways";
 import { curtainDown, lower, throughBlack } from "../../lib/curtain";
 import { reportNotice } from "../../lib/Toast";
@@ -354,7 +355,7 @@ function share(anchor: Element | null): void {
   if (!pilot) return;
   const start = pilot.shareable();
   if (!get(flightStatus).paused && !get(flightStatus).leaving) pilot.act("pause");
-  void sendLink({ url: flightLinkUrl(flightLinkOrigin(window.location.origin), start), title: $_("studio.flight.share.friend_text") }, anchor,
+  void sendLink({ url: flightLinkUrl(siteOrigin(window.location.origin), start), title: $_("studio.flight.share.friend_text") }, anchor,
     { note: $_("studio.flight.share.moment_note") });
 }
 

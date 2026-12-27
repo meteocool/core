@@ -18,7 +18,7 @@ import { nativeShare } from "./shareSupport";
 import { postToNative } from "./nativeBridge";
 import type { NativeShare } from "./nativeBridge";
 import type { LinkState } from "./deepLink";
-import { shareUrl } from "./shareLink";
+import { shareUrl, siteOrigin } from "./shareLink";
 import { shareDialog } from "../stores";
 import { currentState } from "./urlState";
 import { currentLocale, t } from "../locale/t";
@@ -41,7 +41,7 @@ export { canShare, shareAvailable, shareIcon } from "./shareSupport";
 export function shareLink(request: ShareRequest = {}): { url: string; title: string } | null {
   const state = currentState();
   if (!state) return null;
-  const url = shareUrl(window.location.origin, { ...state, ...request.change }, Date.now() / 1000, currentLocale());
+  const url = shareUrl(siteOrigin(window.location.origin), { ...state, ...request.change }, Date.now() / 1000, currentLocale());
   const title = request.subject ? t("share.title_about", { values: { subject: request.subject } }) : t("share.title");
   return { url, title };
 }

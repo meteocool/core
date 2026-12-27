@@ -12,8 +12,8 @@ export interface SharedLink {
   title: string;
 }
 
-/** The order the dialog lists them in: messengers first, then the feed, then mail. */
-export const TARGETS: readonly ShareTarget[] = ["whatsapp", "telegram", "bluesky", "email"];
+/** The order the dialog lists them in: mail, which no ad blocker hides, then the messengers, then the feed. */
+export const TARGETS: readonly ShareTarget[] = ["email", "whatsapp", "telegram", "bluesky"];
 
 /** The page that posts `link` on `target`. */
 export function targetUrl(target: ShareTarget, { url, title }: SharedLink): string {

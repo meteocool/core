@@ -33,6 +33,13 @@ export const STALE_AFTER_S = 15 * 60;
  */
 const SKEW_S = 5 * 60;
 
+/** The name the apps load the site by, and the one a reader knows it by: the same pages. */
+const APPS_ORIGIN = "https://app.meteocool.com";
+const SITE_ORIGIN = "https://meteocool.com";
+
+/** The site a link names, for a page on `here`: the page's own, but meteocool.com for one on the apps' name for it. */
+export const siteOrigin = (here: string): string => (here === APPS_ORIGIN ? SITE_ORIGIN : here);
+
 /**
  * The URL to send for `state`, stamped `now` (unix seconds).
  *

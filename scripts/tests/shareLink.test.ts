@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { linkSearch, parseLink } from "../../src/lib/deepLink.ts";
-import { STALE_AFTER_S, linkAge, shareUrl, staleNotice, staleSince } from "../../src/lib/shareLink.ts";
+import { STALE_AFTER_S, linkAge, shareUrl, siteOrigin, staleNotice, staleSince } from "../../src/lib/shareLink.ts";
 
 /**
  * A shared link says when it was shared, so whoever opens it later can be
@@ -20,6 +20,11 @@ test("a shared link is the root with the view and the stamp, to the minute", () 
   }, NOW);
   assert.equal(url, "https://app.meteocool.com/?layer=radar&latLonZ=48.13510,11.58200,9.00&shared=20261006T1234Z");
   assert.equal(parseLink(new URL(url).search).shared, Date.UTC(2026, 9, 6, 12, 34) / 1000);
+});
+
+test("a link names the site by the reader's name for it, not the apps'; elsewhere the page's own", () => {
+  assert.equal(siteOrigin("https://app.meteocool.com"), "https://meteocool.com");
+  for (const own of ["https://meteocool.com", "https://next.meteocool.com", "http://localhost:8080"]) assert.equal(siteOrigin(own), own);
 });
 
 test("a link from an app's page leaves the page for the site's root", () => {
