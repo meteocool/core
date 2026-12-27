@@ -21,7 +21,7 @@ async function covers(one: Locator, other: Locator): Promise<boolean> {
   return Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1;
 }
 
-test.skip(({ isMobile }) => isMobile, "the screens are Chromium's, at sizes of their own");
+test.skip(({ browserName }) => browserName !== "chromium", "the screens are Chromium's, at sizes of their own");
 
 for (const [name, viewport] of [["a tablet", { width: 1024, height: 768 }], ["a phone on its side", { width: 844, height: 390 }]] as const) {
   test.describe(name, () => {
