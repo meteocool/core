@@ -184,7 +184,8 @@ test("a moment shared with a storm cut open opens on that storm cut open, the cu
   expect(received.mode).toBe("cut");
   expect(received.lon).toBeCloseTo(sent.lon, 3);
   expect(received.lat).toBeCloseTo(sent.lat, 3);
-  expect(received.cut.facingDeg).toBeCloseTo(sent.cut.facingDeg, 3);
+  // A link says it to a tenth of a degree (lib/studio/packedSnapshot.ts).
+  expect(received.cut.facingDeg).toBeCloseTo(sent.cut.facingDeg, 1);
   expect(received.cut.pushKm).toBe(3);
 });
 
