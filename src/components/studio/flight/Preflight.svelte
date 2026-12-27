@@ -77,8 +77,7 @@ import { sunBearing } from "../../../lib/studio/flight/sunNow";
 import { FLIGHT_BASEMAP } from "../../../lib/studio/store";
 import { flightLinkUrl } from "../../../lib/studio/flightLink";
 import { againPlan, planHere, startOf } from "../../../lib/studio/flight/plan";
-import { sendLink } from "../../../lib/share";
-import { siteOrigin } from "../../../lib/shareLink";
+import { linkOrigin, sendLink } from "../../../lib/share";
 import { chooseAircraft, chosenAircraft } from "../../../lib/studio/flight/chosenAircraft";
 import { flightLoad, shareOf } from "../../../lib/studio/flight/preload";
 import { claimMenuMusic } from "../../../lib/studio/flight/soundtrack";
@@ -813,7 +812,7 @@ function keydown(event: KeyboardEvent): void {
         title={$_($archiveStep === null ? "studio.flight.share.plan_title" : "studio.flight.share.plan_title_past")}
         on:click={(event) => sendLink(
           {
-            url: flightLinkUrl(siteOrigin(window.location.origin), {
+            url: flightLinkUrl(linkOrigin(), {
               ...startOf(plan, systems), ...($archiveStep === null ? {} : { at: $archiveStep }),
             }),
             title: $_("studio.flight.share.title"),

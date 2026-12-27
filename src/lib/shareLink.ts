@@ -37,8 +37,12 @@ const SKEW_S = 5 * 60;
 const APPS_ORIGIN = "https://app.meteocool.com";
 const SITE_ORIGIN = "https://meteocool.com";
 
-/** The site a link names, for a page on `here`: the page's own, but meteocool.com for one on the apps' name for it. */
-export const siteOrigin = (here: string): string => (here === APPS_ORIGIN ? SITE_ORIGIN : here);
+/**
+ * The site a link names, for a page on `here`: the page's own, but
+ * meteocool.com for one on the apps' name for it. `ownOnly` for an app that
+ * sends no link but its page's own (`NativeCapabilities.siteLinks`).
+ */
+export const siteOrigin = (here: string, ownOnly = false): string => (here === APPS_ORIGIN && !ownOnly ? SITE_ORIGIN : here);
 
 /**
  * The URL to send for `state`, stamped `now` (unix seconds).

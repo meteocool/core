@@ -37,11 +37,15 @@ export interface ShareRequest {
 
 export { canShare, shareAvailable, shareIcon } from "./shareSupport";
 
+/** The site this page's links name. */
+export const linkOrigin = (): string =>
+  siteOrigin(window.location.origin, dd.isApp() && window.nativeCapabilities?.siteLinks !== true);
+
 /** The link and title for what is on screen, changed by `request`; null before the map is up. */
 export function shareLink(request: ShareRequest = {}): { url: string; title: string } | null {
   const state = currentState();
   if (!state) return null;
-  const url = shareUrl(siteOrigin(window.location.origin), { ...state, ...request.change }, Date.now() / 1000, currentLocale());
+  const url = shareUrl(linkOrigin(), { ...state, ...request.change }, Date.now() / 1000, currentLocale());
   const title = request.subject ? t("share.title_about", { values: { subject: request.subject } }) : t("share.title");
   return { url, title };
 }

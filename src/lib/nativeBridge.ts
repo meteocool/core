@@ -50,6 +50,8 @@ export interface NativeCapabilities {
   flight?: boolean;
   /** Plays a page's video in place; an iOS web view without it plays every video full screen. */
   inlineVideo?: boolean;
+  /** Sends a link that names meteocool.com; a build without it drops any link that is not on the host it loaded the page from. */
+  siteLinks?: boolean;
 }
 
 /**

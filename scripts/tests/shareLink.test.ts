@@ -27,6 +27,10 @@ test("a link names the site by the reader's name for it, not the apps'; elsewher
   for (const own of ["https://meteocool.com", "https://next.meteocool.com", "http://localhost:8080"]) assert.equal(siteOrigin(own), own);
 });
 
+test("an app that sends no link but its page's own gets that one", () => {
+  for (const own of ["https://app.meteocool.com", "https://next.meteocool.com"]) assert.equal(siteOrigin(own, true), own);
+});
+
 test("a link from an app's page leaves the page for the site's root", () => {
   // The apps load ios.html?version=...; none of that is anyone else's business.
   const url = shareUrl("https://app.meteocool.com/", { layer: "cells3d", cell: CELL }, NOW);

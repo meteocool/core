@@ -59,8 +59,7 @@ import {
 } from "../../lib/studio/store";
 import { strongestNear } from "../../lib/studio/tour/anatomy";
 import type { FlightRequest } from "../../lib/studio/store";
-import { sendLink } from "../../lib/share";
-import { siteOrigin } from "../../lib/shareLink";
+import { linkOrigin, sendLink } from "../../lib/share";
 import { holdSideways } from "../../lib/sideways";
 import { curtainDown, lower, throughBlack } from "../../lib/curtain";
 import { reportNotice } from "../../lib/Toast";
@@ -355,7 +354,7 @@ function share(anchor: Element | null): void {
   if (!pilot) return;
   const start = pilot.shareable();
   if (!get(flightStatus).paused && !get(flightStatus).leaving) pilot.act("pause");
-  void sendLink({ url: flightLinkUrl(siteOrigin(window.location.origin), start), title: $_("studio.flight.share.friend_text") }, anchor,
+  void sendLink({ url: flightLinkUrl(linkOrigin(), start), title: $_("studio.flight.share.friend_text") }, anchor,
     { note: $_("studio.flight.share.moment_note") });
 }
 
