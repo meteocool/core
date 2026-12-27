@@ -35,10 +35,13 @@ const ANDROID_PACKAGE = "com.meteocool";
  * SHA-256 fingerprints of the certificates the Android release builds are
  * signed with, as `AB:CD:...`. An installed app whose certificate is not here
  * stays unverified, and its links open in the browser. The Play build's is in
- * Play Console under App integrity (the app signing key, not the upload key);
- * F-Droid signs with a key of its own, the `signer` in its index.
+ * Play Console under App integrity (the app signing key, not the upload key),
+ * and `pm get-app-links` prints it on a phone with that build. F-Droid signs
+ * with a key of its own, the `signer` in its index.
  */
 const ANDROID_CERT_FINGERPRINTS: string[] = [
+  // Play
+  "91:8B:0F:D4:6B:81:8C:27:73:21:B4:74:67:20:45:9A:99:81:52:DE:C7:EA:90:08:63:A1:89:CD:64:CE:B6:40",
   // F-Droid
   "D5:8D:94:B4:59:C3:B1:91:F8:1B:87:45:89:59:2D:E5:10:CC:34:6C:DF:17:3C:41:40:3F:57:00:54:A2:71:3D",
 ];
