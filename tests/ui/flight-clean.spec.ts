@@ -154,7 +154,7 @@ test("E puts a bubble of clear air round the aircraft: its size is set from its 
   await expect(deck(page).getByRole("radio", { name: "X-ray" })).toBeChecked();
   await expect(bubble).toHaveCount(0);
   await page.keyboard.press("KeyE");
-  await expect(deck(page).getByRole("radio", { name: /^Bubble/ })).toBeChecked();
+  await expect(deck(page).getByRole("radio", { name: "bubble" })).toBeChecked();
   await expect(bubble).toBeVisible();
 
   // Taken down, it is gone, and the flight is still one that had it.

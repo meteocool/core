@@ -187,9 +187,13 @@ test.describe("a phone held upright, the page forced on its side", () => {
     await expect(deck(page).locator(".flight-minimap .heading")).toHaveText(/^\d{3}°$/);
     await expect(deck(page).locator(".flight-minimap .heading")).toBeVisible();
     await expect(deck(page).locator(".readouts .corner-sw")).toBeHidden();
-    // The speed and the score on one line.
-    const rows = () => deck(page).locator(".corner-nw .pair").evaluateAll((all) => all.map((pair) => (pair as HTMLElement).offsetTop));
-    await expect.poll(async () => new Set(await rows()).size).toBe(1);
+    // The speed and the score, side by side or one under the other, stop short of the next storm's bar in the top row and of the map under them.
+    const clear = async () => {
+      const [readout, bar, map] = [await boxOf(page, ".corner-nw"), await boxOf(page, ".quick"), await boxOf(page, ".flight-minimap")];
+      return Math.min(bar.x - (readout.x + readout.width), map.y - (readout.y + readout.height));
+    };
+    await expect(deck(page).locator(".corner-nw .pair")).toHaveCount(2);
+    await expect.poll(clear).toBeGreaterThanOrEqual(0);
 
     // Leaving comes down on the plan, still on its side: the page is the flight's.
     await deck(page).getByRole("button", { name: "Leave" }).tap();

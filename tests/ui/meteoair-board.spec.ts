@@ -348,7 +348,7 @@ test.describe("in flight, on a desktop", () => {
     await when.selectOption({ index: 3 });
     await expect(multiplayer).not.toBeChecked();
     await expect(multiplayer).toBeDisabled();
-    await expect(plan.getByRole("status").filter({ hasText: "only live weather is multiplayer" })).toBeVisible();
+    await expect(plan.getByRole("status").filter({ hasText: "multiplayer needs live weather" })).toBeVisible();
     await when.selectOption("now");
     await expect(multiplayer).toBeChecked();
     await expect(multiplayer).toBeEnabled();
