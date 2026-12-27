@@ -571,8 +571,8 @@ $: whenRight = $touchControls ? deckWidth - ROW - cornerRoom - neWidth - GAP
 /*
  * Under a finger on a phone on its side, the bar with the next storm and the
  * next view is in the top row too, beside the altitude, where that leaves
- * the speed its room and the bar the next storm's name and some of the
- * view's; the heading then goes under the altitude. Else it is over the
+ * the speed its room and the bar its words; the heading then goes under the
+ * altitude. Else it is over the
  * strip (TouchControls.svelte), as it is on a phone held upright, a tablet,
  * and a phone with no strip beside the view for the buttons.
  */
@@ -580,14 +580,13 @@ const TOP_GAP = 6;
 /** The lowest view with room for the map over the lever, and how wide the lever and the brakes beside it are, CSS pixels. */
 const SHORT = 350;
 const LEVERS = 140;
-/** A readout's padding on a phone, both sides, and the least of the view's name worth showing with its icon, CSS pixels. */
+/** A readout's padding on a phone, both sides, CSS pixels. */
 const READOUT_PADDING = 18;
-const VIEW_LEAST = 76;
 let quickWidth = 0;
-let quickNext = 0;
+let quickLeast = 0;
 $: quickRight = edgeRight + cornerRoom + neWidth + TOP_GAP;
 $: quickRoom = deckWidth - quickRight - TOP_GAP - edgeLeft - speedWidth - READOUT_PADDING;
-$: quickTop = $touchControls && deckHeight <= 520 && quickRoom >= quickNext + VIEW_LEAST ? { right: quickRight, room: quickRoom } : null;
+$: quickTop = $touchControls && deckHeight <= 520 && quickRoom >= quickLeast ? { right: quickRight, room: quickRoom } : null;
 /* The speed and the score side by side there, or one over the other: as wide as they are drawn, not as the row lets them be. */
 $: nwStacked = quickTop !== null && speedWidth + 10 + scoreWidth + READOUT_PADDING > deckWidth - quickRight - quickWidth - TOP_GAP - edgeLeft;
 /* The settings, docked on the right: under the buttons and what is under those, down to the readouts at the foot. */
@@ -1251,7 +1250,7 @@ const WARNINGS = {
   {/if}
   {#if touchCapable()}
     <!-- A phone's stick, lever and buttons: over the readouts, under the question below. -->
-    <TouchControls {pilot} {quickTop} bind:footHeight bind:quickWidth bind:quickNext />
+    <TouchControls {pilot} {quickTop} bind:footHeight bind:quickWidth bind:quickLeast />
   {/if}
   <!-- The cards and the alerts, in the middle under the top's readouts (`popupsTop`); under a finger each where it stands. -->
   <div class="popups" bind:clientWidth={popupsWidth}>

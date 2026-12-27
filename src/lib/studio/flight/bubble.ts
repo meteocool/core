@@ -126,6 +126,18 @@ export function bubbleStruckFrom(a: number, b: number): Vec3 {
   return [flat * Math.cos(round), flat * Math.sin(round), down];
 }
 
+/**
+ * How thick what the aircraft is in has to be before nothing is seen
+ * through it, 0 to 1, and how thin before something is again: the rest
+ * between keeps a gap in the cloud from being taken for its end.
+ */
+const BLIND = { from: 0.85, until: 0.5 } as const;
+/** How long the way into it and out of it takes to count for most of what it is, seconds. */
+export const MURK_S = { in: 1, out: 2.5 } as const;
+
+/** Whether the aircraft is in cloud, rain or hail too thick to see through (`murk`), which is where a bubble is worth a button of its own; `was`, whether it just was. */
+export const bubbleOffered = (murk: number, was: boolean): boolean => murk >= (was ? BLIND.until : BLIND.from);
+
 /** The bubble as it is drawn this frame. */
 export interface BubbleNow {
   /** How far it reaches now, metres; growing or going. And how much of it there is yet, 0 to 1 (`bubbleHolds`). */

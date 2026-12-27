@@ -10,7 +10,7 @@
  * (`Pilot.act`), and opens for the rarer ones; while an alarm sounds, the
  * master light's button is on it too, to silence it. Over it, or in the top
  * row of a phone on its side that has the room there, in every view, is the
- * bar with the next storm and the next view (FlightQuick.svelte); in the
+ * bar with the next storm, the next view and, in thick cloud, the bubble (FlightQuick.svelte); in the
  * clean view, at the foot. The phone
  * itself can be the yoke, from how it is held when that is switched on. The arithmetic of all
  * of it is lib/studio/flight/touch.ts.
@@ -80,9 +80,11 @@ export let pilot: Pilot;
 export let footHeight = 0;
 /** Where the bar with the next storm and the next view stands in the top row, from the view's right, and its room there, CSS pixels. None: it is over the strip. */
 export let quickTop: { right: number; room: number } | null = null;
-/** How wide that bar is, and the button in it that is never cut short, CSS pixels. */
+/** How wide that bar is, and what the next storm and the next view need there at least, CSS pixels. */
 export let quickWidth = 0;
-export let quickNext = 0;
+export let quickLeast = 0;
+/** How wide the foot is. */
+let footWidth = 0;
 /** The bar with the next storm and the next view put away, in the clean view: the small way back out is there instead. */
 let quickHidden = false;
 /** Whether the aircraft has a flight deck (lib/studio/flight/aircraft.ts): one without has no brake, gear, flaps or reversers to put under a finger. */
@@ -616,12 +618,12 @@ onDestroy(() => {
       <!-- The next storm and the next view, and the strip: what the other keys do. In the clean view the bar is at the foot, where there is no strip. -->
       {#if quickTop && !clean}
         <div class="quick-top" style:right={`${quickTop.right}px`} style:max-width={`${quickTop.room}px`} bind:clientWidth={quickWidth}>
-          <FlightQuick {pilot} touch compact bind:hidden={quickHidden} bind:nextWidth={quickNext} />
+          <FlightQuick {pilot} touch compact room={quickTop.room} bind:hidden={quickHidden} bind:least={quickLeast} />
         </div>
       {/if}
-      <div class="foot" bind:clientHeight={footHeight}>
+      <div class="foot" bind:clientHeight={footHeight} bind:clientWidth={footWidth}>
         {#if !quickTop || clean}
-          <FlightQuick {pilot} touch bind:hidden={quickHidden} bind:nextWidth={quickNext} />
+          <FlightQuick {pilot} touch room={footWidth} bind:hidden={quickHidden} bind:least={quickLeast} />
         {/if}
         {#if !clean}
           <div class="strip glass glass-tray">

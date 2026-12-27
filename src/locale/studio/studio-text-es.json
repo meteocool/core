@@ -770,6 +770,8 @@
       "real": "Día y noche reales"
     },
     "quick": {
+      "next": "Siguiente",
+      "view": "Vista",
       "outside": "Exterior",
       "clean": "Vista limpia",
       "cockpit": "Cabina",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  BUBBLE_M, BUBBLE_SIZES_M, bubbleAt, bubbleFace, bubbleFromOutside, bubbleGrown, bubbleHolds, bubbleLeast, bubbleNextSize, bubbleRung,
+  BUBBLE_M, BUBBLE_SIZES_M, bubbleAt, bubbleFace, bubbleFromOutside, bubbleGrown, bubbleHolds, bubbleLeast, bubbleNextSize, bubbleOffered, bubbleRung,
   bubbleShare, bubbleSize, bubbleStepped, bubbleStruckFrom,
 } from "../../src/lib/studio/flight/bubble.ts";
 import { AIRCRAFT } from "../../src/lib/studio/flight/plan.ts";
@@ -48,6 +48,13 @@ test("a press makes it a quarter larger or as much smaller, in round numbers, an
     size = next;
   }
   assert.equal(size, BUBBLE_M.most);
+});
+
+test("it is offered in the thick of a storm and not in thin cloud, through a gap in it, and no longer once out", () => {
+  assert.equal(bubbleOffered(0.6, false), false);
+  assert.equal(bubbleOffered(0.95, false), true);
+  assert.equal(bubbleOffered(0.6, true), true);
+  assert.equal(bubbleOffered(0.3, true), false);
 });
 
 test("a finger goes through its sizes one after the other and round again", () => {

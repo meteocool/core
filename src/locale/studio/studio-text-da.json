@@ -770,6 +770,8 @@
       "real": "Ægte dag og nat"
     },
     "quick": {
+      "next": "Næste",
+      "view": "Visning",
       "outside": "Udefra",
       "clean": "Ren visning",
       "cockpit": "Cockpit",

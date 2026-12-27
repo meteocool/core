@@ -770,6 +770,8 @@
       "real": "Echter Tag und echte Nacht"
     },
     "quick": {
+      "next": "Nächstes",
+      "view": "Ansicht",
       "outside": "Außenansicht",
       "clean": "Ansicht ohne Anzeigen",
       "cockpit": "Cockpit",

@@ -770,6 +770,8 @@
       "real": "Prawdziwy dzień i noc"
     },
     "quick": {
+      "next": "Następna",
+      "view": "Widok",
       "outside": "Z zewnątrz",
       "clean": "Czysty widok",
       "cockpit": "Kokpit",

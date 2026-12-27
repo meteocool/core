@@ -770,6 +770,8 @@
       "real": "Ekte dag og natt"
     },
     "quick": {
+      "next": "Neste",
+      "view": "Visning",
       "outside": "Utenfra",
       "clean": "Ren visning",
       "cockpit": "Cockpit",

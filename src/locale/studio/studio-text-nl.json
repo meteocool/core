@@ -770,6 +770,8 @@
       "real": "Echte dag en nacht"
     },
     "quick": {
+      "next": "Volgende",
+      "view": "Beeld",
       "outside": "Buiten",
       "clean": "Beeld zonder instrumenten",
       "cockpit": "Cockpit",

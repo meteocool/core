@@ -770,6 +770,8 @@
       "real": "Tikra diena ir naktis"
     },
     "quick": {
+      "next": "Kita",
+      "view": "Vaizdas",
       "outside": "Iš išorės",
       "clean": "Švarus vaizdas",
       "cockpit": "Kabina",

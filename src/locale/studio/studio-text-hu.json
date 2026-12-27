@@ -770,6 +770,8 @@
       "real": "Valódi nappal és éjszaka"
     },
     "quick": {
+      "next": "Következő",
+      "view": "Nézet",
       "outside": "Külső nézet",
       "clean": "Tiszta kép",
       "cockpit": "Pilótafülke",

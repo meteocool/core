@@ -770,6 +770,8 @@
       "real": "Oikea päivä ja yö"
     },
     "quick": {
+      "next": "Seuraava",
+      "view": "Näkymä",
       "outside": "Ulkoa",
       "clean": "Puhdas näkymä",
       "cockpit": "Ohjaamo",

@@ -99,7 +99,8 @@ import { airframe, flexOf, step as flexStep } from "./airframe";
 import { vapourOf } from "./vapour";
 import { blend, DRY, fallingOf, sheltered } from "./precipitation";
 import {
-  BUBBLE_M, BUBBLE_STRUCK_S, bubbleAt, bubbleFace, bubbleGrown, bubbleHolds, bubbleLeast, bubbleNextSize, bubbleRung, bubbleSize, bubbleStepped, bubbleStruckFrom,
+  BUBBLE_M, BUBBLE_STRUCK_S, MURK_S, bubbleAt, bubbleFace, bubbleGrown, bubbleHolds, bubbleLeast, bubbleNextSize, bubbleOffered, bubbleRung,
+  bubbleSize, bubbleStepped, bubbleStruckFrom,
 } from "./bubble";
 import type { BubbleNow } from "./bubble";
 import type { CellFlags, Falling } from "./precipitation";
@@ -714,6 +715,8 @@ export class Pilot {
   private deckCloud = 0;
   /** How much of a storm's cloud the aircraft is in, 0 to 1, eased: the radar's alone, which is what a score is earned in. */
   private stormCloud = 0;
+  /** How thick the cloud, the rain or the hail outside is, 0 to 1, over a second or so: what a bubble is offered by (bubble.ts). */
+  private murk = 0;
   private terrain = false;
   /** Where a fade is: seconds into it, how dark it began, whether the aircraft has been put back yet, and the sky it stays black for until that is in. */
   private fading: { at: number; from: number; pace: FadePace; moved: boolean; sky?: SkyChange } | null = null;
@@ -2489,6 +2492,9 @@ export class Pilot {
     telemetry.rain += (air.rain * reaches - telemetry.rain) * (1 - Math.exp(-dt / 0.3));
     telemetry.hail += (air.hail * reaches - telemetry.hail) * (1 - Math.exp(-dt / 0.3));
     telemetry.ice += (Math.max(air.ice, deck.ice) * reaches - telemetry.ice) * (1 - Math.exp(-dt / 0.6));
+    const murk = Math.max(telemetry.cloud, air.rain, air.ice, air.hail);
+    this.murk += (murk - this.murk) * (1 - Math.exp(-dt / (murk > this.murk ? MURK_S.in : MURK_S.out)));
+    this.status({ thick: bubbleOffered(this.murk, get(flightStatus).thick) });
     telemetry.draft = air.draft + deck.draft;
     telemetry.temperature = air.temperature;
     // Ice takes a couple of minutes to cover the glass, and goes nearly as slowly once the aircraft is out of what made it.
@@ -2823,6 +2829,7 @@ export class Pilot {
       this.telemetry.cloud = 0;
       this.stormCloud = 0;
       this.deckCloud = 0;
+      this.murk = 0;
       this.telemetry.rain = 0;
       this.telemetry.wet = 0;
       this.telemetry.charge = 0;
@@ -2840,7 +2847,7 @@ export class Pilot {
       this.bubbleNow = 0;
       this.bubbleOutside = { rain: 0, hail: 0, charge: 0 };
       this.telemetry.bubble = { radius: 0, used: false };
-      this.status({ lost: [], bubble: null, bubbleUsed: false });
+      this.status({ lost: [], bubble: null, bubbleUsed: false, thick: false });
       // And the eye is with it, not at a radar.
       this.tiltTour(false);
       // And no hand on its controls: a key, or the mouse on the stick, held from the last one only by a lost release.

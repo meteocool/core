@@ -954,6 +954,8 @@
         "real": "Real day and night"
       },
       "quick": {
+        "next": "Next",
+        "view": "View",
         "outside": "Outside view",
         "clean": "Clean view",
         "cockpit": "Cockpit view",

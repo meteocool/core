@@ -770,6 +770,8 @@
       "real": "Jour et nuit réels"
     },
     "quick": {
+      "next": "Suivant",
+      "view": "Vue",
       "outside": "Extérieur",
       "clean": "Vue épurée",
       "cockpit": "Cockpit",

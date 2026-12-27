@@ -770,6 +770,8 @@
       "real": "Raunverulegur dagur og nótt"
     },
     "quick": {
+      "next": "Næsta",
+      "view": "Sýn",
       "outside": "Að utan",
       "clean": "Hrein sýn",
       "cockpit": "Stjórnklefi",

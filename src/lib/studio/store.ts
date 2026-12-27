@@ -226,6 +226,8 @@ export interface FlightStatus {
    */
   bubble: { radius: number; least: number } | null;
   bubbleUsed: boolean;
+  /** In cloud, rain or hail too thick to see through: a bubble is offered where the next storm and the next view are (FlightQuick.svelte). */
+  thick: boolean;
   /**
    * The tour of one radar's tilts (flight/tiltTour.ts) while the eye stands
    * at that radar: what is written of it; with no radar known to have seen
@@ -286,7 +288,7 @@ export interface FlightStatus {
 
 export const INITIAL_FLIGHT_STATUS: FlightStatus = {
   view: "outside", warnings: [], paused: false, recording: false, keys: false, cues: [], autopilot: false, warp: false,
-  clearSky: false, sky: null, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, tilts: null, outflow: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false, engines: [true, true],
+  clearSky: false, sky: null, low: false, inspecting: null, section: false, cut: null, peel: null, wind: null, bubble: null, bubbleUsed: false, thick: false, tilts: null, outflow: null, gear: "up", flaps: 0, flapsMoving: false, spoilers: "in", onGround: false, engines: [true, true],
   reverse: false, alphaFloor: false, thrustLocked: false, speedHint: null, landing: null, crash: null, lost: [], alarms: [], silenced: [], feat: null,
   leaving: false, asking: null,
 };

@@ -770,6 +770,8 @@
       "real": "Skutečný den a noc"
     },
     "quick": {
+      "next": "Další",
+      "view": "Pohled",
       "outside": "Zvenku",
       "clean": "Čistý pohled",
       "cockpit": "Kokpit",

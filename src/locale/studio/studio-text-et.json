@@ -770,6 +770,8 @@
       "real": "Päris päev ja öö"
     },
     "quick": {
+      "next": "Järgmine",
+      "view": "Vaade",
       "outside": "Väljast",
       "clean": "Puhas vaade",
       "cockpit": "Kokpit",

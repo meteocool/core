@@ -770,6 +770,8 @@
       "real": "Pravi dan i noć"
     },
     "quick": {
+      "next": "Sljedeća",
+      "view": "Pogled",
       "outside": "Izvana",
       "clean": "Čisti pogled",
       "cockpit": "Kabina",

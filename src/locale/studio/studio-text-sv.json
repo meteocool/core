@@ -770,6 +770,8 @@
       "real": "Verklig dag och natt"
     },
     "quick": {
+      "next": "Nästa",
+      "view": "Vy",
       "outside": "Utifrån",
       "clean": "Ren vy",
       "cockpit": "Cockpit",
