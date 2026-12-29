@@ -77,6 +77,17 @@ export function newestObservation(grid: Record<number, GridStep> | null, serverT
   return observed || beforeNow || serverTime;
 }
 
+/** RadarCapability replaces the grid on every refresh. The clock can change first, e.g. on entering an archive window. */
+export function observationReader() {
+  let last: { grid: GridConfig["grid"] | null; clock: number; step: number } | undefined;
+  return (grid: GridConfig["grid"] | null, clock: number): number => {
+    if (!last || last.grid !== grid || last.clock !== clock) {
+      last = { grid, clock, step: newestObservation(grid, clock) };
+    }
+    return last.step;
+  };
+}
+
 /**
  * The newest step that has a frame behind it, or `fallback` when none has.
  *

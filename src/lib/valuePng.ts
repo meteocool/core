@@ -79,13 +79,16 @@ export function unfilter(raw: Uint8Array, width: number, height: number): Uint8A
     const filter = raw[y * (width + 1)];
     const from = y * (width + 1) + 1;
     const row = y * width;
+    if (filter === 0) {
+      out.set(raw.subarray(from, from + width), row);
+      continue;
+    }
     const above = row - width;
     for (let x = 0; x < width; x++) {
       const left = x ? out[row + x - 1] : 0;
       const up = y ? out[above + x] : 0;
       let predicted: number;
-      if (filter === 0) predicted = 0;
-      else if (filter === 1) predicted = left;
+      if (filter === 1) predicted = left;
       else if (filter === 2) predicted = up;
       else if (filter === 3) predicted = (left + up) >> 1;
       else if (filter === 4) predicted = paeth(left, up, x && y ? out[above + x - 1] : 0);

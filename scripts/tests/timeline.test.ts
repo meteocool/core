@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   axisTicks, barCeiling, flickGlides, forecastGapFrom, glideStep, hasEcho, indexOf, lastPlayableIndex,
-  lastPublishedStep, newestObservation, reachOf, restingStep, rubberBand, stepOver, sweepGaps, timelineSteps,
+  lastPublishedStep, newestObservation, observationReader, reachOf, restingStep, rubberBand, stepOver, sweepGaps, timelineSteps,
 } from "../../src/lib/timeline.ts";
 import type { GridConfig } from "../../src/caps/RadarCapability.ts";
 
@@ -160,6 +160,24 @@ test("a missed scan does not pin now to the frame before it", () => {
   const grid = published([NOW - 3 * STEP]);
   assert.equal(newestObservation(grid, NOW), NOW);
   assert.equal(lastPublishedStep(grid, 0), NOW + 6 * STEP);
+});
+
+test("reading now reuses a scan only while both the grid and the clock hold", () => {
+  const read = observationReader();
+  let scans = 0;
+  const first = new Proxy(published([NOW]), {
+    ownKeys(target) {
+      scans += 1;
+      return Reflect.ownKeys(target);
+    },
+  });
+  assert.equal(read(first, NOW), NOW - STEP);
+  assert.equal(read(first, NOW), NOW - STEP);
+  assert.equal(scans, 1);
+  assert.equal(read(published([]), NOW), NOW);
+  const empty = {};
+  assert.equal(read(empty, NOW), NOW);
+  assert.equal(read(empty, NOW - 12 * STEP), NOW - 12 * STEP);
 });
 
 test("the unpublished nowcast tail still ends what can be played", () => {

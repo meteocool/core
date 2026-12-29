@@ -18,6 +18,19 @@ test("a tile with partial coverage keeps it, as a second byte a pixel", () => {
   );
 });
 
+test("a uniform mask keeps or erases every value, but a fractional mask keeps both bands", () => {
+  const values = new Uint8Array([0, 5, 37, 255]);
+  assert.deepEqual(packValues(values, new Uint8Array(4).fill(255)), values);
+  assert.deepEqual(packValues(values, new Uint8Array(4)), new Uint8Array(4));
+  assert.deepEqual(packValues(values, new Uint8Array(4).fill(1)), new Uint8Array([0, 1, 5, 1, 37, 1, 255, 1]));
+});
+
+test("a partial last pixel keeps the original values even where earlier pixels were erased", () => {
+  const values = new Uint8Array([42, 17, 90, 8, 201]);
+  const coverage = new Uint8Array([0, 0, 255, 0, 254]);
+  assert.deepEqual(packValues(values, coverage), new Uint8Array([42, 0, 17, 0, 90, 255, 8, 0, 201, 254]));
+});
+
 test("a packed tile unpacks to the values and the coverage it was packed from", () => {
   const values = new Uint8Array([90, 37, 5, 12]);
   const coverage = new Uint8Array([255, 128, 0, 1]);

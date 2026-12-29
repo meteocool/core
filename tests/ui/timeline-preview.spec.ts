@@ -110,9 +110,10 @@ test("stepping into the forecast, the networks' observations stay until their no
   await page.keyboard.press("ArrowRight");
   try {
     // The nowcasts have nothing to draw yet: what they replace is still on the map.
-    await expect.poll(async () => (await changingPlaces(page)).lingering).toBeGreaterThan(0);
-    expect((await changingPlaces(page)).waiting).toBeGreaterThan(0);
-    expect((await frames(page))!.complete).toBe(false);
+    await expect.poll(async () => (await frames(page))!.complete).toBe(false);
+    const { lingering, waiting } = await changingPlaces(page);
+    expect(lingering).toBeGreaterThan(0);
+    expect(waiting).toBeGreaterThan(0);
   } finally {
     release();
   }

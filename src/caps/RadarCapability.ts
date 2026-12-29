@@ -79,7 +79,7 @@ import { sameWindow, windowSteps } from "../lib/archive";
 import type { ArchiveWindow } from "../lib/archive";
 import { publishCadence } from "../lib/updateCadence";
 import { isOutdated, showsLatestFrame } from "../lib/freshness";
-import { lastPublishedStep, newestObservation } from "../lib/timeline";
+import { lastPublishedStep, observationReader } from "../lib/timeline";
 import {
   CAPPI_PRODUCTS, DEFAULT_PRODUCT, OBSERVED_PRODUCTS, WHOLE_PRODUCTS, aroundFrame, drawnProduct, fallsBehind, givesUpChoice, isWholeProduct,
   scanRange, stepFrame, timeseriesProducts, unitedStatesDraws, unitedStatesTimeseriesProducts,
@@ -241,6 +241,8 @@ export default class RadarCapability extends Capability {
   private held: RadarFrames | null = null;
 
   clientGrid: Record<number, GridStep> | null;
+
+  private readonly readObservation = observationReader();
 
   /** Where the forecast is sampled, if the client has shared a position. */
   latlon: [number, number] | null;
@@ -1459,6 +1461,7 @@ export default class RadarCapability extends Capability {
 
   /** The `colmax` frame drawn around DMAX on a step, or null; see `aroundFrame`. */
   private aroundFrame(step: number): RadarFrame | null {
+    if (this.drawn !== "dmax") return null;
     const frame = this.clientGrid?.[step];
     return aroundFrame(
       this.drawn,
@@ -1474,6 +1477,7 @@ export default class RadarCapability extends Capability {
    * has one there; null where the default stands. See `stepFrame`.
    */
   private alternativeFrame(product: AlternativeProduct, step: number): RadarFrame | null {
+    if (this.drawn !== product) return null;
     const frame = this.clientGrid?.[step];
     return stepFrame(
       product,
@@ -1552,11 +1556,10 @@ export default class RadarCapability extends Capability {
 
   /** The frame of every network's product drawn on a step, and which it is; null where none is. */
   private wholeFrame(step: number): { product: WholeProduct; frame: RadarFrame } | null {
-    for (const product of WHOLE_PRODUCTS) {
-      const frame = this.alternativeFrame(product, step);
-      if (frame) return { product, frame };
-    }
-    return null;
+    const product = this.drawn;
+    if (!isWholeProduct(product)) return null;
+    const frame = this.alternativeFrame(product, step);
+    return frame ? { product, frame } : null;
   }
 
   /**
@@ -1842,7 +1845,7 @@ export default class RadarCapability extends Capability {
    */
   getMostRecentObservation(): number {
     // A past window's "now" is its end: its newest observation, or the end itself.
-    return newestObservation(this.clientGrid, this.past ? this.past.end : this.serverTime);
+    return this.readObservation(this.clientGrid, this.past ? this.past.end : this.serverTime);
   }
 
   /**

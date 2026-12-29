@@ -19,13 +19,22 @@ import type { SourceTile } from "./tileIndex";
  */
 export function packValues(values: Uint8Array, coverage: Uint8Array | null): Uint8Array {
   if (!coverage) return values;
-  if (coverage.every((kept) => kept === 0 || kept === 255)) {
-    return values.map((value, pixel) => (coverage[pixel] ? value : 0));
+  let pixel = 0;
+  const first = coverage[0];
+  if (first === 0 || first === 255) {
+    while (pixel < coverage.length && coverage[pixel] === first) pixel++;
+    if (pixel === coverage.length) return first === 255 ? values : coverage;
+  }
+  while (pixel < coverage.length && (coverage[pixel] === 0 || coverage[pixel] === 255)) pixel++;
+  if (pixel === coverage.length) {
+    const cut = new Uint8Array(values.length);
+    for (let i = 0; i < values.length; i++) cut[i] = values[i] & coverage[i];
+    return cut;
   }
   const pairs = new Uint8Array(values.length * 2);
-  for (let pixel = 0; pixel < values.length; pixel++) {
-    pairs[pixel * 2] = values[pixel];
-    pairs[pixel * 2 + 1] = coverage[pixel];
+  for (let i = 0; i < values.length; i++) {
+    pairs[i * 2] = values[i];
+    pairs[i * 2 + 1] = coverage[i];
   }
   return pairs;
 }
