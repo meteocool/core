@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { noStormVolumes } from "./app";
 import { expect, test } from "./test";
 
 /**
@@ -71,35 +72,6 @@ test.describe("on a desktop", () => {
     await panel(page).getByRole("button", { name: "Close" }).click();
     await expect(panel(page)).toBeHidden();
     await expect.poll(() => boxes(page), { timeout: 30_000 }).toEqual(["visible", "visible"]);
-  });
-
-  test("Studio draws on the imagery by default, on a basemap of its own that leaves the map's alone", async ({ page }) => {
-    const drawn = () => page.evaluate(async () => {
-      const entry = performance.getEntriesByType("resource").map(({ name }) => name).find((name) => /\/src\/stores\.ts/.test(name));
-      const { mapBaseLayer } = await import(/* @vite-ignore */ entry ?? "/src/stores.ts");
-      let value = "";
-      mapBaseLayer.subscribe((name: string) => { value = name; })();
-      return value;
-    });
-    await page.goto(MAP_3D);
-    await expect(enter(page)).toBeVisible({ timeout: 90_000 });
-    const before = await drawn();
-    expect(before).not.toBe("satellite");
-
-    await openStudio(page);
-    const basemap = panel(page).getByRole("combobox", { name: "Basemap" });
-    await expect(basemap).toHaveValue("satellite");
-    // Its imagery comes up with Studio's first frames: slow on a loaded machine.
-    await expect.poll(drawn, { timeout: 30_000 }).toBe("satellite");
-
-    // Another picked here is Studio's, kept for the next time, and not the map's.
-    await basemap.selectOption("osm");
-    await expect.poll(drawn).toBe("osm");
-    expect(await page.evaluate(() => window.settings.getString("studioBaseLayer", "satellite"))).toBe("osm");
-    expect(await page.evaluate(() => window.settings.getString("mapBaseLayer", "system"))).toBe("system");
-
-    await panel(page).getByRole("button", { name: "Close" }).click();
-    await expect.poll(drawn).toBe(before);
   });
 
   test("Back leaves Studio, as it leaves anything opened over the map", async ({ page }) => {
@@ -223,6 +195,43 @@ test.describe("on a desktop", () => {
     await expect(page).toHaveURL(/[?&]style=cloud/);
     await expect.poll(async () => (await camera()).fov).toBeCloseTo(36.87, 1);
     expect(await page.evaluate(() => (window as any).lm.getCapability("cells3d").gl.getMaxPitch() as number)).toBe(84);
+  });
+});
+
+test.describe("Studio maps and sections", () => {
+  test.skip(({ isMobile }) => isMobile, "Studio is a desktop's");
+  test.use({ viewport: { width: 960, height: 720 }, deviceScaleFactor: 0.25, reducedMotion: "reduce" });
+  test.beforeEach(({ page }) => noStormVolumes(page));
+
+  test("Studio saves its own basemap and gives the map its original layer back", async ({ page }) => {
+    const activeMap = () => page.evaluate(async (source) => {
+      const { mapBaseLayer } = await import(source);
+      let layer: string | undefined;
+      mapBaseLayer.subscribe((value: string) => { layer = value; })();
+      const gl = (window as any).lm.getCapability("cells3d").gl;
+      return { layer, imagery: Boolean(gl?.getLayer("imagery")), earth: Boolean(gl?.getLayer("earth")) };
+    }, "/src/stores.ts");
+
+    await page.goto(MAP_3D);
+    await expect(enter(page)).toBeVisible({ timeout: 30_000 });
+    const original = { layer: "light", imagery: false, earth: true };
+    await expect.poll(activeMap).toEqual(original);
+
+    await enter(page).click();
+    const basemap = panel(page).getByRole("combobox", { name: "Basemap" });
+    await expect(basemap).toHaveValue("satellite");
+    await expect.poll(activeMap).toEqual({ layer: "satellite", imagery: true, earth: false });
+
+    await basemap.selectOption({ label: "OpenStreetMap" });
+    await expect.poll(activeMap).toEqual({ layer: "osm", imagery: false, earth: true });
+    expect(await page.evaluate(() => ({
+      studio: localStorage.getItem("studioBaseLayer"),
+      map: window.settings.get("mapBaseLayer"),
+    }))).toEqual({ studio: "osm", map: "system" });
+
+    await panel(page).getByRole("button", { name: "Close" }).click();
+    await expect(enter(page)).toBeVisible();
+    await expect.poll(activeMap).toEqual(original);
   });
 });
 
