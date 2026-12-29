@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { curtainUp, emptyAircraft, noGeocoder } from "./app";
+import { curtainUp, deck, emptyAircraft, flightPlan, noGeocoder, noStormVolumes } from "./app";
 
 /**
  * Studio's flight: the 3D map from the cockpit of an airliner. On a desktop
@@ -17,9 +17,7 @@ const MAP_3D = "/?layer=cells3d&latLonZ=50.50000,9.50000,7.00&pitch=0&bearing=0"
 
 const panel = (page: Page) => page.getByRole("region", { name: "meteocool Studio" });
 const timeline = (page: Page) => page.getByRole("region", { name: "Time and scene" });
-const deck = (page: Page) => page.getByRole("region", { name: "Flight deck" });
 const throttle = (page: Page) => deck(page).getByLabel("Throttle");
-const flightPlan = (page: Page) => page.getByRole("region", { name: "Flight plan" });
 const leaveAsk = (page: Page) => page.getByRole("alertdialog", { name: "End the flight?" });
 /** The card of the controls, up from takeoff until the aircraft is first flown. */
 const help = (page: Page) => page.getByRole("region", { name: "Flying", exact: true });
@@ -35,11 +33,13 @@ async function takeOff(page: Page): Promise<void> {
 const camera = (page: Page) => page.evaluate(() => {
   const { gl } = (window as any).lm.getCapability("cells3d");
   return {
+    bearing: gl.getBearing() as number,
+    aircraft: Boolean(gl.getLayer("flight-aircraft")),
     pitch: gl.getPitch() as number,
     roll: gl.getRoll() as number,
     maxPitch: gl.getMaxPitch() as number,
     clamped: gl.getCenterClampedToGround() as boolean,
-    handlers: ["dragPan", "scrollZoom", "dragRotate", "keyboard", "doubleClickZoom", "touchZoomRotate", "touchPitch"]
+    handlers: ["dragPan", "scrollZoom", "dragRotate", "keyboard", "doubleClickZoom", "touchZoomRotate", "touchPitch", "boxZoom"]
       .map((name) => gl[name].isEnabled() as boolean),
   };
 });
@@ -60,6 +60,96 @@ test.describe("on a desktop", () => {
   test.beforeEach(async ({ page }) => {
     await emptyAircraft(page);
     await noGeocoder(page);
+  });
+
+  test.describe("flying from Studio", () => {
+    test.use({ deviceScaleFactor: 0.25, reducedMotion: "reduce" });
+
+    test("the flight takes over the camera and keys, then gives Studio back on landing", async ({ page }) => {
+      test.slow();
+      await noStormVolumes(page);
+      await page.goto(MAP_3D);
+      await page.getByRole("button", { name: "Studio", exact: true }).click({ timeout: 90_000 });
+      const glow = panel(page).getByRole("radio", { name: "Glow" });
+      await glow.click({ timeout: 20_000 });
+      await expect(glow).toBeChecked();
+      await expect(timeline(page)).toBeVisible();
+      const launch = new URL(page.url()).searchParams.get("latLonZ");
+      expect(launch).toBeTruthy();
+
+      await panel(page).getByRole("button", { name: "Fly", exact: true }).click();
+      await expect(flightPlan(page).getByText("NOT FOR NAVIGATION")).toBeAttached();
+      await expect(panel(page)).toBeHidden();
+      await expect(timeline(page)).toBeHidden();
+      expect((await camera(page)).clamped).toBe(true);
+      await flightPlan(page).getByRole("button", { name: "Cancel" }).click();
+      await expect(panel(page)).toBeVisible();
+      await expect(flightPlan(page)).toBeHidden();
+
+      await takeOff(page);
+      await expect(deck(page)).toBeVisible({ timeout: 60_000 });
+      await curtainUp(page);
+      await expect(flightPlan(page)).toBeHidden();
+      await expect(panel(page)).toBeHidden();
+      await expect(timeline(page)).toBeHidden();
+      await expect(deck(page)).toHaveClass(/view-outside/);
+      const power = async () => parseInt(await throttle(page).innerText(), 10);
+      await expect(throttle(page)).toHaveText(/^\d+%$/);
+      const initial = await power();
+      await page.keyboard.down("KeyW");
+      await expect.poll(power).toBeGreaterThan(initial);
+      await page.keyboard.up("KeyW");
+
+      const airborne = await camera(page);
+      expect(airborne).toMatchObject({ clamped: false, maxPitch: 180, aircraft: true });
+      expect(airborne.pitch).toBeGreaterThan(75);
+      expect(airborne.pitch).toBeLessThan(105);
+      expect(airborne.handlers).not.toContain(true);
+
+      await page.keyboard.press("KeyV");
+      await expect(deck(page)).toHaveClass(/view-cockpit/);
+      await page.waitForFunction(() => (window as any).lm.getCapability("cells3d").aircraftView?.inside);
+      const { aircraft, bearing } = await camera(page);
+      expect(aircraft).toBe(true);
+      await page.mouse.move(260, 170);
+      await page.mouse.down();
+      await page.mouse.move(800, 170, { steps: 3 });
+      await page.mouse.up();
+      await expect.poll(async () => Math.abs(((await camera(page)).bearing - bearing + 540) % 360 - 180)).toBeGreaterThan(10);
+      await page.keyboard.press("KeyV");
+      await expect(deck(page)).toHaveClass(/view-clean/);
+      await page.keyboard.press("KeyV");
+      await expect(deck(page)).toHaveClass(/view-outside/);
+
+      const profile = deck(page).getByRole("img", { name: /Weather along your track/ });
+      await page.keyboard.press("KeyT");
+      await expect(profile).toBeVisible();
+      await page.keyboard.press("KeyT");
+      await expect(profile).toBeHidden();
+      await page.keyboard.press("KeyK");
+
+      await page.keyboard.press("Escape");
+      await expect(leaveAsk(page)).toBeVisible();
+      const flown = () => page.evaluate(() => (window as any).flightPilot.telemetry.flown as number);
+      const pausedAt = await flown();
+      await page.keyboard.press("Escape");
+      await expect(leaveAsk(page)).toBeHidden();
+      await expect.poll(flown).toBeGreaterThan(pausedAt + 0.25);
+      expect(new URL(page.url()).searchParams.get("latLonZ")).toBe(launch);
+
+      await page.keyboard.press("Escape");
+      await expect(leaveAsk(page)).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(panel(page)).toBeVisible();
+      await expect(deck(page)).toBeHidden();
+      await expect(timeline(page)).toBeVisible();
+      await expect(timeline(page).locator(".marks i")).toHaveCount(0);
+      await expect(glow).toBeChecked();
+      const landed = await camera(page);
+      expect(landed).toMatchObject({ clamped: true, roll: 0, maxPitch: 89, aircraft: false });
+      expect(landed.pitch).toBeLessThanOrEqual(89);
+      expect(landed.handlers).not.toContain(false);
+    });
   });
 
   test("the 3D map's Fly opens the flight's plan, and putting it away is the 3D map again", async ({ page }) => {
@@ -92,100 +182,6 @@ test.describe("on a desktop", () => {
     release();
     await expect(deck(page)).toBeVisible({ timeout: 30_000 });
     await expect(loading).toHaveCount(0);
-  });
-
-  test("Fly puts the flight deck up and flies the camera, and Escape brings Studio back as it was", async ({ page }) => {
-    // The 3D map brought up, then Studio's chunk: slow on a loaded machine.
-    test.slow();
-    await page.goto(MAP_3D);
-    await page.getByRole("button", { name: "Studio", exact: true }).click({ timeout: 90_000 });
-    await expect(panel(page)).toBeVisible({ timeout: 20_000 });
-    await panel(page).getByRole("radio", { name: "Glow" }).click();
-    const where = () => new URL(page.url()).searchParams.get("latLonZ");
-    const tookOff = where();
-
-    // Fly opens the flight's plan first: a chart, a briefing, and nothing flown yet.
-    await panel(page).getByRole("button", { name: "Fly", exact: true }).click();
-    await expect(flightPlan(page)).toBeVisible();
-    await expect(panel(page)).toBeHidden();
-    // (Written whatever the window: shown only where it fits without scrolling, which this one is too short for.)
-    await expect(flightPlan(page).getByText("NOT FOR NAVIGATION")).toBeAttached();
-    expect((await camera(page)).clamped).toBe(true);
-    // Cancelled, Studio is back as it was; planned again and taken off, the deck is up.
-    await flightPlan(page).getByRole("button", { name: "Cancel" }).click();
-    await expect(panel(page)).toBeVisible();
-    await takeOff(page);
-    await expect(deck(page)).toBeVisible();
-    await expect(panel(page)).toBeHidden();
-    await expect(timeline(page)).toBeHidden();
-    // The free camera: not held to the ground, at the horizon, nothing a hand can move it by.
-    await expect.poll(async () => (await camera(page)).clamped).toBe(false);
-    const flying = await camera(page);
-    expect(flying.pitch).toBeGreaterThan(75);
-    expect(flying.pitch).toBeLessThan(105);
-    expect(flying.maxPitch).toBe(180);
-    expect(flying.handlers).toEqual(flying.handlers.map(() => false));
-    // The air is nowhere a link can stand: the address keeps where the flight took off.
-    await page.waitForTimeout(1500);
-    expect(where()).toBe(tookOff);
-
-    // W held opens the throttle.
-    await expect(throttle(page)).toHaveText(/^\d+%$/);
-    const opening = Number((await throttle(page).textContent())!.replace("%", ""));
-    await page.keyboard.down("KeyW");
-    // By any amount: how far it gets is the frames the machine managed, which is not the flight's doing.
-    await expect.poll(async () => Number((await throttle(page).textContent())!.replace("%", "")), { timeout: 30_000 })
-      .toBeGreaterThan(Math.min(opening, 99));
-    await page.keyboard.up("KeyW");
-    await page.keyboard.press("v");
-    await expect(deck(page)).toHaveClass(/view-cockpit/);
-    // The aircraft is the map's to draw while flying, and the mouse turns the eye in its seat.
-    const aircraft = () => page.evaluate(() => Boolean((window as any).lm.getCapability("cells3d").gl.getLayer("flight-aircraft")));
-    const bearing = () => page.evaluate(() => (window as any).lm.getCapability("cells3d").gl.getBearing() as number);
-    expect(await aircraft()).toBe(true);
-    const ahead = await bearing();
-    await page.mouse.move(500, 300);
-    await page.mouse.down();
-    await page.mouse.move(700, 300, { steps: 5 });
-    await page.mouse.up();
-    await expect.poll(async () => Math.abs(await bearing() - ahead), { timeout: 30_000 }).toBeGreaterThan(10);
-    // V goes on to the clean view, then stands the eye outside again, level whatever the aircraft does.
-    await page.keyboard.press("v");
-    await page.keyboard.press("v");
-    await expect(deck(page)).toHaveClass(/view-outside/);
-    // T lays the weather along the track out on the flight deck, and takes it away again.
-    const profile = deck(page).getByRole("img", { name: /^Weather along your track/ });
-    await page.keyboard.press("t");
-    await expect(profile).toBeVisible();
-    await page.keyboard.press("t");
-    await expect(profile).toBeHidden();
-    // Studio's own keys do nothing meanwhile: Space is the speed brake, not play.
-    await page.keyboard.press("k");
-    await expect(deck(page)).toBeVisible();
-
-    // Escape does not end the flight: it asks, and Escape again flies on.
-    await page.keyboard.press("Escape");
-    await expect(leaveAsk(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(leaveAsk(page)).toBeHidden();
-    await expect(deck(page)).toBeVisible();
-    // Asked again and answered with Enter, it ends.
-    await page.keyboard.press("Escape");
-    await expect(leaveAsk(page)).toBeVisible();
-    await page.keyboard.press("Enter");
-    await expect(deck(page)).toBeHidden();
-    await expect(panel(page)).toBeVisible();
-    await expect(timeline(page)).toBeVisible();
-    expect(await aircraft()).toBe(false);
-    const landed = await camera(page);
-    expect(landed.maxPitch).toBe(89);
-    expect(landed.roll).toBe(0);
-    expect(landed.clamped).toBe(true);
-    expect(landed.pitch).toBeLessThanOrEqual(89);
-    expect(landed.handlers).toEqual(landed.handlers.map(() => true));
-    // The style Studio had before the flight, and no keyframe made by the K pressed in flight.
-    await expect(panel(page).getByRole("radio", { name: "Glow" })).toHaveAttribute("aria-checked", "true");
-    await expect(timeline(page).locator(".marks i")).toHaveCount(0);
   });
 
   test("the Leave button lands too, and closing Studio while flying puts the map back outside it", async ({ page }) => {
