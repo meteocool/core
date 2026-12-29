@@ -141,3 +141,58 @@ the end of their id.
   recording `window.webkit.messageHandlers` and loads `/ios.html`.
 - A spec for a fixed bug should fail on the code before the fix. Check that
   once, by putting the old code back for a run.
+
+## Desktop 3D coverage
+
+### Meteoair links and loading
+
+- A flight link shows “Finding the storms” and opens the outside view without
+  the landing page or plan. The flight starts at the linked coordinates,
+  heading and altitude without aiming at a storm. The link stays intact until
+  Escape and Enter end the flight. The plan then offers Share and the address
+  keeps only the original map view.
+- Before planning, the page labels the tech demo, omits the mobile data
+  warning and requests neither the A320 nor flight music. The plan offers
+  music controls and may load the preview aircraft, but defers the flight
+  tracks. The Take off button shows no percentage before loading. If the aircraft
+  is still loading, a progress dialog precedes the deck.
+
+### Storm inspection in flight
+
+- Over Provence, pressing `I` twice selects X-ray and then Cut open. Press
+  `.` to turn the cut 10° and `]` three times to move it three kilometres.
+  Opening the shared moment restores Cut open on the same storm
+  (coordinates within 0.0005°), the facing to a tenth of a degree
+  and the displayed +3.0 km depth.
+- Beams start absent. Inspecting a storm shows multiple reporting radars
+  with nonempty, trimmed names. At least one label is visible and every
+  visible label matches a reporting radar. The Radar beams switch starts on. Switching
+  it off hides beams and saves the preference. Switching it back on restores
+  them. Cycling out of inspection removes both beams and labels.
+
+### Flying from Studio
+
+- With Glow selected, Fly replaces Studio with a plan bearing the navigation
+  warning. The camera is still grounded. Cancel returns to Studio. Taking off
+  hides Studio and its timeline, keeps the launch coordinates in the URL and
+  frees the camera near the horizon (75–105°, maximum 180°) with all map
+  gestures and keyboard navigation disabled.
+- Holding W increases the throttle. V cycles through cockpit, clean and
+  outside views. The aircraft layer is present and dragging in the cockpit
+  turns the view by more than 10°. T toggles the weather profile. K adds
+  no Studio keyframe.
+- Escape asks to end the flight. Escape again resumes it. Confirming with
+  Enter restores the panel, timeline, Glow and map controls, removes the
+  aircraft and grounds the camera with zero roll and an 89° pitch limit.
+
+### Studio maps and sections
+
+- Studio starts with satellite imagery over a map using another basemap.
+  Selecting OpenStreetMap changes the active layer and saves Studio’s choice
+  while the map keeps its system preference. Closing restores the map’s layer.
+- An upright plane faces 180° and has a handle. A level plane at 4 km has
+  none. The third plane is selected and fills the last slot. Each plane can
+  be removed. Removing the selected plane frees a slot. Selecting a row
+  and removing a different plane keeps that row selected. Opening the
+  updated link in a fresh browser context restores Studio with the two
+  surviving planes in order and one handle.
