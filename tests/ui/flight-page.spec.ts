@@ -66,6 +66,48 @@ test.describe("desktop flights", () => {
     await expect(deck(page)).toHaveCount(0);
     await expect(page).toHaveURL(map);
   });
+
+  test("planning defers flight music and take-off shows progress while the aircraft loads", async ({ page }) => {
+    const aircraft: string[] = [];
+    const music: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith("/models/a320/")) aircraft.push(pathname);
+      if (/^\/audio\/(theme|tension)/.test(pathname)) music.push(pathname);
+    });
+    const { promise, resolve } = Promise.withResolvers<void>();
+    await noStormVolumes(page);
+    await emptyAircraft(page, promise);
+    const loading = page.getByRole("dialog", { name: "Preparing the flight" });
+    try {
+      await page.goto(`/meteoair.html?${VIEW}`);
+      await expect(board(page)).toBeVisible({ timeout: 30_000 });
+      await page.clock.fastForward(3_000);
+      await expect(landing(page).getByText("Tech demo")).toBeVisible();
+      await expect(landing(page).getByText(/A flight downloads about/)).toHaveCount(0);
+      expect(aircraft).toEqual([]);
+      expect(music).toEqual([]);
+
+      await board(page).click();
+      await expect(flightPlan(page)).toBeVisible({ timeout: 90_000 });
+      await page.clock.fastForward(3_000);
+      await expect(flightPlan(page).getByRole("button", { name: /^Music (on|off)$/ })).toBeVisible();
+      expect(music).toEqual([]);
+      const takeOff = flightPlan(page).getByRole("button", { name: "Take off", exact: true });
+      await expect(takeOff).not.toHaveAttribute("title", /%/);
+      await expect(takeOff.locator(".load")).toHaveCount(0);
+      await takeOff.click();
+      const progress = loading.getByRole("progressbar");
+      await expect(progress).toBeVisible();
+      await expect(progress).toHaveAttribute("value", /^\d+$/);
+      await expect.poll(() => aircraft).toContain("/models/a320/a320.bin");
+      await expect(deck(page)).toHaveCount(0);
+    } finally {
+      resolve();
+    }
+    await expect(deck(page)).toBeVisible({ timeout: 90_000 });
+    await expect(loading).toHaveCount(0);
+  });
 });
 
 test("the button opens the flight's plan, and the plan put away is meteocool's radar map", async ({ page }, testInfo) => {
@@ -236,41 +278,6 @@ test("a storm looked into has beams from the radars that saw it, which go when t
     for (let press = 0; press < 4; press += 1) await page.keyboard.press("KeyI");
     await expect.poll(beams).toBeNull();
     await expect.poll(async () => (await shownRadars()).length).toBe(0);
-  });
-
-test("the page loads nothing of the flight but its menu music, the plan only the aircraft it shows: the rest comes at take-off, with the loading card",
-  async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
-    test.setTimeout(240_000);
-    await noGeocoder(page);
-    const asked: string[] = [];
-    page.on("request", (request) => {
-      if (/\/(models\/a320\/|audio\/(theme|tension))/.test(request.url())) asked.push(request.url());
-    });
-    let release = () => {};
-    await emptyAircraft(page, new Promise<void>((resolve) => { release = resolve; }));
-    await page.goto(`/meteoair.html?${VIEW}`);
-    await expect(board(page)).toBeVisible({ timeout: 30_000 });
-    // Read for a while: nothing large comes.
-    await page.waitForTimeout(3_000);
-    expect(asked).toEqual([]);
-    // The tech demo is said, and a desktop's connection is not warned of.
-    await expect(landing(page)).toContainText("Tech demo");
-    await expect(landing(page).locator(".note.data")).toHaveCount(0);
-    // Pressed: on to the plan at once, which fetches the aircraft its preview turns, and nothing else large.
-    await board(page).click();
-    const plan = page.getByRole("region", { name: "Flight plan" });
-    await expect(plan).toBeVisible({ timeout: 120_000 });
-    await expect(plan.getByRole("button", { name: /^Music (on|off)$/ })).toBeVisible();
-    await page.waitForTimeout(3_000);
-    expect(asked.filter((url) => !url.includes("/models/a320/"))).toEqual([]);
-    await expect(plan.getByRole("button", { name: "Take off" })).not.toHaveAttribute("title", /\d+%/);
-    // Taking off loads it, the loading card counting, and the flight starts once it is in.
-    await plan.getByRole("button", { name: "Take off" }).click();
-    await expect(page.getByRole("dialog", { name: "Preparing the flight" })).toBeVisible({ timeout: 10_000 });
-    await expect.poll(() => asked.some((url) => url.includes("/models/a320/"))).toBe(true);
-    release();
-    await expect(page.getByRole("region", { name: "Flight deck" })).toBeVisible({ timeout: 90_000 });
   });
 
 test("the deck's sound button is the plan's switch", async ({ page }, testInfo) => {
