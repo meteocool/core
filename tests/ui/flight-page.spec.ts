@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { curtainUp, deck, emptyAircraft, flightPlan, noGeocoder, noStormVolumes } from "./app";
+import { curtainUp, deck, emptyAircraft, flightPlan, noGeocoder, noStormVolumes, shareField } from "./app";
 import { serveArchive } from "./archive";
 
 /**
@@ -108,6 +108,81 @@ test.describe("desktop flights", () => {
     await expect(deck(page)).toBeVisible({ timeout: 90_000 });
     await expect(loading).toHaveCount(0);
   });
+
+  test("inspecting a storm shows its radars and sharing the flight preserves the cut", async ({ page }) => {
+    await emptyAircraft(page);
+    await page.goto("/meteoair.html?latLonZ=43.60000,5.20000,7.00&fly=43.6000,5.0000&hdg=060&alt=FL120&spd=280kt&view=outside");
+    await expect(deck(page)).toBeVisible({ timeout: 90_000 });
+    await curtainUp(page);
+    await expect.poll(() => page.evaluate(() => (window as any).flightPilot.telemetry.marks.length), { timeout: 60_000 }).toBeGreaterThan(0);
+
+    const start = await page.evaluate(() => (window as any).flightPilot.flightPlan);
+    expect(start).toMatchObject({ heading: 60, aimed: false, target: expect.anything() });
+    const inspection = deck(page).getByRole("group", { name: "Look into the storm" });
+    const rays = () => page.evaluate(() => {
+      const { rays } = (window as any).flightPilot.telemetry;
+      return rays && { to: rays.to, names: rays.beams.map((beam) => beam.from.name) };
+    });
+    const labels = () => deck(page).locator(".marks .radar").evaluateAll((radars) =>
+      radars.filter((radar) => Number(getComputedStyle(radar).opacity) > 0)
+        .map((radar) => radar.querySelector("span")!.textContent));
+    expect(await rays()).toBeNull();
+    await page.keyboard.press("KeyI");
+    await expect(inspection.getByRole("radio", { name: "X-ray" })).toBeChecked();
+    await expect.poll(labels, { timeout: 30_000 }).not.toHaveLength(0);
+    const { to, names } = await rays();
+    expect(to).toBe("storm");
+    expect(new Set(names).size).toBeGreaterThan(1);
+    for (const name of names) expect(name).toMatch(/^\S(?:.*\S)?$/);
+    const visible = await labels();
+    expect(visible.length).toBeGreaterThan(0);
+    expect(names).toEqual(expect.arrayContaining(visible));
+
+    await deck(page).getByRole("button", { name: "Settings" }).click();
+    const beams = deck(page).getByRole("switch", { name: "Radar beams" });
+    await expect(beams).toBeChecked();
+    await beams.click();
+    await expect(beams).not.toBeChecked();
+    await expect.poll(rays).toBeNull();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("meteoairSettings")!).radarBeams)).toBe(false);
+    await beams.click();
+    await expect.poll(rays).toMatchObject({ to: "storm", names });
+    await deck(page).getByRole("button", { name: "Close the settings" }).click();
+    await expect(deck(page).getByRole("region", { name: "Settings" })).toBeHidden();
+
+    const cut = inspection.getByRole("radio", { name: "Cut open" });
+    const depth = inspection.getByRole("group", { name: "Where the cut stands" }).getByRole("status");
+    const storm = () => page.evaluate(() => {
+      const { inspected, cutSetting } = (window as any).flightPilot;
+      const { lat, lon } = inspected.mark;
+      return { lat, lon, mode: inspected.mode, cut: cutSetting };
+    });
+    await page.keyboard.press("KeyI");
+    await expect(cut).toBeChecked();
+    const original = await storm();
+    await page.keyboard.press("Period");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("BracketRight");
+    await expect(depth).toHaveText("+3.0 km");
+    const sent = await storm();
+    expect(sent.cut.facingDeg).toBeCloseTo((original.cut.facingDeg + 10) % 360, 1);
+    await deck(page).getByRole("button", { name: "Share this moment" }).click();
+    await page.goto(await shareField(page).inputValue());
+    await expect(deck(page)).toBeVisible({ timeout: 90_000 });
+    await expect(cut).toBeChecked({ timeout: 30_000 });
+    await expect(depth).toHaveText("+3.0 km");
+    const restored = await storm();
+    expect(restored).toMatchObject({ mode: "cut", cut: { pushKm: 3 } });
+    expect(restored.lat).toBeCloseTo(sent.lat, 3);
+    expect(restored.lon).toBeCloseTo(sent.lon, 3);
+    expect(restored.cut.facingDeg).toBeCloseTo(sent.cut.facingDeg, 1);
+
+    await curtainUp(page);
+    await expect.poll(labels, { timeout: 30_000 }).not.toHaveLength(0);
+    for (let i = 0; i < 3; i++) await page.keyboard.press("KeyI");
+    await expect(inspection).toHaveCount(0);
+    await expect.poll(rays).toBeNull();
+    await expect.poll(labels).toEqual([]);
+  });
 });
 
 test("the button opens the flight's plan, and the plan put away is meteocool's radar map", async ({ page }, testInfo) => {
@@ -181,104 +256,6 @@ test("seen from outside and from the seat, the aircraft, its glass and the weath
   await expect.poll(flown, { timeout: 60_000 }).toBeGreaterThan(seated + 0.3);
   expect(failures).toEqual([]);
 });
-
-test("a moment shared with a storm cut open opens on that storm cut open, the cut where it stood", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
-  // Two flights, each with the 3D map's first bring-up.
-  test.setTimeout(420_000);
-  await noGeocoder(page);
-  await emptyAircraft(page);
-  const deck = page.getByRole("region", { name: "Flight deck" });
-  const inspecting = deck.getByRole("group", { name: "Look into the storm" });
-  const depth = inspecting.getByRole("group", { name: "Where the cut stands" }).locator("output");
-  const looked = () => page.evaluate(() => {
-    const pilot = (window as any).flightPilot;
-    return pilot.inspected && { lon: pilot.inspected.mark.lon, lat: pilot.inspected.mark.lat, mode: pilot.inspected.mode, cut: pilot.cutSetting };
-  });
-
-  // East towards the recorded storms over Provence.
-  await page.goto("/meteoair.html?latLonZ=43.60000,5.20000,7.00&fly=43.6000,5.0000&hdg=060&alt=FL120&spd=280kt&view=outside");
-  await expect(deck).toBeVisible({ timeout: 150_000 });
-  await curtainUp(page);
-  // A storm marked in the view, looked into (I), cut open (I again), turned and pushed deeper.
-  await expect.poll(() => page.evaluate(() => (window as any).flightPilot.telemetry.marks.length), { timeout: 60_000 }).toBeGreaterThan(0);
-  await page.keyboard.press("KeyI");
-  await expect(inspecting.getByRole("radio", { name: "X-ray" })).toBeChecked();
-  await page.keyboard.press("KeyI");
-  await expect(inspecting.getByRole("radio", { name: "Cut open" })).toBeChecked();
-  await page.keyboard.press("Period");
-  for (let step = 0; step < 3; step += 1) await page.keyboard.press("BracketRight");
-  await expect(depth).toHaveText("+3.0 km");
-  const sent = await looked();
-
-  await deck.getByRole("button", { name: "Share this moment" }).first().click();
-  const url = new URL(await page.getByRole("textbox", { name: "Link" }).inputValue());
-  await page.goto(`${url.pathname}${url.search}`);
-  await expect(deck).toBeVisible({ timeout: 150_000 });
-  // The same storm, cut open where the sender's cut stood, once the radar's storms are in.
-  await expect(inspecting.getByRole("radio", { name: "Cut open" })).toBeChecked({ timeout: 60_000 });
-  await expect(depth).toHaveText("+3.0 km");
-  const received = await looked();
-  expect(received.mode).toBe("cut");
-  expect(received.lon).toBeCloseTo(sent.lon, 3);
-  expect(received.lat).toBeCloseTo(sent.lat, 3);
-  // A link says it to a tenth of a degree (lib/studio/packedSnapshot.ts).
-  expect(received.cut.facingDeg).toBeCloseTo(sent.cut.facingDeg, 1);
-  expect(received.cut.pushKm).toBe(3);
-});
-
-test("a storm looked into has beams from the radars that saw it, which go when they are switched off in the settings, and when it is let go",
-  async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
-    test.setTimeout(300_000);
-    await noGeocoder(page);
-    await emptyAircraft(page);
-    const deck = page.getByRole("region", { name: "Flight deck" });
-    const settings = page.getByRole("region", { name: "Settings" });
-    const beams = () => page.evaluate(() => {
-      const rays = (window as any).flightPilot.telemetry.rays;
-      return rays ? rays.beams.map((beam: any) => beam.from.name) : null;
-    });
-    // The radars' names at the beams' far ends: shown, as the deck shows them, for those on the screen.
-    const shownRadars = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".flight-deck .radar")]
-      .filter((label) => Number(getComputedStyle(label).opacity) > 0)
-      .map((label) => label.querySelector("span")?.textContent ?? ""));
-
-    // East towards the recorded storms over Provence, which several of France's radars saw.
-    await page.goto("/meteoair.html?latLonZ=43.60000,5.20000,7.00&fly=43.6000,5.0000&hdg=060&alt=FL120&spd=280kt&view=outside");
-    await expect(deck).toBeVisible({ timeout: 150_000 });
-    await curtainUp(page);
-    await expect.poll(() => page.evaluate(() => (window as any).flightPilot.telemetry.marks.length), { timeout: 60_000 }).toBeGreaterThan(0);
-
-    // None until a storm is looked into, which then has them.
-    expect(await beams()).toBeNull();
-    await page.keyboard.press("KeyI");
-    await expect.poll(() => page.evaluate(() => Boolean((window as any).flightPilot.inspected))).toBe(true);
-    await expect.poll(async () => (await beams())?.length ?? 0, { timeout: 30_000 }).toBeGreaterThan(1);
-    const names = (await beams())!;
-    expect(names.every((name: string) => name.length > 0 && name === name.trim())).toBe(true);
-    await expect.poll(async () => (await shownRadars()).length, { timeout: 30_000 }).toBeGreaterThan(0);
-    expect((await shownRadars()).every((name) => names.includes(name))).toBe(true);
-
-    // Switched off in the settings, they go from the storm still looked into, and are kept off for the next flight.
-    await deck.getByRole("button", { name: "Settings" }).click();
-    const beamsSwitch = settings.getByRole("switch", { name: /Radar beams/ });
-    await expect(beamsSwitch).toBeChecked();
-    await beamsSwitch.click();
-    await expect(beamsSwitch).not.toBeChecked();
-    await expect.poll(beams).toBeNull();
-    expect(await page.evaluate(() => localStorage.getItem("meteoairSettings"))).toContain("\"radarBeams\":false");
-    // And on again, they are back.
-    await beamsSwitch.click();
-    await expect.poll(async () => (await beams())?.length ?? 0, { timeout: 30_000 }).toBeGreaterThan(1);
-    await settings.getByRole("button", { name: "Close the settings" }).click();
-    await expect(settings).toBeHidden();
-
-    // Through cut open, peeled and coloured by its wind, and let go of: the beams go with it.
-    for (let press = 0; press < 4; press += 1) await page.keyboard.press("KeyI");
-    await expect.poll(beams).toBeNull();
-    await expect.poll(async () => (await shownRadars()).length).toBe(0);
-  });
 
 test("the deck's sound button is the plan's switch", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
