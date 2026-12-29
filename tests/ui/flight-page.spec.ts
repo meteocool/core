@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { curtainUp, emptyAircraft, noGeocoder } from "./app";
+import { curtainUp, deck, emptyAircraft, flightPlan, noGeocoder, noStormVolumes } from "./app";
 import { serveArchive } from "./archive";
 
 /**
@@ -34,6 +34,39 @@ for (const path of [`/meteoair.html?${VIEW}`, `/?${VIEW}#meteoair`]) {
       await expect(board(page)).toBeVisible();
     });
 }
+
+test.describe("desktop flights", () => {
+  test.skip(({ isMobile }) => isMobile, "the 3D map's first bring-up is tried on a desktop");
+  test.use({ viewport: { width: 1024, height: 640 }, deviceScaleFactor: 0.25, reducedMotion: "reduce" });
+  test.describe.configure({ timeout: 240_000 });
+  test.beforeEach(async ({ page }) => { await noGeocoder(page); });
+
+  test("a flight link skips the plan and keeps its start in the address until landing", async ({ page }) => {
+    await emptyAircraft(page);
+    await noStormVolumes(page);
+    const map = `/meteoair.html?${VIEW}`;
+    const link = `${map}&fly=50.4000,9.6000&hdg=090&alt=FL120&spd=280kt&view=outside`;
+    await page.goto(link, { waitUntil: "commit" });
+    await expect(page.getByRole("status").filter({ hasText: "Finding the storms" })).toBeVisible({ timeout: 90_000 });
+    await page.clock.fastForward(10_000);
+    await expect(deck(page)).toBeVisible({ timeout: 90_000 });
+    await expect(landing(page)).toHaveCount(0);
+    await expect(flightPlan(page)).toHaveCount(0);
+    await expect(deck(page)).toHaveClass(/view-outside/);
+    const start = await page.evaluate(() => (window as any).flightPilot.flightPlan);
+    expect(start).toMatchObject({ lat: 50.4, lon: 9.6, heading: 90, aimed: false });
+    expect(start.altitude).toBeCloseTo(12_000 * 0.3048, 1);
+    await curtainUp(page);
+    await expect(page).toHaveURL(link);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog", { name: "End the flight?" })).toBeVisible();
+    await expect(page).toHaveURL(link);
+    await page.keyboard.press("Enter");
+    await expect(flightPlan(page).getByRole("button", { name: "Share" })).toBeVisible({ timeout: 30_000 });
+    await expect(deck(page)).toHaveCount(0);
+    await expect(page).toHaveURL(map);
+  });
+});
 
 test("the button opens the flight's plan, and the plan put away is meteocool's radar map", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
@@ -76,43 +109,6 @@ test("the plan credits its chart, its weather and its aircraft in one place, on 
   await expect(plan.getByText("by izcyk")).toHaveCount(1);
   // Read beside the plan, never in its place.
   for (const link of await credits.getByRole("link").all()) await expect(link).toHaveAttribute("target", "_blank");
-});
-
-test("a flight's link takes off at once from where it says, and once it is over the page is its own again", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "the 3D map's first bring-up is tried on a desktop");
-  test.setTimeout(240_000);
-  await noGeocoder(page);
-  // An empty aircraft: a software renderer draws the real one a frame every few seconds.
-  await emptyAircraft(page);
-  await page.goto(`/meteoair.html?${VIEW}&fly=50.4000,9.6000&hdg=090&alt=FL120&spd=280kt&view=outside`);
-  const deck = page.getByRole("region", { name: "Flight deck" });
-  // The storms waited for, with a word meanwhile; then in the air.
-  await expect(page.getByRole("status").filter({ hasText: "Finding the storms" })).toBeVisible({ timeout: 120_000 });
-  await expect(deck).toBeVisible({ timeout: 30_000 });
-  // Neither the page's words nor the plan on the way.
-  await expect(landing(page)).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Flight plan" })).toHaveCount(0);
-  await expect(deck).toHaveClass(/view-outside/);
-  const plan = await page.evaluate(() => {
-    const { flightPlan } = (window as any).flightPilot;
-    return { lat: flightPlan.lat, lon: flightPlan.lon, heading: flightPlan.heading, feet: flightPlan.altitude * 3.28084, aimed: flightPlan.aimed };
-  });
-  expect(plan.lat).toBeCloseTo(50.4, 6);
-  expect(plan.lon).toBeCloseTo(9.6, 6);
-  expect(plan.heading).toBe(90);
-  expect(plan.aimed).toBe(false);
-  expect(Math.round(plan.feet)).toBe(12_000);
-  // The link stays while it flies: a reload is the same flight.
-  expect(new URL(page.url()).searchParams.get("fly")).toBe("50.4000,9.6000");
-  // Over, it comes down on the page's plan, and the address is the page's own again; asked once take-off's black has lifted.
-  await curtainUp(page);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("alertdialog", { name: "End the flight?" })).toBeVisible();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("region", { name: "Flight plan" })).toBeVisible({ timeout: 30_000 });
-  expect(new URL(page.url()).search).toBe(`?${VIEW}`);
-  // And the plan on screen has a link of its own to give.
-  await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
 });
 
 test("seen from outside and from the seat, the aircraft, its glass and the weather round it are drawn without a shader failing", async ({ page }, testInfo) => {

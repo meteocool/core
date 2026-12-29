@@ -58,6 +58,13 @@ export async function flatPixel(page: Page, lon: number, lat: number): Promise<{
   return (await at.jsonValue())!;
 }
 
+export const flightPlan = (page: Page) => page.getByRole("region", { name: "Flight plan" });
+export const deck = (page: Page) => page.getByRole("region", { name: "Flight deck" });
+
+export async function noStormVolumes(page: Page): Promise<void> {
+  await page.route("**/cells/volumes**", (route) => route.fulfill({ json: { volumes: [], reference_time: null } }));
+}
+
 /** No place names offline: what asks for one (a storm's panel, the 3D map) goes without. */
 export async function noGeocoder(page: Page): Promise<void> {
   await page.route("**/geocoding/**", (route) => route.fulfill({ status: 404, json: {} }));
