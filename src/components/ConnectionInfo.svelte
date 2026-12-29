@@ -498,11 +498,6 @@ async function readTileCache(): Promise<Row[]> {
     }
   } catch { /* cross-origin, disabled, or private mode */ }
 
-  /* The "preload forecast" setting drives RadarCapability.prefetchFrames,
-     which asks for the next frames' tiles ahead of playback through the HTTP
-     cache. MeteoTileCache, the IndexedDB precache, is inert (every call site
-     is commented out) and reported as such, because "why is nothing
-     precached" is the sort of question this panel exists to answer. */
   out.push([tr("forecast_preload"), tr(get(precacheForecast) ? "preload_on" : "off")]);
   try {
     const dbs = await indexedDB.databases?.();

@@ -147,7 +147,6 @@ declare global {
     ll?: unknown;
     radar?: unknown;
     slr?: unknown;
-    tc?: unknown;
     pu?: unknown;
   }
 

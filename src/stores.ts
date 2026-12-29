@@ -576,10 +576,6 @@ export const sharedCmap = writable<string>("");
 
 export const lastFocus = writable<Date>(new Date());
 
-export const tileCacheHit = writable<number | Date>(0);
-export const tileCacheDownloaded = writable<number | Date>(0);
-export const tileCachePending = writable<number | Date>(0);
-
 /**
  * Connection state, as the browser reports it.
  *

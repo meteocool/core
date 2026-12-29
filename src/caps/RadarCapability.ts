@@ -98,7 +98,6 @@ import { derived, get } from "svelte/store";
 import { _ } from "svelte-i18n";
 import { reportToast } from "../lib/Toast";
 import type { NetworkFrame } from "../lib/networkLatency";
-//import { MeteoTileCache, mcTileCache } from "../lib/TileCache";
 
 const DECREASE_SNOW_TRANSPARENCY_ZOOMLEVEL = 12;
 
@@ -506,7 +505,6 @@ export default class RadarCapability extends Capability {
 
     window.radar = this;
 
-    //mcTileCache.setMap(map);
     /* Under an open radar's own sweep the composites are dimmed
        (`compositeDim`) and drawn in grey, so their colours do not mix with
        the sweep's: black ink on a light basemap, white on a dark one. */
