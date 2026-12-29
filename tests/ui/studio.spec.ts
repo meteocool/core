@@ -82,50 +82,6 @@ test.describe("on a desktop", () => {
     await expect(enter(page)).toBeVisible();
   });
 
-  test("a section plane has a handle on the map and is in the link, which opens Studio with it", async ({ page, freshPage }) => {
-    await openStudio(page);
-    await panel(page).getByRole("button", { name: "Upright", exact: true }).click();
-    await expect(planes(page)).toHaveText(["1Upright, facing 180°"]);
-    await expect(handles(page)).toHaveCount(1);
-
-    // Level, it has no place on the ground to be held by.
-    await panel(page).getByRole("button", { name: "Level", exact: true }).click();
-    await expect(planes(page)).toHaveCount(2);
-    await expect(handles(page)).toHaveCount(1);
-
-    // Three is as many as a scene holds.
-    await panel(page).getByRole("button", { name: "Upright", exact: true }).click();
-    await expect(panel(page).getByRole("button", { name: "Upright", exact: true })).toBeDisabled();
-    await expect(planes(page).nth(2)).toHaveAttribute("aria-pressed", "true");
-
-    // Each row has its own way out, the selected plane's or not: the selection stays where it was.
-    await expect(panel(page).getByRole("button", { name: /^Remove plane \d$/ })).toHaveCount(3);
-    await panel(page).getByRole("button", { name: "Remove plane 3" }).click();
-    await panel(page).getByRole("button", { name: "Upright", exact: true }).click();
-    await expect(planes(page)).toHaveCount(3);
-    await planes(page).nth(1).click();
-    await panel(page).getByRole("button", { name: "Remove plane 3" }).click();
-    await expect(planes(page)).toHaveCount(2);
-    await expect(planes(page).nth(1)).toHaveAttribute("aria-pressed", "true");
-
-    // The address has caught up with the scene.
-    const withPlanes = async () => {
-      const studio = new URL(page.url()).searchParams.get("studio") ?? "";
-      try {
-        return (JSON.parse(atob(studio.replace(/-/g, "+").replace(/_/g, "/")))[1][9] as unknown[]).length;
-      } catch {
-        return -1;
-      }
-    };
-    await expect.poll(withPlanes).toBe(2);
-
-    const other = await freshPage();
-    await other.goto(page.url());
-    await expect(panel(other)).toBeVisible({ timeout: 90_000 });
-    await expect(planes(other)).toHaveText(["1Upright, facing 180°", /^2Level, at 4\.0 km$/]);
-    await expect(handles(other)).toHaveCount(1);
-  });
-
   test("a scene's keyframes mark the timeline, and it plays to its end", async ({ page }) => {
     await openStudio(page);
     const play = timeline(page).getByRole("button", { name: "Play the scene" });
@@ -232,6 +188,59 @@ test.describe("Studio maps and sections", () => {
     await panel(page).getByRole("button", { name: "Close" }).click();
     await expect(enter(page)).toBeVisible();
     await expect.poll(activeMap).toEqual(original);
+  });
+
+  test("removing section planes preserves the remaining planes in the link", async ({ page, freshPage }) => {
+    await openStudio(page);
+    const button = (name: string) => panel(page).getByRole("button", { name, exact: true });
+    const upright = button("Upright");
+    const level = button("Level");
+    const first = /^1\s*Upright, facing 180°$/;
+    const second = /^2\s*Level, at 4\.0 km$/;
+    const third = /^3\s*Upright, facing 180°$/;
+
+    await upright.click();
+    await expect(planes(page)).toHaveText([first]);
+    await expect(handles(page)).toHaveText(["1"]);
+    await level.click();
+    await expect(planes(page)).toHaveText([first, second]);
+    await expect(handles(page)).toHaveText(["1"]);
+
+    await upright.click();
+    await expect(planes(page)).toHaveText([first, second, third]);
+    await expect(planes(page).last()).toHaveAttribute("aria-pressed", "true");
+    await expect(upright).toBeDisabled();
+    await expect(level).toBeDisabled();
+    for (const id of [1, 2, 3]) await expect(button(`Remove plane ${id}`)).toBeVisible();
+
+    await button("Remove plane 3").click();
+    await expect(planes(page)).toHaveText([first, second]);
+    await expect(planes(page).first()).toHaveAttribute("aria-pressed", "true");
+    await expect(upright).toBeEnabled();
+    await expect(level).toBeEnabled();
+
+    await upright.click();
+    await planes(page).nth(1).click();
+    await expect(planes(page).nth(1)).toHaveAttribute("aria-pressed", "true");
+    await planes(page).last().click();
+    await button("Remove plane 1").click();
+    await expect(planes(page)).toHaveText([second, third]);
+    await expect(planes(page).last()).toHaveAttribute("aria-pressed", "true");
+    await expect(handles(page)).toHaveText(["3"]);
+    await expect.poll(() => page.evaluate(async (source) => {
+      const { decodeStudio } = await import(source);
+      const scene = new URL(location.href).searchParams.get("studio");
+      return scene && decodeStudio(scene)?.still.planes.map((plane) => plane.id);
+    }, "/src/lib/studio/scene.ts")).toEqual([2, 3]);
+
+    const link = page.url();
+    await page.close();
+    const reader = await freshPage();
+    await noStormVolumes(reader);
+    await reader.goto(link);
+    await expect(panel(reader)).toBeVisible({ timeout: 30_000 });
+    await expect(planes(reader)).toHaveText([second, third]);
+    await expect(handles(reader)).toHaveText(["3"]);
   });
 });
 
