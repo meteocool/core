@@ -43,7 +43,7 @@ export class GpuTiles<T> {
   private used = 0;
 
   /** The most bytes held at once, past which the unpinned are let go. */
-  readonly capacity: number;
+  capacity: number;
 
   private readonly release: (handle: T) => void;
 
@@ -107,6 +107,12 @@ export class GpuTiles<T> {
   /** Keep a tile whatever the budget until `unpinAll`: it is in the picture being drawn. */
   pin(key: string): void {
     this.pinned.add(key);
+  }
+
+  /** Hold at most `capacity` bytes from now on, letting go of what is past it. */
+  resize(capacity: number): void {
+    this.capacity = capacity;
+    this.evict();
   }
 
   /** Let every pinned tile be evicted again; those past `capacity` go now. */

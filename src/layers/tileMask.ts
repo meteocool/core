@@ -33,6 +33,23 @@ export const bboxOf = (rings: number[][][]): Extent => {
 
 export const maskPath = (rings: number[][][]): MaskPath => ({ rings, bbox: bboxOf(rings) });
 
+/** The ground's own path, by its rings. */
+const groundPaths = new WeakMap<number[][][], MaskPath>();
+
+/**
+ * The path of a network's ground, one object however often it is asked for:
+ * a decoded tile is kept under the paths it was cut with (lib/decodedTiles.ts),
+ * so two maps of the same network find each other's.
+ */
+export function groundPath(ground: number[][][]): MaskPath {
+  let path = groundPaths.get(ground);
+  if (!path) {
+    path = maskPath(ground);
+    groundPaths.set(ground, path);
+  }
+  return path;
+}
+
 export const overlaps = (a: Extent, b: Extent): boolean =>
   a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 

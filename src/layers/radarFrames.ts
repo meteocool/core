@@ -488,7 +488,7 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
 
   constructor(layer: RadarFrameLayer) {
     super(layer);
-    this.tiles = new GpuTiles(frameTextureBytes(), ({ texture }) => {
+    this.tiles = new GpuTiles(layer.textureBytes, ({ texture }) => {
       if (this.gl && !this.gl.isContextLost()) this.gl.deleteTexture(texture);
     });
     this.tiles.retain(layer.retainedKeys());
@@ -994,6 +994,9 @@ export class RadarFrameLayer extends Layer {
   /** How long that fade takes: as long as the player shows a frame. */
   fadeMs = CROSSFADE_MS;
 
+  /** The most bytes of textures it keeps (`shareTextures`). */
+  textureBytes = frameTextureBytes();
+
   /** Whether a job's tile is on the GPU, for `heldOnScreen`. */
   readonly residency: TileHolder = {
     holds: (job) => this.hasRenderer() && (this.getRenderer() as FramesRenderer).holds(job.key),
@@ -1058,6 +1061,16 @@ export class RadarFrameLayer extends Layer {
   setCrossfade(on: boolean, ms = CROSSFADE_MS) {
     this.fading = on && ms > 0;
     this.fadeMs = ms;
+  }
+
+  /**
+   * Keep a share of the textures it otherwise may: with two maps side by
+   * side each has a layer, and the two what the one had between them. Each
+   * draws half the screen, so half of it is as many frames as before.
+   */
+  shareTextures(share: number) {
+    this.textureBytes = frameTextureBytes() * share;
+    if (this.hasRenderer()) (this.getRenderer() as FramesRenderer).tiles.resize(this.textureBytes);
   }
 
   /**
@@ -1126,7 +1139,7 @@ export class RadarFrameLayer extends Layer {
   /** Bytes and tiles on the GPU now. */
   get gpu(): { bytes: number; tiles: number; capacity: number } {
     const renderer = this.hasRenderer() ? this.getRenderer() as FramesRenderer : null;
-    return { bytes: renderer?.tiles.bytes ?? 0, tiles: renderer?.tiles.size ?? 0, capacity: frameTextureBytes() };
+    return { bytes: renderer?.tiles.bytes ?? 0, tiles: renderer?.tiles.size ?? 0, capacity: this.textureBytes };
   }
 
   /** The credits of the slots drawn where the view is, as an OpenLayers layer gives its source's. */

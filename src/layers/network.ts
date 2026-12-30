@@ -62,7 +62,7 @@ import {
 } from "./extents";
 import { tileSourceUrl } from "./dwd";
 import { NETWORK_CODES, groundOf, networkAnswered, networkGround } from "./ground";
-import { maskPath } from "./tileMask";
+import { groundPath } from "./tileMask";
 import { RVP6_ENCODING, drawnTileId, encodingOf } from "../lib/rvp6";
 import type { Ink } from "../lib/rvp6";
 import { trackTileLoads } from "../lib/tileStatus";
@@ -464,7 +464,8 @@ export default class NetworkRadarLayer {
   /** The ground the layer on the map is cut to. */
   private ground: number[][][] | null;
 
-  constructor(map: Map, network: Network, onLiveFrame?: () => void, opacity = NOWCAST_OPACITY) {
+  /** `dims`: whether it is dimmed under an open radar's sweep; not on a map that sweep is not drawn on. */
+  constructor(map: Map, network: Network, onLiveFrame?: () => void, opacity = NOWCAST_OPACITY, dims = true) {
     this.map = map;
     this.network = network;
     this.latest = new LatestFrame(network.fetch);
@@ -472,10 +473,10 @@ export default class NetworkRadarLayer {
     this.opacity = opacity;
     this.ground = coverageOf(network);
     this.unsubscribe = [
-      compositeDim.subscribe((value) => {
+      ...(dims ? [compositeDim.subscribe((value) => {
         this.dim = value;
         this.layer?.setOpacity(this.strength());
-      }),
+      })] : []),
       networkGround.subscribe(() => this.recut()),
     ];
   }
@@ -531,6 +532,18 @@ export default class NetworkRadarLayer {
     this.live = live;
     this.stepFrame = frame;
     this.apply();
+  }
+
+  /**
+   * Have the layer on `frame`, hidden, where it has none yet, so that a step
+   * to come can be asked for its tiles (`tileJobs`) before the first is shown.
+   */
+  prepare(frame: RadarFrame) {
+    if (this.layer) return;
+    this.encoding = encodingOf(frame);
+    this.url = this.urlOf(frame);
+    this.createLayer(this.url, frame);
+    this.layer!.setVisible(false);
   }
 
   /**
@@ -617,7 +630,7 @@ export default class NetworkRadarLayer {
     this.source = trackTileLoads(new ValueTileSource({
       url,
       index: frame.tiles,
-      keep: this.ground ? maskPath(this.ground) : null,
+      keep: this.ground ? groundPath(this.ground) : null,
       attributions: [this.network.attribution],
       minZoom: 3,
       maxZoom: this.network.maxZoom ?? NETWORK_MAX_ZOOM,

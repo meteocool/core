@@ -4,16 +4,18 @@
  * from which strength of echo up, and how strongly over the map.
  *
  * "Show from" is in dBZ, so it is greyed while an echo top or VIL is drawn,
- * or a single radar's sweep, which it does not reach. Neither is kept
+ * unless a second map beside it draws reflectivity (BesideMap), or a single
+ * radar's sweep, which it does not reach. Neither is kept
  * (stores.ts): the player's legend says which colours are left out, and the
  * folded rail says from where.
  */
 import { _, locale } from "svelte-i18n";
-import { drawnEncoding, radarFloor, radarStrength, siteMode } from "../stores";
+import { besideDrawn, drawnEncoding, radarFloor, radarStrength, siteMode } from "../stores";
 import { RVP6_ENCODING } from "../lib/rvp6";
 import { ECHO_FLOORS, WEAKEST_RADAR } from "../lib/toolRail";
 
-$: applies = !$siteMode && $drawnEncoding === RVP6_ENCODING;
+$: applies = !$siteMode && ($drawnEncoding === RVP6_ENCODING
+  || ($besideDrawn?.missing === null && $besideDrawn.encoding === RVP6_ENCODING));
 $: percent = Math.round($radarStrength * 100);
 /** How much of the slider's track is behind its thumb. */
 $: filled = ($radarStrength - WEAKEST_RADAR) / (1 - WEAKEST_RADAR);

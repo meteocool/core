@@ -21,7 +21,7 @@ import {
   dryAtUser, inspectLatLon, mapExtent4326, modelCompareAt, radarStale, onForecastStep,
   frameRequest, playbackRunning, playbackSpeed, browsingFrames, live, openStripCount, openHintCount, playbackFromStart, sectionLead,
   nowcastCoverage, framesPreloaded, networkStatus, siteMode, siteSweepView, stationLayerVisible, stationsOffered, stationSteps,
-  drawnEncoding, archiveWindow, archivePickerOpen, stalledNetworks, unitedStatesServed,
+  drawnEncoding, archiveWindow, archivePickerOpen, stalledNetworks, unitedStatesServed, besideDrawn,
 } from "../stores";
 
 import { DeviceDetect as dd } from "../lib/DeviceDetect";
@@ -82,10 +82,12 @@ import { preloadMode, previewsFirst } from "../lib/framePreload";
 import type { PreloadMode } from "../lib/framePreload";
 import { holdsForTiles, playOrder, shouldAdvance, waitLeft } from "../lib/playbackGate";
 import { uploadAheadSteps } from "../lib/gpuBudget";
+import { wantsPast } from "../lib/sideBySide";
 import { drawnByAny } from "../layers/networkAt";
 import { networkGround } from "../layers/ground";
 import type { CountryNetwork } from "../api/events";
 import type { SectionLead } from "../stores";
+import type { ObservedProduct } from "../lib/observedProduct";
 import { canPlay, nearestStep, nextFrame } from "../lib/playbackLoop";
 import { listedFor, stepsWithSweep, tiltNear } from "../lib/siteSweeps";
 import Polygon from "ol/geom/Polygon";
@@ -433,6 +435,10 @@ function currentPreloadMode(): PreloadMode {
     slow: $networkStatus.isSlow,
   });
 }
+/** The product of a second map, whose tiles are planned with the first's; null with one map. */
+let beside: ObservedProduct | null = null;
+$: beside = $besideDrawn?.product ?? null;
+
 /**
  * The step playback shows after `from`, by the loop's rules (lib/playbackLoop.ts,
  * or a past window's).
@@ -445,7 +451,7 @@ function stepAfter(from: number, grid: GridConfig): number {
     lastStep: lastPlayableStep ?? grid.end,
     start: grid.start,
     loopFrom,
-    fromStart: $playbackFromStart,
+    fromStart: $playbackFromStart || wantsPast(beside),
     noForecast,
     pastOnly: stationsPlayed || led,
     only: led ? null : sweepSteps,
@@ -471,7 +477,7 @@ function preload(..._changed: unknown[]): void {
   planPreload(currentPreloadMode(), shown);
 }
 $: preload(shown, steps, $mapExtent4326, $precacheForecast, $sharedActiveCap, outOfCoverage,
-  $browsingFrames, $playbackRunning, $networkStatus.isSlow, stationsPlayed, led);
+  $browsingFrames, $playbackRunning, $networkStatus.isSlow, stationsPlayed, led, beside);
 /* A hidden page fetches nothing more; back on it, the rest. */
 subscriptions.push(onWake(() => preload()));
 
@@ -847,13 +853,17 @@ const fsm = new StateMachine({
           hold(target, from, started, mode);
         });
       };
+      // Pressed on now beside a second map with no forecast: the past goes first, which both maps have.
+      let pastFirst = wantsPast(beside) && !led && !sweepSteps && shown >= cap.getMostRecentObservation();
       const playTick = () => {
         // Pause and close both cancel playTimeout; a tick that outlives them
         // would otherwise resume playback on its own.
         if (fsm.state !== "playing") return;
         if (!gridConfig) return;
         readyWait = null;
-        hold(stepAfter(shown, gridConfig), shown, performance.now(), currentPreloadMode());
+        const target = pastFirst && !gridConfig.window ? gridConfig.start : stepAfter(shown, gridConfig);
+        pastFirst = false;
+        hold(target, shown, performance.now(), currentPreloadMode());
       };
       // From a timer rather than from here: a pause inside this transition
       // throws, leaving the machine mid-transition for good. A resume after a

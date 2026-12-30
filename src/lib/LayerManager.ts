@@ -105,7 +105,7 @@ interface CapabilityMap {
  * than in the order their layers happened to be added. OpenLayers offers no
  * option for it, so the one method that collects them is wrapped.
  */
-function inOrder(control: Attribution): Attribution {
+export function inOrder(control: Attribution): Attribution {
   type Collecting = { collectSourceAttributions_(frameState: unknown): string[] };
   const target = control as unknown as Collecting;
   const collect = target.collectSourceAttributions_.bind(control);

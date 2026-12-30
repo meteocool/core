@@ -6,6 +6,10 @@ import snow from "../assets/snow.png";
 import { dwdValueLayer, setDwdCmap, tileSourceUrl } from "../layers/dwd";
 import type { RadarDrawing } from "../layers/radarDrawing";
 import { CROSSFADE_MS, radarFrames } from "../layers/radarFrames";
+import type { RadarFrameLayer } from "../layers/radarFrames";
+import { drawnExtent, picturePreviews, pictureTiles } from "../layers/radarPicture";
+import type { DwdFrame, PictureLayers, RadarPicture } from "../layers/radarPicture";
+import type { BesideRadar } from "../layers/besideRadar";
 import { decodedTiles, frameOnStep, heldOnScreen, loadPreview, loadStoredTile, previews, tileReady } from "../layers/valueTiles";
 import type ValueTileSource from "../layers/valueTiles";
 import type { PreviewJob, TileJob } from "../layers/valueTiles";
@@ -14,7 +18,6 @@ import { echoShare } from "../lib/echoShare";
 import type { EchoTile } from "../lib/echoShare";
 import { tileExtent } from "../layers/tileMask";
 import { decodeAheadParallel, previewParallel } from "../lib/gpuBudget";
-import { getForViewAndSize, getIntersection, isEmpty } from "ol/extent";
 import NetworkRadarLayer, {
   AROUND_DMAX, EUROPE, EUROPE_CAPPIS, EUROPE_COLUMN_MAXIMUM, EUROPE_ECHO_TOP_18, EUROPE_ECHO_TOP_45, EUROPE_ECHO_TOP_50, EUROPE_VIL,
   NETWORKS, NOWCAST_NETWORKS, UNITED_STATES, US_COLUMN_MAXIMUM, US_ECHO_TOP_18, US_VIL,
@@ -24,7 +27,6 @@ import { networkAt } from "../layers/networkAt";
 import { ALL_NETWORKS, liveNetworks } from "../layers/networkHoles";
 import { RECENT_NETWORKS, adoptGround, isServed, networkGround } from "../layers/ground";
 import type { NetworkCode } from "../layers/networkHoles";
-import type { Extent } from "ol/extent";
 import type { TileIndex } from "../lib/tileIndex";
 import { RVP6_ENCODING, drawnTileId, encodingOf } from "../lib/rvp6";
 import type { Ink, ValueTiles } from "../lib/rvp6";
@@ -56,6 +58,7 @@ import {
   setFrames,
   showForecastPlaybutton, snowLayerVisible, zoomlevel,
   observedProduct,
+  besideDrawn,
   radarProducts,
   nowcastCoverage,
   stalledNetworks as stalledNetworksStore,
@@ -87,6 +90,8 @@ import {
   CAPPI_PRODUCTS, DEFAULT_PRODUCT, OBSERVED_PRODUCTS, WHOLE_PRODUCTS, aroundFrame, drawnProduct, fallsBehind, givesUpChoice, isWholeProduct,
   scanRange, stepFrame, timeseriesProducts, unitedStatesDraws, unitedStatesTimeseriesProducts,
 } from "../lib/observedProduct";
+import { noPicture } from "../lib/sideBySide";
+import type { NoPicture } from "../lib/sideBySide";
 import type {
   AlternativeProduct, CappiProduct, NewestScans, ObservedProduct, ScanRange, UsColumnProduct, WholeProduct,
 } from "../lib/observedProduct";
@@ -306,6 +311,12 @@ export default class RadarCapability extends Capability {
   /** Each product besides the default, by the newest frame it keeps. */
   private latest: Record<AlternativeProduct, { current(): RadarFrame | null }>;
 
+  /**
+   * The second map, while two are side by side, and the product it draws
+   * (`setBeside`); null with one, when nothing here is done for it.
+   */
+  private beside: { radar: BesideRadar; product: ObservedProduct } | null = null;
+
   /** Which products' past the grid in hand was asked for with, as `productsKey` puts it; see `downloadCurrentRadar`. */
   private gridProducts = "";
 
@@ -358,6 +369,12 @@ export default class RadarCapability extends Capability {
 
   /** How strongly the composites are drawn: dimmed while site mode is open (`compositeDim`). */
   private dim = 1;
+
+  /** The palette, and the weakest echo drawn, in dBZ. */
+  private look: { palette: string; floor: number | null } = { palette: "classic", floor: null };
+
+  /** Whether a step fades from the one before, and over how long. */
+  private crossfade: [on: boolean, ms: number] = [false, CROSSFADE_MS];
 
   private nanobar: NanobarWrapper;
 
@@ -446,6 +463,7 @@ export default class RadarCapability extends Capability {
         this.refreshStalled();
         // A country's new frame changes how old the products around it are.
         radarProducts.update((products) => ({ ...products, ranges: this.scanRanges(products.scans) }));
+        this.showBeside(get(capTimeIndicator));
       },
     ));
     // Not an observer's business: the 3D map drapes HX and the networks
@@ -470,6 +488,11 @@ export default class RadarCapability extends Capability {
     this.around = new NetworkRadarLayer(map, AROUND_DMAX);
     this.nowcasts = NOWCAST_NETWORKS.map((network) => new NetworkRadarLayer(map, network));
     this.latest = { ...this.wholes, dmax: this.dmax };
+    this.pictureLayers = {
+      map,
+      dwd: () => (this.layer && this.source ? { layer: this.layer, source: this.source } : null),
+      network: (layer) => layer,
+    };
     this.unsubscribeProduct = observedProduct.subscribe((product) => {
       this.chosen = product;
       // Its past comes with the grid, asked for by name. Before the first
@@ -526,6 +549,8 @@ export default class RadarCapability extends Capability {
       for (const network of this.networkLayers()) {
         network.setPalette(colorScheme, ink, floor);
       }
+      this.look = { palette: colorScheme, floor };
+      this.beside?.radar.setLook(colorScheme, floor);
     });
 
     latLon.subscribe((latlonUpdate) => {
@@ -609,7 +634,10 @@ export default class RadarCapability extends Capability {
        off; a frame picked by hand is cut to. As long as a frame is shown at
        the player's speed, or a fast one would never see a fade finished. */
     derived([playbackRunning, radarCrossfade, playbackSpeed], ([playing, crossfade, speed]) => [playing && crossfade, speed] as const)
-      .subscribe(([fading, speed]) => radarFrames(map)?.setCrossfade(fading, CROSSFADE_MS / speed));
+      .subscribe(([fading, speed]) => {
+        this.crossfade = [fading, CROSSFADE_MS / speed];
+        for (const frames of this.frameLayers()) frames.setCrossfade(...this.crossfade);
+      });
 
     /* Site mode draws one radar's own sweep over the composites, and dims
        them so the one does not drown in the other; the networks' layers
@@ -890,23 +918,12 @@ export default class RadarCapability extends Capability {
   private plannedJobs = new globalThis.Map<string, TileJob>();
 
   /**
-   * What the map draws: the whole of it, about its middle; null while it has
-   * no size. `calculateExtent` centres the size on the View's centre, which
-   * the tray's padding moves, and missed the tiles under the tray.
-   */
-  private viewExtent(): Extent | null {
-    const size = this.map.getSize();
-    const { center, resolution, rotation } = this.map.getView().getState();
-    return size && resolution !== undefined ? getForViewAndSize(center, resolution, rotation, size) : null;
-  }
-
-  /**
    * The share of the map with rain on it on `step` (lib/echoShare.ts), from
    * the decoded tiles it is drawn from; null while any of them is not held.
    * Only means rain where the step is drawn as reflectivity (`drawnEncoding`).
    */
   echoInView(step: number): number | null {
-    const view = this.viewExtent();
+    const view = drawnExtent(this.map);
     const jobs = new globalThis.Map((this.stepJobs(step) ?? []).map((job) => [job.key, job]));
     // No frame drawn there says nothing of rain.
     if (!view || jobs.size === 0) return null;
@@ -919,80 +936,78 @@ export default class RadarCapability extends Capability {
     return echoShare(tiles, view);
   }
 
-  /**
-   * What one step needs where the map is looking, of each layer that draws
-   * on it: DWD's (`ofDwd`), each network's (its newest frame on the live
-   * step), or a product of all of theirs; each network's nowcast on a
-   * forecast step it has a lead for (`ofNetwork`). The same choices
-   * `showNetworks` makes. Null while the map has no size to look with.
-   */
-  private stepNeeds<T>(
-    step: number,
-    ofDwd: (source: ValueTileSource, frame: { url: string; tiles?: TileIndex | null }, extent: Extent, resolution: number) => T[],
-    ofNetwork: (layer: NetworkRadarLayer, frame: RadarFrame, viewExtent: Extent, resolution: number) => T[],
-  ): T[] | null {
-    const { source } = this;
-    const { resolution } = this.map.getView().getState();
-    const viewExtent = this.viewExtent();
-    if (!source || !this.clientGrid || !viewExtent || resolution === undefined) return null;
+  /** The layers this map draws a picture with: the ones the picture names, and DWD's own. */
+  private readonly pictureLayers: PictureLayers;
 
-    const needs: T[] = [];
-    const whole = this.wholeFrame(step);
-    const around = whole ? null : this.aroundFrame(step);
-    // A missed scan: nothing to load, but the frames after it still play.
-    const frame = whole ? null : this.dwdFrame(step);
-    if (frame) {
-      // Only what the layer draws: nothing outside DWD's grid is asked for.
-      const layerExtent = this.layer?.getExtent();
-      const extent = layerExtent ? getIntersection(viewExtent, layerExtent) : viewExtent;
-      if (!isEmpty(extent)) needs.push(...ofDwd(source, frame, extent, resolution));
-    }
+  /**
+   * What the radar draws on a step while `drawn` is the drawn product: the
+   * same choices `showNetworks` makes. DWD's frame; each network's (its
+   * newest on the live step), or a product of all of theirs; each network's
+   * nowcast on a forecast step it has a lead for.
+   */
+  private pictureAt(step: number, drawn = this.drawn): RadarPicture {
+    const networks: RadarPicture["networks"] = [];
+    const whole = this.wholeFrame(step, drawn);
+    const around = whole ? null : this.aroundFrame(step, drawn);
     // Over the networks' countries DWD's tiles are holes: their own frames,
     // or a product of all of theirs on the steps it stands in for them.
-    if (whole) needs.push(...ofNetwork(this.wholes[whole.product], whole.frame, viewExtent, resolution));
-    else if (around) needs.push(...ofNetwork(this.around, around, viewExtent, resolution));
+    if (whole) networks.push({ layer: this.wholes[whole.product], frame: whole.frame });
+    else if (around) networks.push({ layer: this.around, frame: around });
     const live = !this.past && showsLatestFrame(step, this.getMostRecentObservation());
-    const us = this.unitedStatesOn(step);
-    for (const network of this.networks) {
+    const us = this.unitedStatesOn(step, drawn);
+    for (const layer of this.networks) {
       // Europe's own where no product of all of theirs stands in; the United States' by its own (`unitedStatesOn`).
-      if (network.network.code === UNITED_STATES.code ? us !== "own" : whole || around) continue;
-      const own = live ? network.current() : this.networkGrid[network.network.code]?.[step];
-      if (own) needs.push(...ofNetwork(network, own, viewExtent, resolution));
+      if (layer.network.code === UNITED_STATES.code ? us !== "own" : whole || around) continue;
+      const own = live ? layer.current() : this.networkGrid[layer.network.code]?.[step];
+      if (own) networks.push({ layer, frame: own });
     }
-    if (us && us !== "own") needs.push(...ofNetwork(us.layer, us.frame, viewExtent, resolution));
+    if (us && us !== "own") networks.push(us);
     // Each network's nowcast on a forecast step it has a lead for: WN's tiles are holes there.
     const domains = this.nowcastDomainsAt(step);
     for (const layer of this.nowcasts) {
       const code = layer.network.code as CountryNetwork;
-      if (domains.includes(code)) needs.push(...ofNetwork(layer, this.nowcastGrid[code]![step], viewExtent, resolution));
+      if (domains.includes(code)) networks.push({ layer, frame: this.nowcastGrid[code]![step] });
     }
-    return needs;
+    // A missed scan has no frame of DWD's: nothing to load, but the frames after it still play.
+    return { dwd: whole ? null : this.dwdFrame(step, drawn), networks };
   }
 
   /**
    * The tiles one step needs where the map is looking, at its zoom, as each
-   * layer that draws on it will ask its loader for them (`stepNeeds`).
+   * layer that draws on it will ask its loader for them; null while the map
+   * cannot say. This map's alone; `timelineJobs` has the second one's too.
    */
   private stepJobs(step: number): TileJob[] | null {
-    return this.stepNeeds(
-      step,
-      (source, frame, extent, resolution) => source.tileJobs(frame.url, frame.tiles, extent, resolution, PRELOAD_MAX_TILES),
-      (layer, frame, extent, resolution) => layer.tileJobs(frame, extent, resolution, PRELOAD_MAX_TILES),
-    );
+    return this.clientGrid && this.source && pictureTiles(this.pictureAt(step), this.pictureLayers, PRELOAD_MAX_TILES);
   }
 
-  /** The pieces of one step's coarse preview where the map is looking (lib/previewTiles.ts). */
+  /** The pieces of one step's coarse preview where the map is looking (lib/previewTiles.ts), the second map's with them. */
   private stepPreviews(step: number): PreviewJob[] | null {
-    return this.stepNeeds(
-      step,
-      (source, frame, extent, resolution) => source.previewJobs(frame.url, frame.tiles, extent, resolution),
-      (layer, frame, extent, resolution) => layer.previewJobs(frame, extent, resolution),
-    );
+    const own = this.clientGrid && this.source && picturePreviews(this.pictureAt(step), this.pictureLayers);
+    const beside = own && this.besidePicture(step);
+    return beside ? [...own, ...this.beside!.radar.previewJobs(beside)] : own;
+  }
+
+  /** The tiles one step needs on the second map: none with one map. */
+  private besideJobs(step: number): TileJob[] {
+    const picture = this.besidePicture(step);
+    return picture ? this.beside!.radar.tileJobs(picture, PRELOAD_MAX_TILES) : [];
+  }
+
+  /** The tiles one step needs on every map the player drives. */
+  private timelineJobs(step: number): TileJob[] | null {
+    const own = this.stepJobs(step);
+    return own && this.beside ? [...own, ...this.besideJobs(step)] : own;
+  }
+
+  /** The frame layer of every map the player drives: none where tile layers draw the radar. */
+  private frameLayers(): RadarFrameLayer[] {
+    return [radarFrames(this.map), this.beside?.radar.frames].filter((frames): frames is RadarFrameLayer => Boolean(frames));
   }
 
   /** The keys of the tiles a step needs that are not ready to draw at once (`tileReady`); null while the map cannot say. */
   private stepMissing(step: number): string[] | null {
-    const jobs = this.stepJobs(step);
+    const jobs = this.timelineJobs(step);
     return jobs && [...new Set(jobs.filter((job) => !tileReady(job)).map((job) => job.key))];
   }
 
@@ -1035,7 +1050,7 @@ export default class RadarCapability extends Capability {
     let bytes = 0;
     let cut = false;
     for (const step of order) {
-      const stepJobs = this.stepJobs(step);
+      const stepJobs = this.timelineJobs(step);
       if (!stepJobs) return;
       const fresh = stepJobs.filter((job) => !job.local && !jobs.has(job.key));
       // A tile already on the GPU is not decoded again, and costs the store nothing.
@@ -1056,7 +1071,7 @@ export default class RadarCapability extends Capability {
     this.planReach = needs.length;
     this.plannedJobs = jobs;
     decodedTiles.retain(jobs.keys());
-    radarFrames(this.map)?.retain(jobs.keys());
+    for (const frames of this.frameLayers()) frames.retain(jobs.keys());
     this.preloader.plan(needs);
   }
 
@@ -1101,8 +1116,10 @@ export default class RadarCapability extends Capability {
     previews.clear();
     this.plannedJobs = new globalThis.Map();
     decodedTiles.retain([]);
-    radarFrames(this.map)?.retain([]);
-    radarFrames(this.map)?.setUpcoming([]);
+    for (const frames of this.frameLayers()) {
+      frames.retain([]);
+      frames.setUpcoming([]);
+    }
   }
 
   /**
@@ -1115,6 +1132,7 @@ export default class RadarCapability extends Capability {
     const frames = radarFrames(this.map);
     if (!frames) return;
     frames.setUpcoming(steps.flatMap((step) => this.stepJobs(step) ?? []));
+    this.beside?.radar.frames?.setUpcoming(steps.flatMap((step) => this.besideJobs(step)));
   }
 
   /**
@@ -1236,6 +1254,9 @@ export default class RadarCapability extends Capability {
     const fade = (this.inspecting ? INSPECT_OPACITY : 1) * get(radarStrength);
     this.layer?.setOpacity(base * fade);
     for (const network of this.networkLayers()) network.setFade(fade);
+    // Not for an open storm, nor for a radar's sweep: neither is drawn there.
+    const strength = get(radarStrength);
+    this.beside?.radar.setStrength((this.stale ? STALE_OPACITY : NOWCAST_OPACITY) * strength, strength);
   }
 
   /** Every network's layer: each country's, the wholes', the United States' columns', the one around DWD's and the nowcasts'. */
@@ -1421,6 +1442,7 @@ export default class RadarCapability extends Capability {
       this.source.setIndices(this.indices());
       this.source.setHoles(this.holes(), url);
     }
+    this.placeBeside(shown);
     this.showNetworks(shown, showsLatestFrame(shown, this.getMostRecentObservation()));
   }
 
@@ -1466,12 +1488,17 @@ export default class RadarCapability extends Capability {
     window.settings.set("radarProduct", DEFAULT_PRODUCT);
   }
 
+  /*
+   * What a step draws, by the drawn product: this map's, unless the second
+   * map's is named (`besidePicture`).
+   */
+
   /** The `colmax` frame drawn around DMAX on a step, or null; see `aroundFrame`. */
-  private aroundFrame(step: number): RadarFrame | null {
-    if (this.drawn !== "dmax") return null;
+  private aroundFrame(step: number, drawn = this.drawn): RadarFrame | null {
+    if (drawn !== "dmax") return null;
     const frame = this.clientGrid?.[step];
     return aroundFrame(
-      this.drawn,
+      drawn,
       { observed: frame?.source === "observation" && Boolean(frame.url), live: this.isLiveStep(step), key: step },
       this.productGrid.colmax,
       this.latest.colmax.current(),
@@ -1483,12 +1510,12 @@ export default class RadarCapability extends Capability {
    * The drawn product's own frame for a step, when that is `product` and it
    * has one there; null where the default stands. See `stepFrame`.
    */
-  private alternativeFrame(product: AlternativeProduct, step: number): RadarFrame | null {
-    if (this.drawn !== product) return null;
+  private alternativeFrame(product: AlternativeProduct, step: number, drawn = this.drawn): RadarFrame | null {
+    if (drawn !== product) return null;
     const frame = this.clientGrid?.[step];
     return stepFrame(
       product,
-      this.drawn,
+      drawn,
       { observed: frame?.source === "observation" && Boolean(frame.url), live: this.isLiveStep(step), key: step },
       this.productGrid[product],
       this.latest[product].current(),
@@ -1501,10 +1528,10 @@ export default class RadarCapability extends Capability {
    * product and has one, else the grid's: HX's, or WN's on a forecast step.
    * Null where the grid has nothing yet.
    */
-  private dwdFrame(step: number): { url: string; tiles?: TileIndex | null } | null {
+  private dwdFrame(step: number, drawn = this.drawn): DwdFrame | null {
     const frame = this.clientGrid?.[step];
     if (!frame?.url) return null;
-    const dmax = this.alternativeFrame("dmax", step);
+    const dmax = this.alternativeFrame("dmax", step, drawn);
     if (dmax) {
       return { url: frameOnStep(tileSourceUrl("meteoradar", drawnTileId(dmax)), dmax.upstream_time, step), tiles: dmax.tiles };
     }
@@ -1521,10 +1548,10 @@ export default class RadarCapability extends Capability {
   }
 
   /** Which tiles each frame DWD's layer draws has, by the frame's URL; see lib/tileIndex.ts. */
-  private indices(): globalThis.Map<string, TileIndex | null | undefined> {
+  private indices(drawn = this.drawn): globalThis.Map<string, TileIndex | null | undefined> {
     const indices = new globalThis.Map<string, TileIndex | null | undefined>();
     for (const key of Object.keys(this.clientGrid ?? {})) {
-      const frame = this.dwdFrame(parseInt(key, 10));
+      const frame = this.dwdFrame(parseInt(key, 10), drawn);
       if (frame) indices.set(frame.url, frame.tiles);
     }
     return indices;
@@ -1536,7 +1563,7 @@ export default class RadarCapability extends Capability {
    * since those layers bring their own newest frame there whatever the grid
    * says.
    */
-  private holes(): globalThis.Map<string, NetworkCode[]> {
+  private holes(drawn = this.drawn): globalThis.Map<string, NetworkCode[]> {
     const holes = new globalThis.Map<string, NetworkCode[]>();
     const newest = this.getMostRecentObservation();
     for (const [key, frame] of Object.entries(this.clientGrid ?? {})) {
@@ -1551,21 +1578,20 @@ export default class RadarCapability extends Capability {
         continue;
       }
       // Around DMAX the column maximum stands where every network would.
-      const codes = (!this.past && step === newest) || this.aroundFrame(step)
+      const codes = (!this.past && step === newest) || this.aroundFrame(step, drawn)
         ? liveNetworks()
         : ALL_NETWORKS.filter((code) => this.networkGrid[code]?.[step]);
       // By the name the step's frame is drawn under, which tells DMAX's
       // newest apart on the live step and on its own; see `frameOnStep`.
-      if (codes.length) holes.set(this.dwdFrame(step)!.url, codes);
+      if (codes.length) holes.set(this.dwdFrame(step, drawn)!.url, codes);
     }
     return holes;
   }
 
   /** The frame of every network's product drawn on a step, and which it is; null where none is. */
-  private wholeFrame(step: number): { product: WholeProduct; frame: RadarFrame } | null {
-    const product = this.drawn;
+  private wholeFrame(step: number, product = this.drawn): { product: WholeProduct; frame: RadarFrame } | null {
     if (!isWholeProduct(product)) return null;
-    const frame = this.alternativeFrame(product, step);
+    const frame = this.alternativeFrame(product, step, product);
     return frame ? { product, frame } : null;
   }
 
@@ -1576,8 +1602,8 @@ export default class RadarCapability extends Capability {
    * the column product has no frame for an observed step, as the default
    * stands in for Europe's; nothing on a forecast step but its nowcast.
    */
-  private unitedStatesOn(step: number): "own" | { layer: NetworkRadarLayer; frame: RadarFrame } | null {
-    const draws = unitedStatesDraws(this.drawn);
+  private unitedStatesOn(step: number, drawn = this.drawn): "own" | { layer: NetworkRadarLayer; frame: RadarFrame } | null {
+    const draws = unitedStatesDraws(drawn);
     if (draws === null || draws === "own") return draws;
     const frame = this.clientGrid?.[step];
     const found = stepFrame(
@@ -1624,6 +1650,77 @@ export default class RadarCapability extends Capability {
     // while one is drawn, dBZ everywhere else.
     drawnEncoding.set(whole ? encodingOf(whole.frame) : RVP6_ENCODING);
     this.showNowcasts(shown);
+    this.showBeside(shown);
+  }
+
+  /**
+   * Draw another product of the same steps on a second map, side by side
+   * with this one, or, with null, on this one alone again. Its past is asked
+   * for with this map's from then on, and playback waits for the two.
+   */
+  setBeside(beside: { radar: BesideRadar; product: ObservedProduct } | null) {
+    if (!beside && !this.beside) return;
+    this.beside = beside;
+    radarFrames(this.map)?.shareTextures(beside ? 1 / 2 : 1);
+    if (!beside) {
+      besideDrawn.set(null);
+      return;
+    }
+    beside.radar.frames?.shareTextures(1 / 2);
+    beside.radar.frames?.setCrossfade(...this.crossfade);
+    beside.radar.setLook(this.look.palette, this.look.floor);
+    this.applyRadarOpacity();
+    const held = this.gridProducts.split(",");
+    if (this.serverGrid && this.timeseriesRequest().some((product) => !held.includes(product))) this.reloadRadar();
+    const shown = get(capTimeIndicator);
+    this.placeBeside(shown);
+    this.showBeside(shown);
+  }
+
+  /** Why the second map has no picture on a step (lib/sideBySide.ts), or null where it has one. */
+  private besideLacks(step: number, product: ObservedProduct): NoPicture | null {
+    const frame = this.clientGrid?.[step];
+    return noPicture(product, {
+      // A step without any frame is a missed scan.
+      observed: !frame?.url || frame.source === "observation",
+      frame: product === "hx" || this.alternativeFrame(product, step, product) !== null,
+      behind: this.isLiveStep(step) && fallsBehind(product, this.newestScans()),
+    });
+  }
+
+  /** What the second map draws on a step; null where its product has no picture there, and with one map. */
+  private besidePicture(step: number): RadarPicture | null {
+    if (!this.beside || !this.clientGrid?.[step]?.url) return null;
+    const { product } = this.beside;
+    if (this.besideLacks(step, product)) return null;
+    const { dwd, networks } = this.pictureAt(step, product);
+    // The United States' reflectivity stands in for no height or weight of its own here either.
+    const own = unitedStatesDraws(product) === "own";
+    return { dwd, networks: own ? networks : networks.filter(({ layer }) => layer.network.code !== UNITED_STATES.code) };
+  }
+
+  /** Tell the second map which frames DWD's layer may draw there, and what is cut out of each: after a new grid or product. */
+  private placeBeside(shown: number) {
+    if (!this.beside || isWholeProduct(this.beside.product)) return;
+    const { radar, product } = this.beside;
+    radar.setFrames(this.indices(product), this.holes(product), this.dwdFrame(shown, product)?.url);
+  }
+
+  /** Put the second map on the step on screen, and say what it draws there. */
+  private showBeside(shown: number) {
+    if (!this.beside || !this.clientGrid) return;
+    const { radar, product } = this.beside;
+    const said = get(besideDrawn);
+    // A step without any frame, a missed scan: the one before it stays, as on this map.
+    if (!this.clientGrid[shown]?.url && said?.product === product) return;
+    const picture = this.besidePicture(shown);
+    radar.show(picture);
+    const whole = picture && this.wholeFrame(shown, product);
+    const next = {
+      product, encoding: whole ? encodingOf(whole.frame) : RVP6_ENCODING, missing: picture ? null : this.besideLacks(shown, product),
+    };
+    // A write only when it changed: every step of playback comes by here.
+    if (JSON.stringify(said) !== JSON.stringify(next)) besideDrawn.set(next);
   }
 
   /**
@@ -1667,13 +1764,14 @@ export default class RadarCapability extends Capability {
     return chartFrames(frames, this.nowcastGrid[this.gridNetwork]);
   }
 
-  /** What the timeseries is asked for with: the chosen product's past, and the nowcast runs. */
+  /** What the timeseries is asked for with: the past of the chosen product, and of the second map's, and the nowcast runs. */
   private timeseriesRequest(): TimeseriesProduct[] {
-    const products: TimeseriesProduct[] = [
-      ...timeseriesProducts(this.chosen),
+    const drawn = this.beside ? [this.chosen, this.beside.product] : [this.chosen];
+    const products = [...new Set<TimeseriesProduct>([
+      ...drawn.flatMap((product) => timeseriesProducts(product)),
       // Only from an API that serves the United States: one that does not refuses the name.
-      ...(this.usServed ? unitedStatesTimeseriesProducts(this.chosen) : []),
-    ];
+      ...(this.usServed ? drawn.flatMap((product) => unitedStatesTimeseriesProducts(product)) : []),
+    ])];
     // A past window has observed steps only.
     return this.past ? products : [...products, NOWCAST_PRODUCT];
   }
@@ -2004,6 +2102,7 @@ export default class RadarCapability extends Capability {
 
   destroy() {
     window.clearTimeout(this.snowAtTimer);
+    this.setBeside(null);
     for (const network of this.networks) network.destroy();
     for (const whole of Object.values(this.wholes)) whole.destroy();
     for (const layer of Object.values(this.usColumns)) layer.destroy();

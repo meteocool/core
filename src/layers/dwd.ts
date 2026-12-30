@@ -71,6 +71,8 @@ export const tileSourceUrl = (bucket: string, tileId: string) =>
 
 /** The value layers built, so a palette change restyles them in place. */
 const valueLayers = new Set<RadarDrawing>();
+/** Those of them no radar's sweep is drawn over, which keep their colours under one. */
+const uninked = new WeakSet<RadarDrawing>();
 
 /**
  * How DWD's frames are drawn on `map`, built on one of them
@@ -89,19 +91,20 @@ export function dwdValueLayer(map: OlMap, frame: TileFrame): [RadarDrawing, Valu
   return [layer, source, url];
 }
 
-/** DWD's frames on `map`, built on the one whose tiles are at `url`. */
-export function dwdLayerAt(map: OlMap, url: string): [RadarDrawing, ValueTileSource] {
+/** DWD's frames on `map`, built on the one whose tiles are at `url`; not `inked`, never in the grey of `setDwdCmap`'s ink. */
+export function dwdLayerAt(map: OlMap, url: string, { inked = true } = {}): [RadarDrawing, ValueTileSource] {
   const source = trackTileLoads(new ValueTileSource({ ...commonDWDParameters, url, holed: true }));
   const layer = radarDrawing(map, source, {
     encoding: RVP6_ENCODING,
     palette,
-    ink,
+    ink: inked ? ink : null,
     floor,
     order: 80,
     opacity: NOWCAST_OPACITY,
     extent: dwdRadarExtent,
   });
   valueLayers.add(layer);
+  if (!inked) uninked.add(layer);
   return [layer, source];
 }
 
@@ -118,7 +121,7 @@ export function setDwdCmap(colorMapString: string, inkNow: Ink | null = null, fl
   floor = floorNow;
   for (const layer of valueLayers) {
     if (layer.disposed) valueLayers.delete(layer);
-    else layer.setLook({ encoding: RVP6_ENCODING, palette, ink, floor });
+    else layer.setLook({ encoding: RVP6_ENCODING, palette, ink: uninked.has(layer) ? null : ink, floor });
   }
 }
 

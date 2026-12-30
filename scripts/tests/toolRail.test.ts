@@ -4,18 +4,23 @@ import {
   ECHO_FLOORS, PLAYBACK_SPEEDS, RAIL_MIN_HEIGHT, RAIL_MIN_HEIGHT_APP, RAIL_MIN_WIDTH, nextSpeed, railFits, railTools,
 } from "../../src/lib/toolRail.ts";
 
+const facts = { sectionsKept: true, unitedStates: false, readable: true, twoFit: true };
+
 test("the rail offers every tool where all of them work", () => {
-  assert.deepEqual(railTools({ sectionsKept: true, unitedStates: false, readable: true }),
-    ["section", "measure", "inspect", "radar", "lightning", "motion"]);
+  assert.deepEqual(railTools(facts), ["section", "measure", "inspect", "beside", "radar", "lightning", "motion"]);
 });
 
 test("no cross-section is offered over the United States, or once its sweeps are gone", () => {
-  assert.ok(!railTools({ sectionsKept: true, unitedStates: true, readable: true }).includes("section"));
-  assert.ok(!railTools({ sectionsKept: false, unitedStates: false, readable: true }).includes("section"));
+  assert.ok(!railTools({ ...facts, unitedStates: true }).includes("section"));
+  assert.ok(!railTools({ ...facts, sectionsKept: false }).includes("section"));
 });
 
-test("reading values is offered only where the map's tiles can be read", () => {
-  assert.deepEqual(railTools({ sectionsKept: true, unitedStates: false, readable: false }), ["section", "measure", "radar", "lightning", "motion"]);
+test("reading values and a second map are offered only where the frame layer draws the radar", () => {
+  assert.deepEqual(railTools({ ...facts, readable: false }), ["section", "measure", "radar", "lightning", "motion"]);
+});
+
+test("a second map is offered only where there is room for two", () => {
+  assert.deepEqual(railTools({ ...facts, twoFit: false }), ["section", "measure", "inspect", "radar", "lightning", "motion"]);
 });
 
 test("the speed button goes through every speed and round to the first", () => {

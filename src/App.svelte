@@ -57,7 +57,7 @@ import {
   mapView, satelliteInfoOpen, siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
   chaseMode, chaseOthers, flashLayerVisible, motionLayerVisible,
   archiveStep, archiveWindow, socketDown, inspectLatLon, pointMenuAt,
-  measuring, readingValues, sectionAiming, sectionLine, sectionPlacing, strikesNear, toolRailOpen,
+  besideProduct, measuring, readingValues, sectionAiming, sectionLine, sectionPlacing, strikesNear, toolRailOpen,
 } from "./stores";
 import { cleanupStatusFeed, initStatusFeed, refreshStatus } from "./lib/statusFeed";
 import { archiveStrikes } from "./lib/ArchiveStrikes";
@@ -119,6 +119,7 @@ const loadStormDetails = () => import("./components/StormDetails.svelte");
 const loadCellSheet = () => import("./components/CellSheet.svelte");
 const loadRadarExplainer = () => import("./components/RadarExplainer.svelte");
 const loadShareDialog = () => import("./components/ShareDialog.svelte");
+const loadBesideMap = () => import("./components/BesideMap.svelte");
 // A radar's own page: the panel and its country's texts, both chunks of
 // their own (lib/radarInfoLoad.ts), loaded together when it is opened.
 const loadRadarInfo = (code: string, language: string | null | undefined) => () => Promise.all([
@@ -2130,6 +2131,13 @@ if (postInitCb) postInitCb(lm);
   <BottomToolbar layerManager={lm} />
 {/if}
 
+<!-- The second map of the tool rail's "Side by side". Before the first in the
+     page, whose buttons stand over the two. -->
+{#if $besideProduct}
+  <Lazy load={loadBesideMap} floating let:module>
+    <svelte:component this={module.default} layerManager={lm} mouse={finePointer?.matches ?? false} />
+  </Lazy>
+{/if}
 <Map layerManager={lm} />
 {#if FEATURES.placeSearch && $toolbarVisible === "yes" && !flightOnly && $sharedActiveCap === "radar"}
   <PlaceSearch layerManager={lm} />
@@ -2335,7 +2343,7 @@ if (postInitCb) postInitCb(lm);
   <!-- The radar's tools, where the screen has room for them. -->
   {#if $sharedActiveCap === "radar"}
     <ToolRail onLightning={goToLightning} />
-    {#if $readingValues}<ValueReadout map={lm.getCapability("radar").getMap()} mouse={finePointer?.matches ?? false} />{/if}
+    {#if $readingValues && !$besideProduct}<ValueReadout map={lm.getCapability("radar").getMap()} mouse={finePointer?.matches ?? false} />{/if}
   {/if}
 {/if}
 <!-- Not on the flight's page, whose plan says when it is flown (Preflight.svelte). -->

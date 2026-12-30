@@ -7,8 +7,12 @@
  * (`readSiteAt`), and past its reach the composites under it. It is what is
  * drawn there, whole: an echo "Show from" leaves out is read all the same.
  * Read again whenever the map draws, so it keeps up with playback.
+ *
+ * With two maps side by side each has one, and a mouse over either is over
+ * the same place of both, so they are told where it is (BesideMap).
  */
 import { onMount } from "svelte";
+import Crosshair from "./Crosshair.svelte";
 import { get } from "svelte/store";
 import { _, locale } from "svelte-i18n";
 import { unByKey } from "ol/Observable";
@@ -26,11 +30,19 @@ import { valueText } from "../lib/valueAt";
 export let map: OlMap;
 /** Whether this device has a mouse to follow. */
 export let mouse: boolean;
+/** Where the mouse is, in pixels from the map's corner, null for off it; left out, the map's own mouse is followed. */
+export let at: number[] | null | undefined = undefined;
+/** Whether an open radar's sweep is drawn on this map. */
+export let sweeps = true;
 
 /** The label's room beside the pointer, near enough: past it, it goes on the other side. */
 const ROOM = { x: 170, y: 48 };
 
 let pointer: number[] | null = null;
+$: if (at !== undefined) {
+  pointer = at;
+  readSoon();
+}
 let spot: { x: number; y: number; left: boolean; up: boolean } | null = null;
 let text = "";
 
@@ -48,25 +60,25 @@ let readings = 0;
 async function read() {
   const centre = map.getView().getCenter();
   const pixel = mouse ? pointer : centre && map.getPixelFromCoordinate(centre);
-  const at = pixel && map.getCoordinateFromPixel(pixel);
+  const place = pixel && map.getCoordinateFromPixel(pixel);
   readings += 1;
   const mine = readings;
-  if (!pixel || !at) {
+  if (!pixel || !place) {
     spot = null;
     return;
   }
-  const [lon, lat] = toLonLat(at);
-  const site = readSiteAt(lon, lat);
+  const [lon, lat] = toLonLat(place);
+  const site = sweeps ? readSiteAt(lon, lat) : null;
   let next: string;
   if (site) next = describeReading(site.reading, site.quantity, site.bin, $_).value;
   else {
-    const value = await radarValueAt(map, at).catch(() => null);
+    const value = await radarValueAt(map, place).catch(() => null);
     if (mine !== readings) return;
-    next = (value && valueText(value.encoding, value.byte, $locale)) ?? nothingAt(at);
+    next = (value && valueText(value.encoding, value.byte, $locale)) ?? nothingAt(place);
   }
   const box = map.getViewport().getBoundingClientRect();
   const [x, y] = [box.left + pixel[0], box.top + pixel[1]];
-  spot = { x, y, left: x + ROOM.x > window.innerWidth, up: y + ROOM.y > window.innerHeight };
+  spot = { x, y, left: x + ROOM.x > box.right, up: y + ROOM.y > box.bottom };
   text = next;
 }
 
@@ -90,8 +102,10 @@ onMount(() => {
     pointer = null;
     readSoon();
   };
-  viewport.addEventListener("pointermove", onMove);
-  viewport.addEventListener("pointerleave", onLeave);
+  if (at === undefined) {
+    viewport.addEventListener("pointermove", onMove);
+    viewport.addEventListener("pointerleave", onLeave);
+  }
   const drawn = map.on("postrender", readSoon);
   readSoon();
   return () => {
@@ -106,7 +120,7 @@ onMount(() => {
 
 {#if spot}
   <div class="at" style:left={`${spot.x}px`} style:top={`${spot.y}px`}>
-    {#if !mouse}<span class="cross" aria-hidden="true"></span>{/if}
+    {#if !mouse}<Crosshair />{/if}
     <output class="value glass" class:left={spot.left} class:up={spot.up} aria-live="off" aria-label={$_("tools.inspect")}>{text}</output>
   </div>
 {/if}
@@ -132,19 +146,4 @@ onMount(() => {
   }
   .value.left { left: auto; right: 14px; }
   .value.up { top: auto; bottom: 14px; }
-  /* Two hairlines with a gap where they would cross, cased so they read on any echo. */
-  .cross {
-    position: absolute;
-    top: -14px;
-    left: -14px;
-    width: 28px;
-    height: 28px;
-    background:
-      linear-gradient(#1d2129 0 0) 50% 0 / 2px 10px,
-      linear-gradient(#1d2129 0 0) 50% 100% / 2px 10px,
-      linear-gradient(#1d2129 0 0) 0 50% / 10px 2px,
-      linear-gradient(#1d2129 0 0) 100% 50% / 10px 2px;
-    background-repeat: no-repeat;
-    filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
-  }
 </style>

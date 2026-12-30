@@ -9,6 +9,7 @@ import { INITIAL_CONNECTION, type Connection } from "./lib/connectionState";
 import { EMPTY_CADENCE, type Cadence } from "./lib/updateCadence";
 import { DEFAULT_PRODUCT, OBSERVED_PRODUCTS, type NewestScans, type ObservedProduct, type ScanRange } from "./lib/observedProduct";
 import { RVP6_ENCODING } from "./lib/rvp6";
+import type { NoPicture } from "./lib/sideBySide";
 import { showsForecastStep } from "./lib/freshness";
 import { DEFAULT_CLOUD_STYLE, type CloudStyle } from "./lib/cloudStyle";
 import type { CloudMapProduct } from "./lib/cloudMap";
@@ -396,6 +397,13 @@ export const radarProducts = writable<{
  * Published by RadarCapability.
  */
 export const drawnEncoding = writable<string>(RVP6_ENCODING);
+/**
+ * The product a second map draws side by side with the radar map
+ * (lib/sideBySide.ts), or null with one map. Not kept.
+ */
+export const besideProduct = writable<ObservedProduct | null>(null);
+/** What that map draws on the step on screen: its values' encoding, or why it draws none. Published by RadarCapability; null with one map. */
+export const besideDrawn = writable<{ product: ObservedProduct; encoding: string; missing: NoPicture | null } | null>(null);
 /**
  * Whether the 3D map is still being brought up for the first time.
  *

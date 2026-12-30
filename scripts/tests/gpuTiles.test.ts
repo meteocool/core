@@ -101,3 +101,14 @@ test("cleared, every texture is let go, unless the context took them already", (
   assert.deepEqual(released, ["ta"]);
   assert.equal(tiles.size, 0);
 });
+
+test("a store given a smaller budget lets go of what is past it, and has room again with the larger one back", () => {
+  const { tiles, released } = store(1000);
+  for (const key of ["a", "b", "c", "d"]) tiles.put(key, `t${key}`, 250);
+  tiles.resize(500);
+  assert.deepEqual(released, ["ta", "tb"]);
+  assert.equal(tiles.capacity, 500);
+  tiles.resize(1000);
+  tiles.put("e", "te", 500);
+  assert.deepEqual(released, ["ta", "tb"], "what is kept stays");
+});

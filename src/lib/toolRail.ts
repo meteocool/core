@@ -9,7 +9,7 @@
  */
 
 /** The rail's tools, in its order, under the products. */
-export type RailTool = "section" | "measure" | "inspect" | "radar" | "lightning" | "motion";
+export type RailTool = "section" | "measure" | "inspect" | "beside" | "radar" | "lightning" | "motion";
 
 /** The weakest echoes "Show from" offers to draw from, in dBZ, null for all: light rain, heavy rain, a storm's core. */
 export const ECHO_FLOORS: readonly (number | null)[] = [null, 20, 35, 45];
@@ -33,6 +33,8 @@ export interface RailFacts {
   unitedStates: boolean;
   /** Whether the radar's values can be read off the map (`drawsFrames` in layers/radarFrames.ts). */
   readable: boolean;
+  /** Whether there is room for a second map (`splitFits` in lib/sideBySide.ts). */
+  twoFit: boolean;
 }
 
 /**
@@ -40,9 +42,13 @@ export interface RailFacts {
  * the point menu leaves out its entry; one with nothing to show just now, as
  * Lightning on a quiet day, stays and is greyed.
  */
-export function railTools({ sectionsKept, unitedStates, readable }: RailFacts): RailTool[] {
-  const tools: RailTool[] = ["section", "measure", "inspect", "radar", "lightning", "motion"];
-  return tools.filter((tool) => (tool === "section" ? sectionsKept && !unitedStates : tool !== "inspect" || readable));
+export function railTools({ sectionsKept, unitedStates, readable, twoFit }: RailFacts): RailTool[] {
+  const tools: RailTool[] = ["section", "measure", "inspect", "beside", "radar", "lightning", "motion"];
+  // A second map is drawn by the frame layer alone, as the values are read from it.
+  const works: Partial<Record<RailTool, boolean>> = {
+    section: sectionsKept && !unitedStates, inspect: readable, beside: readable && twoFit,
+  };
+  return tools.filter((tool) => works[tool] ?? true);
 }
 
 /** The narrowest screen with a rail: a small tablet held upright. */

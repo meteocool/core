@@ -3,11 +3,11 @@
  * The radar map's products and tools, down the left edge of a screen with
  * room for them (lib/toolRail.ts): which product the map draws, all of them
  * in sight (RailProducts), how it is drawn (RailLook), and under those the
- * tools: a cross-section, measuring, reading values off the map, a single
- * radar's own sweeps, the lightning and the rain's motion. What a phone has
- * of this it has in places a reader has to know of (a pill's menu, a long
- * press, a radar's mark, the settings); a wide screen has the room to say
- * what there is.
+ * tools: a cross-section, measuring, reading values off the map, a second
+ * map beside this one, a single radar's own sweeps, the lightning and the
+ * rain's motion. What a phone has of this it has in places a reader has to
+ * know of (a pill's menu, a long press, a radar's mark, the settings); a wide
+ * screen has the room to say what there is.
  *
  * With a storm selected the tools are about it: the cross-section goes
  * through it, and the radar is the one nearest it. With none, the reader taps
@@ -38,17 +38,19 @@ import { faChevronDown } from "@fortawesome/free-solid-svg-icons/faChevronDown";
 import { faChevronUp } from "@fortawesome/free-solid-svg-icons/faChevronUp";
 import { faCrosshairs } from "@fortawesome/free-solid-svg-icons/faCrosshairs";
 import { faRulerHorizontal } from "@fortawesome/free-solid-svg-icons/faRulerHorizontal";
+import { faTableColumns } from "@fortawesome/free-solid-svg-icons/faTableColumns";
 import { faTowerBroadcast } from "@fortawesome/free-solid-svg-icons/faTowerBroadcast";
 import Icon from "./Icon.svelte";
 import RailLook from "./RailLook.svelte";
 import RailProducts from "./RailProducts.svelte";
 import {
-  archiveWindow, echoFloor, mapView, measureLine, measuring, motionLayerVisible, openHintCount, openStripCount, pointMenuAt, radarFloor,
+  archiveWindow, besideProduct, echoFloor, mapView, measureLine, measuring, motionLayerVisible, openHintCount, openStripCount, pointMenuAt, radarFloor,
   radarStrength, readingValues, sectionAiming, sectionLine, sectionPlacing, selectedStorm, siteMode, strikesNear, toolRailOpen,
 } from "../stores";
 import { networkAt } from "../layers/networkAt";
 import { drawsFrames } from "../layers/radarFrames";
 import { shownIn } from "../lib/archive";
+import { toggleBeside } from "../lib/besideMap";
 import { DeviceDetect as dd } from "../lib/DeviceDetect";
 import { clearMeasure, startMeasure } from "../lib/MeasureManager";
 import { arrivalText } from "../lib/measuredArrival";
@@ -58,6 +60,7 @@ import { openNearestRadar } from "../lib/openRadar";
 import { radarSite } from "../lib/radarSites";
 import { windowHasSections } from "../lib/section";
 import { closeSection, startSection } from "../lib/SectionManager";
+import { splitFits } from "../lib/sideBySide";
 import { positionOf } from "../lib/stormSelection";
 import { reportToast } from "../lib/Toast";
 import { railFits, railTools } from "../lib/toolRail";
@@ -78,14 +81,18 @@ function putBack() {
   radarStrength.set(1);
   readingValues.set(false);
   clearMeasure();
+  besideProduct.set(null);
 }
 $: if (!fits) putBack();
+$: twoFit = splitFits(innerWidth, innerHeight, inApp);
+$: if (!twoFit) besideProduct.set(null);
 onDestroy(putBack);
 
 $: tools = railTools({
   sectionsKept: windowHasSections($archiveWindow, Date.now()),
   unitedStates: $mapView !== null && networkAt($mapView.lat, $mapView.lon) === "us",
   readable,
+  twoFit,
 });
 
 $: slicing = $sectionAiming || $sectionPlacing !== null || $sectionLine !== null;
@@ -163,6 +170,7 @@ $: tiles = {
     icon: faCrosshairs, label: $_("tools.inspect"), hint: $_("tools.inspect_sub"),
     pressed: $readingValues, press: () => readingValues.update((on) => !on),
   },
+  beside: { icon: faTableColumns, label: $_("tools.beside"), hint: $_("tools.beside_sub"), pressed: $besideProduct !== null, press: toggleBeside },
   radar: {
     icon: faTowerBroadcast, label: $_("tools.radar"), hint: $_("tools.radar_sub"),
     now: openSite, pressed: openSite !== null, busy: finding, press: radar,
@@ -368,17 +376,18 @@ $: tiles = {
   .tool[aria-disabled="true"]:hover { background: none; }
   .tool[aria-busy="true"] .icon { opacity: 0.5; }
 
-  /* The buttons of its parts (RailProducts, RailLook), one look for them all. */
-  .tool-rail :global(.group-name) {
+  /* The buttons of its parts (RailProducts, RailLook), one look for them all,
+     and for the menu of the second map this opens (BesideMap). */
+  :global(:is(.tool-rail, .beside-menu) .group-name) {
     display: block;
     padding: 6px 4px 4px;
     color: var(--mc-text-2);
     font: 600 11px/1.25 var(--mc-font);
   }
-  .tool-rail :global(.options) { display: grid; gap: 4px; }
+  :global(:is(.tool-rail, .beside-menu) .options) { display: grid; gap: 4px; }
   /* Four to a line, whatever each is called. */
-  .tool-rail :global(.options.line) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .tool-rail :global(.option) {
+  :global(:is(.tool-rail, .beside-menu) .options.line) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :global(:is(.tool-rail, .beside-menu) .option) {
     min-width: 0;
     min-height: 32px;
     box-sizing: border-box;
@@ -394,18 +403,18 @@ $: tiles = {
     -webkit-tap-highlight-color: transparent;
     transition: background-color var(--mc-motion-fast), color var(--mc-motion-fast);
   }
-  .tool-rail :global(.line .option) {
+  :global(:is(.tool-rail, .beside-menu) .line .option) {
     padding: 4px 2px;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     text-align: center;
     white-space: nowrap;
   }
-  .tool-rail :global(.option:hover) { background: var(--mc-tint-hover); }
-  .tool-rail :global(.option:active) { background: var(--mc-tint-active); }
-  .tool-rail :global(.option:focus-visible) { outline: 2px solid var(--mc-accent); outline-offset: -2px; }
-  .tool-rail :global(.option.behind) { color: var(--mc-text-3); }
-  .tool-rail :global(:is(.option[aria-checked="true"], .option[aria-pressed="true"])) { background: var(--mc-accent); color: #fff; }
-  .tool-rail :global(:is(.option[aria-checked="true"], .option[aria-pressed="true"]):focus-visible) { outline-color: #fff; outline-offset: -4px; }
-  .tool-rail :global(.option[aria-disabled="true"]) { cursor: default; }
+  :global(:is(.tool-rail, .beside-menu) .option:hover) { background: var(--mc-tint-hover); }
+  :global(:is(.tool-rail, .beside-menu) .option:active) { background: var(--mc-tint-active); }
+  :global(:is(.tool-rail, .beside-menu) .option:focus-visible) { outline: 2px solid var(--mc-accent); outline-offset: -2px; }
+  :global(:is(.tool-rail, .beside-menu) .option.behind) { color: var(--mc-text-3); }
+  :global(:is(.tool-rail, .beside-menu) :is(.option[aria-checked="true"], .option[aria-pressed="true"])) { background: var(--mc-accent); color: #fff; }
+  :global(:is(.tool-rail, .beside-menu) :is(.option[aria-checked="true"], .option[aria-pressed="true"]):focus-visible) { outline-color: #fff; outline-offset: -4px; }
+  :global(:is(.tool-rail, .beside-menu) .option[aria-disabled="true"]) { cursor: default; }
 </style>

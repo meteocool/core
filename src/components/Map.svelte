@@ -1,6 +1,6 @@
 <script lang="ts">
   import McLayerSwitcher from "./McLayerSwitcher.svelte";
-  import { layerswitcherVisible, bottomToolbarMode, sharedActiveCap } from "../stores";
+  import { besideProduct, layerswitcherVisible, bottomToolbarMode, sharedActiveCap } from "../stores";
   import { tick } from "svelte";
   import { get } from "svelte/store";
   import { DeviceDetect as dd } from "../lib/DeviceDetect";
@@ -276,6 +276,12 @@
     position: relative;
   }
 
+  /* The left half, with a second map in the other (BesideMap). The buttons are
+     for both, and stay where they are: at the window's edge, not the half's.
+     Each half keeps its own credits. */
+  #map.split { width: 50%; }
+  #map.split :global(.ol-control:not(.ol-attribution)) { position: fixed; }
+
   :global(:root) {
     /* still written by App.svelte for ?toolbar=no; no longer read */
     --attributions-bottom-padding: 0.9em;
@@ -350,7 +356,7 @@
   }
 </style>
 
-<div id="map" use:mapInit />
+<div id="map" class:split={$besideProduct !== null} use:mapInit />
 <!-- The component still mounts in the wrappers even though layerswitcherVisible
      is forced to "no" there: it is what defines window.openLayerswitcher, which
      the native buttons call. Its own toggle button is hidden inside. -->
