@@ -90,6 +90,16 @@ const drawn = (page: Page, kind: "chaseTeam" | "chaseField" | "chaseSightings") 
     });
 }, kind);
 
+const zoom = (page: Page) => page.evaluate(() => (window as any).lm.maps[0].getView().getZoom() as number);
+
+/** Whether a place is on the map with nothing over it: not the team's card, the radar tools or the player. */
+async function inTheClear(page: Page, lon: number, lat: number): Promise<boolean> {
+  const { x, y } = await flatPixel(page, lon, lat);
+  const { width, height } = page.viewportSize()!;
+  if (x < 0 || y < 0 || x > width || y > height) return false;
+  return page.evaluate(([left, top]) => Boolean(document.elementFromPoint(left, top)?.closest("#map")), [x, y]);
+}
+
 const watchLink = `${RADAR_VIEW}#team=${TEAM}&watch=${WATCH}`;
 const panel = (page: Page) => page.getByRole("region", { name: "Chase team" });
 
@@ -144,6 +154,21 @@ test("the team's card stands beside the radar tools, not over them", async ({ pa
   expect(overlaps((await panel(page).boundingBox())!, (await rail.boundingBox())!)).toBe(false);
 });
 
+test("beside the radar tools on an upright tablet, a team is shown whole and close up", async ({ page }) => {
+  test.skip(onPhone(page), "a phone has no tool rail");
+  await page.setViewportSize({ width: 744, height: 1133 });
+  await noGeocoder(page);
+  const api = await chaseApi(page);
+  await openRadar(page, watchLink);
+  await expect.poll(() => drawn(page, "chaseTeam")).toHaveLength(1);
+  api.team({ type: "state", member: "5e6f7a8b", lat: 50.4, lon: 9.7, heading: null, speed: null, t: 1798100001000 });
+  await expect.poll(() => drawn(page, "chaseTeam")).toHaveLength(2);
+  await panel(page).getByRole("button", { name: "Show the whole team" }).click();
+  await expect.poll(async () => await inTheClear(page, 9.4, 50.6) && await inTheClear(page, 9.7, 50.4)).toBe(true);
+  // 30 km across in some 350 pixels, not in what the card leaves beside it.
+  await expect.poll(() => zoom(page)).toBeGreaterThan(9);
+});
+
 test("the pin, a member who stops and one who is gone are drawn as they are heard", async ({ page }) => {
   await noGeocoder(page);
   const api = await chaseApi(page);
@@ -176,10 +201,8 @@ test("the pin, a member who stops and one who is gone are drawn as they are hear
 
   // The whole team on screen, on request.
   await card.getByRole("button", { name: "Show the whole team" }).click();
-  await expect.poll(() => page.evaluate(() => {
-    const [x, y] = (window as any).lm.maps[0].getView().getCenter();
-    return [(x * 180) / (Math.PI * 6378137), ((2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * 180) / Math.PI].map((n) => Math.round(n * 10) / 10);
-  })).toEqual([9.7, 50.4]);
+  await expect.poll(() => zoom(page)).toBeCloseTo(12, 1);
+  await expect.poll(() => inTheClear(page, 9.7, 50.4)).toBe(true);
   // Nothing was ever said but hello.
   expect(api.heard).toEqual([{ type: "hello", watch: WATCH }]);
 });

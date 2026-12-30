@@ -1,10 +1,11 @@
 <script lang="ts">
 /**
  * The chase team being watched (lib/chase/watch.ts), as a small card under
- * the logo, beside the tool rail where there is one: the team's name and how its connection stands, and, opened, each
- * member with what they said of themselves and how far and which way they
- * are from the reader, where the reader's position is known; then the pin,
- * and what the members saw falling, with who saw it and when.
+ * the logo, beside the tool rail where there is one: the team's name and how
+ * its connection stands, and, opened, each member with what they said of
+ * themselves and how far and which way they are from the reader, where the
+ * reader's position is known; then the pin, and what the members saw
+ * falling, with who saw it and when.
  *
  * It is the page's answer to a link someone opened: that the link worked,
  * whose team this is, and who is out. Everything in it is read: the page
@@ -25,11 +26,13 @@ import type { LayerManager } from "../lib/LayerManager";
 import { chaseColour } from "../lib/chase/palette";
 import { stopWatchingLink } from "../lib/chase/fromLink";
 import { shownSightings } from "../lib/chase/sightings";
+import { teamPadding } from "../lib/chase/fit";
 import { placesOf, saidOf } from "../lib/chase/team";
 import { chaseField, chaseStatus, chaseTeam, chaseWatched } from "../lib/chase/watch";
 import { currentLocale } from "../locale/t";
 import { whereText } from "../lib/closestPass";
 import { fromSite } from "../lib/sweepGeometry";
+import { railBox } from "../lib/toolRail";
 import { latLon, smallScreen } from "../stores";
 
 export let layerManager: LayerManager;
@@ -63,14 +66,14 @@ function where(reader: number[] | null, at: { lat: number; lon: number } | null,
    and again whenever the reader asks. */
 function fit(): void {
   const map = layerManager.getCurrentMap();
-  if (!map || !places.length) return;
-  // Clear of the top line and the tray, and of this card where it stands beside the map.
-  const padding = $smallScreen ? [130, 70, 200, 40] : [90, 80, 200, (card?.getBoundingClientRect().right ?? 310) + 40];
+  const size = map?.getSize();
+  if (!map || !size || !places.length) return;
+  const padding = teamPadding([size[0], size[1]], card?.getBoundingClientRect() ?? null, railBox(), $smallScreen);
   map.getView().fit(boundingExtent(places.map((place) => fromLonLat(place))), { padding, maxZoom: 12, duration: 400 });
 }
 
 let fitted: string | null = null;
-$: if (places.length && $chaseWatched?.source === "link" && fitted !== $chaseWatched.team) {
+$: if (card && places.length && $chaseWatched?.source === "link" && fitted !== $chaseWatched.team) {
   fitted = $chaseWatched.team;
   fit();
 }
