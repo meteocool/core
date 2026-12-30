@@ -11,6 +11,8 @@
    * `valueFormat`'s, which are spread evenly across it.
    */
   export let ticks: { at: number; html: string }[] | null = null;
+  /** How much of the strip, from its left end, is colours the map leaves out just now: greyed. 0 to 1. */
+  export let leftOut = 0;
   /** What hovering the strip says. */
   export let hint = "";
   /** What clicking the strip does, if anything: it is a button then, named by `toggleLabel`. */
@@ -44,7 +46,10 @@
   $: colors = colorMap(palette)
     .map((c) => `#${c[1]}`);
 
-  $: backgroundImage = `linear-gradient(to right, ${colors.join(",")})`;
+  $: cover = leftOut > 0
+    ? `linear-gradient(to right, var(--mc-scale-off) ${leftOut * 100}%, transparent ${leftOut * 100}%), `
+    : "";
+  $: backgroundImage = `${cover}linear-gradient(to right, ${colors.join(",")})`;
   const backgroundUrl = `url(${mapBg})`;
 </script>
 
@@ -101,6 +106,7 @@
   .scale.toggle:focus-visible { outline: 2px solid var(--mc-accent); outline-offset: 2px; border-radius: 4px; }
 
   .scale-line {
+    --mc-scale-off: rgba(140, 142, 150, 0.92);
     width: 100%;
     height: 10px;
     margin-top: 2px;

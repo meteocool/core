@@ -680,7 +680,8 @@
       "offset_minutes": "{sign}{minutes}p",
       "offset_hours": "{sign}{hours}ó",
       "offset_hours_minutes": "{sign}{hours}ó{minutes}p",
-      "timeline": "A radar idővonala"
+      "timeline": "A radar idővonala",
+      "speed": "Lejátszási sebesség: {speed}×"
     },
     "clouds": {
       "pick": "Mi szerint színeződjenek a felhők",
@@ -1455,6 +1456,8 @@
       "limits_text": "Az elmúlt két órát lejátszhatod, de előrejelzés nincs. Egy vonal legfeljebb {max} km hosszú lehet. A keresztmetszetek egy napra nyúlnak vissza, és az Egyesült Államokban nem érhetők el."
     },
     "placing": {
+      "start": "Koppints oda, ahol a keresztmetszet kezdődjön",
+      "start_sub": "Ez a koppintás az A, a következő a B",
       "title": "Koppints oda, ahol a keresztmetszet véget érjen",
       "sub": "Az A pont megvan; a következő koppintás a B",
       "too_far": "Túl messze van A-tól",
@@ -1528,6 +1531,26 @@
       "age_how": "Egy kép elkészítése és rajta a felhők kimérése időbe telik, ezért a térkép mindig néhány perccel le van maradva. A korát a jelmagyarázat mellett látod."
     },
     "sources": "Források"
+  },
+  "tools": {
+    "title": "Radareszközök",
+    "radar": "Egyetlen radar",
+    "radar_sub": "A legközelebbi radar saját mérései: minden szög, szél és forgás",
+    "radar_none": "A közelben most egyik radarnak sincs megnyitható mérése.",
+    "lightning_go": "Ugrás a legközelebbi villámokhoz",
+    "lightning_none": "Most nincs a közelben",
+    "motion_sub": "Nyilak mutatják, merre tart az eső",
+    "measure": "Mérés",
+    "measure_sub": "Két pont távolsága és iránya",
+    "measure_from": "Koppints az első pontra",
+    "measure_to": "Koppints a második pontra",
+    "inspect": "Értékek leolvasása",
+    "inspect_sub": "A radar értéke a mutató alatt, érintőképernyőn a térkép közepén",
+    "floor": "Megjelenítés ettől",
+    "floor_all": "Mind",
+    "floor_sub": "Elrejti a gyengébb echókat. Az általuk jelzett eső attól még esik.",
+    "floor_off": "Echótetőkhöz, VIL-hez és egyetlen radarhoz nem",
+    "strength": "A radar fedettsége"
   },
   "places": {
     "open": "Hely keresése",

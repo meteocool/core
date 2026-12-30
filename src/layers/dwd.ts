@@ -42,6 +42,8 @@ export interface TileFrame {
 let palette = "classic";
 /** Grey in this ink under an open radar's sweep (`setDwdCmap`), else null. */
 let ink: Ink | null = null;
+/** The weakest echo drawn, in dBZ (`setDwdCmap`), or null for all of it. */
+let floor: number | null = null;
 
 // Zoom 9 for the observed frame, HX at 250 m; a forecast step is WN at 1 km
 // and stops at 8, and answers 9 out of its own 8 (lib/tileIndex.ts). The
@@ -94,6 +96,7 @@ export function dwdLayerAt(map: OlMap, url: string): [RadarDrawing, ValueTileSou
     encoding: RVP6_ENCODING,
     palette,
     ink,
+    floor,
     order: 80,
     opacity: NOWCAST_OPACITY,
     extent: dwdRadarExtent,
@@ -108,13 +111,14 @@ export function releaseDwdLayer(layer: RadarDrawing): void {
   layer.destroy();
 }
 
-/** Draw DWD in a palette from now on; in grey with an ink, under an open radar's sweep. */
-export function setDwdCmap(colorMapString: string, inkNow: Ink | null = null) {
+/** Draw DWD in a palette from now on; in grey with an ink, under an open radar's sweep; from a floor up with one. */
+export function setDwdCmap(colorMapString: string, inkNow: Ink | null = null, floorNow: number | null = null) {
   palette = colorMapString;
   ink = inkNow;
+  floor = floorNow;
   for (const layer of valueLayers) {
     if (layer.disposed) valueLayers.delete(layer);
-    else layer.setLook(RVP6_ENCODING, palette, ink);
+    else layer.setLook({ encoding: RVP6_ENCODING, palette, ink, floor });
   }
 }
 

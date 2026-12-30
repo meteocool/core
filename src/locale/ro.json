@@ -680,7 +680,8 @@
       "offset_minutes": "{sign}{minutes}m",
       "offset_hours": "{sign}{hours}h",
       "offset_hours_minutes": "{sign}{hours}h{minutes}m",
-      "timeline": "Cronologie radar"
+      "timeline": "Cronologie radar",
+      "speed": "Viteza de redare: {speed}×"
     },
     "clouds": {
       "pick": "După ce sunt colorați norii",
@@ -1455,6 +1456,8 @@
       "limits_text": "Poți reda ultimele două ore, dar nu există prognoză. O linie poate avea cel mult {max} km. Secțiunile verticale merg o zi în urmă și nu sunt disponibile în SUA."
     },
     "placing": {
+      "start": "Atinge unde să înceapă secțiunea verticală",
+      "start_sub": "Această atingere îl pune pe A, următoarea pe B",
       "title": "Atinge unde să se termine secțiunea verticală",
       "sub": "A este pus; următoarea atingere îl pune pe B",
       "too_far": "Prea departe de A",
@@ -1528,6 +1531,26 @@
       "age_how": "Fotografierea și măsurarea norilor durează, așa că harta este mereu cu câteva minute în urmă. Cât de veche este scrie lângă legendă."
     },
     "sources": "Surse"
+  },
+  "tools": {
+    "title": "Instrumente radar",
+    "radar": "Un singur radar",
+    "radar_sub": "Scanările celui mai apropiat radar: toate înclinările, vântul și rotația",
+    "radar_none": "Niciun radar din apropiere nu are acum scanări de deschis.",
+    "lightning_go": "Mergi la cele mai apropiate fulgere",
+    "lightning_none": "Niciunul în apropiere acum",
+    "motion_sub": "Săgeți care arată încotro merge ploaia",
+    "measure": "Măsoară",
+    "measure_sub": "Distanța și direcția dintre două puncte",
+    "measure_from": "Atinge primul punct",
+    "measure_to": "Atinge al doilea punct",
+    "inspect": "Citește valori",
+    "inspect_sub": "Valoarea radarului sub cursor sau, pe un ecran tactil, în centrul hărții",
+    "floor": "Arată de la",
+    "floor_all": "Tot",
+    "floor_sub": "Ascunde ecourile mai slabe. Ploaia pe care o indică tot cade.",
+    "floor_off": "Nu pentru vârfurile ecourilor, VIL sau un singur radar",
+    "strength": "Opacitatea radarului"
   },
   "places": {
     "open": "Caută un loc",

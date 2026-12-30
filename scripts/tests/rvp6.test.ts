@@ -168,3 +168,20 @@ test("the frame layer's table colours every byte as the tile layers' style does"
   assert.equal(unknown.length, RVP6_ENTRIES);
   assert.ok(unknown.every(([, , , a]) => a === 0), "an encoding this client cannot read draws nothing");
 });
+
+test("with a floor only the echo from it up is drawn, in its own colours", () => {
+  const whole = valueTable("rvp6-u8", "classic");
+  const cut = valueTable("rvp6-u8", "classic", null, 35);
+  // 35 dBZ is byte 135.
+  assert.ok(cut.slice(0, 135).every(([, , , a]) => a === 0));
+  assert.deepEqual(cut.slice(135), whole.slice(135));
+  assert.ok(whole[134][3] > 0, "the palette's own table is left as it was");
+  assert.deepEqual(valueStyle("rvp6-u8", "classic", null, 35), rvp6Style("classic", null, 35));
+});
+
+test("a floor is in dBZ, so an echo top and VIL have none", () => {
+  for (const encoding of ["height-250m-u8", "vil-0.5kg-u8"] as const) {
+    assert.deepEqual(valueTable(encoding, "classic", null, 45), columnTable(encoding));
+    assert.deepEqual(valueStyle(encoding, "classic", null, 45), columnStyle(encoding));
+  }
+});

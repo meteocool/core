@@ -19,7 +19,7 @@ import {
   latLon,
   bottomToolbarMode, precacheForecast,
   dryAtUser, inspectLatLon, mapExtent4326, modelCompareAt, radarStale, onForecastStep,
-  frameRequest, playbackRunning, browsingFrames, live, openStripCount, openHintCount, playbackFromStart, sectionLead,
+  frameRequest, playbackRunning, playbackSpeed, browsingFrames, live, openStripCount, openHintCount, playbackFromStart, sectionLead,
   nowcastCoverage, framesPreloaded, networkStatus, siteMode, siteSweepView, stationLayerVisible, stationsOffered, stationSteps,
   drawnEncoding, archiveWindow, archivePickerOpen, stalledNetworks, unitedStatesServed,
 } from "../stores";
@@ -35,6 +35,7 @@ import SiteSweepTray from "./SiteSweepTray.svelte";
 import StationToggle from "./StationToggle.svelte";
 import StationPicker from "./StationPicker.svelte";
 import { fadeEdges } from "../lib/fadeEdges";
+import { nextSpeed, railFits } from "../lib/toolRail";
 import VelocityScaleLine from "./scales/VelocityScaleLine.svelte";
 import SweepScaleLine from "./scales/SweepScaleLine.svelte";
 import ColumnScaleLine from "./scales/ColumnScaleLine.svelte";
@@ -126,8 +127,17 @@ $: columnEncoding = !$siteMode && isColumnEncoding($drawnEncoding) ? $drawnEncod
 /** On a slow or data-saving connection, how many frames ahead of playback are preloaded: about a second and a half of the loop. */
 const PRELOAD_AHEAD_SLOW = 3;
 
-/** How long each frame of playback is on screen. */
+/** How long each frame of playback is on screen, at its usual speed. */
 const FRAME_MS = 450;
+
+/* A wide screen has room beside Play for how fast it plays (lib/toolRail.ts,
+   with the radar's other tools); without the button it is the usual speed. */
+let innerWidth = window.innerWidth;
+let innerHeight = window.innerHeight;
+$: speedOffered = railFits(innerWidth, innerHeight, dd.isApp());
+$: if (!speedOffered) playbackSpeed.set(1);
+$: frameMs = FRAME_MS / $playbackSpeed;
+$: speedName = $_("chrome.playback.speed", { values: { speed: $playbackSpeed.toLocaleString($locale ?? "en") } });
 
 /** Manual subscriptions, so they are handed to onDestroy at the bottom. */
 const subscriptions: (() => void)[] = [];
@@ -813,7 +823,7 @@ const fsm = new StateMachine({
         if (grid) cap.prepareSteps(playOrder(target, (step) => stepAfter(step, grid), UPLOAD_AHEAD + 1).slice(1));
         // Always round again: a loop that stops at the end only ever asked
         // for another press of play.
-        playTimeout = window.setTimeout(playTick, from === 0 ? 800 : FRAME_MS);
+        playTimeout = window.setTimeout(playTick, from === 0 ? 800 : frameMs);
       };
       /**
        * Move on to `target` once its tiles for the map in view are decoded,
@@ -1189,7 +1199,7 @@ function released() {
   if (!resumeOnRelease) return;
   resumeOnRelease = false;
   // Let go on now or after it with no forecast on screen: nothing to play from there.
-  if (fsm.state === "manualScrolling" && playable) fsm.pressPlay(FRAME_MS);
+  if (fsm.state === "manualScrolling" && playable) fsm.pressPlay(frameMs);
 }
 
 /** The needle has reached another step. */
@@ -1440,6 +1450,11 @@ onDestroy(() => {
   }
   .controlButton.play :global(svg) { margin-left: 2px; }
   .controlButton.play.playing :global(svg) { margin-left: 0; }
+  .controlButton.speed {
+    font: 700 12px/1 var(--mc-font);
+    font-variant-numeric: tabular-nums;
+  }
+  .controlButton.speed.changed { background: var(--mc-accent-tint); color: var(--mc-accent); }
   /* Letting a tapped point go: smaller than the transport, like a close disc. */
   .controlButton.clear {
     margin-left: auto;
@@ -1572,6 +1587,8 @@ onDestroy(() => {
     }
   }
 </style>
+
+<svelte:window bind:innerWidth bind:innerHeight />
 
 <LiveIndicator {cap} />
 
@@ -1706,6 +1723,12 @@ onDestroy(() => {
           title={$_("chrome.playback.play")} aria-label={$_("chrome.playback.play")}>
           <Icon icon={playPauseButton} />
         </button>
+        {#if speedOffered}
+          <button type="button" class="controlButton speed" class:changed={$playbackSpeed !== 1}
+            on:click={() => playbackSpeed.update(nextSpeed)} title={speedName} aria-label={speedName}>
+            {$playbackSpeed.toLocaleString($locale ?? "en")}×
+          </button>
+        {/if}
         <div class="legend">
           {#if $siteMode && ["rhohv", "zdr", "shear", "divergence"].includes($siteMode.quantity)}
             <SweepScaleLine quantity={$siteMode.quantity} />

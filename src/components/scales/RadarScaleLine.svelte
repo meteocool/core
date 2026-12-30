@@ -6,7 +6,7 @@
   import legendHail from "../../assets/legend_hail.svg";
   import legendThunderstorm from "../../assets/legend_thunderstorm.svg";
   import { onDestroy } from "svelte";
-  import { radarColormap, unit } from "../../stores";
+  import { echoFloor, radarColormap, unit } from "../../stores";
   import { dbzTicks, getPalette, paletteFrom, rvp6ToDbz } from "../../lib/cmap_utils";
 
   let unique = {};
@@ -44,6 +44,8 @@
     }))
     : null;
   $: range = palette.split(";").map((entry) => rvp6ToDbz(Number(entry.split(":")[0])));
+  /* What the tool rail's "Show from" leaves out of the map. */
+  $: leftOut = $echoFloor === null ? 0 : ($echoFloor - range[0]) / (range[range.length - 1] - range[0]);
   $: toggleLabel = $_($unit === "dbz" ? "chrome.scales.show_pictograms" : "chrome.scales.show_dbz");
   $: hint = `${$_("chrome.scales.colormap", {
     values: { name: $radarColormap.charAt(0).toUpperCase() + $radarColormap.slice(1), min: range[0], max: range[range.length - 1] },
@@ -87,5 +89,5 @@
 {#key unique}
         <!-- No caption: the product picker above it in the player says what the
              colours are a picture of. -->
-        <ScaleLine valueFormat={valueFormatter} {palette} {ticks} {hint} {toggleLabel} onToggle={toggle} />
+        <ScaleLine valueFormat={valueFormatter} {palette} {ticks} {leftOut} {hint} {toggleLabel} onToggle={toggle} />
 {/key}

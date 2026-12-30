@@ -1,20 +1,23 @@
 import { get } from "svelte/store";
-import DragPan from "ol/interaction/DragPan";
-import { fromLonLat, toLonLat } from "ol/proj";
+import { fromLonLat } from "ol/proj";
 import { boundingExtent } from "ol/extent";
 import type { Map as OlMap } from "ol";
 import {
-  NO_SECTION, archiveWindow, capLatestObservation, capTimeIndicator, playbackRunning, sectionLead, sectionLine, sectionPlacing,
-  sectionSync, sectionTooFar, sectionView, smallScreen,
+  NO_SECTION, archiveWindow, capLatestObservation, capTimeIndicator, playbackRunning, sectionAiming, sectionLead, sectionLine,
+  sectionPlacing, sectionSync, sectionTooFar, sectionView, smallScreen,
 } from "../stores";
-import type { SectionEnds } from "../stores";
 import { dataUrl } from "../urls";
+import { networkAt } from "../layers/networkAt";
 import { windowStep } from "./archive";
+import { dragEnds } from "./handleDrag";
 import {
-  decodeSection, openingStep, reachRing, reachTowards, sectionFits, sectionQuery, sectionSteps, withinReach,
+  decodeSection, lineThrough, openingStep, reachRing, reachTowards, sectionFits, sectionQuery, sectionSteps, withinReach,
 } from "./section";
 import type { Section } from "./section";
 import SectionReel, { StepBusy, StepGone } from "./sectionReel";
+import { headingOf, positionOf } from "./stormSelection";
+import type { StormSelection } from "./stormSelection";
+import { railBox } from "./toolRail";
 import { timedFetch } from "./timedFetch";
 import { haptic } from "./haptics";
 import { HANDLE_HIT_PX, type SectionLine } from "../layers/sectionLine";
@@ -24,10 +27,12 @@ import { HANDLE_HIT_PX, type SectionLine } from "../layers/sectionLine";
  * it, and the sections fetched for it, which the panel plays.
  *
  * What it decides is in `section.ts`, pure; this is the plumbing between the
- * point menu (which places the first end), the map's tap (the second), the
- * handles and the panel. Its state is the stores: `sectionLine`
- * the line, `sectionPlacing` a first end waiting for its second, and
- * `sectionView` what the panel shows.
+ * point menu (which places the first end), the tool rail (which leaves both
+ * ends to taps, or draws the line through the selected storm), the map's
+ * tap, the handles and the panel. Its state is the stores: `sectionLine`
+ * the line, `sectionAiming` that the next tap is the first end,
+ * `sectionPlacing` a first end waiting for its second, and `sectionView`
+ * what the panel shows.
  *
  * ## Why the section is fetched, not built here
  *
@@ -80,10 +85,10 @@ const SETTLE_MS = 150;
 /** How far east of a placed first end the warming line reaches, in kilometres: past the shortest line the server answers. */
 const WARM_KM = 1.5;
 
-/** The manager the page made, for the point menu to start a line through (`startSectionAt`). */
+/** The manager the page made, for the point menu and the tool rail to start a line through. */
 let current: SectionManager | null = null;
 
-/** Make `manager` the one the point menu starts lines through. */
+/** Make `manager` the one the point menu and the tool rail start lines through. */
 export function sectionsThrough(manager: SectionManager): void {
   current = manager;
 }
@@ -93,9 +98,20 @@ export function startSectionAt(lat: number, lon: number): void {
   current?.startAt(lon, lat);
 }
 
+/** The tool rail's choice: a cross-section through this storm, or with none along a line the reader taps out. */
+export function startSection(storm: StormSelection | null): void {
+  const centre = storm && positionOf(storm);
+  if (centre) current?.through(centre, headingOf(storm));
+  else current?.aim();
+}
+
+/** The tool rail's cross-section pressed again: the line, or the start of one, put away. */
+export function closeSection(): void {
+  current?.close();
+}
+
 export default class SectionManager {
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private dragging: "from" | "to" | null = null;
   /** The flat map the handles were attached to, for `keepInSight`. */
   private map: OlMap | null = null;
   private readonly reel = new SectionReel<Section>(
@@ -156,9 +172,37 @@ export default class SectionManager {
     return get(sectionPlacing) !== null;
   }
 
+  /** Whether the next tap on the map starts a line. */
+  get aiming(): boolean {
+    return get(sectionAiming);
+  }
+
+  /** The next tap starts a line, wherever it is. */
+  aim(): void {
+    this.close();
+    sectionAiming.set(true);
+  }
+
+  /** A line through a storm, along the way it is going. */
+  through(centre: [number, number], headingDeg: number | null): void {
+    this.close();
+    sectionLine.set(lineThrough(centre, headingDeg));
+  }
+
+  /** A tap on the map while aiming: the first end, except over the United States, whose radars no section reads. */
+  aimedAt(lon: number, lat: number): void {
+    if (networkAt(lat, lon) === "us") {
+      haptic("bump");
+      return;
+    }
+    haptic("tick");
+    this.startAt(lon, lat);
+  }
+
   /** The point menu's choice: the line starts here, and the next tap ends it. */
   startAt(lon: number, lat: number): void {
     this.reel.clear();
+    sectionAiming.set(false);
     sectionLine.set(null);
     sectionPlacing.set([lon, lat]);
     // The radars around the first end read now, so the line's near half is
@@ -196,6 +240,7 @@ export default class SectionManager {
   close(): void {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
+    sectionAiming.set(false);
     sectionPlacing.set(null);
     sectionLine.set(null);
     this.line.set(null, null);
@@ -276,56 +321,29 @@ export default class SectionManager {
    */
   attach(map: OlMap): () => void {
     this.map = map;
-    const viewport = map.getViewport();
-    const pan = map.getInteractions().getArray().find((candidate) => candidate instanceof DragPan) as DragPan | undefined;
-
-    const onDown = (event: PointerEvent) => {
-      if (event.button > 0 || !event.isPrimary || !get(sectionLine)) return;
-      const handle = this.line.handleAt(map, map.getEventPixel(event) as [number, number]);
-      if (!handle) return;
-      this.dragging = handle;
-      pan?.setActive(false);
-      viewport.setPointerCapture?.(event.pointerId);
-      haptic("tick");
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    const onMove = (event: PointerEvent) => {
-      if (!this.dragging) return;
-      const [lon, lat] = toLonLat(map.getEventCoordinate(event));
-      const ends = get(sectionLine);
-      if (!ends) return;
-      const other = this.dragging === "from" ? ends.to : ends.from;
-      const held = !withinReach(other, [lon, lat]);
-      if (held && !this.ring) {
-        this.ring = reachRing(other);
-        haptic("detent");
-      } else if (!held) this.ring = null;
-      this.line.setReach(this.ring, held);
-      sectionLine.set({ ...ends, [this.dragging]: reachTowards(other, [lon, lat]) } as SectionEnds);
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    const onUp = (event: PointerEvent) => {
-      if (!this.dragging) return;
-      this.dragging = null;
-      this.ring = null;
-      this.line.setReach(null, false);
-      pan?.setActive(true);
-      viewport.releasePointerCapture?.(event.pointerId);
-      event.stopPropagation();
-    };
-
-    viewport.addEventListener("pointerdown", onDown, true);
-    viewport.addEventListener("pointermove", onMove, true);
-    viewport.addEventListener("pointerup", onUp, true);
-    viewport.addEventListener("pointercancel", onUp, true);
+    const detach = dragEnds(map, {
+      endAt: (pixel) => (get(sectionLine) ? this.line.handleAt(map, pixel) : null),
+      take: () => haptic("tick"),
+      move: (end, to) => {
+        const ends = get(sectionLine);
+        if (!ends) return;
+        const other = end === "from" ? ends.to : ends.from;
+        const held = !withinReach(other, to);
+        if (held && !this.ring) {
+          this.ring = reachRing(other);
+          haptic("detent");
+        } else if (!held) this.ring = null;
+        this.line.setReach(this.ring, held);
+        sectionLine.set({ ...ends, [end]: reachTowards(other, to) });
+      },
+      drop: () => {
+        this.ring = null;
+        this.line.setReach(null, false);
+      },
+    });
     return () => {
       if (this.map === map) this.map = null;
-      viewport.removeEventListener("pointerdown", onDown, true);
-      viewport.removeEventListener("pointermove", onMove, true);
-      viewport.removeEventListener("pointerup", onUp, true);
-      viewport.removeEventListener("pointercancel", onUp, true);
+      detach();
     };
   }
 
@@ -351,9 +369,11 @@ export default class SectionManager {
     });
     if (!covered) return;
     const view = map.getView();
+    // Beside the tool rail, too, where there is one.
+    const left = margin + Math.max(0, (railBox()?.right ?? box.left) - box.left);
     const padding = below
-      ? [TOP_CLEAR_PX, SIDE_CLEAR_PX, Math.max(margin, box.bottom - covering.top + margin), margin]
-      : [TOP_CLEAR_PX, Math.max(SIDE_CLEAR_PX, box.right - covering.left + margin), margin, margin];
+      ? [TOP_CLEAR_PX, SIDE_CLEAR_PX, Math.max(margin, box.bottom - covering.top + margin), left]
+      : [TOP_CLEAR_PX, Math.max(SIDE_CLEAR_PX, box.right - covering.left + margin), margin, left];
     view.fit(boundingExtent([fromLonLat(ends.from), fromLonLat(ends.to)]), {
       padding, maxZoom: view.getZoom(), duration: 300,
     });

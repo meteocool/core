@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  SECTION_MAX_M, SECTION_PAST_S, axisTicks, decodeSection, distanceM, endLabel, lengthKm, openingStep, paintSection, reachRing,
-  reachTowards, sectionFits, sectionKept, sectionQuery, sectionSteps, tickSpacingKm, windowHasSections, withinReach,
+  SECTION_MAX_M, SECTION_PAST_S, STORM_HALF_M, axisTicks, decodeSection, distanceM, endLabel, lengthKm, lineThrough, openingStep,
+  paintSection, reachRing, reachTowards, sectionFits, sectionKept, sectionQuery, sectionSteps, tickSpacingKm, windowHasSections,
+  withinReach,
 } from "../../src/lib/section.ts";
 import type { SectionHeader } from "../../src/lib/section.ts";
 import type { Rgba } from "../../src/colormaps.ts";
@@ -200,4 +201,24 @@ test("a line too short or too long has no section", () => {
 test("an end is named by its place and letter, or by the letter alone", () => {
   assert.equal(endLabel("Kassel", "A"), "Kassel (A)");
   assert.equal(endLabel(null, "B"), "B");
+});
+
+test("a line through a storm has the storm at its middle, A behind it and B ahead", () => {
+  const storm: [number, number] = [11, 48];
+  const { from, to } = lineThrough(storm, 0);
+  assert.ok(from[1] < storm[1] && to[1] > storm[1], "a storm going north has A to its south");
+  assert.ok(Math.abs(from[0] - storm[0]) < 1e-9 && Math.abs(to[0] - storm[0]) < 1e-9);
+  for (const heading of [0, 45, 135, 250]) {
+    const line = lineThrough(storm, heading);
+    for (const end of [line.from, line.to]) {
+      assert.ok(Math.abs(distanceM(storm, end) - STORM_HALF_M) < 0.01 * STORM_HALF_M, `${heading}°`);
+    }
+    assert.ok(sectionFits(line.from, line.to));
+  }
+});
+
+test("a storm whose heading is not known is cut from west to east", () => {
+  const { from, to } = lineThrough([11, 48], null);
+  assert.ok(from[0] < 11 && to[0] > 11);
+  assert.ok(Math.abs(from[1] - 48) < 1e-9 && Math.abs(to[1] - 48) < 1e-9);
 });

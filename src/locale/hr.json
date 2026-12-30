@@ -680,7 +680,8 @@
       "offset_minutes": "{sign}{minutes}min",
       "offset_hours": "{sign}{hours}h",
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
-      "timeline": "Radarska vremenska crta"
+      "timeline": "Radarska vremenska crta",
+      "speed": "Brzina reprodukcije: {speed}×"
     },
     "clouds": {
       "pick": "Po čemu su oblaci obojeni",
@@ -1455,6 +1456,8 @@
       "limits_text": "Možete reproducirati posljednja dva sata, ali prognoze nema. Linija može biti duga do {max} km. Presjeci sežu jedan dan unatrag i nisu dostupni u SAD-u."
     },
     "placing": {
+      "start": "Dodirnite gdje presjek treba početi",
+      "start_sub": "Ovaj dodir postavlja A, sljedeći postavlja B",
       "title": "Dodirnite gdje presjek treba završiti",
       "sub": "A je postavljen; sljedeći dodir postavlja B",
       "too_far": "Predaleko od A",
@@ -1528,6 +1531,26 @@
       "age_how": "Snimanje i mjerenje oblaka na snimci traje neko vrijeme, pa karta uvijek kasni nekoliko minuta. Koliko je stara, piše pokraj legende."
     },
     "sources": "Izvori"
+  },
+  "tools": {
+    "title": "Radarski alati",
+    "radar": "Pojedinačni radar",
+    "radar_sub": "Vlastiti skenovi najbližeg radara: sve elevacije, vjetar i rotacija",
+    "radar_none": "Nijedan radar u blizini trenutačno nema skenove za otvaranje.",
+    "lightning_go": "Idi na najbliže munje",
+    "lightning_none": "Trenutačno nijedna u blizini",
+    "motion_sub": "Strelice pokazuju kamo se oborina kreće",
+    "measure": "Mjerenje",
+    "measure_sub": "Udaljenost i smjer između dviju točaka",
+    "measure_from": "Dodirnite prvu točku",
+    "measure_to": "Dodirnite drugu točku",
+    "inspect": "Očitaj vrijednosti",
+    "inspect_sub": "Vrijednost radara ispod pokazivača ili, na dodirnom zaslonu, u sredini karte",
+    "floor": "Prikaži od",
+    "floor_all": "Sve",
+    "floor_sub": "Skriva slabije odjeke. Oborina iza njih i dalje pada.",
+    "floor_off": "Ne za vrhove odjeka, VIL ni pojedinačni radar",
+    "strength": "Neprozirnost radara"
   },
   "places": {
     "open": "Traži mjesto",

@@ -680,7 +680,8 @@
       "offset_minutes": "{sign}{minutes}min",
       "offset_hours": "{sign}{hours}h",
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
-      "timeline": "Radartijdlijn"
+      "timeline": "Radartijdlijn",
+      "speed": "Afspeelsnelheid: {speed}×"
     },
     "clouds": {
       "pick": "Waarop de wolken zijn ingekleurd",
@@ -1455,6 +1456,8 @@
       "limits_text": "Je kunt de afgelopen twee uur afspelen, maar er is geen verwachting. Een lijn kan tot {max} km lang zijn. Dwarsdoorsneden gaan één dag terug en zijn niet beschikbaar in de VS."
     },
     "placing": {
+      "start": "Tik waar de doorsnede moet beginnen",
+      "start_sub": "Deze tik zet A, de volgende zet B",
       "title": "Tik waar de doorsnede moet eindigen",
       "sub": "A staat; de volgende tik zet B",
       "too_far": "Te ver van A",
@@ -1528,6 +1531,26 @@
       "age_how": "Een beeld maken en de wolken erin meten kost tijd, dus de kaart loopt altijd enkele minuten achter. Hoe oud ze is, staat naast de legenda."
     },
     "sources": "Bronnen"
+  },
+  "tools": {
+    "title": "Radartools",
+    "radar": "Eén radar",
+    "radar_sub": "De eigen scans van de dichtstbijzijnde radar: elke hoek, wind en rotatie",
+    "radar_none": "Geen radar in de buurt heeft nu scans om te openen.",
+    "lightning_go": "Naar de dichtstbijzijnde bliksem",
+    "lightning_none": "Nu geen in de buurt",
+    "motion_sub": "Pijlen laten zien waar de neerslag heen gaat",
+    "measure": "Meten",
+    "measure_sub": "Afstand en richting tussen twee punten",
+    "measure_from": "Tik op het eerste punt",
+    "measure_to": "Tik op het tweede punt",
+    "inspect": "Waarden aflezen",
+    "inspect_sub": "De radarwaarde onder de aanwijzer, of op een aanraakscherm in het midden van de kaart",
+    "floor": "Tonen vanaf",
+    "floor_all": "Alles",
+    "floor_sub": "Verbergt zwakkere echo’s. De neerslag erachter valt nog steeds.",
+    "floor_off": "Niet voor echotoppen, VIL of een enkele radar",
+    "strength": "Dekking van de radar"
   },
   "places": {
     "open": "Plaats zoeken",

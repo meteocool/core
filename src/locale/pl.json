@@ -680,7 +680,8 @@
       "offset_minutes": "{sign}{minutes}min",
       "offset_hours": "{sign}{hours}h",
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
-      "timeline": "Oś czasu radaru"
+      "timeline": "Oś czasu radaru",
+      "speed": "Szybkość odtwarzania: {speed}×"
     },
     "clouds": {
       "pick": "Według czego pokolorowano chmury",
@@ -1455,6 +1456,8 @@
       "limits_text": "Możesz odtworzyć ostatnie dwie godziny, ale nie ma prognozy. Linia może mieć do {max} km. Przekroje sięgają jednego dnia wstecz i nie są dostępne w USA."
     },
     "placing": {
+      "start": "Stuknij, gdzie przekrój ma się zaczynać",
+      "start_sub": "To stuknięcie ustawi A, następne ustawi B",
       "title": "Stuknij, gdzie przekrój ma się kończyć",
       "sub": "A ustawione; następne stuknięcie ustawi B",
       "too_far": "Za daleko od A",
@@ -1528,6 +1531,26 @@
       "age_how": "Zrobienie zdjęcia i zmierzenie na nim chmur trochę trwa, dlatego mapa jest zawsze o kilka minut opóźniona. Jej wiek jest podany obok legendy."
     },
     "sources": "Źródła"
+  },
+  "tools": {
+    "title": "Narzędzia radarowe",
+    "radar": "Pojedynczy radar",
+    "radar_sub": "Skany najbliższego radaru: wszystkie elewacje, wiatr i rotacja",
+    "radar_none": "Żaden radar w pobliżu nie ma teraz skanów do otwarcia.",
+    "lightning_go": "Przejdź do najbliższych wyładowań",
+    "lightning_none": "Teraz brak w pobliżu",
+    "motion_sub": "Strzałki pokazują, dokąd zmierzają opady",
+    "measure": "Zmierz",
+    "measure_sub": "Odległość i kierunek między dwoma punktami",
+    "measure_from": "Stuknij pierwszy punkt",
+    "measure_to": "Stuknij drugi punkt",
+    "inspect": "Odczytaj wartości",
+    "inspect_sub": "Wartość radaru pod wskaźnikiem, a na ekranie dotykowym na środku mapy",
+    "floor": "Pokaż od",
+    "floor_all": "Wszystko",
+    "floor_sub": "Ukrywa słabsze echa. Opady, które je dają, nadal padają.",
+    "floor_off": "Nie dla wierzchołków echa, VIL ani pojedynczego radaru",
+    "strength": "Krycie radaru"
   },
   "places": {
     "open": "Szukaj miejsca",

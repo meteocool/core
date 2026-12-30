@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   CAPPI_HEIGHTS_KM, CAPPI_PRODUCTS, DEFAULT_CAPPI_HEIGHT, DEFAULT_PRODUCT, FALLBACK_BEHIND_S, OBSERVED_PRODUCTS,
-  PRODUCT_GROUPS, WHOLE_PRODUCTS, ageMinutes, ageSpan, aroundFrame, cappiAt, drawnProduct, givesUpChoice, fallsBehind,
-  heightOf, isWholeProduct, scanRange, parseObservedProduct, stepFrame, timeseriesProducts,
+  PRODUCT_GROUPS, WHOLE_PRODUCTS, ageMinutes, ageSpan, ageText, aroundFrame, cappiAt, drawnProduct, echoTopOf,
+  givesUpChoice, fallsBehind, heightOf, isWholeProduct, scanRange, parseObservedProduct, stepFrame, timeseriesProducts,
   unitedStatesDraws, unitedStatesTimeseriesProducts,
 } from "../../src/lib/observedProduct.ts";
 import type { AlternativeProduct, ColumnProduct, NewestScans } from "../../src/lib/observedProduct.ts";
@@ -263,4 +263,23 @@ test("the timeseries is asked for the United States' column product beside Europ
   assert.deepEqual(unitedStatesTimeseriesProducts("dmax"), ["us_colmax"]);
   assert.deepEqual(unitedStatesTimeseriesProducts("vil"), ["us_vil"]);
   assert.deepEqual(unitedStatesTimeseriesProducts("echotop50"), []);
+});
+
+test("an age is one number, a span where the countries differ, or says there is none", () => {
+  const words: Record<string, string> = {
+    "chrome.radar_product.age": "{minutes} min ago",
+    "chrome.radar_product.age_span": "{from}–{to} min ago",
+    "chrome.radar_product.unavailable": "unavailable",
+  };
+  const t = (key: string, options?: { values: Record<string, number> }) =>
+    words[key].replace(/\{(\w+)\}/g, (_match, name: string) => String(options?.values[name]));
+  assert.equal(ageText([1_000, 1_000], 1_200, t), "3\u00a0min ago");
+  assert.equal(ageText([1_000, 700], 1_200, t), "3–\u20608\u00a0min ago");
+  assert.equal(ageText(null, 1_200, t), "unavailable");
+});
+
+test("an echo top is named by its dBZ, and nothing else has one", () => {
+  const tops = OBSERVED_PRODUCTS.filter((product) => echoTopOf(product) !== null);
+  assert.deepEqual(tops.map(echoTopOf), [18, 45, 50]);
+  assert.equal(echoTopOf("vil"), null);
 });

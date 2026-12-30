@@ -29,6 +29,11 @@ export type PlacementStyle = "long" | "short";
 /** The eight-point compass the data service speaks, in its order. */
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
 
+/** The point of it a bearing in degrees from north is nearest, for `compass_…`'s word. */
+export function compassPoint(bearing: number): typeof COMPASS[number] {
+  return COMPASS[((Math.round(bearing / 45) % 8) + 8) % 8];
+}
+
 /**
  * The cell's name, or null when it has none.
  *

@@ -680,7 +680,8 @@
       "offset_minutes": "{sign}{minutes}min",
       "offset_hours": "{sign}{hours}t",
       "offset_hours_minutes": "{sign}{hours}t{minutes}min",
-      "timeline": "Radartidslinje"
+      "timeline": "Radartidslinje",
+      "speed": "Afspilningshastighed: {speed}×"
     },
     "clouds": {
       "pick": "Hvad skyerne er farvet efter",
@@ -1455,6 +1456,8 @@
       "limits_text": "Du kan afspille de seneste to timer, men der er ingen prognose. En linje kan være op til {max} km lang. Tværsnit går én dag tilbage og findes ikke i USA."
     },
     "placing": {
+      "start": "Tryk hvor tværsnittet skal begynde",
+      "start_sub": "Dette tryk sætter A, det næste sætter B",
       "title": "Tryk hvor tværsnittet skal slutte",
       "sub": "A er sat; næste tryk sætter B",
       "too_far": "For langt fra A",
@@ -1528,6 +1531,26 @@
       "age_how": "Det tager lidt tid at tage et billede og måle skyerne på det, så kortet er altid nogle minutter bagud. Hvor gammelt det er, står ved siden af signaturforklaringen."
     },
     "sources": "Kilder"
+  },
+  "tools": {
+    "title": "Radarværktøjer",
+    "radar": "Enkelt radar",
+    "radar_sub": "Den nærmeste radars egne scan: alle vinkler, vind og rotation",
+    "radar_none": "Ingen radar i nærheden har scan at åbne lige nu.",
+    "lightning_go": "Gå til de nærmeste lyn",
+    "lightning_none": "Ingen i nærheden lige nu",
+    "motion_sub": "Pile viser, hvor nedbøren er på vej hen",
+    "measure": "Mål",
+    "measure_sub": "Afstand og retning mellem to punkter",
+    "measure_from": "Tryk på det første punkt",
+    "measure_to": "Tryk på det andet punkt",
+    "inspect": "Aflæs værdier",
+    "inspect_sub": "Radarens værdi under markøren, eller midt på kortet på en touchskærm",
+    "floor": "Vis fra",
+    "floor_all": "Alle",
+    "floor_sub": "Skjuler svagere ekkoer. Nedbøren bag dem falder stadig.",
+    "floor_off": "Ikke for ekkotoppe, VIL eller en enkelt radar",
+    "strength": "Radarens dækkevne"
   },
   "places": {
     "open": "Søg efter et sted",

@@ -167,6 +167,21 @@ export function reachRing(from: [number, number], points = 96): [number, number]
   });
 }
 
+/** How far to either side of a storm's middle a line drawn through it goes, in metres. */
+export const STORM_HALF_M = 40_000;
+
+/**
+ * The line through a storm at `centre`, along the way it is going, so A is
+ * behind it and B ahead; west to east for one whose heading is not known.
+ * Long enough for a storm and its anvil, and its ends can be moved.
+ */
+export function lineThrough(centre: [number, number], headingDeg: number | null): { from: [number, number]; to: [number, number] } {
+  const heading = (headingDeg ?? 90) * RADIANS;
+  const north = (STORM_HALF_M * Math.cos(heading)) / EQUATOR_M / RADIANS;
+  const east = (STORM_HALF_M * Math.sin(heading)) / EQUATOR_M / Math.cos(centre[1] * RADIANS) / RADIANS;
+  return { from: [centre[0] - east, centre[1] - north], to: [centre[0] + east, centre[1] + north] };
+}
+
 /** Whether the radars' sweeps for `at` are still kept, `nowMs` being now. */
 export function sectionKept(at: Date, nowMs: number): boolean {
   return at.getTime() >= nowMs - SECTION_PAST_S * 1000;

@@ -5,7 +5,7 @@ import { Fill, Style } from "ol/style";
 import snow from "../assets/snow.png";
 import { dwdValueLayer, setDwdCmap, tileSourceUrl } from "../layers/dwd";
 import type { RadarDrawing } from "../layers/radarDrawing";
-import { radarFrames } from "../layers/radarFrames";
+import { CROSSFADE_MS, radarFrames } from "../layers/radarFrames";
 import { decodedTiles, frameOnStep, heldOnScreen, loadPreview, loadStoredTile, previews, tileReady } from "../layers/valueTiles";
 import type ValueTileSource from "../layers/valueTiles";
 import type { PreviewJob, TileJob } from "../layers/valueTiles";
@@ -41,6 +41,7 @@ import {
   capTimeIndicator,
   compositeDim,
   drawnEncoding,
+  echoFloor,
   dryAtUser,
   lastFocus,
   inspectLatLon,
@@ -63,7 +64,9 @@ import {
   archiveStep,
   archiveWindow,
   playbackRunning,
+  playbackSpeed,
   radarCrossfade,
+  radarStrength,
   unitedStatesServed,
 } from "../stores";
 import type { Map } from "ol";
@@ -507,20 +510,21 @@ export default class RadarCapability extends Capability {
 
     /* Under an open radar's own sweep the composites are dimmed
        (`compositeDim`) and drawn in grey, so their colours do not mix with
-       the sweep's: black ink on a light basemap, white on a dark one. */
+       the sweep's: black ink on a light basemap, white on a dark one. The
+       tool rail's "Show from" leaves the weak echo out (`echoFloor`). */
     derived(
-      [radarColorScheme, compositeDim, mapBaseLayer],
-      ([colorScheme, dim, basemap]) => {
+      [radarColorScheme, compositeDim, mapBaseLayer, echoFloor],
+      ([colorScheme, dim, basemap, floor]) => {
         const ink: Ink | null = dim < 1 ? (isDarkBasemap(String(basemap)) ? "white" : "black") : null;
-        return [colorScheme, ink] as const;
+        return [colorScheme, ink, floor] as const;
       },
-    ).subscribe(([colorScheme, ink]) => {
+    ).subscribe(([colorScheme, ink, floor]) => {
       // Every radar layer's palette is its style (lib/rvp6.ts): restyled in
       // place, with nothing reloaded and the grid neither refetched nor
       // re-announced.
-      setDwdCmap(colorScheme, ink);
+      setDwdCmap(colorScheme, ink, floor);
       for (const network of this.networkLayers()) {
-        network.setPalette(colorScheme, ink);
+        network.setPalette(colorScheme, ink, floor);
       }
     });
 
@@ -602,9 +606,10 @@ export default class RadarCapability extends Capability {
 
     /* Each step of playback fades from the one before where the frame layer
        draws the radar (layers/radarFrames.ts), unless the reader turned it
-       off; a frame picked by hand is cut to. */
-    derived([playbackRunning, radarCrossfade], ([playing, crossfade]) => playing && crossfade)
-      .subscribe((fading) => radarFrames(map)?.setCrossfade(fading));
+       off; a frame picked by hand is cut to. As long as a frame is shown at
+       the player's speed, or a fast one would never see a fade finished. */
+    derived([playbackRunning, radarCrossfade, playbackSpeed], ([playing, crossfade, speed]) => [playing && crossfade, speed] as const)
+      .subscribe(([fading, speed]) => radarFrames(map)?.setCrossfade(fading, CROSSFADE_MS / speed));
 
     /* Site mode draws one radar's own sweep over the composites, and dims
        them so the one does not drown in the other; the networks' layers
@@ -613,6 +618,9 @@ export default class RadarCapability extends Capability {
       this.dim = value;
       this.applyRadarOpacity();
     });
+
+    /* The tool rail's own fade, on top of the others. */
+    radarStrength.subscribe(() => this.applyRadarOpacity());
 
     /* The popup carries the cell's forecast onto the map with it, which is
        what needs the room; there is nothing to make room for once it closes. */
@@ -1210,7 +1218,7 @@ export default class RadarCapability extends Capability {
   }
 
   /**
-   * The radar layer's opacity, computed in one place from both reasons to dim.
+   * The radar layer's opacity, computed in one place from every reason to dim.
    *
    * Staleness and the open popup both dim it and neither knows about the
    * other. If each set it directly, whichever fired last would win: closing a
@@ -1220,11 +1228,12 @@ export default class RadarCapability extends Capability {
    * and each is undone only by its own cause.
    *
    * The popup fades every network's composite as it fades DWD's: a storm in
-   * France fading only Germany reads as Germany's radar being in doubt.
+   * France fading only Germany reads as Germany's radar being in doubt. So
+   * does the reader's own fade, the tool rail's (`radarStrength`).
    */
   private applyRadarOpacity() {
     const base = (this.stale ? STALE_OPACITY : NOWCAST_OPACITY) * this.dim;
-    const fade = this.inspecting ? INSPECT_OPACITY : 1;
+    const fade = (this.inspecting ? INSPECT_OPACITY : 1) * get(radarStrength);
     this.layer?.setOpacity(base * fade);
     for (const network of this.networkLayers()) network.setFade(fade);
   }

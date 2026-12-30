@@ -27,8 +27,8 @@ export interface RadarDrawing {
   setOpacity(opacity: number): void;
   getOpacity(): number;
   setVisible(visible: boolean): void;
-  /** What the bytes mean and the palette they are drawn in; in grey with an ink. Reloads nothing. */
-  setLook(encoding: string, palette: string, ink: Ink | null): void;
+  /** Another look for the same tiles. Reloads nothing. */
+  setLook(look: Look): void;
   getLook(): Look;
   /** The rectangle it is drawn within, if any. */
   getExtent(): Extent | undefined;
@@ -38,11 +38,13 @@ export interface RadarDrawing {
   destroy(): void;
 }
 
-/** What a source's bytes mean, and the palette they are drawn in: in grey with an ink. */
+/** What a source's bytes mean, and the palette they are drawn in: in grey with an ink, from a floor up with one. */
 export interface Look {
   encoding: string;
   palette: string;
   ink: Ink | null;
+  /** The weakest reflectivity drawn, in dBZ; null for all of it. */
+  floor: number | null;
 }
 
 /** How a source is drawn, from the start. */
@@ -66,21 +68,21 @@ interface Drawn {
 function styledLayer(source: ValueTileSource, options: DrawingOptions): Drawn {
   const layer = staleOnlyWhileLoading(new TileLayer({
     source,
-    style: valueStyle(options.encoding, options.palette, options.ink),
+    style: valueStyle(options.encoding, options.palette, options.ink, options.floor),
     zIndex: options.order,
     opacity: options.opacity,
     cacheSize: radarTileCache(options.cacheSize),
     extent: options.extent,
   }));
-  return { layer, setLook: ({ encoding, palette, ink }) => layer.setStyle(valueStyle(encoding, palette, ink)) };
+  return { layer, setLook: ({ encoding, palette, ink, floor }) => layer.setStyle(valueStyle(encoding, palette, ink, floor)) };
 }
 
 /** A source's layer with no WebGL, each tile painted in its colours. */
 function painted(source: ValueTileSource, options: DrawingOptions): Drawn {
-  const { layer, source: pictures } = paintedLayer(source, valueTable(options.encoding, options.palette, options.ink), {
+  const { layer, source: pictures } = paintedLayer(source, valueTable(options.encoding, options.palette, options.ink, options.floor), {
     zIndex: options.order, opacity: options.opacity, extent: options.extent,
   });
-  return { layer, setLook: ({ encoding, palette, ink }) => pictures.setTable(valueTable(encoding, palette, ink)) };
+  return { layer, setLook: ({ encoding, palette, ink, floor }) => pictures.setTable(valueTable(encoding, palette, ink, floor)) };
 }
 
 /** A source drawn by an OpenLayers tile layer of its own. */
@@ -97,7 +99,7 @@ class TileDrawing implements RadarDrawing {
 
   constructor(map: Map, source: ValueTileSource, options: DrawingOptions) {
     this.map = map;
-    this.look = { encoding: options.encoding, palette: options.palette, ink: options.ink };
+    this.look = { encoding: options.encoding, palette: options.palette, ink: options.ink, floor: options.floor };
     this.drawn = webglSupported() ? styledLayer(source, options) : painted(source, options);
     this.layer = this.drawn.layer;
     map.addLayer(this.layer);
@@ -115,9 +117,9 @@ class TileDrawing implements RadarDrawing {
     this.layer.setVisible(visible);
   }
 
-  setLook(encoding: string, palette: string, ink: Ink | null) {
-    this.look = { encoding, palette, ink };
-    this.drawn.setLook(this.look);
+  setLook(look: Look) {
+    this.look = look;
+    this.drawn.setLook(look);
   }
 
   getLook(): Look {

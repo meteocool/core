@@ -8,8 +8,9 @@
  * On the map rather than in the tray, so it stands with the place it is about
  * and moves with it. To the marker's right where there is room, else on the
  * first side that covers nothing a tap opens; gone while the menu it opens is
- * up, and while the next tap places a cross-section's end, and for good with
- * the point, which a tap elsewhere or the menu's "Close" lets go.
+ * up, and while the next tap places an end of a cross-section or of a
+ * measured line, and for good with the point, which a tap elsewhere or the
+ * menu's "Close" lets go.
  */
 import { onMount } from "svelte";
 import { _ } from "svelte-i18n";
@@ -19,7 +20,8 @@ import { fromLonLat } from "ol/proj";
 import { unByKey } from "ol/Observable";
 import { faEllipsis } from "@fortawesome/free-solid-svg-icons/faEllipsis";
 import Icon from "./Icon.svelte";
-import { inspectLatLon, pointMenuAt, sectionPlacing } from "../stores";
+import { inspectLatLon, measuring, pointMenuAt, sectionAiming, sectionPlacing } from "../stores";
+import { railBox } from "../lib/toolRail";
 import { INSPECT_MARK_PX, type LayerManager } from "../lib/LayerManager";
 
 export let layerManager: LayerManager;
@@ -60,6 +62,15 @@ function covers(radar: NonNullable<ReturnType<typeof map>>, x: number, y: number
   ) === true);
 }
 
+/** Whether a pill whose middle is at `x`, `y` would be under the tool rail. */
+function underRail(radar: NonNullable<ReturnType<typeof map>>, x: number, y: number): boolean {
+  const rail = railBox();
+  if (!rail) return false;
+  const box = radar.getViewport().getBoundingClientRect();
+  return x - WIDTH / 2 < rail.right - box.left && x + WIDTH / 2 > rail.left - box.left
+    && y - HEIGHT / 2 < rail.bottom - box.top && y + HEIGHT / 2 > rail.top - box.top;
+}
+
 function sideFor(radar: NonNullable<ReturnType<typeof map>>, pixel: number[] | null) {
   const width = radar.getSize()?.[0] ?? 0;
   if (!pixel) return SIDES[0];
@@ -68,8 +79,8 @@ function sideFor(radar: NonNullable<ReturnType<typeof map>>, pixel: number[] | n
     pixel[1] + way[1] * (OFFSET + HEIGHT / 2),
   ];
   const fitting = SIDES.filter((side) => {
-    const [x] = middle(side);
-    return x - WIDTH / 2 >= EDGE && x + WIDTH / 2 <= width - EDGE_RIGHT;
+    const [x, y] = middle(side);
+    return x - WIDTH / 2 >= EDGE && x + WIDTH / 2 <= width - EDGE_RIGHT && !underRail(radar, x, y);
   });
   return fitting.find((side) => !covers(radar, ...middle(side))) ?? fitting[0] ?? SIDES[1];
 }
@@ -87,7 +98,7 @@ function place(point: [number, number] | null) {
   overlay.setOffset([way[0] * OFFSET, way[1] * OFFSET]);
   overlay.setPosition(coordinate);
 }
-$: shown = $pointMenuAt || $sectionPlacing ? null : $inspectLatLon;
+$: shown = $pointMenuAt || $sectionAiming || $sectionPlacing || $measuring ? null : $inspectLatLon;
 $: place(shown);
 
 onMount(() => {

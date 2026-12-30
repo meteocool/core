@@ -292,6 +292,16 @@ export function distanceKm(lat1: number, lon1: number, lat2: number, lon2: numbe
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
+/** The codes of the radars nearest a point, nearest first: `count` at most, and none further than `withinKm`. */
+export function nearestRadars(lat: number, lon: number, count: number, withinKm: number): string[] {
+  return Object.entries(RADAR_SITES)
+    .map(([code, site]) => ({ code, km: distanceKm(lat, lon, site.lat, site.lon) }))
+    .filter(({ km }) => km <= withinKm)
+    .sort((a, b) => a.km - b.km)
+    .slice(0, count)
+    .map(({ code }) => code);
+}
+
 /**
  * How high a beam's centre is above sea level this far out, in kilometres.
  *

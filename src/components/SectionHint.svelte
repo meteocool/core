@@ -1,38 +1,56 @@
 <script lang="ts">
 /**
- * The step between choosing "Cross-section from here" and having a line: the
- * first end is placed and the map is waiting for the second.
+ * The steps between choosing a cross-section and having a line: the map is
+ * waiting for its first end, where the tool rail was asked for one, and then
+ * for its second.
  *
- * A map with one disc on it does not say what the next tap will do, so this
- * does, in the dock above the tray where the storm hint and the strips go,
- * and offers the way out of it. The bar is the affordance: closing it
- * forgets the first end. A tap, or the mouse, further from the first end
- * than a section goes turns it into the reason nothing is placed there.
+ * A map with one disc on it, or none, does not say what the next tap will
+ * do, so this does, in the dock above the tray where the storm hint and the
+ * strips go, and offers the way out of it: its close, or Escape, which the
+ * bar says is its own (`data-closes-on-escape`), forgets the line. A tap, or
+ * the mouse, further from the first end than a section goes turns it into the
+ * reason nothing is placed there.
  */
 import { onDestroy } from "svelte";
 import { fly, fade } from "svelte/transition";
 import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
 import { _ } from "svelte-i18n";
 import Icon from "./Icon.svelte";
-import { openHintCount, sectionTooFar } from "../stores";
+import { openHintCount, sectionAiming, sectionTooFar } from "../stores";
+import { hasOpenModal } from "../lib/modalDialog";
 import { SECTION_MAX_M } from "../lib/section";
 
 export let onCancel: () => void;
 
 openHintCount.update((n) => n + 1);
 onDestroy(() => openHintCount.update((n) => n - 1));
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== "Escape" || event.defaultPrevented || hasOpenModal()) return;
+  // A menu over the map goes first.
+  if (document.querySelector("[aria-haspopup][aria-expanded='true']")) return;
+  event.preventDefault();
+  onCancel();
+}
 </script>
 
-<div class="hint-dock" in:fly={{ y: 12, duration: 220 }} out:fade={{ duration: 160 }}>
+<svelte:window on:keydown={onKeydown} />
+
+<div class="hint-dock" data-closes-on-escape in:fly={{ y: 12, duration: 220 }} out:fade={{ duration: 160 }}>
   <div class="hint glass" class:refused={$sectionTooFar} role="status">
     <span class="disc" aria-hidden="true">A</span>
     <span class="what">
-      <b>{$_($sectionTooFar ? "section.placing.too_far" : "section.placing.title")}</b>
-      <span class="sub">
-        {$sectionTooFar
-          ? $_("section.placing.too_far_sub", { values: { max: SECTION_MAX_M / 1000 } })
-          : $_("section.placing.sub")}
-      </span>
+      {#if $sectionAiming}
+        <b>{$_("section.placing.start")}</b>
+        <span class="sub">{$_("section.placing.start_sub")}</span>
+      {:else}
+        <b>{$_($sectionTooFar ? "section.placing.too_far" : "section.placing.title")}</b>
+        <span class="sub">
+          {$sectionTooFar
+            ? $_("section.placing.too_far_sub", { values: { max: SECTION_MAX_M / 1000 } })
+            : $_("section.placing.sub")}
+        </span>
+      {/if}
     </span>
     <button type="button" class="close" aria-label={$_("section.placing.cancel")} on:click={onCancel}>
       <Icon icon={faXmark} />

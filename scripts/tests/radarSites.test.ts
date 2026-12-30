@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { NEXRAD_SITES, contributions, radarSite } from "../../src/lib/radarSites.ts";
+import { NEXRAD_SITES, contributions, distanceKm, nearestRadars, radarSite } from "../../src/lib/radarSites.ts";
 
 test("a radar is found by its node code, whichever network it reports through", () => {
   assert.equal(radarSite("deisn")?.name, "Isen");
@@ -129,4 +129,19 @@ test("a NEXRAD radar is found by its ICAO in lower case, every one of them from 
     assert.equal(site.lowestDeg, 0.5);
     assert.equal(site.rangeKm, 250);
   }
+});
+
+test("the radars nearest a place are listed nearest first, as many as asked for", () => {
+  const nearest = nearestRadars(48.14, 11.58, 5, 400);
+  assert.equal(nearest.length, 5);
+  const far = nearest.map((code) => {
+    const site = radarSite(code)!;
+    return distanceKm(48.14, 11.58, site.lat, site.lon);
+  });
+  assert.deepEqual(far, [...far].sort((a, b) => a - b));
+  assert.equal(nearest[0], "deisn", "Isen is Munich's radar");
+});
+
+test("no radar is near the middle of the Atlantic", () => {
+  assert.deepEqual(nearestRadars(35, -40, 5, 400), []);
 });

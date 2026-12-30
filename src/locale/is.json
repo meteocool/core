@@ -680,7 +680,8 @@
       "offset_minutes": "{sign}{minutes} mín.",
       "offset_hours": "{sign}{hours} klst.",
       "offset_hours_minutes": "{sign}{hours} klst. {minutes} mín.",
-      "timeline": "Tímalína veðursjár"
+      "timeline": "Tímalína veðursjár",
+      "speed": "Spilunarhraði: {speed}×"
     },
     "clouds": {
       "pick": "Hvað litir skýjanna sýna",
@@ -1455,6 +1456,8 @@
       "limits_text": "Þú getur spilað síðustu tvær klukkustundir en engin spá er í boði. Lína getur verið allt að {max} km löng. Þversnið ná einn dag aftur í tímann og eru ekki í boði í Bandaríkjunum."
     },
     "placing": {
+      "start": "Ýttu þar sem þversniðið á að byrja",
+      "start_sub": "Fyrst setur þú A og næst B",
       "title": "Ýttu þar sem þversniðið á að enda",
       "sub": "A er komið á sinn stað; næst setur þú B",
       "too_far": "Of langt frá A",
@@ -1528,6 +1531,26 @@
       "age_how": "Það tekur tíma að taka mynd og mæla skýin á henni, svo kortið er alltaf nokkrum mínútum á eftir. Aldur þess stendur við skýringarnar."
     },
     "sources": "Heimildir"
+  },
+  "tools": {
+    "title": "Veðursjártól",
+    "radar": "Ein veðursjá",
+    "radar_sub": "Skannanir næstu veðursjár: öll hallahorn, vindur og snúningur",
+    "radar_none": "Engin veðursjá hér nærri hefur skannanir til að opna núna.",
+    "lightning_go": "Fara að næstu eldingum",
+    "lightning_none": "Engar nálægt núna",
+    "motion_sub": "Örvar sýna hvert úrkoman stefnir",
+    "measure": "Mæla",
+    "measure_sub": "Fjarlægð og stefna milli tveggja punkta",
+    "measure_from": "Ýttu á fyrri punktinn",
+    "measure_to": "Ýttu á seinni punktinn",
+    "inspect": "Lesa gildi",
+    "inspect_sub": "Gildi veðursjárinnar undir bendlinum, eða á miðju korti á snertiskjá",
+    "floor": "Sýna frá",
+    "floor_all": "Allt",
+    "floor_sub": "Felur veikara endurvarp. Úrkoman að baki því fellur samt.",
+    "floor_off": "Ekki fyrir endurvarpstoppa, VIL eða staka veðursjá",
+    "strength": "Þekja veðursjár"
   },
   "places": {
     "open": "Leita að stað",

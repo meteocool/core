@@ -440,6 +440,9 @@ export default class NetworkRadarLayer {
   /** Grey in this ink under an open radar's sweep (`setPalette`), else null. */
   private ink: Ink | null = null;
 
+  /** The weakest reflectivity drawn, in dBZ (`setPalette`), or null for all of it. */
+  private floor: number | null = null;
+
   /**
    * What the bytes of the frame on screen mean, which the look follows
    * (`valueStyle`): RVP6 for every network's composite, a height or a weight
@@ -533,12 +536,14 @@ export default class NetworkRadarLayer {
   /**
    * Draw this network in a palette from now on; in grey with an ink, under an
    * open radar's sweep. An echo top or VIL keeps its own colours whatever the
-   * palette, but takes the ink like reflectivity (`valueStyle`).
+   * palette, but takes the ink like reflectivity (`valueStyle`). With a
+   * floor, in dBZ, only the reflectivity from it up.
    */
-  setPalette(palette: string, ink: Ink | null = null) {
+  setPalette(palette: string, ink: Ink | null = null, floor: number | null = null) {
     this.palette = palette;
     this.ink = ink;
-    this.layer?.setLook(this.encoding, palette, ink);
+    this.floor = floor;
+    this.layer?.setLook({ encoding: this.encoding, palette, ink, floor });
   }
 
   /**
@@ -589,7 +594,7 @@ export default class NetworkRadarLayer {
     } else {
       if (encoding !== this.encoding) {
         this.encoding = encoding;
-        this.layer.setLook(encoding, this.palette, this.ink);
+        this.layer.setLook({ encoding, palette: this.palette, ink: this.ink, floor: this.floor });
       }
       if (url !== this.url) this.source?.setUrl(url, frame.tiles);
     }
@@ -624,6 +629,7 @@ export default class NetworkRadarLayer {
       encoding: this.encoding,
       palette: this.palette,
       ink: this.ink,
+      floor: this.floor,
       // Just under DWD's 80. The cut means they never cover the same pixel,
       // so this only settles which draws first. Europe's draws above DWD's
       // instead, which is hidden while it shows.

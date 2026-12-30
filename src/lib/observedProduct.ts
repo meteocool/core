@@ -332,3 +332,29 @@ export function ageSpan(range: ScanRange | null, nowS: number): readonly [number
   if (range === null) return null;
   return [ageMinutes(range[0], nowS)!, ageMinutes(range[1], nowS)!];
 }
+
+/**
+ * How long ago a product's scans were, in words: one age, or a span where its
+ * countries differ. `t` is the reader's dictionary.
+ */
+export function ageText(
+  range: ScanRange | null,
+  nowS: number,
+  t: (key: string, options?: { values: Record<string, number> }) => string,
+): string {
+  const span = ageSpan(range, nowS);
+  if (span === null) return t("chrome.radar_product.unavailable");
+  const [from, to] = span;
+  const text = from === to
+    ? t("chrome.radar_product.age", { values: { minutes: from } })
+    : t("chrome.radar_product.age_span", { values: { from, to } });
+  // Where an age wraps, a number keeps its dash and its unit, so it is
+  // "6–11 min" over "ago" rather than "6–" over "11 min".
+  return text.replace(/–/g, "–\u2060").replace(/(\d) /g, "$1\u00a0");
+}
+
+/** The dBZ an echo top is the height of; null for any other product. */
+export function echoTopOf(product: ObservedProduct): number | null {
+  const dbz = /^echotop(\d+)$/.exec(product)?.[1];
+  return dbz === undefined ? null : Number(dbz);
+}

@@ -116,9 +116,26 @@ export function columnGreyTable(encoding: ColumnEncoding, ink: Ink): Rgba[] {
   });
 }
 
+/**
+ * A reflectivity table with everything under `floorDbz` left out: the tool
+ * rail's "Show from", which clears the weak echo off the strong. A copy, as
+ * the palette's own table also draws the 3D map, the sections and a single
+ * radar's sweep, which stay whole.
+ */
+export function aboveFloor(table: Rgba[], floorDbz: number): Rgba[] {
+  const first = Math.ceil((floorDbz + 32.5) * 2);
+  return table.map((colour, byte) => (byte < first ? [0, 0, 0, 0] : colour));
+}
+
+/** Reflectivity's table as it is drawn: in grey with an ink, and from a floor up with one. */
+function reflectivityTable(palette: string, ink: Ink | null, floor: number | null): Rgba[] {
+  const table = ink ? greyTable(palette, ink) : rvp6Table(palette);
+  return floor === null ? table : aboveFloor(table, floor);
+}
+
 /** The same, as the colours an OpenLayers `palette` expression takes (alpha 0..1); in grey with an ink. */
-export function rvp6PaletteColours(palette: string, ink: Ink | null = null): number[][] {
-  return (ink ? greyTable(palette, ink) : rvp6Table(palette)).map(([r, g, b, a]) => [r, g, b, a / 255]);
+export function rvp6PaletteColours(palette: string, ink: Ink | null = null, floor: number | null = null): number[][] {
+  return reflectivityTable(palette, ink, floor).map(([r, g, b, a]) => [r, g, b, a / 255]);
 }
 
 /**
@@ -129,13 +146,14 @@ export function rvp6PaletteColours(palette: string, ink: Ink | null = null): num
  * no blending between neighbouring classes. The colour's alpha is then
  * scaled by the tile's own, band 4: opaque everywhere but where a network's
  * hole was cut (networkHoles.ts), whose antialiased edge fades out exactly
- * as an RGBA tile's does. With an ink, the palette in grey (`greyTable`).
+ * as an RGBA tile's does. With an ink, the palette in grey (`greyTable`);
+ * with a floor, only the echo from it up (`aboveFloor`).
  */
-export function rvp6Style(palette: string, ink: Ink | null = null) {
+export function rvp6Style(palette: string, ink: Ink | null = null, floor: number | null = null) {
   return {
     color: [
       "*",
-      ["palette", ["*", ["band", 1], 255], rvp6PaletteColours(palette, ink)],
+      ["palette", ["*", ["band", 1], 255], rvp6PaletteColours(palette, ink, floor)],
       ["color", 255, 255, 255, ["band", 4]],
     ],
   };
@@ -149,11 +167,11 @@ const NOTHING = { color: [0, 0, 0, 0] };
  * says they are: reflectivity in the reader's palette (`rvp6Style`), an echo
  * top or VIL in its own (lib/columnValues.ts), whatever the palette. With an
  * ink, under an open radar's sweep, either in grey (`greyTable`,
- * `columnGreyTable`). An encoding this client does not know draws nothing
- * rather than be read as dBZ.
+ * `columnGreyTable`). A floor is in dBZ, so only reflectivity has one. An
+ * encoding this client does not know draws nothing rather than be read as dBZ.
  */
-export function valueStyle(encoding: string, palette: string, ink: Ink | null = null) {
-  if (encoding === RVP6_ENCODING) return rvp6Style(palette, ink);
+export function valueStyle(encoding: string, palette: string, ink: Ink | null = null, floor: number | null = null) {
+  if (encoding === RVP6_ENCODING) return rvp6Style(palette, ink, floor);
   if (!isColumnEncoding(encoding)) return NOTHING;
   return columnStyle(encoding, ink ? columnGreyTable(encoding, ink) : columnTable(encoding));
 }
@@ -165,8 +183,8 @@ const NOTHING_TABLE: Rgba[] = Array.from({ length: RVP6_ENTRIES }, () => [0, 0, 
  * radar's frame layer looks its pixels up in (layers/radarFrames.ts), so the
  * two paths colour every byte alike.
  */
-export function valueTable(encoding: string, palette: string, ink: Ink | null = null): Rgba[] {
-  if (encoding === RVP6_ENCODING) return ink ? greyTable(palette, ink) : rvp6Table(palette);
+export function valueTable(encoding: string, palette: string, ink: Ink | null = null, floor: number | null = null): Rgba[] {
+  if (encoding === RVP6_ENCODING) return reflectivityTable(palette, ink, floor);
   if (!isColumnEncoding(encoding)) return NOTHING_TABLE;
   return ink ? columnGreyTable(encoding, ink) : columnTable(encoding);
 }

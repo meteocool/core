@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
  * The chase team being watched (lib/chase/watch.ts), as a small card under
- * the logo: the team's name and how its connection stands, and, opened, each
+ * the logo, beside the tool rail where there is one: the team's name and how its connection stands, and, opened, each
  * member with what they said of themselves and how far and which way they
  * are from the reader, where the reader's position is known; then the pin,
  * and what the members saw falling, with who saw it and when.
@@ -35,6 +35,7 @@ import { latLon, smallScreen } from "../stores";
 export let layerManager: LayerManager;
 
 let open = !$smallScreen;
+let card: HTMLElement | undefined;
 
 $: view = $chaseTeam;
 $: state = $chaseStatus?.state ?? "connecting";
@@ -64,7 +65,7 @@ function fit(): void {
   const map = layerManager.getCurrentMap();
   if (!map || !places.length) return;
   // Clear of the top line and the tray, and of this card where it stands beside the map.
-  const padding = $smallScreen ? [130, 70, 200, 40] : [90, 80, 200, 350];
+  const padding = $smallScreen ? [130, 70, 200, 40] : [90, 80, 200, (card?.getBoundingClientRect().right ?? 310) + 40];
   map.getView().fit(boundingExtent(places.map((place) => fromLonLat(place))), { padding, maxZoom: 12, duration: 400 });
 }
 
@@ -75,7 +76,7 @@ $: if (places.length && $chaseWatched?.source === "link" && fitted !== $chaseWat
 }
 </script>
 
-<section class="chase-team glass" class:open aria-label={$_("chase.team.title")} data-state={ended ?? state}>
+<section class="chase-team glass" class:open bind:this={card} aria-label={$_("chase.team.title")} data-state={ended ?? state}>
   <header>
     <button type="button" class="head" aria-expanded={open} on:click={() => { open = !open; }}>
       <span class="swatch" style:background={chaseColour(view?.team.colour)} aria-hidden="true"></span>
@@ -151,7 +152,7 @@ $: if (places.length && $chaseWatched?.source === "link" && fitted !== $chaseWat
   .chase-team {
     position: absolute;
     top: calc(var(--mc-top-stack) + var(--mc-control-lg) + var(--mc-gutter));
-    left: calc(var(--mc-safe-left, 0px) + var(--mc-gutter));
+    left: calc(var(--mc-safe-left, 0px) + var(--mc-gutter) + var(--mc-rail-room, 0px));
     width: min(19rem, calc(100vw - 2 * var(--mc-gutter) - var(--mc-control-lg) - var(--mc-gutter)));
     box-sizing: border-box;
     border-radius: 14px;

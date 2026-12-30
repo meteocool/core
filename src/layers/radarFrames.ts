@@ -106,7 +106,8 @@ import type { Ink } from "../lib/rvp6";
 
 /**
  * How long a step of playback fades from the frame before, in milliseconds:
- * the whole of the player's 450 ms a frame, so the picture is always on its
+ * the whole of the player's 450 ms a frame (at another speed, of that
+ * speed's: `setCrossfade`), so the picture is always on its
  * way from one frame to the next rather than resting on each. The layer
  * redraws every animation frame while it fades, so while playing it draws
  * continuously; the rest of the map does not. 0 cuts.
@@ -268,9 +269,9 @@ export function webgl2Supported(): boolean {
 }
 
 /** A palette's table as a 256 x 1 texture's bytes. */
-function tableBytes(encoding: string, palette: string, ink: Ink | null): Uint8Array {
+function tableBytes({ encoding, palette, ink, floor }: Look): Uint8Array {
   const bytes = new Uint8Array(256 * 4);
-  valueTable(encoding, palette, ink).forEach((rgba, i) => bytes.set(rgba, i * 4));
+  valueTable(encoding, palette, ink, floor).forEach((rgba, i) => bytes.set(rgba, i * 4));
   return bytes;
 }
 
@@ -332,6 +333,8 @@ export class RadarSlot implements RadarDrawing {
 
   ink: Ink | null;
 
+  floor: number | null;
+
   /** When the frame asked for was last another one, in the map's clock. */
   askedAt = 0;
 
@@ -354,6 +357,7 @@ export class RadarSlot implements RadarDrawing {
     this.encoding = options.encoding;
     this.palette = options.palette;
     this.ink = options.ink;
+    this.floor = options.floor;
     source.holder = () => owner.residency;
     source.onFrame = (frame) => {
       if (frame.key !== this.frames.wanted?.key) this.askedAt = Date.now();
@@ -368,7 +372,7 @@ export class RadarSlot implements RadarDrawing {
 
   /** What its palette table is kept under. */
   get look(): string {
-    return `${this.encoding}|${this.palette}|${this.ink ?? ""}`;
+    return `${this.encoding}|${this.palette}|${this.ink ?? ""}|${this.floor ?? ""}`;
   }
 
   setOpacity(opacity: number) {
@@ -413,16 +417,17 @@ export class RadarSlot implements RadarDrawing {
     this.frames.hide();
   }
 
-  setLook(encoding: string, palette: string, ink: Ink | null) {
-    if (encoding === this.encoding && palette === this.palette && ink === this.ink) return;
+  setLook({ encoding, palette, ink, floor }: Look) {
+    if (encoding === this.encoding && palette === this.palette && ink === this.ink && floor === this.floor) return;
     this.encoding = encoding;
     this.palette = palette;
     this.ink = ink;
+    this.floor = floor;
     this.owner.changed();
   }
 
   getLook(): Look {
-    return { encoding: this.encoding, palette: this.palette, ink: this.ink };
+    return { encoding: this.encoding, palette: this.palette, ink: this.ink, floor: this.floor };
   }
 
   getExtent(): Extent | undefined {
@@ -575,7 +580,7 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
       const now = Date.now();
       let fading = false;
       for (const item of this.items) {
-        item.t = item.slot.frames.fade(now, CROSSFADE_MS);
+        item.t = item.slot.frames.fade(now, this.getLayer().fadeMs);
         fading ||= item.a !== null && item.t < 1;
       }
       this.renderFrame(view);
@@ -725,7 +730,7 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
     }
     const shown = frames.shown;
     if (!shown) return loading;
-    const t = frames.fade(frameState.time, CROSSFADE_MS);
+    const t = frames.fade(frameState.time, layer.fadeMs);
     const from = t < 1 ? frames.from : null;
 
     const drawnFrames = new Set<string>();
@@ -865,7 +870,7 @@ class FramesRenderer extends LayerRenderer<RadarFrameLayer> {
       texture = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, tableBytes(slot.encoding, slot.palette, slot.ink));
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, tableBytes(slot.getLook()));
       nearest(gl);
       this.luts.set(slot.look, texture);
     }
@@ -986,6 +991,9 @@ export class RadarFrameLayer extends Layer {
   /** Whether a step fades from the frame before: while playing, unless the reader turned it off. */
   fading = false;
 
+  /** How long that fade takes: as long as the player shows a frame. */
+  fadeMs = CROSSFADE_MS;
+
   /** Whether a job's tile is on the GPU, for `heldOnScreen`. */
   readonly residency: TileHolder = {
     holds: (job) => this.hasRenderer() && (this.getRenderer() as FramesRenderer).holds(job.key),
@@ -1046,9 +1054,10 @@ export class RadarFrameLayer extends Layer {
     this.changed();
   }
 
-  /** Fade each step from the frame before, or cut. */
-  setCrossfade(on: boolean) {
-    this.fading = on && CROSSFADE_MS > 0;
+  /** Fade each step from the frame before over `ms`, or cut. */
+  setCrossfade(on: boolean, ms = CROSSFADE_MS) {
+    this.fading = on && ms > 0;
+    this.fadeMs = ms;
   }
 
   /**
@@ -1210,13 +1219,17 @@ export class RadarFrameLayer extends Layer {
 /** The frame layer of each map that has one. */
 const frameLayers = new WeakMap<Map, RadarFrameLayer>();
 
+/** Whether a frame layer draws the radar here: not in a browser without WebGL2, nor with the `radarRenderer` setting at "tiles". */
+export function drawsFrames(): boolean {
+  return window.settings?.getString<string>("radarRenderer", "frames") !== "tiles" && webgl2Supported();
+}
+
 /**
  * The map's frame layer, put on it the first time it is asked for; null
- * where the radar is drawn by tile layers instead: a browser without WebGL2,
- * or the `radarRenderer` setting at "tiles".
+ * where the radar is drawn by tile layers instead (`drawsFrames`).
  */
 export function radarFrames(map: Map): RadarFrameLayer | null {
-  if (window.settings?.getString<string>("radarRenderer", "frames") === "tiles" || !webgl2Supported()) return null;
+  if (!drawsFrames()) return null;
   let layer = frameLayers.get(map);
   if (!layer) {
     layer = new RadarFrameLayer();

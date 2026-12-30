@@ -50,9 +50,9 @@ import { radarSite } from "../lib/radarSites";
 import { hideNativeControls } from "../lib/nativeBridge";
 import { topStackPx } from "../lib/safeArea";
 import {
-  CAPPI_HEIGHTS_KM, DEFAULT_CAPPI_HEIGHT, FORECAST_PRODUCT, PRODUCT_GROUPS, ageSpan, cappiAt, fallsBehind, heightOf,
+  CAPPI_HEIGHTS_KM, DEFAULT_CAPPI_HEIGHT, FORECAST_PRODUCT, PRODUCT_GROUPS, ageText, cappiAt, fallsBehind, heightOf,
 } from "../lib/observedProduct";
-import type { CappiHeight, ObservedProduct, ScanRange } from "../lib/observedProduct";
+import type { CappiHeight, ObservedProduct } from "../lib/observedProduct";
 
 /** `adaptive`: the caption, but the pill on a phone. */
 export let variant: "caption" | "pill" | "adaptive" = "caption";
@@ -138,19 +138,6 @@ $: fellBackNote = $_("chrome.radar_product.fell_back", {
   values: { product: $_(`chrome.radar_product.${chosen}`), fallback: $_(`chrome.radar_product.${drawn}`) },
 });
 
-/** How long ago its scans were: one age, or a span where its countries differ. */
-function age(product: ObservedProduct, scanRanges: Record<ObservedProduct, ScanRange | null>, now: number, t = $_): string {
-  const span = ageSpan(scanRanges[product], now);
-  if (span === null) return t("chrome.radar_product.unavailable");
-  const [from, to] = span;
-  const text = from === to
-    ? t("chrome.radar_product.age", { values: { minutes: from } })
-    : t("chrome.radar_product.age_span", { values: { from, to } });
-  // The menu wraps an age onto two lines: a number keeps its dash and its
-  // unit, so it is "6–11 min" over "ago" rather than "6–" over "11 min".
-  return text.replace(/–/g, "–\u2060").replace(/(\d) /g, "$1\u00a0");
-}
-
 $: siteAgeText = siteAge(siteScanned, nowS, $_);
 $: pillProductText = $_(`chrome.radar_product.${shown}_short`);
 $: pillAgeText = forecast
@@ -158,7 +145,7 @@ $: pillAgeText = forecast
   : fellBack
     ? $_("chrome.radar_product.fell_back_short")
     : !archived
-      ? age(chosen, ranges, nowS, $_)
+      ? ageText(ranges[chosen], nowS, $_)
       : "";
 $: pillVisibleText = siteName
   ? `${siteName} ${siteAgeText}`
@@ -345,7 +332,7 @@ function portal(node: HTMLElement) {
   {:else}
     <span class="name">{$_(`chrome.radar_product.${shown}`)}<Icon icon={faChevronUp} class="chevron" /></span>
     {#if forecast || fellBack || !archived}
-      <span class="age">{forecast ? $_("chrome.radar_product.forecast_short") : fellBack ? $_("chrome.radar_product.fell_back_short") : age(chosen, ranges, nowS, $_)}</span>
+      <span class="age">{forecast ? $_("chrome.radar_product.forecast_short") : fellBack ? $_("chrome.radar_product.fell_back_short") : ageText(ranges[chosen], nowS, $_)}</span>
     {/if}
   {/if}
 {/snippet}
@@ -428,7 +415,7 @@ function portal(node: HTMLElement) {
                 <span class="grid">{$_("chrome.radar_product.cappi_grid")}</span>
               </span>
               {#if !archived}
-                <span class="age" title={$_("chrome.radar_product.age_hint")}>{age(product, ranges, nowS, $_)}</span>
+                <span class="age" title={$_("chrome.radar_product.age_hint")}>{ageText(ranges[product], nowS, $_)}</span>
               {/if}
             </button>
           {:else}
@@ -448,7 +435,7 @@ function portal(node: HTMLElement) {
                   <span class="grid">{$_(`chrome.radar_product.${product}_grid`)}</span>
                 </span>
                 {#if !archived}
-                  <span class="age" title={$_("chrome.radar_product.age_hint")}>{age(product, ranges, nowS, $_)}</span>
+                  <span class="age" title={$_("chrome.radar_product.age_hint")}>{ageText(ranges[product], nowS, $_)}</span>
                 {/if}
               </button>
             {/each}

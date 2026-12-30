@@ -1,6 +1,6 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
 import { expect, test } from "./test";
-import { RADAR_VIEW, flatPixel, noGeocoder, openRadar } from "./app";
+import { RADAR_VIEW, flatPixel, noGeocoder, onPhone, openRadar, overlaps, settled } from "./app";
 
 /**
  * A chase team on the radar map, watched: from a link someone opened, when
@@ -132,6 +132,16 @@ test("a watch link says hello with its key, draws the team and keeps the key out
   expect(await drawn(page, "chaseTeam")).toEqual([]);
   expect(new URL(page.url()).hash).toBe("");
   expect(await page.evaluate(() => sessionStorage.getItem("chaseLink.v1"))).toBeNull();
+});
+
+test("the team's card stands beside the radar tools, not over them", async ({ page }) => {
+  test.skip(onPhone(page), "a phone has no tool rail");
+  await noGeocoder(page);
+  await chaseApi(page);
+  await openRadar(page, watchLink);
+  const rail = page.getByRole("group", { name: "Radar tools" });
+  await settled(panel(page));
+  expect(overlaps((await panel(page).boundingBox())!, (await rail.boundingBox())!)).toBe(false);
 });
 
 test("the pin, a member who stops and one who is gone are drawn as they are heard", async ({ page }) => {

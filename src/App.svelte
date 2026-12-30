@@ -29,6 +29,8 @@ import Logo from "./components/Logo.svelte";
 import NowcastPlayback from "./components/NowcastPlayback.svelte";
 import ArchiveFrame from "./components/ArchiveFrame.svelte";
 import BottomToolbar from "./components/BottomToolbar.svelte";
+import ToolRail from "./components/ToolRail.svelte";
+import ValueReadout from "./components/ValueReadout.svelte";
 
 import RadarCapability from "./caps/RadarCapability";
 
@@ -55,7 +57,7 @@ import {
   mapView, satelliteInfoOpen, siteMarksVisible, siteMode, srvManualMotion, zoomlevel, stationChoice, stationLayerVisible, selectedStation,
   chaseMode, chaseOthers, flashLayerVisible, motionLayerVisible,
   archiveStep, archiveWindow, socketDown, inspectLatLon, pointMenuAt,
-  sectionLine, sectionPlacing,
+  measuring, readingValues, sectionAiming, sectionLine, sectionPlacing, strikesNear, toolRailOpen,
 } from "./stores";
 import { cleanupStatusFeed, initStatusFeed, refreshStatus } from "./lib/statusFeed";
 import { archiveStrikes } from "./lib/ArchiveStrikes";
@@ -86,6 +88,7 @@ import { cleanupUIConstants, initUIConstants, setSolidGlassWhileMoving } from ".
 import { watchForSlowDevice } from "./lib/slowDevice";
 import makeLightningLayer, { setStrikeClock } from "./layers/lightning";
 import StrikeManager, { LIVE_STRIKE_BATCH_MS, MAX_STRIKES } from "./lib/StrikeManager";
+import { nearestStrikes, strikeSearchBox } from "./lib/nearestStrikes";
 import { coalesce } from "./lib/coalesce";
 import MesoCycloneManager from "./lib/MesoCycloneManager";
 import StormManager from "./lib/StormManager";
@@ -167,6 +170,8 @@ import { haptic } from "./lib/haptics";
 import SectionHint from "./components/SectionHint.svelte";
 import SectionPanel from "./components/SectionPanel.svelte";
 import makeSectionLine from "./layers/sectionLine";
+import MeasureManager, { measureThrough } from "./lib/MeasureManager";
+import { railFits } from "./lib/toolRail";
 import SectionManager, { sectionsThrough } from "./lib/SectionManager";
 import { DeviceDetect as dd } from "./lib/DeviceDetect";
 import { labelsOnly } from "./layers/vector";
@@ -530,8 +535,16 @@ window.settings = new Settings({
     type: "boolean",
     default: true,
   },
+  /* The radar tools' rail on a wide screen, unfolded or a pill (ToolRail). */
+  toolRailOpen: {
+    type: "boolean",
+    default: true,
+    cb: (value) => {
+      toolRailOpen.set(Boolean(value));
+    },
+  },
   /* The rain's motion as arrows over the radar map (lib/MotionArrowManager.ts).
-     Off unless turned on in Settings. */
+     Off unless turned on in Settings or the tool rail. */
   layerMotion: {
     type: "boolean",
     default: false,
@@ -803,11 +816,15 @@ const siteCredit = (network: string) => (network === "de"
 const siteSweeps = new SiteSweepManager(siteMarks, siteSweep, beamRings, siteCredit);
 readThrough(siteSweeps);
 /* The cross-section (lib/SectionManager.ts): a line the reader draws on the
-   flat map from the point menu, and the section along it in a panel. Its
-   layer carries the line and its two handles. */
+   flat map from the point menu or the tool rail, and the section along it in
+   a panel. Its layer carries the line and its two handles. */
 const sectionLineLayer = makeSectionLine();
 const sections = new SectionManager(sectionLineLayer);
 sectionsThrough(sections);
+/* The tool rail's measured line (lib/MeasureManager.ts), drawn as that is. */
+const measureLayer = makeSectionLine({ plain: true });
+const measure = new MeasureManager(measureLayer);
+measureThrough(measure);
 const closeSection = () => sections.close();
 /* One sheet at a time: a storm, a station or the model comparison opened
    puts the section away, and a section drawn puts them away. */
@@ -1135,7 +1152,7 @@ const lm = new LayerManager({
         motionArrows.layer, ...chase.layers, ...chaseTeamLayer.layers, flightTrackLayer.layer, stationLayer.layer,
         labelsOnly(),
         radolanOverlay({ networks: true }),
-        siteSweep.layer, beamRings.layer, siteMarks.layer, sectionLineLayer.layer,
+        siteSweep.layer, beamRings.layer, siteMarks.layer, sectionLineLayer.layer, measureLayer.layer,
       ],
       options: {
         nanobar: nb,
@@ -1184,6 +1201,30 @@ const lm = new LayerManager({
     .filter((descriptor) => !screenshot || descriptor.name === "radar"),
 });
 window.lm = lm;
+
+/* The tool rail's Lightning: the strikes nearest the flat map's middle, looked
+   for again as they arrive and as the map moves, and the map taken to them.
+   Not on a screen without the rail. */
+function findStrikes() {
+  if (!railFits(window.innerWidth, window.innerHeight, dd.isApp())) return;
+  const flat = lm.maps[0];
+  const [centre, size] = [flat.getView().getCenter(), flat.getSize()];
+  if (!centre || !size) return;
+  const inView = Math.hypot(...size) / 2 * (flat.getView().getResolution() ?? 0);
+  strikesNear.set(nearestStrikes(centre, lightningSource.getFeaturesInExtent(strikeSearchBox(centre, inView))
+    .map((strike) => (strike.getGeometry() as Point).getCoordinates()), inView));
+}
+lightningSource.on("change", findStrikes);
+onDestroy(mapView.subscribe(findStrikes));
+/** The least zoom it goes to a storm at: a storm and what is around it. */
+const LIGHTNING_ZOOM = 8;
+function goToLightning() {
+  const spot = get(strikesNear);
+  if (!spot) return;
+  const view = lm.maps[0].getView();
+  lightningLayerVisible.set(true);
+  view.animate({ center: spot, zoom: Math.max(view.getZoom() ?? 0, LIGHTNING_ZOOM), duration: 500 });
+}
 
 /* The 3D map drapes the same radar frame the flat map is showing, so the two
    never disagree about what the weather is. RadarCapability already resolves
@@ -1478,7 +1519,10 @@ lm.forEachMap((map) => {
     return at instanceof Point ? toLonLat(at.getCoordinates()) as [number, number] : undefined;
   };
 
-  if (map.get("capability") === "radar") onDestroy(sections.attach(map));
+  if (map.get("capability") === "radar") {
+    onDestroy(sections.attach(map));
+    onDestroy(measure.attach(map));
+  }
 
   /**
    * A tap on none of the marks puts away what a tap beside it does: a
@@ -1544,14 +1588,23 @@ lm.forEachMap((map) => {
   map.on("click", () => { press = currentPress(); });
 
   map.on("singleclick", (event) => {
-    /* A line being drawn takes the tap as its other end, before anything
+    /* A line being drawn takes the tap as its next end, before anything
        under it; and a tap on one of its handles is a hold that did not move. */
+    if (sections.aiming) {
+      const [lon, lat] = toLonLat(event.coordinate);
+      sections.aimedAt(lon, lat);
+      return;
+    }
     if (sections.placing) {
       const [lon, lat] = toLonLat(event.coordinate);
       sections.endAt(lon, lat);
       return;
     }
-    if (sections.handleAt(map, event.pixel as [number, number])) return;
+    if (measure.placing) {
+      measure.tapAt(toLonLat(event.coordinate) as [number, number]);
+      return;
+    }
+    if (sections.handleAt(map, event.pixel as [number, number]) || measure.handleAt(map, event.pixel as [number, number])) return;
     /* The release of a hold, whose answer is the point menu: a mark under the
        finger does not open over it. */
     if (press.held) {
@@ -1681,8 +1734,9 @@ lm.forEachMap((map) => {
    * the map's own viewport rather than on the shared `#map` target, so a
    * capability switch cannot leave another one wearing this one's cursor.
    *
-   * While a cross-section waits for its second end, a click places that and
-   * nothing else, so the cursor says only whether it can go here.
+   * While a cross-section or a measured line waits for an end, a click
+   * places that and nothing else, so the cursor says only whether it can go
+   * here.
    */
   let cursor = "";
   const viewport = map.getViewport();
@@ -1691,7 +1745,11 @@ lm.forEachMap((map) => {
     cursor = next;
     viewport.style.cursor = next;
   };
-  if (map.get("capability") === "radar") onDestroy(sectionPlacing.subscribe(() => wear("")));
+  if (map.get("capability") === "radar") {
+    onDestroy(sectionPlacing.subscribe(() => wear("")));
+    onDestroy(sectionAiming.subscribe((aiming) => wear(aiming ? "crosshair" : "")));
+    onDestroy(measuring.subscribe((end) => wear(end ? "crosshair" : "")));
+  }
   const hits = (pixel: number[], layer: unknown, hitTolerance: number) => map.hasFeatureAtPixel(pixel, {
     layerFilter: (candidate) => candidate === layer,
     hitTolerance,
@@ -1700,9 +1758,18 @@ lm.forEachMap((map) => {
     // Nothing to say mid-drag: the cursor belongs to the pan for its duration,
     // and hit-testing every frame of one buys a style nobody is looking at.
     if (!finePointer?.matches || event.dragging) return;
+    if (sections.aiming) {
+      wear("crosshair");
+      return;
+    }
     if (sections.placing) {
       const [lon, lat] = toLonLat(event.coordinate);
       wear(sections.pointAt(lon, lat) ? "crosshair" : "not-allowed");
+      return;
+    }
+    if (measure.placing) {
+      wear("crosshair");
+      measure.hoverAt(toLonLat(event.coordinate) as [number, number]);
       return;
     }
     const over = (siteMarks.layer.getVisible() && hits(event.pixel, siteMarks.layer, 4))
@@ -2186,7 +2253,7 @@ if (postInitCb) postInitCb(lm);
   {/if}
 {:else if $selectedStorm && $smallScreen}
   <StormSelectionHint selection={$selectedStorm} />
-{:else if $sectionPlacing && $sharedActiveCap === "radar"}
+{:else if ($sectionAiming || $sectionPlacing) && $sharedActiveCap === "radar"}
   <SectionHint onCancel={closeSection} />
 {:else if $modelCompareAt}
   <!-- The model comparison, opened from the dry-weather strip: the same
@@ -2265,6 +2332,11 @@ if (postInitCb) postInitCb(lm);
 
 {#if $toolbarVisible === "yes" && !flightOnly}
   <NowcastPlayback cap={lm.getCapability("radar") as RadarCapability} />
+  <!-- The radar's tools, where the screen has room for them. -->
+  {#if $sharedActiveCap === "radar"}
+    <ToolRail onLightning={goToLightning} />
+    {#if $readingValues}<ValueReadout map={lm.getCapability("radar").getMap()} mouse={finePointer?.matches ?? false} />{/if}
+  {/if}
 {/if}
 <!-- Not on the flight's page, whose plan says when it is flown (Preflight.svelte). -->
 {#if !flightOnly}<ArchiveFrame />{/if}

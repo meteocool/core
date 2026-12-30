@@ -680,7 +680,8 @@
       "offset_minutes": "{sign}{minutes}min",
       "offset_hours": "{sign}{hours}h",
       "offset_hours_minutes": "{sign}{hours}h{minutes}min",
-      "timeline": "Radar-Zeitleiste"
+      "timeline": "Radar-Zeitleiste",
+      "speed": "Abspielgeschwindigkeit: {speed}×"
     },
     "clouds": {
       "pick": "Wonach die Wolken eingefärbt sind",
@@ -1455,6 +1456,8 @@
       "limits_text": "Du kannst die letzten zwei Stunden abspielen, eine Vorhersage gibt es nicht. Eine Linie kann bis zu {max} km lang sein. Querschnitte reichen einen Tag zurück und sind in den USA nicht verfügbar."
     },
     "placing": {
+      "start": "Tippe, wo der Querschnitt beginnen soll",
+      "start_sub": "Dieser Tipp setzt A, der nächste setzt B",
       "title": "Tippe, wo der Querschnitt enden soll",
       "sub": "A ist gesetzt; der nächste Tipp setzt B",
       "too_far": "Zu weit von A entfernt",
@@ -1528,6 +1531,26 @@
       "age_how": "Ein Bild aufzunehmen und die Wolken darin zu messen dauert eine Weile. Die Karte ist deshalb immer einige Minuten hinterher. Wie alt sie ist, steht neben der Legende."
     },
     "sources": "Quellen"
+  },
+  "tools": {
+    "title": "Radarwerkzeuge",
+    "radar": "Einzelnes Radar",
+    "radar_sub": "Die Scans des nächsten Radars: jeder Winkel, Wind und Rotation",
+    "radar_none": "Hier in der Nähe hat gerade kein Radar Scans zum Öffnen.",
+    "lightning_go": "Zu den nächsten Einschlägen",
+    "lightning_none": "Gerade keine in der Nähe",
+    "motion_sub": "Pfeile zeigen, wohin der Regen zieht",
+    "measure": "Messen",
+    "measure_sub": "Entfernung und Richtung zwischen zwei Punkten",
+    "measure_from": "Tippe auf den ersten Punkt",
+    "measure_to": "Tippe auf den zweiten Punkt",
+    "inspect": "Werte ablesen",
+    "inspect_sub": "Der Radarwert unter dem Mauszeiger, auf einem Touchscreen in der Mitte der Karte",
+    "floor": "Anzeigen ab",
+    "floor_all": "Alle",
+    "floor_sub": "Blendet schwächere Echos aus. Der Regen dahinter fällt trotzdem.",
+    "floor_off": "Nicht für Echotops, VIL oder ein einzelnes Radar",
+    "strength": "Deckkraft des Radars"
   },
   "places": {
     "open": "Ort suchen",

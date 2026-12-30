@@ -227,6 +227,12 @@ export const replay = writable<boolean>(false);
 export const zoomlevel = writable<number>(3);
 
 export const lightningLayerVisible = writable<boolean>(true);
+/**
+ * Where the strikes nearest the flat map's middle are, in its own
+ * coordinates, or null with none near (lib/nearestStrikes.ts): of the last
+ * half hour, or in a past window of the half hour up to its step.
+ */
+export const strikesNear = writable<[number, number] | null>(null);
 export const layerswitcherVisible = writable<"yes" | "no">("yes");
 export const toolbarVisible = writable<"yes" | "no">("yes");
 export const cycloneLayerVisible = writable<boolean>(true);
@@ -554,6 +560,9 @@ export const playbackRunning = writable<boolean>(false);
  */
 export const radarCrossfade = writable<boolean>(true);
 
+/** How fast the player plays, as a multiple of its usual speed (`PLAYBACK_SPEEDS` in lib/toolRail.ts). For this page load. */
+export const playbackSpeed = writable<number>(1);
+
 /**
  * Whether the player is stepping through frames: from Play, or the first hand
  * on its strip, until it is back on the live frame. The player is always open
@@ -664,6 +673,27 @@ export const volumeQuantity = writable<VolumeQuantity>("reflectivity");
 export const compositeDim = writable<number>(1);
 
 /**
+ * The tool rail's look at the radar: the weakest echo to draw, in dBZ, or
+ * null for all of it, and how strongly to draw it, 0 to 1. For this page
+ * load, and only while there is a rail to say so: a map that opened with its
+ * rain left out would look like a dry day.
+ */
+export const radarFloor = writable<number | null>(null);
+export const radarStrength = writable<number>(1);
+/** `radarFloor` as the flat radar map draws it: not under a single radar's sweep, which it does not reach. */
+export const echoFloor = derived(
+  [radarFloor, siteMode, sharedActiveCap],
+  ([floor, site, cap]) => (site || cap !== "radar" ? null : floor),
+);
+
+/** The tool rail's readout: the radar's value under the pointer, or at the map's middle on a touch screen. */
+export const readingValues = writable(false);
+/** The tool rail's measured line, `[lon, lat]` each: `to` null until the mouse or a tap says where; null with none. */
+export const measureLine = writable<{ from: [number, number]; to: [number, number] | null } | null>(null);
+/** Which end of it the next tap on the flat map places; null when not measuring one out. */
+export const measuring = writable<"from" | "to" | null>(null);
+
+/**
  * The weather stations over the radar map (lib/StationManager.ts): whether
  * they are on, the setting `layerStations`, and the one parameter they show,
  * the setting `stationParameter`.
@@ -713,6 +743,8 @@ export const rulerTo = writable<[number, number] | null>(null);
  */
 export const stationSteps = writable<readonly number[]>([]);
 export const stationChoice = writable<StationChoice>(DEFAULT_STATION_CHOICE);
+/** Whether the tool rail (ToolRail) is unfolded, or a pill with its name; the setting `toolRailOpen`. */
+export const toolRailOpen = writable<boolean>(true);
 /**
  * What the station map's newest answer held, for the tray: how many stations
  * and the newest time any of them is from. Null before the first answer.
@@ -733,6 +765,8 @@ export interface SectionEnds {
 export const sectionLine = writable<SectionEnds | null>(null);
 /** The first end, placed from the point menu and waiting for the tap that places the other; null when not placing. */
 export const sectionPlacing = writable<[number, number] | null>(null);
+/** The next tap on the flat map places the first end: the tool rail's cross-section, which has no point to start from. */
+export const sectionAiming = writable(false);
 /** While placing: the last tap, or the mouse now, is further from the first end than a section goes. */
 export const sectionTooFar = writable(false);
 /**

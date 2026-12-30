@@ -680,7 +680,8 @@
       "offset_minutes": "{sign}{minutes}min",
       "offset_hours": "{sign}{hours}t",
       "offset_hours_minutes": "{sign}{hours}t{minutes}min",
-      "timeline": "Radartidslinje"
+      "timeline": "Radartidslinje",
+      "speed": "Avspillingshastighet: {speed}×"
     },
     "clouds": {
       "pick": "Hva skyene er farget etter",
@@ -1455,6 +1456,8 @@
       "limits_text": "Du kan spille av de siste to timene, men det finnes ingen prognose. En linje kan være opptil {max} km lang. Tverrsnitt går én dag tilbake og er ikke tilgjengelig i USA."
     },
     "placing": {
+      "start": "Trykk der tverrsnittet skal begynne",
+      "start_sub": "Dette trykket setter A, det neste setter B",
       "title": "Trykk der tverrsnittet skal slutte",
       "sub": "A er satt; neste trykk setter B",
       "too_far": "For langt fra A",
@@ -1528,6 +1531,26 @@
       "age_how": "Det tar litt tid å ta et bilde og måle skyene i det, så kartet er alltid noen minutter på etterskudd. Hvor gammelt det er, står ved siden av tegnforklaringen."
     },
     "sources": "Kilder"
+  },
+  "tools": {
+    "title": "Radarverktøy",
+    "radar": "Enkelt radar",
+    "radar_sub": "Den nærmeste radarens egne skann: alle elevasjoner, vind og rotasjon",
+    "radar_none": "Ingen radar i nærheten har skann å åpne akkurat nå.",
+    "lightning_go": "Gå til de nærmeste lynene",
+    "lightning_none": "Ingen i nærheten akkurat nå",
+    "motion_sub": "Piler viser hvor nedbøren er på vei",
+    "measure": "Mål",
+    "measure_sub": "Avstand og retning mellom to punkter",
+    "measure_from": "Trykk på det første punktet",
+    "measure_to": "Trykk på det andre punktet",
+    "inspect": "Les av verdier",
+    "inspect_sub": "Radarens verdi under pekeren, eller midt på kartet på en berøringsskjerm",
+    "floor": "Vis fra",
+    "floor_all": "Alt",
+    "floor_sub": "Skjuler svakere ekko. Nedbøren bak dem faller fortsatt.",
+    "floor_off": "Ikke for ekkotopper, VIL eller en enkelt radar",
+    "strength": "Radarens dekkevne"
   },
   "places": {
     "open": "Søk etter et sted",
