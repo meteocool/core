@@ -12,7 +12,7 @@
         "type": "string"
       },
       "App": {
-        "description": "Which app registered a push client, and so which APNs topic its pushes go to.\n\nThe meteocool apps never say; Better Rain Alarm says `rainalarm`.",
+        "description": "Which app registered a push client, and so which APNs topic its pushes go to.\n\nOlder meteocool apps omit this; Better Rain Alarm says `rainalarm`.",
         "enum": [
           "meteocool",
           "rainalarm"
@@ -4036,6 +4036,77 @@
         "title": "VolumesRefresh",
         "type": "object"
       },
+      "WidgetPoint": {
+        "description": "One displayed rain forecast. Send coordinates rounded to hundredths of a degree.",
+        "properties": {
+          "lat": {
+            "$ref": "#/components/schemas/Latitude"
+          },
+          "lon": {
+            "$ref": "#/components/schemas/Longitude"
+          },
+          "threshold": {
+            "description": "The widget's rain threshold in dBZ.",
+            "enum": [
+              14,
+              20,
+              26,
+              36,
+              41
+            ],
+            "title": "Threshold",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "threshold"
+        ],
+        "title": "WidgetPoint",
+        "type": "object"
+      },
+      "WidgetsUpdate": {
+        "description": "Replace the points displayed by one app's push-enabled iOS widgets.",
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/App"
+          },
+          "points": {
+            "description": "Empty to stop widget updates.",
+            "items": {
+              "$ref": "#/components/schemas/WidgetPoint"
+            },
+            "maxItems": 20,
+            "title": "Points",
+            "type": "array"
+          },
+          "token": {
+            "description": "APNs device token",
+            "maxLength": 192,
+            "minLength": 64,
+            "pattern": "^(?:[0-9a-fA-F]{2})+$",
+            "title": "Token",
+            "type": "string"
+          },
+          "widgetToken": {
+            "description": "WidgetKit push token",
+            "maxLength": 512,
+            "minLength": 64,
+            "pattern": "^(?:[0-9a-fA-F]{2})+$",
+            "title": "Widgettoken",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "token",
+          "widgetToken",
+          "points"
+        ],
+        "title": "WidgetsUpdate",
+        "type": "object"
+      },
       "WindAloft": {
         "description": "The wind by height over a place in one hour, from a weather model.",
         "properties": {
@@ -4664,7 +4735,7 @@
     },
     "/v3/mobile/forecast": {
       "get": {
-        "description": "The chart at a point, read by the domain the map draws there, as its alerts are.\n\n`/v3/radar/timeseries` reads DWD's unless the client names a network,\nwhich an app cannot know: in Paris or Warsaw it charts nothing while the\nalerts come from that network's run. Here the point's domain decides,\nand the series is that domain's: a network's composites and its own\nnowcast, or DWD's HX and WN. `alerts` names the domain whose run alerts\nthere, which is another while that network's own alerts are held back.\n`threshold`, `lang` and `details` add the\nheadlines and words as the timeseries does. Only with a push token in\n`X-Push-Token`, within its quota.",
+        "description": "The chart at a point, read by the domain the map draws there, as its alerts are.\n\n`/v3/radar/timeseries` reads DWD's unless the client names a network,\nwhich an app cannot know: in Paris or Warsaw it charts nothing while the\nalerts come from that network's run. Here the point's domain decides,\nand the series is that domain's: a network's composites and its own\nnowcast, or DWD's HX and WN. `alerts` names the domain whose run alerts\nthere, which is another while that network's own alerts are held back.\n`threshold`, `lang` and `details` add the\nheadlines and words as the timeseries does. Only with a push token in\n`X-Push-Token`, within its quota. Meteocool sends `app=meteocool`.",
         "operationId": "forecast_v3_mobile_forecast_get",
         "parameters": [
           {
@@ -4728,6 +4799,15 @@
               "default": false,
               "title": "Details",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "app",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/App",
+              "default": "rainalarm"
             }
           },
           {
@@ -4830,7 +4910,7 @@
     },
     "/v3/mobile/location": {
       "delete": {
-        "description": "Remove a phone's own location, any storm heading for it, and its storm log, its places' entries included.\n\nIts places and commutes stay (`PUT` them empty to forget them).\n\n404 only for a token with no registration at all.",
+        "description": "Remove a phone's own location, any storm heading for it, and its storm log, its places' entries included.\n\nIts places, commutes and widgets stay. Send empty lists to remove them.\n\n404 only for a token with no location, places or commutes.",
         "operationId": "unregister_v3_mobile_location_delete",
         "requestBody": {
           "content": {
@@ -5139,6 +5219,57 @@
           }
         },
         "summary": "Store the tokens of a phone's storm Live Activity.",
+        "tags": [
+          "mobile"
+        ]
+      }
+    },
+    "/v3/mobile/widgets": {
+      "put": {
+        "description": "Renew widget updates for 24 hours. This leaves rain alerts and Live Activities alone.",
+        "operationId": "put_widgets_v3_mobile_widgets_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WidgetsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The device token is invalid or belongs to a different app."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Widget registration or token check quota exceeded. Retry after `Retry-After`."
+          },
+          "503": {
+            "description": "The push provider could not check a new token: try again after `Retry-After`."
+          }
+        },
+        "summary": "Replace the rain forecasts that can trigger a WidgetKit update.",
         "tags": [
           "mobile"
         ]

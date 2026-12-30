@@ -295,7 +295,7 @@ export interface paths {
          *     there, which is another while that network's own alerts are held back.
          *     `threshold`, `lang` and `details` add the
          *     headlines and words as the timeseries does. Only with a push token in
-         *     `X-Push-Token`, within its quota.
+         *     `X-Push-Token`, within its quota. Meteocool sends `app=meteocool`.
          */
         get: operations["forecast_v3_mobile_forecast_get"];
         put?: never;
@@ -362,9 +362,9 @@ export interface paths {
          * Forget a push client's location.
          * @description Remove a phone's own location, any storm heading for it, and its storm log, its places' entries included.
          *
-         *     Its places and commutes stay (`PUT` them empty to forget them).
+         *     Its places, commutes and widgets stay. Send empty lists to remove them.
          *
-         *     404 only for a token with no registration at all.
+         *     404 only for a token with no location, places or commutes.
          */
         delete: operations["unregister_v3_mobile_location_delete"];
         options?: never;
@@ -481,6 +481,26 @@ export interface paths {
          *     reported when no storm is heading for the phone is ended.
          */
         post: operations["post_storm_activity_v3_mobile_storm_activity_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/mobile/widgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the rain forecasts that can trigger a WidgetKit update.
+         * @description Renew widget updates for 24 hours. This leaves rain alerts and Live Activities alone.
+         */
+        put: operations["put_widgets_v3_mobile_widgets_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1796,7 +1816,7 @@ export interface components {
          * App
          * @description Which app registered a push client, and so which APNs topic its pushes go to.
          *
-         *     The meteocool apps never say; Better Rain Alarm says `rainalarm`.
+         *     Older meteocool apps omit this; Better Rain Alarm says `rainalarm`.
          * @enum {string}
          */
         App: "meteocool" | "rainalarm";
@@ -4032,6 +4052,42 @@ export interface components {
             reference_time: number;
         };
         /**
+         * WidgetPoint
+         * @description One displayed rain forecast. Send coordinates rounded to hundredths of a degree.
+         */
+        WidgetPoint: {
+            lat: components["schemas"]["Latitude"];
+            lon: components["schemas"]["Longitude"];
+            /**
+             * Threshold
+             * @description The widget's rain threshold in dBZ.
+             * @enum {integer}
+             */
+            threshold: 14 | 20 | 26 | 36 | 41;
+        };
+        /**
+         * WidgetsUpdate
+         * @description Replace the points displayed by one app's push-enabled iOS widgets.
+         */
+        WidgetsUpdate: {
+            app: components["schemas"]["App"];
+            /**
+             * Points
+             * @description Empty to stop widget updates.
+             */
+            points: components["schemas"]["WidgetPoint"][];
+            /**
+             * Token
+             * @description APNs device token
+             */
+            token: string;
+            /**
+             * Widgettoken
+             * @description WidgetKit push token
+             */
+            widgetToken: string;
+        };
+        /**
          * WindAloft
          * @description The wind by height over a place in one hour, from a weather model.
          */
@@ -4503,6 +4559,7 @@ export interface operations {
                 threshold?: number | null;
                 lang?: components["schemas"]["Language"];
                 details?: boolean;
+                app?: components["schemas"]["App"];
             };
             header?: {
                 /** @description The app's push token: its APNs device token in hex, or its FCM token. */
@@ -4861,6 +4918,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    put_widgets_v3_mobile_widgets_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusResponse"];
+                };
+            };
+            /** @description The device token is invalid or belongs to a different app. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Widget registration or token check quota exceeded. Retry after `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The push provider could not check a new token: try again after `Retry-After`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
