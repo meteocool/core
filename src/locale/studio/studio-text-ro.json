@@ -126,7 +126,9 @@
       "data": "Un zbor descarcă circa {mb} MB. Folosește Wi-Fi dacă poți.",
       "replay_tag": "Furtună înregistrată",
       "replay": "Cerul este liniștit acum. În schimb, vei zbura prin cea mai puternică furtună din arhiva noastră, cu radarul și fulgerele ei reale.",
-      "replay_live": "Zboară totuși pe cerul liniștit"
+      "replay_live": "Zboară totuși pe cerul liniștit",
+      "replay_picked": "Vei zbura printr-o furtună pe care am ales-o din arhiva noastră, cu radarul și fulgerele ei reale.",
+      "replay_now": "Zboară totuși în vremea de acum"
     },
     "plan": {
       "title": "Plan de zbor",

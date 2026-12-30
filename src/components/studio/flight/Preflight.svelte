@@ -76,6 +76,9 @@ import type { StormSystem } from "../../../lib/studio/flight/spawn";
 import { sunBearing } from "../../../lib/studio/flight/sunNow";
 import { FLIGHT_BASEMAP } from "../../../lib/studio/store";
 import { flightLinkUrl } from "../../../lib/studio/flightLink";
+import type { FlightStart } from "../../../lib/studio/flightLink";
+import { cameraSnapshot, noteTakeoff } from "../../../lib/studio/flight/showcase";
+import type { ShowcaseCamera } from "../../../lib/studio/flight/showcase";
 import { againPlan, planHere, startOf } from "../../../lib/studio/flight/plan";
 import { linkOrigin, sendLink } from "../../../lib/share";
 import { chooseAircraft, chosenAircraft } from "../../../lib/studio/flight/chosenAircraft";
@@ -138,8 +141,21 @@ let tiles = stage.stormTiles();
 let strikes = recentStrikes();
 let systems = ranked(tiles, strikes);
 
-/** The plan the flight would fly unasked, from the storms listed now. */
+/**
+ * The recorded storm the page is on, where that is a flight picked by hand
+ * (lib/studio/flight/showcase.ts): flown from where it was picked to be, in
+ * the airliner it was picked for.
+ */
+const pickedFlight = (): { start: FlightStart; camera: ShowcaseCamera } | null => {
+  const storm = get(historyStorm);
+  if (!storm?.picked || get(chosenAircraft) !== "a320") return null;
+  return whenOf(get(archiveWindow), get(archiveStep), storm).kind === "storm" ? storm.picked : null;
+};
+
+/** The plan the flight would fly unasked, from the storms listed now: a flight picked by hand as it was picked, seen as it was picked to be. */
 const proposed = (): FlightPlan => {
+  const picked = pickedFlight();
+  if (picked) return { ...planHere(picked.start, systems, ground, look.bearing, FLIGHT_STYLE), resume: cameraSnapshot(picked.camera) };
   const { id, wayIn } = aircraftOf(get(chosenAircraft));
   return planFrom(
     systems.length ? approachTo(systems[0], tiles, ground, sunBearing, wayIn) : clearSkyStart(look.lon, look.lat, look.bearing, ground, wayIn),
@@ -572,8 +588,15 @@ onDestroy(() => {
   chart = null;
 });
 
-/** Off, with where the storms were ranked from: N in flight goes on down this list. */
-const takeOff = () => ontakeoff({ ...plan, look: { lon: look.lon, lat: look.lat } });
+/**
+ * Off, with where the storms were ranked from: N in flight goes on down this
+ * list. Kept that the reader has flown, and which recorded flight if it was
+ * one, for the next to be another.
+ */
+function takeOff(): void {
+  noteTakeoff(when.kind === "storm" ? $historyStorm?.picked?.id ?? null : null);
+  ontakeoff({ ...plan, look: { lon: look.lon, lat: look.lat } });
+}
 
 function keydown(event: KeyboardEvent): void {
   // The plan's link being shared: the keys are that dialog's.

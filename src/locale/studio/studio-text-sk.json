@@ -126,7 +126,9 @@
       "data": "Jeden let stiahne asi {mb} MB. Ak môžeš, použi Wi-Fi.",
       "replay_tag": "Búrka zo záznamu",
       "replay": "Obloha je teraz pokojná. Namiesto toho poletíš cez najsilnejšiu búrku z nášho archívu, so skutočnými údajmi radaru a bleskami.",
-      "replay_live": "Radšej letieť pokojnou oblohou"
+      "replay_live": "Radšej letieť pokojnou oblohou",
+      "replay_picked": "Poletíš cez búrku, ktorú sme vybrali z nášho archívu, so skutočnými údajmi radaru a bleskami.",
+      "replay_now": "Radšej letieť v aktuálnom počasí"
     },
     "plan": {
       "title": "Letový plán",

@@ -126,7 +126,9 @@
       "data": "Lento lataa noin {mb} Mt. Käytä Wi-Fiä, jos voit.",
       "replay_tag": "Tallennettu ukkonen",
       "replay": "Taivas on juuri nyt rauhallinen. Lennät sen sijaan arkistomme voimakkaimman ukkosen läpi, mukana sen oikea tutkakuva ja salamat.",
-      "replay_live": "Lennä mieluummin rauhallisella taivaalla"
+      "replay_live": "Lennä mieluummin rauhallisella taivaalla",
+      "replay_picked": "Lennät arkistostamme valitsemamme ukkosen läpi, mukana sen oikea tutkakuva ja salamat.",
+      "replay_now": "Lennä mieluummin tämänhetkisessä säässä"
     },
     "plan": {
       "title": "Lentosuunnitelma",

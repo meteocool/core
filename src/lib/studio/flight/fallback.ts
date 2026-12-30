@@ -63,9 +63,3 @@ export async function systemsAt(at: number | null = null, now = Date.now()): Pro
   const sky = await skyAt(at, now);
   return sky && withStrikes(stormSystems(sky.tiles), sky.strikes);
 }
-
-/** Whether the live radar has a storm worth flying at now; null where its lists did not come. */
-export async function liveSkyWorthFlying(now = Date.now()): Promise<boolean | null> {
-  const systems = await systemsAt(null, now);
-  return systems && worthFlying(systems);
-}

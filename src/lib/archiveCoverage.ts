@@ -1,6 +1,6 @@
 import { writable } from "svelte/store";
 import { NothingPublished, fetchArchive } from "../api";
-import { flightCoverage } from "./archive";
+import { flightCoverage, stormCoverage } from "./archive";
 import type { ArchiveAssets, ArchiveCoverage } from "./archive";
 
 /**
@@ -20,7 +20,9 @@ export const archiveCoverage = writable<CoverageState>({ state: "unknown" });
 
 const FRESH_MS = 60_000;
 
-let asked: { at: number; answer: Promise<ArchiveCoverage | null>; flight: Promise<ArchiveCoverage | null> } | null = null;
+let asked: {
+  at: number; answer: Promise<ArchiveCoverage | null>; flight: Promise<ArchiveCoverage | null>; storms: Promise<ArchiveCoverage | null>;
+} | null = null;
 
 /**
  * The archive's coverage, or null when nothing is kept (a 404) or the
@@ -42,7 +44,8 @@ export function loadCoverage(): Promise<ArchiveCoverage | null> {
     });
   const answer = said.then((body) => (body ? { since: body.since, until: body.until } : null));
   const flight = said.then((body) => (body ? flightCoverage(body) : null));
-  asked = { at: Date.now(), answer, flight };
+  const storms = said.then((body) => (body ? stormCoverage(body) : null));
+  asked = { at: Date.now(), answer, flight, storms };
   return answer;
 }
 
@@ -53,4 +56,14 @@ export function loadCoverage(): Promise<ArchiveCoverage | null> {
 export function loadFlightCoverage(): Promise<ArchiveCoverage | null> {
   void loadCoverage();
   return asked ? asked.flight : Promise.resolve(null);
+}
+
+/**
+ * The part of the archive a flight picked by hand is flown in
+ * (`stormCoverage`): asked with `loadCoverage`, and as fresh. Null where
+ * there is none.
+ */
+export function loadStormCoverage(): Promise<ArchiveCoverage | null> {
+  void loadCoverage();
+  return asked ? asked.storms : Promise.resolve(null);
 }

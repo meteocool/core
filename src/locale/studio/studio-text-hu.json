@@ -126,7 +126,9 @@
       "data": "Egy repülés körülbelül {mb} MB-ot tölt le. Ha tudsz, használj Wi-Fit.",
       "replay_tag": "Rögzített zivatar",
       "replay": "Az ég most csendes. Helyette az archívumunk legerősebb zivatarán repülsz át, valódi radaradatokkal és villámokkal.",
-      "replay_live": "Inkább repülj a csendes égen"
+      "replay_live": "Inkább repülj a csendes égen",
+      "replay_picked": "Az archívumunkból kiválasztott zivataron repülsz át, valódi radaradatokkal és villámokkal.",
+      "replay_now": "Inkább repülj a mostani időjárásban"
     },
     "plan": {
       "title": "Repülési terv",

@@ -37,7 +37,8 @@
  * how large first.
  *
  * With no thunderstorm on the radar now (lib/studio/flight/fallback.ts),
- * the flight is the strongest storm of the history instead
+ * or none as good a look as a flight picked by hand
+ * (lib/studio/flight/showcase.ts), the flight is a recorded storm instead
  * (lib/studio/flight/stormOfHistory.ts), and the page says so: its button
  * opens the past window on that storm and goes on to the plan, with nothing
  * loaded again. The reader may keep the live weather all the same
@@ -82,7 +83,9 @@ import { reportNotice } from "../../lib/Toast";
 import { DeviceDetect } from "../../lib/DeviceDetect";
 import SoundSwitch from "../studio/flight/SoundSwitch.svelte";
 import { FLIGHT_BYTES } from "../../lib/studio/flight/preload";
-import { liveSkyWorthFlying } from "../../lib/studio/flight/fallback";
+import { systemsAt, worthFlying } from "../../lib/studio/flight/fallback";
+import { newcomer, recordedWins, skyAppeal } from "../../lib/studio/flight/showcase";
+import { flightSettings } from "../../lib/studio/flight/settings";
 import { weatherChoice } from "../../weatherSource";
 import { findHistoryStorm, historyStormBuild } from "../../lib/studio/flight/stormOfHistory";
 import { openHistoryStorm } from "../../lib/studio/flight/when";
@@ -123,15 +126,32 @@ const offered = Boolean(layerManager.getCapability("cells3d"));
 const byTouch = touchFirst();
 
 /**
- * Whether the flight will be a recorded storm: the history's strongest,
- * where the radar has no thunderstorm to fly at now and the history has one
- * (asked once the page is up). Not where the reader has asked for the live
- * weather, nor for a link's flight, which is the link's.
+ * Whether the flight will be a recorded storm (asked once the page is up),
+ * whether the live sky it is flown in place of is a quiet one, and whether
+ * it is a flight picked by hand: the page says which.
+ *
+ * Where the radar has no thunderstorm to fly at now, the recorded storm the
+ * history has: a flight picked by hand, or its strongest. Where it has one,
+ * a flight picked by hand all the same if that is the better look
+ * (lib/studio/flight/showcase.ts), which for a reader's first flight it
+ * mostly is. Not where the reader has asked for the live weather, nor for a
+ * link's flight, which is the link's.
  */
 let toStorm = false;
+let quiet = true;
+let picked = false;
 if (historyStormBuild && offered && !link && weatherChoice(window.location) !== "live") {
-  void liveSkyWorthFlying().then(async (worth) => {
-    if (worth === false && await findHistoryStorm()) toStorm = true;
+  void systemsAt().then(async (systems) => {
+    // The radar's lists did not come: nothing is known of its sky.
+    if (!systems) return;
+    const worth = worthFlying(systems);
+    if (worth && !recordedWins(skyAppeal(systems, Date.now(), get(flightSettings)), newcomer())) return;
+    const storm = await findHistoryStorm();
+    // In place of a thunderstorm on the radar, only a flight picked to be flown.
+    if (!storm || (worth && !storm.picked)) return;
+    quiet = !worth;
+    picked = Boolean(storm.picked);
+    toStorm = true;
   });
 }
 
@@ -522,8 +542,8 @@ const guides = [
       {#if offered && toStorm}
         <p class="note replay" role="status" transition:fade={{ duration: 180 }}>
           <span class="tag"><Icon icon={faBolt} /> {$_("studio.flight.page.replay_tag")}</span>
-          {$_("studio.flight.page.replay")}
-          <button type="button" class="link" on:click={keepLive}>{$_("studio.flight.page.replay_live")}</button>
+          {$_(picked ? "studio.flight.page.replay_picked" : "studio.flight.page.replay")}
+          <button type="button" class="link" on:click={keepLive}>{$_(quiet ? "studio.flight.page.replay_live" : "studio.flight.page.replay_now")}</button>
         </p>
       {/if}
 

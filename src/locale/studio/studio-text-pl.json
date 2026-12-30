@@ -126,7 +126,9 @@
       "data": "Lot pobiera około {mb} MB. Jeśli możesz, użyj Wi-Fi.",
       "replay_tag": "Nagrana burza",
       "replay": "Niebo jest teraz spokojne. Zamiast tego polecisz przez najsilniejszą burzę z naszego archiwum, z prawdziwym radarem i wyładowaniami.",
-      "replay_live": "Wolę spokojne niebo"
+      "replay_live": "Wolę spokojne niebo",
+      "replay_picked": "Polecisz przez burzę, którą wybraliśmy z naszego archiwum, z prawdziwym radarem i wyładowaniami.",
+      "replay_now": "Wolę aktualną pogodę"
     },
     "plan": {
       "title": "Plan lotu",

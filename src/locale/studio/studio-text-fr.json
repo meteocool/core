@@ -126,7 +126,9 @@
       "data": "Un vol télécharge environ {mb} Mo. Préférez le Wi-Fi si possible.",
       "replay_tag": "Orage enregistré",
       "replay": "Le ciel est calme en ce moment. Vous traverserez donc l’orage le plus fort de nos archives, avec son radar et sa foudre réels.",
-      "replay_live": "Voler plutôt dans le ciel calme"
+      "replay_live": "Voler plutôt dans le ciel calme",
+      "replay_picked": "Vous traverserez un orage que nous avons choisi dans nos archives, avec son radar et sa foudre réels.",
+      "replay_now": "Voler plutôt dans la météo du moment"
     },
     "plan": {
       "title": "Plan de vol",

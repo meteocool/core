@@ -126,7 +126,9 @@
       "data": "Un vuelo descarga unos {mb} MB. Usa wifi si puedes.",
       "replay_tag": "Tormenta grabada",
       "replay": "Ahora mismo el cielo está tranquilo. En su lugar volarás por la tormenta más fuerte de nuestro archivo, con su radar y sus rayos reales.",
-      "replay_live": "Volar por el cielo tranquilo"
+      "replay_live": "Volar por el cielo tranquilo",
+      "replay_picked": "Volarás por una tormenta que hemos elegido de nuestro archivo, con su radar y sus rayos reales.",
+      "replay_now": "Volar con el tiempo de ahora"
     },
     "plan": {
       "title": "Plan de vuelo",

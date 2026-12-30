@@ -126,7 +126,9 @@
       "data": "Niðurhal fyrir eitt flug er um {mb} MB. Notaðu Wi-Fi ef þú getur.",
       "replay_tag": "Geymt þrumuveður",
       "replay": "Himinninn er rólegur núna. Í staðinn flýgur þú í gegnum öflugasta þrumuveðrið í safninu okkar, með raunverulegum veðursjárgögnum og eldingum.",
-      "replay_live": "Fljúga frekar í rólegheitunum núna"
+      "replay_live": "Fljúga frekar í rólegheitunum núna",
+      "replay_picked": "Þú flýgur í gegnum þrumuveður sem við völdum úr safninu okkar, með raunverulegum veðursjárgögnum og eldingum.",
+      "replay_now": "Fljúga frekar í veðrinu núna"
     },
     "plan": {
       "title": "Flugáætlun",

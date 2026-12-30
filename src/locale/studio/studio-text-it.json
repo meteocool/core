@@ -126,7 +126,9 @@
       "data": "Un volo scarica circa {mb} MB. Usa il Wi-Fi, se puoi.",
       "replay_tag": "Temporale registrato",
       "replay": "Ora il cielo è tranquillo. Volerai invece nel temporale più forte del nostro archivio, con i suoi dati radar e fulmini reali.",
-      "replay_live": "Vola invece nel cielo tranquillo"
+      "replay_live": "Vola invece nel cielo tranquillo",
+      "replay_picked": "Volerai in un temporale che abbiamo scelto dal nostro archivio, con i suoi dati radar e fulmini reali.",
+      "replay_now": "Vola invece nel meteo di adesso"
     },
     "plan": {
       "title": "Piano di volo",

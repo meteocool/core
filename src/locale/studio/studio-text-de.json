@@ -126,7 +126,9 @@
       "data": "Ein Flug lädt etwa {mb} MB herunter. Nutz am besten WLAN.",
       "replay_tag": "Aufgezeichnetes Gewitter",
       "replay": "Der Himmel ist gerade ruhig. Du fliegst deshalb durch das stärkste Gewitter aus unserem Archiv, mit echten Radardaten und Blitzen.",
-      "replay_live": "Lieber durch den ruhigen Himmel fliegen"
+      "replay_live": "Lieber durch den ruhigen Himmel fliegen",
+      "replay_picked": "Du fliegst durch ein Gewitter, das wir aus unserem Archiv ausgesucht haben, mit echten Radardaten und Blitzen.",
+      "replay_now": "Lieber durch das aktuelle Wetter fliegen"
     },
     "plan": {
       "title": "Flugplan",

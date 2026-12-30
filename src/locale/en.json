@@ -318,7 +318,9 @@
         "data": "A flight downloads about {mb} MB. Use Wi-Fi if you can.",
         "replay_tag": "Recorded storm",
         "replay": "The sky is quiet right now. You'll fly through the strongest storm in our archive instead, with its real radar and lightning.",
-        "replay_live": "Fly the quiet sky instead"
+        "replay_live": "Fly the quiet sky instead",
+        "replay_picked": "You'll fly through a storm we picked from our archive, with its real radar and lightning.",
+        "replay_now": "Fly the live weather instead"
       },
       "plan": {
         "title": "Flight plan",

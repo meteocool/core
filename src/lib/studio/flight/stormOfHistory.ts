@@ -1,7 +1,10 @@
 /**
- * The strongest storm of the history: a past moment of the radar's own
- * weather to fly at, where the live sky has none, or where the reader asks
- * for it in the plan (when.ts; the "Recorded storm" button by its days).
+ * The recorded storm: a past moment of the radar's own weather to fly at,
+ * where the live sky is not the better look (showcase.ts), or where the
+ * reader asks for it in the plan (when.ts; the "Recorded storm" button by
+ * its days). A flight picked by hand where the history keeps one of those
+ * (showcase.ts, `SHOWCASE`), taken in turn; else the history's strongest
+ * storm, found by rule.
  *
  * The backend keeps a continuous history (`/v3/archive`), so the storm is
  * just a past window on the page's own weather: nothing is loaded again to
@@ -23,20 +26,28 @@
 import { writable } from "svelte/store";
 import { fetchStorms, quietly } from "../../../api";
 import type { Storm } from "../../../api";
-import { loadFlightCoverage } from "../../archiveCoverage";
+import { loadFlightCoverage, loadStormCoverage } from "../../archiveCoverage";
 import { onGrid, STEP_S, windowAround } from "../../archive";
 import type { ArchiveCoverage } from "../../archive";
 import { distanceM } from "./geo";
 import { skyAt, systemsAt, worthy, WORTHY_DBZ } from "./fallback";
+import { flown, SHOWCASE, showcaseTurn } from "./showcase";
+import type { ShowcaseCamera, ShowcaseFlight } from "./showcase";
 import type { PastSky } from "./skies";
 import { stormSystems, withStrikes } from "./spawn";
 import type { StormSystem } from "./spawn";
+import type { FlightStart } from "../flightLink";
 
-/** The storm, at its moment: unix seconds on the five-minute grid, and where it stood then, degrees. */
+/**
+ * The storm, at its moment: unix seconds on the five-minute grid, and where
+ * it stood then, degrees. Where it is a flight picked by hand, that
+ * flight's name and the start it is flown from.
+ */
 export interface HistoryStorm {
   at: number;
   lon: number;
   lat: number;
+  picked?: { id: string; start: FlightStart; camera: ShowcaseCamera };
 }
 
 /** Everywhere the radar sees, west, south, east, north, degrees. */
@@ -121,7 +132,32 @@ const about = (storm: HistoryStorm, systems: readonly StormSystem[]) => systems.
   distanceM(storm.lon, storm.lat, system.lon, system.lat) / 1000 <= system.radiusKm + SAME_STORM_KM
 ));
 
+/** The recorded flights the history keeps, in the order given. */
+export function keptFlights(flights: readonly ShowcaseFlight[], coverage: ArchiveCoverage): ShowcaseFlight[] {
+  // The flight's window ends on its moment: one step in at least.
+  return flights.filter((flight) => flight.at >= coverage.since + STEP_S && flight.at <= coverage.until);
+}
+
+/**
+ * The reader's next recorded flight (showcase.ts, `showcaseTurn`) that the
+ * history keeps with its 3D clouds; null where it keeps none of them.
+ */
+async function pickedFlight(coverage: ArchiveCoverage): Promise<HistoryStorm | null> {
+  for (const flight of showcaseTurn(keptFlights(SHOWCASE, coverage), flown().seen)) {
+    const systems = await systemsAt(flight.at);
+    // The lists did not come: nothing is known of any of them.
+    if (!systems) return null;
+    const storm = { at: flight.at, lon: flight.lon, lat: flight.lat };
+    if (about(storm, systems).length) return { ...storm, picked: { id: flight.id, start: flight.start, camera: flight.camera } };
+  }
+  return null;
+}
+
 async function find(): Promise<HistoryStorm | null> {
+  // A flight picked by hand was looked at as its moment is kept: flown wherever the history has its 3D clouds.
+  const withStorms = await loadStormCoverage();
+  const picked = withStorms && await pickedFlight(withStorms);
+  if (picked) return picked;
   let clouded: HistoryStorm | null = null;
   for (const candidate of (await listed()).slice(0, LOOKED_AT)) {
     const near = about(candidate, (await systemsAt(candidate.at)) ?? []);
@@ -175,7 +211,7 @@ export async function pastSkyOf(storm: HistoryStorm): Promise<PastSky | null> {
 
 let asked: Promise<HistoryStorm | null> | null = null;
 
-/** Find the strongest storm of the history, once a page: it is looked for from the same few lists each time. */
+/** Find the recorded storm, once a page: it is looked for from the same few lists each time. */
 export function findHistoryStorm(): Promise<HistoryStorm | null> {
   asked ??= find().then((found) => {
     historyStorm.set(found);

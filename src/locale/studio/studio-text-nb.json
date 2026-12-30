@@ -126,7 +126,9 @@
       "data": "En flytur laster ned omtrent {mb} MB. Bruk Wi-Fi hvis du kan.",
       "replay_tag": "Innspilt tordenvær",
       "replay": "Himmelen er rolig akkurat nå. I stedet flyr du gjennom det kraftigste tordenværet i arkivet vårt, med ekte radar og lyn.",
-      "replay_live": "Fly på den rolige himmelen i stedet"
+      "replay_live": "Fly på den rolige himmelen i stedet",
+      "replay_picked": "Du flyr gjennom et tordenvær vi har valgt ut fra arkivet vårt, med ekte radar og lyn.",
+      "replay_now": "Fly i været akkurat nå i stedet"
     },
     "plan": {
       "title": "Flygeplan",

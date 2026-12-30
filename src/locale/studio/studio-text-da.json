@@ -126,7 +126,9 @@
       "data": "En flyvning henter cirka {mb} MB. Brug Wi-Fi, hvis du kan.",
       "replay_tag": "Optaget uvejr",
       "replay": "Himlen er rolig lige nu. I stedet flyver du gennem det kraftigste uvejr i vores arkiv med ægte radar og lyn.",
-      "replay_live": "Flyv på den rolige himmel i stedet"
+      "replay_live": "Flyv på den rolige himmel i stedet",
+      "replay_picked": "Du flyver gennem et uvejr, vi har udvalgt fra vores arkiv, med ægte radar og lyn.",
+      "replay_now": "Flyv i vejret lige nu i stedet"
     },
     "plan": {
       "title": "Flyveplan",

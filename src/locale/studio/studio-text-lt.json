@@ -126,7 +126,9 @@
       "data": "Skrydžiui atsisiunčiama apie {mb} MB. Jei gali, naudok „Wi-Fi“.",
       "replay_tag": "Įrašyta audra",
       "replay": "Dangus dabar ramus. Vietoj to skrisi per stipriausią audrą iš mūsų archyvo, su tikrais radaro ir žaibų duomenimis.",
-      "replay_live": "Verčiau skristi ramiu dangumi"
+      "replay_live": "Verčiau skristi ramiu dangumi",
+      "replay_picked": "Skrisi per audrą, kurią parinkome iš mūsų archyvo, su tikrais radaro ir žaibų duomenimis.",
+      "replay_now": "Verčiau skristi dabartiniu oru"
     },
     "plan": {
       "title": "Skrydžio planas",

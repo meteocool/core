@@ -126,7 +126,9 @@
       "data": "Let preuzima oko {mb} MB. Ako možeš, koristi Wi-Fi.",
       "replay_tag": "Snimljena oluja",
       "replay": "Nebo je trenutačno mirno. Umjesto toga letjet ćeš kroz najjaču oluju iz naše arhive, sa stvarnim radarom i munjama.",
-      "replay_live": "Radije leti mirnim nebom"
+      "replay_live": "Radije leti mirnim nebom",
+      "replay_picked": "Letjet ćeš kroz oluju koju smo odabrali iz naše arhive, sa stvarnim radarom i munjama.",
+      "replay_now": "Radije leti u trenutačnom vremenu"
     },
     "plan": {
       "title": "Plan leta",

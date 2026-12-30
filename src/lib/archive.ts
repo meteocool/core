@@ -72,6 +72,19 @@ export function flightCoverage(coverage: ArchiveCoverage & ArchiveAssets): Archi
   return since < coverage.until ? { since, until: coverage.until } : null;
 }
 
+/**
+ * The part of the archive that has the storms' 3D clouds, whatever else of
+ * a flight's sky it keeps: what a flight picked by hand is flown in, which
+ * was looked at as that moment is kept. Null where there are none, or
+ * nothing of it is left.
+ */
+export function stormCoverage(coverage: ArchiveCoverage & ArchiveAssets): ArchiveCoverage | null {
+  const { volumes_since: volumes } = coverage;
+  if (volumes === null) return null;
+  const since = Math.max(coverage.since, volumes ?? coverage.since);
+  return since < coverage.until ? { since, until: coverage.until } : null;
+}
+
 /** `t` on the five-minute grid, at or before it. */
 export function onGrid(t: number): number {
   return t - (((t % STEP_S) + STEP_S) % STEP_S);

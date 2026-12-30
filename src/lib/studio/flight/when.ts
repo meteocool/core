@@ -14,7 +14,8 @@ import { get } from "svelte/store";
 import { archiveWindow } from "../../../stores";
 import { onGrid, windowAround } from "../../archive";
 import type { ArchiveCoverage, ArchiveWindow } from "../../archive";
-import { loadFlightCoverage } from "../../archiveCoverage";
+import { loadFlightCoverage, loadStormCoverage } from "../../archiveCoverage";
+import { showcaseMoment } from "./showcase";
 import { findHistoryStorm } from "./stormOfHistory";
 import type { HistoryStorm } from "./stormOfHistory";
 
@@ -47,10 +48,12 @@ export function momentOn(
 
 /**
  * The past window a flight at `at` is flown in opened: two hours ending on
- * it, as the archive keeps it. Whether it opened.
+ * it, as the archive keeps it with all a flight draws; a recorded flight's
+ * own moment (showcase.ts), wherever it keeps the storms' 3D clouds.
+ * Whether it opened.
  */
 export async function openPastAt(at: number): Promise<boolean> {
-  const coverage = await loadFlightCoverage();
+  const coverage = await (showcaseMoment(at) ? loadStormCoverage() : loadFlightCoverage());
   const past = coverage ? windowAround(at, coverage) : null;
   if (!past) return false;
   archiveWindow.set(past);

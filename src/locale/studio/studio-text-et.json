@@ -126,7 +126,9 @@
       "data": "Lend laadib alla umbes {mb} MB. Võimalusel kasuta Wi-Fit.",
       "replay_tag": "Salvestatud äike",
       "replay": "Taevas on praegu vaikne. Selle asemel lendad läbi meie arhiivi tugevaima äikese, koos selle päris radaripildi ja välkudega.",
-      "replay_live": "Lenda hoopis vaikses taevas"
+      "replay_live": "Lenda hoopis vaikses taevas",
+      "replay_picked": "Lendad läbi äikese, mille valisime oma arhiivist, koos selle päris radaripildi ja välkudega.",
+      "replay_now": "Lenda hoopis praeguses ilmas"
     },
     "plan": {
       "title": "Lennuplaan",

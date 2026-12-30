@@ -126,7 +126,9 @@
       "data": "Een vlucht downloadt ongeveer {mb} MB. Gebruik als het kan wifi.",
       "replay_tag": "Opgenomen onweer",
       "replay": "De lucht is nu rustig. Je vliegt daarom door het zwaarste onweer uit ons archief, met echte radar en bliksem.",
-      "replay_live": "Toch door de rustige lucht vliegen"
+      "replay_live": "Toch door de rustige lucht vliegen",
+      "replay_picked": "Je vliegt door een onweer dat we uit ons archief hebben gekozen, met echte radar en bliksem.",
+      "replay_now": "Toch door het weer van nu vliegen"
     },
     "plan": {
       "title": "Vliegplan",

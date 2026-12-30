@@ -126,7 +126,9 @@
       "data": "En flygning laddar ner ungefär {mb} MB. Använd wifi om du kan.",
       "replay_tag": "Inspelat åskväder",
       "replay": "Himlen är lugn just nu. I stället får du flyga genom det kraftigaste åskvädret i vårt arkiv, med riktig radar och riktiga blixtar.",
-      "replay_live": "Flyg i den lugna himlen i stället"
+      "replay_live": "Flyg i den lugna himlen i stället",
+      "replay_picked": "Du får flyga genom ett åskväder som vi har valt ur vårt arkiv, med riktig radar och riktiga blixtar.",
+      "replay_now": "Flyg i vädret just nu i stället"
     },
     "plan": {
       "title": "Färdplan",
