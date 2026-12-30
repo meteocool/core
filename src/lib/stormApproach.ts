@@ -114,16 +114,40 @@ function insideRing(ring: readonly LonLat[]): boolean {
   return inside;
 }
 
+/** A storm's outline on a plane in km, east and north, with a point at its origin; a small circle for one without. */
+function ringRound({ outline, steps }: TrackedStorm, flat: (at: LonLat) => LonLat): readonly LonLat[] {
+  if (outline && outline.length > 2) return outline.map(flat);
+  const centre = flat(steps[steps.length - 1].at);
+  return Array.from({ length: 16 }, (_, i): LonLat => [
+    centre[0] + PLAIN_RADIUS_KM * Math.cos((i * Math.PI) / 8),
+    centre[1] + PLAIN_RADIUS_KM * Math.sin((i * Math.PI) / 8),
+  ]);
+}
+
+/** That plane for a point. */
+const planeAt = ([lon, lat]: LonLat) => ([x, y]: LonLat): LonLat => [
+  (x - lon) * KM_PER_DEGREE_LAT * Math.cos(lat * DEG), (y - lat) * KM_PER_DEGREE_LAT,
+];
+
+/** Where a ring is nearest the origin. */
+const edgeOf = (ring: readonly LonLat[]): LonLat => ring.map((corner, i) => nearestOn(corner, ring[(i + 1) % ring.length]))
+  .reduce((best, place) => (Math.hypot(...place) < Math.hypot(...best) ? place : best));
+
+/** How far a point is from a storm's edge in its newest frame, km; 0 inside it. */
+export function kmFromStorm(storm: TrackedStorm, point: LonLat): number {
+  if (!storm.steps.length) return Infinity;
+  const ring = ringRound(storm, planeAt(point));
+  return insideRing(ring) ? 0 : Math.hypot(...edgeOf(ring));
+}
+
 /** The storm's way past a point; null for one with too little track to have a direction. */
-export function courseOf(storm: TrackedStorm, [lon, lat]: LonLat, now: number): Course | null {
+export function courseOf(storm: TrackedStorm, point: LonLat, now: number): Course | null {
   const newest = storm.steps[storm.steps.length - 1];
   if (!newest) return null;
   const recent = storm.steps.filter((step) => step.t >= newest.t - MOTION_SPAN_S);
   if (recent.length < 3) return null;
 
-  // A plane in km with the point at its origin: east, north.
-  const east = KM_PER_DEGREE_LAT * Math.cos(lat * DEG);
-  const flat = ([x, y]: LonLat): LonLat => [(x - lon) * east, (y - lat) * KM_PER_DEGREE_LAT];
+  const flat = planeAt(point);
   const hours = recent.map((step) => (step.t - newest.t) / 3600);
   const places = recent.map((step) => flat(step.at));
   const [x0, vx] = lineThrough(hours, places.map((p) => p[0]));
@@ -136,13 +160,7 @@ export function courseOf(storm: TrackedStorm, [lon, lat]: LonLat, now: number): 
 
   // Its outline seen along its motion: how far each corner still has to go
   // to be level with the point, and how far to the side it passes.
-  const centre = flat(newest.at);
-  const ring: readonly LonLat[] = storm.outline && storm.outline.length > 2
-    ? storm.outline.map(flat)
-    : Array.from({ length: 16 }, (_, i): LonLat => [
-      centre[0] + PLAIN_RADIUS_KM * Math.cos((i * Math.PI) / 8),
-      centre[1] + PLAIN_RADIUS_KM * Math.sin((i * Math.PI) / 8),
-    ]);
+  const ring = ringRound(storm, flat);
   const seen = ring.map(([x, y]) => ({ ahead: -(x * vx + y * vy) / speedKmh, aside: (x * vy - y * vx) / speedKmh }));
   const left = Math.min(...seen.map((corner) => corner.aside));
   const right = Math.max(...seen.map((corner) => corner.aside));
@@ -156,8 +174,7 @@ export function courseOf(storm: TrackedStorm, [lon, lat]: LonLat, now: number): 
   });
   const flank = seen.filter((corner) => Math.abs(corner.aside) <= missKm + FLANK_KM);
   const toGo = Math.min(...(crossings.length ? crossings : flank.map((corner) => corner.ahead)));
-  const edge = ring.map((corner, i) => nearestOn(corner, ring[(i + 1) % ring.length]))
-    .reduce((best, place) => (Math.hypot(...place) < Math.hypot(...best) ? place : best));
+  const edge = edgeOf(ring);
 
   return {
     leadMin: (toGo / speedKmh) * 60 - (now - newest.t) / 60,
@@ -189,14 +206,14 @@ const TO_KEEP: Limits = { leadMin: 35, missKm: 4, halfHour: 10, tenMinutes: 3 };
 /** Nearer than this it is not on its way any more: it is here, and the rain line has it. */
 const MIN_LEAD_MIN = 3;
 /** Followed for less than this, a storm has no motion to speak of: four frames. */
-const MIN_TRACKED_MIN = 15;
+export const MIN_TRACKED_MIN = 15;
 /** Positions straying further from their line than this are not on one. */
-const MAX_STRAY_KM = 4;
+export const MAX_STRAY_KM = 4;
 /** A storm slower than this grows and dies where it is, more than it arrives. */
 const MIN_SPEED_KMH = 25;
 const MAX_DISTANCE_KM = 40;
 /** A storm not seen for this long may be gone. */
-const MAX_AGE_MIN = 15;
+export const MAX_AGE_MIN = 15;
 
 /**
  * Up to here one time says it: four in five storms brought their heavy rain
@@ -302,11 +319,17 @@ export function mayReach(storm: Storm, point: LonLat, now: number): { missKm: nu
     && leadMin >= LOOK.leadMin[0] && leadMin <= LOOK.leadMin[1] ? { missKm, leadMin } : null;
 }
 
-/** The time to give for an arrival `leadMin` from `now`: never one already gone. */
-function arrivalOf(leadMin: number, now: number): { from: number; to: number } {
+/**
+ * The time to give for an arrival `leadMin` from `now`: never one already
+ * gone. `spread` widens the span where it is further off than the replay went.
+ */
+export function arrivalOf(leadMin: number, now: number, spread = 1): { from: number; to: number } {
   const arrival = now + leadMin * 60;
   if (leadMin > ONE_TIME_MIN) {
-    return { from: Math.floor((arrival - SOONER_S) / STEP_S) * STEP_S, to: Math.ceil((arrival + LATER_S) / STEP_S) * STEP_S };
+    return {
+      from: Math.floor((arrival - SOONER_S * spread) / STEP_S) * STEP_S,
+      to: Math.ceil((arrival + LATER_S * spread) / STEP_S) * STEP_S,
+    };
   }
   const at = Math.max(Math.round(arrival / STEP_S), Math.ceil(now / STEP_S)) * STEP_S;
   return { from: at, to: at };

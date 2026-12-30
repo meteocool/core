@@ -12,6 +12,7 @@ import { fromLonLat } from "ol/proj";
 import type { FeatureLike } from "ol/Feature";
 import type { Map as OlMap } from "ol";
 import { isDarkBasemap, watchBasemap } from "./casing";
+import { captionLift } from "../lib/measure";
 
 /**
  * A line the reader draws on the flat map, with a handle at each end: the
@@ -76,10 +77,15 @@ export default function makeSectionLine({ plain = false } = {}): SectionLine {
     text: plain ? undefined : new Text({ text: label, font: "600 11px system-ui, sans-serif", fill: new Fill({ color: palette.ink }) }),
     zIndex: 1,
   });
-  /** The caption in a pill of the line's ink, clear of the line's own strokes. */
-  const captionStyle = (): Style => new Style({
+  /**
+   * The caption in a pill of the line's ink, clear of the line's own strokes:
+   * on its middle, or over a line so short on the screen that the pill would
+   * cover its ends.
+   */
+  const captionStyle = (span: [number, number]): Style => new Style({
     text: new Text({
       text: caption,
+      offsetY: captionLift(caption, span),
       font: "700 13px system-ui, sans-serif",
       fill: new Fill({ color: palette.ink }),
       backgroundFill: new Fill({ color: palette.fill }),
@@ -97,9 +103,12 @@ export default function makeSectionLine({ plain = false } = {}): SectionLine {
     }),
   ];
 
-  const style = (feature: FeatureLike): Style | Style[] => {
+  const style = (feature: FeatureLike, resolution: number): Style | Style[] => {
     if (feature.get("reach")) return reachStyle();
-    if (feature.get("caption")) return captionStyle();
+    if (feature.get("caption")) {
+      const [width, height] = feature.get("span") as [number, number];
+      return captionStyle([width / resolution, height / resolution]);
+    }
     const handle = feature.get("handle") as "from" | "to" | undefined;
     return handle ? handleStyle(handle === "from" ? "A" : "B") : lineStyle();
   };
@@ -113,7 +122,10 @@ export default function makeSectionLine({ plain = false } = {}): SectionLine {
     if (ends.from && ends.to) {
       const line = new LineString([fromLonLat(ends.from), fromLonLat(ends.to)]);
       features.push(new Feature({ geometry: line }));
-      if (caption) features.push(new Feature({ geometry: new Point(line.getCoordinateAt(0.5)), caption: true }));
+      const [west, south, east, north] = line.getExtent();
+      if (caption) {
+        features.push(new Feature({ geometry: new Point(line.getCoordinateAt(0.5)), caption: true, span: [east - west, north - south] }));
+      }
     }
     for (const handle of ["from", "to"] as const) {
       const end = ends[handle];

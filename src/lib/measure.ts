@@ -24,3 +24,23 @@ export function measuredText(from: [number, number], to: [number, number], t: Tr
   const km = (metres / 1000).toLocaleString(locale ?? "en", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return `${km} km · ${bearing}° ${t(`compass_${compassPoint(bearing)}`)}`;
 }
+
+/** A letter of the caption, a line of it, and its pill's padding on both sides, in CSS pixels, about. */
+const LETTER_PX = 7.5;
+const ROW_PX = 16;
+const PILL_PX = 18;
+/** The room a handle takes round its middle, with a little air. */
+const HANDLE_PX = 11;
+
+/**
+ * How far to move a line's caption from its middle, in pixels, up being
+ * negative: 0 where the pill leaves both ends to be seen, else to over the
+ * upper of them. `span` is how wide and how high the line is on the screen.
+ */
+export function captionLift(caption: string, [width, height]: readonly [number, number]): number {
+  const rows = caption.split("\n");
+  const pillWidth = Math.max(...rows.map((row) => row.length)) * LETTER_PX + PILL_PX;
+  const pillHeight = rows.length * ROW_PX + PILL_PX;
+  const covers = width < pillWidth + 2 * HANDLE_PX && height < pillHeight + 2 * HANDLE_PX;
+  return covers ? -(height + pillHeight) / 2 - HANDLE_PX : 0;
+}

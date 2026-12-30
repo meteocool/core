@@ -3,7 +3,7 @@ import { expect, test } from "./test";
 import {
   flatPixel, noGeocoder, onPhone, openRadar, overlaps, productControl, radarMark, settled, timeline,
 } from "./app";
-import { recordedStorms } from "./storms";
+import { recordedStorms, serveStorms, stormGoingEast } from "./storms";
 
 /**
  * The tool rail (components/ToolRail.svelte): the radar's products and tools
@@ -238,6 +238,37 @@ test.describe("on a wide screen", () => {
     await tool(page, "Measure").click();
     await expect(tool(page, "Measure")).toHaveAttribute("aria-pressed", "false");
     expect(await caption()).toBe(0);
+  });
+
+  test("a line measured from a storm says when the storm is at its other end, and one from beside it does not", async ({ page }) => {
+    // 5 km a scan to the east, a kilometre a minute, and 3 km of storm before its middle.
+    await serveStorms(page, [stormGoingEast({ longitude: A[0], latitude: A[1] }, 0, 5)]);
+    await openRadar(page);
+    const kmEast = (km: number): [number, number] => [A[0] + km / (111.32 * Math.cos((A[1] * Math.PI) / 180)), A[1]];
+    const measure = async (from: [number, number], to: [number, number]) => {
+      await tool(page, "Measure").click();
+      for (const end of [from, to]) {
+        const at = await flatPixel(page, ...end);
+        await page.mouse.click(at.x, at.y);
+        await page.waitForTimeout(DOUBLE_CLICK_MS);
+      }
+    };
+    await measure(A, kmEast(80));
+    await expect(tool(page, "Measure")).toContainText(/Storm there \d\d:\d[05]–\d\d:\d[05]/);
+
+    // The other end taken behind it.
+    const end = await flatPixel(page, ...kmEast(80));
+    const behind = await flatPixel(page, ...kmEast(-70));
+    await page.mouse.move(end.x, end.y);
+    await page.mouse.down();
+    await page.mouse.move(behind.x, behind.y, { steps: 4 });
+    await page.mouse.up();
+    await expect(tool(page, "Measure")).toContainText("Storm is not headed there");
+
+    await tool(page, "Measure").click();
+    await measure([A[0], A[1] + 0.6], kmEast(80));
+    await expect(tool(page, "Measure")).toHaveAttribute("aria-pressed", "true");
+    await expect(tool(page, "Measure")).not.toContainText("Storm");
   });
 
   test("measuring and a cross-section put each other away, and Escape calls a line off", async ({ page }) => {

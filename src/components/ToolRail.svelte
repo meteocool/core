@@ -29,7 +29,7 @@
  * rail goes while that is up, as the apps' buttons do.
  */
 import { onDestroy } from "svelte";
-import { _ } from "svelte-i18n";
+import { _, locale } from "svelte-i18n";
 import type { IconDefinition } from "@fortawesome/fontawesome-common-types";
 import { faAnglesRight } from "@fortawesome/free-solid-svg-icons/faAnglesRight";
 import { faBolt } from "@fortawesome/free-solid-svg-icons/faBolt";
@@ -51,6 +51,8 @@ import { drawsFrames } from "../layers/radarFrames";
 import { shownIn } from "../lib/archive";
 import { DeviceDetect as dd } from "../lib/DeviceDetect";
 import { clearMeasure, startMeasure } from "../lib/MeasureManager";
+import { arrivalText } from "../lib/measuredArrival";
+import { measuredArrival } from "../lib/measuredStorm";
 import { hasOpenModal } from "../lib/modalDialog";
 import { openNearestRadar } from "../lib/openRadar";
 import { radarSite } from "../lib/radarSites";
@@ -153,7 +155,8 @@ $: tiles = {
   section: { icon: faChartArea, label: $_("point_menu_section"), hint: $_("point_menu_section_sub"), pressed: slicing, press: section },
   measure: {
     icon: faRulerHorizontal, label: $_("tools.measure"), hint: $_("tools.measure_sub"),
-    now: $measuring && $_($measuring === "from" ? "tools.measure_from" : "tools.measure_to"),
+    now: $measuring ? $_($measuring === "from" ? "tools.measure_from" : "tools.measure_to")
+      : $measuredArrival && arrivalText($measuredArrival, $_, $locale),
     pressed: $measuring !== null || $measureLine !== null, press: measure,
   },
   inspect: {

@@ -152,6 +152,60 @@ export function stormOfVolume(volume: Json, id: string): Stand {
   return { storm, detail };
 }
 
+/**
+ * A storm followed for half an hour, now `east` km east of `from` (west
+ * where negative) and moving `speed` km a scan to the east.
+ */
+export function stormGoingEast(from: { latitude: number; longitude: number }, east: number, speed: number): Stand {
+  const newest = Math.floor(readRecording().recordedAt / 300_000) * 300_000 - 300_000;
+  const lon = (km: number) => from.longitude + km / (111.32 * Math.cos((from.latitude * Math.PI) / 180));
+  const lat = from.latitude;
+  const track = "meteocool/tracker/de/stand-in/core/coming";
+  const id = stormIdOf("coming");
+  const features = [6, 5, 4, 3, 2, 1, 0].map((back) => {
+    const at = east - back * speed;
+    return {
+      id: `${track}@${back}`,
+      kind: "core",
+      valid_at: new Date(newest - back * 300_000).toISOString(),
+      centroid: { type: "Point", coordinates: [lon(at), lat] },
+      peak: { type: "Point", coordinates: [lon(at), lat] },
+      peak_dbz: 55,
+      area_km2: 36,
+      outline: {
+        type: "Polygon",
+        coordinates: [[[-3, -0.03], [3, -0.03], [3, 0.03], [-3, 0.03], [-3, -0.03]].map(([km, up]) => [lon(at + km), lat + up])],
+      },
+    };
+  });
+  const coordinates = features.map((one) => one.centroid.coordinates);
+  const path = { type: "LineString", coordinates };
+  const bbox = { west: coordinates[0][0], south: lat, east: coordinates[6][0], north: lat };
+  const seen = { first_seen: features[0].valid_at, last_seen: features[6].valid_at };
+  const storm = {
+    type: "Feature",
+    id,
+    geometry: features[6].centroid,
+    properties: {
+      id, born_at: seen.first_seen, last_seen: seen.last_seen, status: "active", merged_into: null,
+      primary_track: track, primary_product: "meteocool/tracker", primary_domain: "de",
+      heading_deg: 90, speed_kmh: speed * 12, severity: 2, peak_dbz: 55, hail: false, meso: false, placement: null,
+      bbox, path, tracks: [{ product: "meteocool/tracker", domain: "de", track }],
+    },
+  };
+  return {
+    storm,
+    detail: {
+      storm,
+      konrad3d: [],
+      tracks: [{
+        id: track, product: "meteocool/tracker", domain: "de", kind: "core", ...seen, active: true, max_peak_dbz: 55,
+        bbox, path, n_features: 7, features,
+      }],
+    },
+  };
+}
+
 /** The recorded storms, each with a detail made from its list copy. */
 export function recordedStorms(): Stand[] {
   const file = fixtureFile("GET", new URL("http://localhost/storms"));

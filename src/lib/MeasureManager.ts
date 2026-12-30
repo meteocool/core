@@ -6,13 +6,16 @@ import type { SectionLine } from "../layers/sectionLine";
 import { dragEnds } from "./handleDrag";
 import { haptic } from "./haptics";
 import { measuredText } from "./measure";
+import { arrivalText } from "./measuredArrival";
+import { forgetStorm, letGo, lookForStorm, measuredArrival } from "./measuredStorm";
 import { closeSection } from "./SectionManager";
 
 /**
  * The tool rail's Measure, end to end: two taps on the flat map, the line
  * between them with its length and bearing on it, and its ends, which can be
  * dragged. Between the taps the line follows the mouse, so with one it
- * measures before the second.
+ * measures before the second. With an end on a storm it also says when the
+ * storm gets to the other (lib/measuredStorm.ts).
  *
  * Its state is the stores: `measuring` which end the next tap places, and
  * `measureLine` the line. Only one line at a time is being drawn on the map:
@@ -38,8 +41,10 @@ export function clearMeasure(): void {
 
 export default class MeasureManager {
   constructor(private readonly line: SectionLine) {
-    derived([measureLine, _, locale], ([ends, t, language]) => [ends, t, language] as const).subscribe(([ends, t, language]) => {
-      this.line.set(ends?.from ?? null, ends?.to ?? null, ends?.to ? measuredText(ends.from, ends.to, t, language) : "");
+    derived([measureLine, measuredArrival, _, locale], (values) => values).subscribe(([ends, arrival, t, language]) => {
+      const caption = ends?.to
+        ? [measuredText(ends.from, ends.to, t, language), ...(arrival ? [arrivalText(arrival, t, language)] : [])] : [];
+      this.line.set(ends?.from ?? null, ends?.to ?? null, caption.join("\n"));
     });
     const giveWay = (section: unknown) => { if (section) this.clear(); };
     sectionAiming.subscribe(giveWay);
@@ -54,12 +59,14 @@ export default class MeasureManager {
 
   start(): void {
     closeSection();
+    forgetStorm();
     measureLine.set(null);
     measuring.set("from");
   }
 
   clear(): void {
     measuring.set(null);
+    forgetStorm();
     measureLine.set(null);
   }
 
@@ -70,10 +77,12 @@ export default class MeasureManager {
     if (get(measuring) === "from" || !ends) {
       measureLine.set({ from: at, to: null });
       measuring.set("to");
+      void lookForStorm();
       return;
     }
     measuring.set(null);
     measureLine.set({ from: ends.from, to: at });
+    void lookForStorm();
   }
 
   /** The mouse over the map while placing: the line to it, once there is a first end. */
@@ -92,7 +101,11 @@ export default class MeasureManager {
     return dragEnds(map, {
       endAt: (pixel) => this.endAt(map, pixel),
       take: () => haptic("tick"),
-      move: (end, to) => measureLine.update((ends) => ends && { ...ends, [end]: to }),
+      move: (end, to) => {
+        letGo(end);
+        measureLine.update((ends) => ends && { ...ends, [end]: to });
+      },
+      drop: () => void lookForStorm(),
     });
   }
 
