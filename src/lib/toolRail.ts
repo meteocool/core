@@ -1,8 +1,9 @@
 /**
- * The tool rail (components/ToolRail.svelte): the radar map's products and
- * tools in a panel of their own, on a screen with room for one. Each has
- * another way in, which a reader has to know of: a pill in the player, a long
- * press, a radar's mark, a switch in the settings.
+ * The tool rail (components/ToolRail.svelte): the radar map's tools, and its
+ * products once they are offered there (features.ts), in a panel of their
+ * own, on a screen with room for one. Each has another way in, which a reader
+ * has to know of: a pill in the player, a long press, a radar's mark, a
+ * switch in the settings.
  *
  * What it offers and where it fits is decided here, from plain values, so
  * the unit tests can hold it; the panel draws it and does what is pressed.

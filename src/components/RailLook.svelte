@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * How the radar is drawn, in the tool rail (ToolRail) under its products:
+ * How the radar is drawn, in the tool rail (ToolRail) over its tools:
  * from which strength of echo up, and how strongly over the map.
  *
  * "Show from" is in dBZ, so it is greyed while an echo top or VIL is drawn,

@@ -1,13 +1,13 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
-  flatPixel, noGeocoder, onPhone, openRadar, overlaps, productControl, radarMark, settled, timeline,
+  flatPixel, noGeocoder, offers, onPhone, openRadar, overlaps, productControl, radarMark, settled, timeline,
 } from "./app";
 import { recordedStorms, serveStorms, stormGoingEast } from "./storms";
 
 /**
- * The tool rail (components/ToolRail.svelte): the radar's products and tools
- * down the left of a wide screen. A phone has none.
+ * The tool rail (components/ToolRail.svelte): the radar's tools down the left
+ * of a wide screen. A phone has none.
  */
 
 const rail = (page: Page) => page.getByRole("group", { name: "Radar tools" });
@@ -64,7 +64,17 @@ test.describe("on a wide screen", () => {
     }
   });
 
-  test("a short window scrolls the products and keeps the tools in sight, over the player", async ({ page }) => {
+  test("until they are reworked, the rail has no products to pick and no second map", async ({ page }) => {
+    test.skip(offers("VITE_FEATURE_RAIL_PRODUCTS") || offers("VITE_FEATURE_SIDE_BY_SIDE"), "this build offers them");
+    await openRadar(page);
+    await settled(rail(page));
+    await expect(products(page)).toHaveCount(0);
+    await expect(tool(page, "Side by side")).toHaveCount(0);
+    // A product is picked from the player, as on a phone.
+    await expect(productControl(page)).toBeVisible();
+  });
+
+  test("a short window keeps the tools in sight, over the player", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 640 });
     await openRadar(page);
     await settled(rail(page));
@@ -73,6 +83,7 @@ test.describe("on a wide screen", () => {
   });
 
   test("a product pressed in the rail is the map's, and the player's control names it", async ({ page }) => {
+    test.skip(!offers("VITE_FEATURE_RAIL_PRODUCTS"), "the rail has no products for now");
     await openRadar(page);
     await expect(products(page).getByRole("radio", { checked: true })).toHaveText("National composites");
 
@@ -84,6 +95,7 @@ test.describe("on a wide screen", () => {
   });
 
   test("the arrows go through the products and pick none", async ({ page }) => {
+    test.skip(!offers("VITE_FEATURE_RAIL_PRODUCTS"), "the rail has no products for now");
     await openRadar(page);
     const all = products(page).getByRole("radio");
     await all.first().focus();
@@ -313,10 +325,10 @@ test.describe("on a wide screen", () => {
   test("folded, the rail is a pill with its name, and stays one", async ({ page }) => {
     await openRadar(page);
     await rail(page).getByRole("button", { name: /^Radar tools/ }).click();
-    await expect(products(page)).toHaveCount(0);
+    await expect(tool(page, "Measure")).toHaveCount(0);
     await page.reload();
     await settled(timeline(page));
     await expect(rail(page).getByRole("button", { name: /^Radar tools/ })).toHaveAttribute("aria-expanded", "false");
-    await expect(products(page)).toHaveCount(0);
+    await expect(tool(page, "Measure")).toHaveCount(0);
   });
 });

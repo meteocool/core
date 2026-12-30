@@ -1205,9 +1205,9 @@ window.lm = lm;
 
 /* The tool rail's Lightning: the strikes nearest the flat map's middle, looked
    for again as they arrive and as the map moves, and the map taken to them.
-   Not on a screen without the rail. */
+   Not on a screen without the rail, nor in a build without it. */
 function findStrikes() {
-  if (!railFits(window.innerWidth, window.innerHeight, dd.isApp())) return;
+  if (!FEATURES.radarTools || !railFits(window.innerWidth, window.innerHeight, dd.isApp())) return;
   const flat = lm.maps[0];
   const [centre, size] = [flat.getView().getCenter(), flat.getSize()];
   if (!centre || !size) return;
@@ -2341,7 +2341,7 @@ if (postInitCb) postInitCb(lm);
 {#if $toolbarVisible === "yes" && !flightOnly}
   <NowcastPlayback cap={lm.getCapability("radar") as RadarCapability} />
   <!-- The radar's tools, where the screen has room for them. -->
-  {#if $sharedActiveCap === "radar"}
+  {#if FEATURES.radarTools && $sharedActiveCap === "radar"}
     <ToolRail onLightning={goToLightning} />
     {#if $readingValues && !$besideProduct}<ValueReadout map={lm.getCapability("radar").getMap()} mouse={finePointer?.matches ?? false} />{/if}
   {/if}

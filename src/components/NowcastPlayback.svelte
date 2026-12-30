@@ -36,6 +36,7 @@ import StationToggle from "./StationToggle.svelte";
 import StationPicker from "./StationPicker.svelte";
 import { fadeEdges } from "../lib/fadeEdges";
 import { nextSpeed, railFits } from "../lib/toolRail";
+import { FEATURES } from "../features";
 import VelocityScaleLine from "./scales/VelocityScaleLine.svelte";
 import SweepScaleLine from "./scales/SweepScaleLine.svelte";
 import ColumnScaleLine from "./scales/ColumnScaleLine.svelte";
@@ -133,10 +134,11 @@ const PRELOAD_AHEAD_SLOW = 3;
 const FRAME_MS = 450;
 
 /* A wide screen has room beside Play for how fast it plays (lib/toolRail.ts,
-   with the radar's other tools); without the button it is the usual speed. */
+   with the radar's other tools, and offered with them); without the button
+   it is the usual speed. */
 let innerWidth = window.innerWidth;
 let innerHeight = window.innerHeight;
-$: speedOffered = railFits(innerWidth, innerHeight, dd.isApp());
+$: speedOffered = FEATURES.radarTools && railFits(innerWidth, innerHeight, dd.isApp());
 $: if (!speedOffered) playbackSpeed.set(1);
 $: frameMs = FRAME_MS / $playbackSpeed;
 $: speedName = $_("chrome.playback.speed", { values: { speed: $playbackSpeed.toLocaleString($locale ?? "en") } });

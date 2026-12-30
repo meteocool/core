@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { flatPixel, noGeocoder, onPhone, openRadar, overlaps, playButton, settled, timeline } from "./app";
+import { flatPixel, noGeocoder, offers, onPhone, openRadar, overlaps, playButton, settled, timeline } from "./app";
 import { fixtureFile } from "./offline";
 
 /**
@@ -9,6 +9,9 @@ import { fixtureFile } from "./offline";
  * one place and one time, the second drawing another product. The recording
  * has no echo tops, so each is answered with the recorded column maximum's
  * frame in their encoding, as column-products.spec.ts does.
+ *
+ * Held back in every build for now: run with VITE_FEATURE_SIDE_BY_SIDE=1, or
+ * with the flag on in .env.
  */
 
 const rail = (page: Page) => page.getByRole("group", { name: "Radar tools" });
@@ -58,6 +61,7 @@ test("a phone, and a tablet held upright, have no second map to open", async ({ 
 
 test.describe("on a wide screen", () => {
   test.beforeEach(async ({ page }) => {
+    test.skip(!offers("VITE_FEATURE_SIDE_BY_SIDE"), "no build offers the second map for now");
     test.skip(onPhone(page), "a phone has no room for two maps");
     await page.addInitScript(() => {
       const made: RenderingContext[] = [];

@@ -1,4 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { loadEnv } from "vite";
+
+/** Whether the app under test offers a feature (src/features.ts), by its flag: some are built and held back everywhere. */
+export const offers = (flag: string): boolean => loadEnv("development", process.cwd(), "VITE_FEATURE_")[flag] === "1";
 
 /** Central Germany: the radar map, at a country's zoom. */
 export const RADAR_VIEW = "/?layer=radar&latLonZ=50.50000,9.50000,6.00";

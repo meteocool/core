@@ -1,6 +1,7 @@
 /**
  * Features a build offers, set per Vite mode: on in .env for every mode, and
- * in .env.production the ones meteocool.com offers, so next offers them all.
+ * in .env.production the ones meteocool.com offers, so next offers them all
+ * but the ones off in .env too, which nothing offers until they are reworked.
  *
  * Each hides only the ways in: the menu entries, buttons and settings that
  * lead to the feature. The code ships in every build, and a link straight to
@@ -49,6 +50,14 @@
  *   radars measured in it: its place among the ways of looking into one, and
  *   its turn of the key. Without it neither is there; a link shared from such
  *   a look still opens it.
+ * - `radarTools`: the radar map's tools panel on a desktop and a tablet
+ *   (ToolRail), with all that is only in it: measuring and a storm's arrival,
+ *   reading values, the weakest echo and the radar's strength; and the speed
+ *   button beside Play. Without it the map is the phone's at any size, with a
+ *   phone's ways to a cross-section and a radar.
+ * - `railProducts`: the radar's products in that panel (RailProducts).
+ *   Without it a product is picked from the player's control, at any size.
+ * - `sideBySide`: that panel's second map beside the first (BesideMap).
  */
 const offered = (value: string | undefined) => value === "1";
 
@@ -67,4 +76,7 @@ export const FEATURES = {
   stormScale: offered(import.meta.env.VITE_FEATURE_STORM_SCALE),
   outflowView: offered(import.meta.env.VITE_FEATURE_OUTFLOW_VIEW),
   stormWind: offered(import.meta.env.VITE_FEATURE_STORM_WIND),
+  radarTools: offered(import.meta.env.VITE_FEATURE_RADAR_TOOLS),
+  railProducts: offered(import.meta.env.VITE_FEATURE_RAIL_PRODUCTS),
+  sideBySide: offered(import.meta.env.VITE_FEATURE_SIDE_BY_SIDE),
 } as const;

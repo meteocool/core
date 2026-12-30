@@ -15,8 +15,11 @@ const FLAGS = [
   "VITE_FEATURE_STORM_STYLES", "VITE_FEATURE_STUDIO", "VITE_FEATURE_KONRAD_CELLS", "VITE_FEATURE_METEOAIR", "VITE_FEATURE_PLACE_SEARCH",
   "VITE_FEATURE_STORM_TOUR", "VITE_FEATURE_SKYWATCH", "VITE_FEATURE_STORM_APPROACH",
   "VITE_FEATURE_SATELLITE_LIGHTNING", "VITE_FEATURE_CHASE_MODE", "VITE_FEATURE_TILT_TOUR", "VITE_FEATURE_STORM_SCALE",
-  "VITE_FEATURE_OUTFLOW_VIEW", "VITE_FEATURE_STORM_WIND",
+  "VITE_FEATURE_OUTFLOW_VIEW", "VITE_FEATURE_STORM_WIND", "VITE_FEATURE_RADAR_TOOLS",
+  "VITE_FEATURE_RAIL_PRODUCTS", "VITE_FEATURE_SIDE_BY_SIDE",
 ];
+/** Built, and offered nowhere until they are reworked. */
+const HELD = ["VITE_FEATURE_RAIL_PRODUCTS", "VITE_FEATURE_SIDE_BY_SIDE"];
 
 /** Each flag the module reads is one the env files set, and the other way about. */
 test("src/features.ts reads every flag and no other", () => {
@@ -111,6 +114,27 @@ test("a storm is coloured by its wind only where the build offers it", () => {
   assert.match(deck, /INSPECT\.filter\(\(mode\) => mode !== "wind" \|\| FEATURES\.stormWind \|\| status\.inspecting === "wind"\)/);
 });
 
+/** Everything the panel alone turns on goes with it, so the panel and the player's speed are the only ways in. */
+test("the radar tools and the playback speed are there only where the build offers them", () => {
+  const app = readFileSync(`${root}src/App.svelte`, "utf8");
+  assert.equal([...app.matchAll(/<ToolRail /g)].length, 1);
+  assert.match(app, /\{#if FEATURES\.radarTools && .*\}\n.*<ToolRail /);
+  assert.match(app, /function findStrikes\(\) \{\n {2}if \(!FEATURES\.radarTools \|\| /);
+  const player = readFileSync(`${root}src/components/NowcastPlayback.svelte`, "utf8");
+  assert.match(player, /\$: speedOffered = FEATURES\.radarTools && railFits\(/);
+  assert.equal([...player.matchAll(/playbackSpeed\.update\(/g)].length, 1);
+  assert.match(player, /\{#if speedOffered\}\n(.*\n){0,2}.*playbackSpeed\.update\(nextSpeed\)/);
+});
+
+test("the panel's products and its second map are there only where the build offers them", () => {
+  const panel = readFileSync(`${root}src/components/ToolRail.svelte`, "utf8");
+  assert.deepEqual([...panel.matchAll(/^.*<RailProducts .*$/gm)].map((m) => m[0].trim()), ["{#if FEATURES.railProducts}<RailProducts />{/if}"]);
+  assert.match(panel, /\$: twoFit = FEATURES\.sideBySide && splitFits\(/);
+  // Nothing else opens the second map.
+  assert.equal([...panel.matchAll(/toggleBeside\b/g)].length, 2);
+  assert.doesNotMatch(readFileSync(`${root}src/App.svelte`, "utf8"), /besideProduct\.|toggleBeside/);
+});
+
 test("production offers meteoair, and none of the others", () => {
   const env = loadEnv("production", root, "VITE_FEATURE_");
   const offered = ["VITE_FEATURE_METEOAIR"];
@@ -118,8 +142,8 @@ test("production offers meteoair, and none of the others", () => {
 });
 
 for (const mode of ["next", "development"]) {
-  test(`${mode} offers all of them`, () => {
+  test(`${mode} offers all of them but the ones held back everywhere`, () => {
     const env = loadEnv(mode, root, "VITE_FEATURE_");
-    for (const flag of FLAGS) assert.equal(env[flag], "1", flag);
+    for (const flag of FLAGS) assert.equal(env[flag], HELD.includes(flag) ? "0" : "1", flag);
   });
 }

@@ -1,13 +1,13 @@
 <script lang="ts">
 /**
- * The radar map's products and tools, down the left edge of a screen with
- * room for them (lib/toolRail.ts): which product the map draws, all of them
- * in sight (RailProducts), how it is drawn (RailLook), and under those the
- * tools: a cross-section, measuring, reading values off the map, a second
- * map beside this one, a single radar's own sweeps, the lightning and the
- * rain's motion. What a phone has of this it has in places a reader has to
- * know of (a pill's menu, a long press, a radar's mark, the settings); a wide
- * screen has the room to say what there is.
+ * The radar map's tools, down the left edge of a screen with room for them
+ * (lib/toolRail.ts): how the radar is drawn (RailLook), and under that a
+ * cross-section, measuring, reading values off the map, a single radar's own
+ * sweeps, the lightning and the rain's motion. Two more are built and not
+ * offered yet (features.ts): the products, all of them in sight
+ * (RailProducts), and a second map beside this one. What a phone has of this
+ * it has in places a reader has to know of (a long press, a radar's mark, the
+ * settings); a wide screen has the room to say what there is.
  *
  * With a storm selected the tools are about it: the cross-section goes
  * through it, and the radar is the one nearest it. With none, the reader taps
@@ -24,8 +24,8 @@
  *
  * Under the logo on the web. In the apps it starts under their own buttons,
  * which float over the page's top corners. It ends above whatever stands on
- * the tray; where that leaves it too little the products scroll, and the tools
- * under them stay in sight. The point menu may open where the rail is, so the
+ * the tray; where that leaves it too little what is over the tools scrolls, and
+ * they stay in sight. The point menu may open where the rail is, so the
  * rail goes while that is up, as the apps' buttons do.
  */
 import { onDestroy } from "svelte";
@@ -47,6 +47,7 @@ import {
   archiveWindow, besideProduct, echoFloor, mapView, measureLine, measuring, motionLayerVisible, openHintCount, openStripCount, pointMenuAt, radarFloor,
   radarStrength, readingValues, sectionAiming, sectionLine, sectionPlacing, selectedStorm, siteMode, strikesNear, toolRailOpen,
 } from "../stores";
+import { FEATURES } from "../features";
 import { networkAt } from "../layers/networkAt";
 import { drawsFrames } from "../layers/radarFrames";
 import { shownIn } from "../lib/archive";
@@ -84,7 +85,7 @@ function putBack() {
   besideProduct.set(null);
 }
 $: if (!fits) putBack();
-$: twoFit = splitFits(innerWidth, innerHeight, inApp);
+$: twoFit = FEATURES.sideBySide && splitFits(innerWidth, innerHeight, inApp);
 $: if (!twoFit) besideProduct.set(null);
 onDestroy(putBack);
 
@@ -199,7 +200,7 @@ $: tiles = {
       </button>
       {#if $toolRailOpen}
         <div class="products">
-          <RailProducts />
+          {#if FEATURES.railProducts}<RailProducts />{/if}
           <RailLook />
         </div>
         <div class="tools">
@@ -298,8 +299,8 @@ $: tiles = {
   .fold .floor { color: var(--mc-accent); font-variant-numeric: tabular-nums; }
   .fold :global(svg) { flex: none; width: 10px; height: 10px; }
 
-  /* Too little room is taken from the products, and only once they have none
-     left from the tools. */
+  /* Too little room is taken from what is over the tools, and only once that
+     has none left from them. */
   .products, .tools {
     min-height: 0;
     overflow-y: auto;
