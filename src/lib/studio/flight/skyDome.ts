@@ -177,8 +177,10 @@ const OPEN = 13;
 const OPENS = 0.9;
 /** How much less it opens for what is bright: the sky round a low sun keeps its colour, as it does to an eye, and is not one white. */
 const CLOSES = 0.45;
-const openAt = (sunElevation: number) => (
-  OPEN * (Math.sin(33.27 * RAD) / Math.sin(Math.max(sunElevation, 5) * RAD)) ** OPENS
+/** And how much less from high up, where the clouds under it are brighter than any ground, km: the least, and by how far up it is most of the way there. */
+const HIGH = { least: 0.55, km: 5 } as const;
+const openAt = (sunElevation: number, eyeKm: number) => (
+  OPEN * (HIGH.least + (1 - HIGH.least) * Math.exp(-Math.max(eyeKm, 0) / HIGH.km)) * (Math.sin(33.27 * RAD) / Math.sin(Math.max(sunElevation, 5) * RAD)) ** OPENS
 );
 
 /** A light as it is shown: 0 to 1, on a screen's scale. */
@@ -204,7 +206,7 @@ export function skyAt(sunElevation: number, eyeKm: number, elevation: number, ro
   const dip = dipOf(eyeKm);
   const seen = elevation - dip * Math.exp(-elevation / Math.max(4 * dip, 1e-3)) + 0.05;
   const light = lightFrom(Math.max(eyeKm, 0.01), Math.sin(seen * RAD), Math.cos(round * RAD), sunUp, many ?? manyTimes(sunUp));
-  return shownAt(light, openAt(sunElevation));
+  return shownAt(light, openAt(sunElevation, eyeKm));
 }
 
 /** How high one looks in a row of the table and how far round from the sun in a column, 0 to 1 of either: closest together at the horizon, and at the sun. */

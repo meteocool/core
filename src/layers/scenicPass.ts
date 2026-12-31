@@ -353,7 +353,13 @@ const DECK_REACH_M = 200_000;
  * off fades into.
  */
 const DECK = {
-  steps: 24, top: "0.8", sunlit: "0.28", under: "0.74", veil: "0.97",
+  steps: 24, top: "0.8", sunlit: "0.28", under: "0.66", veil: "0.97",
+  /* The underside: how bright under cloud hardly any light is lost in and under the deepest, and how deep, metres, each is;
+     how much its cells make of that, dark under each one's middle and light in the seams; and how much more of a thin
+     one's light comes from where the sun is behind it. As photographs from under it have it. */
+  underside: { thin: "0.8", deep: "0.44", fromM: 200, toM: 2600, cells: "0.75", sunward: "0.3" },
+  // What is left of the light in the haze under an overcast.
+  shadedHaze: "0.74",
   // How far down the deck's mipmaps the cirrus sheet's height is looked up: over 8 by 8 texels.
   sheetLod: 3,
   // How many metres of the deck hide about two thirds of what is behind it, and over how many its top and base fade, either side.
@@ -370,8 +376,10 @@ const DECK = {
   blurDeck: 3, blurVeil: 10,
   // How far off cloud is two thirds of the way into the haze, which is the flight's sky at its horizon (light.ts).
   hazeM: 70000,
+  // That at the sea; and how far up the air is thinner by e, haze and all.
+  hazeThinsM: 6000,
   // How much of a shade's light is the sun's: of what the sun does not reach, where cloud is thick over it, and the rest of it for what it does.
-  sunShare: ["0.15", "0.62"],
+  sunShare: ["0.04", "0.62"],
   // How far off two thirds of what cloud hides is seen through: far off, it is gone into the haze.
   fadeM: 150000,
   /* Near, the deck is cut into its shapes (flight/deckShape.ts), stepped
@@ -911,9 +919,24 @@ vec3 inLight(float shade, float heightM, float sunned) {
  * pale sky; and only recoloured, the deck ended in a line where it ended,
  * hundreds of kilometres off, against whatever was under it there.
  */
+/*
+ * How bright the underside is of cloud so deep, metres, where its cells are
+ * so (cells, 0 in the seams between them to 1 under their middles), looked at
+ * so near towards the sun.
+ */
+float underside(float deepM, float cells, float sunward) {
+  float dark = clamp(log(max(deepM, 1.0) / ${DECK.underside.fromM}.0) / ${Math.log(DECK.underside.toM / DECK.underside.fromM).toFixed(4)} + ${DECK.underside.cells} * (cells - 0.5), 0.0, 1.0);
+  return mix(${DECK.underside.thin}, ${DECK.underside.deep}, dark) + ${DECK.underside.sunward} * sunward * (1.0 - dark);
+}
+float eyeThin = 1.0;       // set at the start: how thin the air is where the eye is, against the sea's
+float sunwardHere = 0.0;   // set at the start: how near towards the sun this ray looks
 vec3 hazeHere = vec3(0.0);   // set at the start: the sky low down the way this ray looks
+// How much of the colour of cloud so far off and so high up is the haze's: the less the thinner the air is up there and round the eye.
+float inHaze(float far, float heightM) {
+  return 1.0 - exp(-far / ${DECK.hazeM}.0 * 0.5 * (exp(-max(heightM, 0.0) / ${DECK.hazeThinsM}.0) + eyeThin));
+}
 vec3 hazed(float shade, float far, float heightM, float sunned) {
-  return mix(inLight(shade, heightM, sunned), hazeHere, 1.0 - exp(-far / ${DECK.hazeM}.0));
+  return mix(inLight(shade, heightM, sunned), hazeHere, inHaze(far, heightM));
 }
 float faded(float far) {
   return exp(-far / ${DECK.fadeM}.0);
@@ -1109,7 +1132,7 @@ void layHaze(vec3 from, vec3 to, float fromM, float toM, float lengthM, float aw
   float hides = min(1.0 - exp(-amount * faded(away) * through / kind.y), ${HAZE.most});
   if (hides <= 0.0) return;
   vec3 hit = mix(from, to, part.x);
-  vec3 colour = mix(inLight(kind.z, clamp(mix(fromM, toM, part.x), top - kind.x, top), 1.0) * tint, hazeHere, 1.0 - exp(-away / ${DECK.hazeM}.0));
+  vec3 colour = mix(inLight(kind.z, clamp(mix(fromM, toM, part.x), top - kind.x, top), 1.0) * tint, hazeHere, inHaze(away, top));
   float behind = behindStorm(kmTo(hit), kmTo(mix(from, to, part.y)));
   vec4 clip = uForward * vec4(hit, 1.0);
   if (deckHides() <= 0.0) gl_FragDepth = mix(uDepthRange.x, uDepthRange.y, clamp(0.5 + 0.5 * clip.z / clip.w, 0.0, 1.0));
@@ -1372,10 +1395,24 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
         sunny = 0.55 * exp(-through / ${DECK.litM[0]}.0) + 0.45 * exp(-through / ${DECK.litM[1]}.0);
       }
       float up = clamp((h - form.base) / form.thick, 0.0, 1.0);
-      float shade = mix(${DECK.under}, lit, smoothstep(0.0, 1.0, up));
+      // The cells it is made of, as its heaps stand where it has any (deckInside).
+      // And a sheet's thicker and thinner stretches, which are of all sizes and drawn out along the wind.
+      float cells = 0.0;
+      if (up < 1.0) {
+        vec3 column = vec3(at.xy, at.z * 0.35);
+        vec3 drawn = vec3(dot(at.xy, vec2(0.936, -0.351)) * 0.5, dot(at.xy, vec2(0.351, 0.936)), at.z * 0.35);
+        float patchy = 0.6 * deckNoise(drawn, ${f(DECK_REPEAT_M)}, span).b + 0.4 * deckNoise(drawn + 911.0, ${f(DECK_REPEAT_M / 4)}, span).b;
+        cells = smoothstep(0.3, 0.7, patchy);
+        if (form.heaped > 0.0) {
+          float apart = form.low < 0.5 ? deckNoise(column, ${f(DECK_REPEAT_M / 4)}, span).g : deckNoise(column, ${f(DECK_REPEAT_M / 2)}, span).g;
+          cells = mix(cells, 0.4 * (1.0 - smoothstep(0.05, 0.75, apart)) + 0.6 * cells, form.heaped);
+        }
+      }
+      float below = underside(form.thick, mix(cells, 0.5, slab), sunwardHere);
+      float shade = mix(below, lit, smoothstep(0.0, 1.0, up));
       // A heap has a lit side and a shaded one; a sheet's light comes through it from over it alike.
       float sided = clamp(0.2 * up + 0.95 * sunny - 0.04, 0.0, 1.0);
-      float shaped = mix(${DECK.under} - 0.12, lit, sided);
+      float shaped = mix(below - 0.1, lit, sided);
       float own = (1.0 - slab) * (0.3 + 0.7 * form.heaped);
       // What the sun does not reach is lit by the sky, and is a little blue.
       solidColour = hazed(mix(shade, shaped, own), d, h, mix(smoothstep(0.0, 1.0, up), sided, own)) - own * (1.0 - sided) * vec3(0.05, 0.02, -0.02);
@@ -1470,7 +1507,14 @@ void main() {
   if (far <= near) discard;
   vec3 rayM = inMetres(ray, uEye);
   vec3 lookWay = normalize(rayM);
-  hazeHere = mix(uHaze, domeSky(vec3(lookWay.xy, max(lookWay.z, 0.02)), vec3(uSun.x, -uSun.y, uSun.z)), uClear);
+  vec3 sunLies = vec3(uSun.x, -uSun.y, uSun.z);
+  eyeThin = exp(-max(metres(uEye), 0.0) / ${DECK.hazeThinsM}.0);
+  sunwardHere = pow(max(dot(lookWay, sunLies), 0.0), 5.0);
+  hazeHere = mix(uHaze, domeSky(vec3(lookWay.xy, max(lookWay.z, 0.02)), sunLies), uClear);
+  // Under an overcast it is in the shade, and grey.
+  vec4 overhead = textureLod(uDeck, uEye.xy + lookWay.xy * 12000.0 / (vec2(textureSize(uDeck, 0)) * uTexelM), 4.0);
+  float roofed = smoothstep(0.7, 1.0, overhead.g) * smoothstep(0.0, 500.0, deckTop(overhead.rg) - metres(uEye));
+  hazeHere = mix(hazeHere, vec3(dot(hazeHere, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.97, 1.0, 1.05) * ${DECK.shadedHaze}, roofed);
   // How far apart the rays of two pixels are, radians, near enough.
   vec3 besideRay = cornered(uRay, vAt + vec2(0.0, 1.0 / uViewport.y));
   float pixel = length(normalize(inMetres(besideRay, uEye)) - normalize(rayM));
@@ -1609,7 +1653,7 @@ void main() {
             float into = clamp(h0, base, crown) + (toM - fromM) / max(stepM, 1.0) * 2.0 * ${DECK.solidM}.0;
             float up = clamp((into - base) / max(crown - base, 1.0), 0.0, 1.0);
             float standing = 0.5 * (begins.standing + ends.standing);
-            vec3 shade = hazed(mix(${DECK.under}, lit, smoothstep(0.0, 1.0, up)) + 0.06 * standing, mix(was, t, 0.5 * (u0 + u1)) * perT, into, smoothstep(0.0, 1.0, up));
+            vec3 shade = hazed(mix(underside(crown - base, 0.5, sunwardHere), lit, smoothstep(0.0, 1.0, up)) + 0.06 * standing, mix(was, t, 0.5 * (u0 + u1)) * perT, into, smoothstep(0.0, 1.0, up));
             if (solidAt > 1.0) {
               solidAt = u0;
               solidHit = mix(from, to, u0);
