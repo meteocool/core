@@ -563,4 +563,10 @@ test("a deck hides the sun from an eye under it, where the sun is, and a veil of
   assert.ok(seen(half, none, west) < 0.4 && seen(half, none, east) > 0.6);
   const veiled = seen(none, layer(9500, () => true));
   assert.ok(veiled > 0.3 && veiled < 0.6);
+  // Ice cloud there is no seeing through is no veil.
+  const typed = (type: number) => (
+    deckSun({ ...place, texels: none, ice: layer(9500, () => true), classes: new Uint8Array(size * size).fill(type) }, 0.505, 0.305, 300, west, unitM)
+  );
+  assert.ok(typed(CLOUD_TYPE.HIGH) < 0.01 && typed(CLOUD_TYPE.VERY_HIGH) < 0.01);
+  assert.equal(typed(CLOUD_TYPE.THIN_VEIL), veiled);
 });

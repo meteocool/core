@@ -822,7 +822,7 @@ function spread(level: Uint8Array, width: number): Uint8Array {
   return pass(pass(level, false), true);
 }
 
-/** How high over the eye `deckSun` looks for cloud on the way to the sun, metres, and how much of the sun a veil of ice hides. */
+/** How high over the eye `deckSun` looks for cloud on the way to the sun, metres, and how much of the sun a veil of ice hides: thick ice cloud hides it all. */
 const SUN_LOOKS_M = [500, 1200, 2500, 5000, 9000] as const;
 const VEIL_HIDES = 0.6;
 /**
@@ -832,13 +832,13 @@ const VEIL_HIDES = 0.6;
  * nothing of where in a broken deck a gap is, only how much of it is one.
  */
 export function deckSun(
-  { texels, ice, size, bounds: [west, north, east, south] }: Pick<CloudDeck, "texels" | "ice" | "size" | "bounds">,
+  { texels, ice, classes, size, bounds: [west, north, east, south] }: Pick<CloudDeck, "texels" | "ice" | "size" | "bounds"> & Partial<Pick<CloudDeck, "classes">>,
   x: number, y: number, eyeM: number, [toEast, toNorth, up]: readonly [number, number, number], unitM: number,
 ): number {
   const level = Math.max(up / Math.hypot(toEast, toNorth, 1e-6), 0.02);
   const perM = 1 / unitM / Math.hypot(toEast, toNorth, 1e-6);
   // The mean of three by three texels, smoothly from one to the next.
-  const hides = (layer: Uint8Array, column: number, row: number, high: number) => {
+  const hides = (layer: Uint8Array, column: number, row: number, high: number, thick = false) => {
     let [covered, weights] = [0, 0];
     for (let r = Math.floor(row) - 1; r <= Math.floor(row) + 2; r += 1) {
       for (let c = Math.floor(column) - 1; c <= Math.floor(column) + 2; c += 1) {
@@ -846,6 +846,7 @@ export function deckSun(
         weights += weight;
         if (r < 0 || c < 0 || r > size - 1 || c > size - 1) continue;
         const at = (r * size + c) * 2, cover = layer[at + 1] / 255;
+        if (thick && classes?.[at / 2] !== CLOUD_TYPE.HIGH && classes?.[at / 2] !== CLOUD_TYPE.VERY_HIGH) continue;
         if (cover > 0) covered += weight * cover * Math.min(Math.max((Math.min(layer[at] / layer[at + 1], 1) * DECK_CEILING_M - high) / 400 + 1, 0), 1);
       }
     }
@@ -855,7 +856,7 @@ export function deckSun(
   for (const over of SUN_LOOKS_M) {
     const far = (over / level) * perM;
     const column = ((x + toEast * far - west) / (east - west)) * size - 0.5, row = ((y - toNorth * far - north) / (south - north)) * size - 0.5;
-    cloud = Math.max(cloud, hides(texels, column, row, eyeM + over));
+    cloud = Math.max(cloud, hides(texels, column, row, eyeM + over), classes ? hides(ice, column, row, eyeM + over, true) : 0);
     veil = Math.max(veil, hides(ice, column, row, eyeM + over));
   }
   return (1 - cloud) * (1 - VEIL_HIDES * veil);
