@@ -140,6 +140,15 @@ vec3 sunToneAt(float heightKm) {
 }
 `;
 
+/** GLSL for the air between two heights, km. */
+export const AIR_BETWEEN_GLSL = `
+/** How much of air that is thinner by e every \`scale\` km lies between two heights, against as much of it at the sea. */
+float airBetween(float low, float high, float scale) {
+  float apart = high - low;
+  return abs(apart) < 0.05 ? exp(-low / scale) : scale * (exp(-low / scale) - exp(-high / scale)) / apart;
+}
+`;
+
 /**
  * GLSL for how much of a cloud's colour is the haze's between it and the eye,
  * 0 to 1: for the storms as they are drawn, and for the satellite's deck,
@@ -149,12 +158,7 @@ vec3 sunToneAt(float heightKm) {
 export const HAZE_SHARE_GLSL = `
 /** A cloud so far off goes the colour of the horizon behind it. */
 float hazedShare(float farKm) { return 0.82 * (1.0 - exp(-farKm / 150.0)); }
-/** How much of air that is thinner by e every \`scale\` km lies between two heights, against as much of it at the sea. */
-float airBetween(float low, float high, float scale) {
-  float apart = high - low;
-  return abs(apart) < 0.05 ? exp(-low / scale) : scale * (exp(-low / scale) - exp(-high / scale)) / apart;
-}
-/** The same by the air the ray comes through: the haze lies in the lowest kilometres, so a far storm's foot is lost in it and its top is clear. */
+${AIR_BETWEEN_GLSL}/** The same by the air the ray comes through: the haze lies in the lowest kilometres, so a far storm's foot is lost in it and its top is clear. */
 float airedShare(float farKm, float fromKm, float heightKm) {
   float depth = farKm * (0.0085 * airBetween(fromKm, heightKm, 8.0) + 0.024 * airBetween(fromKm, heightKm, 1.8));
   return 0.9 * (1.0 - exp(-depth));

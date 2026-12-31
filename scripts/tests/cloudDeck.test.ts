@@ -5,7 +5,7 @@ import {
   cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_ASH, DECK_CIRRUS, DECK_DUST, DECK_ICE_M, DECK_STEP_M,
   deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
   deckKinds, deckLooks, deckMarks, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_UNDER_ICE,
-  deckCredit, deckTiles, deckType, deckZoom,
+  deckCredit, deckRoof, deckTiles, deckType, deckZoom,
 } from "../../src/lib/cloudDeck.ts";
 import { CLOUD_TYPE, DRAWN_LOOKS, ICE_LOOKS, UNDER_VEIL, TYPE_TRUST, WATER_LOOKS } from "../../src/lib/cloudTypes.ts";
 import { decodeValuePng } from "../../src/lib/valuePng.ts";
@@ -488,4 +488,17 @@ test("a deck drawn with the type credits both sources, and the tops' alone witho
   assert.equal(deckCredit("tops 2026", "type 2026"), "tops 2026; type 2026");
   assert.equal(deckCredit("tops 2026", null), "tops 2026");
   assert.equal(deckCredit("same", "same"), "same");
+});
+
+test("a deck closes the sky over an eye under it, and not over one above it or where it is broken", () => {
+  const size = 32;
+  const deck = (cover: number, topM: number) => {
+    const texels = new Uint8Array(size * size * 2);
+    for (let at = 0; at < texels.length; at += 2) texels.set([Math.round((cover * 255 * topM) / DECK_CEILING_M), Math.round(cover * 255)], at);
+    return { texels, size, bounds: [0.5, 0.3, 0.51, 0.31] as [number, number, number, number] };
+  };
+  assert.ok(deckRoof(deck(1, 2000), 0.505, 0.305, 300) > 0.99);
+  assert.equal(deckRoof(deck(1, 2000), 0.505, 0.305, 2500), 0);
+  assert.equal(deckRoof(deck(0.5, 2000), 0.505, 0.305, 300), 0);
+  assert.equal(deckRoof(deck(1, 2000), 0.6, 0.305, 300), 0);
 });

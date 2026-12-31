@@ -778,3 +778,29 @@ function spread(level: Uint8Array, width: number): Uint8Array {
   };
   return pass(pass(level, false), true);
 }
+
+/** Over how many of the deck's texels each way `deckRoof` looks: some 15 km. */
+const ROOF_TEXELS = 4;
+/**
+ * How far a deck closes the sky over an eye so high, metres, at a place in
+ * Mercator units, 0 to 1: how much of the sky round it has cloud of water
+ * over it, once that is most of it. What the haze there has lost of the sun.
+ */
+export function deckRoof({ texels, size, bounds: [west, north, east, south] }: Pick<CloudDeck, "texels" | "size" | "bounds">, x: number, y: number, eyeM: number): number {
+  const [column, row] = [((x - west) / (east - west)) * size - 0.5, ((y - north) / (south - north)) * size - 0.5];
+  if (column < 0 || row < 0 || column > size - 1 || row > size - 1) return 0;
+  let [covered, weights] = [0, 0];
+  for (let r = Math.ceil(row - ROOF_TEXELS); r <= row + ROOF_TEXELS; r += 1) {
+    for (let c = Math.ceil(column - ROOF_TEXELS); c <= column + ROOF_TEXELS; c += 1) {
+      // Fading to nothing where it ends, so that nothing jumps as a texel comes in.
+      const weight = Math.max(0, 1 - Math.hypot(r - row, c - column) / ROOF_TEXELS);
+      const at = (Math.min(Math.max(r, 0), size - 1) * size + Math.min(Math.max(c, 0), size - 1)) * 2;
+      const cover = texels[at + 1] / 255;
+      const top = cover > 0 ? Math.min(texels[at] / texels[at + 1], 1) * DECK_CEILING_M : 0;
+      covered += weight * cover * Math.min(Math.max((top - eyeM) / 500, 0), 1);
+      weights += weight;
+    }
+  }
+  const share = Math.min(Math.max((covered / weights - 0.7) / 0.3, 0), 1);
+  return share * share * (3 - 2 * share);
+}

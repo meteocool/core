@@ -10,7 +10,7 @@
  */
 import type { Cutaway } from "../lib/cellCutaway";
 import {
-  DECK_ASH, DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_DUST, DECK_ICE_M, DECK_KIND_TEXELS, DECK_STEP_M, deckMarks, deckRanges, type CloudDeck,
+  DECK_ASH, DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_DUST, DECK_ICE_M, DECK_KIND_TEXELS, DECK_STEP_M, deckMarks, deckRanges, deckRoof, type CloudDeck,
 } from "../lib/cloudDeck";
 import { cameraOf } from "../lib/drawOrder";
 import { NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
@@ -19,6 +19,7 @@ import {
   DECK_NEAR_EASE, DECK_NEAR_M, DECK_REPEAT_M, DECK_SHAPE_GLSL, deckAcrossM, deckDrift, deckNoiseBytes,
   EARTH_CIRCUMFERENCE_M, STOREY_COVER,
 } from "../lib/studio/flight/deckShape";
+import { groundDepths } from "../lib/studio/flight/groundDepths";
 import { flightLight, HAZE_SHARE_GLSL, SUN_TONE_GLSL } from "../lib/studio/flight/light";
 import type { NightLight } from "../lib/studio/flight/night";
 import { followed, outlineAt, surround, type Surround } from "../lib/studio/flight/outline";
@@ -32,7 +33,7 @@ import { cockpitMask } from "./cockpitMask";
 import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, SKY_EXPOSURE, WEAVE_WAY_GLSL, CORE_FRONT_GLSL, type ClearBubble, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
 import { makeNightPass, type NightPass } from "./nightPass";
-import { DOME_GLSL, makeSkyPass, type SkyPass } from "./skyPass";
+import { DOME_GLSL, makeSkyPass, SHADED_HAZE, type SkyPass } from "./skyPass";
 import { asideOf, makeRayWeave, wayKmOf, wovenScale } from "./rayWeave";
 import { makeStormOutline, pointsWithin, type Front, type StormOutline, type Within } from "./stormOutline";
 import { eyeKmOf, makeSunRays, type SunRays } from "./sunRays";
@@ -358,8 +359,6 @@ const DECK = {
      how much its cells make of that, dark under each one's middle and light in the seams; and how much more of a thin
      one's light comes from where the sun is behind it. As photographs from under it have it. */
   underside: { thin: "0.8", deep: "0.44", fromM: 200, toM: 2600, cells: "0.75", sunward: "0.3" },
-  // What is left of the light in the haze under an overcast.
-  shadedHaze: "0.74",
   // How far down the deck's mipmaps the cirrus sheet's height is looked up: over 8 by 8 texels.
   sheetLod: 3,
   // How many metres of the deck hide about two thirds of what is behind it, and over how many its top and base fade, either side.
@@ -1514,7 +1513,7 @@ void main() {
   // Under an overcast it is in the shade, and grey.
   vec4 overhead = textureLod(uDeck, uEye.xy + lookWay.xy * 12000.0 / (vec2(textureSize(uDeck, 0)) * uTexelM), 4.0);
   float roofed = smoothstep(0.7, 1.0, overhead.g) * smoothstep(0.0, 500.0, deckTop(overhead.rg) - metres(uEye));
-  hazeHere = mix(hazeHere, vec3(dot(hazeHere, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.97, 1.0, 1.05) * ${DECK.shadedHaze}, roofed);
+  hazeHere = mix(hazeHere, vec3(dot(hazeHere, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.97, 1.0, 1.05) * ${SHADED_HAZE}, roofed);
   // How far apart the rays of two pixels are, radians, near enough.
   vec3 besideRay = cornered(uRay, vAt + vec2(0.0, 1.0 / uViewport.y));
   float pixel = length(normalize(inMetres(besideRay, uEye)) - normalize(rayM));
@@ -1940,6 +1939,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   /** Twilight, the moon and the stars, made the first time a flight has them. */
   let night: NightPass | null = null;
   let clearSky: SkyPass | null = null;
+  /** The deck as it was last drawn: how much of the sky over the eye it closes is asked before it is drawn. */
+  let overDeck: CloudDeck | null = null;
   /** Whether the clouds are being drawn into that picture now: between `begin` and `end`. */
   let begun = false;
   /**
@@ -2246,6 +2247,14 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   };
   layLate = layWaiting;
 
+  /** How far the deck closes the sky over the eye, 0 to 1. */
+  function roofedOver(main: Mat4, deck: CloudDeck): number {
+    const back = invert(main);
+    if (!back) return 0;
+    const [x, y] = cameraOf(back);
+    return deckRoof(deck, x, y, eyeKmOf(main) * 1000);
+  }
+
   /** The noise the flight's clouds and the deck's near shapes are cut with, as a texture: made the first time, and kept. */
   function noiseTexture(): WebGLTexture {
     if (noise) return noise;
@@ -2287,7 +2296,9 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (dome.share > 0) {
         clearSky ??= makeSkyPass(context);
         const [e, n, u] = flightLight.now.night?.sun ?? [east, north, up];
-        clearSky.draw(new Float32Array(rays), [e, -n, u], dome.elevation, eyeKmOf(main), dome.share);
+        clearSky.draw(new Float32Array(rays), [e, -n, u], dome.elevation, eyeKmOf(main), dome.share, groundDepths.now, overDeck ? roofedOver(main, overDeck) : 0);
+        groundDepths.now = null;
+        overDeck = null;
       }
       if (flightLight.now.night) {
         night ??= makeNightPass(context);
@@ -2471,6 +2482,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     },
 
     drawDeck(deck, stationM, seconds, main, width, height, share, woven, before) {
+      overDeck = deck;
       if (deckProgram === null) {
         try {
           deckProgram = link(context, LAY_VERTEX, DECK_FRAGMENT);

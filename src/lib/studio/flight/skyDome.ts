@@ -24,12 +24,12 @@ const EARTH_KM = 6371;
 /** Where the air ends for this, km. */
 const TOP_KM = 80;
 /** How much of red, green and blue a km of air at the sea scatters, and by how much it thins: 1/km and km. */
-const RAYLEIGH: Rgb = [0.0058, 0.01356, 0.0331];
-const RAYLEIGH_KM = 8;
+export const RAYLEIGH: Rgb = [0.0058, 0.01356, 0.0331];
+export const RAYLEIGH_KM = 8;
 /** The same for the haze, and what it swallows. */
-const HAZE = 0.022;
-const HAZE_SWALLOWS = 0.0022;
-const HAZE_KM = 1.8;
+export const HAZE = 0.022;
+export const HAZE_SWALLOWS = 0.0022;
+export const HAZE_KM = 1.8;
 /** How much further on than back the haze throws light. */
 const ONWARD = 0.76;
 /** What ozone takes, 1/km in the middle of its layer: what keeps the blue blue with the sun low. */
