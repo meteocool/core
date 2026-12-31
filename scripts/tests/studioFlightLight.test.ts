@@ -44,6 +44,7 @@ test("without the real sun everything is lit as it was painted", () => {
   same(uniforms.uSkyTone, [1, 1, 1]);
   same(uniforms.uSkyHaze, [0.66, 0.8, 1.05]);
   same(uniforms.uHazeGlow, [0, 0, 0]);
+  same(uniforms.uHazeShade, [0.66, 0.8, 1.05]);
   assert.equal(sky["sky-color"], "#1f5fb8");
   assert.equal(sky["horizon-color"], "#d7e6f4");
   assert.equal(sky["fog-color"], "#cbdbea");
@@ -72,6 +73,14 @@ test("a lower sun is redder and dimmer, and the shadows bluer than the light", (
   const noon = lightOf({ elevation: 65, azimuth: 180 });
   assert.ok(noon.ground.lit.every((part) => part <= 1 + 1e-9));
   assert.ok(noon.ground.shaded[1] < high.ground.shaded[1]);
+});
+
+test("out of a low sun the haze is grey, and as bright as it is in it", () => {
+  const { uSkyHaze, uHazeShade } = lightOf({ elevation: LOWEST_SUN, azimuth: 220 }).uniforms;
+  const bright = ([red, green, blue]: readonly number[]) => 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  near(Math.max(...uHazeShade) - Math.min(...uHazeShade), 0, 1e-9);
+  near(bright(uHazeShade), bright(uSkyHaze), 1e-9);
+  assert.ok(uSkyHaze[0] > uSkyHaze[1]);
 });
 
 test("the sun is held up where it has set, and what it does down there makes no new light", () => {

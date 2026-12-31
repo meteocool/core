@@ -76,8 +76,16 @@ void main() {
   float towards = max(dot(ray, uSun), 0.0);
   // Near the sun most, a quarter of the sky round it some.
   float glow = 0.5 * pow(towards, 8.0) + 0.5 * pow(towards, 60.0);
-  // As much of the sun as the picture shows through the cloud there.
-  float open = uSky ? 1.0 - texture(uClouds, vAt).a : 0.0;
+  // As much of the sun as the picture shows through the cloud there: the thickest of it round the point, and
+  // above it most. The clouds' picture is empty where the ground is, and its edge and that of these depths, which
+  // are taken a little aside each frame (rayWeave.ts), differ by a point or two: along the horizon that was a row
+  // of holes in an overcast, others each frame, and each threw its rays over the ground.
+  float cloud = 0.0;
+  if (uSky) {
+    vec2 texel = vec2(dFdx(vAt.x), dFdy(vAt.y));
+    for (float y = 0.0; y < 3.0; y += 1.0) for (float x = -1.0; x < 2.0; x += 1.0) cloud = max(cloud, texture(uClouds, vAt + texel * vec2(x, y)).a);
+  }
+  float open = uSky ? 1.0 - cloud : 0.0;
   colour = vec4(open * glow, uSky ? open : 1.0, glow, 1.0);
 }`;
 
@@ -185,6 +193,8 @@ export function makeSunRays(context: WebGL2RenderingContext): SunRays {
   let open: { framebuffer: WebGLFramebuffer; picture: WebGLTexture; depth: WebGLRenderbuffer; width: number; height: number; levels: number } | null = null;
   let rays: { framebuffer: WebGLFramebuffer; picture: WebGLTexture; width: number; height: number } | null = null;
   let refused = false;
+  /** Faint rays are a few steps of eight bits, and a whole fan of them went a step up or down at once: in floats where they can be drawn into. */
+  let fine = Boolean(context.getExtension("EXT_color_buffer_float") || context.getExtension("EXT_color_buffer_half_float"));
 
   function texture(width: number, height: number, format: number, levels: number): WebGLTexture {
     const made = context.createTexture()!;
@@ -227,8 +237,8 @@ export function makeSunRays(context: WebGL2RenderingContext): SunRays {
       && rays.width === raysWidth && rays.height === raysHeight) return true;
     drop();
     const levels = Math.floor(Math.log2(Math.max(width, height))) + 1;
-    const openPicture = texture(width, height, context.RGBA8, levels);
-    const raysPicture = texture(raysWidth, raysHeight, context.R8, 1);
+    const openPicture = texture(width, height, fine ? context.RGBA16F : context.RGBA8, levels);
+    const raysPicture = texture(raysWidth, raysHeight, fine ? context.R16F : context.R8, 1);
     const openFramebuffer = framed(openPicture, depth);
     const raysFramebuffer = framed(raysPicture, null);
     if (openFramebuffer) open = { framebuffer: openFramebuffer, picture: openPicture, depth, width, height, levels };
@@ -237,6 +247,10 @@ export function makeSunRays(context: WebGL2RenderingContext): SunRays {
     else context.deleteTexture(raysPicture);
     if (open && rays) return true;
     drop();
+    if (fine) {
+      fine = false;
+      return picturesFor(depth, width, height, mapWidth, mapHeight);
+    }
     refused = true;
     return false;
   }

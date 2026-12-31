@@ -84,6 +84,13 @@ const SEEN_M = { stratus: 90, cumulus: 55, altostratus: 320, altocumulus: 120 } 
 const LOW_HIDES = 4;
 /** How deep altocumulus's pads are, metres. */
 const PAD_M = 420;
+/**
+ * Where the satellite saw no sky between the heaps (`closed`), they stand
+ * on a sheet: how high it is in the creases, of a heap's own height, low down
+ * and higher up, where the pads are round under as well and close later; and
+ * how many times over a pad hides what is behind it there, at the least.
+ */
+const CLOSED = { low: 0.45, pads: 0.95, hides: 8 } as const;
 /** How far the fringe of thin cloud reaches out from each sort's body, metres, at the most. */
 const FRINGE_M = { stratus: 90, cumulus: 240, altostratus: 150, altocumulus: 80 } as const;
 /** How far up the low cloud goes, metres of its top: from all low to all middle. */
@@ -112,7 +119,7 @@ const f = (value: number): string => (Number.isInteger(value) ? value.toFixed(1)
  *   what is finer than that is left out.
  */
 export const DECK_SHAPE_GLSL = `
-struct Form { float base; float thick; float cover; float low; float heaped; float broken; float soft; float perM; float fringe; };
+struct Form { float base; float thick; float cover; float low; float heaped; float broken; float closed; float soft; float perM; float fringe; };
 vec4 deckNoise(vec3 at, float repeats, float span) {
   return textureLod(uNoise, at / repeats, log2(max(span * ${f(NOISE_SIZE)} / repeats, 1.0)));
 }
@@ -142,9 +149,11 @@ Form deckForm(float measured, float around, float station, float cover, vec2 kin
   base = mix(base, max(base, min(mix(under.x, top, ${f(STOREY_CLEAR)}), top - ${f(DECK_THINNEST_M)})), under.y);
   float perM = mix(mix(${f(1 / SEEN_M.altostratus)}, ${f(1 / SEEN_M.altocumulus)}, heaped), mix(${f(1 / SEEN_M.stratus)}, ${f(1 / SEEN_M.cumulus)}, heaped), low);
   float thick = max(top - base, 1.0);
-  // However thin low cloud is, the ground does not show through it: the satellite would have seen it too.
-  perM = max(perM, low * ${f(LOW_HIDES)} / thick);
-  return Form(base, thick, cover, low, heaped, broken, min(mix(mix(160.0, 60.0, heaped), mix(70.0, 45.0, heaped), low), 0.25 * thick), perM,
+  // Closed: all of the sky round it covered, and no edge near.
+  float closed = (1.0 - broken) * smoothstep(0.75, 1.0, cover);
+  // However thin low cloud is, the ground does not show through it: the satellite would have seen it too. Nor the sky through pads that close.
+  perM = max(perM, max(low * ${f(LOW_HIDES)}, (1.0 - low) * heaped * closed * ${f(CLOSED.hides)}) / thick);
+  return Form(base, thick, cover, low, heaped, broken, closed, min(mix(mix(160.0, 60.0, heaped), mix(70.0, 45.0, heaped), low), 0.25 * thick), perM,
     min(mix(mix(${f(FRINGE_M.altostratus)}, ${f(FRINGE_M.altocumulus)}, heaped), mix(${f(FRINGE_M.stratus)}, ${f(FRINGE_M.cumulus)}, heaped), low), 0.3 * thick));
 }
 float deckInside(Form form, vec3 at, float h, float span) {
@@ -168,6 +177,8 @@ float deckInside(Form form, vec3 at, float h, float span) {
     float lumps = ${f(KNOBBLY)} * (knob * knob + 0.45 * bud * bud - ${f(KNOB_MEAN)});
     float dome = 1.0 - (apart * apart) / max(wide * wide, 1e-4) - lumps;
     float height = dome > 0.0 ? sqrt(dome) : dome;
+    // The creases of a closed deck are thin cloud and not sky.
+    height = mix(height, max(height, mix(${f(CLOSED.pads)}, ${f(CLOSED.low)}, form.low)), form.closed);
     above = mix(above, form.base + form.thick * height - h, form.heaped);
     // Flat under, low down; higher up, a pad is as round under as over.
     under = mix(under, h - form.base - mix(form.thick * (0.75 - 0.45 * max(height, 0.0)), 20.0 * broad.r, form.low), form.heaped);
@@ -229,7 +240,9 @@ function noiseAt(x: number, y: number, z: number, repeats: number): Vec4 {
 }
 
 /** A place of the deck made ready: `deckForm` in GLSL. */
-export interface DeckForm { base: number; thick: number; cover: number; low: number; heaped: number; broken: number; soft: number; perM: number; fringe: number }
+export interface DeckForm {
+  base: number; thick: number; cover: number; low: number; heaped: number; broken: number; closed: number; soft: number; perM: number; fringe: number;
+}
 
 export function deckForm(
   measured: number, around: number, station: number, cover: number, kind: readonly [number, number], under: readonly [number, number] = [0, 0],
@@ -243,10 +256,11 @@ export function deckForm(
   const base = mix(alone, Math.max(alone, Math.min(mix(under[0], top, STOREY_CLEAR), top - DECK_THINNEST_M)), under[1]);
   const thick = Math.max(top - base, 1);
   const perM = mix(mix(1 / SEEN_M.altostratus, 1 / SEEN_M.altocumulus, heaped), mix(1 / SEEN_M.stratus, 1 / SEEN_M.cumulus, heaped), low);
+  const closed = (1 - broken) * smoothstep(0.75, 1, cover);
   return {
-    base, thick, cover, low, heaped, broken,
+    base, thick, cover, low, heaped, broken, closed,
     soft: Math.min(mix(mix(160, 60, heaped), mix(70, 45, heaped), low), 0.25 * thick),
-    perM: Math.max(perM, (low * LOW_HIDES) / thick),
+    perM: Math.max(perM, Math.max(low * LOW_HIDES, (1 - low) * heaped * closed * CLOSED.hides) / thick),
     fringe: Math.min(mix(mix(FRINGE_M.altostratus, FRINGE_M.altocumulus, heaped), mix(FRINGE_M.stratus, FRINGE_M.cumulus, heaped), low), 0.3 * thick),
   };
 }
@@ -267,7 +281,8 @@ export function deckInside(form: DeckForm, at: readonly [number, number, number]
     const [knob, bud] = [noiseAt(x, y, z, REPEAT.knobs)[1], noiseAt(x, y, z, REPEAT.buds)[1]];
     const lumps = KNOBBLY * (knob * knob + 0.45 * bud * bud - KNOB_MEAN);
     const dome = 1 - (apart * apart) / Math.max(wide * wide, 1e-4) - lumps;
-    const height = dome > 0 ? Math.sqrt(dome) : dome;
+    const own = dome > 0 ? Math.sqrt(dome) : dome;
+    const height = mix(own, Math.max(own, mix(CLOSED.pads, CLOSED.low, form.low)), form.closed);
     above = mix(above, form.base + form.thick * height - h, form.heaped);
     under = mix(under, h - form.base - mix(form.thick * (0.75 - 0.45 * Math.max(height, 0)), 20 * broad[0], form.low), form.heaped);
   }

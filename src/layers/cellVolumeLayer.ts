@@ -224,6 +224,8 @@ export interface SkyLight {
   toward: readonly [number, number, number];
   uniforms: Readonly<Record<string, readonly [number, number, number]>>;
 }
+/** How a scenic sky's light is exposed: what is shown of it is 1 - exp(-this * light). */
+export const SKY_EXPOSURE = "2.4";
 /** How far a sky's cloud stands out sideways, km west, east, south and north: what it says, or `SCENIC_REACH`. */
 function reachOf(sky: string | null): [number, number, number, number] {
   const said = sky?.match(SKY_REACH)?.[1].split(",").map(Number);
@@ -1378,7 +1380,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       float tint = clamp((dbz - ${HULL_TINT.from}.0) / ${HULL_TINT.full - HULL_TINT.from}.0, 0.0, 1.0);
       colour *= mix(vec3(1.0), paint(dbz), ${HULL_TINT.strength} * tint * tint * (3.0 - 2.0 * tint));
     }
-    colour = 1.0 - exp(-2.4 * colour);
+    colour = 1.0 - exp(-${SKY_EXPOSURE} * colour);
     lay(colour, 1.0 - exp(-density * uWeight * part * kmPerT * ${SKY_OPACITY_PER_KM}));
     if (accumulated.a > opaqueAt) break;
   }
@@ -1452,7 +1454,7 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       colour *= mix(vec3(1.0), paint(dbz), ${HULL_TINT.strength} * tint * tint * (3.0 - 2.0 * tint));
     }
     // Exposed as film is: a sunlit top just short of white, a shadow grey.
-    colour = 1.0 - exp(-2.4 * colour);
+    colour = 1.0 - exp(-${SKY_EXPOSURE} * colour);
     // Weighted here only: its shadows (skyLight) are the whole cloud's.
     lay(colour, 1.0 - exp(-density * uWeight * stepKm * part * ${SKY_OPACITY_PER_KM}));
     if (accumulated.a > opaqueAt) break;

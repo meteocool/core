@@ -137,30 +137,42 @@ vec3 sunToneAt(float heightKm) {
 }
 `;
 
-/** GLSL for a flight's skies: what they are lit by, set from `FlightLight.uniforms`. */
-export const SKY_LIGHT_GLSL = `${SUN_TONE_GLSL}
-/** The haze far clouds go into, and how much warmer that is under the sun. */
-uniform vec3 uSkyHaze;
-uniform vec3 uHazeGlow;
-/** How much of the rainbow and the glory a sun makes: none for the painted one, which stands where no sun is, nor for the moon. */
-uniform vec3 uSunBows;
-vec3 sunlightAt(float heightKm) { return SUNLIGHT * sunToneAt(heightKm); }
+/**
+ * GLSL for how much of a cloud's colour is the haze's between it and the eye,
+ * 0 to 1: for the storms as they are drawn, and for the satellite's deck,
+ * which takes the sun's glow out of that haze again where it hides the sun
+ * (scenicPass.ts).
+ */
+export const HAZE_SHARE_GLSL = `
 /** A cloud so far off goes the colour of the horizon behind it. */
-vec3 hazedSky(vec3 colour, float towardSun) {
-  vec3 haze = uSkyHaze + uHazeGlow * pow(max(towardSun, 0.0), 4.0);
-  return mix(colour, haze, 0.82 * (1.0 - exp(-rayKm / 150.0)));
-}
-#ifdef SKY_FINE
+float hazedShare(float farKm) { return 0.82 * (1.0 - exp(-farKm / 150.0)); }
 /** How much of air that is thinner by e every \`scale\` km lies between two heights, against as much of it at the sea. */
 float airBetween(float low, float high, float scale) {
   float apart = high - low;
   return abs(apart) < 0.05 ? exp(-low / scale) : scale * (exp(-low / scale) - exp(-high / scale)) / apart;
 }
 /** The same by the air the ray comes through: the haze lies in the lowest kilometres, so a far storm's foot is lost in it and its top is clear. */
+float airedShare(float farKm, float fromKm, float heightKm) {
+  float depth = farKm * (0.0085 * airBetween(fromKm, heightKm, 8.0) + 0.024 * airBetween(fromKm, heightKm, 1.8));
+  return 0.9 * (1.0 - exp(-depth));
+}
+`;
+
+/** GLSL for a flight's skies: what they are lit by, set from `FlightLight.uniforms`. */
+export const SKY_LIGHT_GLSL = `${SUN_TONE_GLSL}${HAZE_SHARE_GLSL}
+/** The haze far clouds go into, and how much warmer that is under the sun. */
+uniform vec3 uSkyHaze;
+uniform vec3 uHazeGlow;
+/** How much of the rainbow and the glory a sun makes: none for the painted one, which stands where no sun is, nor for the moon. */
+uniform vec3 uSunBows;
+vec3 sunlightAt(float heightKm) { return SUNLIGHT * sunToneAt(heightKm); }
+vec3 hazeTowards(float towardSun) { return uSkyHaze + uHazeGlow * pow(max(towardSun, 0.0), 4.0); }
+vec3 hazedSky(vec3 colour, float towardSun) {
+  return mix(colour, hazeTowards(towardSun), hazedShare(rayKm));
+}
+#ifdef SKY_FINE
 vec3 airedSky(vec3 colour, float towardSun, float heightKm) {
-  vec3 haze = uSkyHaze + uHazeGlow * pow(max(towardSun, 0.0), 4.0);
-  float depth = rayKm * (0.0085 * airBetween(eyeKm, heightKm, 8.0) + 0.024 * airBetween(eyeKm, heightKm, 1.8));
-  return mix(colour, haze, 0.9 * (1.0 - exp(-depth)));
+  return mix(colour, hazeTowards(towardSun), airedShare(rayKm, eyeKm, heightKm));
 }
 #endif
 `;
@@ -195,6 +207,9 @@ function lightFrom(sun: SunPlace, way: readonly [number, number, number] = sunwa
   const lifted = Math.min(1, brightness(inSun)) ** -GROUND_OPENED;
   const shown = (light: number) => Math.min(1, ((light / most) * lifted) ** (1 / 2.2));
 
+  const haze = each((at) => (PAINTED_HAZE[at] * unexposed(fog[at])) / unexposed(painted[at]));
+  // Under an overcast: as bright, and grey, with none of a low sun's red in it.
+  const hazeInShade = each(() => brightness(haze));
   const discTone = sunTone(0.5);
   const brightest = Math.max(...discTone);
   const [east, north, up] = unit(way);
@@ -205,8 +220,9 @@ function lightFrom(sun: SunPlace, way: readonly [number, number, number] = sunwa
       uSunGain: [gain, gain, gain],
       uSunAir: each((at) => AIR[at] * moreAir(elevation)),
       uSkyTone: skyTone,
-      uSkyHaze: each((at) => (PAINTED_HAZE[at] * unexposed(fog[at])) / unexposed(painted[at])),
+      uSkyHaze: haze,
       uHazeGlow: [0.34 * low, 0.13 * low, 0],
+      uHazeShade: between(haze, hazeInShade, low),
       uEarthShade: [-10, 1, 0],
       uSunBows: [1, 0, 0],
     },

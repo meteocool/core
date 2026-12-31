@@ -163,7 +163,7 @@ function flightPageCard(url: URL): string {
       <meta property="og:image" content="${escapeAttribute(`${url.origin}${FLIGHT_CARD.path}`)}" />
       <meta property="og:image:width" content="${FLIGHT_CARD.width}" />
       <meta property="og:image:height" content="${FLIGHT_CARD.height}" />
-      <meta property="og:image:alt" content="meteoair: an A320 over a sea of clouds, flying into the sunset" />
+      <meta property="og:image:alt" content="meteoair: an A320 flying past a rain storm, its radar echoes outlined in the clouds" />
     `;
 }
 

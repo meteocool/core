@@ -19,7 +19,7 @@ import {
   DECK_NEAR_EASE, DECK_NEAR_M, DECK_REPEAT_M, DECK_SHAPE_GLSL, deckAcrossM, deckDrift, deckNoiseBytes,
   EARTH_CIRCUMFERENCE_M, STOREY_COVER,
 } from "../lib/studio/flight/deckShape";
-import { flightLight, SUN_TONE_GLSL } from "../lib/studio/flight/light";
+import { flightLight, HAZE_SHARE_GLSL, SUN_TONE_GLSL } from "../lib/studio/flight/light";
 import type { NightLight } from "../lib/studio/flight/night";
 import { followed, outlineAt, surround, type Surround } from "../lib/studio/flight/outline";
 import { flightSettings } from "../lib/studio/flight/settings";
@@ -29,7 +29,7 @@ import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/vol
 import type { Map as GlMap } from "maplibre-gl";
 import { get } from "svelte/store";
 import { cockpitMask } from "./cockpitMask";
-import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, WEAVE_WAY_GLSL, CORE_FRONT_GLSL, type ClearBubble, type Mat4, type ScenicPass } from "./cellVolumeLayer";
+import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, SKY_EXPOSURE, WEAVE_WAY_GLSL, CORE_FRONT_GLSL, type ClearBubble, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
 import { makeNightPass, type NightPass } from "./nightPass";
 import { asideOf, makeRayWeave, wayKmOf, wovenScale } from "./rayWeave";
@@ -346,6 +346,8 @@ void main() {
  * south differs by a fifth: each step's height is worked out at its own
  * latitude.
  */
+/** How far off the deck is looked for at least, metres: as far as a flight looking level is drawn (Cells3DCapability.ts, `FLIGHT_FAR_LEAST_M`). */
+const DECK_REACH_M = 200_000;
 /**
  * How the deck is drawn: steps along a ray at most; how bright its top (by
  * how high the sun is) and its underside are; how bright cirrus is, from
@@ -686,7 +688,11 @@ uniform float uSteps;
 uniform float uTexelM;
 uniform vec3 uSun;
 uniform vec3 uHaze;   // the flight's sky at its horizon
-${SUN_TONE_GLSL}
+uniform vec3 uSkyHaze;     // the haze the storms were drawn into, how much warmer under the sun, and what it is out of the sun: light.ts
+uniform vec3 uHazeGlow;
+uniform vec3 uHazeShade;
+uniform bool uAired;       // whether that haze was laid by the air the ray comes through (airedShare), or by how far off alone
+${SUN_TONE_GLSL}${HAZE_SHARE_GLSL}
 // The deck's usual cirrus height, metres above the sea: the sheet's where no top says otherwise; 0 with no cirrus.
 uniform float uCirrus;
 uniform vec2 uHazeM;       // how high the deck's dust reaches, and its ash, metres, 0 with none: lib/cloudDeck.ts DECK_DUST
@@ -939,6 +945,48 @@ float joined(float h, float base, float top, float ragged) {
   return smoothstep(base - ${JOINS.underM}.0, base, h + ragged) * (1.0 - smoothstep(top, top + ${JOINS.overM}.0, h));
 }
 /*
+ * How much of the haze on the way to a storm is out of the sun, 0 to 1: from
+ * three places on that way and the storm's own (shade). By the storm's alone,
+ * one that stood under a gap far off was seen through sunlit haze from under
+ * an overcast. The layers are taken as high as they are at the storm.
+ */
+float hazeShade(vec3 p, vec3 way, float away, vec3 sunWay, vec2 across, float crown, float sheet, float shade) {
+  float all = shade;
+  for (int k = 0; k < 3; k += 1) {
+    vec3 q = p - way * away * (0.2 + 0.3 * float(k));
+    float h = metres(q), open = 1.0;
+    if (h < crown) {
+      vec2 there = q.xy + sunWay.xy * min((crown - h) / max(sunWay.z, 0.02), ${JOINS.sunwardM}.0) * across;
+      open *= 1.0 - smoothstep(0.4, 1.0, textureLod(uDeck, there, 2.0).g) * inBlock(there);
+    }
+    if (uCirrus > 0.0 && h < sheet) {
+      vec2 there = q.xy + sunWay.xy * min((sheet - h) / max(sunWay.z, 0.02), ${JOINS.sunwardM}.0) * across;
+      open *= 1.0 - lookAt(there, 0.0).r * smoothstep(0.3, 0.9, textureLod(uDeck, there, 2.0).a) * inBlock(there);
+    }
+    all += 1.0 - open;
+  }
+  return all / 4.0;
+}
+/*
+ * A storm's colour with so much of the sun taken off it by a deck between the
+ * two: off the cloud (shade, 0 to 1), and off the haze in front of it (dull,
+ * hazeShade). A far storm is mostly haze, which glows red towards a low sun,
+ * and under a whole overcast it stood there pink. The haze is taken out of
+ * the colour as it was put in (light.ts), and laid again as it is with no sun
+ * on it.
+ */
+vec3 unsunned(vec3 own, vec3 look, vec3 sunWay, float away, float h, float lit, float shade, float dull) {
+  float share = uAired ? airedShare(away / 1000.0, max(metres(uEye), 0.0) / 1000.0, h / 1000.0) : hazedShare(away / 1000.0);
+  vec3 haze = uSkyHaze + uHazeGlow * pow(max(dot(look, sunWay), 0.0), 4.0);
+  // The storms are exposed as they are drawn (cellVolumeLayer.ts), and the haze is light from before that.
+  vec3 light = -log(1.0 - min(own, vec3(0.995))) / ${SKY_EXPOSURE};
+  vec3 cloud = 1.0 - exp(-${SKY_EXPOSURE} * max(light - share * haze, vec3(0.0)));
+  vec3 sunless = min(inLight(${DECK.under}, h, 0.0) / max(inLight(lit, h, 1.0), vec3(0.01)), vec3(1.0));
+  cloud *= mix(vec3(1.0), sunless, ${JOINS.shades} * shade);
+  light = -log(1.0 - cloud) / ${SKY_EXPOSURE} + share * mix(haze, uHazeShade, dull);
+  return 1.0 - exp(-${SKY_EXPOSURE} * light);
+}
+/*
  * The storm where this ray meets it, at a place (p) so far off (away, metres),
  * as it is with the deck round and over it (JOINS): the colour of the deck's
  * underside where it goes up into that, so that there is no line where the
@@ -967,8 +1015,8 @@ bool joinStorm(vec3 p, vec3 way, float away, float lit) {
     vec2 there = p.xy + sunWay.xy * min((sheet - h) / max(sunWay.z, 0.02), ${JOINS.sunwardM}.0) * across;
     open *= 1.0 - lookAt(there, 0.0).r * smoothstep(0.3, 0.9, splineAt(there, ${DECK.sheetLod}.0).a) * inBlock(there);
   }
-  vec3 sunless = min(hazed(${DECK.under}, away, h, 0.0) / max(hazed(lit, away, h, 1.0), vec3(0.01)), vec3(1.0));
-  vec3 colour = own * mix(vec3(1.0), sunless, ${JOINS.shades} * (1.0 - open));
+  float dull = hazeShade(p, way, away, sunWay, across, slab.crown, sheet, 1.0 - open);
+  vec3 colour = max(1.0 - open, dull) > 0.0 ? unsunned(own, normalize(inMetres(way, uEye)), sunWay, away, h, lit, 1.0 - open, dull) : own;
 
   // How bright this place of it is against the deck's underside: what is left of its puffs on the way.
   float relief = clamp(dot(colour, vec3(0.33)) / max(dot(hazed(${DECK.under}, away, h, 0.3), vec3(0.33)), 0.01), 0.75, 1.15);
@@ -2498,10 +2546,14 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         const start = [nx / nw, ny / nw, nz / nw];
         return { start: start.map((from, axis) => from - eye[axis]), ray: [fx / fw - start[0], fy / fw - start[1], fz / fw - start[2]] };
       });
+      const acrossM = deckAcrossM(deck);
+      // They end where the map does, which low down and looking down a little is a few kilometres off, short of any cloud
+      // in the sky over that ground: then they go on as far as the deck is to be seen.
+      const reachesM = Math.min(...corners.map(({ ray: [x, y, z] }) => Math.hypot(x * acrossM, y * acrossM, z * DECK_CEILING_M)));
+      const further = Math.max(1, DECK_REACH_M / reachesM);
       context.uniform3f(at("uEye"), ...eye);
       context.uniform3fv(at("uStart"), new Float32Array(corners.flatMap(({ start }) => start)));
-      context.uniform3fv(at("uRay"), new Float32Array(corners.flatMap(({ ray }) => ray)));
-      const acrossM = deckAcrossM(deck);
+      context.uniform3fv(at("uRay"), new Float32Array(corners.flatMap(({ ray }) => ray.map((part) => part * further))));
       const drift = deckDrift(seconds);
       const eyeM = [eye[0] * acrossM, eye[1] * acrossM, (eye[2] * DECK_CEILING_M * cosine(north + eye[1] * (south - north))) / cosine(north)]
         .map((metres, axis) => (((metres - drift[axis]) % DECK_REPEAT_M) + DECK_REPEAT_M) % DECK_REPEAT_M) as [number, number, number];
@@ -2536,7 +2588,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       const length = Math.hypot(sunEast, sunNorth, sunUp);
       context.uniform3f(at("uSun"), sunEast / length, sunNorth / length, sunUp / length);
       context.uniform3f(at("uHaze"), ...lit.haze);
-      for (const name of ["uSunGain", "uSunAir", "uSkyTone", "uEarthShade"] as const) context.uniform3f(at(name), ...flightLight.now.uniforms[name]);
+      context.uniform1i(at("uAired"), get(flightSettings).fineClouds ? 1 : 0);
+      for (const name of ["uSunGain", "uSunAir", "uSkyTone", "uEarthShade", "uSkyHaze", "uHazeGlow", "uHazeShade"] as const) context.uniform3f(at(name), ...flightLight.now.uniforms[name]);
       // Over the ground's depths and writing none, as the clouds are drawn after it; blended as they are, for cirrus.
       // Drawn after them, it has put them in their place itself, and what it draws is all there is.
       if (before === undefined) {

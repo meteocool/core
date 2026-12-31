@@ -102,3 +102,23 @@ test("a cloud's edge is a fringe: none of it well outside, all of it deep in, an
   const outside = Array.from({ length: 200 }, (_, at) => deckThick(heap, -0.3 * heap.fringe, [at * 137, at * 61, 1500]));
   assert.ok(outside.some((thick) => thick > 0.02) && outside.some((thick) => thick === 0));
 });
+
+test("no sky shows through heaps and pads the satellite saw none between, and it does through broken ones", () => {
+  // How much of what is over a deck shows straight up through it, at many places.
+  const through = (top: number, covers: number) => {
+    const form = deckForm(top, top, STATION_M, 1, [1, covers]);
+    return Array.from({ length: 400 }, (_, place) => {
+      const [x, y] = [(place % 20) * 997, Math.floor(place / 20) * 1033];
+      let hidden = 0;
+      for (let h = form.base - 150; h < form.base + form.thick + 250; h += 15) {
+        hidden += 15 * form.perM * deckThick(form, deckInside(form, [x, y, h], h), [x, y, h]);
+      }
+      return Math.exp(-hidden);
+    });
+  };
+  for (const top of [1600, 6400]) {
+    const open = (covers: number) => through(top, covers).filter((shows) => shows > 0.4).length / 400;
+    assert.ok(open(1) < 0.04, `${top} m, closed: ${open(1)}`);
+    assert.ok(open(0.5) > 0.1, `${top} m, broken: ${open(0.5)}`);
+  }
+});

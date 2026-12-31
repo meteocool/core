@@ -150,6 +150,9 @@ export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number
   const lit = (keys: Keys<Rgb>, share: number) => each((at) => keyed(keys, elevation)[at] + MOONLIT[at] * moon * share);
   const [overhead, horizon, fog] = [lit(OVERHEAD, 0.75), lit(HORIZON, 1), lit(FOG, 0.8)];
   const before = channels(day.sky["fog-color"] as string);
+  const hazeLeft = (haze: readonly [number, number, number]) => each((at) => (
+    (haze[at] * Math.log(1 - Math.min(fog[at], 0.98))) / Math.log(1 - Math.min(before[at], 0.98))
+  ));
 
   // The ground: what light.ts does for a sun at five degrees, going on down from there.
   const steepOf = (degrees: number) => Math.max(0, Math.sin((degrees * Math.PI) / 180)) / Math.sin((33.27 * Math.PI) / 180);
@@ -177,7 +180,8 @@ export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number
       uEarthShade: moonlit ? [-10, 1, 0] : [shadeKm, 1.5, 0],
       uSunBows: moonlit ? [0, 0, 0] : day.uniforms.uSunBows,
       uSkyTone: skyTone,
-      uSkyHaze: each((at) => (day.uniforms.uSkyHaze[at] * Math.log(1 - Math.min(fog[at], 0.98))) / Math.log(1 - Math.min(before[at], 0.98))),
+      uSkyHaze: hazeLeft(day.uniforms.uSkyHaze),
+      uHazeShade: hazeLeft(day.uniforms.uHazeShade),
       uHazeGlow: moonlit ? [0, 0, 0] : each((at) => day.uniforms.uHazeGlow[at] * Math.max(0, 1 - gone * 1.1)),
     },
     sky: { ...day.sky, "sky-color": hexOf(overhead), "horizon-color": hexOf(horizon), "fog-color": hexOf(fog) },
