@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deckBounds, deckMosaic, type CloudDeck } from "../../src/lib/cloudDeck.ts";
-import { CLEAR_DECK, deckAirAt, deckForm, deckInside, deckThick } from "../../src/lib/studio/flight/deckShape.ts";
+import { CLEAR_DECK, deckAirAt, deckForm, deckInside, deckThick, DECK_REPEAT_M } from "../../src/lib/studio/flight/deckShape.ts";
 
 /**
  * What a flight meets of the satellite's deck (flight/deckShape.ts): the
@@ -78,11 +78,14 @@ test("the heaps drift: where there was cloud there is another a minute on", () =
 test("low cloud hides the ground however thin the stations' base leaves it", () => {
   const thin = deckForm(900, 900, 880, 1, [0, 1]);
   assert.equal(thin.thick, 200);
-  let hidden = 0;
-  for (let h = thin.base; h < thin.base + thin.thick; h += 2) {
-    hidden += 2 * thin.perM * deckThick(thin, deckInside(thin, [5000, 5000, h], h), [5000, 5000, h]);
-  }
-  assert.ok(Math.exp(-hidden) < 0.25, `${Math.exp(-hidden)}`);
+  // On average over many places: here and there it is thinner, as such cloud is.
+  const shows = Array.from({ length: 60 }, (_, at) => {
+    const [x, y] = [(at * 1777) % DECK_REPEAT_M, (at * 3331 + 400) % DECK_REPEAT_M];
+    let hidden = 0;
+    for (let h = thin.base; h < thin.base + thin.thick; h += 2) hidden += 2 * thin.perM * deckThick(thin, deckInside(thin, [x, y, h], h), [x, y, h]);
+    return Math.exp(-hidden);
+  });
+  assert.ok(mean(shows) < 0.25, `${mean(shows)}`);
 });
 
 test("a cloud's edge is a fringe: none of it well outside, all of it deep in, and never thinner further in", () => {
@@ -120,5 +123,17 @@ test("no sky shows through heaps and pads the satellite saw none between, and it
     const open = (covers: number) => through(top, covers).filter((shows) => shows > 0.4).length / 400;
     assert.ok(open(1) < 0.04, `${top} m, closed: ${open(1)}`);
     assert.ok(open(0.5) > 0.1, `${top} m, broken: ${open(0.5)}`);
+  }
+});
+
+test("the shapes go on where the noise they are cut from begins again", () => {
+  const form = deckForm(1800, 1800, 0, 0.8, [1, 0.2]);
+  for (const [x, y] of [[1300, 7200], [9100, 400], [20_500, 15_800]]) {
+    const at = [x, y, 900] as const;
+    for (const [east, south] of [[1, 0], [0, 1], [-1, 2]]) {
+      const next = [x + east * DECK_REPEAT_M, y + south * DECK_REPEAT_M, 900] as const;
+      assert.ok(Math.abs(deckInside(form, at, 1000) - deckInside(form, next, 1000)) < 1e-6);
+      assert.ok(Math.abs(deckThick(form, 0, at) - deckThick(form, 0, next)) < 1e-6);
+    }
   }
 });

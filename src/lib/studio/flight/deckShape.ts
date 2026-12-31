@@ -58,12 +58,17 @@ const REPEAT = {
  * in (over `wide` of the fringe more than elsewhere); where none is, the
  * body is eaten into a little (`bite`) and its edge is as crisp as ever.
  * Both along one outline is what a cloud's edge looks like. The wisps are
- * `long` times as long downwind as they are across and `flat` times as wide
- * as they are deep; `power` is how slowly cloud thickens from its outside in.
+ * some two and a half times as long downwind as they are across, and wider
+ * than they are deep (`WISPS`); `power` is how slowly cloud thickens from its outside in.
  */
-const FEATHER = { out: 0.9, bite: 0.5, wide: 0.6, power: 1.6, flat: 1.4, long: 2.6 } as const;
-/** Downwind, as the shapes drift (`DECK_DRIFT`), as a unit east and south. */
-const DOWNWIND = [0.936, -0.351] as const;
+const FEATHER = { out: 0.9, bite: 0.5, wide: 0.6, power: 1.6 } as const;
+/**
+ * Where the wisps are looked up, along the wind (as the shapes drift,
+ * `DECK_DRIFT`), across it, and up: so many times `DECK_REPEAT_M`'s own
+ * repeats, `of` them to it, east and south. Whole numbers: a place is kept as
+ * where it is in one repeat, and by others the wisps all jumped as the next began.
+ */
+const WISPS = { of: 14, along: [5, -2], across: [5, 13], up: 20 } as const;
 /** How far out of the body the fringe reaches at the most, of `Form.fringe`: the deck's shader steps short of it. */
 export const DECK_FRINGE_OUT = FEATHER.out;
 /** And how far into the body its thinning goes at the most, of `Form.fringe`: only further in may the steps grow long. */
@@ -196,7 +201,7 @@ float deckInside(Form form, vec3 at, float h, float span) {
    its edge, and beyond that a fringe of thin cloud in wisps. */
 float deckWisp(vec3 at, float span) {
   // Along the wind and across it, and how high: drawn out downwind, and flat.
-  vec3 drawn = vec3(dot(at.xy, vec2(${f(DOWNWIND[0])}, ${f(DOWNWIND[1])})) / ${f(FEATHER.long)}, dot(at.xy, vec2(${f(-DOWNWIND[1])}, ${f(DOWNWIND[0])})), at.z * ${f(FEATHER.flat)}) + 311.0;
+  vec3 drawn = vec3(dot(at.xy, vec2(${WISPS.along.join(".0, ")}.0)), dot(at.xy, vec2(${WISPS.across.join(".0, ")}.0)), at.z * ${WISPS.up}.0) / ${WISPS.of}.0 + 311.0;
   // Nothing of them finer than a step and a half: a wisp a ray's steps go over unseen is a streak along the ray.
   return smoothstep(0.3, 0.8, deckNoise(drawn, ${f(REPEAT.wisps)}, 1.5 * span).b);
 }
@@ -299,7 +304,8 @@ export function deckThick(form: DeckForm, inside: number, at: readonly [number, 
   if (inside >= form.soft + form.fringe * (FEATHER.bite + FEATHER.wide)) return 1;
   if (inside <= -form.fringe * FEATHER.out) return 0;
   const [x, y, z] = [
-    (at[0] * DOWNWIND[0] + at[1] * DOWNWIND[1]) / FEATHER.long + 311, -at[0] * DOWNWIND[1] + at[1] * DOWNWIND[0] + 311, at[2] * FEATHER.flat + 311,
+    (at[0] * WISPS.along[0] + at[1] * WISPS.along[1]) / WISPS.of + 311, (at[0] * WISPS.across[0] + at[1] * WISPS.across[1]) / WISPS.of + 311,
+    (at[2] * WISPS.up) / WISPS.of + 311,
   ];
   const wisp = smoothstep(0.3, 0.8, noiseAt(x, y, z, REPEAT.wisps)[2]);
   const edge = form.fringe * mix(FEATHER.bite, -FEATHER.out, wisp);

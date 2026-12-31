@@ -363,7 +363,7 @@ const DECK = {
   /* The underside: how bright under cloud hardly any light is lost in and under the deepest, and how deep, metres, each is;
      how much its cells make of that, dark under each one's middle and light in the seams; and how much more of a thin
      one's light comes from where the sun is behind it. As photographs from under it have it. */
-  underside: { thin: "0.8", deep: "0.44", fromM: 200, toM: 2600, cells: "0.75", sunward: "0.3" },
+  underside: { thin: "0.92", deep: "0.46", fromM: 200, toM: 2600, cells: "0.95", sunward: "0.3" },
   // How far down the deck's mipmaps the cirrus sheet's height is looked up: over 8 by 8 texels.
   sheetLod: 3,
   // How many metres of the deck hide about two thirds of what is behind it, and over how many its top and base fade, either side.
@@ -931,7 +931,7 @@ vec3 inLight(float shade, float heightM, float sunned) {
  * so near towards the sun.
  */
 float underside(float deepM, float cells, float sunward) {
-  float dark = clamp(log(max(deepM, 1.0) / ${DECK.underside.fromM}.0) / ${Math.log(DECK.underside.toM / DECK.underside.fromM).toFixed(4)} + ${DECK.underside.cells} * (cells - 0.5), 0.0, 1.0);
+  float dark = clamp(log(max(deepM, 1.0) / ${DECK.underside.fromM}.0) / ${Math.log(DECK.underside.toM / DECK.underside.fromM).toFixed(4)} + ${DECK.underside.cells} * (cells - 0.65), 0.0, 1.0);
   // Short of white, which stays white however little light there is (inLight).
   return min(mix(${DECK.underside.thin}, ${DECK.underside.deep}, dark) + ${DECK.underside.sunward} * sunward * (1.0 - dark), 0.9);
 }
@@ -1416,17 +1416,23 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
       float cells = 0.0;
       if (up < 1.0) {
         vec3 column = vec3(at.xy, at.z * 0.35);
-        vec3 drawn = vec3(dot(at.xy, vec2(0.936, -0.351)) * 0.5, dot(at.xy, vec2(0.351, 0.936)), at.z * 0.35);
-        float patchy = 0.6 * deckNoise(drawn, ${f(DECK_REPEAT_M)}, span).b + 0.4 * deckNoise(drawn + 911.0, ${f(DECK_REPEAT_M / 4)}, span).b;
-        cells = smoothstep(0.3, 0.7, patchy);
-        if (form.heaped > 0.0) {
+        /* In two sizes, kilometres across and hundreds of metres. Turned and drawn out by whole numbers only: the
+           eye's place is kept as where it is in one repeat, and by any others all of it jumped as that began again. */
+        float broad = deckNoise(vec3(at.x, at.x + 3.0 * at.y, column.z), ${f(DECK_REPEAT_M)}, 3.0 * span).b;
+        float small = deckNoise(vec3(3.0 * at.x - at.y, 2.0 * at.x + 5.0 * at.y, 3.0 * column.z) + 911.0, ${f(DECK_REPEAT_M)}, 5.0 * span).b;
+        cells = smoothstep(0.28, 0.72, 0.58 * broad + 0.42 * small);
+        // Heaps apart from one another are dark in their middles. A deck they close has no such pattern: its thin places are where it is thin.
+        if (form.heaped * form.broken > 0.0) {
           float apart = form.low < 0.5 ? deckNoise(column, ${f(DECK_REPEAT_M / 4)}, span).g : deckNoise(column, ${f(DECK_REPEAT_M / 2)}, span).g;
-          cells = mix(cells, 0.4 * (1.0 - smoothstep(0.05, 0.75, apart)) + 0.6 * cells, form.heaped);
+          cells = mix(cells, 0.4 * (1.0 - smoothstep(0.05, 0.75, apart)) + 0.6 * cells, form.heaped * form.broken);
         }
       }
       float below = underside(form.thick, mix(cells, 0.5, slab), sunwardHere);
       float shade = mix(below, lit, smoothstep(0.0, 1.0, up));
       // A heap has a lit side and a shaded one; a sheet's light comes through it from over it alike.
+      // And under a deck that is closed there is no sun: what comes through its thin places is spread out in them. Lit as an edge is, every
+      // corner between its evenly spaced pads was a pale fleck.
+      sunny *= mix(clamp(1.4 * up - 0.2, 0.0, 1.0), 1.0, form.broken);
       float sided = clamp(0.2 * up + 0.95 * sunny - 0.04, 0.0, 1.0);
       float shaped = mix(below - 0.1, lit, sided);
       float own = (1.0 - slab) * (0.3 + 0.7 * form.heaped);
