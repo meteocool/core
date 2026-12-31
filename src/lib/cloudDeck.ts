@@ -344,8 +344,9 @@ export function deckMosaic(
   const { kinds, kindSize } = deckKinds(texels, width, ice, classes ? { classes, looks: WATER_LOOKS } : undefined);
   const iceKinds = deckKinds(ice, width, undefined, classes ? { classes, looks: ICE_LOOKS } : undefined).kinds;
   // Worked out before the water goes on under the ice: from the tops measured alone.
-  const under = classes ? lowerTops(texels, ice, classes, width) : null;
-  underIce(texels, ice, width);
+  const under = lowerTops(texels, ice, classes, width);
+  if (under) unmeasured(texels, width, under);
+  underIce(texels, ice, classes, width);
   if (classes && under) underVeil(texels, ice, classes, width, under);
   const looks = classes ? deckLooks(classes, ice, width) : null;
   // How high a haze reaches, where the deck's looks (in that byte of each) have any: as its tops were put on average, if they can be a layer of it.
@@ -373,10 +374,20 @@ function classMosaic(types: ReadonlyArray<Uint8Array | null>, size: number): Uin
   return classes;
 }
 
+/** What `lowerTops` works out. */
+interface LowerTops { tops: Float32Array; across: number }
+
 /** How many texels each way one place of `lowerTops` sums up: some 25 km. */
 const LOWER_TEXELS = 16;
 /** How many times a place is doubled in looking for low cloud to go by, the widest with those beside it: further off it says nothing of the cloud here. */
 const LOWER_WIDER = 2;
+/**
+ * A top of the lowest step there is, up to 96 m above the sea, is none that
+ * was measured: a fifth of a satellite's low cloud over the sea can have it
+ * and next to none the few steps above. Drawn as said, broken cloud at a
+ * kilometre was a fog on the water.
+ */
+const UNMEASURED_STEP = 1;
 
 /**
  * How high the cloud under a veil is taken to be, place by place, `across`
@@ -385,24 +396,29 @@ const LOWER_WIDER = 2;
  * some, as far as `LOWER_WIDER` and the squares beside that one; with none so near, 0, for a top that is a
  * guess (`UNDER_VEIL`). The satellite saw that there is cloud under the veil
  * and not how high it is. High cloud with its top in the layer of water is left out: the
- * veil's own lower parts would put the cloud under it right against it. Null where no veil has cloud under it.
+ * veil's own lower parts would put the cloud under it right against it. Tops not measured
+ * (`UNMEASURED_STEP`) are to be put as high too. Null where no veil has cloud under it and every top was measured.
  */
-function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, width: number): { tops: Float32Array; across: number } | null {
+function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array | null, width: number): LowerTops | null {
   let across = Math.max(1, Math.ceil(width / LOWER_TEXELS));
   let [sum, count] = [new Float32Array(across * across), new Float32Array(across * across)];
-  let veiled = false;
+  let wanted = false;
   for (let y = 0, at = 0; y < width; y += 1) {
     const row = Math.floor(y / LOWER_TEXELS) * across;
     for (let x = 0; x < width; x += 1, at += 1) {
       if (texels[at * 2 + 1] > 0) {
-        if (isHigh(classes[at])) continue;
+        if (texels[at * 2] === UNMEASURED_STEP) {
+          wanted = true;
+          continue;
+        }
+        if (classes && isHigh(classes[at])) continue;
         const into = row + Math.floor(x / LOWER_TEXELS);
         sum[into] += texels[at * 2];
         count[into] += 1;
-      } else if (classes[at] === CLOUD_TYPE.VEIL_OVER_CLOUD && ice[at * 2 + 1] > 0) veiled = true;
+      } else if (classes?.[at] === CLOUD_TYPE.VEIL_OVER_CLOUD && ice[at * 2 + 1] > 0) wanted = true;
     }
   }
-  if (!veiled) return null;
+  if (!wanted) return null;
   const levels = [{ sum, count, across }];
   while (across > 1 && levels.length <= LOWER_WIDER) {
     const [finer, was] = [levels[levels.length - 1], across];
@@ -447,7 +463,7 @@ function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, wid
  * which is well under any veil's own depth.
  */
 function underVeil(
-  texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, width: number, { tops: measured, across }: { tops: Float32Array; across: number },
+  texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, width: number, { tops: measured, across }: LowerTops,
 ): void {
   const last = across - 1;
   const guessed = UNDER_VEIL.topM / DECK_STEP_M;
@@ -468,13 +484,28 @@ function underVeil(
   }
 }
 
-/** Let the layer of water go on under the ice beside it, `DECK_UNDER_ICE` texels in, each as high as those of it beside it. */
-function underIce(texels: Uint8Array, ice: Uint8Array, width: number): void {
+/** Put the cloud whose top was not measured as high as the low cloud round it is; with none near, it stays where it was. */
+function unmeasured(texels: Uint8Array, width: number, { tops, across }: LowerTops): void {
+  for (let at = 0; at < width * width; at += 1) {
+    if (texels[at * 2 + 1] === 0 || texels[at * 2] !== UNMEASURED_STEP) continue;
+    const near = tops[Math.floor(Math.floor(at / width) / LOWER_TEXELS) * across + Math.floor((at % width) / LOWER_TEXELS)];
+    if (near) texels[at * 2] = Math.round(near);
+  }
+}
+
+/** High cloud the satellite saw past and saw no other cloud there: a veil, or broken cloud. */
+const isSeenPast = (type: number): boolean => type === CLOUD_TYPE.FRACTIONAL || (isVeil(type) && type !== CLOUD_TYPE.VEIL_OVER_CLOUD);
+
+/**
+ * Let the layer of water go on under the ice beside it, `DECK_UNDER_ICE` texels in, each as high as those of it beside it;
+ * but not where the satellite saw that there is none, or every veil and every field of small high cloud had a grey ceiling under it.
+ */
+function underIce(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array | null, width: number): void {
   const beside = (at: number): number[] => {
     const [x, y] = [at % width, Math.floor(at / width)];
     return [x > 0 ? at - 1 : -1, x < width - 1 ? at + 1 : -1, y > 0 ? at - width : -1, y < width - 1 ? at + width : -1].filter((next) => next >= 0);
   };
-  const bare = (at: number) => ice[at * 2 + 1] > 0 && texels[at * 2 + 1] === 0;
+  const bare = (at: number) => ice[at * 2 + 1] > 0 && texels[at * 2 + 1] === 0 && !(classes && isSeenPast(classes[at]));
   let edge = new Set<number>();
   for (let at = 0; at < width * width; at += 1) {
     if (!bare(at)) continue;

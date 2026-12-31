@@ -470,6 +470,27 @@ test("cloud the satellite saw through is a veil though its top was put lower, bu
   assert.deepEqual(drawn(6656, CLOUD_TYPE.HIGH), { ice: 0, water: 6656 }, "thick cloud as high is solid");
 });
 
+test("low cloud does not go on under high cloud the satellite saw past", () => {
+  const size = 32;
+  const tops = new Uint8Array(size * size).map((_, at) => (at % size < 8 ? 20 : 150));
+  const waterAt = (type: number, x: number) => {
+    const types = tops.map((step) => (step === 20 ? CLOUD_TYPE.LOW : type));
+    const deck = deckMosaic([tops, null, null, null], size, [types, null, null, null]);
+    return deck.texels[(10 * deck.size + x) * 2];
+  };
+  for (const type of [CLOUD_TYPE.THIN_VEIL, CLOUD_TYPE.MEAN_VEIL, CLOUD_TYPE.THICK_VEIL, CLOUD_TYPE.FRACTIONAL]) assert.equal(waterAt(type, 8), 0, `${type}`);
+  for (const type of [CLOUD_TYPE.HIGH, CLOUD_TYPE.VERY_HIGH, CLOUD_TYPE.VEIL_OVER_CLOUD]) assert.equal(waterAt(type, 8), 20, `${type}`);
+});
+
+test("a top on the lowest step is not a height: that cloud is as high as the low cloud round it, or stays", () => {
+  const size = 32;
+  const deckWith = (step: number) => deckMosaic([new Uint8Array(size * size).map((_, at) => (at % 2 ? 1 : step)), null, null, null], size);
+  const [among, alone] = [deckWith(20), deckWith(1)];
+  for (const x of [4, 5]) assert.deepEqual([...among.texels.slice((10 * among.size + x) * 2, (10 * among.size + x) * 2 + 2)], [20, 255]);
+  assert.equal(alone.texels[(10 * alone.size + 5) * 2], 1, "fog with nothing else near is fog");
+  assert.equal(deckWith(3).texels[(10 * among.size + 4) * 2], 3, "low as measured");
+});
+
 test("with no lower top measured near, the cloud under a veil is where such cloud is guessed to be", () => {
   const size = 256;
   const filled = (byte: number) => new Uint8Array(size * size).fill(byte);
