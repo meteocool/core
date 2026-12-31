@@ -493,19 +493,41 @@ function unmeasured(texels: Uint8Array, width: number, { tops, across }: LowerTo
   }
 }
 
-/** High cloud the satellite saw past and saw no other cloud there: a veil, or broken cloud. */
-const isSeenPast = (type: number): boolean => type === CLOUD_TYPE.FRACTIONAL || (isVeil(type) && type !== CLOUD_TYPE.VEIL_OVER_CLOUD);
+/** How far round a place, texels, some 10 km, `clearNear` looks. */
+const CLEAR_TEXELS = 6;
+/** Whether the satellite saw clear sky near each texel: no cloud of either layer. */
+function clearNear(texels: Uint8Array, ice: Uint8Array, width: number): (at: number) => boolean {
+  // How many clear texels there are north and west of each corner.
+  const across = width + 1;
+  const sums = new Uint32Array(across * across);
+  for (let y = 0; y < width; y += 1) {
+    for (let x = 0, row = 0; x < width; x += 1) {
+      const at = (y * width + x) * 2 + 1;
+      if (texels[at] === 0 && ice[at] === 0) row += 1;
+      sums[(y + 1) * across + x + 1] = sums[y * across + x + 1] + row;
+    }
+  }
+  return (at) => {
+    const [x, y] = [at % width, Math.floor(at / width)];
+    const [west, east] = [Math.max(x - CLEAR_TEXELS, 0), Math.min(x + CLEAR_TEXELS + 1, width)];
+    const [north, south] = [Math.max(y - CLEAR_TEXELS, 0) * across, Math.min(y + CLEAR_TEXELS + 1, width) * across];
+    return sums[south + east] - sums[south + west] - sums[north + east] + sums[north + west] > 0;
+  };
+}
 
 /**
  * Let the layer of water go on under the ice beside it, `DECK_UNDER_ICE` texels in, each as high as those of it beside it;
- * but not where the satellite saw that there is none, or every veil and every field of small high cloud had a grey ceiling under it.
+ * but not where the satellite saw past the ice and saw none: under broken high cloud, which had a grey ceiling, nor under a veil
+ * with clear sky near. With none near the two are one overcast, and between its layers, seen from under them, was a slot of blue.
  */
 function underIce(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array | null, width: number): void {
   const beside = (at: number): number[] => {
     const [x, y] = [at % width, Math.floor(at / width)];
     return [x > 0 ? at - 1 : -1, x < width - 1 ? at + 1 : -1, y > 0 ? at - width : -1, y < width - 1 ? at + width : -1].filter((next) => next >= 0);
   };
-  const bare = (at: number) => ice[at * 2 + 1] > 0 && texels[at * 2 + 1] === 0 && !(classes && isSeenPast(classes[at]));
+  const open = classes && clearNear(texels, ice, width);
+  const isSeenPast = (at: number, type: number) => type === CLOUD_TYPE.FRACTIONAL || (isVeil(type) && type !== CLOUD_TYPE.VEIL_OVER_CLOUD && open!(at));
+  const bare = (at: number) => ice[at * 2 + 1] > 0 && texels[at * 2 + 1] === 0 && !(classes && isSeenPast(at, classes[at]));
   let edge = new Set<number>();
   for (let at = 0; at < width * width; at += 1) {
     if (!bare(at)) continue;

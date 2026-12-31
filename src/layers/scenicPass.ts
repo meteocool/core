@@ -986,6 +986,18 @@ float joined(float h, float base, float top, float ragged) {
   return smoothstep(base - ${JOINS.underM}.0, base, h + ragged) * (1.0 - smoothstep(top, top + ${JOINS.overM}.0, h));
 }
 /*
+ * How much of the sun high cloud takes from what is under it, by how thick it
+ * is (the looks' first): the lower the sun, the longer its way through. By how
+ * much is seen through it from straight under, a storm in an overcast stood
+ * in a red evening sun.
+ */
+float slantwise(float thick, vec3 sunWay) {
+  // The thinnest takes some too: a tenth from straight above.
+  return 1.0 - pow(0.9 * (1.0 - min(thick, 0.99)), clamp(0.5 / max(sunWay.z, 0.02), 1.0, 6.0));
+}
+/* And how much both layers do, by how much of each is on the way: where one takes over from the other neither is whole, and the sun came between. */
+float lidded(float over) { return smoothstep(0.4, 0.9, over); }
+/*
  * How much of the haze on the way to a storm is out of the sun, 0 to 1: from
  * three places on that way and the storm's own (shade). By the storm's alone,
  * one that stood under a gap far off was seen through sunlit haze from under
@@ -995,16 +1007,16 @@ float hazeShade(vec3 p, vec3 way, float away, vec3 sunWay, vec2 across, float cr
   float all = shade;
   for (int k = 0; k < 3; k += 1) {
     vec3 q = p - way * away * (0.2 + 0.3 * float(k));
-    float h = metres(q), open = 1.0;
+    float h = metres(q), over = 0.0;
     if (h < crown) {
       vec2 there = q.xy + sunWay.xy * min((crown - h) / max(sunWay.z, 0.02), ${JOINS.sunwardM}.0) * across;
-      open *= 1.0 - smoothstep(0.4, 1.0, textureLod(uDeck, there, 2.0).g) * inBlock(there);
+      over += textureLod(uDeck, there, 2.0).g * inBlock(there);
     }
     if (uCirrus > 0.0 && h < sheet) {
       vec2 there = q.xy + sunWay.xy * min((sheet - h) / max(sunWay.z, 0.02), ${JOINS.sunwardM}.0) * across;
-      open *= 1.0 - lookAt(there, 0.0).r * smoothstep(0.3, 0.9, textureLod(uDeck, there, 2.0).a) * inBlock(there);
+      over += slantwise(lookAt(there, 0.0).r, sunWay) * textureLod(uDeck, there, 2.0).a * inBlock(there);
     }
-    all += 1.0 - open;
+    all += lidded(over);
   }
   return all / 4.0;
 }
@@ -1047,16 +1059,19 @@ bool joinStorm(vec3 p, vec3 way, float away, float lit) {
   float sheet = uCirrus > 0.0 ? sheetM(p.xy, around) : 0.0;
 
   // Out of the sun, where the light would have to come through either layer.
-  float open = 1.0;
-  if (slab.cover > 0.0 && h < slab.crown) {
-    vec2 there = p.xy + sunWay.xy * min((slab.crown - h) / max(sunWay.z, 0.02), ${JOINS.sunwardM}.0) * across;
-    open *= 1.0 - smoothstep(0.4, 1.0, splineAt(there, 0.0).g) * inBlock(there);
+  float over = 0.0;
+  // With none of the lower over it, as high as that is round about: the way to a low sun goes under a veil and through what is beside it.
+  float crown = slab.cover > 0.0 ? slab.crown : deckTop(textureLod(uDeck, p.xy, 5.0).rg);
+  if (h < crown) {
+    vec2 there = p.xy + sunWay.xy * min((crown - h) / max(sunWay.z, 0.02), ${JOINS.sunwardM}.0) * across;
+    over += splineAt(there, 0.0).g * inBlock(there);
   }
   if (uCirrus > 0.0 && h < sheet) {
     vec2 there = p.xy + sunWay.xy * min((sheet - h) / max(sunWay.z, 0.02), ${JOINS.sunwardM}.0) * across;
-    open *= 1.0 - lookAt(there, 0.0).r * smoothstep(0.3, 0.9, splineAt(there, ${DECK.sheetLod}.0).a) * inBlock(there);
+    over += slantwise(lookAt(there, 0.0).r, sunWay) * splineAt(there, ${DECK.sheetLod}.0).a * inBlock(there);
   }
-  float dull = hazeShade(p, way, away, sunWay, across, slab.crown, sheet, 1.0 - open);
+  float open = 1.0 - lidded(over);
+  float dull = hazeShade(p, way, away, sunWay, across, crown, sheet, 1.0 - open);
   vec3 colour = max(1.0 - open, dull) > 0.0 ? unsunned(own, normalize(inMetres(way, uEye)), sunWay, away, h, lit, 1.0 - open, dull) : own;
 
   // How bright this place of it is against the deck's underside: what is left of its puffs on the way.

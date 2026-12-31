@@ -75,7 +75,7 @@ export const ICE_LOOKS: CloudLooks = {
 /**
  * What a class has drawn of its own, which the deck's two layers have no
  * look for (cloudDeck.ts `deckLooks`), each 0 to 1: how far high cloud is
- * `thick`, with no seeing through it, and how far that is an `anvil`, a
+ * `thick`, at 1 with no seeing through it, and how far that is an `anvil`, a
  * storm's top spread out flat with its edge drawn into fibres. Thick and no
  * anvil is an even, dense layer of high cloud. And how much `dust` there is
  * in the air, or a volcano's `ash`, each drawn as a haze in a layer of its
@@ -90,6 +90,9 @@ export interface CloudDrawn {
 
 /** What is drawn so by its class's byte; of a class not here, nothing is. */
 export const DRAWN_LOOKS: Readonly<Partial<Record<number, CloudDrawn>>> = {
+  // Some of it thick: a veil is seen through as far as the satellite saw through it. As sheer as the thinnest, a grey sky under the thick ones was blue.
+  [CLOUD_TYPE.MEAN_VEIL]: { thick: 0.25 },
+  [CLOUD_TYPE.THICK_VEIL]: { thick: 0.65 },
   [CLOUD_TYPE.HIGH]: { thick: 1 },
   [CLOUD_TYPE.VERY_HIGH]: { thick: 1, anvil: 1 },
   [CLOUD_TYPE.DUST_IN_CLOUD]: { dust: 0.4 },

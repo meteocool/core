@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import en from "../../src/locale/en.json";
 import { DECK_CIRRUS, DECK_STEP_M, deckBlock, deckBounds, deckMosaic, type CloudDeck } from "../../src/lib/cloudDeck.ts";
-import { CLOUD_TYPE, isVeil } from "../../src/lib/cloudTypes.ts";
+import { CLOUD_TYPE } from "../../src/lib/cloudTypes.ts";
 import { CLOUD_CERTAINTIES, cloudCertainty, cloudOf, cloudSort, isHaze } from "../../src/lib/studio/flight/cloudPick.ts";
 
 /** What a cloud of the satellite's deck is called, and how sure that is (lib/studio/flight/cloudPick.ts). */
@@ -69,9 +69,7 @@ test("low cloud going on under the edge of high cloud does not take the high clo
     const types = tops.map((step) => (step === 20 ? CLOUD_TYPE.LOW : type as number));
     const deck: CloudDeck = { ...deckMosaic([tops, null, null, null], SIZE, [types, null, null, null]), bounds: [0, 0, 1, 1], credit: "" };
     const at = [33.5 / deck.size, 20.5 / deck.size] as const;
-    // Under a veil it does not go on: the satellite saw past that, and saw no cloud.
-    if (isVeil(type as number)) assert.equal(cloudOf(deck, ...at, 1200)?.sort === "stratus", false);
-    else assert.deepEqual(cloudOf(deck, ...at, 1200), { type: null, sort: "stratus", topM: null });
+    assert.deepEqual(cloudOf(deck, ...at, 1200), { type: null, sort: "stratus", topM: null });
     assert.equal(cloudOf(deck, ...at, 9000)?.type, name);
   }
 });

@@ -306,7 +306,10 @@ test("a storm's top the satellite could not see through is thick ice cloud and a
   const high = deckLooks(classes.map((type) => (type === CLOUD_TYPE.VERY_HIGH ? CLOUD_TYPE.HIGH : type)), ice, size)!;
   assert.deepEqual([...high.slice((kindSize + 1) * 4, (kindSize + 1) * 4 + 4)], [255, 0, 0, 0]);
   // Of a class that has no look, or with no ice cloud for one to be of, there is nothing to look up.
-  assert.equal(deckLooks(new Uint8Array(size * size).fill(CLOUD_TYPE.THICK_VEIL), ice, size), null);
+  assert.equal(deckLooks(new Uint8Array(size * size).fill(CLOUD_TYPE.THIN_VEIL), ice, size), null);
+  // And one hides the more the less the satellite saw through it.
+  const hides = [CLOUD_TYPE.MEAN_VEIL, CLOUD_TYPE.THICK_VEIL, CLOUD_TYPE.HIGH].map((type) => deckLooks(new Uint8Array(size * size).fill(type), ice, size)![0]);
+  assert.ok(hides[0] > 0 && hides[1] > 1.5 * hides[0] && hides[2] === 255 && hides[1] < 200);
   assert.equal(deckLooks(classes, new Uint8Array(size * size * 2), size), null);
 });
 
@@ -470,15 +473,19 @@ test("cloud the satellite saw through is a veil though its top was put lower, bu
   assert.deepEqual(drawn(6656, CLOUD_TYPE.HIGH), { ice: 0, water: 6656 }, "thick cloud as high is solid");
 });
 
-test("low cloud does not go on under high cloud the satellite saw past", () => {
+test("low cloud does not go on under high cloud the satellite saw past, but under a veil in an overcast", () => {
   const size = 32;
-  const tops = new Uint8Array(size * size).map((_, at) => (at % size < 8 ? 20 : 150));
-  const waterAt = (type: number, x: number) => {
-    const types = tops.map((step) => (step === 20 ? CLOUD_TYPE.LOW : type));
+  const waterAt = (type: number, x: number, clear = true) => {
+    // Clear in the north, five texels off.
+    const tops = new Uint8Array(size * size).map((_, at) => (clear && at < 5 * size ? 0 : at % size < 8 ? 20 : 150));
+    const types = tops.map((step) => (step === 0 ? CLOUD_TYPE.CLEAR_LAND : step === 20 ? CLOUD_TYPE.LOW : type));
     const deck = deckMosaic([tops, null, null, null], size, [types, null, null, null]);
     return deck.texels[(10 * deck.size + x) * 2];
   };
-  for (const type of [CLOUD_TYPE.THIN_VEIL, CLOUD_TYPE.MEAN_VEIL, CLOUD_TYPE.THICK_VEIL, CLOUD_TYPE.FRACTIONAL]) assert.equal(waterAt(type, 8), 0, `${type}`);
+  for (const type of [CLOUD_TYPE.THIN_VEIL, CLOUD_TYPE.MEAN_VEIL, CLOUD_TYPE.THICK_VEIL, CLOUD_TYPE.FRACTIONAL]) {
+    assert.equal(waterAt(type, 8), 0, `${type}`);
+    assert.equal(waterAt(type, 8, false), type === CLOUD_TYPE.FRACTIONAL ? 0 : 20, `${type} in an overcast`);
+  }
   for (const type of [CLOUD_TYPE.HIGH, CLOUD_TYPE.VERY_HIGH, CLOUD_TYPE.VEIL_OVER_CLOUD]) assert.equal(waterAt(type, 8), 20, `${type}`);
 });
 
