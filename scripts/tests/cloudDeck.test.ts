@@ -4,7 +4,7 @@ import { crc32, deflateSync } from "node:zlib";
 import {
   cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_ASH, DECK_CIRRUS, DECK_DUST, DECK_ICE_M, DECK_STEP_M,
   deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
-  deckKinds, deckLooks, deckMarks, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_UNDER_ICE,
+  deckKinds, deckLooks, deckMarks, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_UNDER_ICE, DECK_VEIL_M,
   deckCredit, deckRoof, deckSun, deckTiles, deckType, deckZoom,
 } from "../../src/lib/cloudDeck.ts";
 import { CLOUD_TYPE, DRAWN_LOOKS, ICE_LOOKS, UNDER_VEIL, TYPE_TRUST, WATER_LOOKS } from "../../src/lib/cloudTypes.ts";
@@ -444,12 +444,30 @@ test("high cloud with its top in the layer of water is not taken for the low clo
   for (const edge of [CLOUD_TYPE.VEIL_OVER_CLOUD, CLOUD_TYPE.THIN_VEIL, CLOUD_TYPE.HIGH]) {
     const types = [veil.map((type, at) => (at % size < 6 ? edge : type)), filled(CLOUD_TYPE.LOW)];
     for (const x of [12, 20, 40, 55]) assert.deepEqual(lower(types, x), [20, 255], `${edge} ${x}`);
-    // What was measured of the edge stays as it is.
-    assert.deepEqual(lower(types, 2), [106, 255]);
+    // The edge itself is a veil of its own height with that cloud or none under it, or, thick, solid cloud as high as measured.
+    const under = { [CLOUD_TYPE.VEIL_OVER_CLOUD]: [20, 255], [CLOUD_TYPE.THIN_VEIL]: [0, 0], [CLOUD_TYPE.HIGH]: [106, 255] }[edge];
+    assert.deepEqual(lower(types, 2), under);
   }
   // With no low cloud anywhere the edge is still not gone by: the cloud is as high as it is guessed to be.
   const { texels, size: width } = deckMosaic([tops, null, null, null], size, [veil, null, null, null]);
   assert.deepEqual([...texels.slice((20 * width + 40) * 2, (20 * width + 40) * 2 + 2)], [Math.round(UNDER_VEIL.topM / DECK_STEP_M), 255]);
+});
+
+test("cloud the satellite saw through is a veil though its top was put lower, but not one put among low cloud", () => {
+  const size = 32;
+  const drawn = (topM: number, type: number) => {
+    const filled = (byte: number) => [new Uint8Array(size * size).fill(byte), null, null, null];
+    const deck = deckMosaic(filled(Math.round(topM / DECK_STEP_M)), size, filled(type));
+    const at = (10 * deck.size + 10) * 2;
+    return { ice: deck.ice[at] * DECK_STEP_M, water: deck.texels[at] * DECK_STEP_M };
+  };
+  for (const type of [CLOUD_TYPE.THIN_VEIL, CLOUD_TYPE.MEAN_VEIL, CLOUD_TYPE.THICK_VEIL]) {
+    assert.deepEqual(drawn(6656, type), { ice: 8000, water: 0 });
+    assert.deepEqual(drawn(7296, type), { ice: 8000, water: 0 });
+    assert.deepEqual(drawn(10_048, type), { ice: 10_048, water: 0 });
+    assert.deepEqual(drawn(DECK_VEIL_M - DECK_STEP_M, type).ice, 0);
+  }
+  assert.deepEqual(drawn(6656, CLOUD_TYPE.HIGH), { ice: 0, water: 6656 }, "thick cloud as high is solid");
 });
 
 test("with no lower top measured near, the cloud under a veil is where such cloud is guessed to be", () => {

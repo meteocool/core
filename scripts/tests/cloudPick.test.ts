@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import en from "../../src/locale/en.json";
-import { DECK_STEP_M, deckBlock, deckBounds, deckMosaic, type CloudDeck } from "../../src/lib/cloudDeck.ts";
+import { DECK_CIRRUS, DECK_STEP_M, deckBlock, deckBounds, deckMosaic, type CloudDeck } from "../../src/lib/cloudDeck.ts";
 import { CLOUD_TYPE } from "../../src/lib/cloudTypes.ts";
 import { CLOUD_CERTAINTIES, cloudCertainty, cloudOf, cloudSort, isHaze } from "../../src/lib/studio/flight/cloudPick.ts";
 
@@ -75,10 +75,13 @@ test("low cloud going on under the edge of high cloud does not take the high clo
 });
 
 test("a veil with its top under 7 km is called cirrus, as its class has it, and not a middle cloud", () => {
-  for (const type of [CLOUD_TYPE.THIN_VEIL, CLOUD_TYPE.MEAN_VEIL, CLOUD_TYPE.THICK_VEIL, CLOUD_TYPE.VEIL_OVER_CLOUD]) {
-    const picked = cloudOf(deckOf(102, type), 0.5, 0.5, 6300);
-    assert.equal(picked?.sort, "cirrostratus", `${type}`);
-    assert.equal(picked?.topM, 102 * DECK_STEP_M);
+  for (const [type, sort] of [
+    [CLOUD_TYPE.THIN_VEIL, "cirrus"], [CLOUD_TYPE.MEAN_VEIL, "cirrostratus"], [CLOUD_TYPE.THICK_VEIL, "cirrostratus"], [CLOUD_TYPE.VEIL_OVER_CLOUD, "cirrostratus"],
+  ] as const) {
+    const picked = cloudOf(deckOf(102, type), 0.5, 0.5, 7600);
+    assert.equal(picked?.sort, sort, `${type}`);
+    // As high as it is drawn, which is no lower than cirrus begins to be all veil.
+    assert.equal(picked?.topM, DECK_CIRRUS.fullM);
   }
   for (const type of [CLOUD_TYPE.NONE, CLOUD_TYPE.MEDIUM]) assert.equal(cloudOf(deckOf(102, type), 0.5, 0.5, 6300)?.sort, "altostratus");
 });

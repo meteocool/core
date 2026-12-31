@@ -18,7 +18,7 @@
  * fetching it lib/studio/flight/cloudCover.ts.
  */
 import {
-  CLOUD_TYPE, CLOUD_TYPE_ENCODING, DRAWN_LOOKS, ICE_LOOKS, isCloudless, isHigh, TYPE_TRUST, UNDER_VEIL, WATER_LOOKS, type CloudLooks,
+  CLOUD_TYPE, CLOUD_TYPE_ENCODING, DRAWN_LOOKS, ICE_LOOKS, isCloudless, isHigh, isVeil, TYPE_TRUST, UNDER_VEIL, WATER_LOOKS, type CloudLooks,
 } from "./cloudTypes";
 import { deckStoreys } from "./cloudStoreys";
 import { deepestZoom, hasTile, type TileIndex } from "./tileIndex";
@@ -98,6 +98,15 @@ export const DECK_CIRRUS = { fromM: 6000, fullM: 8000, opacity: 0.3 } as const;
  * to the other, and the deck had a curtain hung between them.
  */
 export const DECK_ICE_M = (DECK_CIRRUS.fromM + DECK_CIRRUS.fullM) / 2;
+/**
+ * From which top on, metres, cloud the satellite saw through is taken for the
+ * veil its class says it is, and drawn no lower than cirrus begins to be all
+ * veil. What shows through it is taken for part of it as its top is measured,
+ * which puts it kilometres too low: by height alone it was a solid grey
+ * sheet at 6 km, or a veil half gone at 7. Under this the class and the top
+ * have nothing in common, and it stays the low cloud the top says it is.
+ */
+export const DECK_VEIL_M = 4000;
 /** How many texels the layer of water goes on under the layer of ice where it meets it, some 5 km: what the satellite could not see there. */
 export const DECK_UNDER_ICE = 3;
 
@@ -283,7 +292,8 @@ export interface CloudDeck {
  * alone (`deckTop` in `DECK_BASE_GLSL`), not sloping down to nothing at its
  * edge, and the edge is where the second byte is halfway.
  *
- * In two layers, water and ice, by how high the top is (`DECK_ICE_M`); a
+ * In two layers, water and ice, by how high the top is (`DECK_ICE_M`) and
+ * whether the satellite saw through it (`DECK_VEIL_M`); a
  * texel is in one, but for the water's edge, which goes on a little way
  * under the ice (`DECK_UNDER_ICE`), and under all of a veil the satellite
  * saw lower cloud through (`underVeil`).
@@ -317,11 +327,13 @@ export function deckMosaic(
           else [dust, dusts] = [dust + step, dusts + 1];
           continue;
         }
-        const topM = step * DECK_STEP_M;
+        const measuredM = step * DECK_STEP_M;
+        const topM = isVeil(type) && measuredM >= DECK_VEIL_M ? Math.max(measuredM, DECK_CIRRUS.fullM) : measuredM;
+        const drawn = Math.round(topM / DECK_STEP_M);
         const layer = topM >= DECK_ICE_M ? ice : texels;
-        layer[into + column * 2] = step;
+        layer[into + column * 2] = drawn;
         layer[into + column * 2 + 1] = 255;
-        if (step > highest) highest = step;
+        if (drawn > highest) highest = drawn;
         if (layer === ice) {
           veil += topM - deckDepthM(topM) / 2;
           veils += 1;
