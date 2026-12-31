@@ -109,6 +109,14 @@ export function earthShadow(elevation: number): number {
   return under <= 0 ? 4 * under : EARTH_KM * (1 / Math.cos((under * Math.PI) / 180) - 1);
 }
 
+/**
+ * How far under the horizon the sun is when nothing is left of the day's own
+ * sky (skyDome.ts), degrees, which goes from a degree over it: its sunset is
+ * worked out from the air, twilight's is painted.
+ */
+const DOME_GONE = -2.5;
+const domeShare = (elevation: number) => ramp(elevation, DOME_GONE, 1);
+
 /** The light over a place at a time, its sun standing there. */
 export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number): NightLight {
   const day = lightOf(sun);
@@ -120,10 +128,12 @@ export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number
   // An eye makes up for half of how much weaker a low moon's is, or a half one's.
   const moon = Math.sqrt(place.light) * ramp(elevation, -4.5, -9);
   const faintest = keyedNumber(FAINTEST, elevation) - 1.5 * moon;
+  const painted = 1 - domeShare(elevation);
+  const glowing = (keys: Keys<Rgb>) => each((at) => keyed(keys, elevation)[at] * painted);
   const night: NightSky = {
     sun: sunward(sun),
-    glow: { low: keyed(GLOW_LOW, elevation), middle: keyed(GLOW_MIDDLE, elevation), high: keyed(GLOW_HIGH, elevation) },
-    belt: { colour: keyed(BELT, elevation), at: keyedNumber(BELT_AT, elevation) },
+    glow: { low: glowing(GLOW_LOW), middle: glowing(GLOW_MIDDLE), high: glowing(GLOW_HIGH) },
+    belt: { colour: glowing(BELT), at: keyedNumber(BELT_AT, elevation) },
     moon: up ? { way, place, tone: moonTone(place.elevation, elevation) } : null,
     turn: skyTurn(lon, lat, ms),
     planets: planetsAt(lon, lat, ms),
@@ -189,7 +199,7 @@ export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number
     },
     sky: { ...day.sky, "sky-color": hexOf(overhead), "horizon-color": hexOf(horizon), "fog-color": hexOf(fog) },
     disc: each((at) => disc[at] / disc[0]),
-    dome: { elevation: Math.max(elevation, 0), share: ramp(elevation, 0, LOWEST_SUN) },
+    dome: { elevation: Math.max(elevation, DOME_GONE), share: domeShare(elevation) },
     glitter: moonlit ? each((at) => 2.2 * moonOn[at]) : each((at) => [1, 0.96, 0.88][at] * atSea[at]),
     glint: moonlit ? 0.5 : day.glint * Math.max(0, elevation / LOWEST_SUN),
     deck: { haze: horizon },

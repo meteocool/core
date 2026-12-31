@@ -28,6 +28,14 @@ void main() {
   gl_Position = vec4(corner * 2.0 - 1.0, 1.0, 1.0);
 }`;
 
+/** GLSL for the sun's disc and the glare tight round it, laid on the sky: so much of it, 1 where the picture is full, where it is white whatever the sun's colour. */
+export const SUN_LAID_GLSL = `
+vec4 sunLaid(vec3 tint, float much) {
+  float whole = max(tint.r, max(tint.g, tint.b));
+  float hides = min(much * whole, 1.0);
+  return vec4(mix(tint / max(whole, 1e-4), vec3(1.0), 0.5 + 0.4 * hides) * hides, hides);
+}`;
+
 /** GLSL for the clear sky a way, east, south and up as the sun's: the table looked up as domeColumn and domeRow have it. */
 export const DOME_GLSL = `
 uniform sampler2D uDome;
@@ -82,15 +90,25 @@ void main() {
   colour = vec4(sky * uShare, uShare);
 }`;
 
-/** How far the sun has to have moved, degrees, and the eye have climbed, for the table to be worked out again: too little to see. */
+/**
+ * How far the sun has to have moved, degrees, and the eye have climbed, and how much more or less of the sun be
+ * seen, for the table to be worked out again: too little to see.
+ */
 const SUN_MOVED = 0.2;
+const SEEN_MORE = 0.04;
 const climbed = (from: number, to: number) => Math.abs(to - from) > 0.04 + 0.03 * from;
 
 export interface SkyPass {
   /** The table, as it was last drawn with. */
   readonly dome: WebGLTexture;
-  /** Draws the sky into the open ends of the picture: the sun's way as the map has it, east, south and up. */
-  draw(rays: Float32Array, sun: readonly [number, number, number], elevation: number, eyeKm: number, share: number, ground: GroundDepths | null, roofed: number): void;
+  /**
+   * Draws the sky into the open ends of the picture: the sun's way as the map has it, east, south and up;
+   * how much the deck closes the sky, and how much of the sun is seen past it.
+   */
+  draw(
+    rays: Float32Array, sun: readonly [number, number, number], elevation: number, eyeKm: number, share: number,
+    ground: GroundDepths | null, roofed: number, seen: number,
+  ): void;
   dispose(): void;
 }
 
@@ -109,25 +127,25 @@ export function makeSkyPass(context: WebGL2RenderingContext): SkyPass {
     "uRay", "uSun", "uShare", "uDome", "uGround", "uDepth", "uDepthRange", "uFar", "uFrom", "uFromRight", "uFromUp", "uEyeUp", "uRoofed",
   ].map((name) => [name, context.getUniformLocation(program, name)]));
   const dome = context.createTexture()!;
-  let made: { elevation: number; eyeKm: number } | null = null;
+  let made: { elevation: number; eyeKm: number; seen: number } | null = null;
 
   return {
     dome,
-    draw(rays, sun, elevation, eyeKm, share, ground, roofed) {
+    draw(rays, sun, elevation, eyeKm, share, ground, roofed, seen) {
       const active = context.getParameter(context.ACTIVE_TEXTURE) as number;
       context.activeTexture(context.TEXTURE0);
       const bound = context.getParameter(context.TEXTURE_BINDING_2D) as WebGLTexture | null;
       context.bindTexture(context.TEXTURE_2D, dome);
-      if (!made || Math.abs(made.elevation - elevation) > SUN_MOVED || climbed(made.eyeKm, eyeKm)) {
+      if (!made || Math.abs(made.elevation - elevation) > SUN_MOVED || climbed(made.eyeKm, eyeKm) || Math.abs(made.seen - seen) > SEEN_MORE) {
         context.pixelStorei(context.UNPACK_ALIGNMENT, 4);
         context.pixelStorei(context.UNPACK_FLIP_Y_WEBGL, false);
         context.pixelStorei(context.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        context.texImage2D(context.TEXTURE_2D, 0, context.RGBA16F, DOME_COLUMNS, DOME_ROWS, 0, context.RGBA, context.FLOAT, skyDome(elevation, eyeKm));
+        context.texImage2D(context.TEXTURE_2D, 0, context.RGBA16F, DOME_COLUMNS, DOME_ROWS, 0, context.RGBA, context.FLOAT, skyDome(elevation, eyeKm, seen));
         context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.LINEAR);
         context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, context.LINEAR);
         context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_S, context.CLAMP_TO_EDGE);
         context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_T, context.CLAMP_TO_EDGE);
-        made = { elevation, eyeKm };
+        made = { elevation, eyeKm, seen };
       }
       context.useProgram(program);
       context.uniform1i(at.uDome, 0);

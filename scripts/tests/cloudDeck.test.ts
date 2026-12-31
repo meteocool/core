@@ -5,7 +5,7 @@ import {
   cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_ASH, DECK_CIRRUS, DECK_DUST, DECK_ICE_M, DECK_STEP_M,
   deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
   deckKinds, deckLooks, deckMarks, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_UNDER_ICE,
-  deckCredit, deckRoof, deckTiles, deckType, deckZoom,
+  deckCredit, deckRoof, deckSun, deckTiles, deckType, deckZoom,
 } from "../../src/lib/cloudDeck.ts";
 import { CLOUD_TYPE, DRAWN_LOOKS, ICE_LOOKS, UNDER_VEIL, TYPE_TRUST, WATER_LOOKS } from "../../src/lib/cloudTypes.ts";
 import { decodeValuePng } from "../../src/lib/valuePng.ts";
@@ -501,4 +501,27 @@ test("a deck closes the sky over an eye under it, and not over one above it or w
   assert.equal(deckRoof(deck(1, 2000), 0.505, 0.305, 2500), 0);
   assert.equal(deckRoof(deck(0.5, 2000), 0.505, 0.305, 300), 0);
   assert.equal(deckRoof(deck(1, 2000), 0.6, 0.305, 300), 0);
+});
+
+test("a deck hides the sun from an eye under it, where the sun is, and a veil of ice some of it", () => {
+  const size = 64;
+  const layer = (topM: number, covered: (column: number) => boolean) => {
+    const texels = new Uint8Array(size * size * 2);
+    for (let at = 0; at < size * size; at += 1) if (covered(at % size)) texels.set([Math.round((255 * topM) / DECK_CEILING_M), 255], at * 2);
+    return texels;
+  };
+  const none = new Uint8Array(size * size * 2);
+  // Four kilometres a texel; the sun in the south west, sixteen degrees up, or in the south east.
+  const place = { size, bounds: [0.5, 0.3, 0.51, 0.31] as [number, number, number, number] };
+  const unitM = (4000 * size) / 0.01;
+  const [west, east] = [[-0.68, -0.68, 0.28], [0.68, -0.68, 0.28]] as [number, number, number][];
+  const seen = (texels: Uint8Array, ice: Uint8Array, sun = west, eyeM = 300) => deckSun({ ...place, texels, ice }, 0.505, 0.305, eyeM, sun, unitM);
+  assert.equal(seen(none, none), 1);
+  assert.ok(seen(layer(2000, () => true), none) < 0.01);
+  assert.equal(seen(layer(2000, () => true), none, west, 3000), 1);
+  // Cloud in the west alone.
+  const half = layer(9800, (column) => column < size / 2 - 3);
+  assert.ok(seen(half, none, west) < 0.4 && seen(half, none, east) > 0.6);
+  const veiled = seen(none, layer(9500, () => true));
+  assert.ok(veiled > 0.3 && veiled < 0.6);
 });

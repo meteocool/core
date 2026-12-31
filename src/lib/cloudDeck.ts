@@ -779,6 +779,45 @@ function spread(level: Uint8Array, width: number): Uint8Array {
   return pass(pass(level, false), true);
 }
 
+/** How high over the eye `deckSun` looks for cloud on the way to the sun, metres, and how much of the sun a veil of ice hides. */
+const SUN_LOOKS_M = [500, 1200, 2500, 5000, 9000] as const;
+const VEIL_HIDES = 0.6;
+/**
+ * How much of the sun an eye so high, metres, at a place in Mercator units
+ * sees past a deck, 0 to 1: the way to the sun east, north and up, and how
+ * many metres a Mercator unit is there. As the picture is opened up for:
+ * nothing of where in a broken deck a gap is, only how much of it is one.
+ */
+export function deckSun(
+  { texels, ice, size, bounds: [west, north, east, south] }: Pick<CloudDeck, "texels" | "ice" | "size" | "bounds">,
+  x: number, y: number, eyeM: number, [toEast, toNorth, up]: readonly [number, number, number], unitM: number,
+): number {
+  const level = Math.max(up / Math.hypot(toEast, toNorth, 1e-6), 0.02);
+  const perM = 1 / unitM / Math.hypot(toEast, toNorth, 1e-6);
+  // The mean of three by three texels, smoothly from one to the next.
+  const hides = (layer: Uint8Array, column: number, row: number, high: number) => {
+    let [covered, weights] = [0, 0];
+    for (let r = Math.floor(row) - 1; r <= Math.floor(row) + 2; r += 1) {
+      for (let c = Math.floor(column) - 1; c <= Math.floor(column) + 2; c += 1) {
+        const weight = Math.max(0, 1 - Math.hypot(r - row, c - column) / 2);
+        weights += weight;
+        if (r < 0 || c < 0 || r > size - 1 || c > size - 1) continue;
+        const at = (r * size + c) * 2, cover = layer[at + 1] / 255;
+        if (cover > 0) covered += weight * cover * Math.min(Math.max((Math.min(layer[at] / layer[at + 1], 1) * DECK_CEILING_M - high) / 400 + 1, 0), 1);
+      }
+    }
+    return covered / weights;
+  };
+  let [cloud, veil] = [0, 0];
+  for (const over of SUN_LOOKS_M) {
+    const far = (over / level) * perM;
+    const column = ((x + toEast * far - west) / (east - west)) * size - 0.5, row = ((y - toNorth * far - north) / (south - north)) * size - 0.5;
+    cloud = Math.max(cloud, hides(texels, column, row, eyeM + over));
+    veil = Math.max(veil, hides(ice, column, row, eyeM + over));
+  }
+  return (1 - cloud) * (1 - VEIL_HIDES * veil);
+}
+
 /** Over how many of the deck's texels each way `deckRoof` looks: some 15 km. */
 const ROOF_TEXELS = 4;
 /**

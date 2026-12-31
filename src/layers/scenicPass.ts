@@ -10,7 +10,7 @@
  */
 import type { Cutaway } from "../lib/cellCutaway";
 import {
-  DECK_ASH, DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_DUST, DECK_ICE_M, DECK_KIND_TEXELS, DECK_STEP_M, deckMarks, deckRanges, deckRoof, type CloudDeck,
+  DECK_ASH, DECK_BASE_GLSL, DECK_CEILING_M, DECK_DEPTHS, DECK_DUST, DECK_ICE_M, DECK_KIND_TEXELS, DECK_STEP_M, deckMarks, deckRanges, deckRoof, deckSun, type CloudDeck,
 } from "../lib/cloudDeck";
 import { cameraOf } from "../lib/drawOrder";
 import { NOISE_SIZE } from "../lib/studio/flight/cloudNoise";
@@ -22,9 +22,10 @@ import {
 import { groundDepths } from "../lib/studio/flight/groundDepths";
 import { flightLight, HAZE_SHARE_GLSL, SUN_TONE_GLSL } from "../lib/studio/flight/light";
 import type { NightLight } from "../lib/studio/flight/night";
+import { cloudShades, SHADES } from "../lib/studio/flight/skyDome";
 import { followed, outlineAt, surround, type Surround } from "../lib/studio/flight/outline";
 import { flightSettings } from "../lib/studio/flight/settings";
-import { raysNow } from "../lib/studio/flight/sunRays";
+import { raysNow, sunOf } from "../lib/studio/flight/sunRays";
 import { STYLE_FIELD } from "../lib/cloudStyle";
 import { drawnPart, echoPart, holdsAny, overlap, type BoxPart } from "../lib/volumeBox";
 import type { Map as GlMap } from "maplibre-gl";
@@ -33,7 +34,7 @@ import { cockpitMask } from "./cockpitMask";
 import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, SKY_EXPOSURE, WEAVE_WAY_GLSL, CORE_FRONT_GLSL, type ClearBubble, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
 import { makeNightPass, type NightPass } from "./nightPass";
-import { DOME_GLSL, makeSkyPass, SHADED_HAZE, type SkyPass } from "./skyPass";
+import { DOME_GLSL, makeSkyPass, SHADED_HAZE, SUN_LAID_GLSL, type SkyPass } from "./skyPass";
 import { asideOf, makeRayWeave, wayKmOf, wovenScale } from "./rayWeave";
 import { makeStormOutline, pointsWithin, type Front, type StormOutline, type Within } from "./stormOutline";
 import { eyeKmOf, makeSunRays, type SunRays } from "./sunRays";
@@ -64,13 +65,15 @@ uniform vec3 uRay[4];   // bottom left, bottom right, top left, top right
 uniform vec3 uSun;
 uniform vec3 uDisc;
 out vec4 colour;
+${SUN_LAID_GLSL}
 void main() {
   vec3 ray = normalize(mix(mix(uRay[0], uRay[1], vAt.x), mix(uRay[2], uRay[3], vAt.x), vAt.y));
   float towards = max(dot(ray, uSun), 0.0);
   float disc = smoothstep(0.99972, 0.99988, towards);
   // Its glare, tight round the disc: the wide one, and a low sun's warm band along the horizon, are the sky's (skyPass.ts).
-  float glare = 0.5 * pow(towards, 700.0) + 0.15 * pow(towards, 70.0);
-  colour = vec4(uDisc * (disc * 1.3 + glare), 0.0);
+  float glare = 0.75 * pow(towards, 900.0) + 0.3 * pow(towards, 150.0);
+  // Laid on the sky by how bright it is: added whole, the red and green of a bright sky were full before its blue, a yellow-green ring.
+  colour = sunLaid(uDisc, disc * 1.3 + glare);
 }`;
 
 /** The map's depths as a texture, and what they are copied into it through. */
@@ -355,6 +358,8 @@ const DECK_REACH_M = 200_000;
  */
 const DECK = {
   steps: 24, top: "0.8", sunlit: "0.28", under: "0.66", veil: "0.97",
+  // How much brighter cirrus is right in front of the sun than anywhere else.
+  onward: "2.0",
   /* The underside: how bright under cloud hardly any light is lost in and under the deepest, and how deep, metres, each is;
      how much its cells make of that, dark under each one's middle and light in the seams; and how much more of a thin
      one's light comes from where the sun is behind it. As photographs from under it have it. */
@@ -696,6 +701,7 @@ uniform float uTexelM;
 uniform vec3 uSun;
 uniform vec3 uHaze;   // the flight's sky at its horizon, and how much of it is the clear sky that way (skyPass.ts) instead
 uniform float uClear;
+uniform float uShades;   // how much less the picture is opened up towards the sun, stops: skyDome.ts cloudShades
 ${DOME_GLSL}uniform vec3 uSkyHaze;     // the haze the storms were drawn into, how much warmer under the sun, and what it is out of the sun: light.ts
 uniform vec3 uHazeGlow;
 uniform vec3 uHazeShade;
@@ -905,8 +911,9 @@ float inBlock(vec2 uv) {
  * Brightened and darkened as the storms are, along the curve they are
  * exposed by, which leaves the grey as it is in the painted light.
  */
+float shadedHere = 1.0;    // set at the start: how far the picture is opened up the way this ray looks, less towards the sun
 vec3 inLight(float shade, float heightM, float sunned) {
-  vec3 light = mix(uSkyTone, sunToneAt(heightM / 1000.0), ${DECK.sunShare[0]} + ${DECK.sunShare[1]} * clamp(sunned, 0.0, 1.0));
+  vec3 light = shadedHere * mix(uSkyTone, sunToneAt(heightM / 1000.0), ${DECK.sunShare[0]} + ${DECK.sunShare[1]} * clamp(sunned, 0.0, 1.0));
   return 1.0 - pow(vec3(1.0 - clamp(shade, 0.0, 0.995)), light);
 }
 
@@ -937,6 +944,15 @@ float inHaze(float far, float heightM) {
 }
 vec3 hazed(float shade, float far, float heightM, float sunned) {
   return mix(inLight(shade, heightM, sunned), hazeHere, inHaze(far, heightM));
+}
+// Cirrus: ice throws the sun's light mostly onwards, so it is brightest round the sun (iceHere, set at the start) however little the picture is opened up there.
+float iceHere = 1.0;
+vec3 veiled(float far, float heightM) {
+  float cloud = shadedHere;
+  shadedHere = iceHere;
+  vec3 colour = hazed(${DECK.veil}, far, heightM, 1.0);
+  shadedHere = cloud;
+  return colour;
 }
 float faded(float far) {
   return exp(-far / ${DECK.fadeM}.0);
@@ -1433,7 +1449,7 @@ float nearCloud(vec3 start, vec3 way, float reach, float pixel, float lit) {
         float fray = frayed(here.y, (h - sheet + 0.5 * deeper) / (HALF_VEIL_M + 0.5 * deeper), both.a);
         float amount = cirrusShare(deckTop(both.ba)) * fray * thin * edge;
         float ring = halo(way, kinds.ba);
-        veilColour = hazed(${DECK.veil}, d, sheet, 1.0) + vec3(0.03, 0.01, -0.02) * ring;
+        veilColour = veiled(d, sheet) + vec3(0.03, 0.01, -0.02) * ring;
         if (look.r > 0.0) {
           // Thick cloud: its body hides what a veil lets through, with no ring round the sun in it, and is shaded as cloud is.
           float body = thickBody(look, fray, here.x, around);
@@ -1510,6 +1526,11 @@ void main() {
   vec3 sunLies = vec3(uSun.x, -uSun.y, uSun.z);
   eyeThin = exp(-max(metres(uEye), 0.0) / ${DECK.hazeThinsM}.0);
   sunwardHere = pow(max(dot(lookWay, sunLies), 0.0), 5.0);
+  float fromSun = acos(clamp(dot(lookWay, sunLies), -1.0, 1.0));
+  shadedHere = exp2(-uShades * exp(-fromSun * fromSun / ${((SHADES.round * Math.PI) / 180) ** 2}));
+  iceHere = min(shadedHere * (1.0 + ${DECK.onward} * exp(-fromSun * fromSun / 0.06)), 1.0);
+  // The storms are as they were drawn, for a picture opened up everywhere alike.
+  if (storm.a > 0.0 && meets.y > 0.0) storm.rgb = storm.a * (1.0 - pow(1.0 - clamp(storm.rgb / storm.a, 0.0, 0.995), vec3(shadedHere)));
   hazeHere = mix(uHaze, domeSky(vec3(lookWay.xy, max(lookWay.z, 0.02)), sunLies), uClear);
   // Under an overcast it is in the shade, and grey.
   vec4 overhead = textureLod(uDeck, uEye.xy + lookWay.xy * 12000.0 / (vec2(textureSize(uDeck, 0)) * uTexelM), 4.0);
@@ -1745,7 +1766,7 @@ void main() {
             0.0, ${DECK.veilM.toFixed(1)} + 0.5 * (deepFrom.x + deepTo.x), veilSoft) * stepM / ${DECK.veilM.toFixed(1)};
         }
         veil = (1.0 - pow(1.0 - amount, min(through, ${DECK.veilMost}))) * faded(away);
-        veilColour = hazed(${DECK.veil}, away, sheet, 1.0) + vec3(0.03, 0.01, -0.02) * ring;
+        veilColour = veiled(away, sheet) + vec3(0.03, 0.01, -0.02) * ring;
         if (thick.b > 0.0) {
           // Shaded by how far up it the ray goes into it: its top from over it, its underside from under it.
           float deep = mix(deepFrom.x, deepTo.x, part.x);
@@ -2256,6 +2277,14 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     return deckRoof(deck, x, y, eyeKmOf(main) * 1000);
   }
 
+  /** How much of the sun is seen past the deck, 0 to 1. */
+  function seenSun(main: Mat4, deck: CloudDeck): number {
+    const back = invert(main);
+    if (!back) return 1;
+    const [x, y] = cameraOf(back);
+    return deckSun(deck, x, y, eyeKmOf(main) * 1000, sunOf(flightLight.now), EARTH_CIRCUMFERENCE_M / Math.cosh(Math.PI * (1 - 2 * y)));
+  }
+
   /** The noise the flight's clouds and the deck's near shapes are cut with, as a texture: made the first time, and kept. */
   function noiseTexture(): WebGLTexture {
     if (noise) return noise;
@@ -2297,7 +2326,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       if (dome.share > 0) {
         clearSky ??= makeSkyPass(context);
         const [e, n, u] = flightLight.now.night?.sun ?? [east, north, up];
-        clearSky.draw(new Float32Array(rays), [e, -n, u], dome.elevation, eyeKmOf(main), dome.share, groundDepths.now, overDeck ? roofedOver(main, overDeck) : 0);
+        clearSky.draw(new Float32Array(rays), [e, -n, u], dome.elevation, eyeKmOf(main), dome.share, groundDepths.now, overDeck ? roofedOver(main, overDeck) : 0,
+          overDeck ? seenSun(main, overDeck) : 1);
         groundDepths.now = null;
         overDeck = null;
       }
@@ -2318,7 +2348,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.disable(context.CULL_FACE);
       context.disable(context.SCISSOR_TEST);
       context.enable(context.BLEND);
-      context.blendFunc(context.ONE, context.ONE);
+      context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
       context.drawArrays(context.TRIANGLES, 0, 3);
     },
 
@@ -2658,6 +2688,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.bindTexture(context.TEXTURE_2D, clearSky?.dome ?? null);
       context.uniform1i(at("uDome"), DECK_DOME_UNIT);
       context.uniform1f(at("uClear"), clearSky ? dome.share : 0);
+      context.uniform1f(at("uShades"), clearSky ? dome.share * cloudShades(dome.elevation, eyeKmOf(main), seenSun(main, deck)) : 0);
       context.uniform1i(at("uAired"), get(flightSettings).fineClouds ? 1 : 0);
       for (const name of ["uSunGain", "uSunAir", "uSkyTone", "uEarthShade", "uSkyHaze", "uHazeGlow", "uHazeShade"] as const) context.uniform3f(at(name), ...flightLight.now.uniforms[name]);
       // Over the ground's depths and writing none, as the clouds are drawn after it; blended as they are, for cirrus.

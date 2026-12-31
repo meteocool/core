@@ -79,7 +79,7 @@ test("out of a low sun the haze is grey, and as bright as it is in it", () => {
   const bright = ([red, green, blue]: readonly number[]) => 0.2126 * red + 0.7152 * green + 0.0722 * blue;
   near(Math.max(...uHazeShade) - Math.min(...uHazeShade), 0, 1e-9);
   near(bright(uHazeShade), bright(uSkyHaze), 1e-9);
-  assert.ok(uSkyHaze[0] > uSkyHaze[1]);
+  assert.ok(uSkyHaze[0] > uSkyHaze[2]);
 });
 
 test("the sun is held up where it has set, and what it does down there makes no new light", () => {

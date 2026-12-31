@@ -8,8 +8,9 @@
  * Every point of the picture looks back along the line towards the sun and
  * gathers how much open sky lies along it, near the sun counting most; where
  * cloud or the ground stands in that line, the air in front of it is in
- * shadow, and where sky does, lit. Added to what is drawn, never painted
- * over it.
+ * shadow, and where sky does, lit. Over cloud and ground that light is added
+ * to what is drawn; the open sky has it already (skyDome.ts), so there it is
+ * only taken away, where cloud keeps it out, and from the cloud beside it too.
  *
  * In three small pictures, each from the one before:
  *
@@ -36,9 +37,11 @@ import { VERTICAL_SCALE } from "./terrain";
 /**
  * How bright the rays are at their strongest, against the sun's disc, and how
  * soon they come to that (`gain`); how many looks each point takes towards
- * the sun, and how much less each counts than the one before it.
+ * the sun, and how much less each counts than the one before it. How much of
+ * the rays there is of in front of a cloud, which has only some of the air
+ * before it; and how dark the sky is at the most in a cloud's shadow.
  */
-const RAYS = { bright: "0.8", gain: "3.5", looks: 48, fading: "0.97" } as const;
+const RAYS = { bright: "0.8", gain: "3.5", looks: 48, fading: "0.97", onCloud: "0.35", shaded: "0.3" } as const;
 
 const VERTEX = `#version 300 es
 out vec2 vAt;
@@ -58,7 +61,7 @@ float spread(vec2 at) {
 /*
  * How open the sky is at each point: how much sunlight comes through it
  * (red), out of how much would through open sky there (blue), by how near
- * the sun it is; and how much of it is not cloud (green). Drawn twice: over
+ * the sun it is; how much of it is not cloud (green); and how much of it is open sky, at the point itself (alpha). Drawn twice: over
  * everything as ground, which lets none through and is no cloud; then where
  * the map's depths say there is sky (uSky). Green is the clouds' alone, so
  * the ground at the horizon under a sun in clear sky is not cloud next to it.
@@ -86,7 +89,7 @@ void main() {
     for (float y = 0.0; y < 3.0; y += 1.0) for (float x = -1.0; x < 2.0; x += 1.0) cloud = max(cloud, texture(uClouds, vAt + texel * vec2(x, y)).a);
   }
   float open = uSky ? 1.0 - cloud : 0.0;
-  colour = vec4(open * glow, uSky ? open : 1.0, glow, 1.0);
+  colour = vec4(open * glow, uSky ? open : 1.0, glow, uSky ? 1.0 - texture(uClouds, vAt).a : 0.0);
 }`;
 
 const RAYS_FRAGMENT = `#version 300 es
@@ -110,10 +113,11 @@ void main() {
   float level = clamp(log2(length(step * vec2(textureSize(uOpen, 0)))) - 1.5, 0.0, uLevels);
   vec2 look = at + step * spread(gl_FragCoord.xy);
   // How much of the light that would come along the look through open sky does.
-  float lit = 0.0, all = 1e-4, weight = 1.0;
+  float lit = 0.0, clear = 0.0, all = 1e-4, weight = 1.0;
   for (int i = 0; i < ${RAYS.looks}; i += 1) {
     vec3 open = textureLod(uOpen, look, level).rgb;
     lit += weight * open.r;
+    clear += weight * open.g * open.b;
     all += weight * open.b;
     weight *= ${RAYS.fading};
     look += step;
@@ -131,24 +135,39 @@ void main() {
     cloud += 1.0 - textureLod(uOpen, clamp(sun + 0.14 * outer, 0.0, 1.0), uRound).g;
   }
   float through = lit / all;
-  colour = vec4(towards * through * smoothstep(0.02, 0.25, cloud / 13.0), 0.0, 0.0, 1.0);
+  // The sky is in the shadow of cloud only: a hill the sun is behind has none of it over it.
+  colour = vec4(towards * vec2(through, max(1.0 - clear / all, 0.0)) * smoothstep(0.02, 0.25, cloud / 13.0), 0.0, 1.0);
 }`;
 
-/** The rays stretched over the map: each point the mean of four round it, in the sun's colour, and dithered, so faint light has no steps. */
+/**
+ * The rays stretched over the map: each point the mean of four round it, in
+ * the sun's colour, and dithered, so faint light has no steps. Laid as light
+ * with how much of what is there it is laid over: none of that where the
+ * open sky is lit, for that is the sky as it is.
+ */
 const LAY_FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vAt;
 uniform sampler2D uRays;
+uniform sampler2D uOpen;
 uniform vec3 uColour;
+uniform float uClear;   // how much of the sky is the one worked out from the air
 out vec4 colour;
 ${SPREAD_GLSL}
 void main() {
   vec2 texel = 0.75 / vec2(textureSize(uRays, 0));
-  float rays = 0.25 * (texture(uRays, vAt + texel * vec2(-1.0, -1.0)).r + texture(uRays, vAt + texel * vec2(1.0, -1.0)).r
-    + texture(uRays, vAt + texel * vec2(-1.0, 1.0)).r + texture(uRays, vAt + texel * vec2(1.0, 1.0)).r);
-  vec3 light = uColour * (1.0 - exp(-${RAYS.gain} * rays));
+  vec2 rays = 0.25 * (texture(uRays, vAt + texel * vec2(-1.0, -1.0)).rg + texture(uRays, vAt + texel * vec2(1.0, -1.0)).rg
+    + texture(uRays, vAt + texel * vec2(-1.0, 1.0)).rg + texture(uRays, vAt + texel * vec2(1.0, 1.0)).rg);
+  vec2 much = 1.0 - exp(-${RAYS.gain} * rays);
+  vec4 open = texture(uOpen, vAt);
+  float sky = uClear * open.a;
+  // Cloud is as dark in the shadow as the sky beside it: far off it is all but the colour of that.
+  float up = uClear * clamp(open.a + 1.0 - open.g, 0.0, 1.0);
+  vec3 light = uColour * much.r * mix(mix(1.0, ${RAYS.onCloud}, uClear), 0.0, sky);
+  float hides = max(light.r, max(light.g, light.b));
+  float shaded = ${RAYS.shaded} * up * much.g * max(uColour.r, max(uColour.g, uColour.b));
   // Dithered only where there is light to dither: none added anywhere else.
-  colour = vec4(max(light, 0.0) + (max(light.r, light.g) > 0.002 ? (spread(gl_FragCoord.xy) - 0.5) / 255.0 : 0.0), 0.0);
+  colour = vec4(max(light, 0.0) + (max(hides, shaded) > 0.002 ? (spread(gl_FragCoord.xy) - 0.5) / 255.0 : 0.0), hides + shaded - hides * shaded);
 }`;
 
 export interface SunRays {
@@ -238,7 +257,7 @@ export function makeSunRays(context: WebGL2RenderingContext): SunRays {
     drop();
     const levels = Math.floor(Math.log2(Math.max(width, height))) + 1;
     const openPicture = texture(width, height, fine ? context.RGBA16F : context.RGBA8, levels);
-    const raysPicture = texture(raysWidth, raysHeight, fine ? context.R16F : context.R8, 1);
+    const raysPicture = texture(raysWidth, raysHeight, fine ? context.RG16F : context.RG8, 1);
     const openFramebuffer = framed(openPicture, depth);
     const raysFramebuffer = framed(raysPicture, null);
     if (openFramebuffer) open = { framebuffer: openFramebuffer, picture: openPicture, depth, width, height, levels };
@@ -322,20 +341,27 @@ export function makeSunRays(context: WebGL2RenderingContext): SunRays {
       context.uniform1f(at(raysProgram, "uRound"), Math.min(sky.levels - 1, Math.max(0, Math.log2(sky.height / 20))));
       context.drawArrays(context.TRIANGLES, 0, 3);
 
-      // Over the map, added to it, the less the brighter it is there: the clear sky round the sun is bright already (skyDome.ts), and came out one white.
+      // Over the map, laid on it by how bright they are: added whole, what is bright already came out one white.
       context.bindFramebuffer(context.FRAMEBUFFER, null);
       context.viewport(0, 0, mapWidth, mapHeight);
       context.enable(context.BLEND);
-      context.blendFunc(context.ONE, context.ONE_MINUS_SRC_COLOR);
+      context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
       context.useProgram(layProgram);
+      context.activeTexture(context.TEXTURE1);
+      context.bindTexture(context.TEXTURE_2D, sky.picture);
+      context.uniform1i(at(layProgram, "uOpen"), 1);
+      context.uniform1f(at(layProgram, "uClear"), light.dome.share);
+      context.activeTexture(context.TEXTURE0);
       context.bindTexture(context.TEXTURE_2D, shafts.picture);
       context.uniform1i(at(layProgram, "uRays"), 0);
       const strength = now.strength * Number(RAYS.bright);
       const [r, g, b] = light.disc;
       context.uniform3f(at(layProgram, "uColour"), r * strength, g * strength, b * strength);
       context.drawArrays(context.TRIANGLES, 0, 3);
+      context.activeTexture(context.TEXTURE1);
       context.bindTexture(context.TEXTURE_2D, null);
-      context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA);
+      context.activeTexture(context.TEXTURE0);
+      context.bindTexture(context.TEXTURE_2D, null);
     },
 
     dispose() {

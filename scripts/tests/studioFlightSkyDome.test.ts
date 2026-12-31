@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dipOf, DOME_COLUMNS, DOME_ROWS, domeColumn, domeRow, skyAt, skyDome } from "../../src/lib/studio/flight/skyDome.ts";
+import { cloudShades, dipOf, DOME_COLUMNS, DOME_ROWS, domeColumn, domeRow, skyAt, skyDome } from "../../src/lib/studio/flight/skyDome.ts";
 
 const bright = ([red, green, blue]: readonly number[]) => 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 const blueness = ([red, , blue]: readonly number[]) => blue / red;
@@ -31,6 +31,42 @@ test("it is brighter towards the sun, and warm there with the sun low", () => {
   assert.ok(bright(skyAt(33, 0.1, 30, 15)) > bright(skyAt(33, 0.1, 30, 60)) + 0.1);
   assert.ok(blueness(skyAt(6, 0.1, 1, 10)) < 0.9);
   assert.ok(blueness(skyAt(6, 0.1, 20, 150)) > 1.2);
+});
+
+test("over a low sun it is deep, its warm colours low down, and never violet", () => {
+  for (const sun of [1, 3, 5, 8]) {
+    const [low, over] = [skyAt(sun, 0.1, 3, 8), skyAt(sun, 0.1, sun + 22, 8)];
+    assert.ok(bright(over) < 0.7 * bright(low), `sun ${sun}`);
+    assert.ok(blueness(low) < 0.75 && blueness(over) > 0.85);
+    // Green is never far under red and blue both: that is violet.
+    for (const elevation of [2, 10, 25, 50]) {
+      for (const round of [5, 40, 120]) {
+        const [red, green, blue] = skyAt(sun, 0.1, elevation, round);
+        assert.ok(green > Math.min(red, blue) - 0.035, `sun ${sun}, ${elevation} up, ${round} round`);
+      }
+    }
+  }
+  // From an airliner a warm band under the sun, and blue well over it.
+  for (const sun of [1, 3, 5]) assert.ok(blueness(skyAt(sun, 11, 1, 10)) < 0.9 && blueness(skyAt(sun, 11, 25, 10)) > 1.05, `sun ${sun}`);
+});
+
+test("it changes without a step as the sun goes down, from the ground and from high up", () => {
+  for (const eye of [0.1, 11]) {
+    for (const [elevation, round] of [[2, 5], [15, 5], [3, 170], [40, 90]]) {
+      for (let sun = 22; sun > -2; sun -= 0.5) {
+        const [before, after] = [skyAt(sun, eye, elevation, round), skyAt(sun - 0.5, eye, elevation, round)];
+        before.forEach((part, at) => assert.ok(Math.abs(part - after[at]) < 0.09, `eye ${eye}, sun ${sun}, ${elevation} up, ${round} round`));
+      }
+    }
+  }
+});
+
+test("the picture is closed for the clouds too towards a low sun, and hardly from high up", () => {
+  assert.ok(cloudShades(3, 0.1, 1) > cloudShades(20, 0.1, 1) && cloudShades(20, 0.1, 1) >= cloudShades(33, 0.1, 1));
+  assert.ok(cloudShades(3, 11, 1) < 0.2 * cloudShades(3, 0.1, 1));
+  // Nor for a sun that is behind cloud, and for the sky by less.
+  assert.equal(cloudShades(3, 0.1, 0), 0);
+  assert.ok(bright(skyAt(5, 0.1, 25, 10, 0)) > bright(skyAt(5, 0.1, 25, 10, 1)) + 0.02);
 });
 
 test("from high up it is darker, and what is on the map's level horizon is what is on the earth's", () => {

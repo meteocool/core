@@ -23,6 +23,7 @@ import { MILKY_WAY, stars } from "../lib/studio/flight/starCatalogue";
 import { flightSettings } from "../lib/studio/flight/settings";
 import { sunward } from "../lib/studio/flight/sun";
 import { skyTime } from "../lib/studio/flight/sunNow";
+import { SUN_LAID_GLSL } from "./skyPass";
 import { VERTICAL_SCALE } from "./terrain";
 
 const SKY_VERTEX = `#version 300 es
@@ -70,6 +71,8 @@ float noise(vec3 p) {
 }
 float rough(vec3 p) { return 0.5 * noise(p) + 0.27 * noise(p * 2.1) + 0.14 * noise(p * 4.3) + 0.09 * noise(p * 8.7); }
 
+${SUN_LAID_GLSL}
+
 /** A dark sea of the moon: where its middle is on the face, how wide and how tall. */
 float sea(vec2 p, vec4 at) { vec2 d = (p - at.xy) / at.zw; return exp(-dot(d, d) * dot(d, d)); }
 
@@ -97,7 +100,11 @@ void main() {
   float towards = max(dot(ray, uSun), 0.0);
   float risen = smoothstep(-0.02, 0.01, uSun.z);
   float disc = smoothstep(0.99972, 0.99988, towards) * over;
-  light += risen * uDisc * (disc * 1.3 + 0.5 * pow(towards, 700.0) + (1.0 - uDome) * (0.17 * pow(towards, 70.0) + 0.06 * pow(towards, 9.0)));
+  // The disc and what is tight round it laid on the sky by how bright they are, as there.
+  vec4 glare = risen * sunLaid(uDisc, disc * 1.3 + 0.75 * pow(towards, 900.0) + 0.3 * pow(towards, 150.0));
+  float hides = glare.a;
+  light = light * (1.0 - hides) + glare.rgb;
+  light += risen * uDisc * (1.0 - uDome) * (0.17 * pow(towards, 70.0) + 0.06 * pow(towards, 9.0));
 
   if (uMilkyWay > 0.0) {
     vec3 far = ray * uTurn;
@@ -137,7 +144,7 @@ void main() {
   }
   // A dark sky has few steps between its shades: a little grain, or they show as rings.
   light += (hash(vec3(gl_FragCoord.xy, 7.0)) - 0.35) / 255.0;
-  colour = vec4(max(light, 0.0), reddened);
+  colour = vec4(max(light, 0.0), 1.0 - (1.0 - reddened) * (1.0 - hides));
 }`;
 
 const STAR_VERTEX = `#version 300 es
