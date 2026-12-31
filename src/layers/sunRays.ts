@@ -38,7 +38,7 @@ import { VERTICAL_SCALE } from "./terrain";
  * soon they come to that (`gain`); how many looks each point takes towards
  * the sun, and how much less each counts than the one before it.
  */
-const RAYS = { bright: "0.9", gain: "3.5", looks: 48, fading: "0.97" } as const;
+const RAYS = { bright: "0.7", gain: "3.5", looks: 48, fading: "0.97" } as const;
 
 const VERTEX = `#version 300 es
 out vec2 vAt;
@@ -322,11 +322,11 @@ export function makeSunRays(context: WebGL2RenderingContext): SunRays {
       context.uniform1f(at(raysProgram, "uRound"), Math.min(sky.levels - 1, Math.max(0, Math.log2(sky.height / 20))));
       context.drawArrays(context.TRIANGLES, 0, 3);
 
-      // Over the map, added to it.
+      // Over the map, added to it, the less the brighter it is there: the clear sky round the sun is bright already (skyDome.ts), and came out one white.
       context.bindFramebuffer(context.FRAMEBUFFER, null);
       context.viewport(0, 0, mapWidth, mapHeight);
       context.enable(context.BLEND);
-      context.blendFunc(context.ONE, context.ONE);
+      context.blendFunc(context.ONE, context.ONE_MINUS_SRC_COLOR);
       context.useProgram(layProgram);
       context.bindTexture(context.TEXTURE_2D, shafts.picture);
       context.uniform1i(at(layProgram, "uRays"), 0);

@@ -73,10 +73,10 @@ const ramp = (value: number, from: number, to: number) => {
 };
 
 const hues = (keys: Keys<string>): Keys<Rgb> => keys.map(([at, hex]) => [at, channels(hex)] as const);
-/** The map's own sky with the sun down there, as it is away from where the sun went: overhead, the horizon and the haze. */
-const OVERHEAD = hues([[5, "#2b4f8d"], [0, "#22407a"], [-4, "#182d5c"], [-8, "#101f46"], [-12, "#0b1530"], [-18, "#080f22"]]);
-const HORIZON = hues([[5, "#dccabd"], [0, "#928d9c"], [-4, "#454f70"], [-8, "#2b3b64"], [-12, "#1a2643"], [-18, "#141d33"]]);
-const FOG = hues([[5, "#bdb1b1"], [0, "#74737f"], [-4, "#39425b"], [-8, "#212e4d"], [-12, "#141d35"], [-18, "#0f1628"]]);
+/** The map's own sky with the sun down there, away from where the sun went: overhead, the horizon and the haze. Down to these from the day's (light.ts). */
+const OVERHEAD = hues([[0, "#22407a"], [-4, "#182d5c"], [-8, "#101f46"], [-12, "#0b1530"], [-18, "#080f22"]]);
+const HORIZON = hues([[0, "#928d9c"], [-4, "#454f70"], [-8, "#2b3b64"], [-12, "#1a2643"], [-18, "#141d33"]]);
+const FOG = hues([[0, "#74737f"], [-4, "#39425b"], [-8, "#212e4d"], [-12, "#141d35"], [-18, "#0f1628"]]);
 /** What a full moon overhead adds to those. */
 const MOONLIT: Rgb = [0.035, 0.07, 0.14];
 
@@ -148,7 +148,10 @@ export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number
   const moonOn = each((at) => MOONSHINE[at] * moon);
 
   const lit = (keys: Keys<Rgb>, share: number) => each((at) => keyed(keys, elevation)[at] + MOONLIT[at] * moon * share);
-  const [overhead, horizon, fog] = [lit(OVERHEAD, 0.75), lit(HORIZON, 1), lit(FOG, 0.8)];
+  const from = (name: "sky-color" | "horizon-color" | "fog-color", keys: Keys<Rgb>): Keys<Rgb> => [[LOWEST_SUN, channels(day.sky[name] as string)], ...keys];
+  const [overhead, horizon, fog] = [
+    lit(from("sky-color", OVERHEAD), 0.75), lit(from("horizon-color", HORIZON), 1), lit(from("fog-color", FOG), 0.8),
+  ];
   const before = channels(day.sky["fog-color"] as string);
   const hazeLeft = (haze: readonly [number, number, number]) => each((at) => (
     (haze[at] * Math.log(1 - Math.min(fog[at], 0.98))) / Math.log(1 - Math.min(before[at], 0.98))
@@ -186,7 +189,7 @@ export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number
     },
     sky: { ...day.sky, "sky-color": hexOf(overhead), "horizon-color": hexOf(horizon), "fog-color": hexOf(fog) },
     disc: each((at) => disc[at] / disc[0]),
-    band: each((at) => day.band[at] * Math.max(0, elevation / LOWEST_SUN)),
+    dome: { elevation: Math.max(elevation, 0), share: ramp(elevation, 0, LOWEST_SUN) },
     glitter: moonlit ? each((at) => 2.2 * moonOn[at]) : each((at) => [1, 0.96, 0.88][at] * atSea[at]),
     glint: moonlit ? 0.5 : day.glint * Math.max(0, elevation / LOWEST_SUN),
     deck: { haze: horizon },

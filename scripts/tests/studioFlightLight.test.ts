@@ -3,7 +3,7 @@ import test from "node:test";
 import { shadowBounds, shadowFoot } from "../../src/layers/cloudShadow.ts";
 import { apply, invert, multiply, type Mat4 } from "../../src/layers/cellVolumeLayer.ts";
 import { depthUndone } from "../../src/lib/studio/flight/groundLight.ts";
-import { lightOf, LOWEST_SUN, PAINTED_LIGHT, PAINTED_SUN, SUN_DIRECTION, sunMoved } from "../../src/lib/studio/flight/light.ts";
+import { channels, lightOf, LOWEST_SUN, PAINTED_LIGHT, PAINTED_SUN, SUN_DIRECTION, sunMoved } from "../../src/lib/studio/flight/light.ts";
 import { sunReaching } from "../../src/lib/studio/flight/shade.ts";
 import { sunApart, sunAt, sunward } from "../../src/lib/studio/flight/sun.ts";
 
@@ -37,22 +37,21 @@ test("the way to the sun is a unit, east, north and up", () => {
 
 test("without the real sun everything is lit as it was painted", () => {
   assert.deepEqual(PAINTED_LIGHT.toward, SUN_DIRECTION);
-  const { uniforms, sky, disc, band, glitter, deck, craft, ground } = PAINTED_LIGHT;
+  const { uniforms, sky, disc, dome, glitter, deck, craft, ground } = PAINTED_LIGHT;
   const same = (got: readonly number[], wanted: readonly number[]) => got.forEach((part, at) => near(part, wanted[at], 1e-3));
   same(uniforms.uSunGain, [1, 1, 1]);
   same(uniforms.uSunAir, [0, 0, 0]);
   same(uniforms.uSkyTone, [1, 1, 1]);
-  same(uniforms.uSkyHaze, [0.66, 0.8, 1.05]);
   same(uniforms.uHazeGlow, [0, 0, 0]);
-  same(uniforms.uHazeShade, [0.66, 0.8, 1.05]);
-  assert.equal(sky["sky-color"], "#1f5fb8");
-  assert.equal(sky["horizon-color"], "#d7e6f4");
-  assert.equal(sky["fog-color"], "#cbdbea");
+  same(uniforms.uHazeShade, uniforms.uSkyHaze);
   same(disc, [1, 0.96, 0.88]);
-  same(band, [0, 0, 0]);
+  assert.deepEqual(dome, { elevation: PAINTED_SUN, share: 1 });
   same(glitter, [1, 0.96, 0.88]);
   near(PAINTED_LIGHT.glint, 1, 1e-9);
-  same(deck.haze, [0.843, 0.902, 0.957]);
+  // The map's own sky and what the deck goes into are the clear sky's: pale at the horizon, deeper overhead.
+  const [overhead, horizon] = [channels(String(sky["sky-color"])), channels(String(sky["horizon-color"]))];
+  assert.ok(horizon[0] > overhead[0] && horizon[2] > horizon[0]);
+  deck.haze.forEach((part, at) => near(part, horizon[at], 1 / 255));
   same(craft.sun, [1, 1, 1]);
   same(craft.sky, [1, 1, 1]);
   same(ground.lit, [1, 1, 1]);

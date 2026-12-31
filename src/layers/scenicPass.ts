@@ -32,6 +32,7 @@ import { cockpitMask } from "./cockpitMask";
 import { apply, compile, depthRangeSet, HIDDEN_GLSL, invert, multiply, screenRect, SKY_EXPOSURE, WEAVE_WAY_GLSL, CORE_FRONT_GLSL, type ClearBubble, type Mat4, type ScenicPass } from "./cellVolumeLayer";
 import { makeCloudShadows } from "./cloudShadow";
 import { makeNightPass, type NightPass } from "./nightPass";
+import { DOME_GLSL, makeSkyPass, type SkyPass } from "./skyPass";
 import { asideOf, makeRayWeave, wayKmOf, wovenScale } from "./rayWeave";
 import { makeStormOutline, pointsWithin, type Front, type StormOutline, type Within } from "./stormOutline";
 import { eyeKmOf, makeSunRays, type SunRays } from "./sunRays";
@@ -61,17 +62,14 @@ in vec2 vAt;
 uniform vec3 uRay[4];   // bottom left, bottom right, top left, top right
 uniform vec3 uSun;
 uniform vec3 uDisc;
-uniform vec3 uBand;
 out vec4 colour;
 void main() {
   vec3 ray = normalize(mix(mix(uRay[0], uRay[1], vAt.x), mix(uRay[2], uRay[3], vAt.x), vAt.y));
   float towards = max(dot(ray, uSun), 0.0);
   float disc = smoothstep(0.99972, 0.99988, towards);
-  // Its glare: tight round the disc, and a wide faint one that whitens that quarter of the sky.
-  float glare = 0.5 * pow(towards, 700.0) + 0.17 * pow(towards, 70.0) + 0.06 * pow(towards, 9.0);
-  // And under a low sun a warm band along the horizon, on its side of the sky.
-  float band = pow(towards, 4.0) * exp(-5.0 * max(ray.z, 0.0));
-  colour = vec4(uDisc * (disc * 1.3 + glare) + uBand * band, 0.0);
+  // Its glare, tight round the disc: the wide one, and a low sun's warm band along the horizon, are the sky's (skyPass.ts).
+  float glare = 0.5 * pow(towards, 700.0) + 0.15 * pow(towards, 70.0);
+  colour = vec4(uDisc * (disc * 1.3 + glare), 0.0);
 }`;
 
 /** The map's depths as a texture, and what they are copied into it through. */
@@ -628,6 +626,8 @@ const DECK_LOOK_UNIT = 13;
 const DECK_CORE_UNIT = 14;
 /** And of its storeys: the storms' ground, which they have set again for each picture they draw. */
 const DECK_STOREY_UNIT = 15;
+/** And of the clear sky's table: where the storms have their light, a picture in three dimensions. */
+const DECK_DOME_UNIT = 7;
 /** Over how much either side of how far off a storm is the deck goes from in front of it to behind it: of how far that is, and km. */
 const MEETS = { share: "0.04", km: "0.15" } as const;
 /**
@@ -687,8 +687,9 @@ uniform float uStation;
 uniform float uSteps;
 uniform float uTexelM;
 uniform vec3 uSun;
-uniform vec3 uHaze;   // the flight's sky at its horizon
-uniform vec3 uSkyHaze;     // the haze the storms were drawn into, how much warmer under the sun, and what it is out of the sun: light.ts
+uniform vec3 uHaze;   // the flight's sky at its horizon, and how much of it is the clear sky that way (skyPass.ts) instead
+uniform float uClear;
+${DOME_GLSL}uniform vec3 uSkyHaze;     // the haze the storms were drawn into, how much warmer under the sun, and what it is out of the sun: light.ts
 uniform vec3 uHazeGlow;
 uniform vec3 uHazeShade;
 uniform bool uAired;       // whether that haze was laid by the air the ray comes through (airedShare), or by how far off alone
@@ -910,8 +911,9 @@ vec3 inLight(float shade, float heightM, float sunned) {
  * pale sky; and only recoloured, the deck ended in a line where it ended,
  * hundreds of kilometres off, against whatever was under it there.
  */
+vec3 hazeHere = vec3(0.0);   // set at the start: the sky low down the way this ray looks
 vec3 hazed(float shade, float far, float heightM, float sunned) {
-  return mix(inLight(shade, heightM, sunned), uHaze, 1.0 - exp(-far / ${DECK.hazeM}.0));
+  return mix(inLight(shade, heightM, sunned), hazeHere, 1.0 - exp(-far / ${DECK.hazeM}.0));
 }
 float faded(float far) {
   return exp(-far / ${DECK.fadeM}.0);
@@ -1107,7 +1109,7 @@ void layHaze(vec3 from, vec3 to, float fromM, float toM, float lengthM, float aw
   float hides = min(1.0 - exp(-amount * faded(away) * through / kind.y), ${HAZE.most});
   if (hides <= 0.0) return;
   vec3 hit = mix(from, to, part.x);
-  vec3 colour = mix(inLight(kind.z, clamp(mix(fromM, toM, part.x), top - kind.x, top), 1.0) * tint, uHaze, 1.0 - exp(-away / ${DECK.hazeM}.0));
+  vec3 colour = mix(inLight(kind.z, clamp(mix(fromM, toM, part.x), top - kind.x, top), 1.0) * tint, hazeHere, 1.0 - exp(-away / ${DECK.hazeM}.0));
   float behind = behindStorm(kmTo(hit), kmTo(mix(from, to, part.y)));
   vec4 clip = uForward * vec4(hit, 1.0);
   if (deckHides() <= 0.0) gl_FragDepth = mix(uDepthRange.x, uDepthRange.y, clamp(0.5 + 0.5 * clip.z / clip.w, 0.0, 1.0));
@@ -1467,6 +1469,8 @@ void main() {
   float far = min(min(min(high.x, high.y), high.z), 1.0);
   if (far <= near) discard;
   vec3 rayM = inMetres(ray, uEye);
+  vec3 lookWay = normalize(rayM);
+  hazeHere = mix(uHaze, domeSky(vec3(lookWay.xy, max(lookWay.z, 0.02)), vec3(uSun.x, -uSun.y, uSun.z)), uClear);
   // How far apart the rays of two pixels are, radians, near enough.
   vec3 besideRay = cornered(uRay, vAt + vec2(0.0, 1.0 / uViewport.y));
   float pixel = length(normalize(inMetres(besideRay, uEye)) - normalize(rayM));
@@ -1861,7 +1865,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   // Looked up once: both are set every frame.
   const sunAt = {
     ray: context.getUniformLocation(sunProgram, "uRay"), sun: context.getUniformLocation(sunProgram, "uSun"),
-    disc: context.getUniformLocation(sunProgram, "uDisc"), band: context.getUniformLocation(sunProgram, "uBand"),
+    disc: context.getUniformLocation(sunProgram, "uDisc"),
   };
   const layPictureAt = context.getUniformLocation(layProgram, "uPicture");
   /** The shader a storm's core is drawn with, made the first time one is looked into. */
@@ -1891,6 +1895,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   let triedGround = false;
   /** Twilight, the moon and the stars, made the first time a flight has them. */
   let night: NightPass | null = null;
+  let clearSky: SkyPass | null = null;
   /** Whether the clouds are being drawn into that picture now: between `begin` and `end`. */
   let begun = false;
   /**
@@ -2234,19 +2239,23 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
         const length = Math.hypot(...ray) || 1;
         return ray.map((part) => part / length);
       });
+      const { toward: [east, north, up], disc, dome } = flightLight.now;
+      if (dome.share > 0) {
+        clearSky ??= makeSkyPass(context);
+        const [e, n, u] = flightLight.now.night?.sun ?? [east, north, up];
+        clearSky.draw(new Float32Array(rays), [e, -n, u], dome.elevation, eyeKmOf(main), dome.share);
+      }
       if (flightLight.now.night) {
         night ??= makeNightPass(context);
         const { drawingBufferWidth: dots, canvas } = context;
         night.draw(flightLight.now as NightLight, new Float32Array(rays), main, dots / ((canvas as HTMLCanvasElement).clientWidth || dots));
         return;
       }
-      const { toward: [east, north, up], disc, band } = flightLight.now;
       const length = Math.hypot(east, north, up);
       context.useProgram(sunProgram);
       context.uniform3fv(sunAt.ray, new Float32Array(rays));
       context.uniform3f(sunAt.sun, east / length, -north / length, up / length);
       context.uniform3f(sunAt.disc, ...disc);
-      context.uniform3f(sunAt.band, ...band);
       context.enable(context.DEPTH_TEST);
       context.depthFunc(context.LEQUAL);
       context.depthMask(false);
@@ -2584,10 +2593,14 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       // The bubble's middle is the aircraft: from the eye, the other way to where the eye stands from it. Its height is drawn stretched, and true here.
       if (bubble) context.uniform4f(at("uBubble"), -bubble.eye.east, bubble.eye.north, -bubble.eye.up / VERTICAL_SCALE, bubble.radius);
       else context.uniform4f(at("uBubble"), 0, 0, 0, 0);
-      const { toward: [sunEast, sunNorth, sunUp], deck: lit } = flightLight.now;
+      const { toward: [sunEast, sunNorth, sunUp], deck: lit, dome } = flightLight.now;
       const length = Math.hypot(sunEast, sunNorth, sunUp);
       context.uniform3f(at("uSun"), sunEast / length, sunNorth / length, sunUp / length);
       context.uniform3f(at("uHaze"), ...lit.haze);
+      context.activeTexture(context.TEXTURE0 + DECK_DOME_UNIT);
+      context.bindTexture(context.TEXTURE_2D, clearSky?.dome ?? null);
+      context.uniform1i(at("uDome"), DECK_DOME_UNIT);
+      context.uniform1f(at("uClear"), clearSky ? dome.share : 0);
       context.uniform1i(at("uAired"), get(flightSettings).fineClouds ? 1 : 0);
       for (const name of ["uSunGain", "uSunAir", "uSkyTone", "uEarthShade", "uSkyHaze", "uHazeGlow", "uHazeShade"] as const) context.uniform3f(at(name), ...flightLight.now.uniforms[name]);
       // Over the ground's depths and writing none, as the clouds are drawn after it; blended as they are, for cirrus.
@@ -2605,8 +2618,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.enable(context.BLEND);
       context.activeTexture(context.TEXTURE3);
       context.bindTexture(context.TEXTURE_3D, null);
-      for (const unit of [context.TEXTURE0 + DECK_STOREY_UNIT, context.TEXTURE0 + DECK_LOOK_UNIT, context.TEXTURE2, context.TEXTURE1, context.TEXTURE0]) {
-        context.activeTexture(unit);
+      for (const unit of [DECK_DOME_UNIT, DECK_STOREY_UNIT, DECK_LOOK_UNIT, 2, 1, 0]) {
+        context.activeTexture(context.TEXTURE0 + unit);
         context.bindTexture(context.TEXTURE_2D, null);
       }
     },
@@ -2624,6 +2637,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       shadows.dispose();
       wet.dispose();
       night?.dispose();
+      clearSky?.dispose();
       rays?.dispose();
       outline?.dispose();
       weave.dispose();

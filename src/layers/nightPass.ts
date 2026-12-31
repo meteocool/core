@@ -42,7 +42,7 @@ in vec2 vAt;
 uniform vec3 uRay[4];      // the picture's corners: bottom left, bottom right, top left, top right; east, south and up
 uniform vec3 uSun;         // ways are east, north and up
 uniform vec3 uDisc;
-uniform vec3 uBand;
+uniform float uDome;      // how much of the day's own sky is under this: its glow round the sun is in that
 uniform vec3 uLow;         // twilight's three, and the belt's colour and the sine of its height
 uniform vec3 uMiddle;
 uniform vec3 uHigh;
@@ -97,8 +97,7 @@ void main() {
   float towards = max(dot(ray, uSun), 0.0);
   float risen = smoothstep(-0.02, 0.01, uSun.z);
   float disc = smoothstep(0.99972, 0.99988, towards) * over;
-  light += risen * uDisc * (disc * 1.3 + 0.5 * pow(towards, 700.0) + 0.17 * pow(towards, 70.0) + 0.06 * pow(towards, 9.0));
-  light += uBand * pow(towards, 4.0) * exp(-5.0 * up);
+  light += risen * uDisc * (disc * 1.3 + 0.5 * pow(towards, 700.0) + (1.0 - uDome) * (0.17 * pow(towards, 70.0) + 0.06 * pow(towards, 9.0)));
 
   if (uMilkyWay > 0.0) {
     vec3 far = ray * uTurn;
@@ -367,7 +366,7 @@ export function makeNightPass(context: WebGL2RenderingContext): NightPass {
   let planets = 0;
 
   return {
-    draw({ night, disc, band }, rays, main, dots) {
+    draw({ night, disc, dome }, rays, main, dots) {
       context.enable(context.DEPTH_TEST);
       context.depthFunc(context.LEQUAL);
       context.depthMask(false);
@@ -380,7 +379,7 @@ export function makeNightPass(context: WebGL2RenderingContext): NightPass {
       context.uniform3fv(sky.at("uRay"), rays);
       context.uniform3f(sky.at("uSun"), ...night.sun);
       context.uniform3f(sky.at("uDisc"), ...disc);
-      context.uniform3f(sky.at("uBand"), ...band);
+      context.uniform1f(sky.at("uDome"), dome.share);
       context.uniform3f(sky.at("uLow"), ...night.glow.low);
       context.uniform3f(sky.at("uMiddle"), ...night.glow.middle);
       context.uniform3f(sky.at("uHigh"), ...night.glow.high);

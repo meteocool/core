@@ -29,6 +29,7 @@
  */
 import type { SkySpecification } from "maplibre-gl";
 import type { SkyLight } from "../../../layers/cellVolumeLayer";
+import { skyAt } from "./skyDome";
 import { sunApart, sunward, type SunPlace } from "./sun";
 import type { NightSky } from "./night";
 import type { Vec3 } from "./view";
@@ -61,9 +62,10 @@ export interface FlightLight extends SkyLight {
   world: Vec3;
   /** The map's own sky: overhead, the horizon, and the haze the ground goes into. */
   sky: SkySpecification;
-  /** The sun's disc and its glare, and a warm band along the horizon under it, added to the sky. */
+  /** The clear sky over all of that (skyDome.ts): how high its sun stands, degrees, and how much of the sky it is, 1 by day and none once the sun has set. */
+  dome: { elevation: number; share: number };
+  /** The sun's disc and its glare, added to the sky. */
   disc: Rgb;
-  band: Rgb;
   /** The sun's colour as the water throws it back, and how strongly: a low sun is thrown back so much more that its glitter would be one white blot. */
   glitter: Rgb;
   glint: number;
@@ -80,9 +82,10 @@ export interface FlightLight extends SkyLight {
   night?: NightSky;
 }
 
-/** The sky's colours with the sun at 33 degrees and higher, and at `LOWEST_SUN`. */
-const SKY_HIGH = { overhead: "#1f5fb8", horizon: "#d7e6f4", fog: "#cbdbea" } as const;
-const SKY_SUNSET = { overhead: "#2b4f8d", horizon: "#dccabd", fog: "#bdb1b1" } as const;
+/** The haze at the horizon the storms' own (`PAINTED_HAZE`) was painted against. */
+const PAINTED_FOG = "#cbdbea";
+/** Where in the clear sky the colours of the map's own are taken from: how high, and how far round from the sun, degrees. */
+const TAKEN_AT = { overhead: [35, 110], horizon: [0.8, 110], fog: [2, 140] } as const;
 
 const unit = (way: readonly [number, number, number]): [number, number, number] => {
   const length = Math.hypot(...way);
@@ -191,10 +194,9 @@ function lightFrom(sun: SunPlace, way: readonly [number, number, number] = sunwa
     const left = sunLeft(elevation, pressure);
     return each((at) => left[at] * gain);
   };
-  const overhead = between(channels(SKY_HIGH.overhead), channels(SKY_SUNSET.overhead), low);
-  const horizon = between(channels(SKY_HIGH.horizon), channels(SKY_SUNSET.horizon), low);
-  const fog = between(channels(SKY_HIGH.fog), channels(SKY_SUNSET.fog), low);
-  const painted = channels(SKY_HIGH.fog);
+  const taken = ([high, round]: readonly [number, number]) => skyAt(elevation, 0.3, high, round);
+  const [overhead, horizon, fog] = [taken(TAKEN_AT.overhead), taken(TAKEN_AT.horizon), taken(TAKEN_AT.fog)];
+  const painted = channels(PAINTED_FOG);
 
   // The ground: the sun by how steeply it falls, and the sky; then as it is shown, on a screen's scale and not the light's.
   const steep = Math.sin((elevation * Math.PI) / 180) / Math.sin((PAINTED_SUN * Math.PI) / 180);
@@ -236,10 +238,10 @@ function lightFrom(sun: SunPlace, way: readonly [number, number, number] = sunwa
       "atmosphere-blend": 0,
     },
     disc: each((at) => [1, 0.96, 0.88][at] * (discTone[at] / brightest)),
-    band: [0.3 * low, 0.13 * low, 0.02 * low],
+    dome: { elevation, share: 1 },
     glitter: each((at) => [1, 0.96, 0.88][at] * sunTone(0.9)[at]),
     glint: Math.min(1, steep) ** 1.5,
-    deck: { haze: low > 0 ? horizon : [0.843, 0.902, 0.957] },
+    deck: { haze: horizon },
     craft: { sun: sunTone(0.4), sky: skyTone },
     ground: { lit: each((at) => shown(inSun[at])), shaded: each((at) => shown(fromSky[at] * [0.92, 1, 1.16][at])) },
     shadows: false,
