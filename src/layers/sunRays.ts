@@ -150,6 +150,7 @@ precision highp float;
 in vec2 vAt;
 uniform sampler2D uRays;
 uniform sampler2D uOpen;
+uniform sampler2D uClouds;
 uniform vec3 uColour;
 uniform float uClear;   // how much of the sky is the one worked out from the air
 out vec4 colour;
@@ -161,8 +162,9 @@ void main() {
   vec2 much = 1.0 - exp(-${RAYS.gain} * rays);
   vec4 open = texture(uOpen, vAt);
   float sky = uClear * open.a;
-  // Cloud is as dark in the shadow as the sky beside it: far off it is all but the colour of that.
-  float up = uClear * clamp(open.a + 1.0 - open.g, 0.0, 1.0);
+  // Cloud is as dark in the shadow as the sky beside it: far off it is all but the colour of that. In front of the
+  // ground too, or from inside a cloud there was a line across it where the horizon is behind it.
+  float up = uClear * clamp(open.a + texture(uClouds, vAt).a, 0.0, 1.0);
   vec3 light = uColour * much.r * mix(mix(1.0, ${RAYS.onCloud}, uClear), 0.0, sky);
   float hides = max(light.r, max(light.g, light.b));
   float shaded = ${RAYS.shaded} * up * much.g * max(uColour.r, max(uColour.g, uColour.b));
@@ -350,6 +352,9 @@ export function makeSunRays(context: WebGL2RenderingContext): SunRays {
       context.activeTexture(context.TEXTURE1);
       context.bindTexture(context.TEXTURE_2D, sky.picture);
       context.uniform1i(at(layProgram, "uOpen"), 1);
+      context.activeTexture(context.TEXTURE2);
+      context.bindTexture(context.TEXTURE_2D, clouds);
+      context.uniform1i(at(layProgram, "uClouds"), 2);
       context.uniform1f(at(layProgram, "uClear"), light.dome.share);
       context.activeTexture(context.TEXTURE0);
       context.bindTexture(context.TEXTURE_2D, shafts.picture);
@@ -358,10 +363,10 @@ export function makeSunRays(context: WebGL2RenderingContext): SunRays {
       const [r, g, b] = light.disc;
       context.uniform3f(at(layProgram, "uColour"), r * strength, g * strength, b * strength);
       context.drawArrays(context.TRIANGLES, 0, 3);
-      context.activeTexture(context.TEXTURE1);
-      context.bindTexture(context.TEXTURE_2D, null);
-      context.activeTexture(context.TEXTURE0);
-      context.bindTexture(context.TEXTURE_2D, null);
+      for (const unit of [context.TEXTURE2, context.TEXTURE1, context.TEXTURE0]) {
+        context.activeTexture(unit);
+        context.bindTexture(context.TEXTURE_2D, null);
+      }
     },
 
     dispose() {
