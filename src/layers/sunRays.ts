@@ -38,7 +38,7 @@ import { VERTICAL_SCALE } from "./terrain";
  * soon they come to that (`gain`); how many looks each point takes towards
  * the sun, and how much less each counts than the one before it.
  */
-const RAYS = { bright: "0.7", gain: "3.5", looks: 48, fading: "0.97" } as const;
+const RAYS = { bright: "0.8", gain: "3.5", looks: 48, fading: "0.97" } as const;
 
 const VERTEX = `#version 300 es
 out vec2 vAt;

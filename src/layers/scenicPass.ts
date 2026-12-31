@@ -925,7 +925,8 @@ vec3 inLight(float shade, float heightM, float sunned) {
  */
 float underside(float deepM, float cells, float sunward) {
   float dark = clamp(log(max(deepM, 1.0) / ${DECK.underside.fromM}.0) / ${Math.log(DECK.underside.toM / DECK.underside.fromM).toFixed(4)} + ${DECK.underside.cells} * (cells - 0.5), 0.0, 1.0);
-  return mix(${DECK.underside.thin}, ${DECK.underside.deep}, dark) + ${DECK.underside.sunward} * sunward * (1.0 - dark);
+  // Short of white, which stays white however little light there is (inLight).
+  return min(mix(${DECK.underside.thin}, ${DECK.underside.deep}, dark) + ${DECK.underside.sunward} * sunward * (1.0 - dark), 0.9);
 }
 float eyeThin = 1.0;       // set at the start: how thin the air is where the eye is, against the sea's
 float sunwardHere = 0.0;   // set at the start: how near towards the sun this ray looks
