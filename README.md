@@ -34,10 +34,13 @@ Non-existent, but here's a few pointers:
 
 ## Local Development
 - `npm install`
-- `npm run dev` to connect to the production backend
+- `npm run dev` to connect to the staging backend
 - `npm run dev-local` to connect to a local stack (`make up` in the backend
-  repo). Everything is proxied through the dev server's own origin, so there
-  is no CORS to configure.
+  repo).
+- Either serves the map on <http://127.0.0.1:8080> and proxies every backend
+  call through that origin, so there is no CORS to configure. `proxyTargets` in
+  `vite.config.ts` lists the backends, and a variable for each
+  (`MC_API`, `MC_DATA`, `MC_TILES`, ...) points it elsewhere.
 - `npm run check` runs svelte-check and eslint; `npm run build` builds.
 - `npm test` runs the unit tests (`scripts/tests`).
 - `npm run test:ui` runs the UI tests (`tests/ui`, Playwright): the app in

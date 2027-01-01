@@ -57,8 +57,9 @@ function proxyTargets(mode: string) {
     AIR: process.env.MC_AIR ?? API,
     DATA: process.env.MC_DATA
       ?? (localStack ? "http://127.0.0.1:5002" : "https://data-staging.meteocool.com"),
+    // The stack's tile server; its object store, on 9000, cannot answer for a tile.
     TILES: process.env.MC_TILES
-      ?? (localStack ? "http://127.0.0.1:9000" : "https://assets-staging.meteocool.com"),
+      ?? (localStack ? "http://127.0.0.1:9002" : "https://assets-staging.meteocool.com"),
     // A local geocoder listens on 8080; it holds Monaco and nothing else, so the staging
     // instance is usually the more useful target even for a local stack.
     GEOCODING: process.env.MC_GEOCODING
@@ -321,7 +322,7 @@ export default defineConfig(({ mode }) => {
         "/sections": { target: DATA, changeOrigin: true, configure: asBrowser },
         "/stations": { target: DATA, changeOrigin: true, configure: asBrowser },
         "/mesocyclones": { target: DATA, changeOrigin: true, configure: asBrowser },
-        // The tile CDN, or minio standing in for it locally.
+        // The tile CDN, or the local stack's tile server.
         "/tiles": { target: TILES, changeOrigin: true, configure: asBrowser, rewrite: (path) => path.replace(/^\/tiles/, "") },
         "/geocoding": {
           target: GEOCODING,
