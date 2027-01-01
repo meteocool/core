@@ -178,6 +178,7 @@ import { DeviceDetect as dd } from "./lib/DeviceDetect";
 import { labelsOnly } from "./layers/vector";
 import PrecipitationTypesCapability from "./caps/PrecipitationTypesCapability";
 import CloudsCapability from "./caps/CloudsCapability";
+import RainTotalsCapability from "./caps/RainTotalsCapability";
 import Cells3DCapability from "./caps/Cells3DCapability";
 import { radolanOverlay } from "./layers/dwd";
 import { dropEarlierFrames, forgetEarlierFrames } from "./layers/valueTiles";
@@ -1196,7 +1197,18 @@ const lm = new LayerManager({
         nanobar: nb,
         screenshot,
       },
+    },
+    {
+      name: "rainTotals",
+      capability: RainTotalsCapability,
+      additionalLayers: [labelsOnly()],
+      options: {
+        nanobar: nb,
+        screenshot,
+      },
     }].filter((descriptor) => capabilityEnabled(descriptor.name))
+    // The rain totals' map only in a build that offers it: without the flag no link opens it either.
+    .filter((descriptor) => descriptor.name !== "rainTotals" || FEATURES.rainTotals)
     // A screenshot is of the radar map. Without the 3D one, MapLibre and the
     // storm volumes are never loaded.
     .filter((descriptor) => !screenshot || descriptor.name === "radar"),

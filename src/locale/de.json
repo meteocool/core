@@ -39,6 +39,7 @@
   "rain_and_thunderstorms": "Regen und Gewitter",
   "precipitation_types": "Niederschlagsarten",
   "clouds": "Wolken",
+  "rain_totals": "Regensummen",
   "storm_cells_3d": "3D-Gewitterzellen",
   "preparing_3d": "3D-Karte wird vorbereitet…",
   "loading_3d_words": [
@@ -687,6 +688,52 @@
       "pick": "Wonach die Wolken eingefärbt sind",
       "type": "Art",
       "height": "Höhe"
+    },
+    "rain_totals": {
+      "pick": "Wie viele Stunden die Summe umfasst",
+      "hours": "{hours} h",
+      "scale": "Regensumme in Millimetern; ab {max} mm die letzte Farbe",
+      "loading": "Regensummen werden geladen …",
+      "none": "Für diesen Zeitraum gibt es gerade keine Regensummen",
+      "past": "Regensummen gibt es nur für die Stunden bis jetzt",
+      "span": "Regen von {start} bis {end}",
+      "missing": "{count, plural, one {Für # Stunde fehlen Daten, es fiel also mindestens so viel} other {Für # Stunden fehlen Daten, es fiel also mindestens so viel}}",
+      "no_picture": "die Karte wird noch gezeichnet",
+      "notices": "{count, plural, one {# Sturzflut-Hinweis} other {# Sturzflut-Hinweise}}",
+      "held": "{count, plural, one {# Starkregengebiet nicht bestätigt} other {# Starkregengebiete nicht bestätigt}}",
+      "tap": "für einen Ort auf die Karte tippen",
+      "estimate": "Eigene Schätzung von meteocool aus Radar und Regenmessern, keine amtliche Messung oder Warnung",
+      "place": {
+        "title": "An diesem Ort",
+        "close": "Schließen",
+        "loading": "Wird geladen …",
+        "outside": "Hier gibt es keine Regensummen. Sie decken Deutschland ab.",
+        "failed": "Die Summen für diesen Ort konnten nicht geladen werden. Zum Wiederholen erneut tippen.",
+        "mm": "{mm} mm",
+        "least": "mindestens {mm} mm",
+        "trace": "unter {mm} mm",
+        "unmeasured": "nicht gemessen"
+      },
+      "doubt": {
+        "incomplete": "Einige Stunden wurden hier nicht gemessen, es kann also mehr gefallen sein.",
+        "cold": "Hier war es nahe am Gefrierpunkt. Das Radar sieht dann schmelzenden Schnee und liest ein Mehrfaches des gefallenen Regens, die Summen sind also wahrscheinlich zu hoch.",
+        "stand_in": "Dieser Ort liegt zu nah an einem Radar, um gemessen zu werden. Die Summen sind der Regen direkt um ihn herum.",
+        "no_gauge": "Kein Regenmesser ist nah genug, um das Radar hier zu prüfen."
+      },
+      "area": {
+        "notice_heavy": "Heftiger Starkregen: Sturzflut möglich",
+        "notice_extreme": "Extremer Starkregen: Sturzflut möglich",
+        "own_estimate": "Eigene Schätzung von meteocool, keine amtliche Warnung. Amtliche Warnungen gibt dein Wetterdienst heraus.",
+        "held": "Starkregen im Radar, nicht bestätigt",
+        "fell": "Bis zu {mm} mm in {hours} h, auf etwa {area} km².",
+        "confirmed": "Ein Regenmesser im Gebiet hat {mm} mm gemessen ({station}).",
+        "cold": "Es war nahe am Gefrierpunkt. Dann liest das Radar schmelzenden Schnee als ein Mehrfaches des gefallenen Regens.",
+        "cold_at": "Es war nahe am Gefrierpunkt ({temperature} °C). Dann liest das Radar schmelzenden Schnee als ein Mehrfaches des gefallenen Regens.",
+        "gauges": "Die Regenmesser in der Nähe haben weit weniger gemessen.",
+        "gauges_measured": "{count, plural, one {# Regenmesser in der Nähe hat} other {# Regenmesser in der Nähe haben}} nur {low} bis {high} mm gemessen.",
+        "no_gauge": "Kein Regenmesser ist nah genug, um das Radar zu prüfen.",
+        "no_notice": "Deshalb gibt es hier keinen Sturzflut-Hinweis."
+      }
     },
     "radar_product": {
       "title": "Radarprodukt",

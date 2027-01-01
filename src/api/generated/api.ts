@@ -1618,6 +1618,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v3/rain/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rain totals of the last 1, 6 and 24 hours over Germany.
+         * @description How much rain fell over Germany in the last hour, six hours and twenty-four, and where it was heavy.
+         *
+         *     meteocool's own estimate from radar and gauges, not an official warning:
+         *     for warnings, ask the weather service. Made from DWD's hourly rain, which
+         *     is the radars' rain adjusted to rain gauges, every ten minutes and about
+         *     half an hour after the last hour ends. Each window says when it starts
+         *     and ends and which of its hours are `missing`, by their ends: a missing
+         *     hour is never counted as dry, so a window that lacks one holds a least
+         *     amount. `frame` is the window's tile set, `rain-sqrt-400mm-u8`; null
+         *     until it is tiled. Refetched on the `network` socket event (`rain1h`,
+         *     `rain6h`, `rain24h`).
+         *
+         *     `areas` are the places where the last hour's or six hours' total reached
+         *     DWD's level for heavy rain (25 mm in an hour, 35 mm in six; `extreme`
+         *     over 40 and 60). An area with `notice` true is a flash flood notice. One
+         *     with `notice` false is held back, and `held_for` says why: `cold`, it
+         *     was near or below freezing on the ground, where radar reads melting snow
+         *     as several times the rain that fell and dry snow as less; `gauges`, the gauges round it all measured rain
+         *     and none of them half the level; `no_gauge`, no gauge is near enough to
+         *     have checked the radar. Show a held area as doubtful or not at all, never
+         *     as a warning. 404 if there are no totals up to now. Attribute `credit`
+         *     wherever a total is shown.
+         */
+        get: operations["totals_v3_rain_totals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/rain/totals/at": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rain totals of the last 1, 6 and 24 hours at a place.
+         * @description How much rain fell at a place in the last hour, six hours and twenty-four: the square kilometre it is in.
+         *
+         *     meteocool's own estimate, as `/totals` is. Each window says when it
+         *     starts and ends, which hours it lacks, and `mm`, null where no radar
+         *     measured any hour of it. `doubts` say what is against the number:
+         *     `incomplete`, an hour of the window was not measured here, so more may
+         *     have fallen; `cold`, it was near or below freezing, where the radar reads
+         *     melting snow as several times the rain that fell and dry snow as less, so
+         *     the number may be far off either way; `stand_in`, the place is too near a
+         *     radar for it to measure, and the number is the rain just round it;
+         *     `no_gauge`, no rain gauge is near enough to have checked the radar.
+         *     404 outside the area the totals cover, and if there are none up to now.
+         */
+        get: operations["totals_at_v3_rain_totals_at_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v3/status": {
         parameters: {
             query?: never;
@@ -2640,6 +2712,110 @@ export interface components {
             title: string;
         };
         /**
+         * HeavyRainArea
+         * @description One area where the rain total reached the level for heavy rain, given as a notice or held back.
+         */
+        HeavyRainArea: {
+            /**
+             * Area Km2
+             * @description How large the area is, in square kilometres.
+             */
+            area_km2: number;
+            /**
+             * Coldest C
+             * @description How cold it got near the area's peak during the window, 2 m above the ground.
+             */
+            coldest_c?: number | null;
+            /**
+             * Confirmed By
+             * @description A weather station inside the area whose gauge itself measured the level.
+             */
+            confirmed_by?: string | null;
+            /**
+             * Confirmed Mm
+             * @description What that gauge measured, in mm.
+             */
+            confirmed_mm?: number | null;
+            /**
+             * End
+             * @description When that window ends, unix seconds.
+             */
+            end: number;
+            /**
+             * Gauge High Mm
+             * @description The most any of them measured, in mm.
+             */
+            gauge_high_mm?: number | null;
+            /**
+             * Gauge Low Mm
+             * @description The least any of those gauges measured, in mm.
+             */
+            gauge_low_mm?: number | null;
+            /**
+             * Gauge Middle Mm
+             * @description Their median, in mm.
+             */
+            gauge_middle_mm?: number | null;
+            /**
+             * Gauges
+             * @description How many rain gauges within 25 km of the area measured the whole window.
+             */
+            gauges: number;
+            /**
+             * Held For
+             * @description Why it is held back; empty for a notice. `cold`: near or below freezing on the ground, where radar reads melting snow as several times the rain that fell and dry snow as less. `gauges`: the rain gauges round it all measured rain, evenly, and none half the level. `no_gauge`: no rain gauge is near enough to have checked the radar.
+             */
+            held_for: ("cold" | "gauges" | "no_gauge")[];
+            /**
+             * Hours
+             * @description The window it was found in: 1 or 6 hours.
+             */
+            hours: number;
+            /**
+             * Latitude
+             * @description Where that highest total is, EPSG:4326.
+             */
+            latitude: number;
+            /**
+             * Level
+             * @description `heavy`: at least 25 mm in an hour or 35 mm in six, DWD's third warning level for heavy rain. `extreme`: over 40 mm in an hour or 60 mm in six, its fourth.
+             * @enum {string}
+             */
+            level: "heavy" | "extreme";
+            /** Longitude */
+            longitude: number;
+            /**
+             * Missing
+             * @description The hours of that window there is no rain for, each by its end.
+             */
+            missing: number[];
+            /**
+             * Notice
+             * @description Whether the area is given as a flash flood notice: meteocool's own estimate, not an official warning. False for an area that is held back; show such an area as doubtful or not at all.
+             */
+            notice: boolean;
+            /**
+             * Outline
+             * @description The area as a GeoJSON MultiPolygon's `coordinates`, longitude first.
+             */
+            outline: number[][][][];
+            /**
+             * Peak Mm
+             * @description The highest total in the area, in mm.
+             */
+            peak_mm: number;
+            /**
+             * Start
+             * @description When that window starts, unix seconds.
+             */
+            start: number;
+            /**
+             * Threshold Mm
+             * @description The total from which a cell is part of the area, in mm.
+             */
+            threshold_mm: number;
+        };
+        /**
          * IntensityWord
          * @description What the rain alerts call a dBZ at or above `above`.
          */
@@ -3288,6 +3464,121 @@ export interface components {
         };
         /** @description Also alert, once a rain, when rain at the threshold is this many km away in the run's first lead and not forecast to arrive within `ahead`: 0 for off, else 3 to 50. */
         Radius: number;
+        /**
+         * RainAt
+         * @description The newest rain totals at one place.
+         */
+        RainAt: {
+            /**
+             * Credit
+             * @description The attribution the data's source asks for, to show wherever a total is.
+             */
+            credit: string;
+            /**
+             * End
+             * @description When every window ends, unix seconds.
+             */
+            end: number;
+            /** Windows */
+            windows: components["schemas"]["RainAtWindow"][];
+        };
+        /**
+         * RainAtWindow
+         * @description One window's rain total at a place.
+         */
+        RainAtWindow: {
+            /**
+             * Complete
+             * @description Whether no hour of the window is missing.
+             */
+            complete: boolean;
+            /**
+             * Doubts
+             * @description What is against the number. `incomplete`: an hour of the window was not measured here, so more may have fallen. `cold`: near or below freezing on the ground, where the radar reads melting snow as several times the rain that fell and dry snow as less; the number may be far off either way. `stand_in`: too near a radar for it to measure; the number is the rain just round it. `no_gauge`: no rain gauge is near enough to have checked the radar.
+             */
+            doubts: ("incomplete" | "cold" | "stand_in" | "no_gauge")[];
+            /**
+             * End
+             * @description When the window ends, unix seconds.
+             */
+            end: number;
+            /**
+             * Hours
+             * @description How long the window is: 1, 6 or 24 hours.
+             */
+            hours: number;
+            /**
+             * Missing
+             * @description The hours of the window there is no rain for, each by its end.
+             */
+            missing: number[];
+            /**
+             * Mm
+             * @description The total, in mm; 0 where it was measured and none fell, null where no radar measured it.
+             */
+            mm?: number | null;
+            /**
+             * Start
+             * @description When the window starts, unix seconds.
+             */
+            start: number;
+        };
+        /**
+         * RainTotals
+         * @description The newest rain totals: each window, and the heavy-rain areas found.
+         */
+        RainTotals: {
+            /**
+             * Areas
+             * @description Strongest first within each window.
+             */
+            areas: components["schemas"]["HeavyRainArea"][];
+            /**
+             * Credit
+             * @description The attribution the data's source asks for, to show wherever a total is.
+             */
+            credit: string;
+            /**
+             * End
+             * @description When every window ends, unix seconds.
+             */
+            end: number;
+            /** Windows */
+            windows: components["schemas"]["RainWindow"][];
+        };
+        /**
+         * RainWindow
+         * @description One window of the rain totals: what it covers, what it lacks, and its tile set.
+         */
+        RainWindow: {
+            /**
+             * Complete
+             * @description Whether no hour of the window is missing.
+             */
+            complete: boolean;
+            /**
+             * End
+             * @description When the window ends, unix seconds.
+             */
+            end: number;
+            /** @description The window's total as a tile set, `rain-sqrt-400mm-u8`; null until it is tiled. */
+            frame?: components["schemas"]["RadarFrame"] | null;
+            /**
+             * Hours
+             * @description How long the window is: 1, 6 or 24 hours.
+             */
+            hours: number;
+            /**
+             * Missing
+             * @description The hours of the window there is no rain for, each by its end, unix seconds. Never counted as dry: the total is of the other hours alone, a least amount.
+             */
+            missing: number[];
+            /**
+             * Start
+             * @description When the window starts, unix seconds.
+             */
+            start: number;
+        };
         /**
          * ReportArea
          * @description An area people reported from, by its edges in degrees.
@@ -4009,10 +4300,10 @@ export interface components {
         ValueTiles: {
             /**
              * Encoding
-             * @description Single-band 8-bit greyscale PNG; 0 draws nothing. `rvp6-u8`: pixel = RVP6 = (dBZ + 32.5) * 2, clipped to 0..255, for reflectivity, the fixed heights (`cappi2km` to `cappi8km`) included. `height-250m-u8`, an echo top (`echotop18`, `echotop45`, `echotop50`): pixel * 250 m above sea level, 1..254, 0 where no echo reaches the threshold. `vil-0.5kg-u8`, vertically integrated liquid (`vil`): pixel * 0.5 kg m-2, 1..254, 0 under 0.25. `height-64m-u8`, the satellite's cloud-top height (`cloudtop`): pixel * 64 m above sea level, 1..254, 0 where there is no cloud top or the satellite does not see. `fraction-u8`, the satellite's cloud cover (`cloudcover`): pixel / 254 of the place cloudy, 0 clear or not seen. `cloud-type-u8`, what kind of cloud the satellite saw (`cloudtype`): pixel = a class, 1 clear land, 2 clear sea, 3 land with snow or ice, 4 sea with snow or ice, 5 very low opaque cloud, 6 low opaque, 7 medium opaque, 8 high opaque, 9 very high opaque, 10 high semi-transparent thin, 11 high semi-transparent of mean thickness, 12 high semi-transparent thick, 13 high semi-transparent above low or medium cloud, 14 fractional (broken cloud smaller than a cell), 15 dust-contaminated, 16 opaque dust, 17 ash-contaminated, 18 opaque ash; 0 not classified. `cloud-phase-u8`, what that cloud is made of (`cloudphase`): pixel = 1 water, 2 ice, 3 dust, 4 ash, 5 cloud of undefined phase; 0 clear or not classified, which `cloudtype` tells apart. `us_cloudtype` and `us_cloudphase` are the same two over the United States. Both are classes, never to be interpolated: a byte keeps its class, and a new class takes a new byte.
+             * @description Single-band 8-bit greyscale PNG; 0 draws nothing. `rvp6-u8`: pixel = RVP6 = (dBZ + 32.5) * 2, clipped to 0..255, for reflectivity, the fixed heights (`cappi2km` to `cappi8km`) included. `height-250m-u8`, an echo top (`echotop18`, `echotop45`, `echotop50`): pixel * 250 m above sea level, 1..254, 0 where no echo reaches the threshold. `vil-0.5kg-u8`, vertically integrated liquid (`vil`): pixel * 0.5 kg m-2, 1..254, 0 under 0.25. `height-64m-u8`, the satellite's cloud-top height (`cloudtop`): pixel * 64 m above sea level, 1..254, 0 where there is no cloud top or the satellite does not see. `fraction-u8`, the satellite's cloud cover (`cloudcover`): pixel / 254 of the place cloudy, 0 clear or not seen. `cloud-type-u8`, what kind of cloud the satellite saw (`cloudtype`): pixel = a class, 1 clear land, 2 clear sea, 3 land with snow or ice, 4 sea with snow or ice, 5 very low opaque cloud, 6 low opaque, 7 medium opaque, 8 high opaque, 9 very high opaque, 10 high semi-transparent thin, 11 high semi-transparent of mean thickness, 12 high semi-transparent thick, 13 high semi-transparent above low or medium cloud, 14 fractional (broken cloud smaller than a cell), 15 dust-contaminated, 16 opaque dust, 17 ash-contaminated, 18 opaque ash; 0 not classified. `cloud-phase-u8`, what that cloud is made of (`cloudphase`): pixel = 1 water, 2 ice, 3 dust, 4 ash, 5 cloud of undefined phase; 0 clear or not classified, which `cloudtype` tells apart. `rain-sqrt-400mm-u8`, a rain total (`rain1h`, `rain6h`, `rain24h`): (pixel / 254) squared * 400 mm, 1..254, 0 where none fell or no radar measured. `us_cloudtype` and `us_cloudphase` are the same two over the United States. Both are classes, never to be interpolated: a byte keeps its class, and a new class takes a new byte.
              * @enum {string}
              */
-            encoding: "rvp6-u8" | "height-250m-u8" | "vil-0.5kg-u8" | "height-64m-u8" | "fraction-u8" | "cloud-type-u8" | "cloud-phase-u8";
+            encoding: "rvp6-u8" | "height-250m-u8" | "vil-0.5kg-u8" | "height-64m-u8" | "fraction-u8" | "cloud-type-u8" | "cloud-phase-u8" | "rain-sqrt-400mm-u8";
             /**
              * Tile Id
              * @description The tile set, at the same place as `tile_id`'s.
@@ -5865,6 +6156,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RadarFrame"];
+                };
+            };
+        };
+    };
+    totals_v3_rain_totals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RainTotals"];
+                };
+            };
+            /** @description No rain totals on this server, or none up to now; ask again later. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    totals_at_v3_rain_totals_at_get: {
+        parameters: {
+            query: {
+                /** @description EPSG:4326 latitude */
+                latitude: number;
+                /** @description EPSG:4326 longitude */
+                longitude: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RainAt"];
+                };
+            };
+            /** @description No rain totals on this server, or none up to now; ask again later. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

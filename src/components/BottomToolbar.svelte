@@ -24,6 +24,7 @@
   import { faCircleInfo } from "@fortawesome/free-solid-svg-icons/faCircleInfo";
   import LightningScaleLine from "./scales/LightningScaleLine.svelte";
   import LightningChart from "./LightningChart.svelte";
+  import RainTotalsTray from "./RainTotalsTray.svelte";
   import { precipTypeNames } from "../colormaps";
 
   Chart.defaults.font.size = 10;
@@ -172,6 +173,12 @@
         height: auto;
         min-height: var(--mc-bar-h);
     }
+    /* The rain totals' map: a tray of its own making (RainTotalsTray), as tall as it needs. */
+    .lastUpdatedBottom.rain {
+        height: auto;
+        min-height: var(--mc-bar-h);
+    }
+    .rain .parentz { display: none; }
     .clouds .parentz {
         flex: 1 1 auto;
         min-width: 0;
@@ -313,11 +320,15 @@
         class="bottomToolbar lastUpdatedBottom"
         class:player-open={$bottomToolbarMode === "player"}
         class:clouds={activeCap === "clouds"}
+        class:rain={activeCap === "rainTotals"}
         transition:fly={{ y: 100, duration: 200 }}
         on:introstart={toolbarTransitionStart}
         on:outrostart={toolbarTransitionStart}
         on:introend={toolbarTransitionEnd}
         on:outroend={toolbarTransitionEnd}>
+    {#if activeCap === "rainTotals"}
+        <RainTotalsTray />
+    {/if}
     <!-- Nothing of the radar's: its scale is in the player, which is its tray. -->
     <div class="parentz">
         {#if activeCap === "precipTypes"}

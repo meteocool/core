@@ -39,6 +39,7 @@
   "rain_and_thunderstorms": "Rain and thunderstorms",
   "precipitation_types": "Precipitation types",
   "clouds": "Clouds",
+  "rain_totals": "Rain totals",
   "storm_cells_3d": "3D storm cells",
   "preparing_3d": "Preparing the 3D map…",
   "loading_3d_words": ["Scanning", "Sweeping", "Pinging", "Pulsing", "Beaming", "Echoing", "Ranging", "Tilting", "Rotating", "Backscattering", "Polarizing", "Doppler-shifting", "Dealiasing", "Decluttering", "Calibrating", "Gridding", "Compositing", "Interpolating", "Voxelizing", "Raymarching", "Nowcasting", "Draining battery"],
@@ -1575,6 +1576,52 @@
       "pick": "What the clouds are coloured by",
       "type": "Type",
       "height": "Height"
+    },
+    "rain_totals": {
+      "pick": "How many hours the total covers",
+      "hours": "{hours} h",
+      "scale": "Rain total in millimetres; {max} mm and more is the last colour",
+      "loading": "Loading rain totals…",
+      "none": "No rain totals for this time span at the moment",
+      "past": "Rain totals are only available for the hours up to now",
+      "span": "Rain from {start} to {end}",
+      "missing": "{count, plural, one {# hour has no data, so at least this much fell} other {# hours have no data, so at least this much fell}}",
+      "no_picture": "the map is still being drawn",
+      "notices": "{count, plural, one {# flash flood notice} other {# flash flood notices}}",
+      "held": "{count, plural, one {# heavy-rain area not confirmed} other {# heavy-rain areas not confirmed}}",
+      "tap": "tap the map for a place",
+      "estimate": "meteocool's own estimate from radar and rain gauges, not an official measurement or warning",
+      "place": {
+        "title": "At this place",
+        "close": "Close",
+        "loading": "Loading…",
+        "outside": "No rain totals here. They cover Germany.",
+        "failed": "The totals for this place could not be loaded. Tap again to retry.",
+        "mm": "{mm} mm",
+        "least": "at least {mm} mm",
+        "trace": "under {mm} mm",
+        "unmeasured": "not measured"
+      },
+      "doubt": {
+        "incomplete": "Some hours were not measured here, so more may have fallen.",
+        "cold": "It was near freezing here. Radar then sees melting snow and reads several times the rain that fell, so these totals are likely too high.",
+        "stand_in": "This place is too close to a radar to be measured. The totals are the rain just around it.",
+        "no_gauge": "No rain gauge is near enough to have checked the radar here."
+      },
+      "area": {
+        "notice_heavy": "Heavy rain: flash flood possible",
+        "notice_extreme": "Extreme rain: flash flood possible",
+        "own_estimate": "meteocool's own estimate, not an official warning. Official warnings come from your weather service.",
+        "held": "Heavy rain on radar, not confirmed",
+        "fell": "Up to {mm} mm in {hours} h, over about {area} km².",
+        "confirmed": "A rain gauge in the area measured {mm} mm ({station}).",
+        "cold": "It was near freezing, when radar reads melting snow as several times the rain that fell.",
+        "cold_at": "It was near freezing ({temperature} °C), when radar reads melting snow as several times the rain that fell.",
+        "gauges": "The rain gauges nearby measured far less.",
+        "gauges_measured": "{count, plural, one {# rain gauge nearby measured} other {# rain gauges nearby measured}} only {low} to {high} mm.",
+        "no_gauge": "No rain gauge is near enough to check the radar.",
+        "no_notice": "So no flash flood notice is given here."
+      }
     },
     "radar_product": {
       "title": "Radar product",

@@ -13,11 +13,12 @@ import type { NoPicture } from "./lib/sideBySide";
 import { showsForecastStep } from "./lib/freshness";
 import { DEFAULT_CLOUD_STYLE, type CloudStyle } from "./lib/cloudStyle";
 import type { CloudMapProduct } from "./lib/cloudMap";
+import { DEFAULT_RAIN_WINDOW, type RainWindowHours } from "./lib/rainTotals";
 import { defaultPeel } from "./lib/peel";
 import { stationsOfferedAt } from "./lib/germany";
 import { DEFAULT_STATION_CHOICE, type ShownStation, type StationChoice } from "./lib/stations";
 import { derived, readable, writable } from "svelte/store";
-import type { CellTrackProperties, Storm, StormGroup } from "./api";
+import type { CellTrackProperties, HeavyRainArea, RainAt, RainTotals, Storm, StormGroup } from "./api";
 import type { Section } from "./lib/section";
 import type { ReelState } from "./lib/sectionReel";
 import type { CountryNetwork } from "./api/events";
@@ -45,6 +46,26 @@ export const capDescription = writable<string>("Meteorology for everyone");
 export const capLastUpdated = writable<Date | null>(null);
 /** Which picture the clouds' map draws (caps/CloudsCapability.ts): the kind of cloud, or how high its top is. */
 export const cloudMapProduct = writable<CloudMapProduct>("type");
+/** Which window the rain totals' map draws (caps/RainTotalsCapability.ts): the last hour, six hours or day. */
+export const rainWindow = writable<RainWindowHours>(DEFAULT_RAIN_WINDOW);
+/**
+ * What the rain totals' map has to draw: `loading` until the first answer,
+ * the answer, `none` where there are no totals up to now, and `past` in a
+ * past window, which has none.
+ */
+export const rainTotals = writable<RainTotals | "loading" | "none" | "past">("loading");
+/**
+ * The place tapped on the rain totals' map: its totals (`loading` until they
+ * are here, `outside` where there are none, `failed` where asking did not
+ * work), and the heavy-rain area it is in, if any. Null while nothing is asked.
+ */
+export interface RainAsked {
+  lat: number;
+  lon: number;
+  at: RainAt | "loading" | "outside" | "failed";
+  area: HeavyRainArea | null;
+}
+export const rainAsked = writable<RainAsked | null>(null);
 /**
  * The frame on screen, and the newest observation the radar grid holds, as the
  * same unix-second steps the grid keys them by, or 0 before any grid has

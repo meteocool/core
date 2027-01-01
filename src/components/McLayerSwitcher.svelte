@@ -32,7 +32,10 @@
     { layer: "cells3d", label: `⛰️ ${$_("storm_cells_3d")}`, preview: true },
     { layer: "precipTypes", label: `💧 ${$_("precipitation_types")}` },
     { layer: "lightning", label: `⚡️ ${$_("lightning")}` },
+    { layer: "rainTotals", label: `☔ ${$_("rain_totals")}` },
   ].filter((tile) => capabilityEnabled(tile.needs ?? tile.layer)
+    // The rain totals' tile only where this build has their map (features.ts).
+    && (tile.layer !== "rainTotals" || FEATURES.rainTotals)
     // meteoair's tile only where this build offers the flight (features.ts).
     && (tile.layer !== "meteoair" || FEATURES.meteoair));
 
