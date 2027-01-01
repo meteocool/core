@@ -2,6 +2,7 @@ import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
 import VectorSource from "ol/source/Vector";
 import VectorLayer from "ol/layer/Vector";
+import LRUCache from "ol/structs/LRUCache";
 import Style from "ol/style/Style";
 import Icon from "ol/style/Icon";
 import Text from "ol/style/Text";
@@ -134,20 +135,20 @@ export default function makeStationLayer(): StationLayer {
   let choice: StationChoice = "wind";
   let radarPalette = "classic";
   let stale = false;
-  const barbs = new Map<string, Style>();
+  // Keep the common winds without holding a canvas for every past observation.
+  const barbs = new LRUCache<Style>(256);
   const labels = new Map<string, Style>();
 
   const barbStyle = (knots: number, fromDeg: number): Style => {
     const shape = windBarb(knots, fromDeg);
     const key = shape.kind === "calm" ? "calm" : `${shape.knots}:${Math.round(fromDeg)}`;
-    let style = barbs.get(key);
-    if (!style) {
-      const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
-      style = new Style({
-        image: new Icon({ img: drawBarb(shape, palette, ratio), scale: 1 / ratio, rotateWithView: true }),
-      });
-      barbs.set(key, style);
-    }
+    if (barbs.containsKey(key)) return barbs.get(key);
+    const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
+    const style = new Style({
+      image: new Icon({ img: drawBarb(shape, palette, ratio), scale: 1 / ratio, rotateWithView: true }),
+    });
+    barbs.set(key, style);
+    barbs.expireCache();
     return style;
   };
 

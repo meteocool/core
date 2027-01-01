@@ -139,8 +139,11 @@ export function stationsAt(shown: number, newest: number, past = false): Date | 
 export function windOf(choice: StationChoice, station: ObservedProperties): { knots: number; fromDeg: number } | null {
   const speed = choice === "gusts" ? station.gust_m_s ?? station.gust_1h_m_s : station.wind_speed_m_s;
   const from = choice === "gusts" ? station.gust_direction_deg ?? station.wind_direction_deg : station.wind_direction_deg;
-  if (typeof speed !== "number" || typeof from !== "number") return null;
-  return { knots: toKnots(speed), fromDeg: from };
+  // The station feed allows a stronger gust than a sustained wind.
+  const maximum = choice === "gusts" ? 150 : 100;
+  if (speed == null || !Number.isFinite(speed) || speed < 0 || speed > maximum) return null;
+  if (from == null || !Number.isFinite(from) || from < 0 || from > 360) return null;
+  return { knots: toKnots(speed), fromDeg: from === 360 ? 0 : from };
 }
 
 /**
