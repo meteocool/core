@@ -176,8 +176,9 @@ export interface RainAtLike extends RainWindowLike {
  *
  * - `unmeasured`: no radar measured any hour of it here. No number.
  * - `least`: hours are missing, so at least this much fell.
- * - `doubtful`: it was near freezing, where the radar reads too much. The
- *   number is shown, and not to be trusted.
+ * - `doubtful`: it was near or below freezing, where the radar reads
+ *   melting snow as too much and dry snow as too little. The number is
+ *   shown, and not to be trusted either way.
  * - `plain`: nothing is against it that changes how the number reads.
  *
  * A stand-in, or no gauge near, is said beside the number and does not

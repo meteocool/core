@@ -1604,7 +1604,7 @@
       },
       "doubt": {
         "incomplete": "Some hours were not measured here, so more may have fallen.",
-        "cold": "It was near freezing here. Radar then sees melting snow and reads several times the rain that fell, so these totals are likely too high.",
+        "cold": "It was near or below freezing here. Radar reads melting snow as several times the rain that fell, and dry snow as less, so these totals may be far off.",
         "stand_in": "This place is too close to a radar to be measured. The totals are the rain just around it.",
         "no_gauge": "No rain gauge is near enough to have checked the radar here."
       },
@@ -1615,8 +1615,8 @@
         "held": "Heavy rain on radar, not confirmed",
         "fell": "Up to {mm} mm in {hours} h, over about {area} km².",
         "confirmed": "A rain gauge in the area measured {mm} mm ({station}).",
-        "cold": "It was near freezing, when radar reads melting snow as several times the rain that fell.",
-        "cold_at": "It was near freezing ({temperature} °C), when radar reads melting snow as several times the rain that fell.",
+        "cold": "It was near or below freezing, when radar reads melting snow as several times the rain that fell.",
+        "cold_at": "It was cold ({temperature} °C), when radar reads melting snow as several times the rain that fell.",
         "gauges": "The rain gauges nearby measured far less.",
         "gauges_measured": "{count, plural, one {# rain gauge nearby measured} other {# rain gauges nearby measured}} only {low} to {high} mm.",
         "no_gauge": "No rain gauge is near enough to check the radar.",

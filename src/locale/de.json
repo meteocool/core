@@ -716,7 +716,7 @@
       },
       "doubt": {
         "incomplete": "Einige Stunden wurden hier nicht gemessen, es kann also mehr gefallen sein.",
-        "cold": "Hier war es nahe am Gefrierpunkt. Das Radar sieht dann schmelzenden Schnee und liest ein Mehrfaches des gefallenen Regens, die Summen sind also wahrscheinlich zu hoch.",
+        "cold": "Hier war es nahe am oder unter dem Gefrierpunkt. Das Radar liest schmelzenden Schnee als ein Mehrfaches des gefallenen Regens und trockenen Schnee als weniger, die Summen können also weit danebenliegen.",
         "stand_in": "Dieser Ort liegt zu nah an einem Radar, um gemessen zu werden. Die Summen sind der Regen direkt um ihn herum.",
         "no_gauge": "Kein Regenmesser ist nah genug, um das Radar hier zu prüfen."
       },
@@ -727,8 +727,8 @@
         "held": "Starkregen im Radar, nicht bestätigt",
         "fell": "Bis zu {mm} mm in {hours} h, auf etwa {area} km².",
         "confirmed": "Ein Regenmesser im Gebiet hat {mm} mm gemessen ({station}).",
-        "cold": "Es war nahe am Gefrierpunkt. Dann liest das Radar schmelzenden Schnee als ein Mehrfaches des gefallenen Regens.",
-        "cold_at": "Es war nahe am Gefrierpunkt ({temperature} °C). Dann liest das Radar schmelzenden Schnee als ein Mehrfaches des gefallenen Regens.",
+        "cold": "Es war nahe am oder unter dem Gefrierpunkt. Dann liest das Radar schmelzenden Schnee als ein Mehrfaches des gefallenen Regens.",
+        "cold_at": "Es war kalt ({temperature} °C). Dann liest das Radar schmelzenden Schnee als ein Mehrfaches des gefallenen Regens.",
         "gauges": "Die Regenmesser in der Nähe haben weit weniger gemessen.",
         "gauges_measured": "{count, plural, one {# Regenmesser in der Nähe hat} other {# Regenmesser in der Nähe haben}} nur {low} bis {high} mm gemessen.",
         "no_gauge": "Kein Regenmesser ist nah genug, um das Radar zu prüfen.",
