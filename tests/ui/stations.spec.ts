@@ -84,6 +84,27 @@ test("the stations are off by default, and the player's pill turns them on and o
   expect(await someStation(page)).toBeNull();
 });
 
+test("playing back different winds keeps recent barbs and lets old canvases go", async ({ page }) => {
+  await openWithStations(page);
+  await expect.poll(() => someStation(page)).not.toBeNull();
+  const cached = await page.evaluate(() => {
+    const layer = (window as any).lm.getCurrentMap().getAllLayers().find((candidate: any) => candidate.getSource?.()?.getFeatures?.()
+      ?.some((feature: any) => feature.get("observed")));
+    const feature = layer.getSource().getFeatures()[0].clone();
+    feature.setProperties({ silent: false, thinned: false });
+    const style = layer.getStyleFunction();
+    const barb = (direction: number) => {
+      feature.set("observed", { wind_speed_m_s: 10, wind_direction_deg: direction });
+      return style(feature, 1);
+    };
+    const first = barb(0);
+    for (let direction = 1; direction <= 256; direction++) barb(direction);
+    const last = barb(256);
+    return { reused: last === barb(256), evicted: first !== barb(0) };
+  });
+  expect(cached).toEqual({ reused: true, evicted: true });
+});
+
 test("the stations stay on once turned on", async ({ page }) => {
   await openRadar(page, GERMANY_VIEW);
   await toggle(page).click();

@@ -99,6 +99,17 @@ test("a barb's wind is in knots, from the gust's own direction for gusts", () =>
   assert.equal(windOf("gusts", values)!.fromDeg, 260);
 });
 
+test("a bad wind leaves room for another station, and both readings of north share a barb", () => {
+  const wind = (speed: number, from: number) => windOf("wind", station({ wind_speed_m_s: speed, wind_direction_deg: from }));
+  for (const speed of [-1, 101, Infinity, NaN]) assert.equal(wind(speed, 90), null);
+  for (const from of [-1, 361, Infinity, NaN]) assert.equal(wind(5, from), null);
+  assert.ok(wind(100, 0));
+  assert.deepEqual(wind(100, 360), wind(100, 0));
+  assert.equal(wind(0, 0)?.knots, 0);
+  assert.ok(windOf("gusts", station({ gust_1h_m_s: 150, wind_direction_deg: 360 })));
+  assert.equal(windOf("gusts", station({ gust_m_s: 151, gust_direction_deg: 0 })), null);
+});
+
 test("a station without a speed or a direction gets no barb", () => {
   assert.equal(windOf("wind", station({ wind_speed_m_s: 3 })), null);
   assert.equal(windOf("gusts", station({ wind_speed_m_s: 3, wind_direction_deg: 90 })), null);
