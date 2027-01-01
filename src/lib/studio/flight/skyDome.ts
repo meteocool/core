@@ -35,8 +35,11 @@ const THIN_HAZE = 0.0022;
 const THIN_HAZE_KM = 6;
 /** How much further on than back the haze throws light. */
 const ONWARD = 0.76;
-/** What ozone takes, 1/km in the middle of its layer: what keeps the blue blue with the sun low. */
-const OZONE: Rgb = [0.00065, 0.00188, 0.000085];
+/**
+ * What ozone takes, 1/km in the middle of its layer: what keeps the blue blue with the sun low. Of red what it takes of all
+ * a screen's, from 600 nm on, where it takes most, and not of the far red at 680: by that a low sun's sky was brown to the top.
+ */
+const OZONE: Rgb = [0.002, 0.00188, 0.000085];
 /** What the ground throws back up. */
 const GROUND = 0.2;
 
@@ -176,15 +179,20 @@ function lightFrom(eyeKm: number, up: number, along: number, sunUp: number, many
 
 /**
  * What a camera set to daylight makes of each colour, against green, and how much livelier than it is it shows it:
- * with a high sun, and with a low one, whose sky would be violet for it.
+ * with a high sun, and with a low one, whose sky would be violet for it. And with one all but set, whose red light a
+ * camera takes still more for white the nearer to it it looks: over it photographs are blue again from some fifteen
+ * degrees up, and away from it they have a warm horizon.
  */
 const DAYLIGHT: Rgb = [0.9, 1, 1.24];
 const LOW_LIGHT: Rgb = [0.8, 1.0, 1.3];
+const LAST_LIGHT: Rgb = [0.7, 1.0, 1.6];
 /** And from high up, where the sun's own light has lost none of its blue and wants none given back: a haze lit by it is cream, not lavender. */
 const HIGH_LIGHT: Rgb = [0.97, 1, 1.1];
 const LIVELIER = 1.3;
 /** How low the sun is for that, 0 at 14 degrees and 1 at 6. */
 const lowness = (sunElevation: number) => Math.min(Math.max((14 - sunElevation) / 8, 0), 1);
+/** And for the last light: 0 at 6 degrees and 1 at 2. */
+const lastness = (sunElevation: number) => Math.min(Math.max((6 - sunElevation) / 4, 0), 1);
 /** How far a camera or an eye opens up, with the sun at 33 degrees, and the more so the lower it is: from what the photographs were taken at. */
 const OPEN = 13;
 const OPENS = 0.9;
@@ -216,10 +224,11 @@ const openAt = (sunElevation: number, eyeKm: number) => (
 );
 
 /** A light as it is shown: 0 to 1, on a screen's scale. */
-function shownAt(light: Rgb, open: number, low: number, eyeKm: number): Rgb {
+function shownAt(light: Rgb, open: number, sunElevation: number, fromSun: number, eyeKm: number): Rgb {
+  const [low, last] = [lowness(sunElevation), lastness(sunElevation) * Math.exp(-((fromSun / SHADES.round) ** 2))];
   const high = 1 - Math.exp(-Math.max(eyeKm, 0) / HIGH.km);
   const white = each((at) => {
-    const near = DAYLIGHT[at] + (LOW_LIGHT[at] - DAYLIGHT[at]) * low;
+    const near = DAYLIGHT[at] + (LOW_LIGHT[at] - DAYLIGHT[at]) * low + (LAST_LIGHT[at] - LOW_LIGHT[at]) * last;
     return light[at] * (near + (HIGH_LIGHT[at] - near) * high);
   });
   // Three colours are worked out where light has hundreds, and a red and a blue that lie together, as over a low sun
@@ -249,7 +258,7 @@ export function skyAt(sunElevation: number, eyeKm: number, elevation: number, ro
   const up = Math.sin(looked * RAD), along = Math.cos(round * RAD);
   const light = lightFrom(Math.max(eyeKm, 0.01), up, along, sunUp, many ?? manyTimes(sunUp));
   const fromSun = Math.acos(Math.min(Math.max(up * sunUp + Math.sqrt(1 - up * up) * Math.cos(sunElevation * RAD) * along, -1), 1)) / RAD;
-  return shownAt(light, openAt(sunElevation, eyeKm) * shadedAt(sunElevation, eyeKm, fromSun, seen), lowness(sunElevation), eyeKm);
+  return shownAt(light, openAt(sunElevation, eyeKm) * shadedAt(sunElevation, eyeKm, fromSun, seen), sunElevation, fromSun, eyeKm);
 }
 
 /** How high one looks in a row of the table and how far round from the sun in a column, 0 to 1 of either: closest together at the horizon, and at the sun. */

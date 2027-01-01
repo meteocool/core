@@ -37,7 +37,7 @@ test("over a low sun it is deep, its warm colours low down, and never violet", (
   for (const sun of [1, 3, 5, 8]) {
     const [low, over] = [skyAt(sun, 0.1, 3, 8), skyAt(sun, 0.1, sun + 22, 8)];
     assert.ok(bright(over) < 0.7 * bright(low), `sun ${sun}`);
-    assert.ok(blueness(low) < 0.75 && blueness(over) > 0.85);
+    assert.ok(blueness(low) < 0.8 && blueness(over) > 0.85);
     // Green is never far under red and blue both: that is violet.
     for (const elevation of [2, 10, 25, 50]) {
       for (const round of [5, 40, 120]) {
@@ -84,4 +84,11 @@ test("the table holds the sky where it is looked up", () => {
   assert.ok(Math.abs(domeRow(elevation) * (DOME_ROWS - 1) - row) < 1e-9);
   assert.ok(Math.abs(domeColumn(round) * (DOME_COLUMNS - 1) - column) < 1e-9);
   skyAt(20, 2, elevation, round).forEach((part, at) => assert.ok(Math.abs(table[(row * DOME_COLUMNS + column) * 4 + at] - part) < 1e-6));
+});
+test("over a sun all but set the sky is blue again from some fifteen degrees up, and its warm colours are low", () => {
+  for (const sun of [1, 3]) {
+    const [high, low] = [skyAt(sun, 0.3, 25, 8), skyAt(sun, 0.3, 1, 8)];
+    assert.ok(high[2] > high[0] * 1.15, `${sun}: ${high}`);
+    assert.ok(low[0] > low[2] * 1.5, `${sun}: ${low}`);
+  }
 });
