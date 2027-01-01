@@ -388,6 +388,13 @@ const LOWER_WIDER = 2;
  * kilometre was a fog on the water.
  */
 const UNMEASURED_STEP = 1;
+/**
+ * And where that is so of more than this share of the low cloud, tops up to
+ * this many steps, in the lowest 300 m, are no measure of the others: most of
+ * them are not measured either, and broken cloud as high as they say closed
+ * round whoever was under it.
+ */
+const UNMEASURED = { share: 0.02, steps: 4 } as const;
 
 /**
  * How high the cloud under a veil is taken to be, place by place, `across`
@@ -403,6 +410,13 @@ function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array | nu
   let across = Math.max(1, Math.ceil(width / LOWER_TEXELS));
   let [sum, count] = [new Float32Array(across * across), new Float32Array(across * across)];
   let wanted = false;
+  let [low, lowest] = [0, 0];
+  for (let at = 0; at < width * width * 2; at += 2) {
+    if (texels[at + 1] === 0) continue;
+    low += 1;
+    if (texels[at] === UNMEASURED_STEP) lowest += 1;
+  }
+  const from = lowest > low * UNMEASURED.share ? UNMEASURED.steps + 1 : 0;
   for (let y = 0, at = 0; y < width; y += 1) {
     const row = Math.floor(y / LOWER_TEXELS) * across;
     for (let x = 0; x < width; x += 1, at += 1) {
@@ -411,7 +425,7 @@ function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array | nu
           wanted = true;
           continue;
         }
-        if (classes && isHigh(classes[at])) continue;
+        if (texels[at * 2] < from || (classes && isHigh(classes[at]))) continue;
         const into = row + Math.floor(x / LOWER_TEXELS);
         sum[into] += texels[at * 2];
         count[into] += 1;

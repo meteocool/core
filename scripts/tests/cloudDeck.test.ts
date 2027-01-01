@@ -498,6 +498,15 @@ test("a top on the lowest step is not a height: that cloud is as high as the low
   assert.equal(deckWith(3).texels[(10 * among.size + 4) * 2], 3, "low as measured");
 });
 
+test("where many tops are not measured, those in the lowest 300 m are no measure of them", () => {
+  const size = 32;
+  const deckOf = (steps: number[]) => deckMosaic([new Uint8Array(size * size).map((_, at) => steps[at % steps.length]), null, null, null], size);
+  const many = deckOf([1, 4, 4, 20]);
+  assert.deepEqual([...many.texels.slice(0, 8)].filter((_, at) => at % 2 === 0), [20, 4, 4, 20], "broken cloud, not fog");
+  const foggy = deckOf([1, ...new Array<number>(70).fill(4)]);
+  assert.equal(foggy.texels[0], 4, "one among tops that are measured");
+});
+
 test("with no lower top measured near, the cloud under a veil is where such cloud is guessed to be", () => {
   const size = 256;
   const filled = (byte: number) => new Uint8Array(size * size).fill(byte);
