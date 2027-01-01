@@ -436,7 +436,9 @@ function drawRuler(
   context.font = "9px system-ui, sans-serif";
   context.textAlign = "right";
   context.textBaseline = "middle";
-  for (let km = 0; km <= highKm + 1e-6; km += step) {
+  const last = Math.min(Math.floor((highKm + 1e-6) / step), Math.floor(height / MIN_TICK_PX));
+  for (let tick = 0; tick <= last; tick += 1) {
+    const km = tick * step;
     const py = y(km);
     context.beginPath();
     context.moveTo(x - 3, py);

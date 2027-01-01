@@ -44,6 +44,16 @@ const CELL = {
   ],
 } as unknown as CellCurrent;
 
+test("a bad echo top drops just that layer, including from the family frame", () => {
+  const [outer, ...inner] = CELL.structure!;
+  for (const top_m of [NaN, Infinity, 30_001]) {
+    const bad = { ...outer, top_m };
+    assert.equal(cellVolume({ ...CELL, structure: [bad] }), null);
+    assert.equal(cellVolume({ ...CELL, structure: [bad, ...inner] })?.top, inner[0].top_m);
+  }
+  assert.equal(cellVolume({ ...CELL, structure: [{ ...outer, top_m: 22_000 }] })?.top, 22_000);
+});
+
 /* ---- the geometry it is built on --------------------------------------- */
 
 test("a shell scaled to a quarter of the area is half the width", () => {

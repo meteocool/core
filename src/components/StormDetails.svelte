@@ -995,7 +995,7 @@ function close() {
   <!-- Numbers before models: the readings are the answer to "how bad is it",
        which is what a reader wants first, and the 3D shapes are the slower,
        more exploratory read that can wait until they have scrolled to it. -->
-  {#if shape && !phone3d}
+  {#if shape && modelFrame && !phone3d}
     <h3 class="section">
       {$_("storm.section.structure")}<span class="aside">{$_("storm.section.structure_aside")}</span>
     </h3>
