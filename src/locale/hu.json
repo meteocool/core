@@ -1349,7 +1349,8 @@
       "silent_since": "Utolsó mérés: {time}.",
       "latest": "Legfrissebb értékek",
       "source": "Adatok: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Adatok: EUMETNET (CC BY 4.0)"
+      "sourceEumetnet": "Adatok: EUMETNET (CC BY 4.0)",
+      "sourceLanuk": "Adatok: LANUK NRW (dl-de/zero-2-0)"
     },
     "history": {
       "title": "Előzmények",

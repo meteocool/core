@@ -159,7 +159,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every weather station that currently publishes observations: DWD's in Germany, and EUMETNET's members' elsewhere in Europe.
+         * Every weather station that currently publishes observations: DWD's in Germany, rain gauges a German state runs itself, and EUMETNET's members' elsewhere in Europe.
          * @description The stations, where they are, who publishes them, how often and what.
          */
         get: operations["stations_stations_get"];
@@ -1104,10 +1104,10 @@ export interface components {
         NetworkRefresh: {
             /**
              * Network
-             * @description Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `hu` HungaroMet, `is` the Icelandic Met Office, `mt` Malta, `es` AEMET, `at` Hochficht in Austria, `ro` ANM, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop`, how cloudy each place is, `cloudcover`, what kind of cloud it is, `cloudtype`, and whether of water or ice, `cloudphase`, and over the United States, `us_cloudtop`, `us_cloudcover`, `us_cloudtype` and `us_cloudphase`
+             * @description Which frame: `ch` MeteoSwiss, `fr` Meteo-France, `cz` CHMI, `pl` IMGW, `be` RMI and VMM, `sk` SHMU, `lt` LHMT, `ee` KAUR, `ie` Met Eireann, `hr` DHMZ, `dk` DMI, `nl` KNMI, `fi` FMI, `se` SMHI, `no` MET Norway, `hu` HungaroMet, `is` the Icelandic Met Office, `mt` Malta, `es` AEMET, `at` Hochficht in Austria, `ro` ANM, `us` the United States from NOAA's MRMS, `eu` the merged composite of every network, `dmax` DWD's column maximum, `colmax` meteocool's column maximum of every network, and from the same pass its echo tops at 18, 45 and 50 dBZ, `echotop18`, `echotop45` and `echotop50`, its vertically integrated liquid, `vil`, and its reflectivity at 2, 3, 5 and 8 km above sea level, `cappi2km`, `cappi3km`, `cappi5km` and `cappi8km`; and the United States' column maximum, 18 dBZ echo top and vertically integrated liquid from MRMS, `us_colmax`, `us_echotop18` and `us_vil`; and the satellite's cloud cover over Europe, its cloud-top heights `cloudtop`, how cloudy each place is, `cloudcover`, what kind of cloud it is, `cloudtype`, and whether of water or ice, `cloudphase`, and over the United States, `us_cloudtop`, `us_cloudcover`, `us_cloudtype` and `us_cloudphase`; and how much rain fell over Germany in the last hour, six and twenty-four, `rain1h`, `rain6h` and `rain24h`
              * @enum {string}
              */
-            network: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "hu" | "is" | "mt" | "at" | "ro" | "es" | "us" | "eu" | "dmax" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover" | "us_cloudtype" | "us_cloudphase";
+            network: "ch" | "fr" | "cz" | "pl" | "be" | "sk" | "lt" | "ee" | "ie" | "hr" | "dk" | "nl" | "fi" | "se" | "no" | "hu" | "is" | "mt" | "at" | "ro" | "es" | "us" | "eu" | "dmax" | "colmax" | "echotop18" | "echotop45" | "echotop50" | "vil" | "cappi2km" | "cappi3km" | "cappi5km" | "cappi8km" | "us_colmax" | "us_echotop18" | "us_vil" | "cloudtop" | "cloudcover" | "cloudtype" | "cloudphase" | "us_cloudtop" | "us_cloudcover" | "us_cloudtype" | "us_cloudphase" | "rain1h" | "rain6h" | "rain24h";
         };
         /**
          * NowcastRefresh
@@ -1304,7 +1304,7 @@ export interface components {
             geometry: components["schemas"]["StationPoint"];
             /**
              * Id
-             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe
+             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe, and `lanuk-` and the gauge's number for one of North Rhine-Westphalia's own
              */
             id: string;
             properties: components["schemas"]["ObservedProperties"];
@@ -1327,7 +1327,7 @@ export interface components {
             country?: string | null;
             /**
              * Datasets
-             * @description What it reports. For `dwd`, the ten-minute series it publishes: air_temperature, extreme_temperature, wind, extreme_wind, precipitation, solar. For `esoh`, the CF standard names its values came from, such as air_temperature, wind_speed or precipitation_amount
+             * @description What it reports. For `dwd`, the ten-minute series it publishes: air_temperature, extreme_temperature, wind, extreme_wind, precipitation, solar. For `lanuk`, precipitation, by the hour. For `esoh`, the CF standard names its values came from, such as air_temperature, wind_speed or precipitation_amount
              */
             datasets: string[];
             /**
@@ -1435,18 +1435,18 @@ export interface components {
             pressure_msl_hpa?: number | null;
             /**
              * Source
-             * @description Who publishes its values: `dwd`, Germany's weather service, for a German station; `esoh`, the observations hub of EUMETNET, the European national weather services, for one elsewhere in Europe. Values from `esoh` are EUMETNET's, under CC BY 4.0. While that hub has nothing, observations of a station elsewhere in Europe can say `dwd`: its hourly report, as Germany's weather service passes it on
+             * @description Who publishes its values: `dwd`, Germany's weather service, for a German station; `lanuk`, the environment agency of North Rhine-Westphalia, for the rain gauges it runs itself, whose values are raw and can be wrong; `esoh`, the observations hub of EUMETNET, the European national weather services, for one elsewhere in Europe. Values from `esoh` are EUMETNET's, under CC BY 4.0. While that hub has nothing, observations of a station elsewhere in Europe can say `dwd`: its hourly report, as Germany's weather service passes it on
              * @enum {string}
              */
-            source: "dwd" | "esoh";
+            source: "dwd" | "esoh" | "lanuk";
             /**
              * State
-             * @description The German state it is in; for `dwd` stations only
+             * @description The German state it is in; for `dwd` and `lanuk` stations only
              */
             state?: string | null;
             /**
              * Station
-             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe
+             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe, and `lanuk-` and the gauge's number for one of North Rhine-Westphalia's own
              */
             station: string;
             /**
@@ -1824,7 +1824,7 @@ export interface components {
             geometry: components["schemas"]["StationPoint"];
             /**
              * Id
-             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe
+             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe, and `lanuk-` and the gauge's number for one of North Rhine-Westphalia's own
              */
             id: string;
             properties: components["schemas"]["StationInfo"];
@@ -1847,7 +1847,7 @@ export interface components {
             country?: string | null;
             /**
              * Datasets
-             * @description What it reports. For `dwd`, the ten-minute series it publishes: air_temperature, extreme_temperature, wind, extreme_wind, precipitation, solar. For `esoh`, the CF standard names its values came from, such as air_temperature, wind_speed or precipitation_amount
+             * @description What it reports. For `dwd`, the ten-minute series it publishes: air_temperature, extreme_temperature, wind, extreme_wind, precipitation, solar. For `lanuk`, precipitation, by the hour. For `esoh`, the CF standard names its values came from, such as air_temperature, wind_speed or precipitation_amount
              */
             datasets: string[];
             /**
@@ -1864,18 +1864,18 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Who publishes its values: `dwd`, Germany's weather service, for a German station; `esoh`, the observations hub of EUMETNET, the European national weather services, for one elsewhere in Europe. Values from `esoh` are EUMETNET's, under CC BY 4.0. While that hub has nothing, observations of a station elsewhere in Europe can say `dwd`: its hourly report, as Germany's weather service passes it on
+             * @description Who publishes its values: `dwd`, Germany's weather service, for a German station; `lanuk`, the environment agency of North Rhine-Westphalia, for the rain gauges it runs itself, whose values are raw and can be wrong; `esoh`, the observations hub of EUMETNET, the European national weather services, for one elsewhere in Europe. Values from `esoh` are EUMETNET's, under CC BY 4.0. While that hub has nothing, observations of a station elsewhere in Europe can say `dwd`: its hourly report, as Germany's weather service passes it on
              * @enum {string}
              */
-            source: "dwd" | "esoh";
+            source: "dwd" | "esoh" | "lanuk";
             /**
              * State
-             * @description The German state it is in; for `dwd` stations only
+             * @description The German state it is in; for `dwd` and `lanuk` stations only
              */
             state?: string | null;
             /**
              * Station
-             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe
+             * @description The station's id: DWD's five digits for a German station, its WIGOS id for one elsewhere in Europe, and `lanuk-` and the gauge's number for one of North Rhine-Westphalia's own
              */
             station: string;
         };

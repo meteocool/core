@@ -1349,7 +1349,8 @@
       "silent_since": "Paskutinis matavimas: {time}.",
       "latest": "Naujausios reikšmės",
       "source": "Duomenys: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Duomenys: EUMETNET (CC BY 4.0)"
+      "sourceEumetnet": "Duomenys: EUMETNET (CC BY 4.0)",
+      "sourceLanuk": "Duomenys: LANUK NRW (dl-de/zero-2-0)"
     },
     "history": {
       "title": "Istorija",

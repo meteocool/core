@@ -1349,7 +1349,8 @@
       "silent_since": "Viimeisin mittaus: {time}.",
       "latest": "Uusimmat arvot",
       "source": "Tiedot: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Tiedot: EUMETNET (CC BY 4.0)"
+      "sourceEumetnet": "Tiedot: EUMETNET (CC BY 4.0)",
+      "sourceLanuk": "Tiedot: LANUK NRW (dl-de/zero-2-0)"
     },
     "history": {
       "title": "Historia",

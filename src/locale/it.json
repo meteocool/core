@@ -1349,7 +1349,8 @@
       "silent_since": "Ultima misura: {time}.",
       "latest": "Ultimi valori",
       "source": "Dati: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Dati: EUMETNET (CC BY 4.0)"
+      "sourceEumetnet": "Dati: EUMETNET (CC BY 4.0)",
+      "sourceLanuk": "Dati: LANUK NRW (dl-de/zero-2-0)"
     },
     "history": {
       "title": "Andamento",

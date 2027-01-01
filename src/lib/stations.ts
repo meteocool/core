@@ -183,10 +183,16 @@ function countryName(code: string | null | undefined, lang: string): string | nu
   }
 }
 
-/** The text that credits a station's values: Germany's weather service for its own, Europe's services together for the rest. */
-export const creditOf = (station: StationPlace): string => (
-  station.source === "esoh" ? "stations.sheet.sourceEumetnet" : "stations.sheet.source"
-);
+/** The texts that credit a station's values, by who publishes them where that is not Germany's weather service. */
+const CREDITS = new Map([
+  // Europe's services together.
+  ["esoh", "stations.sheet.sourceEumetnet"],
+  // North Rhine-Westphalia's environment agency, for the rain gauges it runs itself.
+  ["lanuk", "stations.sheet.sourceLanuk"],
+]);
+
+/** The text that credits a station's values. */
+export const creditOf = (station: StationPlace): string => CREDITS.get(station.source ?? "") ?? "stations.sheet.source";
 
 /** The number a station shows for a choice drawn as one, or null when it reported none. */
 export function valueOf(choice: StationChoice, station: ObservedProperties): number | null {

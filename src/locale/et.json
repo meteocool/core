@@ -1349,7 +1349,8 @@
       "silent_since": "Viimane mõõtmine: {time}.",
       "latest": "Viimased väärtused",
       "source": "Andmed: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Andmed: EUMETNET (CC BY 4.0)"
+      "sourceEumetnet": "Andmed: EUMETNET (CC BY 4.0)",
+      "sourceLanuk": "Andmed: LANUK NRW (dl-de/zero-2-0)"
     },
     "history": {
       "title": "Ajalugu",

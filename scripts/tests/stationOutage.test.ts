@@ -62,4 +62,8 @@ test("a station measures a choice by the datasets its service names", () => {
   assert.equal(measures("wind", esoh(["wind_speed"])), true);
   assert.equal(measures("humidity", esoh(["air_temperature"])), false);
   assert.equal(measures("temperature", esoh(["air_temperature"])), true);
+  // A state's own rain gauge names its one dataset as Germany's service does.
+  const gauge = { source: "lanuk" as const, datasets: ["precipitation"] };
+  assert.equal(measures("precipitation", gauge), true);
+  assert.equal(measures("wind", gauge), false);
 });

@@ -1349,7 +1349,8 @@
       "silent_since": "Síðasta mæling: {time}.",
       "latest": "Nýjustu gildi",
       "source": "Gögn: Deutscher Wetterdienst (CC BY 4.0)",
-      "sourceEumetnet": "Gögn: EUMETNET (CC BY 4.0)"
+      "sourceEumetnet": "Gögn: EUMETNET (CC BY 4.0)",
+      "sourceLanuk": "Gögn: LANUK NRW (dl-de/zero-2-0)"
     },
     "history": {
       "title": "Saga",

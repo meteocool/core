@@ -226,6 +226,7 @@ test("a station's values are credited to who publishes them", () => {
   assert.equal(creditOf(station({})), "stations.sheet.source");
   assert.equal(creditOf({ source: "dwd" }), "stations.sheet.source");
   assert.equal(creditOf({ source: "esoh" }), "stations.sheet.sourceEumetnet");
+  assert.equal(creditOf({ source: "lanuk" }), "stations.sheet.sourceLanuk");
 });
 
 test("a station that reports by the hour has its hour's gust for a barb, from where its wind blows", () => {
