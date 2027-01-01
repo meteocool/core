@@ -105,12 +105,23 @@ test("a tile the map has moved off is asked for only once it is back in view", a
   await openRadar(page);
   await expect.poll(() => line.asked.size).toBeGreaterThan(0);
   const lost = [...line.asked.keys()];
+  // Moved at a moment when no tile is waiting its turn: one that is gets asked for after the move all the same, for the
+  // first time and not again, and on a busy machine the place names' still are.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const map = window.lm.getCurrentMap()!;
+    map.once("rendercomplete", () => {
+      map.getView().setCenter([-8_000_000, 5_000_000]);
+      resolve();
+    });
+    map.render();
+  }));
+  const asked = new Map(line.asked);
+  // Where the map is now they are lost too, and asked for again: past all three of the retries' waits.
+  await expect.poll(() => [...line.asked.keys()].some((url) => !lost.includes(url))).toBe(true);
   line.network = "up";
-  await page.evaluate(() => window.lm.getCurrentMap()!.getView().setCenter([-8_000_000, 5_000_000]));
-  line.asked.clear();
-  await page.clock.fastForward(1_100);
-  await page.waitForTimeout(500);
-  expect(lost.filter((url) => line.asked.has(url))).toEqual([]);
+  await pass(page, 20_000);
+  await expect.poll(() => ground(page, -71.9, 40.9)).toBe(true);
+  expect(lost.filter((url) => line.asked.get(url) !== asked.get(url))).toEqual([]);
 
   await page.evaluate(() => window.lm.getCurrentMap()!.getView().setCenter([1_057_000, 6_528_000]));
   await expect.poll(() => ground(page), { timeout: 20_000 }).toBe(true);
