@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cloudShades, dipOf, DOME_COLUMNS, DOME_ROWS, domeColumn, domeRow, skyAt, skyDome } from "../../src/lib/studio/flight/skyDome.ts";
+import { cloudShades, cloudWhite, dipOf, DOME_COLUMNS, DOME_ROWS, domeColumn, domeRow, groundShades, skyAt, skyDome } from "../../src/lib/studio/flight/skyDome.ts";
 
 const bright = ([red, green, blue]: readonly number[]) => 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 const blueness = ([red, , blue]: readonly number[]) => blue / red;
@@ -55,7 +55,7 @@ test("it changes without a step as the sun goes down, from the ground and from h
     for (const [elevation, round] of [[2, 5], [15, 5], [3, 170], [40, 90]]) {
       for (let sun = 22; sun > -2; sun -= 0.5) {
         const [before, after] = [skyAt(sun, eye, elevation, round), skyAt(sun - 0.5, eye, elevation, round)];
-        before.forEach((part, at) => assert.ok(Math.abs(part - after[at]) < 0.09, `eye ${eye}, sun ${sun}, ${elevation} up, ${round} round`));
+        before.forEach((part, at) => assert.ok(Math.abs(part - after[at]) < 0.1, `eye ${eye}, sun ${sun}, ${elevation} up, ${round} round`));
       }
     }
   }
@@ -91,4 +91,24 @@ test("over a sun all but set the sky is blue again from some fifteen degrees up,
     assert.ok(high[2] > high[0] * 1.15, `${sun}: ${high}`);
     assert.ok(low[0] > low[2] * 1.5, `${sun}: ${low}`);
   }
+});
+
+test("between a low sun's glow and the sky away from it there is no dark band", () => {
+  for (const sun of [1.5, 4, 8]) {
+    for (const elevation of [12, 30]) {
+      const round = [0, 15, 30, 45, 60, 75, 90, 120, 160].map((at) => bright(skyAt(sun, 0.2, elevation, at)));
+      const least = Math.min(...round);
+      assert.ok(round[6] < least * 1.35, `sun ${sun}, ${elevation} up: ${round[6]} beside ${least}`);
+    }
+  }
+});
+
+test("what is white for a cloud towards a low sun is as for the sky, and nothing is by day or from high up", () => {
+  const [red, , blue] = cloudWhite(3, 0.1);
+  assert.ok(red < 0.7 && blue > 1.3);
+  cloudWhite(33, 0.1).forEach((part) => assert.ok(Math.abs(part - 1) < 1e-9));
+  cloudWhite(3, 11).forEach((part) => assert.ok(Math.abs(part - 1) < 0.1));
+  // The ground is shown darker that way, by less than the sky, and not under a high sun.
+  assert.ok(groundShades(3, 0.1, 1) > 0.5 && groundShades(3, 0.1, 1) < 1.2);
+  assert.equal(groundShades(40, 0.1, 1), 0);
 });

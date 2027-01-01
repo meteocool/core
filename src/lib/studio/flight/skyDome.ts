@@ -178,26 +178,38 @@ function lightFrom(eyeKm: number, up: number, along: number, sunUp: number, many
 }
 
 /**
- * What a camera set to daylight makes of each colour, against green, and how much livelier than it is it shows it:
- * with a high sun, and with a low one, whose sky would be violet for it. And with one all but set, whose red light a
- * camera takes still more for white the nearer to it it looks: over it photographs are blue again from some fifteen
- * degrees up, and away from it they have a warm horizon.
+ * What a camera makes of each colour, against green, by how high the sun stands: set to daylight with a high one, and the
+ * lower the sun is, the more of its red it takes for white. That is how photographs of a setting sun have a blue sky from
+ * some ten degrees up, over a band of yellow and orange; by the light alone all of it is tan. From seven cameras that
+ * looked into the sun as it went down, each fitted by itself, and alike within a tenth. Looking away from it they have
+ * less of that (`LOW_LIGHT`), and a warm horizon.
  */
-const DAYLIGHT: Rgb = [0.9, 1, 1.24];
+const WHITES: ReadonlyArray<readonly [number, Rgb]> = [
+  [1, [0.46, 1, 2.05]], [3, [0.53, 1, 1.85]], [7, [0.68, 1, 1.52]], [14, [0.84, 1, 1.32]], [20, [0.9, 1, 1.24]],
+];
 const LOW_LIGHT: Rgb = [0.8, 1.0, 1.3];
-const LAST_LIGHT: Rgb = [0.7, 1.0, 1.6];
 /** And from high up, where the sun's own light has lost none of its blue and wants none given back: a haze lit by it is cream, not lavender. */
 const HIGH_LIGHT: Rgb = [0.97, 1, 1.1];
 const LIVELIER = 1.3;
+const ORANGE = 0.13;
 /** How low the sun is for that, 0 at 14 degrees and 1 at 6. */
 const lowness = (sunElevation: number) => Math.min(Math.max((14 - sunElevation) / 8, 0), 1);
-/** And for the last light: 0 at 6 degrees and 1 at 2. */
-const lastness = (sunElevation: number) => Math.min(Math.max((6 - sunElevation) / 4, 0), 1);
+/** What is white looking at a sun that high, and looking away from it. */
+function whiteAt(sunElevation: number): { sunward: Rgb; away: Rgb } {
+  const next = WHITES.findIndex(([at]) => at >= sunElevation);
+  const [above, below] = next < 0 ? [WHITES[WHITES.length - 1], WHITES[WHITES.length - 1]] : [WHITES[next], WHITES[Math.max(next - 1, 0)]];
+  const share = above[0] > below[0] ? (sunElevation - below[0]) / (above[0] - below[0]) : 0;
+  const sunward = each((at) => below[1][at] + (above[1][at] - below[1][at]) * share);
+  const day = WHITES[WHITES.length - 1][1], low = lowness(sunElevation);
+  return { sunward, away: each((at) => day[at] + (LOW_LIGHT[at] - day[at]) * low) };
+}
 /** How far a camera or an eye opens up, with the sun at 33 degrees, and the more so the lower it is: from what the photographs were taken at. */
 const OPEN = 13;
 const OPENS = 0.9;
 /** How much less it opens for what is bright: the sky round a low sun keeps its colour, as it does to an eye, and is not one white. */
 const CLOSES = 0.45;
+/** How much harder a picture of a low sun is, as a power, and how much further open for it: bright round the sun, and deep over it. */
+const HARDER = { by: 0.35, open: 0.45 } as const;
 /** And how much less from high up, where the clouds under it are brighter than any ground, km: the least, and by how far up it is most of the way there. */
 const HIGH = { least: 0.55, km: 5 } as const;
 /**
@@ -209,37 +221,64 @@ const HIGH = { least: 0.55, km: 5 } as const;
  * each part of the sky by itself; so does this, and by less. Less again where
  * cloud is before the sun (`seen`, 0 to 1): there is less to close for.
  */
-export const SHADES = { low: 3, high: 0, round: 50, km: 6 } as const;
+export const SHADES = { low: 3, high: 0, km: 6 } as const;
+/**
+ * How far round from the sun that is mostly over, degrees, and how it falls off, as a power: wide round a low sun, or the
+ * sky between its glow and the bright sky away from it was a dark band. For the clouds too (scenicPass.ts).
+ */
+export const shadeRound = (sunElevation: number): readonly [number, number] => {
+  const low = lowness(sunElevation);
+  return [50 + 25 * low, 2 - 0.3 * low];
+};
+const roundSun = (sunElevation: number, fromSun: number) => {
+  const [round, falls] = shadeRound(sunElevation);
+  return Math.exp(-((fromSun / round) ** falls));
+};
 const shades = (sunElevation: number, eyeKm: number, seen: number) => {
   const high = Math.min(Math.max((sunElevation - 8) / 25, 0), 1);
   return seen * (SHADES.low + (SHADES.high - SHADES.low) * high) * Math.exp(-Math.max(eyeKm, 0) / SHADES.km);
 };
 const shadedAt = (sunElevation: number, eyeKm: number, fromSun: number, seen: number) => (
-  2 ** -(shades(sunElevation, eyeKm, 0.6 + 0.4 * Math.sqrt(seen)) * Math.exp(-((fromSun / SHADES.round) ** 2)))
+  2 ** -(shades(sunElevation, eyeKm, 0.6 + 0.4 * Math.sqrt(seen)) * roundSun(sunElevation, fromSun))
 );
 /** The same for the clouds, straight at the sun: by less, since they are lit for a picture and not for a camera (light.ts). */
 export const cloudShades = (sunElevation: number, eyeKm: number, seen: number) => 0.5 * shades(sunElevation, eyeKm, Math.sqrt(seen));
+/**
+ * And what is white for the clouds, straight at the sun, against what is by day: the sky's, or a veil stood tan before
+ * a blue sky. None of it from high up, as there (`HIGH`).
+ */
+export const cloudWhite = (sunElevation: number, eyeKm: number): Rgb => {
+  const { sunward } = whiteAt(sunElevation), day = WHITES[WHITES.length - 1][1], here = Math.exp(-Math.max(eyeKm, 0) / HIGH.km);
+  return each((at) => 1 + (sunward[at] / day[at] - 1) * here);
+};
+/** How many stops less of the ground is shown straight towards the sun: some, since one looks where one flies; in the photographs it is all but black. */
+export const groundShades = (sunElevation: number, eyeKm: number, seen: number) => 0.3 * shades(sunElevation, eyeKm, Math.sqrt(seen));
 const openAt = (sunElevation: number, eyeKm: number) => (
   OPEN * (HIGH.least + (1 - HIGH.least) * Math.exp(-Math.max(eyeKm, 0) / HIGH.km)) * (Math.sin(33.27 * RAD) / Math.sin(Math.max(sunElevation, 5) * RAD)) ** OPENS
 );
 
 /** A light as it is shown: 0 to 1, on a screen's scale. */
 function shownAt(light: Rgb, open: number, sunElevation: number, fromSun: number, eyeKm: number): Rgb {
-  const [low, last] = [lowness(sunElevation), lastness(sunElevation) * Math.exp(-((fromSun / SHADES.round) ** 2))];
+  const low = lowness(sunElevation), towards = roundSun(sunElevation, fromSun);
+  const { sunward, away } = whiteAt(sunElevation);
   const high = 1 - Math.exp(-Math.max(eyeKm, 0) / HIGH.km);
   const white = each((at) => {
-    const near = DAYLIGHT[at] + (LOW_LIGHT[at] - DAYLIGHT[at]) * low + (LAST_LIGHT[at] - LOW_LIGHT[at]) * last;
+    const near = away[at] + (sunward[at] - away[at]) * towards;
     return light[at] * (near + (HIGH_LIGHT[at] - near) * high);
   });
   // Three colours are worked out where light has hundreds, and a red and a blue that lie together, as over a low sun
   // and from high up, make a violet of it no photograph has: a camera's green sees some of both.
   const both = Math.max(low, 0.6 * high);
   white[1] = (white[1] + both * (0.25 * white[0] + 0.2 * white[2])) / (1 + 0.45 * both);
+  // And what is warm under a low sun is orange in a photograph, and by three colours alone a green yellow.
+  white[1] -= ORANGE * low * towards * Math.max(white[0] - white[2], 0);
   const grey = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
   // And no livelier where it is not blue: the yellow round a low sun is as it is.
   const livelier = 1 + (LIVELIER - 1) * (1 - low) * Math.min(Math.max((white[2] - white[0]) / Math.max(grey, 1e-9) / 0.4, 0), 1);
-  const held = open / (1 + CLOSES * open * grey);
-  return each((at) => (1 - Math.exp(-held * Math.max(grey + (white[at] - grey) * livelier, 0))) ** (1 / 2.2));
+  const hard = low * towards;
+  const wide = open * (1 + HARDER.open * hard);
+  const held = wide / (1 + CLOSES * wide * grey);
+  return each((at) => (1 - Math.exp(-held * Math.max(grey + (white[at] - grey) * livelier, 0))) ** ((1 + HARDER.by * hard) / 2.2));
 }
 
 /** How far under level the horizon is from a height, degrees. */

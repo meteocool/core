@@ -12,7 +12,7 @@
  */
 import type { GroundDepths } from "../lib/studio/flight/groundDepths";
 import { AIR_BETWEEN_GLSL } from "../lib/studio/flight/light";
-import { DOME_COLUMNS, DOME_ROWS, HAZE, HAZE_KM, HAZE_SWALLOWS, RAYLEIGH, RAYLEIGH_KM, skyDome } from "../lib/studio/flight/skyDome";
+import { DOME_COLUMNS, DOME_ROWS, HAZE, HAZE_KM, HAZE_SWALLOWS, RAYLEIGH, RAYLEIGH_KM, groundShades, skyDome } from "../lib/studio/flight/skyDome";
 import { VERTICAL_SCALE } from "./terrain";
 
 /** How much of the air's haze is laid over the ground: all of it, on a clear day, leaves little of a town fifty kilometres off, and one flies to see it. */
@@ -63,6 +63,7 @@ uniform vec3 uFromRight;
 uniform vec3 uFromUp;
 uniform vec2 uEyeUp;
 uniform float uRoofed;
+uniform float uDims;    // how much less of the ground is shown towards the sun, stops: skyDome.ts groundShades
 out vec4 colour;
 ${DOME_GLSL}
 ${AIR_BETWEEN_GLSL}
@@ -80,7 +81,8 @@ void main() {
       left = mix(vec3(left.g), left, 0.35);
       vec3 haze = domeSky(vec3(ray.xy, max(ray.z, 0.02)), uSun);
       haze = mix(haze, vec3(dot(haze, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.97, 1.0, 1.05) * ${SHADED_HAZE}, uRoofed);
-      colour = vec4(haze * (1.0 - left), 1.0 - left.g) * uShare;
+      float shown = exp2(-uDims * smoothstep(0.35, 1.0, dot(ray, uSun)));
+      colour = vec4(haze * (1.0 - left), 1.0 - left.g * shown) * uShare;
       return;
     }
   }
@@ -124,7 +126,7 @@ export function makeSkyPass(context: WebGL2RenderingContext): SkyPass {
   context.linkProgram(program);
   if (!context.getProgramParameter(program, context.LINK_STATUS)) throw new Error(`sky: ${context.getProgramInfoLog(program)}`);
   const at = Object.fromEntries([
-    "uRay", "uSun", "uShare", "uDome", "uGround", "uDepth", "uDepthRange", "uFar", "uFrom", "uFromRight", "uFromUp", "uEyeUp", "uRoofed",
+    "uRay", "uSun", "uShare", "uDome", "uGround", "uDepth", "uDepthRange", "uFar", "uFrom", "uFromRight", "uFromUp", "uEyeUp", "uRoofed", "uDims",
   ].map((name) => [name, context.getUniformLocation(program, name)]));
   const dome = context.createTexture()!;
   let made: { elevation: number; eyeKm: number; seen: number } | null = null;
@@ -165,6 +167,7 @@ export function makeSkyPass(context: WebGL2RenderingContext): SkyPass {
         context.uniform3f(at.uFromUp, ...ground.up);
         context.uniform2f(at.uEyeUp, ...ground.eyeUp);
         context.uniform1f(at.uRoofed, roofed);
+        context.uniform1f(at.uDims, groundShades(elevation, eyeKm, seen));
         // Over all of the picture then: what is ground is told by those depths.
         context.disable(context.DEPTH_TEST);
       } else {

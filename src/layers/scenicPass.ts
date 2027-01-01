@@ -22,7 +22,7 @@ import {
 import { groundDepths } from "../lib/studio/flight/groundDepths";
 import { flightLight, HAZE_SHARE_GLSL, SUN_TONE_GLSL } from "../lib/studio/flight/light";
 import type { NightLight } from "../lib/studio/flight/night";
-import { cloudShades, SHADES } from "../lib/studio/flight/skyDome";
+import { cloudShades, cloudWhite, shadeRound } from "../lib/studio/flight/skyDome";
 import { followed, outlineAt, surround, type Surround } from "../lib/studio/flight/outline";
 import { flightSettings } from "../lib/studio/flight/settings";
 import { raysNow, sunOf } from "../lib/studio/flight/sunRays";
@@ -702,6 +702,9 @@ uniform vec3 uSun;
 uniform vec3 uHaze;   // the flight's sky at its horizon, and how much of it is the clear sky that way (skyPass.ts) instead
 uniform float uClear;
 uniform float uShades;   // how much less the picture is opened up towards the sun, stops: skyDome.ts cloudShades
+uniform vec2 uShadeRound;   // how far round from it that goes, radians, and how it falls off: skyDome.ts shadeRound
+uniform vec3 uWhite;     // and what is white there: skyDome.ts cloudWhite
+uniform float uGlow;     // how much glare there is round the sun in ice cloud before it: with a low sun
 ${DOME_GLSL}uniform vec3 uSkyHaze;     // the haze the storms were drawn into, how much warmer under the sun, and what it is out of the sun: light.ts
 uniform vec3 uHazeGlow;
 uniform vec3 uHazeShade;
@@ -912,8 +915,11 @@ float inBlock(vec2 uv) {
  * exposed by, which leaves the grey as it is in the painted light.
  */
 float shadedHere = 1.0;    // set at the start: how far the picture is opened up the way this ray looks, less towards the sun
+vec3 whiteHere = vec3(1.0);   // and what is white there: more for the blue than the red
+float orangeHere = 1.0;    // how much less green there is in the sun's light there: what is warm is orange in a photograph, and by three colours alone a green yellow
+float whiteSky = 0.3;      // and how much of that is for the sky's own light, which is given blue here: by all of it the shade was a plain blue
 vec3 inLight(float shade, float heightM, float sunned) {
-  vec3 light = shadedHere * mix(uSkyTone, sunToneAt(heightM / 1000.0), ${DECK.sunShare[0]} + ${DECK.sunShare[1]} * clamp(sunned, 0.0, 1.0));
+  vec3 light = shadedHere * mix(uSkyTone * mix(vec3(1.0), whiteHere, whiteSky), sunToneAt(heightM / 1000.0) * whiteHere * vec3(1.0, orangeHere, 1.0), ${DECK.sunShare[0]} + ${DECK.sunShare[1]} * clamp(sunned, 0.0, 1.0));
   return 1.0 - pow(vec3(1.0 - clamp(shade, 0.0, 0.995)), light);
 }
 
@@ -947,12 +953,22 @@ vec3 hazed(float shade, float far, float heightM, float sunned) {
 }
 // Cirrus: ice throws the sun's light mostly onwards, so it is brightest round the sun (iceHere, set at the start) however little the picture is opened up there.
 float iceHere = 1.0;
+float glowHere = 0.0;      // and how much of the sun's own glare comes through it there
+float iceSunned = 1.0;     // and how much of its light is the sun's: round a low sun most, and some way from it the blue sky's
 vec3 veiled(float far, float heightM) {
   float cloud = shadedHere;
   shadedHere = iceHere;
-  vec3 colour = hazed(${DECK.veil}, far, heightM, 1.0);
+  whiteSky = 0.8;
+  vec3 colour = hazed(${DECK.veil}, far, heightM, iceSunned);
+  whiteSky = 0.3;
   shadedHere = cloud;
-  return colour;
+  vec3 sun = sunToneAt(heightM / 1000.0) * whiteHere;
+  float whole = max(sun.r, max(sun.g, sun.b));
+  // With no sun or moon on it, it is no darker than the night behind it: what light there is comes through it.
+  colour = mix(max(colour, 0.7 * hazeHere), colour, smoothstep(0.02, 0.2, whole));
+  if (glowHere < 0.004) return colour;
+  sun /= max(whole, 1e-4);
+  return mix(colour, mix(sun, vec3(1.0), 0.35 + 0.5 * glowHere), glowHere);
 }
 float faded(float far) {
   return exp(-far / ${DECK.fadeM}.0);
@@ -1548,10 +1564,16 @@ void main() {
   eyeThin = exp(-max(metres(uEye), 0.0) / ${DECK.hazeThinsM}.0);
   sunwardHere = pow(max(dot(lookWay, sunLies), 0.0), 5.0);
   float fromSun = acos(clamp(dot(lookWay, sunLies), -1.0, 1.0));
-  shadedHere = exp2(-uShades * exp(-fromSun * fromSun / ${((SHADES.round * Math.PI) / 180) ** 2}));
+  float facing = exp(-pow(fromSun / uShadeRound.x, uShadeRound.y));
+  whiteHere = mix(vec3(1.0), uWhite, facing);
+  shadedHere = exp2(-uShades * facing);
   iceHere = min(shadedHere * (1.0 + ${DECK.onward} * exp(-fromSun * fromSun / 0.06)), 1.0);
+  // As wide round a low sun as in a photograph of one: some five degrees of white, and a shine over three times that.
+  glowHere = uGlow * (0.75 * exp(-fromSun * fromSun / 0.0050) + 0.3 * exp(-fromSun * fromSun / 0.045));
+  orangeHere = 1.0 - 0.12 * uGlow * facing;
+  iceSunned = 1.0 - 0.75 * uGlow * facing * (1.0 - exp(-fromSun * fromSun / 0.11));
   // The storms are as they were drawn, for a picture opened up everywhere alike.
-  if (storm.a > 0.0 && meets.y > 0.0) storm.rgb = storm.a * (1.0 - pow(1.0 - clamp(storm.rgb / storm.a, 0.0, 0.995), vec3(shadedHere)));
+  if (storm.a > 0.0 && meets.y > 0.0) storm.rgb = storm.a * (1.0 - pow(1.0 - clamp(storm.rgb / storm.a, 0.0, 0.995), shadedHere * mix(vec3(1.0), whiteHere, 0.5)));
   hazeHere = mix(uHaze, domeSky(vec3(lookWay.xy, max(lookWay.z, 0.02)), sunLies), uClear);
   // Under an overcast it is in the shade, and grey.
   vec4 overhead = textureLod(uDeck, uEye.xy + lookWay.xy * 12000.0 / (vec2(textureSize(uDeck, 0)) * uTexelM), 4.0);
@@ -2710,6 +2732,11 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       context.uniform1i(at("uDome"), DECK_DOME_UNIT);
       context.uniform1f(at("uClear"), clearSky ? dome.share : 0);
       context.uniform1f(at("uShades"), clearSky ? dome.share * cloudShades(dome.elevation, eyeKmOf(main), seenSun(main, deck)) : 0);
+      const [round, falls] = shadeRound(dome.elevation);
+      context.uniform2f(at("uShadeRound"), (round * Math.PI) / 180, falls);
+      const white = clearSky && dome.share > 0 ? cloudWhite(dome.elevation, eyeKmOf(main)) : null;
+      context.uniform3f(at("uWhite"), white?.[0] ?? 1, white?.[1] ?? 1, white?.[2] ?? 1);
+      context.uniform1f(at("uGlow"), clearSky ? dome.share * Math.min(Math.max((20 - dome.elevation) / 12, 0), 1) : 0);
       context.uniform1i(at("uAired"), get(flightSettings).fineClouds ? 1 : 0);
       for (const name of ["uSunGain", "uSunAir", "uSkyTone", "uEarthShade", "uSkyHaze", "uHazeGlow", "uHazeShade"] as const) context.uniform3f(at(name), ...flightLight.now.uniforms[name]);
       // Over the ground's depths and writing none, as the clouds are drawn after it; blended as they are, for cirrus.
