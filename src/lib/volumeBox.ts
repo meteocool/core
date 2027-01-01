@@ -11,6 +11,7 @@
  * Kept apart from `cellCutaway.ts`, which fetches, so the map layer and the
  * tests can use it without the fetching.
  */
+import { checkVolumeSize } from "./volumeDecode";
 import type { Cutaway, CutawayHeader, CutawayVelocity } from "./cellCutaway";
 
 /**
@@ -157,6 +158,7 @@ export function stitchQuad(
   const inner = child.nx - 2 * apron;
   const side = 2 * inner + 2 * apron;
   const childSide = child.nx;
+  checkVolumeSize(side, side, child.nz);
   const stitched = new Uint8Array(side * side * child.nz * stride);
   for (let level = 0; level < child.nz; level += 1) {
     for (let row = 0; row < side; row += 1) {
