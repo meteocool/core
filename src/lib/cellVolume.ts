@@ -198,6 +198,9 @@ export interface VolumeInput {
   structure?: CellLayer[] | null;
 }
 
+/** Leave room above even the tallest thunderstorms, without scaling the family to a bad reading. */
+const MAX_ECHO_TOP_M = 30_000;
+
 /** A floor for bodies whose volume works out thinner than this. */
 const MIN_BODY_M = 300;
 
@@ -367,7 +370,7 @@ function measuredShape(layer: CellLayer): Array<[number, number][]> | undefined 
 
 function bodies(cell: VolumeInput): Body[] {
   const raw = (cell.structure ?? [])
-    .filter((layer) => layer.area_km2 > 0 && layer.top_m > 0)
+    .filter(({ area_km2, top_m }) => area_km2 > 0 && Number.isFinite(top_m) && top_m > 0 && top_m <= MAX_ECHO_TOP_M)
     .sort((a, b) => a.dbz - b.dbz);
   if (!raw.length) return [];
 

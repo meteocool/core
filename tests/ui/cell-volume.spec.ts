@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { FIXTURES, type RecordedResponse } from "./offline";
-import { konrad3dStorms, konrad3dTracks, serveStorms } from "./storms";
+import { konrad3dStorms, konrad3dTracks, serveStorms, stormOfTrack } from "./storms";
 import { expect, test } from "./test";
 
 /**
@@ -43,6 +43,16 @@ function countViewportAnswers(page: Page): () => number {
 
 /** Long enough for an answer that has come in to have been drawn and handed to the panel. */
 const drawn = (page: Page) => page.waitForTimeout(1000);
+
+test("without a usable echo top the storm keeps its cutaway and drops the empty structure", async ({ page }) => {
+  const structure = linked.properties.structure.map((layer: object) => ({ ...layer, top_m: 30_001 }));
+  const track = { ...linked, properties: { ...linked.properties, structure } };
+  await serveStorms(page, [stormOfTrack(track)]);
+  await page.route(`**/cells/tracks/${cell.properties.code}`, (route) => route.fulfill({ json: track }));
+  await page.goto(`/?layer=radar&cell=${cell.properties.code}`);
+  await expect(inside(page)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: /^Structure/ })).toHaveCount(0);
+});
 
 test("a linked storm's cutaway stays when the map refreshes its storms", async ({ page }) => {
   await serveStorms(page, konrad3dStorms());
