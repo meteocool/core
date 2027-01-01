@@ -3,7 +3,7 @@ import test from "node:test";
 import { decodeCutaway, decodeVelocity, velocityPath } from "../../src/lib/volumeDecode.ts";
 import type { Cutaway, CutawayHeader, CutawayVelocity, VelocityHeader } from "../../src/lib/volumeDecode.ts";
 import { loadOpenedVelocity, loadVelocity } from "../../src/lib/cellCutaway.ts";
-import { parentOf, parentVelocity, tileCode } from "../../src/lib/volumeBox.ts";
+import { parentOf, parentVelocity, stitchQuad, tileCode } from "../../src/lib/volumeBox.ts";
 import {
   bearingInBox, motionTakenOut, paletteByte, radarInBox, repaints, velocityCaption, withVelocity,
 } from "../../src/lib/volumeVelocity.ts";
@@ -38,6 +38,27 @@ const SMALL = {
   sites: ["deisn"], coverage: 0.9, tile: [10, 544, 355], apron: [0, 0, 0],
 };
 const COUNT = 4 * 3 * 2;
+
+test("the grid needs whole, positive dimensions and three usable steps even when the bytes fit", () => {
+  for (const change of [{ nx: 1.5, ny: 8 }, { nx: -4, ny: -3 }, { nx: 0 }, { nx: 257 }, { nz: 65 }]) {
+    assert.throws(() => decodeCutaway(encode("MCVX", 1, { ...SMALL, ...change }, echo())), /volume dimensions/);
+  }
+  for (const step_m of [null, [250, 250], [250, 0, 500], [250, 250, -1], ["250", 250, 500]]) {
+    assert.throws(() => decodeCutaway(encode("MCVX", 1, { ...SMALL, step_m }, echo())), /volume step/);
+  }
+  for (const apron of [[-1, 0, 0], [2, 0, 0]]) {
+    assert.throws(() => decodeCutaway(encode("MCVX", 1, { ...SMALL, apron }, echo())), /volume apron/);
+  }
+});
+
+test("tiles, older boxes and stitched panels fit, and a larger parent is checked before stitching", () => {
+  for (const side of [106, 160, 210]) {
+    const grid = { ...SMALL, nx: side, ny: side, nz: 32 };
+    const volume = decodeCutaway(encode("MCVX", 1, grid, new Uint8Array(side * side * 32 * 2)));
+    assert.deepEqual(volume.extentM, [side * 250, side * 250, 16_000]);
+  }
+  assert.throws(() => stitchQuad({ nx: 160, nz: 32 }, [], 2), /volume dimensions/);
+});
 
 /** Reflectivity and confidence, every voxel 40 dBZ and seen. */
 const echo = () => Uint8Array.from({ length: COUNT * 2 }, (_, i) => (i % 2 ? 255 : (40 + 32) * 2));

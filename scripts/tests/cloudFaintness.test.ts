@@ -40,6 +40,13 @@ const column = (dbz: number, km: number, tallKm: number, confidence = 1) => box(
   return inside ? [dbz, confidence] : null;
 });
 
+test("keep a cloud when its projected views would exceed the measurement budget", () => {
+  const cloud = box(() => null);
+  cloud.header.step_m = [5, 250, 500];
+  assert.equal(solidKm2(cloud), null);
+  assert.equal(isFaint(cloud), false);
+});
+
 test("an empty box shows nothing", () => {
   assert.equal(solidKm2(box(() => null)), 0);
   assert.ok(isFaint(box(() => null)));
@@ -55,7 +62,8 @@ test("a box of echo just over the shader's floor is faint, however much of it th
 test("a small core of real echo is drawn", () => {
   // 3 by 3 km of 45 dBZ, 6 km tall: opaque from above and from both sides.
   const core = column(45, 3, 6);
-  assert.ok(solidKm2(core) >= 9);
+  const area = solidKm2(core);
+  assert.ok(area !== null && area >= 9);
   assert.ok(!isFaint(core));
 });
 

@@ -204,16 +204,32 @@ export function decodeCutaway(buffer: ArrayBuffer, stormDbz = STORM_DBZ): Cutawa
     new TextDecoder().decode(new Uint8Array(buffer, PREAMBLE, headerLength)),
   ) as CutawayHeader;
 
-  const voxels = new Uint8Array(buffer, PREAMBLE + headerLength);
-  const wanted = header.nx * header.ny * header.nz * 2;
-  if (voxels.length !== wanted) {
-    throw new Error(`volume is ${voxels.length} bytes, header wants ${wanted}`);
+  return cutawayOf(header, new Uint8Array(buffer, PREAMBLE + headerLength), stormDbz);
+}
+
+// Tiles are 106 across, older boxes 160 and four tiles together 210, all 32 high.
+// At most 65,536 columns to frame and 8 MiB of reflectivity and confidence.
+export function checkVolumeSize(nx: number, ny: number, nz: number): void {
+  if (![nx, ny, nz].every((n) => Number.isInteger(n) && n > 0) || nx > 256 || ny > 256 || nz > 64) {
+    throw new Error("invalid volume dimensions");
   }
-  return cutawayOf(header, voxels, stormDbz);
 }
 
 /** A volume from its header and voxels, with its extent and its storm's frame worked out. */
 export function cutawayOf(header: CutawayHeader, voxels: Uint8Array, stormDbz = STORM_DBZ): Cutaway {
+  const { nx, ny, nz, step_m, apron } = header;
+  checkVolumeSize(nx, ny, nz);
+  if (!Array.isArray(step_m) || step_m.length !== 3 || !step_m.every((m) => Number.isFinite(m) && m > 0)) {
+    throw new Error("invalid volume step");
+  }
+  if (apron != null && (!Array.isArray(apron) || apron.length !== 3
+    || !apron.every((n, i) => Number.isInteger(n) && n >= 0 && 2 * n < [nx, ny, nz][i]))) {
+    throw new Error("invalid volume apron");
+  }
+  const wanted = nx * ny * nz * 2;
+  if (voxels.length !== wanted) {
+    throw new Error(`volume is ${voxels.length} bytes, header wants ${wanted}`);
+  }
   return { header, voxels, extentM: extentOf(header), ...locateStorm(header, voxels, stormDbz) };
 }
 

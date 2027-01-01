@@ -1844,7 +1844,7 @@ export function columnMax(cutaway: Pick<Cutaway, "header" | "voxels">): Uint8Arr
  * same rays run the other way, and opacity summed along a ray does not care
  * which way.
  */
-export function solidKm2(cutaway: Cutaway): number {
+export function solidKm2(cutaway: Cutaway): number | null {
   const { voxels, header } = cutaway;
   const { nx, ny, nz } = header;
   const [sx, sy, sz] = header.step_m.map((metres) => metres / 1000);
@@ -1862,8 +1862,13 @@ export function solidKm2(cutaway: Cutaway): number {
   // Optical depth through each bin of the two views: x across and y running
   // up the screen, then y across and x up it.
   const [wideX, wideY] = [Math.ceil((nx * sx) / bin), Math.ceil((ny * sy) / bin)];
-  const fromSouth = new Float32Array(wideX * (Math.ceil((ny * sy * cos + nz * sz * sin) / bin) + 1));
-  const fromWest = new Float32Array(wideY * (Math.ceil((nx * sx * cos + nz * sz * sin) / bin) + 1));
+  const south = wideX * (Math.ceil((ny * sy * cos + nz * sz * sin) / bin) + 1);
+  const west = wideY * (Math.ceil((nx * sx * cos + nz * sz * sin) / bin) + 1);
+  // A very fine step on one axis can make the views much larger than the box.
+  // Keep the cloud if measuring it would take more than 4 MiB between the two.
+  if (!Number.isSafeInteger(south + west) || south + west > 1024 * 1024) return null;
+  const fromSouth = new Float32Array(south);
+  const fromWest = new Float32Array(west);
   let at = 0;
   for (let z = 0; z < nz; z += 1) {
     const up = (z + 0.5) * sz * sin;
@@ -1886,7 +1891,10 @@ export function solidKm2(cutaway: Cutaway): number {
 }
 
 /** Whether a storm would be drawn too faint to make out; see `solidKm2`. */
-export const isFaint = (cutaway: Cutaway): boolean => solidKm2(cutaway) < SOLID_KM2_MIN;
+export function isFaint(cutaway: Cutaway): boolean {
+  const area = solidKm2(cutaway);
+  return area !== null && area < SOLID_KM2_MIN;
+}
 
 /**
  * Each storm's peel floor, by the key each of its tiles is held under: the
