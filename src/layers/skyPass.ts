@@ -11,6 +11,7 @@
  * kilometres off was as crisp as one underneath.
  */
 import type { GroundDepths } from "../lib/studio/flight/groundDepths";
+import { OPENED_GLSL } from "../lib/studio/flight/exposure";
 import { AIR_BETWEEN_GLSL } from "../lib/studio/flight/light";
 import { DOME_COLUMNS, DOME_ROWS, HAZE, HAZE_KM, HAZE_SWALLOWS, RAYLEIGH, RAYLEIGH_KM, groundShades, skyDome } from "../lib/studio/flight/skyDome";
 import { VERTICAL_SCALE } from "./terrain";
@@ -64,7 +65,9 @@ uniform vec3 uFromUp;
 uniform vec2 uEyeUp;
 uniform float uRoofed;
 uniform float uDims;    // how much less of the ground is shown towards the sun, stops: skyDome.ts groundShades
+uniform float uOpened;  // how many times its light all of it is shown with: lib/studio/flight/exposure.ts
 out vec4 colour;
+${OPENED_GLSL}
 ${DOME_GLSL}
 ${AIR_BETWEEN_GLSL}
 void main() {
@@ -81,12 +84,14 @@ void main() {
       left = mix(vec3(left.g), left, 0.35);
       vec3 haze = domeSky(vec3(ray.xy, max(ray.z, 0.02)), uSun);
       haze = mix(haze, vec3(dot(haze, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.97, 1.0, 1.05) * ${SHADED_HAZE}, uRoofed);
+      if (uOpened > 1.0) haze = openedUp(haze, uOpened);
       float shown = exp2(-uDims * smoothstep(0.35, 1.0, dot(ray, uSun)));
       colour = vec4(haze * (1.0 - left), 1.0 - left.g * shown) * uShare;
       return;
     }
   }
   vec3 sky = domeSky(ray, uSun);
+  if (uOpened > 1.0) sky = openedUp(sky, uOpened);
   // Half a step of a screen's shades either way: without it a sky this even shows them as bands.
   sky += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
   colour = vec4(sky * uShare, uShare);
@@ -105,11 +110,11 @@ export interface SkyPass {
   readonly dome: WebGLTexture;
   /**
    * Draws the sky into the open ends of the picture: the sun's way as the map has it, east, south and up;
-   * how much the deck closes the sky, and how much of the sun is seen past it.
+   * how much the deck closes the sky, how much of the sun is seen past it, and how many times its light it is shown with.
    */
   draw(
     rays: Float32Array, sun: readonly [number, number, number], elevation: number, eyeKm: number, share: number,
-    ground: GroundDepths | null, roofed: number, seen: number,
+    ground: GroundDepths | null, roofed: number, seen: number, opened: number,
   ): void;
   dispose(): void;
 }
@@ -126,14 +131,14 @@ export function makeSkyPass(context: WebGL2RenderingContext): SkyPass {
   context.linkProgram(program);
   if (!context.getProgramParameter(program, context.LINK_STATUS)) throw new Error(`sky: ${context.getProgramInfoLog(program)}`);
   const at = Object.fromEntries([
-    "uRay", "uSun", "uShare", "uDome", "uGround", "uDepth", "uDepthRange", "uFar", "uFrom", "uFromRight", "uFromUp", "uEyeUp", "uRoofed", "uDims",
+    "uRay", "uSun", "uShare", "uDome", "uGround", "uDepth", "uDepthRange", "uFar", "uFrom", "uFromRight", "uFromUp", "uEyeUp", "uRoofed", "uDims", "uOpened",
   ].map((name) => [name, context.getUniformLocation(program, name)]));
   const dome = context.createTexture()!;
   let made: { elevation: number; eyeKm: number; seen: number } | null = null;
 
   return {
     dome,
-    draw(rays, sun, elevation, eyeKm, share, ground, roofed, seen) {
+    draw(rays, sun, elevation, eyeKm, share, ground, roofed, seen, opened) {
       const active = context.getParameter(context.ACTIVE_TEXTURE) as number;
       context.activeTexture(context.TEXTURE0);
       const bound = context.getParameter(context.TEXTURE_BINDING_2D) as WebGLTexture | null;
@@ -154,6 +159,7 @@ export function makeSkyPass(context: WebGL2RenderingContext): SkyPass {
       context.uniform3fv(at.uRay, rays);
       context.uniform3f(at.uSun, ...sun);
       context.uniform1f(at.uShare, share);
+      context.uniform1f(at.uOpened, opened);
       context.uniform1i(at.uGround, ground ? 1 : 0);
       context.uniform1i(at.uDepth, 1);
       context.activeTexture(context.TEXTURE1);

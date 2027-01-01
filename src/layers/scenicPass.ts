@@ -23,6 +23,8 @@ import { groundDepths } from "../lib/studio/flight/groundDepths";
 import { flightLight, HAZE_SHARE_GLSL, SUN_TONE_GLSL } from "../lib/studio/flight/light";
 import type { NightLight } from "../lib/studio/flight/night";
 import { cloudShades, cloudWhite, shadeRound } from "../lib/studio/flight/skyDome";
+import { OPENED_GLSL } from "../lib/studio/flight/exposure";
+import { makeLightMeter, type LightMeter } from "./lightMeter";
 import { followed, outlineAt, surround, type Surround } from "../lib/studio/flight/outline";
 import { flightSettings } from "../lib/studio/flight/settings";
 import { raysNow, sunOf } from "../lib/studio/flight/sunRays";
@@ -107,7 +109,9 @@ const LAY_FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vAt;
 uniform sampler2D uPicture;
+uniform float uOpened;   // how many times its light it is shown with: lib/studio/flight/exposure.ts
 out vec4 colour;
+${OPENED_GLSL}
 void main() {
   vec2 texel = 1.0 / vec2(textureSize(uPicture, 0));
   vec4 sum = vec4(0.0);
@@ -128,6 +132,7 @@ void main() {
   float differ = shades - shade * shade / 9.0;
   float edge = dot(slope, slope) / 6.0 / max(differ, 1e-5);
   colour = mix(sum / 9.0, near, smoothstep(0.35, 0.7, edge));
+  if (uOpened > 1.0 && colour.a > 0.0) colour.rgb = colour.a * openedUp(colour.rgb / colour.a, uOpened);
 }`;
 
 /*
@@ -1976,6 +1981,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     disc: context.getUniformLocation(sunProgram, "uDisc"),
   };
   const layPictureAt = context.getUniformLocation(layProgram, "uPicture");
+  const layOpenedAt = context.getUniformLocation(layProgram, "uOpened");
   /** The shader a storm's core is drawn with, made the first time one is looked into. */
   let coreProgram: WebGLProgram | null = null;
   const coreUniforms = new Map<string, WebGLUniformLocation | null>();
@@ -2004,6 +2010,10 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
   /** Twilight, the moon and the stars, made the first time a flight has them. */
   let night: NightPass | null = null;
   let clearSky: SkyPass | null = null;
+  /** How bright the clouds are and how far they are opened up, made with the first of them, null on a machine that will not have it. */
+  let meter: LightMeter | null | undefined;
+  /** Whether there have been any since the sky was last drawn. */
+  let clouded = false;
   /** The deck as it was last drawn: how much of the sky over the eye it closes is asked before it is drawn. */
   let overDeck: CloudDeck | null = null;
   /** Whether the clouds are being drawn into that picture now: between `begin` and `end`. */
@@ -2239,8 +2249,8 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     return over;
   }
 
-  /** Stretch a picture over the map, or the part of it there is anything in: the ground has had its say in it already. */
-  function lay(picture: WebGLTexture, mapWidth: number, mapHeight: number, within: Within | null = null): void {
+  /** Stretch a picture over the map, or the part of it there is anything in, with so many times its light: the ground has had its say in it already. */
+  function lay(picture: WebGLTexture, mapWidth: number, mapHeight: number, within: Within | null = null, opened = 1): void {
     context.bindFramebuffer(context.FRAMEBUFFER, null);
     context.viewport(0, 0, mapWidth, mapHeight);
     if (within) {
@@ -2252,6 +2262,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
     context.activeTexture(context.TEXTURE0);
     context.bindTexture(context.TEXTURE_2D, picture);
     context.uniform1i(layPictureAt, 0);
+    context.uniform1f(layOpenedAt, opened);
     context.drawArrays(context.TRIANGLES, 0, 3);
     context.bindTexture(context.TEXTURE_2D, null);
     if (within) context.disable(context.SCISSOR_TEST);
@@ -2368,9 +2379,11 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       const { toward: [east, north, up], disc, dome } = flightLight.now;
       if (dome.share > 0) {
         clearSky ??= makeSkyPass(context);
+        if (!clouded) meter?.rest();
+        clouded = false;
         const [e, n, u] = flightLight.now.night?.sun ?? [east, north, up];
         clearSky.draw(new Float32Array(rays), [e, -n, u], dome.elevation, eyeKmOf(main), dome.share, groundDepths.now, overDeck ? roofedOver(main, overDeck) : 0,
-          overDeck ? seenSun(main, overDeck) : 1);
+          overDeck ? seenSun(main, overDeck) : 1, meter?.opened ?? 1);
         groundDepths.now = null;
         overDeck = null;
       }
@@ -2422,7 +2435,12 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       begun = false;
       if (!aside) return;
       const whole = weaving && aside.way ? weave.end(aside.picture, aside.way) : aside.picture;
-      lay(whole, mapWidth, mapHeight);
+      if (meter === undefined) meter = makeLightMeter(context, () => {
+        if (map?.getContainer().isConnected) map.triggerRepaint();
+      });
+      clouded = true;
+      meter?.meter(whole, aside.ground?.texture ?? null, depthRangeSet(map, context)[1], flightLight.now.dome.share);
+      lay(whole, mapWidth, mapHeight, null, meter?.opened ?? 1);
       // Over the clouds, from what of the sky they and the ground leave open.
       if (sunMain && get(flightSettings).sunRays) {
         rays ??= makeSunRays(context);
@@ -2774,6 +2792,7 @@ export function makeScenicPass(context: WebGL2RenderingContext, map: GlMap | nul
       wet.dispose();
       night?.dispose();
       clearSky?.dispose();
+      meter?.dispose();
       rays?.dispose();
       outline?.dispose();
       weave.dispose();
