@@ -100,6 +100,8 @@ const FAINTEST: Keys<number> = [[0, -3.5], [-3, -1], [-6, 1.5], [-9, 3.3], [-12,
 /** A full moon's light as the clouds show it, and what it adds to the sky's: bluer than the sun's, as an eye has it in the dark. */
 const MOONSHINE: Rgb = [0.25, 0.295, 0.36];
 const MOON_SKY: Rgb = [0.06, 0.08, 0.115];
+/** How much more air the sun's light comes through for each degree it is under one. */
+const UNDER = 0.17;
 /** The ground's picture is shown on a screen's scale and a cloud's is not: the same dusk is that much darker for it, as a power. */
 const GROUND_DARKER = 1.35;
 
@@ -148,7 +150,9 @@ export function nightLightOf(sun: SunPlace, lon: number, lat: number, ms: number
   const skyTone = each((at) => day.uniforms.uSkyTone[at] * skyLeft * (1 + gone * [-0.2, -0.04, 0.22][at]) + MOON_SKY[at] * moon);
   // The sun's, through as much air as it can come through and still be seen; the picture opened up for it no further than at five degrees.
   const gain = opened(LOWEST_SUN);
-  const air = each((at) => AIR[at] * moreAir(Math.max(elevation, 1)));
+  // From under the horizon it comes up through the thick of the air before it is at a cloud: red by the last
+  // of it, where by a low sun's air alone high cloud stayed one pale tan.
+  const air = each((at) => AIR[at] * moreAir(Math.max(elevation, 1)) * (1 + UNDER * Math.max(1 - elevation, 0)));
   const shadeKm = earthShadow(elevation);
   const sunTone = (pressure: number, km: number): Rgb => {
     const there = ramp(km, shadeKm - 1.5, shadeKm + 1.5);
