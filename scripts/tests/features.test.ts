@@ -136,9 +136,9 @@ test("the panel's products and its second map are there only where the build off
   assert.doesNotMatch(readFileSync(`${root}src/App.svelte`, "utf8"), /besideProduct\.|toggleBeside/);
 });
 
-test("production offers meteoair and the storm styles, and none of the others", () => {
+test("production offers meteoair, the storm styles and the satellites' lightning, and none of the others", () => {
   const env = loadEnv("production", root, "VITE_FEATURE_");
-  const offered = ["VITE_FEATURE_METEOAIR", "VITE_FEATURE_STORM_STYLES"];
+  const offered = ["VITE_FEATURE_METEOAIR", "VITE_FEATURE_STORM_STYLES", "VITE_FEATURE_SATELLITE_LIGHTNING"];
   for (const flag of FLAGS) assert.equal(env[flag], offered.includes(flag) ? "1" : "0", flag);
 });
 
