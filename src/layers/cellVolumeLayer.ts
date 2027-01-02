@@ -1230,7 +1230,8 @@ float columnMax(vec3 p) {
  * blurred over the step, all but the tips of what is there). Where one
  * finds some, the ray goes back to the step before and on in short ones,
  * lit and laid, until it is opaque or has been through a long step's worth
- * of clear air, where the long steps take over again.
+ * of clear air or of rain, where the long steps take over again: they lay
+ * rain as they go, and go back only for cloud.
  *
  * A short step is no shorter than a pixel is wide where the cloud is
  * (pixelRad): far off they are the long ones, and nothing is spent on what
@@ -1334,16 +1335,27 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
         t += dt;
         continue;
       }
-      fine = true;
-      clear = 0.0;
-      skyFaced = false;
-      t = max(sought, done) + fineDt * dither;
-      continue;
+      if (!lastRain) {
+        fine = true;
+        clear = 0.0;
+        skyFaced = false;
+        t = max(sought, done) + fineDt * dither;
+        continue;
+      }
     }
-    float part = min(fineDt, far - t);
-    done = t + part;
-    t = done;
-    if (refines) {
+    float part;
+    if (fine) {
+      part = min(fineDt, far - t);
+      done = t + part;
+      t = done;
+    } else {
+      // Rain has no surface to go back for: laid for the way up to here, and on in long steps. In short ones a ray
+      // through a few kilometres of it had none left for the cloud over it, whose underside then stood in ribs.
+      part = min(t - done, dt);
+      done = sought = t;
+      t += dt;
+    }
+    if (fine && refines) {
       spent += 1.0;
       if (spent > ${SKY_FINE.budget}.0) {
         refines = false;
@@ -1356,7 +1368,8 @@ void marchSky(vec3 origin, vec3 direction, float near, float far, bool cutFace, 
       if (refines && clear > ratio) fine = false;
       continue;
     }
-    clear = 0.0;
+    clear = lastRain ? clear + 1.0 : 0.0;
+    if (refines && clear > ratio) fine = false;
     if (!wrote) {
       gl_FragDepth = depthOf(p);
       wrote = true;

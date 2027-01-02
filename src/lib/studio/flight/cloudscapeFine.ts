@@ -350,6 +350,8 @@ float lastFirm = 0.0;
 float lastShaft = 0.0;
 /** And how much of it is cloud that hangs under the base, 0 to 1 (\`SKY_ANATOMY\`): lit as cloud in shade, not as rain. */
 float lastHung = 0.0;
+/** And whether it was rain and nothing else: no surface in it, and so nothing a short step would show (read by the march). */
+bool lastRain = false;
 
 /** Rain under the base: a shaft as heavy as its echo is strong, in streaks that run down it. */
 float rainShaft(vec3 w, vec2 field, float above) {
@@ -465,9 +467,14 @@ float skyDensity(vec3 p, vec2 field) {
         float damp = smoothstep(uLow + 2.0, uLow + 12.0, here) * (1.0 - 0.6 * smoothstep(uLow + 22.0, uLow + 34.0, here));
         if (damp > 0.0) {
           vec3 drifted = welling(w, -0.5);
-          float shreds = skyNoises(drifted * vec3(1.1, 1.1, 2.2) + 13.3).y;
-          float reach = clamp((w.z - (BASE_KM - SCUD_KM * (0.4 + 0.6 * lie.y))) / 0.25, 0.0, 1.0) * (1.0 - smoothstep(BASE_KM - 0.1, BASE_KM + 0.2, w.z));
-          hung = max(hung, 0.7 * damp * reach * smoothstep(0.52, 0.72, shreds + 0.25 * (skyDetail(drifted) - 0.5)));
+          float shreds = 0.5 * (skyNoises(drifted * vec3(1.1, 1.1, 1.6) + 13.3).y + skyNoises(drifted * vec3(2.6, 2.6, 3.4) + 4.7).x);
+          // Fewer and thinner the further down, and torn by the fine billows all through: as many at every height
+          // filled the damp air whole, and hung under the base as loaves as wide as the rain.
+          float down = (BASE_KM + 0.1 - w.z) / (SCUD_KM * (0.7 + 0.6 * lie.y));
+          float torn = shreds - mix(0.54, 0.95, clamp(down, 0.0, 1.0));
+          // The billows are several reads: asked only where they could leave anything.
+          if (torn > -0.1) torn += 0.5 * (skyDetail(drifted) - 0.8);
+          hung = max(hung, 0.7 * damp * smoothstep(0.0, 0.16, torn) * (1.0 - smoothstep(BASE_KM - 0.1, BASE_KM + 0.2, w.z)));
         }
       }
 #endif
@@ -476,6 +483,7 @@ float skyDensity(vec3 p, vec2 field) {
   }
   lastInside = -0.4;
   lastFirm = 0.0;
+  lastRain = hung <= 0.0;
   // Nothing there, and nothing under it for a puff to lift up to here: no
   // cloud, and no more worked out. Asked only by a long step: a short one
   // is where a long one found some.
@@ -562,6 +570,9 @@ float skyDensity(vec3 p, vec2 field) {
   // thick at all: a tower is solid a few hundred metres in, a veil stays one.
   float edge = clamp(0.7 * skyStepKm, 0.03, 0.4);
   lastInside = (body - eaten) / (1.0 - eaten);
+  // Its base is a surface as its sides are, and faces down: told by the echo alone, which goes on below it, a
+  // cloud seen from under it was lit as the walls inside it are, in folds.
+  if (low) lastInside = min(lastInside, 0.8 * (above - 0.1));
   lastFirm = smoothstep(0.35, 0.8, thick);
   float cloud = smoothstep(0.0, edge, lastInside) * thick * mix(0.5, 2.5, smoothstep(0.3, 1.0, thick)) * above;
   // Where what hangs under the base is more of a cloud than the cloud is there, the surface is its own.
@@ -571,6 +582,7 @@ float skyDensity(vec3 p, vec2 field) {
   } else {
     lastHung *= 1.0 - above;
   }
+  if (cloud > 0.002) lastRain = false;
   return max(cloud, rain);
 }
 

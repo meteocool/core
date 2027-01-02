@@ -27,3 +27,12 @@ test("every ray of the finer march starts its steps elsewhere, the long ones as 
   assert.match(march, /float t = near \+ dt \* dither;/);
   assert.match(march, /t = max\(sought, done\) \+ fineDt \* dither;/);
 });
+
+test("the finer march lays rain in long steps, and goes back in short ones for cloud alone", () => {
+  const march = fineMarch();
+  // Short steps are few: spent on the rain in front, none were left for the cloud over it, and its underside stood in ribs.
+  assert.match(march, /if \(!lastRain\) \{\s*fine = true;/);
+  assert.match(march, /clear = lastRain \? clear \+ 1\.0 : 0\.0;\s*if \(refines && clear > ratio\) fine = false;/);
+  // And no stretch of it twice: each long step lays the way up to itself, and the short ones begin there.
+  assert.match(march, /part = min\(t - done, dt\);\s*done = sought = t;/);
+});
