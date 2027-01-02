@@ -8,6 +8,7 @@
   } from "chart.js";
   import LastUpdated from "./LastUpdated.svelte";
   import { DeviceDetect as dd } from "../lib/DeviceDetect";
+  import { FEATURES } from "../features";
   import {
     capDescription,
     cloudMapProduct,
@@ -349,10 +350,12 @@
                             hint={$_("chrome.scales.cloud_top", { values: { min: cloudTop.min, max: cloudTop.max } })} />
                     {/if}
                 </div>
-                <button type="button" class="about" on:click={() => satelliteInfoOpen.set(true)}
-                    title={$_("satellites.button")} aria-label={$_("satellites.button")}>
-                    <Icon icon={faCircleInfo} />
-                </button>
+                {#if FEATURES.satelliteInfo}
+                    <button type="button" class="about" on:click={() => satelliteInfoOpen.set(true)}
+                        title={$_("satellites.button")} aria-label={$_("satellites.button")}>
+                        <Icon icon={faCircleInfo} />
+                    </button>
+                {/if}
             </div>
         {/if}
         {#if activeCap === "lightning" && $bottomToolbarMode === "collapsed"}

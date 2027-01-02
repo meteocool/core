@@ -58,6 +58,8 @@
  * - `railProducts`: the radar's products in that panel (RailProducts).
  *   Without it a product is picked from the player's control, at any size.
  * - `sideBySide`: that panel's second map beside the first (BesideMap).
+ * - `satelliteInfo`: the page about the weather satellites (SatelliteInfo),
+ *   from the "i" in the clouds' legend.
  * - `rainTotals`: the map of rain totals and its heavy-rain notices. Unlike
  *   the others, without it the map is not in the build's layers at all, so
  *   no link opens it either.
@@ -82,5 +84,6 @@ export const FEATURES = {
   radarTools: offered(import.meta.env.VITE_FEATURE_RADAR_TOOLS),
   railProducts: offered(import.meta.env.VITE_FEATURE_RAIL_PRODUCTS),
   sideBySide: offered(import.meta.env.VITE_FEATURE_SIDE_BY_SIDE),
+  satelliteInfo: offered(import.meta.env.VITE_FEATURE_SATELLITE_INFO),
   rainTotals: offered(import.meta.env.VITE_FEATURE_RAIN_TOTALS),
 } as const;
