@@ -68,6 +68,8 @@ A run never reaches a backend. `test.ts` gives every spec a page that:
   (`/v3/radar/us`, `us/colmax`, `us/echotop18`, `us/vil`) with a 404,
   written by hand: the recording is from before a backend served them, and
   a page that finds none draws Europe alone;
+- answers `/v3/rain/totals` with a 404, written by hand: the recorded day has
+  no totals, and the layer then draws none;
 - answers the precipitation types (`/v3/radar/classification`) with the 404
   a backend gives before their first frame, written by hand: a flight asks
   for them for what falls on its glass, and with none goes by the echo
