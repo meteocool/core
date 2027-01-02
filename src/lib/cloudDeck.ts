@@ -18,7 +18,7 @@
  * fetching it lib/studio/flight/cloudCover.ts.
  */
 import {
-  CLOUD_TYPE, CLOUD_TYPE_ENCODING, DRAWN_LOOKS, ICE_LOOKS, isCloudless, isHigh, isVeil, TYPE_TRUST, UNDER_VEIL, WATER_LOOKS, type CloudLooks,
+  CLOUD_TYPE, CLOUD_TYPE_ENCODING, DRAWN_LOOKS, ICE_LOOKS, isClear, isCloudless, isHigh, isOpen, isVeil, TYPE_TRUST, UNDER_VEIL, WATER_LOOKS, type CloudLooks,
 } from "./cloudTypes";
 import { deckStoreys } from "./cloudStoreys";
 import { deepestZoom, hasTile, type TileIndex } from "./tileIndex";
@@ -105,6 +105,9 @@ export const DECK_ICE_M = (DECK_CIRRUS.fromM + DECK_CIRRUS.fullM) / 2;
  * which puts it kilometres too low: by height alone it was a solid grey
  * sheet at 6 km, or a veil half gone at 7. Under this the class and the top
  * have nothing in common, and it stays the low cloud the top says it is.
+ * The same goes for a top where the satellite saw the ground (`openTops`);
+ * and under this, a top where it saw all of it is no cloud at all: that deep
+ * and that low it would have hidden it, and it stood there as a lone tower.
  */
 export const DECK_VEIL_M = 4000;
 /** How many texels the layer of water goes on under the layer of ice where it meets it, some 5 km: what the satellite could not see there. */
@@ -345,11 +348,18 @@ export function deckMosaic(
   });
   const showers = deckShowers(texels, ice, classes, width);
   const measured = showers && new Uint8Array(width * width).map((_, at) => texels[at * 2]);
+  const opened = classes && openTops(texels, ice, classes, width);
+  if (opened) {
+    const [steps, topM] = [Math.round(DECK_CIRRUS.fullM / DECK_STEP_M), DECK_CIRRUS.fullM];
+    highest = Math.max(highest, steps);
+    veil += opened.count * (topM - deckDepthM(topM) / 2);
+    veils += opened.count;
+  }
   const { kinds, kindSize } = deckKinds(texels, width, ice, classes ? { classes, looks: WATER_LOOKS } : undefined);
   const iceKinds = deckKinds(ice, width, undefined, classes ? { classes, looks: ICE_LOOKS } : undefined).kinds;
   if (showers) apart(texels, kinds, width, showers);
   // Worked out before the water goes on under the ice: from the tops measured alone.
-  const under = lowerTops(texels, ice, classes, width);
+  const under = lowerTops(texels, ice, classes, width, opened?.tops);
   if (under) unmeasured(texels, width, under);
   underIce(texels, ice, classes, width);
   if (classes && under) underVeil(texels, ice, classes, width, under);
@@ -364,6 +374,48 @@ export function deckMosaic(
     texels, ice, storeys: deckStoreys(texels, width), size: width, highestM: Math.max(highest * DECK_STEP_M, dustM, ashM), cirrusM: veils ? veil / veils : 0,
     kinds, iceKinds, kindSize, classes, looks, dustM, ashM, measured,
   };
+}
+
+/** As how much of the sky within `CLEAR_TEXELS` the cloud the ground is not seen past may cover for a sky to be open; see `openTops`. */
+const OPEN_SKY = 0.25;
+
+/**
+ * Put high cloud where the satellite saw the ground, all of it or past
+ * broken cloud, in the layer of ice as a veil. Such a wisp is thin, or it
+ * would have hidden the ground; drawn by its top alone it was a tower, from
+ * a kilometre up to six, in a sky all but clear. Under `DECK_VEIL_M`, where
+ * it saw all of the ground, there is none: as deep and as low it would have
+ * hidden it too.
+ *
+ * Only where less than `OPEN_SKY` of the sky round about has cloud that did
+ * hide it: at the edge of an overcast, or in a gap of one, the satellite's
+ * two pictures need only differ by a cell, and the sheet came apart there.
+ *
+ * In a field of showers (`DECK_SHOWERS`) as well: a shower's own top hides
+ * the ground, and of 250 high ones round Le Touquet and Berck it was seen
+ * past a dozen. But that field is told with them in it, and the height of
+ * the cloud under a veil (`lowerTops`): `tops` are those taken out, as they
+ * were measured, and `count` how many of them became a veil.
+ */
+function openTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, size: number): { tops: Uint8Array; count: number } | null {
+  const veil = Math.round(DECK_CIRRUS.fullM / DECK_STEP_M);
+  let tops: Uint8Array | null = null;
+  let count = 0;
+  const cloudy = (at: number) => texels[at * 2 + 1] > 0 || ice[at * 2 + 1] > 0;
+  const hidden = shareNear(size, CLEAR_TEXELS, (at) => cloudy(at) && !isOpen(classes[at]) && !isVeil(classes[at]));
+  for (let at = 0; at < size * size; at += 1) {
+    const high = texels[at * 2] * DECK_STEP_M >= DECK_VEIL_M;
+    if (texels[at * 2 + 1] === 0 || !(high ? isOpen(classes[at]) : isClear(classes[at])) || hidden(at) >= OPEN_SKY) continue;
+    tops ??= new Uint8Array(size * size);
+    tops[at] = texels[at * 2];
+    if (high) {
+      count += 1;
+      ice[at * 2] = veil;
+      ice[at * 2 + 1] = 255;
+    }
+    texels[at * 2] = texels[at * 2 + 1] = 0;
+  }
+  return tops && { tops, count };
 }
 
 /** The class tiles put together as the tops are, a byte a texel; null where not one of them came. */
@@ -409,9 +461,10 @@ const UNMEASURED = { share: 0.02, steps: 4 } as const;
  * guess (`UNDER_VEIL`). The satellite saw that there is cloud under the veil
  * and not how high it is. High cloud with its top in the layer of water is left out: the
  * veil's own lower parts would put the cloud under it right against it. Tops not measured
- * (`UNMEASURED_STEP`) are to be put as high too. Null where no veil has cloud under it and every top was measured.
+ * (`UNMEASURED_STEP`) are to be put as high too. `opened` are the tops `openTops` took out of the
+ * layer: they count, or the cloud under a veil came down onto the hills. Null where no veil has cloud under it and every top was measured.
  */
-function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array | null, width: number): LowerTops | null {
+function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array | null, width: number, opened?: Uint8Array): LowerTops | null {
   let across = Math.max(1, Math.ceil(width / LOWER_TEXELS));
   let [sum, count] = [new Float32Array(across * across), new Float32Array(across * across)];
   let wanted = false;
@@ -433,6 +486,10 @@ function lowerTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array | nu
         if (texels[at * 2] < from || (classes && isHigh(classes[at]))) continue;
         const into = row + Math.floor(x / LOWER_TEXELS);
         sum[into] += texels[at * 2];
+        count[into] += 1;
+      } else if (opened?.[at]) {
+        const into = row + Math.floor(x / LOWER_TEXELS);
+        sum[into] += opened[at];
         count[into] += 1;
       } else if (classes?.[at] === CLOUD_TYPE.VEIL_OVER_CLOUD && ice[at * 2 + 1] > 0) wanted = true;
     }
@@ -516,21 +573,27 @@ function unmeasured(texels: Uint8Array, width: number, { tops, across }: LowerTo
 const CLEAR_TEXELS = 6;
 /** Whether the satellite saw clear sky near each texel: no cloud of either layer. */
 function clearNear(texels: Uint8Array, ice: Uint8Array, width: number): (at: number) => boolean {
-  // How many clear texels there are north and west of each corner.
+  const share = shareNear(width, CLEAR_TEXELS, (at) => texels[at * 2 + 1] === 0 && ice[at * 2 + 1] === 0);
+  return (at) => share(at) > 0;
+}
+
+/** As how much of the texels up to so many from one, each way, are something; worked out for all of them at once. */
+function shareNear(width: number, reach: number, is: (at: number) => boolean): (at: number) => number {
+  // How many there are north and west of each corner.
   const across = width + 1;
   const sums = new Uint32Array(across * across);
   for (let y = 0; y < width; y += 1) {
     for (let x = 0, row = 0; x < width; x += 1) {
-      const at = (y * width + x) * 2 + 1;
-      if (texels[at] === 0 && ice[at] === 0) row += 1;
+      if (is(y * width + x)) row += 1;
       sums[(y + 1) * across + x + 1] = sums[y * across + x + 1] + row;
     }
   }
   return (at) => {
     const [x, y] = [at % width, Math.floor(at / width)];
-    const [west, east] = [Math.max(x - CLEAR_TEXELS, 0), Math.min(x + CLEAR_TEXELS + 1, width)];
-    const [north, south] = [Math.max(y - CLEAR_TEXELS, 0) * across, Math.min(y + CLEAR_TEXELS + 1, width) * across];
-    return sums[south + east] - sums[south + west] - sums[north + east] + sums[north + west] > 0;
+    const [west, east] = [Math.max(x - reach, 0), Math.min(x + reach + 1, width)];
+    const [north, south] = [Math.max(y - reach, 0), Math.min(y + reach + 1, width)];
+    const found = sums[south * across + east] - sums[south * across + west] - sums[north * across + east] + sums[north * across + west];
+    return found / ((east - west) * (south - north));
   };
 }
 

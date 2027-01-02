@@ -42,9 +42,10 @@ test("a heap of a field of showers has the top that was measured, though it is d
 });
 
 test("without a class the sort is still told, from the tops", () => {
-  for (const deck of [deckOf(24), deckOf(24, CLOUD_TYPE.NONE), deckOf(24, CLOUD_TYPE.CLEAR_LAND)]) {
+  for (const deck of [deckOf(24), deckOf(24, CLOUD_TYPE.NONE)]) {
     assert.deepEqual(cloudOf(deck, 0.5, 0.5, 1200), { type: null, sort: "stratus", topM: 24 * DECK_STEP_M });
   }
+  assert.equal(cloudOf(deckOf(24, CLOUD_TYPE.CLEAR_LAND), 0.5, 0.5, 1200), null, "where the satellite saw all of the ground there is none");
 });
 
 test("high cloud nothing is seen through is thick high cloud, by no sort's name", () => {

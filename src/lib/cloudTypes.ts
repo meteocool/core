@@ -38,6 +38,10 @@ export const CLOUD_TYPE = {
 
 /** Cloud the satellite saw through, high up: cirrus of some sort, wherever its top was put. */
 export const isVeil = (type: number): boolean => type >= CLOUD_TYPE.THIN_VEIL && type <= CLOUD_TYPE.VEIL_OVER_CLOUD;
+/** The satellite saw the ground there, and no cloud. */
+export const isClear = (type: number): boolean => type >= CLOUD_TYPE.CLEAR_LAND && type <= CLOUD_TYPE.ICY_SEA;
+/** It saw the ground there, all of it or past broken cloud: what cloud there is is thin or small, however high its top was put. */
+export const isOpen = (type: number): boolean => isClear(type) || type === CLOUD_TYPE.FRACTIONAL;
 /** High cloud, thick or a veil: its top is no low or middle cloud's, though it may be in the deck's layer of water. */
 export const isHigh = (type: number): boolean => type === CLOUD_TYPE.HIGH || type === CLOUD_TYPE.VERY_HIGH || isVeil(type);
 

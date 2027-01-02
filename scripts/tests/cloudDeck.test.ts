@@ -275,8 +275,8 @@ test("without a type, or where it has no class, the deck is what its tops alone 
   const { classes, ...unclassified } = deckMosaic(tops, size, [new Uint8Array(size * size), null, null, null]);
   assert.ok(classes);
   assert.deepEqual({ ...unclassified, classes: null }, alone);
-  // Nor by a class that says nothing the tops do not: clear, low or medium and opaque, or one not known here.
-  for (const type of [CLOUD_TYPE.CLEAR_SEA, CLOUD_TYPE.LOW, CLOUD_TYPE.MEDIUM, 77]) {
+  // Nor by a class that says nothing the tops do not: low or medium and opaque, or one not known here.
+  for (const type of [CLOUD_TYPE.LOW, CLOUD_TYPE.MEDIUM, 77]) {
     const typed = deckMosaic(tops, size, tops.map((tile) => tile && new Uint8Array(size * size).fill(type)));
     assert.deepEqual({ ...typed, classes: null }, alone, `${type}`);
   }
@@ -505,6 +505,45 @@ test("cloud the satellite saw through is a veil though its top was put lower, bu
     assert.deepEqual(drawn(DECK_VEIL_M - DECK_STEP_M, type).ice, 0);
   }
   assert.deepEqual(drawn(6656, CLOUD_TYPE.HIGH), { ice: 0, water: 6656 }, "thick cloud as high is solid");
+});
+
+test("where the satellite saw the ground a high top is a veil and no tower, and where it saw all of it a low one is no cloud", () => {
+  const size = 32;
+  const drawn = (topM: number, type: number) => {
+    const filled = (byte: number) => [new Uint8Array(size * size).fill(byte), null, null, null];
+    const deck = deckMosaic(filled(Math.round(topM / DECK_STEP_M)), size, filled(type));
+    const at = (10 * deck.size + 10) * 2;
+    return { ice: deck.ice[at] * DECK_STEP_M, water: deck.texels[at] * DECK_STEP_M };
+  };
+  for (const type of [CLOUD_TYPE.CLEAR_LAND, CLOUD_TYPE.CLEAR_SEA, CLOUD_TYPE.FRACTIONAL]) {
+    assert.deepEqual(drawn(6016, type), { ice: 8000, water: 0 }, `${type}`);
+    assert.deepEqual(drawn(9600, type), { ice: 9600, water: 0 }, `${type}`);
+  }
+  assert.deepEqual(drawn(2624, CLOUD_TYPE.CLEAR_LAND), { ice: 0, water: 0 });
+  assert.deepEqual(drawn(2624, CLOUD_TYPE.FRACTIONAL), { ice: 0, water: 2624 }, "broken cloud stays");
+});
+
+test("in an overcast a place where the satellite saw the ground is as its top has it: the sheet does not come apart there", () => {
+  const size = 64;
+  const gap = (at: number) => at % size >= 30 && at % size < 33;
+  for (const [step, type] of [[41, CLOUD_TYPE.CLEAR_LAND], [94, CLOUD_TYPE.FRACTIONAL]] as const) {
+    const filled = (is: (at: number) => number) => [new Uint8Array(size * size).map((_, at) => is(at)), null, null, null];
+    const deckOf = (round: number) => deckMosaic(filled(() => step), size, filled((at) => (gap(at) ? type : round)));
+    const at = (20 * size * 2 + 31) * 2;
+    assert.equal(deckOf(CLOUD_TYPE.MEDIUM).texels[at], step, `${type}`);
+    assert.equal(deckOf(CLOUD_TYPE.FRACTIONAL).texels[at], 0, `${type}`);
+  }
+});
+
+test("the tops of high cloud with the ground seen past it still say how high the cloud under a veil beside it is", () => {
+  const size = 64;
+  // Broken cloud put at 4.8 km in the west, and a veil with cloud under it over the rest.
+  const west = (at: number) => at % size < 8;
+  const tops = new Uint8Array(size * size).map((_, at) => (west(at) ? 75 : 150));
+  const types = tops.map((_, at) => (west(at) ? CLOUD_TYPE.FRACTIONAL : CLOUD_TYPE.VEIL_OVER_CLOUD));
+  const { texels, size: width } = deckMosaic([tops, null, null, null], size, [types, null, null, null]);
+  assert.equal(texels[(10 * width + 3) * 2], 0);
+  assert.equal(texels[(10 * width + 20) * 2], 75);
 });
 
 test("low cloud does not go on under high cloud the satellite saw past, but under a veil in an overcast", () => {
