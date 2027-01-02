@@ -390,6 +390,10 @@ const OPEN_SKY = 0.25;
  * Only where less than `OPEN_SKY` of the sky round about has cloud that did
  * hide it: at the edge of an overcast, or in a gap of one, the satellite's
  * two pictures need only differ by a cell, and the sheet came apart there.
+ * A veil counts as such cloud, but for a thin one: broken cloud beside a
+ * dense veil, or one with cloud under it, was a grey sky in most of ten
+ * photos and nearer to nine of them left as it was, and beside thin veils
+ * and clear sky it was wisps in a blue one.
  *
  * In a field of showers (`DECK_SHOWERS`) as well: a shower's own top hides
  * the ground, and of 250 high ones round Le Touquet and Berck it was seen
@@ -402,7 +406,7 @@ function openTops(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array, size
   let tops: Uint8Array | null = null;
   let count = 0;
   const cloudy = (at: number) => texels[at * 2 + 1] > 0 || ice[at * 2 + 1] > 0;
-  const hidden = shareNear(size, CLEAR_TEXELS, (at) => cloudy(at) && !isOpen(classes[at]) && !isVeil(classes[at]));
+  const hidden = shareNear(size, CLEAR_TEXELS, (at) => cloudy(at) && !isOpen(classes[at]) && classes[at] !== CLOUD_TYPE.THIN_VEIL);
   for (let at = 0; at < size * size; at += 1) {
     const high = texels[at * 2] * DECK_STEP_M >= DECK_VEIL_M;
     if (texels[at * 2 + 1] === 0 || !(high ? isOpen(classes[at]) : isClear(classes[at])) || hidden(at) >= OPEN_SKY) continue;

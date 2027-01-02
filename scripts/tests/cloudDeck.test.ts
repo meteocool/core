@@ -523,15 +523,17 @@ test("where the satellite saw the ground a high top is a veil and no tower, and 
   assert.deepEqual(drawn(2624, CLOUD_TYPE.FRACTIONAL), { ice: 0, water: 2624 }, "broken cloud stays");
 });
 
-test("in an overcast a place where the satellite saw the ground is as its top has it: the sheet does not come apart there", () => {
+test("in an overcast or a dense veil a place where the satellite saw the ground is as its top has it: the sheet does not come apart there", () => {
   const size = 64;
   const gap = (at: number) => at % size >= 30 && at % size < 33;
   for (const [step, type] of [[41, CLOUD_TYPE.CLEAR_LAND], [94, CLOUD_TYPE.FRACTIONAL]] as const) {
     const filled = (is: (at: number) => number) => [new Uint8Array(size * size).map((_, at) => is(at)), null, null, null];
     const deckOf = (round: number) => deckMosaic(filled(() => step), size, filled((at) => (gap(at) ? type : round)));
     const at = (20 * size * 2 + 31) * 2;
-    assert.equal(deckOf(CLOUD_TYPE.MEDIUM).texels[at], step, `${type}`);
-    assert.equal(deckOf(CLOUD_TYPE.FRACTIONAL).texels[at], 0, `${type}`);
+    for (const round of [CLOUD_TYPE.MEDIUM, CLOUD_TYPE.MEAN_VEIL, CLOUD_TYPE.THICK_VEIL, CLOUD_TYPE.VEIL_OVER_CLOUD]) {
+      assert.equal(deckOf(round).texels[at], step, `${type} in ${round}`);
+    }
+    for (const round of [CLOUD_TYPE.FRACTIONAL, CLOUD_TYPE.THIN_VEIL]) assert.equal(deckOf(round).texels[at], 0, `${type} in ${round}`);
   }
 });
 
