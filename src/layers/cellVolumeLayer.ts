@@ -364,6 +364,10 @@ const ANVIL_READ = `
 uniform highp sampler3D uAnvilMap;
 uniform vec4 uMapGrid;     // where in the map a place in the cube is: a scale and an offset, east and north
 uniform vec3 uMapHeight;   // and a height: the map's floor, km, how many km it is high, and 1 if the cloud is in it at all
+/** How steady the rain is here, 0 for showers to 1, at any height: kept in the lowest layer. */
+float skySteadyAt(vec3 p) {
+  return uMapHeight.z < 0.5 ? 0.0 : textureLod(uAnvilMap, vec3(p.xy * uMapGrid.xy + uMapGrid.zw, 0.5 / uMapHeight.y), 0.0).g;
+}
 float skyAnvilAt(vec3 p) {
   if (uMapHeight.z < 0.5) return 0.0;
   // Read round, not straight from one texel to the next: they are a kilometre or two wide, and an anvil's underside
@@ -411,13 +415,37 @@ const NEAR_UNIT = 9;
  * where the sky's anvils begin. No more than `tiles` coarse tiles each
  * way: clouds further out have no anvil. Made again when the clouds held
  * change, but not more often than `everyMs`.
+ *
+ * It also says where the rain is steady (`STEADY`), which takes more than
+ * one tile to tell as well.
  */
 const ANVIL_MAP = { texels: 32, margin: 4, layers: 6, underKm: 1, tiles: 24, everyMs: 700 } as const;
 
+/** A number as a GLSL float. */
+const glsl = (value: number): string => value.toFixed(2);
+
+/**
+ * Steady rain, told from showers by how even the echo is: by how many
+ * decibels a place differs from the map a few kilometres round it (its
+ * coarser copy, `lod`), on average over `texels` of the map every way. Under
+ * `even` of them it is all steady, over `uneven` none of it: winter rain
+ * over Offenbach had 0.5 to 1.3, an overcast with rain 1.1 to 3.6, and
+ * fields of showers 2.3 and more. The echo is the strongest in the lowest
+ * `heightsKm`, kept as a byte from `floorDbz` over `bandDb`; what is
+ * under `wetDbz` does not count, and it has to rain over this much of the
+ * ground round about (`wide`): a lone weak shower is even too.
+ */
+const STEADY = {
+  texels: 4, lod: 2, even: 1.3, uneven: 2.2, heightsKm: [0.75, 1.75, 2.75, 3.75], floorDbz: 8, bandDb: 50, wetDbz: [12, 17], wide: [0.25, 0.5],
+} as const;
+
 interface AnvilMap {
-  /** What each place's echo counts for, with smaller copies; and in its second channel, where a cloud is drawn. */
+  /**
+   * What each place's echo counts for, with smaller copies; in its second channel, where a cloud is drawn;
+   * and in its third, how strong the echo is low down (`STEADY`).
+   */
   echo: WebGLTexture;
-  /** Where the anvils lie. */
+  /** Where the anvils lie; and in the second channel of its lowest layer, how steady the rain is. */
   anvil: WebGLTexture;
   size: [number, number];
   /** Its west and south sides, in coarse tiles (`tilePlace`), bar the margin. */
@@ -573,6 +601,7 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
  *   (`skyAnvilEcho`), drawn into the anvil map over the cloud's tile.
  * - `blow`: where the anvils lie by all that echo (`skyAnvilBlown`), the
  *   whole map at once; see `ANVIL_MAP`.
+ * - `steady`: how steady the rain is (`STEADY`), by the same echo.
  * - `sun`: a cloud's own light (`LIGHT`): its cloud, anvil and all
  *   (`skyCover`), followed towards the sun and upwards from each texel.
  *
@@ -582,9 +611,10 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
  * enters, which was worked out before this one's and holds just that.
  * Where there is no such tile, or none of this tile's size, the cloud's
  * edge is taken to go on as it is at the side for `pastKm`, as a shadow
- * sample's does, and beyond that there is taken to be none.
+ * sample's does, and beyond that there is taken to be none, except where
+ * the rain is steady (`STEADY`): there it goes on as far as that does.
  */
-const lightFragment = (sky: string, step: "echo" | "blow" | "sun") => `#version 300 es
+const lightFragment = (sky: string, step: "echo" | "blow" | "steady" | "sun") => `#version 300 es
 precision highp float;
 precision highp sampler3D;
 #define SKY_BAKE 1
@@ -617,17 +647,39 @@ ${step === "echo" ? `
 uniform vec4 uRect;        // the tile in the map, texels: its corner and its size
 uniform float uHeightKm;
 uniform float uEchoLod;    // the copy of the volume a quarter of a texel is read from
+const float LOW_KM[${STEADY.heightsKm.length}] = float[](${STEADY.heightsKm.map(glsl).join(", ")});
 
 void main() {
   vec2 across = (gl_FragCoord.xy - uRect.xy) / uRect.zw;
   float height = uHeightKm / uExtentKm.z;
-  float echo = 0.0;
+  float echo = 0.0, strength = 0.0;
   // The most of four places in the texel: a tower narrower than one is not to fall between two.
   for (int i = 0; i < 4; i += 1) {
     vec2 place = across + vec2(i % 2 == 0 ? -0.25 : 0.25, i < 2 ? -0.25 : 0.25) / uRect.zw;
     if (height < 1.0) echo = max(echo, skyAnvilEcho(vec3(mix(uTileMin, uTileMax, place), height), uEchoLod));
+    float most = ${glsl(STEADY.floorDbz)};
+    for (int k = 0; k < ${STEADY.heightsKm.length}; k += 1) {
+      most = max(most, skyFieldAt(vec3(mix(uTileMin, uTileMax, place), LOW_KM[k] / uExtentKm.z), uEchoLod).x);
+    }
+    strength += 0.25 * (most - ${glsl(STEADY.floorDbz)}) / ${glsl(STEADY.bandDb)};
   }
-  light = vec4(echo, 1.0, 0.0, 1.0);
+  light = vec4(echo, 1.0, strength, 1.0);
+}` : step === "steady" ? `
+uniform highp sampler3D uEcho;
+
+void main() {
+  float uneven = 0.0, counted = 0.0;
+  for (int j = -${STEADY.texels}; j <= ${STEADY.texels}; j += 1) {
+    for (int i = -${STEADY.texels}; i <= ${STEADY.texels}; i += 1) {
+      vec3 at = vec3((gl_FragCoord.xy + vec2(i, j)) / uLightSize, 0.5);
+      float here = textureLod(uEcho, at, 0.0).b;
+      float wet = smoothstep(${glsl(STEADY.wetDbz[0])}, ${glsl(STEADY.wetDbz[1])}, here * ${glsl(STEADY.bandDb)} + ${glsl(STEADY.floorDbz)});
+      uneven += wet * abs(here - textureLod(uEcho, at, ${glsl(STEADY.lod)}).b);
+      counted += wet;
+    }
+  }
+  float even = 1.0 - smoothstep(${glsl(STEADY.even)}, ${glsl(STEADY.uneven)}, ${glsl(STEADY.bandDb)} * uneven / max(counted, 1.0));
+  light = vec4(0.0, even * smoothstep(${glsl(STEADY.wide[0])}, ${glsl(STEADY.wide[1])}, counted / ${glsl((2 * STEADY.texels + 1) ** 2)}), 0.0, 1.0);
 }` : step === "blow" ? `
 void main() {
   // How much of the ground round here has a cloud, from a copy of the map four texels coarse.
@@ -669,7 +721,8 @@ void main() {
       }
     }
     if (any(lessThan(q.xy, vec2(0.0))) || any(greaterThan(q.xy, vec2(1.0)))) {
-      past += stride;
+      // In steady rain it does go on: where the next tile is of another size there is no light to read, and a sheet has no side there.
+      past += stride * (1.0 - skySteadyAt(q));
       if (past > ${LIGHT.pastKm}.0) break;
     }
     through += skyCover(q) * stride;
@@ -2561,7 +2614,7 @@ export function makeCloudsLayer(
    * drawn into; see `LIGHT`. Three programs, a step each (`lightFragment`).
    * Null until a sky reads it; false for a sky they would not build for.
    */
-  let lightProgram: { echo: WebGLProgram; blow: WebGLProgram; sun: WebGLProgram } | false | null = null;
+  let lightProgram: { echo: WebGLProgram; blow: WebGLProgram; steady: WebGLProgram; sun: WebGLProgram } | false | null = null;
   /** The last number given to a light or an anvil map; see `Cloud.lightStamp`. */
   let lightStamps = 0;
   /** The anvil maps (`ANVIL_MAP`): one for the clouds of each scan drawn. */
@@ -2947,7 +3000,7 @@ export function makeCloudsLayer(
   /** And of what the lights are made with. */
   function dropLighting(context: WebGL2RenderingContext): void {
     if (lightProgram) {
-      for (const program of [lightProgram.echo, lightProgram.blow, lightProgram.sun]) {
+      for (const program of [lightProgram.echo, lightProgram.blow, lightProgram.steady, lightProgram.sun]) {
         uniforms.delete(program);
         context.deleteProgram(program);
       }
@@ -3150,7 +3203,7 @@ export function makeCloudsLayer(
     if (!lightProgram) {
       const built: WebGLProgram[] = [];
       try {
-        for (const step of ["echo", "blow", "sun"] as const) {
+        for (const step of ["echo", "blow", "steady", "sun"] as const) {
           const program = context.createProgram()!;
           built.push(program);
           context.attachShader(program, compile(context, context.VERTEX_SHADER, VERTEX));
@@ -3158,7 +3211,7 @@ export function makeCloudsLayer(
           context.linkProgram(program);
           if (!context.getProgramParameter(program, context.LINK_STATUS)) throw new Error(context.getProgramInfoLog(program) ?? "would not link");
         }
-        lightProgram = { echo: built[0], blow: built[1], sun: built[2] };
+        lightProgram = { echo: built[0], blow: built[1], steady: built[2], sun: built[3] };
       } catch (error) {
         // The sky is drawn all the same, by whatever light an empty texture reads as.
         console.warn("The scenic sky's light would not compile", error);
@@ -3246,7 +3299,7 @@ export function makeCloudsLayer(
         anvils = undefined;
       }
       // Three sizes of the echo: the coarsest four texels to one, which is what the map's edge is felt in.
-      anvils ??= { echo: textureOf(context.RG8, [...size, deep], 3), anvil: textureOf(context.R8, [...size, deep]), size, x: 0, y: 0, texelKm: 1, from: "", at: 0, stamp: 0 };
+      anvils ??= { echo: textureOf(context.RGBA8, [...size, deep], 3), anvil: textureOf(context.RG8, [...size, deep]), size, x: 0, y: 0, texelKm: 1, from: "", at: 0, stamp: 0 };
       anvils.x = span[0].from;
       anvils.y = span[1].from;
       anvilMaps.set(side, anvils);
@@ -3326,6 +3379,14 @@ export function makeCloudsLayer(
         layers(drawn.anvil, deep, (layer) => context.uniform1f(blowAt("uSlice"), (layer + 0.5) / deep));
       }
       context.disable(context.SCISSOR_TEST);
+      // And how steady the rain is, over all of the map: the same at every height, so in one layer.
+      context.useProgram(programs.steady);
+      const steadyAt = (name: string) => uniformOf(context, programs.steady, name);
+      context.uniform1i(steadyAt("uEcho"), ANVIL_UNIT);
+      context.uniform2f(steadyAt("uLightSize"), size[0], size[1]);
+      context.colorMask(false, true, false, false);
+      layers(drawn.anvil, 1);
+      context.colorMask(true, true, true, true);
       bind(ANVIL_UNIT, null);
       drawn.from = madeFrom;
       drawn.at = now;

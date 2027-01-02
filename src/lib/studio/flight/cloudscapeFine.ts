@@ -346,6 +346,8 @@ float lastRough = 0.5;
 float lastInside = -0.4;
 /** And whether the cloud is a thick one there, with a surface, 1, or a veil that light goes through, 0. */
 float lastFirm = 0.0;
+/** And how steady the rain is there, 0 to 1. */
+float lastSteady = 0.0;
 /** And how heavy the rain there, 0 to 1, where it was under the base: a heavier shaft is darker. */
 float lastShaft = 0.0;
 /** And how much of it is cloud that hangs under the base, 0 to 1 (\`SKY_ANATOMY\`): lit as cloud in shade, not as rain. */
@@ -465,6 +467,8 @@ float skyDensity(vec3 p, vec2 field) {
       if (w.z > BASE_KM - SCUD_KM - 0.1 && w.z < BASE_KM + 0.2) {
         // Scud: shreds of cloud hanging in the damp air where rain has begun to fall, ragged and never the same for long.
         float damp = smoothstep(uLow + 2.0, uLow + 12.0, here) * (1.0 - 0.6 * smoothstep(uLow + 22.0, uLow + 34.0, here));
+        // None of it under steady rain.
+        if (damp > 0.0) damp *= 1.0 - skySteadyAt(p);
         if (damp > 0.0) {
           vec3 drifted = welling(w, -0.5);
           float shreds = 0.5 * (skyNoises(drifted * vec3(1.1, 1.1, 1.6) + 13.3).y + skyNoises(drifted * vec3(2.6, 2.6, 3.4) + 4.7).x);
@@ -509,14 +513,20 @@ float skyDensity(vec3 p, vec2 field) {
     lastFirm = smoothstep(0.2, 0.6, hung);
     rain = max(rain, smoothstep(0.0, 0.35, hung) * 1.1);
   }
-  if (above <= 0.0) return rain;
+  if (above <= 0.0) {
+    if (rain > 0.0) lastSteady = skySteadyAt(p);
+    return rain;
+  }
   float hungInside = lastInside, hungFirm = lastFirm;
 
-  float puff = puffs(w);
+  // How steady the rain is here (the storm layer's \`STEADY\`): its cloud is a sheet, not heaps.
+  float steady = skySteadyAt(p);
+  lastSteady = steady;
+  float puff = mix(puffs(w), 0.9, 0.75 * steady);
   lastPuff = puff;
   if (!low) lie = skyNoises(vec3(w.xy * 0.2, 1.7 + heaved()));
   // Turrets: stretches a few kilometres across where the top stands higher, and lower between.
-  float turret = (lie.y - 0.5) * (1.0 - sheet);
+  float turret = (lie.y - 0.5) * (1.0 - sheet) * (1.0 - steady);
   // The field read where the puff pushes it from: tops and sides stand out where a puff is, and sink in the creases.
   vec3 lifted = from - (puff - 0.72 + 0.9 * turret) * swell;
   vec2 pushed = skyShape(lifted);
@@ -525,7 +535,8 @@ float skyDensity(vec3 p, vec2 field) {
   // a skirt round it, which is where the puffs and billows cut deep.
   float core = skyFieldAt(lifted, skyLodOf(0.8)).x - 5.0;
   float echo = max(pushed.x, core);
-  float body = max(smoothstep(uLow - 12.0, uHigh - 3.0, echo) * max(pushed.y, sheet), anvil);
+  // A sheet is whole wherever it rains at all: the weaker places of an even echo are no gaps in it.
+  float body = max(smoothstep(uLow - 12.0, mix(uHigh - 3.0, uLow, steady), echo) * max(pushed.y, sheet), anvil);
   body *= letDown;
   // The air above lets it no higher than the lid, and there it ends as a
   // surface too: rounded off, not cut. Over the strongest updrafts, told by
@@ -552,7 +563,7 @@ float skyDensity(vec3 p, vec2 field) {
   // takes them for a little fuller than that: the cloud it finds is then
   // all but the tips of what the short steps draw, and not the whole of
   // the edge before it was eaten, which they would cross for nothing.
-  lastDetail = skyDetail(w);
+  lastDetail = mix(skyDetail(w), 0.9, 0.85 * steady);
   // Not the same all over: a cloud has stretches that are knobbly, where it
   // is growing, and stretches worn smooth, a few kilometres of each.
   lastRough = smoothstep(-0.22, 0.22, drift.x - drift.y + 0.5 * (lie.x - 0.5));
@@ -560,7 +571,7 @@ float skyDensity(vec3 p, vec2 field) {
   // Weak echo is the thin part of a storm: a sheet of cloud, not a tower of it.
   // Told by the echo as it is there, not as the outline reads it: that one
   // is weak at the edge of every cloud, the strongest tower's too.
-  float thick = mix(0.3, 1.0, smoothstep(uLow - 4.0, uLow + 14.0, max(pushed.x, core)));
+  float thick = mix(mix(0.3, 0.8, steady), 1.0, smoothstep(uLow - 4.0, uLow + 14.0, max(pushed.x, core)));
   // Thin, and flat on top, where the air above will not let it higher.
   // An anvil is thin at its edge and as good as solid where it leaves the storm.
   thick = mix(thick, mix(0.3, 0.75, max(anvil * anvil, smoothstep(uLow + 2.0, uLow + 16.0, max(pushed.x, core)))), sheet);
@@ -727,10 +738,15 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
     + around * 0.31 * round * round * (0.4 + 0.6 * open) * crease
     + ambient * mix(0.2, 0.95, over) * crease * 0.58
     + sunshine * vec3(0.05, 0.055, 0.035) * (1.0 - over) * (1.0 - 0.6 * lift) * min(1.6 * max(sun.z, 0.0), 1.0);
+  // A sheet of rain cloud lets daylight through all over, grey and not the sky's blue: its underside is brighter than
+  // a storm's of the same depth, whose light goes out at its sides.
+  vec3 passed = mix(sunshine, vec3(dot(sunshine, vec3(0.3, 0.5, 0.2))), 0.5) * (0.6 * lastSteady * (1.0 - sunlit) * max(sun.z, 0.0));
+  colour += passed * (1.0 - over);
   // Rain is grey, the heavier the darker, and brighter where the sun is on it.
   float under = 1.0 - smoothstep(BASE_KM - 0.3, BASE_KM + 0.4, heightKm);
   vec3 wet = mix(vec3(0.27, 0.31, 0.37), vec3(0.1, 0.12, 0.16), lastShaft);
   vec3 rain = uSkyTone * wet * (0.5 + 0.5 * sunlit) + rainShine(sunshine, direct, towardSun);
+  rain += passed;
   // Where the sun reaches it, rain makes its bows, and a cloud of water seen from above its glory: where the sun is in the sky, not on the screen's.
   float bows = uSunBows.x * direct;
   if (bows > 0.01) {
