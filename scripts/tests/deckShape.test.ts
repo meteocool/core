@@ -126,6 +126,23 @@ test("no sky shows through heaps and pads the satellite saw none between, and it
   }
 });
 
+test("heaps apart are lower at the edge of their cloud: none is a stem", () => {
+  // How high up its form there is cloud, at the most, over many places.
+  const reach = (cover: number) => {
+    const form = deckForm(2200, 2000, STATION_M, cover, [1, 0.3]);
+    const ups = Array.from({ length: 900 }, (_, place) => {
+      const [x, y] = [(place % 30) * 397, Math.floor(place / 30) * 433];
+      for (let up = 1.2; up > 0; up -= 0.05) {
+        const h = form.base + up * form.thick;
+        if (deckInside(form, [x, y, h], h) > 0) return up;
+      }
+      return 0;
+    });
+    return Math.max(...ups);
+  };
+  assert.ok(reach(0.15) < 0.6 * reach(0.8), `${reach(0.15)} ${reach(0.8)}`);
+});
+
 test("the shapes go on where the noise they are cut from begins again", () => {
   const form = deckForm(1800, 1800, 0, 0.8, [1, 0.2]);
   for (const [x, y] of [[1300, 7200], [9100, 400], [20_500, 15_800]]) {

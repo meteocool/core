@@ -33,6 +33,14 @@ test("a sheet has its class, its sort and its top, and so has a veil", () => {
   assert.deepEqual(cloudOf(deckOf(150, CLOUD_TYPE.THICK_VEIL), 0.5, 0.5, 9000), { type: "thick_veil", sort: "cirrostratus", topM: 150 * DECK_STEP_M });
 });
 
+test("a heap of a field of showers has the top that was measured, though it is drawn lower", () => {
+  const deck = deckOf(24);
+  const measured = new Uint8Array(deck.size * deck.size).fill(80);
+  assert.equal(cloudOf({ ...deck, measured }, 0.5, 0.5, 1200)?.topM, 80 * DECK_STEP_M);
+  // A top taken for higher than it was measured stays so.
+  assert.equal(cloudOf({ ...deck, measured: measured.fill(1) }, 0.5, 0.5, 1200)?.topM, 24 * DECK_STEP_M);
+});
+
 test("without a class the sort is still told, from the tops", () => {
   for (const deck of [deckOf(24), deckOf(24, CLOUD_TYPE.NONE), deckOf(24, CLOUD_TYPE.CLEAR_LAND)]) {
     assert.deepEqual(cloudOf(deck, 0.5, 0.5, 1200), { type: null, sort: "stratus", topM: 24 * DECK_STEP_M });

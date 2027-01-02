@@ -75,6 +75,8 @@ export const DECK_FRINGE_OUT = FEATHER.out;
 export const DECK_FRINGE_IN = FEATHER.bite + FEATHER.wide;
 /** How deep the smaller domes on a heap cut into it, against the whole of it, and what they come to on average: a heap with them is no smaller. */
 const KNOBBLY = 1.7, KNOB_MEAN = 0.42;
+/** From how much cover on heaps apart are as high as they get: with less, at the edge of their cloud, they are lower. */
+const EDGE_COVER = 0.7;
 /** Heaps are columns: up and down, the noise they stand on is read this much slower. */
 const COLUMN = 0.35;
 
@@ -181,7 +183,8 @@ float deckInside(Form form, vec3 at, float h, float span) {
     float bud = deckNoise(at, ${f(REPEAT.buds)}, span).g;
     float lumps = ${f(KNOBBLY)} * (knob * knob + 0.45 * bud * bud - ${f(KNOB_MEAN)});
     float dome = 1.0 - (apart * apart) / max(wide * wide, 1e-4) - lumps;
-    float height = dome > 0.0 ? sqrt(dome) : dome;
+    // Lower where the cloud there ends: cut off by its cover alone, a tall heap was a stem there.
+    float height = dome > 0.0 ? sqrt(dome) * mix(1.0, smoothstep(0.0, ${f(EDGE_COVER)}, form.cover), form.broken * form.low) : dome;
     // The creases of a closed deck are thin cloud and not sky.
     height = mix(height, max(height, mix(${f(CLOSED.pads)}, ${f(CLOSED.low)}, form.low)), form.closed);
     above = mix(above, form.base + form.thick * height - h, form.heaped);
@@ -286,7 +289,7 @@ export function deckInside(form: DeckForm, at: readonly [number, number, number]
     const [knob, bud] = [noiseAt(x, y, z, REPEAT.knobs)[1], noiseAt(x, y, z, REPEAT.buds)[1]];
     const lumps = KNOBBLY * (knob * knob + 0.45 * bud * bud - KNOB_MEAN);
     const dome = 1 - (apart * apart) / Math.max(wide * wide, 1e-4) - lumps;
-    const own = dome > 0 ? Math.sqrt(dome) : dome;
+    const own = dome > 0 ? Math.sqrt(dome) * mix(1, smoothstep(0, EDGE_COVER, form.cover), form.broken * form.low) : dome;
     const height = mix(own, Math.max(own, mix(CLOSED.pads, CLOSED.low, form.low)), form.closed);
     above = mix(above, form.base + form.thick * height - h, form.heaped);
     under = mix(under, h - form.base - mix(form.thick * (0.75 - 0.45 * Math.max(height, 0)), 20 * broad[0], form.low), form.heaped);

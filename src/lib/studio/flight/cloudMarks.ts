@@ -110,7 +110,10 @@ function markAt(deck: CloudDeck, lon: number, lat: number, layer: DeckLayer, clo
     const [topM, { depthM }] = cloud.sort === "ash" ? [deck.ashM, DECK_ASH] : [deck.dustM, DECK_DUST];
     return { lon, lat, layer, cloud, topM, baseM: Math.max(topM - depthM, 0) };
   }
-  const topM = cloud.topM ?? DECK_STEP_M;
+  // As high as it is drawn, which the heaps of a field of showers are not up to their measured tops (cloudDeck.ts `DECK_SHOWERS`).
+  const [u, v] = onDeck(deck, lon, lat);
+  const drawn = layer === "water" && deck.measured ? deck.texels[(Math.floor(v * deck.size) * deck.size + Math.floor(u * deck.size)) * 2] * DECK_STEP_M : 0;
+  const topM = drawn || (cloud.topM ?? DECK_STEP_M);
   return { lon, lat, layer, cloud, topM, baseM: layer === "ice" ? topM - deckDepthM(topM) : deckBaseM(topM, stationM) };
 }
 

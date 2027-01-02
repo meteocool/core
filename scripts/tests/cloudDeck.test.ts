@@ -4,7 +4,7 @@ import { crc32, deflateSync } from "node:zlib";
 import {
   cirrusShare, DECK_BASE_GLSL, DECK_CEILING_M, DECK_ASH, DECK_CIRRUS, DECK_DUST, DECK_ICE_M, DECK_STEP_M,
   deckBaseM, deckBlock, deckBounds, deckDepthM, deckFrame, deckMosaic,
-  deckKinds, deckLooks, deckMarks, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_UNDER_ICE, DECK_VEIL_M,
+  deckKinds, deckLooks, deckMarks, deckRanges, DECK_KIND_TEXELS, DECK_RANGE_SPREAD, DECK_SHOWERS, DECK_UNDER_ICE, DECK_VEIL_M,
   deckCredit, deckRoof, deckSun, deckTiles, deckType, deckZoom,
 } from "../../src/lib/cloudDeck.ts";
 import { CLOUD_TYPE, DRAWN_LOOKS, ICE_LOOKS, UNDER_VEIL, TYPE_TRUST, WATER_LOOKS } from "../../src/lib/cloudTypes.ts";
@@ -410,6 +410,40 @@ test("a thick veil closes over the gaps its tops have", () => {
   const of = (type: number) => deckKinds(texels, size, undefined, { classes: new Uint8Array(size * size).fill(type), looks: ICE_LOOKS }).kinds;
   const [plain, thick] = [of(CLOUD_TYPE.NONE), of(CLOUD_TYPE.THICK_VEIL)];
   assert.ok(thick[1] > plain[1] && thick[0] < plain[0], `${thick.slice(0, 2)} ${plain.slice(0, 2)}`);
+});
+
+test("a field of showers is heaps apart, with sky where its tops are lowest", () => {
+  const size = 64;
+  const all = size * 2;
+  /** A deck whose tops are these, metres, by the column and the row of its two-texel blocks, all of it cloud. */
+  const of = (topM: (x: number, y: number) => number, type?: number) => {
+    const tiles = (byte: (x: number, y: number) => number) => [0, 1, 2, 3].map((tile) => new Uint8Array(size * size).map((_, at) => (
+      byte((at % size) + (tile % 2) * size, Math.floor(at / size) + (tile >> 1) * size))));
+    return deckMosaic(tiles((x, y) => Math.round(topM(x >> 1, y >> 1) / DECK_STEP_M)), size, type === undefined ? undefined : tiles(() => type));
+  };
+  // A third of it towers, the rest lower and low.
+  const showers = (x: number, y: number) => [700, 1600, 5000][(x * 7 + y * 5 + ((x * y) % 3)) % 3];
+  const field = of(showers);
+  const middle = (Math.floor(field.kindSize / 2) * field.kindSize + Math.floor(field.kindSize / 2)) * 2;
+  assert.equal(field.kinds[middle], 255);
+  assert.ok(field.kinds[middle + 1] <= 255 * DECK_SHOWERS.covers + 1, `${field.kinds[middle + 1]}`);
+  const inside = Array.from({ length: all * all }, (_, at) => at).filter((at) => [at % all, Math.floor(at / all)].every((place) => place > 16 && place < all - 16));
+  const open = inside.filter((at) => field.texels[at * 2 + 1] === 0);
+  assert.ok(open.length > 0.15 * inside.length && open.length < 0.6 * inside.length, `${open.length / inside.length}`);
+  assert.ok(open.every((at) => field.measured![at] * DECK_STEP_M < 1000), "only the lowest are gaps");
+  assert.ok(inside.every((at) => field.texels[at * 2] * DECK_STEP_M < 2500), "and no heap is a chimney");
+  assert.ok(inside.some((at) => field.measured![at] * DECK_STEP_M > 4900), "what was measured is kept");
+
+  // Not an overcast with a swell on it, a rough sheet higher up, nor what there is among high cloud.
+  const swell = (x: number, y: number) => 2200 + 900 * Math.sin(x / 3) * Math.cos(y / 4);
+  const rough = (x: number, y: number) => showers(x, y) * 0.5 + 4300;
+  for (const [deck, tops] of [[of(swell), swell], [of(rough), rough], [of(showers, CLOUD_TYPE.THIN_VEIL), null]] as const) {
+    assert.equal(deck.measured, null);
+    if (tops) assert.ok(inside.every((at) => deck.texels[at * 2 + 1] === 255));
+  }
+
+  // Low cloud that ends at high cloud is as uneven, and no field of anything: wherever in a square the border is.
+  for (const border of [32, 33]) assert.equal(of((x) => (x < border ? 900 : 4800)).measured, null, `${border}`);
 });
 
 test("under a veil with cloud below it the lower deck goes on, as high and of the sort the low cloud beside it is", () => {

@@ -266,6 +266,8 @@ export interface CloudDeck {
   kinds: Uint8Array;
   iceKinds: Uint8Array;
   kindSize: number;
+  /** The tops of `texels` as they were measured, a step each, where some are drawn as others (`DECK_SHOWERS`); null where none are. */
+  measured?: Uint8Array | null;
   /** The satellite's class at each texel (cloudTypes.ts), a byte each, 0 where it has none; null for a deck of tops alone. */
   classes: Uint8Array | null;
   /** What the classes have drawn of their own, place by place, `kindSize` square: `deckLooks`; null where they have nothing. */
@@ -341,8 +343,11 @@ export function deckMosaic(
       }
     }
   });
+  const showers = deckShowers(texels, ice, classes, width);
+  const measured = showers && new Uint8Array(width * width).map((_, at) => texels[at * 2]);
   const { kinds, kindSize } = deckKinds(texels, width, ice, classes ? { classes, looks: WATER_LOOKS } : undefined);
   const iceKinds = deckKinds(ice, width, undefined, classes ? { classes, looks: ICE_LOOKS } : undefined).kinds;
+  if (showers) apart(texels, kinds, width, showers);
   // Worked out before the water goes on under the ice: from the tops measured alone.
   const under = lowerTops(texels, ice, classes, width);
   if (under) unmeasured(texels, width, under);
@@ -357,7 +362,7 @@ export function deckMosaic(
   const [dustM, ashM] = [reaches(2, dust, dusts, DECK_DUST), reaches(3, ash, ashes, DECK_ASH)];
   return {
     texels, ice, storeys: deckStoreys(texels, width), size: width, highestM: Math.max(highest * DECK_STEP_M, dustM, ashM), cirrusM: veils ? veil / veils : 0,
-    kinds, iceKinds, kindSize, classes, looks, dustM, ashM,
+    kinds, iceKinds, kindSize, classes, looks, dustM, ashM, measured,
   };
 }
 
@@ -694,6 +699,129 @@ export function deckKinds(
     }
   }
   return { kinds, kindSize };
+}
+
+/**
+ * A field of showers: tops from under one kilometre to five and more, side by
+ * side. The satellite's cells are some two kilometres across, so the blue
+ * between the heaps is lost in them and nearly each says cloud; drawn as said
+ * it was one closed grey deck, and the towers in it stood hidden. So where the
+ * tops are as uneven as that it is taken for heaps apart.
+ *
+ * - `reach`: how many squares of `deckKinds` round one it is worked out over: some 30 km.
+ * - `fewest`: of how many tops at least.
+ * - `spreadM`: how far the tops lie apart (their standard deviation), metres: under the first
+ *   no such field, over the second all of one.
+ * - `unevenM`, `uneven`: and how many of those squares have tops so far apart within themselves: few
+ *   do where a low sheet only ends at a high one.
+ * - `within`: as how much of all the unevenness lies within the squares: little where it is that of whole stretches.
+ * - `meanM`: how high they are on average: over the second a rough sheet higher up.
+ * - `over`: how much of the sky there has high cloud over it: with more, what is under it is not known.
+ * - `covers`: how much of the sky the heaps cover.
+ * - `gaps`: the tops so many of those deviations under the mean are left out, for the sky between.
+ * - `near`: under the mean over so many squares round one, too: a low deck beside a high one is no gap.
+ * - `topM`, `keeps`: how high the heaps are drawn: from there up, only so much of what was measured.
+ *   The high ones are the showers themselves, which the radar has, as tall as they are and where they
+ *   are; a heap as tall and a kilometre wide was a chimney.
+ */
+export const DECK_SHOWERS = {
+  reach: 2, fewest: 40, spreadM: [900, 1500], unevenM: 300, uneven: [0.2, 0.35], within: [0.05, 0.15], meanM: [3200, 4500], over: [0.15, 0.4],
+  covers: 0.5, gaps: 0.5, near: 1, topM: 1500, keeps: 0.2,
+} as const;
+
+/** The fields of showers in a deck: for each square of `deckKinds` how far it is in one, 0 to 1, and the step under which its tops are gaps. */
+interface DeckShowers { share: Float32Array; gaps: Float32Array }
+
+/** Where a deck's tops are a field of showers (`DECK_SHOWERS`); null where none are. */
+function deckShowers(texels: Uint8Array, ice: Uint8Array, classes: Uint8Array | null, size: number): DeckShowers | null {
+  const across = Math.max(1, Math.floor(size / DECK_KIND_TEXELS));
+  // Of each square: its tops that are not high cloud's, their sum and the sum of their squares, in kilometres, and its texels with high cloud.
+  const sums = new Float32Array(across * across * 4);
+  for (let y = 0; y < across * DECK_KIND_TEXELS; y += 1) {
+    for (let x = 0; x < across * DECK_KIND_TEXELS; x += 1) {
+      const at = y * size + x;
+      const into = (Math.floor(y / DECK_KIND_TEXELS) * across + Math.floor(x / DECK_KIND_TEXELS)) * 4;
+      if (ice[at * 2 + 1] > 0 || (classes && isVeil(classes[at]))) sums[into + 3] += 1;
+      else if (texels[at * 2] > UNMEASURED_STEP) {
+        const top = (texels[at * 2] * DECK_STEP_M) / 1000;
+        sums[into] += 1;
+        sums[into + 1] += top;
+        sums[into + 2] += top * top;
+      }
+    }
+  }
+  const { reach, fewest, spreadM, unevenM, uneven, within, meanM, over, gaps, near } = DECK_SHOWERS;
+  /**
+   * Over the squares so many round one: how many tops, their mean and how far apart they lie, metres; how much of
+   * that lies within the squares, and how many of them are uneven; and how much of the sky has high cloud.
+   */
+  const round = (row: number, column: number, reach: number) => {
+    let [count, sum, squares, high, seen] = [0, 0, 0, 0, 0];
+    let [own, uneven, clouded] = [0, 0, 0];
+    for (let r = Math.max(row - reach, 0); r <= Math.min(row + reach, across - 1); r += 1) {
+      for (let c = Math.max(column - reach, 0); c <= Math.min(column + reach, across - 1); c += 1) {
+        const from = (r * across + c) * 4;
+        count += sums[from];
+        sum += sums[from + 1];
+        squares += sums[from + 2];
+        high += sums[from + 3];
+        seen += DECK_KIND_TEXELS * DECK_KIND_TEXELS;
+        if (!sums[from]) continue;
+        const apart = Math.max(sums[from + 2] - sums[from + 1] ** 2 / sums[from], 0);
+        own += apart;
+        clouded += 1;
+        if (Math.sqrt(apart / sums[from]) * 1000 > unevenM) uneven += 1;
+      }
+    }
+    const mean = count ? sum / count : 0;
+    const spread = count ? Math.max(squares / count - mean * mean, 0) : 0;
+    return {
+      count, meanM: mean * 1000, spreadM: Math.sqrt(spread) * 1000, high: high / seen,
+      within: spread ? own / count / spread : 0, uneven: clouded ? uneven / clouded : 0,
+    };
+  };
+  const ease = (value: number, [low, high]: readonly [number, number]) => {
+    const t = Math.min(Math.max((value - low) / (high - low), 0), 1);
+    return t * t * (3 - 2 * t);
+  };
+  const showers: DeckShowers = { share: new Float32Array(across * across), gaps: new Float32Array(across * across) };
+  let any = false;
+  for (let at = 0; at < across * across; at += 1) {
+    const [row, column] = [Math.floor(at / across), at % across];
+    const wide = round(row, column, reach);
+    if (wide.count < fewest || wide.spreadM <= spreadM[0]) continue;
+    const share = ease(wide.spreadM, spreadM) * ease(wide.uneven, uneven) * ease(wide.within, within) * (1 - ease(wide.meanM, meanM)) * (1 - ease(wide.high, over));
+    if (share <= 0) continue;
+    any = true;
+    showers.share[at] = share;
+    const beside = round(row, column, near);
+    // The less it is one the fewer are left out, down to none.
+    const under = gaps + 2 * (1 - share);
+    showers.gaps[at] = Math.min(wide.meanM - wide.spreadM * under, beside.meanM - beside.spreadM * under) / DECK_STEP_M;
+  }
+  return any ? showers : null;
+}
+
+/** Draw the heaps of its fields of showers apart (`DECK_SHOWERS`): their sort, and their tops. */
+function apart(texels: Uint8Array, kinds: Uint8Array, size: number, showers: DeckShowers): void {
+  const across = Math.max(1, Math.floor(size / DECK_KIND_TEXELS));
+  const { covers, topM, keeps } = DECK_SHOWERS;
+  showers.share.forEach((share, at) => {
+    const [heaped, covered] = [kinds[at * 2], kinds[at * 2 + 1]];
+    kinds[at * 2] = Math.round(heaped + (255 - heaped) * share);
+    kinds[at * 2 + 1] = Math.round(covered + (Math.min(255 * covers, covered) - covered) * share);
+  });
+  const from = topM / DECK_STEP_M;
+  for (let y = 0; y < size; y += 1) {
+    const row = Math.min(Math.floor(y / DECK_KIND_TEXELS), across - 1) * across;
+    for (let x = 0; x < size; x += 1) {
+      const at = (y * size + x) * 2;
+      const own = row + Math.min(Math.floor(x / DECK_KIND_TEXELS), across - 1);
+      if (showers.share[own] <= 0 || texels[at] <= UNMEASURED_STEP) continue;
+      if (texels[at] < showers.gaps[own]) texels[at] = texels[at + 1] = 0;
+      else if (texels[at] > from) texels[at] = Math.round(from + (texels[at] - from) * (1 - (1 - keeps) * showers.share[own]));
+    }
+  }
 }
 
 /**

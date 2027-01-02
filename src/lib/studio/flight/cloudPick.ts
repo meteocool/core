@@ -115,7 +115,8 @@ export function cloudOf(deck: CloudDeck, u: number, v: number, altitude: number)
     type,
     sort: drawn(),
     // Under a veil the layer below goes on as high as it is taken to be, not as it was measured.
-    topM: under ? null : topM,
+    // And the heaps of a field of showers are drawn lower than they were measured.
+    topM: under ? null : Math.max(topM, ice || !deck.measured ? 0 : deck.measured[at] * DECK_STEP_M),
   };
 }
 
