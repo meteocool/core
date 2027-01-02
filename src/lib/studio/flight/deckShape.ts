@@ -132,6 +132,8 @@ vec4 deckNoise(vec3 at, float repeats, float span) {
 }
 float deckLow(float top) { return 1.0 - smoothstep(${f(LOW_M[0])}, ${f(LOW_M[1])}, top); }
 float deckHeaped(vec2 kind) { return smoothstep(0.15, 0.65, kind.x); }
+// How far its heaps stand apart, with sky between them.
+float deckBroken(vec2 kind) { return 1.0 - smoothstep(0.55, 0.92, kind.y); }
 /* Where the cloud begins: as a sheet's does (deckBase), but for heaps low
    down all at the one height the mean top round them says. Each from its own
    top, a tall heap beside a low one was a ribbon of cloud slung between them. */
@@ -151,7 +153,7 @@ Form deckForm(float measured, float around, float station, float cover, vec2 kin
   float heaped = deckHeaped(kind);
   float top = deckCrown(measured, around, heaped);
   float low = deckLow(top);
-  float broken = 1.0 - smoothstep(0.55, 0.92, kind.y);
+  float broken = deckBroken(kind);
   float base = deckFloor(top, around, station, heaped, low);
   base = mix(base, max(base, min(mix(under.x, top, ${f(STOREY_CLEAR)}), top - ${f(DECK_THINNEST_M)})), under.y);
   float perM = mix(mix(${f(1 / SEEN_M.altostratus)}, ${f(1 / SEEN_M.altocumulus)}, heaped), mix(${f(1 / SEEN_M.stratus)}, ${f(1 / SEEN_M.cumulus)}, heaped), low);

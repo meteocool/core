@@ -659,8 +659,13 @@ const MEETS = { share: "0.04", km: "0.15" } as const;
  * looked for so many metres towards the sun at the most. The deck is looked
  * for at the storm and so many metres in front of it, less the further: where
  * it hangs lower there, that is what the storm goes up behind.
+ *
+ * Among heaps that stand apart there is no ceiling to go up into: only so
+ * much of it turns (apart), from so many metres under them (apartM). Turned as
+ * under a sheet, whose base is higher, a shower was all one flat grey down to
+ * the ground, its rain and its rainbow with it.
  */
-const JOINS = { underM: 1700, overM: 700, raggedM: 1000, patchM: 3500, relief: "0.7", shades: "0.6", sunwardM: 30000, before: [0, 5000, 12000, 22000], fades: 40000 } as const;
+const JOINS = { underM: 1700, overM: 700, raggedM: 1000, patchM: 3500, relief: "0.7", shades: "0.6", sunwardM: 30000, before: [0, 5000, 12000, 22000], fades: 40000, apart: "0.5", apartM: 400 } as const;
 /**
  * The satellite's cloud where a bubble of clear air round the aircraft
  * (flight/bubble.ts) cuts it: how much of the film's light it takes right
@@ -985,26 +990,27 @@ float faded(float far) {
  * hides what is behind it, the whole cloud's top there, and how far that
  * stands over the tops round it, -1 to 1. Cirrus is a layer of its own.
  */
-struct Slab { float base; float top; float floor; float cover; float crown; float standing; };
+struct Slab { float base; float top; float floor; float cover; float crown; float standing; float apart; };
 Slab slabAt(vec2 uv, float lod, float away) {
   vec2 cell = deckAt(uv, lod).rg;
   float crown = deckTop(cell);
   float around = deckTop(splineAt(uv, floor(lod) + 2.0).rg);
-  float heaped = deckHeaped(texture(uKind, uv).rg);
+  vec2 kind = texture(uKind, uv).rg;
+  float heaped = deckHeaped(kind);
   float top = around > 0.0 ? deckCrown(crown, around, heaped) : crown;
   float base = deckFloor(top, around > 0.0 ? around : top, uStation, heaped, deckLow(top));
   vec2 span = slabSpan(cell, base, top, lod);
   float cover = cell.g * inBlock(uv) * faded(away);
   float standing = clamp((crown - around) / 600.0, -1.0, 1.0);
-  return Slab(span.x, span.y, base, cover, top, standing);
+  return Slab(span.x, span.y, base, cover, top, standing, heaped * deckBroken(kind));
 }
 
 /*
  * How far a storm so high up at a place is in a layer from base to top, 0 to
- * 1: some way under it already, and hardly over it.
+ * 1: some way under it already, by share of JOINS.underM, and hardly over it.
  */
-float joined(float h, float base, float top, float ragged) {
-  return smoothstep(base - ${JOINS.underM}.0, base, h + ragged) * (1.0 - smoothstep(top, top + ${JOINS.overM}.0, h));
+float joined(float h, float base, float top, float share, float ragged) {
+  return smoothstep(base - share * ${JOINS.underM}.0, base, h + share * ragged) * (1.0 - smoothstep(top, top + ${JOINS.overM}.0, h));
 }
 /*
  * How much of the sun high cloud takes from what is under it, by how thick it
@@ -1107,7 +1113,9 @@ bool joinStorm(vec3 p, vec3 way, float away, float lit) {
     if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) break;
     float qh = metres(q);
     Slab there = slabAt(q.xy, 0.0, 0.0);
-    float share = joined(qh, there.floor, there.crown, ragged) * there.cover * (1.0 - BEFORE[k] / ${JOINS.fades}.0);
+    float joins = mix(joined(qh, there.floor, there.crown, 1.0, ragged),
+      ${JOINS.apart} * joined(qh, there.floor, there.crown, ${f(JOINS.apartM / JOINS.underM)}, ragged), there.apart);
+    float share = joins * there.cover * (1.0 - BEFORE[k] / ${JOINS.fades}.0);
     if (share > into) {
       into = share;
       slab = there;
@@ -1129,7 +1137,7 @@ bool joinStorm(vec3 p, vec3 way, float away, float lit) {
     float deeper = deeperBy(look, around);
     float base = sheet - HALF_VEIL_M - deeper;
     float up = clamp((h - base) / (2.0 * HALF_VEIL_M + deeper), 0.0, 1.0);
-    into = joined(h, base, sheet + HALF_VEIL_M, ragged);
+    into = joined(h, base, sheet + HALF_VEIL_M, 1.0, ragged);
     vec3 deck = hazed(thickShade(look, up, lit, 1.0, around), away, clamp(h, base, sheet + HALF_VEIL_M), smoothstep(0.0, 1.0, up));
     colour = mix(colour, deck * mix(1.0, relief, ${JOINS.relief} * (1.0 - into)), into * look.r * smoothstep(0.3, 0.9, around) * inBlock(p.xy));
   }
