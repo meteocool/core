@@ -165,6 +165,13 @@ float airedShare(float farKm, float fromKm, float heightKm) {
 }
 `;
 
+/**
+ * How much of the sun's light a deep shaft of rain sends back: a third of
+ * what a cloud does, as drops pass most of it on. With none, a shower with
+ * the sun full on it was as dark as one in the shade.
+ */
+const RAIN_SHINES = "0.3";
+
 /** GLSL for a flight's skies: what they are lit by, set from `FlightLight.uniforms`. */
 export const SKY_LIGHT_GLSL = `${SUN_TONE_GLSL}${HAZE_SHARE_GLSL}
 /** The haze far clouds go into, and how much warmer that is under the sun. */
@@ -173,6 +180,8 @@ uniform vec3 uHazeGlow;
 /** How much of the rainbow and the glory a sun makes: none for the painted one, which stands where no sun is, nor for the moon. */
 uniform vec3 uSunBows;
 vec3 sunlightAt(float heightKm) { return SUNLIGHT * sunToneAt(heightKm); }
+/** What rain sends back of the sun that reaches it (direct, 0 to 1), from the side of it that is lit: all of that is seen with the sun behind the eye, and none looking into it. */
+vec3 rainShine(vec3 sunshine, float direct, float towardSun) { return sunshine * (${RAIN_SHINES} * direct * (0.5 - 0.5 * towardSun)); }
 vec3 hazeTowards(float towardSun) { return uSkyHaze + uHazeGlow * pow(max(towardSun, 0.0), 4.0); }
 vec3 hazedSky(vec3 colour, float towardSun) {
   return mix(colour, hazeTowards(towardSun), hazedShare(rayKm));

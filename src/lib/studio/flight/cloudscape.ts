@@ -225,10 +225,10 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
   float away = skyNoise(here + sun * 0.22) - skyNoise(here);
   float crease = mix(0.18, 1.0, smoothstep(0.25, 0.78, lastPuff)) * clamp(1.0 - away * 3.4, 0.3, 1.15);
   vec3 colour = sunlightAt(heightKm) * sunlit * crease * (1.08 + 1.6 * rim) + ambient * (0.3 + 0.28 * crease);
-  // Rain is grey whatever the sun does, and the heavier the darker.
+  // Rain is grey, the heavier the darker, and brighter where the sun is on it.
   float under = 1.0 - smoothstep(BASE_KM - 0.3, BASE_KM + 0.4, heightKm);
   vec3 wet = mix(vec3(0.27, 0.31, 0.37), vec3(0.1, 0.12, 0.16), lastShaft);
-  colour = mix(colour, uSkyTone * wet * (0.5 + 0.5 * sunlit), under * 0.9);
+  colour = mix(colour, uSkyTone * wet * (0.5 + 0.5 * sunlit) + rainShine(sunlightAt(heightKm), direct, towardSun), under * 0.9);
   // Lightning: a light inside the cloud, where it is, for as long as it flickers.
   if (uGlow.w > 0.0) {
     vec3 from = vec3(worldKm(p).xy, heightKm) - uGlow.xyz;

@@ -727,10 +727,10 @@ vec3 skyLight(vec3 p, float heightKm, float towardSun) {
     + around * 0.31 * round * round * (0.4 + 0.6 * open) * crease
     + ambient * mix(0.2, 0.95, over) * crease * 0.58
     + sunshine * vec3(0.05, 0.055, 0.035) * (1.0 - over) * (1.0 - 0.6 * lift) * min(1.6 * max(sun.z, 0.0), 1.0);
-  // Rain is grey whatever the sun does, and the heavier the darker.
+  // Rain is grey, the heavier the darker, and brighter where the sun is on it.
   float under = 1.0 - smoothstep(BASE_KM - 0.3, BASE_KM + 0.4, heightKm);
   vec3 wet = mix(vec3(0.27, 0.31, 0.37), vec3(0.1, 0.12, 0.16), lastShaft);
-  vec3 rain = uSkyTone * wet * (0.5 + 0.5 * sunlit);
+  vec3 rain = uSkyTone * wet * (0.5 + 0.5 * sunlit) + rainShine(sunshine, direct, towardSun);
   // Where the sun reaches it, rain makes its bows, and a cloud of water seen from above its glory: where the sun is in the sky, not on the screen's.
   float bows = uSunBows.x * direct;
   if (bows > 0.01) {
